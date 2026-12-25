@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.terrarium.channels.channels import register_drive_service
 from kohakuterrarium.session.creature_ids import (
     _clean_creature_name,
@@ -35,6 +36,7 @@ from kohakuterrarium.terrarium.drive.config import (
     validate_runtime_selection,
 )
 from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
+from kohakuterrarium.terrarium.drive.delivery.held import HeldBack
 from kohakuterrarium.terrarium.drive.delivery.pacing import work_of
 from kohakuterrarium.terrarium.drive.errors import DriveStorageAwayError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
@@ -58,6 +60,7 @@ from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySna
 from kohakuterrarium.terrarium.drive.split_intent import recover_split_intents
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.spawn.given import GivenAway, GivenWork
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -125,14 +128,27 @@ _SETTLE_POLL_S = 0.05
 _SETTLE_POLLS = 100
 
 
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class _EngineDriveSink:
     """Deliver Drive events through engine-owned creatures and track settlement."""
 
-    def __init__(self, engine: Any) -> None:
+    def __init__(
+        self,
+        engine: Any,
+        clock: Callable[[], datetime] | None = None,
+        goes_on: Callable[[str], None] = lambda _creature_id: None,
+    ) -> None:
         self._engine = engine
         # Deliveries on their way into a queue, and those called back meanwhile.
         self._giving: set[str] = set()
         self._called_back: set[str] = set()
+        # What each creature with a drive waits for before that goes on.
+        self.given = GivenAway(engine, clock or _utc_now)
+        # Those that a limit lets make no request.
+        self.held = HeldBack(engine, goes_on)
         # Creatures the user just stopped, until their drives are paused.
         self.stopping: set[str] = set()
 
@@ -155,7 +171,8 @@ class _EngineDriveSink:
         return creature is not None and creature.withdraw_event(delivery_id)
 
     def takes_deliveries(self, creature_id: str) -> bool:
-        """Whether the creature runs, or rests by itself, and has its saved state.
+        """Whether the creature runs, or rests by itself, has its saved state, and no
+        limit holds it back.
 
         Paused creatures remain running but cannot admit turns; treating them as
         stopped defers delivery without consuming the retry budget.
@@ -164,6 +181,7 @@ class _EngineDriveSink:
         if (
             creature is None
             or creature_id in self.stopping
+            or self.held.by(creature_id) is not None
             or creature.stop_requested
             or getattr(creature, "paused", False)
             or not getattr(creature, "restoration_ready", True)
@@ -184,7 +202,8 @@ class _EngineDriveSink:
             await creature.wait_restoration_ready()
             if creature.stop_requested or not creature.is_running:
                 return DeliveryOutcome.rejected_stopped()
-        if creature.stop_requested or not creature.is_running:
+        held = await self.held.is_held(creature_id, told=False)
+        if held or creature.stop_requested or not creature.is_running:
             return DeliveryOutcome.rejected_stopped()
         if delivery_id in self._called_back:
             return DeliveryOutcome.rejected_stopped()
@@ -199,6 +218,9 @@ class _EngineDriveSink:
 
         async def _settle() -> Settlement:
             result = await task
+            if result.status == "stopped" and await self.held.is_held(creature_id):
+                # It did what it could; the next turn comes once more is allowed.
+                return Settlement(SettlementStatus.OK, work_of(result))
             return _result_to_settlement(result)
 
         settlement: SettlementSource = _settle
@@ -211,6 +233,18 @@ class _EngineDriveSink:
             return False
         probe = getattr(creature.agent, "holds_event_type", None)
         return bool(probe("drive_")) if callable(probe) else False
+
+    async def work_given(self, creature_id: str) -> GivenWork:
+        """What the creature waits for itself; its own turn counts."""
+        return await self.given.look(creature_id)
+
+    def waited_for(self, creature_id: str) -> list[dict[str, Any]]:
+        """The creatures and jobs that the creature waits for."""
+        return self.given.waited_for(creature_id)
+
+    def held_by(self, creature_id: str) -> StopTurn | None:
+        """The limit that lets the creature make no request."""
+        return self.held.by(creature_id)
 
     def has_queued_foreign_work(self, creature_id: str) -> bool:
         creature = self._engine._creatures.get(creature_id)
@@ -257,8 +291,8 @@ class DriveRuntime:
         self._engine = engine
         self._config = config
         self._snapshot = EnabledRegistrySnapshot.build(registrations)
-        self._sink = _EngineDriveSink(engine)
-        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._clock = clock or _utc_now
+        self._sink = _EngineDriveSink(engine, self._clock, self._look_again)
         self._id_factory = id_factory or (lambda: uuid.uuid4().hex)
         self._started = False
         # Reconcile tasks are grouped by graph so repository shutdown can await
@@ -332,6 +366,7 @@ class DriveRuntime:
 
     async def stop(self) -> None:
         """Drain reconciliations before stopping every graph manager."""
+        self._sink.held.close()
         await self._drain_reconcile()
         if self._started:
             await self._registry.stop_all()
@@ -491,6 +526,7 @@ class DriveRuntime:
                 )
 
     async def on_creature_stopped(self, creature_id: str) -> None:
+        self.on_rest()
         manager = self._manager_for_creature(creature_id)
         if manager is None:
             return
@@ -548,6 +584,21 @@ class DriveRuntime:
         if manager is not None:
             manager.rouse(creature_id)
 
+    def on_more_allowed(self, creature_id: str) -> None:
+        """Hear that the user raised the limit that held the creature."""
+        self._sink.held.look(creature_id)
+
+    def _look_again(self, creature_id: str) -> None:
+        manager = self._manager_for_creature(creature_id)
+        if manager is not None:
+            manager.dispatcher.notify()
+
+    def on_rest(self) -> None:
+        """Look again at the drives that wait: a creature came to rest or is gone."""
+        waiting = self._sink.given.take_waiting()
+        for manager in {*map(self._manager_for_creature, waiting)} - {None}:
+            manager.dispatcher.notify()
+
     def next_turn_at(self, creature_id: str) -> float | None:
         """When a drive gives the creature its next turn, in seconds since 1970.
 
@@ -564,6 +615,7 @@ class DriveRuntime:
         graph_id: str | None = None,
         graph_member_ids: frozenset[str] = frozenset(),
     ) -> tuple[str, ...]:
+        self.on_rest()
         manager = (
             self._registry.peek(graph_id)
             if graph_id is not None

@@ -35,6 +35,7 @@ agent/
 │   ├── mixin.py           AgentPromptMixin      compose, settle before a request, build anew
 │   ├── change.py          PromptChange          the difference and its words
 │   ├── fit.py             what a prompt leaves out for a model with little context
+│   ├── sizes.py           the tokens of each part that a request carries
 │   └── tools.py           the tool list that was sent, and what differs from it
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
@@ -47,6 +48,8 @@ agent/
 │   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
 │   ├── inbound.py         the session record of what joins a turn
+│   ├── later.py           ReadsLater            opens the turn for channel messages that need not be read at once
+│   ├── crossed.py         says when the sender of a message had not read the last one here
 │   ├── own_chat.py        channel messages that were answered in the creature's own chat
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger

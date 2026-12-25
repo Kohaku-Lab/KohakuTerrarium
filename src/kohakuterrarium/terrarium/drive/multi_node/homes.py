@@ -10,10 +10,12 @@ risking late dispatch from the previous writer. Helpers accept the
 service explicitly and use deterministic, injected fencing tokens.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Hashable
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.terrarium.drive.errors import (
     DriveError,
     DriveNotFoundError,
@@ -25,7 +27,13 @@ from kohakuterrarium.terrarium.drive.multi_node.fencing import (
     monotonic_token_counter,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.late import (
+    LateMachines,
+    NotYetError,
+    in_the_end,
+)
 from kohakuterrarium.terrarium.multi_node.record import resumed_at
+from kohakuterrarium.terrarium.multi_node.soon import say_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -265,12 +273,16 @@ async def resolve_unique_home(
     generation: Any,
     fence: Callable[[str], None] | None = None,
     use_cache: bool = True,
+    late: LateMachines | None = None,
+    has_only_its_own: Callable[[str], bool] = lambda _node: False,
 ) -> VerifiedHome | None:
     """Resolve a unique object home across all connected workers.
 
     Resolution never accepts the first claimant. Quarantined IDs require a full
     probe, cached routes require the current generation, and any probe failure
-    makes uniqueness indeterminate. ``use_cache=False`` always reprobes.
+    makes uniqueness indeterminate. ``use_cache=False`` always reprobes. With
+    ``late``, once a worker claims the object, one that ``has_only_its_own`` graphs
+    counts as not having it when it does not answer in time.
     """
     if use_cache and not cache.is_quarantined(kind, object_id):
         home = cache.active_home(kind, object_id)
@@ -278,19 +290,40 @@ async def resolve_unique_home(
             rec = cache.home_generation(kind, object_id)
             if rec == generation:
                 return VerifiedHome(home, generation)
+    trusted: set[str] = set()
+    if late is not None and not cache.is_quarantined(kind, object_id):
+        trusted = {node for node in connected_nodes if has_only_its_own(node)}
+    answers = await ask_each(
+        (node, late.ask(node, probe(node)) if node in trusted else probe(node))
+        for node in connected_nodes
+    )
+    if any(hosted is True for _node, hosted in answers):
+        answers = [
+            (node, hosted)
+            for node, hosted in answers
+            if not (node in trusted and isinstance(hosted, RequestTimeoutError))
+        ]
+    else:
+        answers = await ask_each((node, in_the_end(hosted)) for node, hosted in answers)
     claimants: list[str] = []
-    for node_id in connected_nodes:
-        try:
-            hosted = await probe(node_id)
-        except Exception as exc:
+    for node_id, hosted in answers:
+        if isinstance(hosted, BaseException):
             # Partial evidence cannot authorize mutation; quarantine remains
             # until a later complete probe proves a unique home.
             cache.quarantine(kind, object_id)
-            raise DriveRouteIndeterminateError(kind, object_id, node_id) from exc
+            raise DriveRouteIndeterminateError(kind, object_id, node_id) from hosted
         if hosted:
             claimants.append(node_id)
     return _verdict(
         cache, kind, object_id, claimants, generation=generation, fence=fence
+    )
+
+
+def _has_only_its_own(service: Any, node_id: str) -> bool:
+    """Whether a worker said what it runs, and nothing of it is on record elsewhere."""
+    disputed = (*service._disputed, *service._retiring)
+    return node_id in service._record.listed and all(
+        node != node_id for node, _what in disputed
     )
 
 
@@ -310,6 +343,7 @@ async def _resolve_service_home(
     """
     local = getattr(service, "local", None)
     here = None if local is None else service.node_id
+    record = getattr(service, "_record", None)
     if here and local.engine.drives is not None and await probe(here):
         generation = _topology_generation(service)
         cache.clear_quarantine(kind, object_id)
@@ -328,6 +362,8 @@ async def _resolve_service_home(
                 generation=generation,
                 fence=fence,
                 use_cache=use_cache,
+                late=None if record is None else record.late,
+                has_only_its_own=partial(_has_only_its_own, service),
             )
         except (
             DriveRouteIndeterminateError,
@@ -499,7 +535,7 @@ async def route_drive_write(
     write is never retried on a second worker.
     """
     # Ownership can change without membership churn, so mutation authority
-    # requires fresh complete evidence.
+    # requires fresh evidence, that of the record for a worker that is late.
     node_id = await resolve_drive_home(service, drive_id, actor=actor, use_cache=False)
     try:
         return await fn(service.service_for(node_id))
@@ -513,32 +549,48 @@ async def route_drive_write(
 
 
 async def fanout_list_views(
-    service: Any, call: Callable[[Any], Any]
+    service: Any, call: Callable[[Any], Any], what: Hashable
 ) -> "tuple[DriveView, ...]":
     """Union list results by drive ID and warm only uniquely verified routes.
 
+    A late worker is there with what it listed last to the same question ``what``.
     Worker failures are logged and skipped for result availability, but incomplete
-    evidence quarantines affected routes. Duplicate homes raise an integrity error,
-    and refused home movement leaves the cache unwarmed.
+    evidence, to which what was listed last belongs, quarantines affected routes.
+    Duplicate homes raise an integrity error, and refused home movement leaves the
+    cache unwarmed.
     """
     cache: DriveRouteCache = service._drive_routes
     by_id: dict[str, Any] = {}
     homes_of: dict[str, set[str]] = {}
     failed_nodes: set[str] = set()
+    kept: list[DriveView] = []
     generation = _topology_generation(service)
-    for node_id, views in await ask_each(
-        (node_id, call(svc)) for node_id, svc in service._remotes.items()
+    asked = service._remotes.items()
+    for node_id, said in await say_soon(
+        service, [(node, what, partial(call, svc)) for node, svc in asked]
     ):
-        if isinstance(views, BaseException):
-            logger.warning("drive list fan-out failed on %s", node_id, exc_info=views)
+        if isinstance(said, BaseException):
+            if not isinstance(said, NotYetError):
+                logger.warning(
+                    "drive list fan-out failed on %s", node_id, exc_info=said
+                )
             failed_nodes.add(node_id)
             continue
-        for view in views:
+        if said.is_kept:
+            kept.extend(said.value)
+            failed_nodes.add(node_id)
+            continue
+        for view in said.value:
             drive_id = view.record.drive_id
             homes_of.setdefault(drive_id, set()).add(node_id)
             by_id.setdefault(drive_id, view)
+    for view in kept:
+        by_id.setdefault(view.record.drive_id, view)
     connected = list(service._remotes.keys())
     here = getattr(service, "node_id", None)
+    record = getattr(service, "_record", None)
+    if record is not None:
+        failed_nodes = {n for n in failed_nodes if not _has_only_its_own(service, n)}
     complete = not failed_nodes and _topology_generation(service) == generation
     integrity: DriveRouteIntegrityError | None = None
     for drive_id, listed in homes_of.items():

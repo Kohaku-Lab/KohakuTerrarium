@@ -453,7 +453,7 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         grok.turns = ["Good morning."]
         assert _turn(ws, "hello") == "Good morning."
         grok.ends_login("third")
-        grok.turns = [("grok_image_gen", {"prompt": "a red fish"}), "Here it is."]
+        grok.turns = [("image_gen", {"prompt": "a red fish"}), "Here it is."]
         assert _turn(ws, "draw a fish") == "Here it is."
 
         # The picture that KT keeps is what the next request draws over.

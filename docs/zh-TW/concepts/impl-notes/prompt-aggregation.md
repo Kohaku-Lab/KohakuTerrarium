@@ -27,7 +27,7 @@ agent 的「系統提示詞」不是一個字串，甚至不只是一份內容�
 ## 曾考慮的方案
 
 - **手寫提示詞。** 很脆弱，每加一個工具就會壞。
-- **永遠附上完整文件。** 完整但負擔不起：光是工具文件就有數萬 Token。
+- **永遠附上完整文件。** 完整但負擔不起：光是工具文件就有數萬 token。
 - **按需載入。** 只附名稱與描述，其餘讓 agent 用 `info` 取得。這是業界「逐步揭露」的做法，也就是 `standard` 模式。
 - **每個工具各自選擇。** 取捨並非對每個工具都相同：有三個互相影響的策略標記的工具值得內嵌，讀檔工具則不必。
 
@@ -65,14 +65,14 @@ tools:
 | 4 | `## Function Documentation` | 有工具的層級為 `full` |
 | 5 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
 | 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
-| 7 | `## Skills` | 技能 registry 不是空的 |
+| 7 | `## Skills` | skill registry 不是空的 |
 | 8 | `## Working with the group` | 生物與其他生物同在一張圖，或有頻道或 wire |
 | 9 | `## Your place in the group` | 同 8：它的名字、頻道與輸出 wire |
 | 10 | `## Your team` | 生物與其他生物同在一張圖 |
 | 11 | `## Untrusted content` | `include_hints_in_prompt` |
 | 12 | `## Calling functions` | `tool_format != "native"` |
 | 13 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
-| 14 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
+| 14 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或 sub-agent；見下文 |
 | 15 | 工作資料夾，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
 
 第 8 至第 10 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。單獨的生物在這幾段花費零位元組；一接上線，區塊就會出現。這些區段不重複群組工具的描述已經說明的內容；隨每個頻道或 wire 改變的部分自成一個區段，所以告知這種改變時不必重述其餘部分。
@@ -88,14 +88,14 @@ tools:
 
 兩次請求之間的多個改變合成一段附加；改了又改回來的不會產生附加。
 
-以下情況會重新建立系統提示詞，附加內容隨之離開上下文：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
+以下情況會重新建立系統提示詞，附加內容隨之離開 context：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的對話沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
 
 ### schema 的建構
 
 `core/tools/schemas.py` 只陳述一次框架語意，而不是每個工具各說一次：
 
 - `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理；為背景啟動的指令也走這條路，啟動後才轉，所以模型讀得到它最初的輸出。
-- 子代理的上下文隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
+- sub-agent 的 context 隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
 - 工具的 `description` 上限是 160 個字元；有容易混淆的相近工具時，帶有「Not for …」一句。它是永遠載入的一層，也是模型據以選擇的欄位。
 
 ### 框架提示
@@ -107,11 +107,11 @@ tools:
 | 部分 | 保留條件 |
 | --- | --- |
 | 工具結果在下一次呼叫模型時送達；呼叫紀律的那一句 | 一律（只要該區段存在） |
-| 子代理預設在背景執行 | 有可見的子代理 |
+| sub-agent 預設在背景執行 | 有可見的 sub-agent |
 | 接受 `run_in_background` 的工具 | 有宣告 `supports_background` 的可見工具 |
 | 背景工作只回報一次；說明啟動了什麼，不要輪詢或重複做 | 上面兩者之一 |
 | 伺服器、監看程式與常駐程式可能永遠不會結束；要在背景啟動 | 有可在背景執行的可見工具 |
-| 子代理呼叫的上下文是隔離的 | 有可見的子代理 |
+| sub-agent 呼叫的 context 是隔離的 | 有可見的 sub-agent |
 
 `framework.execution_model` 的覆寫是原樣的文字。它取代以上所有部分，也不會再依各部分的條件拆開。
 
@@ -135,7 +135,7 @@ tools:
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：即時的圖區塊。
 - `src/kohakuterrarium/builtin_skills/`：分層的文件。
 
-## 另請參閱
+## 延伸閱讀
 
 - [外掛](../modules/plugin.md)：在執行時貢獻提示詞區段。
 - [工具](../modules/tool.md)：工具文件如何註冊。

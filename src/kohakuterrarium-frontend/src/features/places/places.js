@@ -16,11 +16,13 @@ import { takeGuide } from "@/features/places/wanted"
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { openSettingsPage, openSettingsSection } from "@/state/settings/settingsNav"
 import { setAppMode } from "@/state/tabs/useAppMode"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { oldPlace } from "@/features/places/oldAddresses"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { parseTabId } from "@/state/tabs/tabsUrl"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { ANSWERS, openConnect } from "@/state/connect/openConnect"
 import { guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 
@@ -72,6 +74,7 @@ const PLACES = {
     view === "pearls"
       ? PLACES.pearls(tabs)
       : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
+  graph: (tabs) => tabs.openTab({ kind: "graph", id: "graph" }),
   lab: (tabs) => tabs.openTab({ kind: "dashboard", id: "dashboard" }),
   // Without an `id` the one that was open last; there may be none to go to.
   session: (tabs, id) => {
@@ -104,9 +107,12 @@ const PLACES = {
   },
   /** With an id that one, else the first. */
   gems: (tabs, id) => (id ? tabs.openTab(parseTabId(`gem:${id}`)) : useGemsStore().openFirst()),
-  symbionts: (tabs) => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
+  /** Claude Code, Codex, agy and others, with what they shall do chosen. */
+  connect: (_tabs, answer) => openConnect(ANSWERS.includes(answer) ? answer : ""),
+  symbionts: () => openConnect("manage"),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
-  studio: () => {},
+  /** Where it was left, or with `start` its first page. */
+  studio: (_tabs, view) => view === "start" && goStudio({ view: "overview" }),
   guide: (_tabs, ...page) =>
     openExternal(guideUrl(page.join("/") || "README", useLocaleStore().locale)),
 }

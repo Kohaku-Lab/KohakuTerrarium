@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { raiseAPI } from "@/features/studio/store/api"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import { leaveForKeeper } from "@/features/studio/raise/begun"
 import { useI18n } from "@/platform/i18n/i18n"

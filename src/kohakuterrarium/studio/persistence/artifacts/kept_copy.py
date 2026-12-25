@@ -1,4 +1,7 @@
-"""Read a creature whose machine is away from this computer's copy of its session."""
+"""Read a creature that cannot answer from the file this computer has of its session.
+
+Its machine is away, or the node process of this computer is held up.
+"""
 
 import asyncio
 from collections.abc import Callable
@@ -25,8 +28,11 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.core.memory.saved import saved_memory
+from kohakuterrarium.session.run_state import ACTIVE, STARTED, read_run
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.multi_node.away.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.studio.persistence.viewer.subagents import (
@@ -37,23 +43,38 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     unheard_creature,
 )
 
+_CALLS = ("tool_call", "subagent_call")
+_RESULTS = ("tool_result", "subagent_result")
+
+
+def _at_work(events: list[dict[str, Any]], since: float) -> list[str]:
+    """The jobs that began after ``since`` and have no result."""
+    now = [event for event in events if float(event.get("ts") or 0.0) >= since]
+    begun = {job_of(event) for event in now if event.get("type") in _CALLS}
+    over = {job_of(event) for event in now if event.get("type") in _RESULTS}
+    return sorted(begun - over - {""})
+
 
 @dataclass(frozen=True)
 class KeptCopy:
-    """The records of one creature in the file its machine sent them to."""
+    """The records of one creature in the file its machine writes or sends them to.
+
+    ``runs`` is whether the process that writes the file is there and only silent.
+    """
 
     path: Path
     node: str
     graph_id: str
     creature_id: str
     record_key: str
+    runs: bool = False
 
     async def page(self, **kwargs: Any) -> dict[str, Any]:
         """One page of its history, as the creature itself would answer."""
 
         def read(store: SessionStore) -> dict[str, Any]:
             view = self._view(store)
-            return history_page(
+            page = history_page(
                 store,
                 self.record_key,
                 session_id=self.graph_id,
@@ -64,6 +85,12 @@ class KeptCopy:
                 },
                 **kwargs,
             )
+            run = read_run(store, self.record_key) if self.runs else None
+            if run is not None and kwargs.get("before") is None:
+                page["from_file"] = True
+                page["is_processing"] = run["state"] in (STARTED, ACTIVE)
+                page["live_job_ids"] = _at_work(page["events"], run["boot_at"])
+            return page
 
         return await self._read(read)
 
@@ -127,6 +154,8 @@ class KeptCopy:
         except ArtifactDeletedError:
             raise
         except NotFoundError as exc:
+            if self.node == HOST_NODE:
+                raise
             raise WorkspaceFileError(
                 "away", f"This version is on {self.node}, which is not connected"
             ) from exc
@@ -214,6 +243,19 @@ async def copy_of_connected(service: Any, creature_id: str) -> KeptCopy | None:
     return await copy_from(service, home, graph_id, creature_id) if graph_id else None
 
 
+async def copy_of_own(service: Any, creature_id: str) -> KeptCopy | None:
+    """The session file, for a creature of this computer's node process."""
+    directory = directory_of(service)
+    known = directory and directory.creature(creature_id)
+    path = known and directory.path(known.graph_id)
+    meta = await asyncio.to_thread(_meta, path) if path else None
+    key = meta and record_key(service, HOST_NODE, creature_id, meta)
+    if not key:
+        return None
+    runs = directory.is_current
+    return KeptCopy(path, HOST_NODE, known.graph_id, creature_id, key, runs)
+
+
 async def copy_from(
     service: Any, node: str, graph_id: str, creature_id: str
 ) -> KeptCopy | None:
@@ -259,6 +301,7 @@ __all__ = [
     "KeptCopy",
     "copy_from",
     "copy_of_connected",
+    "copy_of_own",
     "kept_copies",
     "kept_copy",
     "record_key",

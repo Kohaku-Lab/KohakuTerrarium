@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app says while it has no page to show. -->
+<resources>
+    <string name="host_starting">KohakuTerrarium startet…</string>
+    <string name="host_late">KohakuTerrarium startet… Das dauert länger als sonst.</string>
+    <string name="host_down">KohakuTerrarium wurde auf diesem Handy beendet. Verlass die App und öffne sie wieder.</string>
+    <string name="computer_connecting">Verbinde mit %1$s…</string>
+    <string name="computer_lost">%1$s antwortet nicht.</string>
+    <string name="computer_open">%1$s öffnen</string>
+    <string name="file_saving">%1$s wird gespeichert…</string>
+    <string name="file_saved">In Downloads gespeichert: %1$s</string>
+    <string name="file_not_saved">%1$s konnte nicht gespeichert werden.</string>
+</resources>

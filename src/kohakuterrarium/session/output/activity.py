@@ -130,6 +130,8 @@ class SessionActivityMixin:
             "call_id": metadata.get("job_id", ""),
             "args": metadata.get("args", {}),
         }
+        if metadata.get("background"):
+            data["background"] = True
         if metadata.get("tool_call_id"):
             data["tool_call_id"] = metadata["tool_call_id"]
             data["tool_call_arguments"] = metadata.get("tool_call_arguments")
@@ -344,6 +346,7 @@ class SessionActivityMixin:
         prompt = metadata.get("prompt_tokens", 0)
         completion = metadata.get("completion_tokens", 0)
         cached = metadata.get("cached_tokens", 0)
+        context = metadata.get("context_tokens", prompt)
         self._add_to_totals(metadata)
         self._record(
             "token_usage",
@@ -353,12 +356,13 @@ class SessionActivityMixin:
                     "completion_tokens": completion,
                     "total_tokens": metadata.get("total_tokens", 0),
                     "cached_tokens": cached,
+                    **({"context_tokens": context} if context != prompt else {}),
                     **cost_fields(metadata),
                 },
                 metadata,
             ),
         )
-        self._persist_token_totals(metadata.get("context_tokens", prompt))
+        self._persist_token_totals(context)
 
     def _add_to_totals(self, metadata: dict) -> None:
         """Take over the running totals of a frame, or add its tokens to our own."""

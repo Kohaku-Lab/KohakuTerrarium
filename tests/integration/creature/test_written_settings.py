@@ -24,7 +24,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
@@ -325,7 +325,7 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
             creature = await engine.add_creature(str(ann), pwd=str(work))
             server.script += [
                 Answer(call=("python", {"code": code})),
-                Answer(call=("helper", {"task": "count"})),
+                Answer(call=("helper", {"task": "count", "run_in_background": False})),
             ]
             # The prompt of one is not there: that is said, and it works without it.
             [note] = [n for n in creature.agent.config_notes if "lost.md" in n]

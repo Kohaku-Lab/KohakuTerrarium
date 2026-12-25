@@ -1,22 +1,39 @@
 """Draws a kt.ui spec node with the handler of its type, and the children of a container.
 
-``mount(parent, node, scope)`` draws ``node`` into ``parent`` (a ``slot.Slot``) with every
-prop evaluated in ``scope`` (state plus computed values, see ``kt_ui.spec.build_scope``).
-``components`` fills ``HANDLERS``.
+``mount(parent, node, scope)`` adds ``node`` to ``parent`` (a :class:`Box`) with every prop
+evaluated in ``scope`` (state plus computed values, see ``kt_ui.spec.build_scope``). The tree
+this makes is drawn by its block at once. ``components`` fills ``HANDLERS``.
 """
 
 from collections.abc import Callable
 from typing import Any
 
-from kohakutui.ui import Stack, Text
+from kohakutui.ui import Component, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.components import INPUT_TYPES
 from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.settle import settled
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
 from kohakuterrarium.terminal.ktui.ui.values import flag
 
-Handler = Callable[[Slot, dict, dict], None]
+
+class Box:
+    """A component that handlers add to. ``ui``: the ``block.BlockUi`` of its block, None when
+    nothing in it can be used."""
+
+    def __init__(self, spec: Component, ui: Any):
+        self.spec = spec
+        self.ui = ui
+
+    @property
+    def kind(self) -> str:
+        return self.spec.kind
+
+    def add(self, spec: Component) -> "Box":
+        self.spec.children.append(spec)
+        return Box(spec, self.ui)
+
+
+Handler = Callable[[Box, dict, dict], None]
 HANDLERS: dict[str, Handler] = {}
 # scope entry: the index in each ``each`` around a node (no expression can name it)
 REPEATED = "#"
@@ -29,7 +46,7 @@ _FAMILIES = {
 }
 
 
-def mount(parent: Slot, node: Any, scope: dict[str, Any]) -> None:
+def mount(parent: Box, node: Any, scope: dict[str, Any]) -> None:
     """Adds ``node`` (a validated spec node) under ``parent``."""
     if not isinstance(node, dict) or not _visible(node, scope):
         return
@@ -37,7 +54,7 @@ def mount(parent: Slot, node: Any, scope: dict[str, Any]) -> None:
     HANDLERS.get(node.get("type", ""), _fallback)(parent, node, scope)
 
 
-def mount_children(parent: Slot, node: dict, scope: dict[str, Any], gap: int) -> None:
+def mount_children(parent: Box, node: dict, scope: dict[str, Any], gap: int) -> None:
     """The children of ``node`` in a column of their own, ``gap`` rows apart; what belongs
     together (inputs, a heading and what it heads) has no gap."""
     shown = [
@@ -76,10 +93,10 @@ def _together(above: dict, below: dict) -> bool:
     return family is not None and family == _FAMILIES.get(following)
 
 
-def _fallback(parent: Slot, node: dict, scope: dict) -> None:
+def _fallback(parent: Box, node: dict, scope: dict) -> None:
     shown = node_text(node, scope)
     if shown:
         parent.add(Text(shown))
 
 
-__all__ = ["HANDLERS", "Handler", "REPEATED", "mount", "mount_children"]
+__all__ = ["Box", "HANDLERS", "Handler", "REPEATED", "mount", "mount_children"]

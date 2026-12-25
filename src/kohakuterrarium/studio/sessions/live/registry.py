@@ -4,13 +4,14 @@ One small KVault file, ``<config_dir>/runtime/live.kvault``, separate from
 the session files. A row is keyed by the session file's resolved path:
 
     {path, session_id, session_dir, server, added_at, boot_id, claimed_by, failed,
-     coming, starting}
+     coming, starting, crashed}
 
 ``session_dir`` is the hosting engine's session directory, which tells boot
 which engine (shared or per user) restores it, and ``server`` which server
 hosts it when several share one config dir; ``coming`` is the boot that brings
-it back at this moment and ``starting`` is set until its start is over (see
-``live.starting``). Rows are added when a session goes live and removed only
+it back at this moment, ``starting`` is set until its start is over (see
+``live.starting``) and ``crashed`` is the boot of the node process it ran in, when that
+ended while its server went on. Rows are added when a session goes live and removed only
 by a user stop / end / delete, so a server shutdown or crash leaves them for the
 next boot.
 
@@ -26,7 +27,7 @@ from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.vault.io import key_text, read_prefix
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import KVault, open_table
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share, shrink_pages
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.config_dir import config_dir
@@ -57,6 +58,12 @@ def hosted_by_another_server(row: dict) -> bool:
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
+def port_of(row: dict) -> int | None:
+    """The port of the server that ran the session of ``row``, as it was asked for."""
+    kind, _, port = str(row.get("server") or "").partition(":")
+    return int(port) if kind == "port" and port.isdigit() else None
+
+
 class LiveSessions:
     """Read and write the live-session rows of one registry file."""
 
@@ -76,9 +83,9 @@ class LiveSessions:
             shrink_pages(self.file)
             ready_share(self.file)
             with opening_database(self.file):
-                table = KVault(
-                    str(self.file),
-                    table=_TABLE,
+                table = open_table(
+                    self.file,
+                    _TABLE,
                     page_size=PAGE_SIZE,
                     enable_wal=not on_share(self.file),
                 )
@@ -171,6 +178,7 @@ class LiveSessions:
             "failed": None,
             "coming": None,
             "starting": starting,
+            "crashed": None,
         }
         with _lock:
             prev = self._kv.get(key)

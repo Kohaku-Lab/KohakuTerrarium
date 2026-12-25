@@ -26,7 +26,10 @@
             <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
           </el-select>
           <button v-if="view === 'logs'" class="ml-auto h-8 px-2 rounded text-warm-500" @click="logs.clear()">{{ t("debug.clear") }}</button>
-          <span v-if="view === 'trace'" class="truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
+          <el-select v-if="view === 'trace' && beside.runs.value.length" v-model="beside.chosen.value" :aria-label="traceScope" class="min-w-0 flex-1" :placeholder="traceScope" clearable data-test="v2-debug-whose">
+            <el-option v-for="run in beside.runs.value" :key="run.id" :label="run.label" :value="run.id" />
+          </el-select>
+          <span v-else-if="view === 'trace'" class="truncate">{{ traceScope }}</span>
         </div>
       </div>
       <div v-if="view === 'prompt'" class="flex-1 min-h-0">
@@ -46,7 +49,7 @@
       </nav>
       <span v-if="view !== 'prompt'" class="hidden tight:block basis-full -mt-1" />
       <template v-if="view !== 'prompt'">
-        <el-input v-model="query" size="small" class="!w-64 tight:flex-1 min-w-24 tight:min-w-16" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
+        <el-input v-model="query" size="small" class="!w-84 tight:flex-1 min-w-24 tight:min-w-16" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
         <el-select v-model="kind" :aria-label="t('debug.allKinds')" size="small" class="!w-36 tight:!w-24 shrink-0" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
         </el-select>
@@ -57,7 +60,10 @@
           <span class="shrink-0 whitespace-nowrap kt-text-caption font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
           <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 kt-text-caption text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
         </div>
-        <span v-if="view === 'trace'" class="kt-text-caption text-warm-500 truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
+        <el-select v-if="view === 'trace' && beside.runs.value.length" v-model="beside.chosen.value" :aria-label="traceScope" size="small" class="!w-84 tight:!w-48 min-w-0" :placeholder="traceScope" clearable data-test="v2-debug-whose">
+          <el-option v-for="run in beside.runs.value" :key="run.id" :label="run.label" :value="run.id" />
+        </el-select>
+        <span v-else-if="view === 'trace'" class="kt-text-caption text-warm-500 truncate">{{ traceScope }}</span>
       </template>
       <div class="ml-auto shrink-0 flex items-center gap-2 tight:gap-1">
         <template v-if="view !== 'prompt'">
@@ -95,9 +101,10 @@ import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useNarrow } from "@/design/split/useNarrow"
 import EventDetail from "@/features/session/debug/EventDetail.vue"
 import EventList from "@/features/session/debug/EventList.vue"
-import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
+import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, runRows, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
 import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { useBesideRuns } from "@/features/session/model/debug/useBesideRuns"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 import TouchPage from "@/features/phone/TouchPage.vue"
@@ -135,7 +142,10 @@ const auth = useAuthStore()
 const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
 const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
 /** Only administrators see the lines of the server; others would wait for them in vain. */
-const noneText = computed(() => t(`debug.none.${view.value === "logs" && !auth.mayChangeHost ? "logsOwn" : view.value}`))
+const noneText = computed(() => {
+  if (view.value === "trace" && beside.chosen.value) return beside.error.value || t("loading")
+  return t(`debug.none.${view.value === "logs" && !auth.mayChangeHost ? "logsOwn" : view.value}`)
+})
 const query = ref("")
 const kind = ref("")
 const source = ref("")
@@ -144,6 +154,8 @@ const paused = ref(false)
 const frozen = shallowRef(null)
 
 const active = computed(() => ctx.tab.value === "debug")
+const traceScope = computed(() => t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }))
+const beside = useBesideRuns(ctx.sessionId, () => active.value && view.value === "trace")
 
 // The log socket is open only while the Logs view is on screen.
 watch(
@@ -156,6 +168,7 @@ const liveRows = computed(() => {
   if (!active.value) return []
   if (view.value === "events") return eventRows(chat.messagesByTab, chat._rootSourceName)
   if (view.value === "logs") return logRows(logs.lines.value)
+  if (view.value === "trace" && beside.chosen.value) return runRows(beside.events.value)
   if (view.value === "trace") return traceRows(chat.messagesByTab?.[chat.activeTab] || [])
   return []
 })
@@ -169,7 +182,7 @@ function setView(id) {
   ctx.debugView.value = id
 }
 watch(
-  view,
+  [view, beside.chosen],
   () => {
     kind.value = ""
     source.value = ""

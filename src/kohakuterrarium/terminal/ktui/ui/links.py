@@ -5,7 +5,7 @@ from typing import Any
 from kohakutui.ui import Button, Code, Columns, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.fallback_extra import html_summary
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import text, tone_of
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -34,12 +34,12 @@ NO_BROWSER = "no KT server runs this session, so a browser cannot show it"
 COPY_ROW = 48
 
 
-def push_button(parent: Slot, label: str, tone: str | None = None) -> Slot:
+def push_button(parent: Box, label: str, tone: str | None = None) -> Box:
     """``[ label ]``, which keeps its width when it takes the keys."""
     return parent.add(Button(segments=[f"[ {label} ]"], separator=" ", tone=tone))
 
 
-def _link(parent: Slot, node: dict, scope: dict) -> None:
+def _link(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     href = text(node.get("href"), scope)
     label = f"{text(node.get('label'), scope) or href} ↗"
@@ -52,10 +52,10 @@ def _link(parent: Slot, node: dict, scope: dict) -> None:
         drawn = push_button(parent, label)
     else:
         drawn = parent.add(Button(segments=[label], separator=" "))
-    ui.on_select(drawn.node, lambda _: ui.open(href))
+    ui.on_select(drawn.spec, ui.key(node, scope), lambda _: ui.open(href))
 
 
-def _icon(parent: Slot, node: dict, scope: dict) -> None:
+def _icon(parent: Box, node: dict, scope: dict) -> None:
     glyph = ICONS.get(node.get("name", ""))
     runs: list[dict[str, Any]] = []
     if glyph:
@@ -67,7 +67,7 @@ def _icon(parent: Slot, node: dict, scope: dict) -> None:
         parent.add(Text(spans=runs))
 
 
-def _copy(parent: Slot, node: dict, scope: dict) -> None:
+def _copy(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     value = text(node.get("value"), scope)
     label = text(node.get("label"), scope)
@@ -83,27 +83,27 @@ def _copy(parent: Slot, node: dict, scope: dict) -> None:
         row.add(Text(value, tone="code"))
     if ui is not None and ui.live:
         drawn = push_button(row, say("copy"))
-        ui.on_select(drawn.node, lambda _: ui.copy(value))
+        ui.on_select(drawn.spec, ui.key(node, scope), lambda _: ui.copy(value))
 
 
-def browser_button(parent: Slot) -> bool:
-    """Offers the block in a browser; False where none can show it."""
+def browser_button(parent: Box, node: dict, scope: dict) -> bool:
+    """Offers the block of ``node`` in a browser; False where none can show it."""
     ui = parent.ui
     if ui is None or not ui.live or ui.web is None:
         return False
     drawn = push_button(parent, say(OPEN))
-    ui.on_select(drawn.node, lambda _: ui.open(ui.web))
+    ui.on_select(drawn.spec, ui.key(node, scope), lambda _: ui.open(ui.web))
     return True
 
 
-def _html(parent: Slot, node: dict, scope: dict) -> None:
+def _html(parent: Box, node: dict, scope: dict) -> None:
     title = html_summary(node.get("source"), text(node.get("title"), scope))
     if title == UNNAMED:
         title = say(UNNAMED)
     box = parent.add(Stack(gap=0))
     note = {"text": say("   an HTML view, for the browser"), "tone": "muted"}
     box.add(Text(spans=[{"text": title, "bold": True}, note]))
-    if not browser_button(box):
+    if not browser_button(box, node, scope):
         box.add(Text(say(NO_BROWSER), tone="muted"))
 
 

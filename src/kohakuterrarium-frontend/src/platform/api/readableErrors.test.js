@@ -29,7 +29,9 @@ it.each([
 
 it("says in the page's language that nothing answered", async () => {
   document.documentElement.lang = "zh-TW"
-  expect((await failure(undefined, "ERR_NETWORK")).message).toBe("連不到伺服器。")
+  expect((await failure(undefined, "ERR_NETWORK")).message).toBe(
+    "連不到伺服器，請確認 KT 還在執行。",
+  )
   expect((await failure(undefined, "ECONNABORTED")).message).toBe("伺服器太久沒有回應。")
 })
 

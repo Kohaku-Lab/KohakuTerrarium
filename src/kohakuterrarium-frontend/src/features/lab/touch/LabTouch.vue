@@ -16,16 +16,18 @@
       </template>
     </TouchHeader>
 
+    <PlaceLine v-if="!asksPlace()" class="shrink-0" />
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
+      <div class="px-4 pb-3 empty:hidden"><LabOffers /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
-      <EarlyRows touch />
+      <EarlyRows v-if="!setupFirst" touch />
       <template v-if="open.length">
-        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
         <template v-for="item in open" :key="item.key">
           <CutOffRow v-if="item.cutOff" :item="item" :session="waiting.sessionName(item.sessionId)" @open="pickWaiting(item)" />
           <WaitingRow v-else :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -39,6 +41,7 @@
         <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(open, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
       <div v-else-if="!bench.loading.value" class="py-6 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
+      <EarlyRows v-if="setupFirst" touch />
 
       <AwayRows :rows="recent.rows.value" />
 
@@ -86,6 +89,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
+import PlaceLine from "@/features/accounts/hosts/places/PlaceLine.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
 import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
@@ -100,6 +104,8 @@ import SessionSheet from "@/features/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/state/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
+import { asksPlace, startsWithSetup } from "@/features/setup/way"
+import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"
 import { statusText } from "@/features/history/list/statusText"
@@ -112,6 +118,7 @@ import CutOffRow from "@/features/waiting/CutOffRow.vue"
 import PromptSheet from "@/features/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/waiting/WaitingRow.vue"
 import { approvalOf } from "@/state/waiting/approval"
+import { openCount } from "@/features/waiting/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import EarlyRows from "@/features/lab/shared/EarlyRows.vue"
@@ -124,12 +131,12 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
- * The Lab on a phone, one column in the order things need the user: what waits
- * for a decision, what runs, the machines that are away, the projects used last, a few sessions
- * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
- * held, its details; the bar
- * at the bottom starts a session. The name in the title bar shows whole or not at all;
- * the bar has no pill, as what waits stands first on this page.
+ * The Lab on a phone, one column in the order things need the user: where KT runs, the way
+ * to a model while there is none, what waits for a decision, what runs, the machines that are
+ * away, the projects used last, a few sessions saved lately, each with the way to all of them,
+ * then package groups. A running row opens its conversation and, held, its details; the bar at
+ * the bottom starts a session. The name in the title bar shows whole or not at all; the bar has
+ * no pill, as what waits stands first on this page.
  */
 const props = defineProps({
   bench: { type: Object, required: true },
@@ -153,6 +160,9 @@ const waiting = useWaiting()
 const go = inject(GO, tabs.openTab)
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
+// Nothing that needs a model stands above the way to one.
+const setupFirst = computed(() => !sessions.value.length && startsWithSetup())
 
 const items = waiting.items
 const open = waiting.all

@@ -137,10 +137,19 @@ the launcher.
 their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
 `setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
 (`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
-(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+(`msi-hooks.wxs`).
+
+KT is installed once, whichever of the two brings it. The `.msi` runs the uninstaller of `setup.exe` before
+it copies files (`KtRemoveSetup`) and installs into its folder. `setup.exe` has the `.msi` removed: with
+windows on Tauri's page about an installed app, without them in `KT_REMOVE_MSI`, where Windows asks for the
+rights of an administrator unless setup has them.
 
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
-and `bootstrap/` with the libraries of packages in them. An update does neither.
+and `bootstrap/` with the libraries of packages in them. An update does neither, and an uninstaller that
+another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
+are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
+`setup.exe` holds (`KT_REPLACING`). Commands and starts that name the folder of the old KT follow the app at its
+next start (`refresh_installed_shims`, `hosting/at_login/moved.py`).
 
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
@@ -206,6 +215,9 @@ which way a build went:
 | `APPLE_API_KEY_P8` | an App Store Connect **team** key, the text of the `.p8` file |
 | `APPLE_API_KEY_ID` | its Key ID |
 | `APPLE_API_ISSUER_ID` | its Issuer ID |
+
+`python packaging/desktop/macos/account.py` makes the certificate with the owner of the account and
+puts all five into the repository; `--renew` does it once a year for the certificate alone.
 
 `APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` can stand in
 for the three `APPLE_API_*` ones. Developer ID certificates are valid for one year; builds

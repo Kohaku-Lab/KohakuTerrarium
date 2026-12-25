@@ -122,6 +122,61 @@ export function traceRows(messages = []) {
   return rows.reverse()
 }
 
+// What only says that a request or a turn began or ended, and text that its message has too.
+const RUN_NOISE = new Set([
+  "processing_start",
+  "processing_end",
+  "assistant_round_start",
+  "text_chunk",
+  "cache_stats",
+  "turn_token_usage",
+])
+const RUN_KINDS = {
+  agent_attached: "prompt",
+  user_message: "user",
+  assistant_message: "assistant",
+  tool_call: "tool",
+  tool_result: "result",
+  token_usage: "tokens",
+}
+
+function recordedText(event) {
+  const content = event.message?.content ?? event.content
+  return typeof content === "string"
+    ? content
+    : eventPreview({ content }) || event.message?.reasoning_content || ""
+}
+
+/** A message without words of its own; each call in it is a row by itself. */
+function isOnlyCalls(event) {
+  return (
+    event.type === "assistant_message" && event.message?.tool_calls?.length && !recordedText(event)
+  )
+}
+
+/** The recorded events of an agent that a plugin ran beside a creature, newest first. */
+export function runRows(events = []) {
+  return events
+    .filter((event) => !RUN_NOISE.has(event.type) && !isOnlyCalls(event))
+    .map((event) => ({
+      key: `run:${event.event_id}`,
+      name: event.name || "",
+      kind: RUN_KINDS[event.type] || event.type,
+      ts: toMs((event.ts || 0) * 1000),
+      preview: runPreview(event).slice(0, 200),
+      event,
+    }))
+    .reverse()
+}
+
+function runPreview(event) {
+  if (event.type === "agent_attached") return event.system_prompt || ""
+  if (event.type === "tool_call") return safeJson(event.args ?? {})
+  if (event.type === "tool_result") return String(event.error || event.output || "")
+  if (event.type === "token_usage") return `${event.prompt_tokens} → ${event.completion_tokens}`
+  return recordedText(event) || String(event.error || event.detail || "")
+}
+
 const _logRowCache = new WeakMap()
 
 /** Log stream lines as rows, newest last (tail order); keyed by the line's `seq`, one row object per line. */
@@ -174,6 +229,7 @@ export function rowPayload(row) {
   if (row.message) return row.message
   if (row.part) return row.part
   if (row.line) return row.line
+  if (row.event) return row.event
   return row
 }
 

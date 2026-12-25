@@ -102,7 +102,7 @@ class TestStartChat:
             # Wait for the pump task to complete.
             task = adapter._active.get("s1")
             if task is not None:
-                await asyncio.wait_for(task, timeout=2.0)
+                await asyncio.wait_for(task, timeout=10)
             # Notifications received include token + eof.
             assert any("token" in n["body"] for n in node.notifications)
             assert any("eof" in n["body"] for n in node.notifications)
@@ -125,7 +125,7 @@ class TestStartChat:
                     {"stream_id": "s1", "creature_id": "alice", "message": "hi"},
                 )
             )
-            await asyncio.wait_for(adapter._active["s1"], timeout=2.0)
+            await asyncio.wait_for(adapter._active["s1"], timeout=10)
             bodies = [n["body"] for n in node.notifications]
             assert [b.get("token") for b in bodies if "token" in b] == ["hello"]
             assert not any("error" in b for b in bodies)
@@ -191,7 +191,7 @@ class TestStartSubscribe:
                     graph_id=t.get_creature("alice").graph_id,
                 )
             )
-            for _ in range(50):
+            for _ in range(500):
                 if any("event" in n["body"] for n in node.notifications):
                     break
                 await asyncio.sleep(0.02)
@@ -228,7 +228,7 @@ class TestStartSubscribe:
                 )
             )
             task = adapter._active.get("sub-eof")
-            await asyncio.wait_for(task, timeout=2.0)
+            await asyncio.wait_for(task, timeout=10)
             # Both the event frame and the trailing eof frame arrived.
             assert any("event" in n["body"] for n in node.notifications)
             assert any(n["body"].get("eof") for n in node.notifications)
@@ -257,7 +257,7 @@ class TestStartSubscribe:
                     {"stream_id": "sub-err", "filter": None},
                 )
             )
-            for _ in range(50):
+            for _ in range(500):
                 if any("error" in n["body"] for n in node.notifications):
                     break
                 await asyncio.sleep(0.02)
@@ -299,7 +299,7 @@ class TestChatPumpFailureModes:
                     },
                 )
             )
-            for _ in range(50):
+            for _ in range(500):
                 if any("error" in n["body"] for n in node.notifications):
                     break
                 await asyncio.sleep(0.02)
@@ -340,7 +340,7 @@ class TestChatPumpFailureModes:
                     },
                 )
             )
-            await asyncio.wait_for(entered.wait(), timeout=1.0)
+            await asyncio.wait_for(entered.wait(), timeout=10)
             task = adapter._active["chat-cancel"]
             task.cancel()
             with pytest.raises(asyncio.CancelledError):

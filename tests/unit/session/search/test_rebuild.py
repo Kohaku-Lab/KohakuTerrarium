@@ -20,8 +20,8 @@ from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.history import rebuild_index_cli
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.search.rebuild import (
     RebuildRefused,
     inspect_index,

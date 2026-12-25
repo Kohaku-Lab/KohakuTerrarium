@@ -37,6 +37,7 @@ from kohakuterrarium.launcher.paths import (
     version_dir,
     versions_dir,
 )
+from kohakuterrarium.launcher.pointer import left_version
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
@@ -54,7 +55,11 @@ from kohakuterrarium.launcher.tree_ops import (
     write_active_pointer,
 )
 from kohakuterrarium.launcher.trouble import words
-from kohakuterrarium.launcher.trouble.kinds import OF_THE_COMPUTER, trouble_of
+from kohakuterrarium.launcher.trouble.kinds import (
+    OF_THE_COMPUTER,
+    OF_THE_LIST,
+    trouble_of,
+)
 from kohakuterrarium.launcher.versions import is_newer, version_key
 
 
@@ -226,6 +231,7 @@ def _install_from_feed(
     *,
     is_update: bool,
     ahead: bool = False,
+    unasked: bool = False,
 ) -> UpdateResult:
     """Resolve and install a feed release unless an update is current.
 
@@ -233,7 +239,7 @@ def _install_from_feed(
     is for another Python, for which a pin that cannot be met is passed over. Otherwise
     an update returns a successful ``up-to-date`` result when the resolved version is
     already active, or is not newer than it unless the user pinned a version.
-    ``ahead`` as :func:`run_update` takes it.
+    ``ahead`` and ``unasked`` as :func:`run_update` takes them.
     """
     _safe_progress(progress, "resolve", 0.0, words.say(words.CHECKING))
     current = read_active_pointer()
@@ -255,14 +261,18 @@ def _install_from_feed(
 
     if is_update and usable:
         stale = current.version == target.version or (
-            not cfg.pinned_version and not is_newer(target.version, current.version)
+            not cfg.pinned_version
+            and (
+                not is_newer(target.version, current.version)
+                or (unasked and target.version == left_version())
+            )
         )
         if stale:
             _safe_progress(
                 progress,
                 "done",
                 100.0,
-                words.say(words.INSTALLED, version=target.version),
+                words.say(words.INSTALLED, version=current.version),
             )
             return UpdateResult(
                 ok=True,
@@ -337,7 +347,8 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
     """Install the initial release while the caller holds the update lock."""
     cfg = _settings.load()
     sweep_stale_partials()
-    if bundled_release_dir() is not None:
+    broken = bundled_release_dir() is not None
+    if broken:
         result = _install_from_bundled(progress)
         if result.ok:
             cfg.runtime.active_version = result.version
@@ -353,6 +364,9 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
             result.error,
         )
     result = _install_from_feed(cfg, progress, is_update=False)
+    if broken and result.trouble in OF_THE_LIST:
+        # an app without a release of its own to start: installing it again helps
+        result.trouble = words.NO_RELEASE
     if result.ok:
         cfg.runtime.active_version = result.version
         cfg.runtime.active_build_id = result.build_id
@@ -365,8 +379,16 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
     return result
 
 
+def comes_unasked(version: str) -> bool:
+    """Whether KT may move to ``version`` by itself: not to one the user went back from,
+    nor past the one they pinned."""
+    pinned = _settings.load().pinned_version
+    return version == pinned if pinned else version != left_version()
+
+
 def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult:
-    """Activate the bundled release when it is newer than the active one.
+    """Activate the bundled release when it is newer than the active one and
+    :func:`comes_unasked`.
 
     An active release for another Python gives way to the highest version this Python
     runs, bundled or installed.
@@ -384,6 +406,8 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
         active = highest_runnable()
         if active is not None and not is_newer(version, active.version):
             write_active_pointer(active.version, active.build_id)
+    elif not comes_unasked(version):
+        return UpdateResult(ok=True, skipped_reason="not-wanted")
     if active is not None and not is_newer(version, active.version):
         return UpdateResult(ok=True, skipped_reason="active-is-current")
     try:
@@ -487,19 +511,25 @@ def first_install(progress: ProgressCallback | None = None) -> UpdateResult:
 
 
 def run_update(
-    progress: ProgressCallback | None = None, *, ahead: bool = False
+    progress: ProgressCallback | None = None,
+    *,
+    ahead: bool = False,
+    unasked: bool = False,
 ) -> UpdateResult:
     """Install a newer release from the active feed and persist the result.
 
     ``ahead`` is for a release that starts later, while the present one runs: it is
-    compiled too.
+    compiled too. ``unasked`` is for one that KT starts by itself: it passes over the
+    version the user went back from.
     """
     progress = progress or _noop_progress
     cfg = _settings.load()
     try:
         with UpdateLock(lock_path()):
             sweep_stale_partials()
-            result = _install_from_feed(cfg, progress, is_update=True, ahead=ahead)
+            result = _install_from_feed(
+                cfg, progress, is_update=True, ahead=ahead, unasked=unasked
+            )
             cfg.runtime.last_check_at = _iso_now()
             if result.ok and result.skipped_reason is None:
                 cfg.runtime.active_version = result.version
@@ -524,11 +554,12 @@ def maybe_update(progress: ProgressCallback | None = None) -> UpdateResult:
         return UpdateResult(ok=True, skipped_reason="manual")
     if cfg.update.mode == "notify-on-launch":
         return UpdateResult(ok=True, skipped_reason="notify-only")
-    return run_update(progress)
+    return run_update(progress, unasked=True)
 
 
 def rollback() -> UpdateResult:
-    """Activate the most recent non-active release and require a restart."""
+    """Activate the most recent non-active release and require a restart; the one left
+    does not come back unasked."""
     try:
         with UpdateLock(lock_path()):
             try:
@@ -604,6 +635,7 @@ __all__ = [
     "UpdateResult",
     "ProgressCallback",
     "newer_than_package",
+    "comes_unasked",
     "package_channel",
     "package_release",
     "first_install",

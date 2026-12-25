@@ -281,7 +281,7 @@ describe("useAttentionEffects", () => {
       scope: "graph-a",
       tab: "reviewer",
       kind: "completed",
-      summary: "All checks passed.",
+      summary: "**All** checks passed: | Suite | Red | |---|--| | unit | 0 |",
     })
     expect(notifications).toHaveLength(2)
     expect(notifications[0].title).toBe("attention.notify.waitingTitle")
@@ -290,7 +290,7 @@ describe("useAttentionEffects", () => {
     )
     expect(notifications[1].title).toBe("attention.notify.completedTitle")
     expect(notifications[1].options.body).toBe(
-      "attention.notify.completedBodySummary: target=graph-a/reviewer, summary=All checks passed.",
+      "attention.notify.completedBodySummary: target=graph-a/reviewer, summary=All checks passed: Suite Red unit 0",
     )
     wrapper.unmount()
   })

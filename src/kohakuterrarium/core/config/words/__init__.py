@@ -14,6 +14,7 @@ from kohakuterrarium.core.config.words import (
     files,
     kinds,
     notes,
+    options,
     packages,
     parts,
     pieces,
@@ -49,6 +50,7 @@ SENTENCES = _ordered(
     | files.WORDS
     | kinds.WORDS
     | notes.WORDS
+    | options.WORDS
     | packages.WORDS
     | parts.WORDS
     | recipes.WORDS
@@ -76,6 +78,9 @@ _SHAPES = {
     "column": r"\d+",
     "where": r"[^\n]+",
     "class": r"[\w.]+",
+    "entry": r"\S+",
+    "setting": "[^`]+",
+    "service": r"\S+",
     "path": _NO_PLACE,
     "context": _NO_PLACE,
     "cause": _NO_PLACE,
@@ -86,6 +91,8 @@ _LONGEST = 2000
 _PLACES = 5
 # A field that holds a sentence, one that holds a piece, and one that may.
 _SAID = frozenset({"said"})
+# One that holds a sentence where KT has the words, else any text.
+_REASON = frozenset({"why"})
 # What the package of a plugin says in the languages it knows.
 _BY_PACKAGE = frozenset({"instead"})
 _PIECE = frozenset({"wanted", "part"})
@@ -135,6 +142,8 @@ def _found(table: Table, text: str, language: str) -> str | None:
                 if piece is not None:
                     value = piece
                     close.add(name)
+                elif name in _REASON:
+                    value = translated(value, language)
             values[name] = value
         else:
             words = others[LANGUAGES.index(language)]

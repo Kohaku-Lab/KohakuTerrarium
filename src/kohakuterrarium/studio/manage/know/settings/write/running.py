@@ -3,12 +3,23 @@
 from dataclasses import asdict
 from typing import Any
 
+from kohakuterrarium.core.config.attention import (
+    ADDRESSED,
+    EVERYONE,
+    MODES,
+    NAMED,
+)
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.codex.image.budget import (
     global_image_count,
     save_image_count,
     valid_image_count,
+)
+from kohakuterrarium.llm.pictures.choice import (
+    CREATURE_DECIDES,
+    get_last_pictures,
+    get_picture_model,
 )
 from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
@@ -17,6 +28,7 @@ from kohakuterrarium.llm.profiles.compaction.idle import (
 )
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity.llm import pictures
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
     get_default,
@@ -35,6 +47,7 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
 from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
@@ -110,6 +123,43 @@ COMPACTIONS = group(
     _set_compactions,
     "It holds from the next compaction on, for running creatures too. A creature that "
     "names a model or a number for it in its own settings keeps that one.",
+)
+
+
+def _set_pictures(here: Any, new: dict[str, Any]) -> None:
+    changes = dict(new)
+    if "model" in changes:
+        changes["model"] = _model(changes["model"])
+    try:
+        pictures.change_settings(changes)
+    except ValueError as exc:
+        raise InvalidRequestError(str(exc)) from exc
+
+
+def _last_pictures(given: Any) -> int:
+    word = str(given).strip().lower()
+    return CREATURE_DECIDES if word in ("creature", "-1") else whole(given)
+
+
+PICTURES = group(
+    [
+        Value(
+            "model",
+            "a picture model as provider/model from kt_look at='settings/picture-model', "
+            "or none: that of the service the user is signed in to",
+            lambda here: get_picture_model(),
+        ),
+        Value(
+            "last_pictures",
+            "how many of the last pictures of a conversation go along with every "
+            "request: 0 to 16, or creature: it decides itself",
+            lambda here: get_last_pictures(),
+            _last_pictures,
+        ),
+    ],
+    _set_pictures,
+    "It holds from the next picture on, for every creature with the tool image_gen whose "
+    "conversation or own settings do not name another model.",
 )
 
 
@@ -211,6 +261,54 @@ SPAWN = group(
     "It holds at once, for teams at work too.",
 )
 
+
+async def _save_attention(here: Any, new: dict[str, Any]) -> None:
+    attention.save_settings(new)
+
+
+def _attention(name: str):
+    return lambda here: getattr(attention.load_settings(), name)
+
+
+ATTENTION = group(
+    [
+        Value(
+            "mode",
+            f"{ADDRESSED}: those a message is for read it at once, the others later; "
+            f"{EVERYONE}: everybody at once; {NAMED}: only who is named",
+            _attention("mode"),
+            one_of(*MODES),
+        ),
+        Value(
+            "quiet_seconds",
+            "the others read once the channel has been quiet for so many seconds",
+            _attention("quiet_seconds"),
+            float,
+        ),
+        Value(
+            "messages",
+            "or once so many messages wait, a whole number from 1",
+            _attention("messages"),
+            whole,
+        ),
+        Value(
+            "pause_seconds",
+            "the least number of seconds between two such readings of one creature",
+            _attention("pause_seconds"),
+            float,
+        ),
+        Value(
+            "active_turns",
+            "a message of the user is for those who wrote in the channel within so many "
+            "of their last turns, a whole number from 0",
+            _attention("active_turns"),
+            whole,
+        ),
+    ],
+    _save_attention,
+    "It holds at once. A channel or a creature may say otherwise for itself.",
+)
+
 LOGS = group(
     [
         Value(
@@ -266,6 +364,8 @@ __all__ = [
     "IMAGES",
     "LOGS",
     "MODELS",
+    "PICTURES",
+    "ATTENTION",
     "SPAWN",
     "SUMMARIES",
     "go_on_without_asking",

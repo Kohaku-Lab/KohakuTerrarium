@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.asked import Asked
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -22,6 +24,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Caller, Kind
+from kohakuterrarium.api.ws.sources import FOLDERS, PREFS, RUNS, SAVED
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
@@ -72,6 +75,7 @@ def client(lists, tmp_path):
     app = FastAPI()
     app.state.auth_config = AuthConfig()
     app.state.push = Push(app, tmp_path)
+    app.state.asked = Asked()
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
@@ -220,7 +224,7 @@ class TestNews:
         monkeypatch.setitem(changes_mod.KINDS, "slow", lists.kind("slow", news=True))
         directory = OwnDirectory()
         set_service(SimpleNamespace(directory=directory))
-        report = {"graphs": {}, "about": {}, "full": True}
+        report = {"graphs": {}, "about": {}, "stirs": 0, "full": True}
         began = time.monotonic()
         with client.websocket_connect(URL) as ws:
             _watch(ws, "slow", "fast")
@@ -238,6 +242,99 @@ class TestNews:
         assert directory.on_change == directory.on_start == []
 
 
+class _Node(SimpleNamespace):
+    """A server whose creatures run in a process that says when something moved there."""
+
+    def __init__(self):
+        super().__init__(directory=OwnDirectory(is_current=True), workers=())
+
+    def connected_nodes(self):
+        return self.workers
+
+    def stir(self):
+        now = {"graphs": {}, "about": {}, "stirs": self.directory.stirs + 1}
+        self.directory.take(now)
+
+
+class TestAtRest:
+    """A beat reads a list only when something it is made of has moved."""
+
+    @pytest.fixture
+    def node(self, lists, monkeypatch):
+        kinds = {
+            "fast": lists.kind("fast"),
+            "runs": lists.kind("runs", of=(RUNS,)),
+            "saved": lists.kind("saved", of=(SAVED, FOLDERS)),
+            "prefs": lists.kind("prefs", of=(PREFS,)),
+            "timed": lists.kind("timed", of=(RUNS,), by_time=True),
+        }
+        monkeypatch.setattr(changes_mod, "KINDS", kinds)
+        monkeypatch.setattr(changes_mod, "SELDOM", 1000)
+        lists.values = {"fast": 0, "runs": 0, "saved": 0, "prefs": 0, "timed": []}
+        return _Node()
+
+    def _beats(self, lists, count=4):
+        """The kinds that ``count`` more beats have read."""
+        lists.reads.clear()
+        deadline = time.monotonic() + 20
+        while lists.reads.count("fast") < count:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        return set(lists.reads) - {"fast"}
+
+    def test_each_list_is_read_when_what_it_is_made_of_moved(
+        self, client, lists, node, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        (tmp_path / "sessions" / "mirror").mkdir(parents=True)
+        set_service(node)
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, *lists.values)
+            self._beats(lists)
+            assert self._beats(lists) == set()
+
+            lists.values["runs"] = 1
+            client.portal.call(node.stir)
+            assert _told(ws)["kinds"] == ["runs"]
+            assert "saved" not in lists.reads and "prefs" not in lists.reads
+
+            self._beats(lists)
+            for name in ("one.kohakutr", "mirror/two.kohakutr"):
+                (tmp_path / "sessions" / name).write_bytes(b"")
+                assert self._beats(lists) == {"saved"}
+            (tmp_path / "config" / "ui_prefs.json").write_text("{}")
+            assert self._beats(lists) == {"prefs"}
+
+            # What it tells changes with the time, once there is something to tell.
+            lists.values["timed"] = [{"until": "noon"}]
+            client.portal.call(node.stir)
+            self._beats(lists)
+            assert self._beats(lists) == {"timed"}
+
+    def test_where_nobody_tells_every_beat_reads(self, client, lists, node):
+        set_service(node)
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast", "runs")
+            self._beats(lists)
+            assert self._beats(lists) == set()
+            # Of another machine only its answers tell.
+            node.workers = ("worker",)
+            assert self._beats(lists) == {"runs"}
+            node.workers = ()
+            self._beats(lists)
+            assert self._beats(lists) == set()
+            # A request that is worked on may change something at any time.
+            client.app.state.asked.begins()
+            assert self._beats(lists) == {"runs"}
+            client.app.state.asked.ends()
+            # One that failed is read again until it can be read.
+            lists.values["runs"] = RuntimeError("the node answers late")
+            client.portal.call(node.stir)
+            for _ in range(3):
+                assert _told(ws)["kinds"] == ["runs"]
+
+
 @pytest.fixture
 def accounts(tmp_path, monkeypatch):
     """The whole app with required accounts, a pool of engines and a fast beat."""
@@ -252,8 +349,8 @@ def accounts(tmp_path, monkeypatch):
     ensure_migrated()
     set_service(None)
     with connection() as conn:
-        for name in ("alice", "bob"):
-            create_user(conn, name, "x", bcrypt_rounds=_ROUNDS)
+        for name, role in (("alice", "admin"), ("bob", "user")):
+            create_user(conn, name, "x", role=role, bcrypt_rounds=_ROUNDS)
     app = create_app()
     app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=_ROUNDS)
@@ -280,19 +377,75 @@ def _creature(tmp_path) -> Path:
     return creature
 
 
+def _runs(client, creature: Path) -> str:
+    made = client.post(
+        "/api/sessions/active/creature",
+        json={"config_path": str(creature), "pwd": str(creature.parent)},
+    )
+    assert made.status_code == 200, made.text
+    return made.json()["session_id"]
+
+
+OF_CREATURE = ("modules", "triggers", "memory")
+
+
 class TestEveryKind:
+    def test_a_page_hears_of_what_was_set_in_another_window(
+        self, accounts, tmp_path, monkeypatch
+    ):
+        # At once, not when their beat comes.
+        for name, kind in changes_mod.KINDS.items():
+            monkeypatch.setitem(changes_mod.KINDS, name, replace(kind, beats=10**9))
+        with TestClient(accounts):
+            alice = _signed_in(accounts, "alice")
+            session_id = _runs(alice, _creature(tmp_path))
+            of_probe = f"/api/sessions/{session_id}/creatures/probe"
+            kinds = {name: f"{name}:{session_id}/probe" for name in OF_CREATURE}
+            told_by = [
+                # Its plugin says at once that the switch was turned on.
+                (kinds["modules"], "put", "/api/settings/browser", {"open": True}),
+                (
+                    kinds["triggers"],
+                    "post",
+                    f"{of_probe}/triggers",
+                    {"prompt": "Look.", "every_minutes": 60},
+                ),
+                (
+                    kinds["memory"],
+                    "put",
+                    f"{of_probe}/memory",
+                    {"name": "cats", "text": "two", "base": ""},
+                ),
+                (
+                    "settings",
+                    "post",
+                    "/api/settings/keys",
+                    {"provider": "openai", "key": "sk-of-a-test"},
+                ),
+                ("accounts", "post", "/api/auth/invitations", {}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "free"}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "ask"}),
+            ]
+            for kind, how, address, body in told_by:
+                with alice.websocket_connect(URL) as ws:
+                    frame = _watch(ws, kind)
+                    while kind not in frame["kinds"]:
+                        frame = _told(ws)
+                    answer = getattr(alice, how)(address, json=body)
+                    assert answer.is_success, (address, answer.text)
+                    assert _told(ws) == {"type": "changed", "kinds": [kind]}
+
     def test_a_quiet_healthy_server_reports_nothing(self, accounts, tmp_path):
         creature = _creature(tmp_path)
         with TestClient(accounts):
             alice = _signed_in(accounts, "alice")
-            made = alice.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(creature), "pwd": str(creature.parent)},
-            )
-            assert made.status_code == 200, made.text
-            session_id = made.json()["session_id"]
+            session_id = _runs(alice, creature)
             names = [
-                f"{name}:{session_id}" if kind.of_one else name
+                (
+                    f"{name}:{session_id}" + "/probe" * (name in OF_CREATURE)
+                    if kind.of_one
+                    else name
+                )
                 for name, kind in changes_mod.KINDS.items()
             ]
             with alice.websocket_connect(URL) as ws:

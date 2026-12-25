@@ -50,7 +50,8 @@ def loadable_names(source: str) -> set[str]:
     return {klass.name for klass in classes_of(source)} | set(tool_functions(source))
 
 
-def _bases(klass: ast.ClassDef) -> set[str]:
+def base_names(klass: ast.ClassDef) -> set[str]:
+    """What the classes are called that ``klass`` is made of."""
     return {_name(base) for base in klass.bases}
 
 
@@ -69,8 +70,8 @@ def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
             return name
     base = _BASES.get(kind)
     others = set(_BASES.values()) - {base} if base else set()
-    own = [klass for klass in classes if base in _bases(klass)]
-    open_ = [klass for klass in classes if not _bases(klass) & others]
+    own = [klass for klass in classes if base in base_names(klass)]
+    open_ = [klass for klass in classes if not base_names(klass) & others]
     found = [one.name for one in own] + functions
     found += [one.name for one in [*open_, *classes]]
     return found[0] if found else None
@@ -99,6 +100,28 @@ def class_description(source: str, name: str) -> str:
     return ""
 
 
+def module_description(source: str, name: str = "") -> str:
+    """What a file says the tool, plugin or sub-agent in it is for, else ""."""
+    body = _body(source)
+    first = (ast.get_docstring(ast.Module(body, [])) or "").split("\n")[0].strip()
+    return class_description(source, name) or _configured(body) or first
+
+
+def _configured(body: list[ast.stmt]) -> str:
+    """The ``description`` of the first sub-agent config in the file."""
+    for node in body:
+        match node:
+            case ast.Assign(value=ast.Call() as call) | ast.AnnAssign(
+                value=ast.Call() as call
+            ) if (_name(call.func) == "SubAgentConfig"):
+                for given in call.keywords:
+                    if given.arg == "description" and isinstance(
+                        given.value, ast.Constant
+                    ):
+                        return str(given.value.value or "")
+    return ""
+
+
 def class_constants(source: str, name: str, wanted: Iterable[str]) -> dict[str, Any]:
     """The ``wanted`` attributes that the class ``name`` itself sets to a constant."""
     klass = next((one for one in classes_of(source) if one.name == name), None)
@@ -117,10 +140,12 @@ def class_constants(source: str, name: str, wanted: Iterable[str]) -> dict[str, 
 
 
 __all__ = [
+    "base_names",
     "class_constants",
     "class_description",
     "class_of_module",
     "classes_of",
+    "module_description",
     "loadable_names",
     "tool_functions",
 ]

@@ -3,6 +3,7 @@
     <!-- Header strip — full viewport width so the session name +
          metadata line up with the tabs and content below. -->
     <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
+      <LookPair v-if="touch" :creatures="detail.meta?.live_graph_manifest?.creatures || []" class="shrink-0" data-test="saved-faces" />
       <div class="min-w-0 flex-1">
         <h1 v-if="!touch" class="kt-text-h2 font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
         <p class="text-secondary kt-text-caption" :class="touch ? 'm-0' : 'truncate'">
@@ -66,6 +67,7 @@ import { historyRow } from "@/state/sessions/saved/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
 import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
+import LookPair from "@/features/looks/figure/LookPair.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"

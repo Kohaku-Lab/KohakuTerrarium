@@ -158,7 +158,7 @@ Who has set one of them, in a config, in a saved session or as a default in Sett
 first of all that this limit does not hold any more, until it is set at its new place.
 
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
-languages; the page and `kt-ui` show the one of the user:
+languages; the page and ktui show the one of the user:
 
 ```yaml
 creatures:
@@ -243,7 +243,7 @@ the `label` and `doc` of [`option_schema()`](plugins.md#settings-of-a-plugin) of
 | `settings.moduleValue.<value>` | the same for a value |
 
 `<type>` is `plugin`, `tool`, `native_tool` (a tool that the model's service runs) or `subagent`. The page,
-Studio, `kt-ui` and `/module` show these texts. What a file does not say is shown in English; a file that
+Studio, ktui and `/module` show these texts. What a file does not say is shown in English; a file that
 cannot be read counts as not there. `kt validate` names keys that fit no module, option or value.
 KohakuTerrarium 2.x does not read the folder.
 
@@ -312,7 +312,7 @@ classmethod that builds it from a resolved profile:
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
-from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -359,6 +359,9 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # a sign of life
   tell_sign(Sign.THINKS)  # the model thinks
   ```
+
+  An [external creature](external-creatures.md#host-services) tells it the same way from
+  inside `run_turn`.
 - An error may say what it is in an attribute `refusal`, a dict. The chat, the
   terminal and the first run then show a heading and what helps, in the
   language of the user:
@@ -474,7 +477,7 @@ answer nothing is said, and nothing is installed by itself. A package that is be
 
 - The first page: one line with the names of all of them and **Update all**. **Not now** puts it away until
   something else is newer. ktui, `kt run` and `kt resume` name them once a day; `kt update --all` updates them.
-- **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
+- **Library** → **Installed**: "0.4.8 is available" in its row, with **Update** beside it.
 - The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
   package. When it cannot show the provider's own list of models yet, the line says that a
   newer version may bring it.
@@ -606,7 +609,7 @@ kt marketplace reset                         # restore the default-only source l
 | Form | Resolves to |
 |---|---|
 | `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it, one whose author names your KohakuTerrarium first; when none does, the newest is installed with a note |
-| `@kt-biome@v4.1.0` | Exact version pin (yanked versions allowed for reproducibility) |
+| `@kt-biome@v4.1.0` | Exact version pin, with or without the `v` (yanked versions allowed for reproducibility) |
 | `@myfork/kt-biome` | `kt-biome` restricted to the source aliased `myfork` |
 
 ### Configuring sources
@@ -628,7 +631,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### Browsing from the app
 
-The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
+The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons and what KT recommends first), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
 
 ## Discovery commands
 

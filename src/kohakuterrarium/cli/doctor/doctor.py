@@ -2,7 +2,8 @@
 
 Thin CLI wrapper over :mod:`kohakuterrarium.validate`: same checks,
 raise-instead-of-warn semantics, rendered as a ✓/✗ report.  Exit code
-is 0 only when every executed check passed; warnings about the creature's
+is 0 only when no executed check failed; what is only not set up yet is
+marked with – and fails nothing.  Warnings about the creature's
 config and what is open are listed after the checks and change nothing about it.
 """
 
@@ -11,7 +12,7 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
-from kohakuterrarium.cli.entry.window import installed_app
+from kohakuterrarium.cli.entry.window import installed_app, window_missing
 from kohakuterrarium.cli.install.shims import shims_summary
 from kohakuterrarium.cli.install.told import several_lines
 from kohakuterrarium.cli.doctor.open_things import open_things_lines
@@ -19,7 +20,7 @@ from kohakuterrarium.cli.validate import fault_line, summary
 from kohakuterrarium.cli.doctor.way_out import out_of_reach, places, way_out
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
-from kohakuterrarium.errors import KTError, PackageError
+from kohakuterrarium.errors import KTError, NoModelYetError, PackageError
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -35,7 +36,11 @@ from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import missing_links, shown_name
 from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
-from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
+from kohakuterrarium.serving.desktop.webview_probe import (
+    WINDOW,
+    describe,
+    native_window_available,
+)
 from kohakuterrarium.studio.persistence.files.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
@@ -50,6 +55,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 LOOK_SECONDS = 20.0
+NOT_YET = "Nothing is broken. What is marked with – is not set up yet."
 
 # Their libraries are built per system: one made for a newer system fails to load.
 COMPILED_PACKAGES = (
@@ -93,6 +99,13 @@ def _compiled_packages() -> str:
             "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
         )
     return ", ".join(loaded)
+
+
+def _window() -> str:
+    """Whether ``kt app`` opens a window here, or what it still needs."""
+    if installed_app():
+        return WINDOW
+    return (native_window_available() and window_missing()) or describe()
 
 
 def _installed_packages() -> str:
@@ -164,6 +177,7 @@ def doctor_cli(
         ping: Also make one real LLM round-trip (network).
     """
     results: list[tuple[str, bool, str]] = []
+    not_yet: set[str] = set()
     warnings: list[str] = []
     in_package: list[str] = []
 
@@ -196,19 +210,26 @@ def doctor_cli(
 
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
-    run(say("desktop window"), lambda: WINDOW if installed_app() else describe())
+    run(say("desktop window"), _window)
     run(say("compiled packages"), _compiled_packages)
     run(say("way to the internet"), way_out)
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
         name = selector or say("default")
+        label = say("llm resolves ({name})", name=name)
         note = say("(not contacted: --ping makes a real request)")
         untested = "" if ping else f"  {note}"
-        resolved = run(
-            say("llm resolves ({name})", name=name),
-            lambda: validate.llm(selector) + untested,
-        )
+
+        def _model() -> str:
+            """Validate the model; a KT that has none yet lacks it, and nothing fails."""
+            try:
+                return validate.llm(selector) + untested
+            except NoModelYetError as exc:
+                not_yet.add(label)
+                return told(str(exc), WORDS, say)
+
+        resolved = run(label, _model) and label not in not_yet
         backend_type = _package_backend_type(selector) if resolved else ""
         if backend_type:
             run(
@@ -266,7 +287,7 @@ def doctor_cli(
     width = max(cells(label) for label, _ok, _d in results)
     all_ok = True
     for label, ok, detail in results:
-        mark = "✓" if ok else "✗"
+        mark = "–" if label in not_yet else "✓" if ok else "✗"
         line = f" {mark} {label}{' ' * (width - cells(label))}"
         if detail:
             line += f"  {detail}"
@@ -293,7 +314,8 @@ def doctor_cli(
     print()
     print("\n".join(open_things_lines()))
     print()
-    print(say("All checks passed." if all_ok else "Some checks FAILED — see above."))
+    verdict = NOT_YET if not_yet else "All checks passed."
+    print(say(verdict if all_ok else "Some checks FAILED — see above."))
     return 0 if all_ok else 1
 
 

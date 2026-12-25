@@ -31,7 +31,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.errors import (
     ConfigError,
     ExternalBackendBindingError,
-    LLMNotConfiguredError,
+    NoModelYetError,
     PackageError,
     UnusableResponseError,
 )
@@ -132,6 +132,7 @@ def llm(selector: str | None = None) -> str:
     that class instead; no provider is built for it.
 
     Raises:
+        NoModelYetError: No model is connected and none is named.
         LLMNotConfiguredError: No profile resolves for the selector, or nobody
             is signed in to its subscription.
         ValueError: The profile resolves but credentials are missing.
@@ -142,9 +143,7 @@ def llm(selector: str | None = None) -> str:
         if named := selector or get_default_model():
             raise unresolved_model(named)
         check_profiles_readable()
-        raise LLMNotConfiguredError(
-            f"No model is connected yet — run: {to_run('kt setup')}"
-        )
+        raise NoModelYetError(f"No model is connected yet — run: {to_run('kt setup')}")
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)
         if not (isinstance(cls, type) and issubclass(cls, ExternalCreature)):

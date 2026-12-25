@@ -96,12 +96,17 @@ It also wakes when
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
   reaches them with `group_send`;
+- a message in a channel it listens to names it with `@`, answers it, or has no other
+  listener. What others talk about there does not wake it: it reads that at its next wake.
+  While it rests, only its name, an answer to it or `@all` wakes it;
 - you wake it.
 
 A session you started yourself does not wake it, and neither does an answer it has
 already read by looking at the session. A wake that fails, for instance
-because the model cannot be reached, is tried again after 5, 30 and 120 minutes
-and then at the usual times.
+because the key is refused, is tried again after 5, 30 and 120 minutes and then
+at the usual times. A model service that does not answer is no such failure: the
+Gems [waits for it](#what-it-can-do), and only where you switched waiting off for the provider do
+these pauses hold for it too.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
@@ -164,7 +169,8 @@ Keys, tokens and passwords it only knows as set or not set.
 
 It can also show you: a frame goes around the button or field in the page you have open,
 with a line of text, and moves on when you have done that step, into another part of the
-page too. Try "show me how to add my own provider". You do every step yourself; Esc,
+page too. Try "show me how to add my own provider".
+Ask "how does Studio work?" or "how do channels work?", and it starts the lesson of that page. You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
 begins it. Your Gems sees which part of KT is open and which of these controls are in
 view, never what you type, and which session you had open last: "is this one expensive?"
@@ -371,7 +377,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
 - What you write to it in KT does not appear in QQ; its answers do.
 - **When it may write.** A message to it can be answered for 60 minutes, four times in a
-  private chat and five times in a group. Beyond that it writes by itself, at most 1000
+  private chat and five times in a group, or fifty times in a group that the owner of the
+  bot runs. Beyond that it writes by itself, at most 1000
   messages a day to one person or group and none between 0:00 and 6:00 in China, and only
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on

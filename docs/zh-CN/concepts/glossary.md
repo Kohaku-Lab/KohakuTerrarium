@@ -1,6 +1,6 @@
 ---
 title: 词汇表
-summary: 文件里用到的术语的白话解释。
+summary: 文档里用到的术语，用大白话解释。
 tags:
   - concepts
   - glossary
@@ -9,245 +9,207 @@ tags:
 
 # 词汇表
 
-这一页是给你在文件中间看到某个词卡住时的查找表。每一条都指向完整的概念文件。
+KohakuTerrarium 里这些词是什么意思。读文档时被某个词卡住了，就来这里查。每一条都链到完整的概念文档。
 
-## Creature / Creature
+<a id="creature--creature"></a>
 
-一个独立的 Agent。KohakuTerrarium 的第一等抽象。一只生物有控制器、工具、触发器、(通常有的) 子代理、输入、输出、会话、以及选用的插件。它可以单独执行，也可以放进生态瓶里。完整说明：[什么是 Agent](foundations/what-is-an-agent.md)。
+## Creature / 生物
+
+一只自成一体的 Agent，是 KohakuTerrarium 里的一等抽象。生物有控制器、工具、触发器、（通常还有）子代理、输入、输出、一个对话，还可以带插件。它可以单独运行，也可以放进生态瓶。完整说明：[什么是 Agent](foundations/what-is-an-agent.md)。
 
 ## Controller / 控制器
 
-生物内部的推理循环。从事件队列取事件、请 LLM 响应、派发返回的工具与子代理调用、把它们的结果当成新事件喂回去、决定是否继续。它不是“大脑”，LLM 才是大脑；控制器是让 LLM 在时间轴上运作的那层循环。完整说明：[控制器](modules/controller.md)。
+生物内部的推理循环。它从队列里取事件，让 LLM 回答，派发回答里带的工具和子代理调用，把结果当新事件喂回去，再决定要不要接着转。它不是“大脑”，LLM 才是；控制器是让 LLM 能持续行动的那个循环。完整说明：[控制器](modules/controller.md)。
 
 ## Input / 输入
 
-外界把用户消息交给生物的方式。实际上就是一种特殊的触发器：标记为 `user_input` 的那种。内建的有 CLI、TUI、以及 `none` (纯触发器驱动的生物)；音频/ASR 由 opt-in 的自定义模块提供。完整说明：[输入](modules/input.md)。
+外界把用户消息交给生物的方式。说白了就是一种特定的触发器：标着 `user_input` 的那种。内置的有 CLI、TUI 和 `none`（只靠触发器干活的生物）；音频 / ASR 是可选的自定义模块，要自己启用。完整说明：[输入](modules/input.md)。
 
 ## Trigger / 触发器
 
-任何不需要用户输入就可以把控制器叫醒的东西。计时器、idle 检测、webhook、频道 listener、监控条件都是触发器。每个触发器会把 `TriggerEvent` 推到生物的事件队列。完整说明：[触发器](modules/trigger.md)。
+不靠用户输入就能叫醒控制器的东西。定时器、空闲检测、webhook、频道监听、监控条件都算。每个触发器把 `TriggerEvent` 推进生物的事件队列。完整说明：[触发器](modules/trigger.md)。
 
 ## Output / 输出
 
-生物向外界说话的方式。一个路由器接收控制器产生的一切 (文字 chunk、工具活动、Token 用量)，然后分发到一个或多个 sink：stdout、TTS、Discord、文件。完整说明：[输出](modules/output.md)。
+生物怎么对外说话。路由器接收控制器发出的一切（文字片段、工具活动、Token 用量），分发给一个或多个 sink：stdout、TTS、Discord、文件。完整说明：[输出](modules/output.md)。
 
 ## Tool / 工具
 
-LLM 可以带参数调用的具名能力。shell 命令、文件编辑、网页搜索。工具也可以是消息总线、状态 handle、或一个嵌套 Agent，框架不管调用之后背后做什么。完整说明：[工具](modules/tool.md)。
+LLM 能带参数调用的一项有名字的能力。shell 命令、改文件、网页搜索都是。工具也可以是消息总线、状态句柄或嵌套的 Agent，调用背后到底做什么，框架不管。完整说明：[工具](modules/tool.md)。
 
 ## Sub-Agent / 子代理
 
-由父生物为某个有界任务派生出来的嵌套生物。有自己的上下文、(通常) 是父代理工具的子集。概念上也是一种工具：从 LLM 的角度看，调用子代理和调用任何工具没有两样。完整说明：[子代理](modules/sub-agent.md)。
+父生物为一件范围明确的任务创建的嵌套生物。它有自己的上下文，工具（通常）是父生物的一部分。概念上它也是工具：在 LLM 看来，调用子代理和调用任何工具没区别。完整说明：[子代理](modules/sub-agent.md)。
 
 ## TriggerEvent
 
-所有外部信号抵达生物时共享的那一个信封。用户输入、计时器触发、工具完成、频道消息、子代理输出，全部都变成 `TriggerEvent(type=..., content=...,...)`。一个信封、一条代码路径。完整说明：[组合一个 Agent](foundations/composing-an-agent.md)。
+所有外部信号进来时用的同一种信封。用户输入、定时器到点、工具完成、频道消息、子代理输出，全都变成 `TriggerEvent(type=..., content=..., ...)`。一种信封，代码路径就只有一条。完整说明：[组合一个 Agent](foundations/composing-an-agent.md)。
 
 ## Channel / 频道
 
-具名的广播管道。每一个订阅者都会收到任何送出的消息；
-[图](#graph--图)层级没有 queue / consume 的语义。频道活在生物的
-私有会话或图的共享 environment 里。一个 `send_channel` 工具加上
-`ChannelTrigger` 就是跨生物通讯的方式。完整说明：[频道](modules/channel.md)。
+有名字的广播管道。每个订阅者都收到上面发的每一条消息；在[团队](#graph--图)这一层没有排队消费这回事。频道要么在某只生物私有的对话里，要么在团队共用的 environment 里。生物之间通信，靠的就是 `send_channel` 工具加 `ChannelTrigger`。完整说明：[频道](modules/channel.md)。
 
-## Output wiring / 输出接线
+<a id="output-wiring--输出接线"></a>
 
-框架层级的配置，把生物轮次结束的输出自动送到指定的目标。在生物配置里用 `output_wiring:` 宣告；每一轮结束时，框架把一个 `creature_output` TriggerEvent 直接推进指定的目标生物的事件队列。不需要调用 `send_channel`、也不经过频道，它走的是和其他触发器一样的事件路径。**确定性的 pipeline 边** 用输出接线；条件性、广播、观察类的流量留给频道。完整说明：[生态瓶使用指南的输出接线一节](../guides/terrariums.md#输出接线)。
+## Output wiring / 输出转发
 
-## creature_output (事件型别)
+框架层面的一项配置：把生物每轮结束时的输出送到别处。在生物配置里用 `output_wiring:` 声明；每轮结束时，框架往列出的每只目标生物的事件队列里发一个 `creature_output` `TriggerEvent`。不用调用 `send_channel`，也不经过频道：走的是和其他触发器一样的事件路径。固定的流水线用输出转发；有条件的、广播的、旁观类的流量留给频道。完整说明：[生态瓶使用指南的输出转发一节](../guides/terrariums.md#输出接线)。
 
-框架在每个 `output_wiring` entry 的一轮结束时发出的 TriggerEvent 类型。context 带着 `source`、`target`、`with_content`、`source_event_type`、以及每个来源生物独立累加的 `turn_index`；来源没有完成那一轮、或一句话也没说时，另有一个 `note`。目标生物上注册的插件会通过正常的 `on_event` hook 收到它。
+<a id="creature_output-事件型别"></a>
 
-## Session / 会话
+## creature_output（事件类型）
 
-每只生物的 **私有** 状态：记忆、私有频道、TUI 参照、正在跑的 job 的 store。序列化到 `.kohakutr` 文件。一个生物实例对应一个会话。完整说明：[会话与环境](modules/session-and-environment.md)。
+每轮结束时，框架为 `output_wiring` 的每一项发出的 `TriggerEvent` 类型。context 里带 `source`、`target`、`with_content`、`source_event_type`，以及按来源生物分别计数的 `turn_index`；来源没跑完那一轮、或什么都没说时，还多一个 `note`。接收方生物上的插件通过普通的 `on_event` hook 看到它。
+
+<a id="session--会话"></a>
+
+## Session / 对话
+
+每只生物**私有**的状态：它的记忆、私有频道、TUI 引用、正在运行的任务的存储。序列化到 `.kohakutr` 文件。每个生物实例一个对话。完整说明：[Session 与 Environment](modules/session-and-environment.md)。
 
 ## Environment / 环境
 
-整个生态瓶**共享** 的状态：共享频道 registry 加上选用的共享 context dict。生物默认私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
+整个生态瓶**共用**的状态：共享频道 registry，加一个可选的共享 context dict。生物默认私有，共用要自己开：它只看得到自己明确收听的共享频道。完整说明：[Session 与 Environment](modules/session-and-environment.md)。
 
 ## Memory / 记忆
 
-生物的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话；*团队*笔记由一个图的所有生物共用，*保留*的笔记在以后的会话也有，通常是同一个项目文件夹里的。完整说明：[历史与压缩](modules/history-and-compaction.md#生物的记忆)。
+生物的笔记：用 `memory` 工具写下的、有名字的短文本。旧消息被摘要之后，笔记一字不差地跟在摘要后面。你可以在“记忆”面板里或用 `/memory` 查看和修改。笔记属于一个对话；*团队*笔记由团队里所有生物共用，*长期*笔记（kept）在以后的对话里也有，通常是在同一个项目目录里开的对话。完整说明：[历史与压缩](modules/history-and-compaction.md#生物的记忆)。
 
 ## Slip / 纸条
 
-放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉生物你改了哪条笔记、几条消息是分别发送的、“立即发送”打断了哪项工作，或你现在从聊天应用写过来；插件用 `PluginContext.add_slip()` 加入。
+放在某条消息旁边、给模型看的文字，你看到的聊天里没有。KT 用纸条告诉生物：你改了一条笔记、你的几条消息是分开发的、“立即发送”打断了哪项工作，或者你现在是从聊天应用写过来的；插件用 `PluginContext.add_slip()` 添加纸条。
 
 ## Plugin / 插件
 
-修改模块之间 **连接方式** 的代码，而不是 fork 某个模块。只有一个 `BasePlugin` 类：它挂在 `pre_llm_call`、`post_tool_execute` 这类 hook 上，也可以为系统提示词贡献内容。`pre_*` hook 可以抛 `PluginBlockError` 来终止操作。完整说明：[插件](modules/plugin.md)。
+改模块之间**连接处**的代码，而不是 fork 一个模块。一个 `BasePlugin` 类，挂在 `pre_llm_call`、`post_tool_execute` 等 hook 上，也可以往系统提示词里加文字。`pre_*` hook 可以抛 `PluginBlockError` 中止一个操作。完整说明：[插件](modules/plugin.md)。
 
-## Skill mode / Skill 模式
+<a id="skill-mode--skill-模式"></a>
 
-配置旋钮 (`tool_doc_mode: brief | standard | full`)，决定系统提示词要不要一开始就放上完整的工具说明 (`full`，比较大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 简短指引，等 Agent 需要时用 `info` 查看。纯粹的取舍；其他行为没变。完整说明：[提示词组合](impl-notes/prompt-aggregation.md)。
+## Skill mode / 技能模式
 
-## Framework commands / 框架指令
+一个配置项（`tool_doc_mode: brief | standard | full`），决定系统提示词是一开始就带上完整的工具文档（`full`，更大），还是只带名字和一行说明，附简短指引（`standard`）或不附（`brief`），Agent 需要时再用 `info` 展开。纯粹是取舍，别的都不变。完整说明：[提示词聚合](impl-notes/prompt-aggregation.md)。
 
-LLM 在一轮中可以发出的行内指示，用来和框架沟通而不发动一次完整的工具 round-trip。它们和工具调用 **用同一套语法家族**：生物配置的 `tool_format` (bracket / XML / native) 是哪一种，它们就长什么样。“命令”这个词指的是 **意图** (和框架对话，而不是执行工具)，不是说它有另一套语法。
+<a id="framework-commands--框架指令"></a>
 
-`tool_format: bracket` 时如下（`native` 的生物用的是 `info` 与 `skill` 工具）：
+## Framework commands / 框架命令
 
-- `[/info]工具或子代理名[info/]`：按需加载某个工具或子代理的完整文件。
-- `[/read_job]job_id[read_job/]`：读取执行中或已完成的背景 job 输出 (body 支持 `--lines N` 与 `--offset M` 选项)。
-- `[/jobs][jobs/]`：列出目前正在执行的背景 job (附 id)。
-- `[/wait]job_id[wait/]`：阻塞当前这一轮直到某个背景 job 完成。
+LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用走一次完整的工具往返。它们和工具调用用**同一套语法**：生物配的 `tool_format`（bracket、XML 或 native）是哪种，它们就长什么样。这里说“命令”，指的是意图（和框架对话，而不是运行一个工具），不是说另有一套语法。
 
-指令名和工具名共享命名空间；“读取 job 输出”之所以叫 `read_job` 而不是 `read`，是为了避免和 `read` 文件读取工具撞名。
+`tool_format: bracket` 时如下（`native` 的生物用的是 `info` 和 `skill` 这两个工具）：
+
+- `[/info]tool_or_subagent_name[info/]`：按需加载某个工具或子代理的完整文档。
+- `[/read_job]job_id[read_job/]`：读取正在运行或已完成的后台任务的输出（正文里支持 `--lines N` 和 `--offset M`）。
+- `[/jobs][jobs/]`：列出正在运行的后台任务（带 ID）。
+- `[/wait]job_id[wait/]`：让当前这一轮停下来，等某个后台任务结束。
+
+命令名和工具名共用一个命名空间；“读任务输出”特意叫 `read_job`，免得和读文件的 `read` 工具撞名。
 
 ## Studio
 
-[Terrarium](#terrarium--生态瓶) 引擎之上的管理框架。一个 Python 类
-（`kohakuterrarium.Studio`），通过六个命名空间（`catalog`、`identity`、
-`sessions`、`persistence`、`editors`、`attach`）暴露每个 UI 与自动化脚
-本本来都得自己重做的事：包搜索、LLM 配置档与 API key、运行中会话
-的生命周期、保存的会话的恢复 / fork / export、工作区生物 / 模块
-CRUD、attach policy 公告。网页界面、桌面 app、`kt` CLI 与你自己的
-Python 代码全都委派给 Studio，而不是各自重新实现。Studio **不是** UI；
-网页界面是它众多 adapter 之一。完整说明：[Studio](studio.md)。
+[生态瓶](#terrarium--生态瓶)引擎之上的管理层。它是一个 Python 类（`kohakuterrarium.Studio`），分成六个命名空间（`catalog`、`identity`、`sessions`、`persistence`、`editors`、`attach`），管的是每个 UI 和自动化脚本原本都得自己再写一遍的事：查找包、LLM 配置档和 API 密钥、运行中对话的生命周期、已保存对话的继续 / 分支 / 导出、工作区里生物和模块的增删改查，以及公布可用的连接策略。网页界面、桌面应用、`kt` 命令行和你自己的 Python 代码都交给 Studio 去做，不各写一套。Studio **不是** UI；网页界面只是它上面的众多适配器之一。完整说明：[Studio](studio.md)。
 
 ## Terrarium / 生态瓶
 
-托管进程内所有运行中生物的运行时引擎。一只独立的 Agent 就是引擎
-里只有一只生物的[图](#graph--图)；多生物团队则是用频道连起来的连通
-图。引擎拥有生物 CRUD、channel CRUD、输出接线、[热插拔](#hot-plug--热插拔)、
-以及在图变更时跟着走的拓扑 + 会话记账（[自动分裂 / 自动合并](#auto-split--auto-merge--自动分裂--自动合并)）。
-它**不**执行 LLM、也没有自己的推理循环，那些都活在生物里。它**真正
-决定**的是结构：哪些生物共享一个连通分量、哪个会话存储撑住
-哪个图、每一轮结束的输出该送往何处。生物不知道自己在生态瓶
-里；同样的配置仍然可以独立执行。完整说明：[生态瓶](multi-agent/terrarium.md)。
+运行时引擎，进程里所有在运行的生物都住在里面。单独一个 Agent，在引擎里是只有一只生物的[团队](#graph--图)；多生物团队是用频道连起来的连通图。引擎管生物的增删改查、频道的增删改查、输出转发、[热插拔](#hot-plug--热插拔)，还有团队变化后跟着更新的拓扑和对话记录（[自动拆分 / 自动合并](#auto-split--auto-merge--自动分裂--自动合并)）。它**不**调用 LLM，也没有自己的推理循环，这些都在生物身上。它决定的是结构：哪些生物在同一个连通分量里、哪份对话记录对应哪个团队、每轮结束的输出送到哪。生物不知道自己在生态瓶里；同一份配置照样能单独运行。完整说明：[生态瓶](multi-agent/terrarium.md)。
 
 ## Recipe / 配方
 
-把一个全新的 [Terrarium](#terrarium--生态瓶) 引擎填入特定多生物
-设定的 YAML 配置档。引擎本身永远存在；配方只是“加入这些生物、
-宣告这些频道、接好这些边、可选地把一只提升为 [root](#root--root-关键字)”
-的指令序列。已保存的会话有自己的图与配置：恢复时不会重新读取
-配方，所以配方的修改只影响新的会话。
+一个 YAML 配置文件，按指定的多生物阵容填充一个全新的[生态瓶](#terrarium--生态瓶)引擎。引擎本身一直都在；配方只是一串“加这些生物、声明这些频道、连这些边、可选地把某一只提为 [root](#root--root-关键字)”。保存下来的对话有自己的团队和配置：继续它时不会再读配方，所以改配方只影响新对话。
 
-## Graph / 图
+<a id="graph--图"></a>
 
-[Terrarium](#terrarium--生态瓶) 引擎里的一个连通分量：通过频道连起
-来的一组生物。两只无关的生物各自处于不同的图；在它们之间画
-一条频道会把两个图合并（并合并两边的会话历史）。把两半之间最后
-一条频道拔掉则会把图分裂（并把历史复制到两边）。图是会话的单位：
-同一个图里的生物共用同一个 `.kohakutr` 文件。完整说明：[生态瓶](multi-agent/terrarium.md)。
+## Graph / 团队
+
+[生态瓶](#terrarium--生态瓶)引擎里的一个连通分量：一组至少能通过一条频道路径连上的生物。两只毫无关系的生物分属两个团队；在它们之间拉一条频道，两个团队就合并（对话历史也并到一起）。删掉两半之间最后一条频道，团队就拆开（历史复制给两边）。团队是对话的单位：同一个团队里的生物看到的是同一个 `.kohakutr` 文件。完整说明：[生态瓶](multi-agent/terrarium.md)。
 
 ## Root / Root 关键字
 
-生态瓶配方里的 `root:` 关键字，用来指明哪一个节点是图中代表用户的
-[特权节点](#privileged-node--特权节点)。配方加载器会把它标记为特权、
-开启一条 `report_to_root` 频道（其他每只生物都被接线为可送往该
-频道）、让它监听其他每一条频道，并把它挂载为面向用户的接口（TUI / CLI /
-网页）。“root”是配置上的惯例，不是另一种运行时类型；在运行时它就
-是一只带有标准面向用户接线的特权节点。完整说明：[特权节点](multi-agent/privileged-node.md)。
+生态瓶配方（`terrarium.yaml`）里的 `root:` 关键字，指定团队里哪个节点是代表用户的[特权生物](#privileged-node--特权节点)。配方加载器把它标为特权，开一条 `report_to_root` 频道并让其他每只生物都能往上面发言，让它收听其他所有频道，再把它挂成面向用户的界面（TUI / CLI / 网页）。“root”是配置上的约定，不是另一种运行时类型；运行时它就是一只按标准方式接好、面向用户的特权生物。完整说明：[特权生物](multi-agent/privileged-node.md)。
 
-## Privileged node / 特权节点
+<a id="privileged-node--特权节点"></a>
 
-可以用[组工具](#group-tools--组工具)变更整张[图](#graph--图)的生物：每一只
-本身不是特权的生物，以及每一条频道。一般生物只能变更自己下面的团队，
-也就是它派生的生物与它们再派生的生物。用户加入的生物是特权；由
-另一只生物生成的不是，并且有生成额度；配方中 [`root:`](#root--root-关键字)
-节点与标记 `privileged: true` 的成员是特权。特权是运行时生物 handle 的属性，
-与底层 Agent 配置无关：同一份配置可以在某个生态瓶里以特权身份运行、在另一个
-里以非特权身份运行。完整说明：[特权节点](multi-agent/privileged-node.md)。
+## Privileged node / 特权生物
 
-## Group tools / 组工具
+可以用[团队工具](#group-tools--组工具)改整个[团队](#graph--图)的生物：所有本身没有特权的生物，以及所有频道。普通生物只能改自己下面那支队伍，也就是它创建的帮手和帮手们再创建的。用户加进来的生物有特权；由别的生物创建的没有，而且帮手数量有上限；配方里的 [`root:`](#root--root-关键字) 节点和标了 `privileged: true` 的成员有特权。特权是运行时生物句柄的属性，不属于底层的 Agent 配置；同一份配置可以在一个生态瓶里带特权运行，在另一个里不带。完整说明：[特权生物](multi-agent/privileged-node.md)。
 
-从内部检查或变更一个[图](#graph--图)的内建工具：`group_status`、`group_send`、
-`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、
-`group_wire`。每只生物都有，用在自己的团队上；
-[特权节点](#privileged-node--特权节点)则用在整张图上。下面不能有生物的那些没有
-`group_add_node`。每一次变更都会发出 `EngineEvent`，让 observer 与运行时提示词保持
-同步。完整说明：[builtins 参考](../reference/builtins.md)。
+<a id="group-tools--组工具"></a>
+
+## Group tools / 团队工具
+
+从[团队](#graph--图)内部查看或修改团队的内置工具：`group_status`、`group_send`、`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。每只生物都有，用在自己那支队伍上；[特权生物](#privileged-node--特权节点)用在整个团队上。帮手名额为 0 的生物没有 `group_add_node`。每次改动都发一个 `EngineEvent`，让旁观者和运行时提示词保持同步。完整说明：[内置功能](../reference/builtins.md)。
 
 ## Hot-plug / 热插拔
 
-在运行中的 [生态瓶](#terrarium--生态瓶) 里加入或移除生物、
-频道、接线边，**不需要重启**。引擎处理记账：新成员的触发器注入与持久化
-绑定；被移除的成员的触发器拆除以及任何
-[自动分裂](#auto-split--auto-merge--自动分裂--自动合并)。可以通过命令式
-API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
-调用的[组工具](#group-tools--组工具)使用。
+在运行中的[生态瓶](#terrarium--生态瓶)里加减生物、频道或输出转发，**不用重启**。后续的事引擎处理：新加的东西注入触发器、挂上持久化；移除的拆掉触发器，必要时[自动拆分](#auto-split--auto-merge--自动分裂--自动合并)。可以在代码里直接调（`Terrarium.add_creature`、`connect`、`disconnect`），也可以由生物调用[团队工具](#group-tools--组工具)。
 
-## Auto-split / Auto-merge / 自动分裂 / 自动合并
+## Bud / 芽体
 
-引擎对会影响连通性的拓扑变更的反应。当一次 connect 跨越两个图时，引擎
-会合并它们：联集 environment、把两个会话存储复制到一个合并后
-的 store（meta 里的 `parent_session_ids` 记下血缘）。当一次 disconnect
-或生物 / 频道的移除切断了两半之间的唯一路径时，引擎会分裂图：
-为每一边分配新的 environment、把频道触发器对着新的 env 重新注入、把
-会话存储复制到每一边。所有记账都自动完成；observer 在
-`EngineEvent` 里看到新的图 id 出现。
+在同一个[团队](#graph--图)里从另一只生物分化出来的生物。它带着对方到那一刻为止的聊天记录、设置和笔记，之后自己往下走。完整说明：[一只生物分化成两只](../guides/become-two.md)。
 
-## Package / 套件
+<a id="auto-split--auto-merge--自动分裂--自动合并"></a>
 
-一个可安装的文件夹，装着生物、生态瓶、自定义工具、插件、LLM 预设、Python 依赖，并以 `kohaku.yaml` manifest 描述。通过 `kt install` 安装到 `~/.kohakuterrarium/packages/`。在配置和 CLI 里用 `@<pkg>/<path>` 语法引用。完整说明：[包使用指南](../guides/packages.md)。
+## Auto-split / Auto-merge / 自动拆分 / 自动合并
+
+拓扑变化影响到连通性时，引擎的应对。`connect` 跨了两个团队时，引擎合并它们：把两边的 environment 并起来，两份对话记录复制进一个合并后的 store，用 `parent_session_ids` 记血缘。`disconnect`，或移除生物 / 频道，切断了两半之间唯一的路径时，引擎拆开团队：每一边分配一个新 environment，把频道触发器对着新 env 重新注入，对话记录复制给每一边。这些全自动完成；旁观者会在 `EngineEvent` 通知里看到新的团队 id 出现。
+
+<a id="package--套件"></a>
+
+## Package / 包
+
+一个可安装的目录，装着生物、生态瓶、自定义工具、插件、LLM 预设和 Python 依赖，由 `kohaku.yaml` 清单描述。用 `kt install` 装到 `~/.kohakuterrarium/packages/`。在配置和命令行里用 `@<pkg>/<path>` 引用。完整说明：[包](../guides/packages.md)。
 
 ## kt-biome
 
-官方 out-of-the-box 包，内含好用的生物、生态瓶、范例插件。不是核心框架的一部分，是展示 + 起步点。请见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
+官方的开箱即用包，带一批好用的生物、生态瓶和插件。它不属于核心框架，是拿来展示、也拿来起步的。见 [github.com/Kohaku-Lab/kt-biome](https://github.com/Kohaku-Lab/kt-biome)。
 
-## Compose 代数
+<a id="compose-代数"></a>
 
-一组小运算子 (`>>` sequence、`&` parallel、`|` fallback、`*N` retry、`.iterate` async loop)，用来在 Python 里把 Agent 串成 pipeline。这只是一层易用性糖衣，核心事实是 Agent 本来就是一等公民的 async Python 值。完整说明：[compose 代数](python-native/composition-algebra.md)。
+## Compose algebra / 组合代数
+
+一小组运算符（`>>` 顺序、`&` 并行、`|` 后备、`*N` 重试、`.iterate` 异步循环），用来在 Python 里把 Agent 串成流水线。只是写起来方便的语法糖，前提是 Agent 本来就是一等的 async Python 值。完整说明：[组合代数](python-native/composition-algebra.md)。
 
 ## MCP
 
-Model Context Protocol，一个把工具提供给 LLM 的外部协定。KohakuTerrarium 通过 stdio、streamable HTTP 或旧式 HTTP/SSE 连到 MCP 服务器、探索它们的工具、再用 meta 工具 (`mcp_call`、`mcp_list`…) 把它们提供给 LLM。完整说明：[MCP 使用指南](../guides/mcp.md)。
+Model Context Protocol，把工具开放给 LLM 的一个外部协议。KohakuTerrarium 通过 stdio、streamable HTTP 或旧式 HTTP/SSE 连接 MCP 服务器，发现它们的工具，再通过元工具（`mcp_call`、`mcp_list`……）交给 LLM。完整说明：[MCP](../guides/mcp.md)。
 
 ## Compaction / 压缩
 
-当上下文快满时，把旧的对话轮次摘要掉的背景流程。非阻塞：控制器在 summariser 工作时继续执行，切换动作在轮次之间原子地完成。完整说明：[非阻塞压缩](impl-notes/non-blocking-compaction.md)。
+上下文快满时，在后台把旧的轮次摘要掉。不阻塞：摘要器干活时控制器照常运行，新摘要原子地换上去，不用等这一轮结束。完整说明：[非阻塞压缩](impl-notes/non-blocking-compaction.md)。
 
-## Laboratory (Lab) / Laboratory（Lab）
+<a id="laboratory-lab--laboratorylab"></a>
 
-Studio 与 Terrarium 之间的网络层，让一个主机能够协调远程工
-作节点上的生物。基于 WebSocket，搭配一个自定义二进制信封，
-让文件 blob 和会话事件以原始字节穿行。Studio 与 Terrarium
-被设计为察觉不到 Lab 的存在。完整说明：[多台机器怎么连在一起](laboratory.md)。
+## Laboratory (Lab) / 实验室
+
+Studio 和生态瓶之间的网络层，让一台主机能协调远程 worker 上的生物。基于 WebSocket，用自定义的二进制信封，文件内容和对话事件原样传输。按设计，Studio 和生态瓶察觉不到 Lab 的存在。完整说明：[多台机器怎么连在一起](laboratory.md)。
 
 ## Host / 主机
 
-运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + HostEngine
-（Lab 的服务端）。接受工作节点连接，自己也运行生物：它就是节点
-`_host`。其他服务器也是主机，只是没有供工作节点连接的地址。
+运行 `kt serve start --mode lab-host` 的进程。它带着 Studio 和 HostEngine（Lab 的服务端），接受 worker 连接，自己也运行生物：它就是节点 `_host`。其他服务器也都是主机，只是没有给 worker 连接的地址。
 
-## Worker / 工作节点
+<a id="worker--工作节点"></a>
 
-运行 `kt lab-client` 的进程。托管生物，并通过 Lab 适配器把
-它们提供给主机。拥有自己的文件系统、自己的配置目录，并理想
-地拥有自己的凭据存储。
+## Worker
+
+运行 `kt lab-client` 的进程。生物在它上面运行，再通过 Lab 适配器开放给主机。它有自己的文件系统、自己的配置目录，最好还有自己的凭据存储。
 
 ## Node / 节点
 
-主机或工作节点，即任何说 Lab 协议的进程。通过 `node_id`
-（主机为 `_host`，工作节点为 client 的 `--name`）寻址。
+主机或 worker，也就是任何说 Lab 协议的进程。用 `node_id` 寻址（主机是 `_host`，worker 是客户端的 `--name`）。
 
 ## Adapter / 适配器
 
-注册在节点上、用于处理一个或多个 APP 命名空间的类。每个 Lab
-功能的工作节点侧实现都是一个适配器：`TerrariumRuntimeAdapter`
-（引擎操作）、`TerrariumSessionAdapter`（历史 + 恢复）、
-`TerrariumFilesAdapter`（文件 IO）、`StudioIdentityAdapter`
-（每节点凭据）、…
+注册在节点上、处理一个或多个 APP 命名空间的类。每个 Lab 功能在 worker 那一侧就是一个适配器：`TerrariumRuntimeAdapter`（引擎操作）、`TerrariumSessionAdapter`（历史和继续）、`TerrariumFilesAdapter`（文件 IO）、`StudioIdentityAdapter`（每个节点的凭据）……
 
 ## Cluster / 集群
 
-一组跨节点连接、组成单个逻辑多生物图的图。由
-`MultiNodeTerrariumService._cluster_links` 跟踪。列表、历
-史、聊天、恢复都会把这个集群收起成用户视角下的单个
-session。
+跨节点连在一起、合成一个多生物团队的几个团队。记录在 `MultiNodeTerrariumService._cluster_links` 里。列表、历史、聊天和继续，在用户看来都把整个集群收成一个对话。
 
 ## Mirror / 镜像
 
-工作节点会话文件在主机侧的副本。由工作节点上的
-`SessionEventTee` 通过 `terrarium.session.sync` APP 命名空
-间推送 meta + 事件，再由主机的 `SessionMirrorWriter` 写入。
-每一个 Studio 读 API 都从镜像提供服务。
+worker 的记录文件在主机上的副本。worker 上的 `SessionEventTee` 通过 `terrarium.session.sync` APP 命名空间推送 meta 和事件，主机的 `SessionMirrorWriter` 写入。Studio 的所有读取接口都从镜像取数据。
 
 ## 延伸阅读
 
-- [核心概念首页](README.md)：完整章节地图。
-- [什么是 Agent](foundations/what-is-an-agent.md)：把上面多数术语放在同一个上下文里介绍。
-- [边界](boundaries.md)：上面任何一项何时可以忽略。
+- [概念](README.md)：完整的章节地图。
+- [什么是 Agent](foundations/what-is-an-agent.md)：更完整的讲法，把上面大部分词放在一起介绍。
+- [适用范围](boundaries.md)：上面这些东西什么时候可以不用。

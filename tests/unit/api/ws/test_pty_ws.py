@@ -1,6 +1,7 @@
 """Unit tests for the terminal and file-watch endpoints over a service of nodes."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +20,9 @@ class _Socket:
         self.sent = []
         self.closed = None
         self.gone = gone
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, frame):
         if self.gone:
@@ -62,7 +66,11 @@ class _Service:
     def __init__(self, stream=None, error=None):
         self._infos = [
             SimpleNamespace(
-                creature_id=f"{name}_1", name=name, graph_id=graph, is_privileged=False
+                creature_id=f"{name}_1",
+                name=name,
+                config_name=name,
+                graph_id=graph,
+                is_privileged=False,
             )
             for name, graph in (("bob", "g2"), ("alice", "g1"))
         ]
@@ -128,7 +136,7 @@ class TestTerminal:
 
 
 def _change(*paths):
-    changes = [{"path": p, "abs_path": str(p), "action": "modified"} for p in paths]
+    changes = [{"path": str(p), "abs_path": str(p), "action": "modified"} for p in paths]
     return {"type": "change", "changes": changes}
 
 

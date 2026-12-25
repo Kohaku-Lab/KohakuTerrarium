@@ -86,6 +86,7 @@ def test_a_saved_session_shows_what_is_paid_covered_and_unknown(tmp_path):
         add("subagent_result", 2, name="look", job_id="j", prompt_tokens=30)
         add("subagent_call", 2, name="see", job_id="k", model="claude-haiku-5-5")
         add("subagent_result", 2, name="see", job_id="k", **MILLION)
+        add("subagent_token_usage", 2, name="btw", job_id="f:1", prompt_tokens=5)
         store.flush()
         totals = build_summary_payload(store, "s", None)["totals"]
         alone = build_subagent_usage(store, "s")["totals"]
@@ -94,15 +95,17 @@ def test_a_saved_session_shows_what_is_paid_covered_and_unknown(tmp_path):
         store.close()
     assert totals["cost_usd"] == pytest.approx(2.6)
     assert totals["covered_usd"] == 2
-    assert (totals["covered_tokens"], totals["unpriced_tokens"]) == (1_000_000, 30)
-    children = totals["subagents"]
-    assert alone == {"subagents": children}
-    assert children["tokens"] == {"prompt": 1_000_030, "completion": 0, "cached": 0}
-    assert (children["cost_usd"], children["unpriced_tokens"]) == (0.1, 30)
+    assert (totals["covered_tokens"], totals["unpriced_tokens"]) == (1_000_000, 35)
+    children, asked = totals["subagents"], totals["side_conversations"]
+    assert alone == {"subagents": children, "side_conversations": asked}
+    assert children["tokens"] == {"prompt": 1_000_035, "completion": 0, "cached": 0}
+    assert (children["cost_usd"], children["unpriced_tokens"]) == (0.1, 35)
+    assert (asked["tokens"]["prompt"], asked["unpriced_tokens"]) == (5, 5)
     both = merge_summary([("a", {"totals": totals}), ("b", {"totals": totals})], "s")
     assert both["totals"]["covered_usd"] == 4
-    assert both["totals"]["subagents"]["tokens"]["prompt"] == 2_000_060
-    assert both["totals"]["subagents"]["unpriced_tokens"] == 60
+    assert both["totals"]["subagents"]["tokens"]["prompt"] == 2_000_070
+    assert both["totals"]["subagents"]["unpriced_tokens"] == 70
+    assert both["totals"]["side_conversations"]["tokens"]["prompt"] == 10
     first, second = sorted(turns, key=lambda t: t["turn_index"])
     assert (first["cost_usd"], first["covered_usd"]) == (2, 2)
     assert (second["cost_usd"], second["covered_usd"]) == (0.6, 0)

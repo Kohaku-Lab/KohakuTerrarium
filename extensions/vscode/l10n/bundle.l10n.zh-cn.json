@@ -6,8 +6,8 @@
   "Undo": "撤销",
   "What stood here": "原来的样子",
   "{0}: before {1} changed it": "{0}：{1} 改之前",
-  "KohakuTerrarium at {0} wants its host token": "{0} 的 KohakuTerrarium 需要主机令牌",
-  "Which one is your KohakuTerrarium? It gets your host token.": "哪一个是你的 KohakuTerrarium？它会收到你的主机令牌。",
+  "KohakuTerrarium at {0} wants its host token": "{0} 的 KohakuTerrarium 需要主机 Token",
+  "Which one is your KohakuTerrarium? It gets your host token.": "哪一个是你的 KohakuTerrarium？它会收到你的主机 Token。",
   "Address of KohakuTerrarium on this computer": "这台电脑上 KohakuTerrarium 的地址",
   "KohakuTerrarium: fix this problem": "KohakuTerrarium：修好这个问题",
   "Starting KohakuTerrarium…": "正在启动 KohakuTerrarium…",
@@ -15,7 +15,7 @@
   "Use Another Address": "改用别的地址",
   "KohakuTerrarium did not start.": "KohakuTerrarium 没有启动成功。",
   "Open the Log": "打开日志",
-  "KohakuTerrarium does not answer at {0}.": "{0} 的 KohakuTerrarium 没有回应。",
+  "KohakuTerrarium does not answer at {0}.": "{0} 的 KohakuTerrarium 没有响应。",
   "Find It by Itself": "改为自动查找",
   "KohakuTerrarium could not be connected.": "连不上 KohakuTerrarium。",
   "This window works on {0}, so KohakuTerrarium has to run there. One on your own computer does not reach its files.": "这个窗口在 {0} 上工作，KohakuTerrarium 也要在那里运行。你自己电脑上的那个碰不到那里的文件。",
@@ -30,6 +30,6 @@
   "Failed: {0}": "失败：{0}",
   "Done, not looked at: {0}": "已完成、还没看：{0}",
   "Show": "显示",
-  "The KohakuTerrarium app does not answer.": "KohakuTerrarium 应用没有回应。",
+  "The KohakuTerrarium app does not answer.": "KohakuTerrarium 应用没有响应。",
   "It was closed or is starting again. You can also use KohakuTerrarium without it.": "它已经关闭，或者正在重新启动。不用它也可以使用 KohakuTerrarium。"
 }

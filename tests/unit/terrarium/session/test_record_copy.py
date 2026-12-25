@@ -6,10 +6,6 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle import tables
-from kohakuterrarium.session.store.lifecycle.table_policy import (
-    DEFAULT_TABLE_POLICY,
-    TablePolicy,
-)
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
@@ -169,7 +165,6 @@ class TestAnyRecord:
     @pytest.fixture
     def stores(self, tmp_path, monkeypatch):
         monkeypatch.setattr(tables, "TABLE_NAMES", (*tables.TABLE_NAMES, "shells"))
-        monkeypatch.setitem(DEFAULT_TABLE_POLICY, "shells", TablePolicy())
         opened = [SessionStore(tmp_path / f"{n}.kohakutr") for n in ("src", "dst")]
         yield opened
         for store in opened:

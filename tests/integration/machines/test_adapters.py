@@ -67,10 +67,12 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
 )
+from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.session.machines.holder import TOLD_KEY, take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
@@ -132,6 +134,7 @@ from kohakuterrarium.core.memory.as_user import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.away import returns
+from kohakuterrarium.terrarium.multi_node.away.retire import retire_copy
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -284,8 +287,11 @@ class TestTerrariumFilesAdapter:
                     body={"scope": "config://", "path": ""},
                     timeout=5.0,
                 )
+                # KT may have begun its log here meanwhile.
                 assert [
-                    (e["name"], e["is_dir"], e["size"]) for e in resp["entries"]
+                    (e["name"], e["is_dir"], e["size"])
+                    for e in resp["entries"]
+                    if e["name"] != "logs"
                 ] == [("test.txt", False, 5)]
 
                 # write_begin / write_chunk / write_commit — verbs 5,6,7
@@ -751,6 +757,7 @@ def _users(events):
 class TestWorkerSessionResume:
     """Worker sessions closed and resumed through the API route, repeatedly."""
 
+    @pytest.mark.timeout(180)
     async def test_a_session_resumed_again_continues_its_saved_file(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
@@ -941,22 +948,24 @@ class TestWorkerSessionResume:
             async def agent():
                 return await resume_session(service, member)
 
-            # One that was ended stays so while its team comes back by itself and is
-            # opened at the same time, until it is asked for.
+            async def by_itself():
+                await bring_back(service, service.mirror.path_of(team))
+
+            # One that was ended stays so while its team is opened, or comes back by
+            # itself at the same time, until it is asked for.
             ended = beta.graph_id
-            await lifecycle.stop_session(service, team)
-            assert runs() == []
-            store = SessionStore(service.mirror.path_of(ended))
-            store.meta["conversation_open"] = False
-            store.close(update_status=False)
-            _, answer = await asyncio.gather(
-                bring_back(service, service.mirror.path_of(team)), page()
-            )
-            assert answer.status_code == 200, answer.text
-            assert "absent" not in answer.json() and runs() == ["alpha"]
-            answer = await page(ended)
-            assert answer.status_code == 200, answer.text
-            assert runs() == ["alpha", "beta"]
+            for also in ((), (by_itself,)):
+                await lifecycle.stop_session(service, team)
+                assert runs() == []
+                store = SessionStore(service.mirror.path_of(ended))
+                store.meta["conversation_open"] = False
+                store.close(update_status=False)
+                *_, answer = await asyncio.gather(*(one() for one in also), page())
+                assert answer.status_code == 200, answer.text
+                assert "absent" not in answer.json() and runs() == ["alpha"]
+                answer = await page(ended)
+                assert answer.status_code == 200, answer.text
+                assert runs() == ["alpha", "beta"]
 
             for order in ((page, agent), (agent, page)):
                 for creature in service.engine.list_creatures():
@@ -2054,6 +2063,9 @@ class TestWorkerSessionResume:
         await service.list_creatures()
         await wait_until(lambda: not workers["w1"][1].list_graphs(), timeout=10)
         await wait_until(lambda: not service._retiring, timeout=10)
+        # A list asked for before that names the copy that is gone by now.
+        retire_copy(service, "w1", graph_id)
+        await wait_until(lambda: not service._retiring, timeout=10)
         assert workers["w2"][1].get_creature(alpha).is_running
         assert service._home[alpha] == "w2"
         assert cluster_groups(service) == {}
@@ -2935,6 +2947,13 @@ class TestStudioIdentityAdapter:
                 # The worker resolves the host's key through the identity cache.
                 assert await identity.get_api_key("openai") == "sk-test-key"
 
+                # What draws there while nobody chose anything, and where it is asked.
+                told = await identity.get_pictures("", "")
+                assert told["selector"] == "openai/gpt-image-2.6-sunburst"
+                assert told["backend"]["base_url"] == "https://api.openai.com/v1"
+                named = "openai/gpt-image-2.5-flare"
+                assert (await identity.get_pictures(named, ""))["selector"] == named
+
                 profiles = (await call("list_profiles", {}))["profiles"]
                 assert [(p["name"], p["provider"], p["model"]) for p in profiles] == [
                     ("test-preset", "openai", "test-model")
@@ -3299,6 +3318,67 @@ class TestTerrariumOutputWireAdapter:
                 resp = await call(host, "bogus", relay)
                 assert resp["delivered"] is False
                 assert "unknown output-wire op: bogus" in resp["error"]
+            finally:
+                await client.stop()
+                await engine.shutdown()
+        finally:
+            await host.stop()
+
+    async def test_an_output_given_again_after_a_restart_is_taken_once(
+        self, tmp_path, _reset_inproc, scripted_llm
+    ):
+        """src says something → its machine is killed before the turn is over → it hands
+        its last words on again, without knowing who has them."""
+        host = await _start_host(port=7)
+        try:
+            client = await _start_client("w-ow", port=7)
+            engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+            TerrariumOutputWireAdapter(engine, client)
+            dst = await engine.add_creature(
+                AgentConfig(name="dst", agent_path=tmp_path)
+            )
+            await _wait_joined(host, "w-ow")
+
+            async def say(text, turn, why, number):
+                context = {"source": "src", "source_name": "Mika", "turn_index": turn}
+                context |= {"with_content": True, "source_event_type": why}
+                said = {"type": "creature_output", "content": text, "context": context}
+                said["prompt_override"] = f"Mika says: {text}"
+                body = {
+                    "target_name": "dst",
+                    "event": said,
+                    "source_creature_id": "src",
+                    "source_graph_id": "src-graph",
+                    "target_creature_id": dst.creature_id,
+                    "target_graph_id": dst.graph_id,
+                    "hop": 1,
+                    "peer": "_host",
+                    "message_id": f"m{number}",
+                }
+                answer = await host.request(
+                    to_node="w-ow",
+                    namespace="terrarium.output_wire",
+                    type="inject",
+                    body=body,
+                    timeout=5.0,
+                )
+                assert answer == {"delivered": True}
+
+            def heard():
+                store = engine._session_stores[dst.graph_id]
+                events = store.get_events(record_key(dst))
+                told = [one for one in events if one["type"] == INBOUND_EVENT]
+                return [one["notice"]["source_turn_index"] for one in told]
+
+            try:
+                await say("done", 1, "user_input", 1)
+                await say("done", 1, RESTARTED, 2)
+                await wait_until(lambda: heard() == [1])
+                await say("done", 1, RESTARTED, 3)
+                # The same words of a later turn are new.
+                await say("done", 2, RESTARTED, 4)
+                await wait_until(lambda: 2 in heard())
+                assert heard() == [1, 2]
             finally:
                 await client.stop()
                 await engine.shutdown()

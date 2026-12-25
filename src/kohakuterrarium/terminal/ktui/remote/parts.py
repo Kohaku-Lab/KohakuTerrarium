@@ -3,7 +3,6 @@ engine): the trigger list, tool widgets' messages
 and state, ``<ui>`` block state, a channel, and the modules routes.
 """
 
-from datetime import datetime
 from functools import partial
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -21,32 +20,13 @@ if TYPE_CHECKING:
 
 
 class RemoteTriggers:
-    """``agent.trigger_manager.list()`` for the Settings page, from the server's list."""
+    """What wakes the creature, as the server lists it, in ``rows``."""
 
     def __init__(self) -> None:
-        self._infos: list[Any] = []
+        self.rows: list[dict[str, Any]] = []
 
-    def load(self, rows: list[dict]) -> None:
-        infos = []
-        for row in rows:
-            try:
-                created = datetime.fromisoformat(
-                    str(row.get("created_at"))
-                ).astimezone()
-            except ValueError:
-                created = datetime.now()
-            infos.append(
-                SimpleNamespace(
-                    trigger_id=str(row.get("trigger_id", "")),
-                    trigger_type=str(row.get("trigger_type", "")),
-                    running=bool(row.get("running")),
-                    created_at=created,
-                )
-            )
-        self._infos = infos
-
-    def list(self) -> list[Any]:
-        return list(self._infos)
+    def load(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = list(rows)
 
 
 class RemoteWidgets:
@@ -180,3 +160,31 @@ class RemoteModules:
 
     async def choose_asking(self, cid: str, choice: str) -> dict:
         return await self.session.put(self._asking(cid), {"choice": choice})
+
+    def _pictures(self, cid: str) -> str:
+        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/pictures"
+
+    async def pictures(self, cid: str) -> dict:
+        """Which model draws for it, and whose choice that is."""
+        return await self.session.get(self._pictures(cid))
+
+    async def choose_pictures(self, cid: str, changes: dict[str, Any]) -> dict:
+        return await self.session.put(self._pictures(cid), changes)
+
+    async def picture_settings(self) -> dict:
+        """The setting for every creature, with every picture model there is."""
+        return await self.session.get("/api/settings/pictures")
+
+    def _triggers(self, cid: str, name: str = "") -> str:
+        base = f"/api/sessions/{self.session.session_id}/creatures/{cid}/triggers"
+        return f"{base}/{quote(name, safe='')}" if name else base
+
+    async def set_check(
+        self, cid: str, when: dict[str, Any], prompt: str, name: str = ""
+    ) -> dict:
+        """A new timed check, or another time or text for the one called ``name``."""
+        send = self.session.put if name else self.session.post
+        return await send(self._triggers(cid, name), {**when, "prompt": prompt})
+
+    async def drop_check(self, cid: str, name: str) -> dict:
+        return await self.session.delete(self._triggers(cid, name))

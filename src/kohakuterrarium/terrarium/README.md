@@ -22,7 +22,8 @@ through the `TerrariumService` abstraction in `service/`.
   Each merge or split coordinates the session stores and records lineage.
 - **Creature**: a live `Agent` plus engine-side metadata (`graph_id`,
   `is_privileged`, `listen_channels`, `send_channels`, `parent_creature_id`).
-- **Channels** are broadcast-only: every listener receives every send.
+- **Channels** are broadcast-only: every listener receives every send. Who reads a
+  message at once and who later is a rule (`attention/README.md`).
   **Output wiring** provides deterministic pipeline edges for turn-end output.
 - **Privileged node**: every creature has the `group_*` tools and acts with them
   on the creatures it spawned; a privileged one acts on the whole graph
@@ -63,32 +64,37 @@ terrarium/
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
 │   ├── manifest.py        versioned reconstruction manifests (+ checkpoint.py)
 │   └── identity.py        graph-local creature identity (+ identity_engine.py guards)
+├── attention/             who reads a channel message at once, and who later
 ├── channels/              channel layer (channels.py) and disconnect / split lifecycle
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
-│   ├── coord.py           merge / split coordination, lineage metadata
-│   ├── renamed_guards.py  guards switched off, for creatures renamed by a merge
+│   ├── coord.py           merge / split coordination
+│   ├── facts/             what a new file says of itself: lineage, owners, seals, who left
+│   │                      (+ renamed_guards.py)
 │   ├── event_copy.py  successor.py  unload.py  observers.py
 │   └── parting/          a branch of what another machine recorded alone
 ├── resume/                adopt a saved session into a live engine
 │   ├── resume.py  manifest.py  workspace.py
-│   ├── lost_manifest.py   a manifest for a hand-built team saved without one
+│   ├── lost_manifest.py   a manifest for a team saved without one that no recipe can describe, or not yet
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
 │   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
+│   ├── again.py           a saved graph as its recipe describes it now
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
+│   ├── spawn/             group_add_node: spawn.py  place.py  bud.py  elsewhere.py
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
+├── budding/               a creature becomes two, and takes the second one back
 ├── service/               TerrariumService abstraction
 │   ├── service.py         the Protocol and LocalTerrariumService
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
 │   └── dto.py  wire.py  history.py  history_remote.py  subagent.py  local_command.py  command_inventory.py
 ├── multi_node/            MultiNodeTerrariumService: one local engine plus N remote workers
-│   └── service.py  cluster.py  routing.py  runtime_options.py  channels/  away/  group/
+│   └── service.py  cluster.py  routing.py  soon.py  late.py  taking.py  runtime_options.py  channels/  away/  group/  own/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
-├── commands/              /drives, /spawn, /unsent: commands that act on a graph
+├── commands/              /bud, /give-back, /drives, /spawn, /unsent: commands that act on a graph
 ├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
@@ -109,6 +115,26 @@ performs on a runtime. Three implementations:
 - `MultiNodeTerrariumService`: a composite for `lab-host` mode, with a
   `creature_id -> home_node` registry that routes per-creature operations and
   fans out global reads.
+
+There is one way to ask several machines, `multi_node/soon.py`: `list_soon` for the
+creatures, `ask_soon` for anything else (`node_call_each(soon=True)` for a node operation).
+Each answers with what is known at once; the answer of a late machine is taken in when it
+comes and told through `service.on_machines`. `multi_node/late.py` knows who is late and what
+it said last, `multi_node/taking.py` takes in what a machine says it runs.
+
+What a machine said last is for what is shown. It is kept with the time it was asked, every
+reader gets a copy, and who reads while an earlier request is under way hears of the next one.
+An order is never decided from it, and nothing is said to be missing or to have failed by it:
+`list_until` and `channel_named` wait for the late machines before they say so, `list_soon`
+names those whose answer is an earlier one, and whoever cannot do without a machine names it,
+`list_creatures(nodes=...)`, or asks it by itself (`graphs_with`, `ask_each`).
+
+The node process of this computer can be held up by one step of one creature, or start again.
+What is read then comes through `unless_held_up` (`multi_node/own/held_up.py`): what is saved
+from the session file (`read_creature` for one creature, `read_live` for a session,
+`read_running` for Drives), and what only the process knows from its last answer (`let_last`
+names those operations). A new route that only reads goes the same way; one that changes
+something asks the process and waits for it.
 
 A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
 in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
@@ -132,7 +158,11 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
-`spawn/duty.py` holds what its creator heard of it on channels.
+What it owes, and what its creator heard of it, is its `Duty` (`spawn/duty.py`);
+`spawn/elsewhere.py` asks for those that work on other machines, and `spawn/given.py`
+knows whether the work a creature gave away still goes on, which a goal waits for.
+`spawn/money.py` counts what a creature, those it spawned and its buds cost together, on
+all machines, and has them end their turns when a limit in money above them is reached.
 
 ## Key entry points
 
@@ -151,6 +181,7 @@ await engine.shutdown()
 - `await Terrarium.from_recipe(recipe)`: an engine plus a multi-creature recipe.
 - `await Terrarium.resume(...)` / `engine.adopt_session(...)`: restore a saved session.
 - `await engine.add_creature(config, graph=None, start=True)`: add to an existing or new graph.
+- `await engine.bud(creature, task=...)` / `give_back(bud)`: a second creature with the same past; it hands over what it learned and leaves.
 - `await engine.connect(a, b, channel=...)` / `disconnect(...)`: wire or unwire graph edges; may merge or split graphs.
 - `await engine.wire_output(creature, target)`: deterministic turn-output routing.
 - `await engine.assign_root(...)`: promote a privileged node.
@@ -170,6 +201,7 @@ saved-session persistence, attach policies, or editor workflows.
 ## See also
 
 - `drive/README.md`: the Drive resource.
+- `budding/README.md`: how a creature becomes two.
 - `../studio/README.md`: the management facade above the engine.
 - `../core/README.md`: `Agent` and channel primitives.
 - `docs/en/concepts/multi-agent/terrarium.md`: the runtime mental model.

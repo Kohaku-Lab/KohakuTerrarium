@@ -72,6 +72,8 @@ desktop app and of the VS Code extension.
   card with its feet on the lower edge. Where no loop has room only the still picture stands there.
   Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
   never touches the card of another, the head of a group, a port or the end of a line, and is never smaller than 64 px.
+- The rows of the network and of the flow lie so far apart that each figure has room over its card
+  (`graph/model/layout/place/figures.js`), unless the whole team would then be shown below 80 % of its size.
 
 ## Looks a user makes
 

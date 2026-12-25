@@ -20,11 +20,15 @@ from kohakuterrarium.llm.message import clean_content
 
 @dataclass
 class TurnOutcome:
-    """Describe how an awaited envelope participated in its consuming turn."""
+    """Describe how an awaited envelope participated in its consuming turn.
+
+    ``stopped`` says why a plugin ended that turn, and is empty for any other end.
+    """
 
     status: str = "ok"
     was_primary: bool = True
     interrupted_by_user: bool = False
+    stopped: str = ""
 
 
 @dataclass
@@ -49,17 +53,27 @@ class EventEnvelope:
         *,
         was_primary: bool = False,
         interrupted_by_user: bool = False,
+        stopped: str = "",
     ) -> None:
         """Tell whoever waits for the event how it ended; the first word counts."""
         if self.future is not None and not self.future.done():
             self.future.set_result(
-                TurnOutcome(status, was_primary, interrupted_by_user)
+                TurnOutcome(status, was_primary, interrupted_by_user, stopped)
             )
 
 
 def keeps_own_turn(event: TriggerEvent) -> bool:
     """Whether the event opens a turn of its own instead of joining another."""
     return not event.stackable or bool((event.context or {}).get("await_turn"))
+
+
+def _by_age(envelopes: list[EventEnvelope]) -> deque[EventEnvelope]:
+    return deque(sorted(envelopes, key=lambda env: env.number))
+
+
+def _release(waiter: "asyncio.Future | None") -> None:
+    if waiter is not None and not waiter.done():
+        waiter.set_result(None)
 
 
 def sender_key(event: TriggerEvent) -> tuple[str, str]:
@@ -81,7 +95,7 @@ class EventInbox:
 
     def __init__(self) -> None:
         self._dq: deque[EventEnvelope] = deque()
-        # What waits for the next turn without opening one; older than the rest.
+        # What waits for the next turn without opening one.
         self._aside: deque[EventEnvelope] = deque()
         self._waiter: asyncio.Future | None = None
         self._put_waiter: asyncio.Future | None = None
@@ -100,7 +114,13 @@ class EventInbox:
 
     def envelopes(self) -> tuple[EventEnvelope, ...]:
         """Every queued envelope, oldest first."""
-        return (*self._aside, *self._dq)
+        found: list[EventEnvelope] = []
+        aside = deque(self._aside)
+        for env in self._dq:
+            while aside and aside[0].number < env.number:
+                found.append(aside.popleft())
+            found.append(env)
+        return (*found, *aside)
 
     @property
     def aside(self) -> tuple[EventEnvelope, ...]:
@@ -116,8 +136,34 @@ class EventInbox:
             env for env in self._dq if pred(env.event) and not keeps_own_turn(env.event)
         ]
         if aside:
-            self._aside.extend(aside)
+            self._aside = _by_age([*self._aside, *aside])
             self._leave_out(aside, only_ahead=True)
+
+    def put_aside(self, env: EventEnvelope) -> None:
+        """Queue what opens no turn; a turn that runs may take it at once."""
+        self._aside.append(env)
+        self._changed()
+        _release(self._put_waiter)
+
+    def bring_back(self, pred: Callable[[TriggerEvent], bool]) -> int:
+        """Have what was set aside and matches ``pred`` open a turn; how many it is."""
+        found = [env for env in self._aside if pred(env.event)]
+        if not found:
+            return 0
+        ids = {id(env) for env in found}
+        self._aside = deque(env for env in self._aside if id(env) not in ids)
+        first = [self._dq.popleft()] if self.opens_own_turn() else []
+        self._dq = deque([*first, *_by_age([*self._dq, *found])])
+        self._changed()
+        self.wake()
+        return len(found)
+
+    def take_aside(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
+        """Claim what was set aside and matches ``pred``, oldest first."""
+        taken = [env for env in self._aside if pred(env.event)]
+        if taken:
+            self._leave_out(taken)
+        return taken
 
     def _leave_out(
         self, gone: list[EventEnvelope], *, only_ahead: bool = False
@@ -127,6 +173,10 @@ class EventInbox:
         self._dq = deque(env for env in self._dq if id(env) not in ids)
         if not only_ahead:
             self._aside = deque(env for env in self._aside if id(env) not in ids)
+        self._changed()
+
+    def note_change(self) -> None:
+        """What is queued says something else now."""
         self._changed()
 
     def _changed(self) -> None:
@@ -148,14 +198,12 @@ class EventInbox:
 
     def wake(self) -> None:
         """Resolve the consumer's wake latch if it is parked."""
-        for waiter in (self._waiter, self._put_waiter):
-            if waiter is not None and not waiter.done():
-                waiter.set_result(None)
+        _release(self._waiter)
+        _release(self._put_waiter)
 
     def drain_all(self) -> list[EventEnvelope]:
-        """Atomically claim every queued envelope on the event-loop thread."""
-        items = list(self.envelopes())
-        self._aside.clear()
+        """Atomically claim every envelope that opens a turn; what is aside stays."""
+        items = list(self._dq)
         self._dq.clear()
         self._changed()
         return items
@@ -204,14 +252,19 @@ class EventInbox:
         return self.drain_foldable()
 
     def drain_foldable(
-        self, *, queued_before: float | None = None, after: int = 0
+        self,
+        *,
+        queued_before: float | None = None,
+        after: int = 0,
+        aside_alone: bool = True,
     ) -> list[EventEnvelope]:
         """Claim every envelope that may join a turn, oldest first.
 
         An event that keeps its own turn stays, and so does everything its
         sender queued after it. A rerun stays with everything behind it, and
         ``queued_before`` leaves what arrived later than that moment, ``after``
-        what was made before the envelope of that number.
+        what was made before the envelope of that number. Without ``aside_alone``
+        nothing is taken when all of it was set aside.
         """
         taken: list[EventEnvelope] = []
         held: set[tuple[str, str]] = set()
@@ -226,6 +279,8 @@ class EventInbox:
                 held.add(sender)
             if not closed and sender not in held:
                 taken.append(env)
+        if not aside_alone and {id(e) for e in taken} <= {id(e) for e in self._aside}:
+            return []
         if taken:
             self._leave_out(taken)
         return taken

@@ -1,7 +1,8 @@
 """Keep the name of a team across machines while others join it."""
 
 from collections.abc import AsyncIterator, Iterable
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from kohakuterrarium.terrarium.session.joined_name import Named
@@ -12,14 +13,26 @@ if TYPE_CHECKING:
     )
 
 
+@dataclass(frozen=True)
+class Stays:
+    """The name that a team keeps, and the number of the newest order to call a session
+    something when it was read: what was ordered after that goes before it."""
+
+    named: Named
+    read: int
+
+
 class TeamNamer(Protocol):
     """Reads and gives the names of sessions, on whichever machine they are."""
 
-    async def before(self, one: str, other: str, into: str) -> Named | None:
+    async def before(self, one: str, other: str, into: str) -> Stays | None:
         """The name two graphs keep when they join, ``into`` being one or none of them."""
 
-    async def keep(self, stays: Named, graph_id: str) -> None:
+    async def keep(self, stays: Stays, graph_id: str) -> None:
         """Call the team of ``graph_id`` so."""
+
+    def calling(self, graph_id: str) -> AbstractAsyncContextManager[None]:
+        """While a person calls ``graph_id`` something: no earlier name comes after it."""
 
     async def give(self, graph_id: str, name: str) -> None:
         """Call the rest of its team ``name``, which a person called ``graph_id``."""
@@ -57,4 +70,4 @@ async def one_name(
         await names.keep(before, now)
 
 
-__all__ = ["TeamNamer", "one_name"]
+__all__ = ["Stays", "TeamNamer", "one_name"]

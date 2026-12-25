@@ -8,7 +8,7 @@ export default {
     "settings.imageContext.title": "Codex 模型看得到對話裡的幾張圖片（預設 50）",
   },
   "zh-CN": {
-    "settings.imageContext.title": "Codex 模型看得到对话里的几张图片（默认 50）",
+    "settings.imageContext.title": "Codex 模型看得到聊天记录里的几张图片（默认 50）",
   },
   ja: {
     "settings.imageContext.title": "Codex のモデルが見る会話内の画像の枚数（標準 50）",

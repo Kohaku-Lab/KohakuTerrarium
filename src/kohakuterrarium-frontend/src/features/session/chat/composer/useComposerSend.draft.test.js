@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { useChatStore } from "@/features/chat/store/chat"
 import { draftKeyFor } from "@/features/chat/composer/drafts"
+import { end, point, step } from "@/features/pointing/pointing"
 import { useComposerSend } from "./useComposerSend"
 
 let wrapper
@@ -64,6 +65,24 @@ it.each([
   await new Promise((resolve) => setTimeout(resolve))
   expect(chat.send.mock.calls.map(([[part]]) => part.text)).toEqual(sent)
   expect(text.value).toBe(before ? "from yesterday\nhello" : "")
+})
+
+it("ends the step of a guide with what the user writes here, not with what came from another page", async () => {
+  chat._ws = { readyState: WebSocket.OPEN, close() {} }
+  vi.spyOn(chat, "send").mockResolvedValue(undefined)
+  await open("one", "root")
+  point([
+    { control: "session.say", text: "write" },
+    { control: "session.model", text: "model" },
+  ])
+  text.value = "from the start page"
+  await composer.send({ handed: true })
+  expect(chat.send).toHaveBeenCalledTimes(1)
+  expect(step.value.text).toBe("write")
+  text.value = "from here"
+  await composer.send()
+  expect(step.value.text).toBe("model")
+  end()
 })
 
 it("says that the creature of the open conversation has left", async () => {

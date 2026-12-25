@@ -22,10 +22,14 @@ from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin
 from kohakuterrarium.modules.plugin.listing import SAID, place_in_lists
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.packages.walk import get_package_modules, is_shown, list_packages
+from kohakuterrarium.studio.catalog.plugin_steps import steps_in_source
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_constants,
     class_description,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+about_built_in = deferred("kohakuterrarium.builtins.module_words:about_built_in")
 
 _EXTENSION_MODULE_TYPES = (
     *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
@@ -75,6 +79,7 @@ def list_builtin_tool_entries() -> list[dict]:
             {
                 "name": name,
                 "description": tool.description,
+                "description_i18n": about_built_in("tool", name),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
@@ -101,6 +106,7 @@ def list_builtin_subagent_entries() -> list[dict]:
             {
                 "name": name,
                 "description": cfg.description,
+                "description_i18n": about_built_in("subagent", name),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
@@ -125,11 +131,13 @@ def _plugin_entries() -> tuple[dict, ...]:
             {
                 "name": spec["name"],
                 "description": class_description(source, spec["class"]),
+                "description_i18n": about_built_in("plugin", spec["name"]),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
                 "class_name": None,
                 **place_in_lists(class_constants(source, spec["class"], SAID)),
+                **steps_in_source(spec["module"], spec["class"]),
             }
         )
     return tuple(out)
@@ -150,6 +158,7 @@ def list_universal_trigger_entries() -> list[dict]:
             {
                 "name": cls.setup_tool_name,
                 "description": cls.setup_description,
+                "description_i18n": about_built_in("tool", cls.setup_tool_name),
                 "source": "builtin",
                 "type": "trigger",
                 "module": None,

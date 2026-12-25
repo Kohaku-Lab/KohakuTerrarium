@@ -54,7 +54,7 @@ export function useSessionCommands(ctx, { phone }) {
       id: "invite",
       label: t("command.invite"),
       icon: "i-carbon-partnership",
-      keywords: "claude code codex agent symbiont",
+      keywords: "claude code codex agy antigravity agent symbiont invite",
       handler: () => {
         ctx.setTab("chat")
         ctx.openAdd("guest")

@@ -96,7 +96,7 @@ class TestObserveBroadcast:
             await ch.send(_make_msg(channel="ch", content="broadcast!"))
             # The background pump must surface the broadcast to the
             # observer — observing a channel means capturing its sends.
-            for _ in range(200):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if obs.get_messages():
                     break

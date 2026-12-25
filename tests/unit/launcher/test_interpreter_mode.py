@@ -123,12 +123,17 @@ def test_an_older_launcher_hands_the_packages_on_to_child_processes(
         """,
     )
     assert result.returncode == 0, result.stderr
-    expected = [str(release), *deps, "boot"] if release_exported else ["boot"]
+    of_release = [str(release), str(release / "extra")]
+    expected = [*of_release, *deps, "boot"] if release_exported else ["boot"]
     assert json.loads(result.stdout) == expected
 
 
 def test_activating_a_release_forgets_the_framework_but_not_the_launcher(tmp_path):
+    """An older release has fewer modules; what looks for the ones of this KT ends it."""
     site = str(tmp_path / "site")
+    older = tmp_path / "site" / "kohakuterrarium"
+    (older / "only_files").mkdir(parents=True)
+    (older / "__init__.py").touch()
     result = _python(
         tmp_path,
         f"""
@@ -136,11 +141,20 @@ def test_activating_a_release_forgets_the_framework_but_not_the_launcher(tmp_pat
         from kohakuterrarium.launcher import interpreter_mode, paths
         import kohakuterrarium.errors
         interpreter_mode.activate_release({site!r})
+        forgotten = "kohakuterrarium.errors" not in sys.modules
+        import kohakuterrarium.only_files
+        try:
+            import kohakuterrarium.not_there_yet
+        except ModuleNotFoundError as e:
+            missing = e.name
         print(json.dumps([
-            "kohakuterrarium.errors" in sys.modules,
+            forgotten,
+            missing,
             sys.modules.get("kohakuterrarium.launcher.paths") is paths,
             sys.path[0],
         ]))
         """,
     )
-    assert json.loads(result.stdout) == [False, True, site]
+    assert result.returncode == 0, result.stderr
+    missing = "kohakuterrarium.not_there_yet"
+    assert json.loads(result.stdout) == [True, missing, True, site]

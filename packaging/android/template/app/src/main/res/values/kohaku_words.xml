@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app itself says: while it has no page to show, and of a file it saves. -->
+<resources>
+    <string name="host_starting">Starting KohakuTerrarium…</string>
+    <string name="host_late">Starting KohakuTerrarium… This takes longer than usual.</string>
+    <string name="host_down">KohakuTerrarium stopped on this phone. Leave the app and open it again.</string>
+    <string name="computer_connecting">Connecting to %1$s…</string>
+    <string name="computer_lost">%1$s does not answer.</string>
+    <string name="computer_open">Open %1$s</string>
+    <string name="file_saving">Saving %1$s…</string>
+    <string name="file_saved">Saved in Downloads: %1$s</string>
+    <string name="file_not_saved">%1$s could not be saved.</string>
+</resources>

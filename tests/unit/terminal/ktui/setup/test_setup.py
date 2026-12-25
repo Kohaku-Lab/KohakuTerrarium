@@ -14,29 +14,37 @@ from kohakuterrarium.terminal.ktui.shell.attach import ComposerHelper
 from kohakuterrarium.terminal.ktui.setup.attempt import BY_CODE, AttemptCard
 from kohakuterrarium.terminal.ktui.setup.lessons import Lessons
 from kohakuterrarium.terminal.ktui.setup.steps import DEMO, Steps
-from kohakuterrarium.errors import PackageError
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
+from kohakuterrarium.errors import InvalidRequestError, PackageError
 from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
 )
-from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
 from kohakuterrarium.terrarium.creature import kept_inputs
-from kohakuterrarium.studio.setup import state
-from kohakuterrarium.studio.setup.detect.source import Source
+from kohakuterrarium.studio.lessons.kept import choose_way
+from kohakuterrarium.studio.setup import offers, state
+from kohakuterrarium.studio.setup.detect import Source, Sources
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.setup.view import build
 
-CODEX = {
-    "id": "login",
-    "kind": "codex-cli",
-    "provider": "codex",
-    "title": {"text": "Codex"},
-    "detail": {"text": "found"},
-}
+CODEX = Source("codex-cli", "codex", path="~/.codex/auth.json")
+
+
+class _View(CreatureView):
+    """The view of a creature that is not on the screen; its notices are in ``lines``."""
+
+    def __init__(self, lines):
+        nowhere = SimpleNamespace()
+        super().__init__(nowhere, "c", "c", focused=False, doc=nowhere)
+        self.lines = lines
+
+    def render(self, kind, *said):
+        self.lines.append(said[0])
 
 
 class _Shell:
@@ -44,13 +52,14 @@ class _Shell:
 
     def __init__(self, *answers):
         self.answers = list(answers)
-        self.panels, self.sent, self.notices, self.queued = [], [], [], []
-        self.kept = []
+        self.panels, self.sent, self.notices = [], [], []
+        self.kept, self.lines = [], []
         self.engine = SimpleNamespace(list_creatures=list)
         llm = DeferredLLMProvider("no key. Do this.")
         self.agent = SimpleNamespace(llm=llm, session_store=None)
         self.creature = SimpleNamespace(creature_id="c", name="c", agent=self.agent)
-        self.focused = self.view = self.interactions = self.app = self
+        self.focused = self.interactions = self.app = self
+        self.view = _View(self.lines)
         self.settings = self.composing = self
         self.entries = {"c": self}
         self.asked = asyncio.Queue()
@@ -80,12 +89,6 @@ class _Shell:
 
     def content(self, text, entry):
         return f"<{text}>"
-
-    def queue(self, pending_id, text, files=0):
-        self.queued.append(pending_id)
-
-    def unqueue(self, pending_id):
-        self.queued.remove(pending_id)
 
     def deliver(self, entry, text, content, *, pending_id):
         self.sent.append(content)
@@ -118,28 +121,28 @@ async def _on_disk(store):
 def view(monkeypatch):
     """What setup shows: one login of another application."""
     monkeypatch.setenv("LC_ALL", "en")
-    shown = {"found": [CODEX], "other": [], "connected": False, "lessons_over": False}
-    options = [
-        {"id": name, "title": {"text": name}, "detail": {"text": ""}}
-        for name in ("ask", "free")
-    ]
-    question = {"title": {"text": "Ask?"}, "options": options}
-    shown["approvals"] = {**question, "answered": True}
-    names = ("found", "other", "demo", "demo_title", "tutorial", "tutorial_title")
-    shown["texts"] = {name: {"text": name} for name in names}
+    shown = build(state.load(), Sources(found=(CODEX,)), lang="en", here=None)
+    shown["approvals"]["answered"] = True
 
     async def look(self, lang, **_):
         return shown
 
     monkeypatch.setattr(SetupFlow, "view", look)
+    choose_way("creature")
     return shown
+
+
+async def _until(task, holds):
+    """Wait for what setup does; one that ended first fails with its own error."""
+    while not holds():
+        assert not task.done() or task.result(), "setup has ended"
+        await asyncio.sleep(0.001)
 
 
 async def _offered(shell):
     setup = mod.Setup(shell)
     task = asyncio.create_task(setup.first_run())
-    while not shell.notices:
-        await asyncio.sleep(0)
+    await _until(task, lambda: shell.notices)
     return setup, task
 
 
@@ -153,17 +156,17 @@ async def test_held_messages_go_out_once_the_offer_ends(
     setup, task = await _offered(shell)
     assert shell.notices == ["Connect a model · no key"]
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
-    assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
+    assert setup.hold(shell, "three") and setup.forget(shell.view.unqueue_last())
     assert not setup.forget("a queued one of the creature")
     assert shell.sent == []
     kept = await _on_disk(store)
-    assert kept == dict(zip(shell.queued, ["<one>", "<two>"]))
+    assert list(kept.values()) == ["<one>", "<two>"] and shell.view.queued_count == 2
     if elsewhere:
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
     await asyncio.wait_for(task, 5)
-    assert shell.sent == ["<one>", "<two>"] and shell.queued == []
+    assert shell.sent == ["<one>", "<two>"] and not shell.view.queued_count
     assert shell.kept == list(kept)
     assert await _on_disk(store) == kept, "until a turn had them"
     assert not setup.hold(shell, "four")
@@ -215,9 +218,8 @@ async def test_a_way_that_was_left_leads_back_to_the_open_list(
     shell = _Shell()
     _, task = await _offered(shell)
     shell.has_draft = begun_to_type
-    shell.asked.put_nowait("login")
-    while len(shell.opened) < 2:
-        await asyncio.sleep(0.01)
+    shell.asked.put_nowait(CODEX.id)
+    await _until(task, lambda: len(shell.opened) == 2)
     assert shell.opened == [False, not begun_to_type]
     assert not shell.holds, "a message can be written while the offer waits"
     task.cancel()
@@ -387,6 +389,12 @@ async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
     shell.agent.llm = object()
     await mod.Setup(shell).first_run()
     assert shell.notices == []
+    assert any(offers.STARTER in line for line in shell.lines)
+    for offer in offers.recommended():
+        offers.put_away(offer.package)
+    shell.lines.clear()
+    await mod.Setup(shell).first_run()
+    assert shell.lines == [], "what was put away is not told at the next start"
 
 
 async def test_a_picked_login_is_connected_without_another_question(view, monkeypatch):
@@ -402,9 +410,8 @@ async def test_a_picked_login_is_connected_without_another_question(view, monkey
     monkeypatch.setattr(AttemptCard, "run", run)
     shell = _Shell()
     _, task = await _offered(shell)
-    shell.asked.put_nowait("login")
-    while len(shell.notices) < 2:
-        await asyncio.sleep(0)
+    shell.asked.put_nowait(CODEX.id)
+    await _until(task, lambda: len(shell.notices) == 2)
     assert connected == ["codex-cli"] and shell.panels == []
     assert shell.notices[1] == shell.notices[0]
     task.cancel()
@@ -420,7 +427,7 @@ async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, 
     shell.agent.session_store = store
     setup, task = await _offered(shell)
     setup.hold(shell, "one")
-    shell.asked.put_nowait("login")
+    shell.asked.put_nowait(CODEX.id)
     await asyncio.wait_for(task, 5)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
@@ -440,7 +447,7 @@ async def test_the_demo_opens_in_the_practice_folder(view, monkeypatch, path):
     monkeypatch.setattr(Steps, "connect", connect)
     shell = _Shell()
     _, task = await _offered(shell)
-    shell.asked.put_nowait(mod.LESSONS if path == "list" else "login")
+    shell.asked.put_nowait(mod.LESSONS if path == "list" else CODEX.id)
     await asyncio.wait_for(task, 5)
     assert shell.left and shell.next_folder == str(practice_folder())
     assert shell.next_creature.endswith("guide")
@@ -564,7 +571,7 @@ async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypat
 
 async def test_a_sign_in_that_gives_way_begins_again_by_a_code(connects):
     connects.ends = [BY_CODE]
-    source = {"kind": "codex", "provider": "codex"}
+    source = Source("codex", "codex").view("en")
     assert await Steps(_Shell(), connects, "en").connect(source) is None
     assert [one.same_computer for one in connects.asked] == [True, False]
 

@@ -64,6 +64,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "-e는 이 컴퓨터의 폴더에만 쓸 수 있습니다: kt install -e <폴더>",
         "-e geht nur mit einem Ordner auf diesem Computer: kt install -e <Ordner>",
     ),
+    "{service} has no such repository, or it is private.": (
+        "{service} 沒有這個 repository，或它是私人的。",
+        "{service} 没有这个仓库，或它是私有的。",
+        "{service} にそのリポジトリはないか、非公開です。",
+        "{service}에 그런 저장소가 없거나 비공개입니다.",
+        "Dieses Repository gibt es bei {service} nicht, oder es ist privat.",
+    ),
+    "{service} has no such repository, or it is private.\n{said}": (
+        "{service} 沒有這個 repository，或它是私人的。\n{said}",
+        "{service} 没有这个仓库，或它是私有的。\n{said}",
+        "{service} にそのリポジトリはないか、非公開です。\n{said}",
+        "{service}에 그런 저장소가 없거나 비공개입니다.\n{said}",
+        "Dieses Repository gibt es bei {service} nicht, oder es ist privat.\n{said}",
+    ),
     "Git clone failed: {error}": (
         "用 git 下載失敗：{error}",
         "用 git 下载失败：{error}",

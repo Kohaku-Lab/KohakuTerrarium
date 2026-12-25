@@ -2,6 +2,10 @@
 export default {
   en: {
     "sessionDelete.running": "It is running and is stopped first.",
+    "sessionDelete.joined": ({ n }) =>
+      n === 1
+        ? "The session that was joined into it goes too:"
+        : `The ${n} sessions that were joined into it go too:`,
     "sessionDelete.files": "Also delete its pictures, videos and other files ({n}, {size})",
     "sessionDelete.filesAway":
       "Also delete the pictures, videos and other files it may have on {machine}",
@@ -26,43 +30,45 @@ export default {
   },
   "zh-TW": {
     "sessionDelete.running": "它正在執行，會先停下來。",
+    "sessionDelete.joined": "併進它的 {n} 段對話也會一起刪除：",
     "sessionDelete.files": "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.filesAway": "一併刪除它在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.filesAndDesks":
       "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}），以及其中生物的桌面（{desks} 個）",
     "sessionDelete.desks": "一併刪除其中生物的桌面（{n} 個）",
-    "sessionDelete.desksLeft": "工作階段已刪除，但有桌面沒刪掉，仍列在設定裡",
-    "sessionDelete.filesStay": "不勾選的話，它們會留在磁碟上。",
-    "sessionDelete.shared": "其他工作階段可能還會顯示它的圖片與影片，因此這些檔案會留在磁碟上。",
-    "sessionDelete.pearls":
-      "它的 {n} 顆珍珠會跟著工作階段一起刪除。分支出去的工作階段保有自己的珍珠。",
+    "sessionDelete.desksLeft": "對話已刪除；有桌面沒刪成，還列在設定裡",
+    "sessionDelete.filesStay": "不勾的話，它們會留在硬碟上。",
+    "sessionDelete.shared": "其他對話可能還會顯示它的圖片和影片，所以這些檔案留在硬碟上。",
+    "sessionDelete.pearls": "它的 {n} 顆珍珠會跟著對話一起刪除。分支出去的對話保有自己的珍珠。",
     "sessionDelete.unsaved": "你在 {titles} 寫的內容還沒儲存，也會一併刪除。",
     "sessionDelete.machine": "{machine} 上的副本也會刪除。",
     "sessionDelete.machineNow": "{machines} 上的部分現在就會刪除。",
-    "sessionDelete.machineAway": "{machine} 不在線：那裡的副本會在它回來後刪除。",
+    "sessionDelete.machineAway": "{machine} 離線中：那裡的副本等它回來後刪除。",
     "sessionDelete.machineWaits": "{machine} 上的副本會在它下次連線時刪除",
-    "sessionDelete.deletedKept": "工作階段已刪除，它的檔案留在磁碟上",
+    "sessionDelete.deletedKept": "對話已刪除，它的檔案留在硬碟上",
   },
   "zh-CN": {
     "sessionDelete.running": "它正在运行，会先停下来。",
+    "sessionDelete.joined": ({ n }) => `并入它的 ${n} 个对话也会一起删除：`,
     "sessionDelete.files": "同时删除它的图片、视频和其他文件（{n} 个，{size}）",
     "sessionDelete.filesAway": "同时删除它在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.filesAndDesks":
       "同时删除它的图片、视频和其他文件（{n} 个，{size}），以及其中生物的桌面（{desks} 个）",
     "sessionDelete.desks": "同时删除其中生物的桌面（{n} 个）",
-    "sessionDelete.desksLeft": "会话已删除，但有桌面没删掉，仍列在设置里",
+    "sessionDelete.desksLeft": "对话已删除，但有桌面没删掉，仍列在设置里",
     "sessionDelete.filesStay": "不勾选的话，它们会留在磁盘上。",
-    "sessionDelete.shared": "其他会话可能还会显示它的图片和视频，因此这些文件会留在磁盘上。",
-    "sessionDelete.pearls": "它的 {n} 颗珍珠会跟着会话一起删除。分支出去的会话保有自己的珍珠。",
+    "sessionDelete.shared": "别的对话可能还会显示它的图片和视频，所以这些文件留在磁盘上。",
+    "sessionDelete.pearls": ({ n }) => `它的 ${n} 颗珍珠会一起删除。开出去的分支保留自己的珍珠。`,
     "sessionDelete.unsaved": "你在 {titles} 写的内容还没保存，也会一并删除。",
     "sessionDelete.machine": "{machine} 上的副本也会删除。",
     "sessionDelete.machineNow": "{machines} 上的部分现在就会删除。",
-    "sessionDelete.machineAway": "{machine} 不在线：那里的副本会在它回来后删除。",
+    "sessionDelete.machineAway": "{machine} 离线：那边的副本会在它回来后删除。",
     "sessionDelete.machineWaits": "{machine} 上的副本会在它下次连接时删除",
-    "sessionDelete.deletedKept": "会话已删除，它的文件留在磁盘上",
+    "sessionDelete.deletedKept": "对话已删除，它的文件留在磁盘上",
   },
   ja: {
     "sessionDelete.running": "実行中のため、先に停止します。",
+    "sessionDelete.joined": "ここにまとめたセッション {n} 件も一緒に削除されます：",
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.filesAway": "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.filesAndDesks":
@@ -85,6 +91,7 @@ export default {
   },
   ko: {
     "sessionDelete.running": "실행 중이므로 먼저 중지합니다.",
+    "sessionDelete.joined": "여기에 합친 세션 {n}개도 함께 삭제됩니다:",
     "sessionDelete.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
     "sessionDelete.filesAway": "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
     "sessionDelete.filesAndDesks":
@@ -107,6 +114,10 @@ export default {
   },
   de: {
     "sessionDelete.running": "Sie läuft und wird zuerst beendet.",
+    "sessionDelete.joined": ({ n }) =>
+      n === 1
+        ? "Die Sitzung, die in ihr aufgegangen ist, wird mit gelöscht:"
+        : `Die ${n} Sitzungen, die in ihr aufgegangen sind, werden mit gelöscht:`,
     "sessionDelete.files": "Auch Bilder, Videos und andere Dateien löschen ({n}, {size})",
     "sessionDelete.filesAway":
       "Auch Bilder, Videos und andere Dateien löschen, die sie vielleicht auf {machine} hat",

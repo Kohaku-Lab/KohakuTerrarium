@@ -58,6 +58,7 @@ class LeftOut:
         self._rows: dict[str, dict[str, Any]] = {}
         self._row_parts: dict[str, list[Part]] = {}
         self._triggers: list[Any] = []
+        self._files: list[Part] = []
         # The folder the session names, and the one the creature works in instead.
         self._folder = self._instead = ""
         self.guards = HeldGuards()
@@ -72,6 +73,10 @@ class LeftOut:
         """Whether the creature has ``part``, made of ``entry``, when it is saved."""
         return self._knows(part, entry, "")
 
+    def miss(self, part: Part) -> None:
+        """Go without ``part``, a file that the creature should have been read from."""
+        self._files.append(part)
+
     def stay_out_of(self, folder: str, instead: str) -> None:
         """Work in ``instead``, and not in the ``folder`` that the session names."""
         self._folder, self._instead = folder, instead
@@ -83,7 +88,7 @@ class LeftOut:
 
     def parts(self, works_in: str) -> list[Part]:
         """All that is left out while the creature works in ``works_in``."""
-        found = [one.part for one in self._config]
+        found = [*self._files, *(one.part for one in self._config)]
         for parts in self._row_parts.values():
             found += parts
         if self._folder and works_in == self._instead:

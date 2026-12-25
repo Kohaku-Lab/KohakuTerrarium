@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.studio.sessions.handles import channel_row
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,10 +46,11 @@ async def update_channel(
     *,
     description: str | None = None,
     closed: bool | None = None,
+    attention: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Change a channel's description or close or open it; None keeps one."""
+    """Change what is given of a channel; None keeps the rest."""
     info = await service.update_channel(
-        session_id, name, description=description, closed=closed
+        session_id, name, description=description, closed=closed, attention=attention
     )
     return channel_row(info)
 
@@ -100,11 +102,7 @@ async def channel_info(
     history yet (or the service can't reach it — defensive), ``history``
     is an empty list rather than absent so the JSON shape stays stable.
     """
-    target: Any = None
-    for c in await service.list_channels(session_id):
-        if c.name == channel:
-            target = c
-            break
+    target = await channel_named(service, session_id, channel)
     if target is None:
         return None
     # History is optional service data; preserve a stable empty-list response

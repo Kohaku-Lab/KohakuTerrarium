@@ -80,7 +80,9 @@ async def test_answers_of_commands_and_results_stand_in_the_tab_of_their_creatur
         tell = screen.tell
         tell("bob", "command_result", "Available", command="/help", source="tui")
         tell("bob", "command_error", "no such", command="/nope arg", source="tui")
-        tell("bob", "btw_result", "", job_id="side-1", error="failure")
+        asked = {"job_id": "side-1", "title": "What is it?"}
+        tell("bob", "btw_started", "", **asked)
+        tell("bob", "btw_result", "", error="failure", **asked)
         labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"]
         tell("bob", "background_result", labels=labels, count=3)
         note = {"text": "built", "level": "ok"}
@@ -89,14 +91,15 @@ async def test_answers_of_commands_and_results_stand_in_the_tab_of_their_creatur
         text = await screen.reads(
             "/help",
             "/nope",
-            "side conversation side-1",
-            "failure",
+            "btw · What is it?",
+            "Failure",
             "3 results delivered · read ×2 · bash ×1",
             "built",
             "The answer goes on and ends",
             creature="bob",
         )
         assert "Available" in text and "no such" in text
+        assert "side-1" not in text
         assert screen.chat("alice") == ""
 
 

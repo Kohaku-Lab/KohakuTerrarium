@@ -634,30 +634,6 @@
   opacity: 0.8;
   margin-top: 0.2rem;
 }
-.ktui-gallery-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.8);
-  cursor: zoom-out;
-}
-.ktui-gallery-zoom img {
-  max-width: 94vw;
-  max-height: 90vh;
-  object-fit: contain;
-}
-.ktui-gallery-close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  color: #fff;
-  background: none;
-  border: 0;
-  font-size: 1.5rem;
-}
 .ktui-compare {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));

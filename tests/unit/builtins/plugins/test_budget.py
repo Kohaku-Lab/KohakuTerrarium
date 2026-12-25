@@ -130,6 +130,17 @@ def _of_creature(plugin: BudgetPlugin, cost: dict, states: dict) -> Awaitable[No
 
 
 class TestMoney:
+    @pytest.mark.parametrize("outside", [True, False])
+    @pytest.mark.parametrize("limit", [5.0, None])
+    async def test_a_program_of_its_own_is_said_to_be_stopped_only_between_turns(
+        self, outside, limit
+    ):
+        plugin = BudgetPlugin(cost_budget={"hard": limit} if limit else None)
+        host = type("Host", (), {"is_external_creature": outside})()
+        await plugin.on_load(PluginContext(_host_agent=host))
+        found = [gap["what"] for gap in plugin.gaps()]
+        assert found == (["cost_turn"] if outside and limit else [])
+
     @pytest.mark.parametrize(
         ("option", "reminds", "stops"),
         [
@@ -176,6 +187,13 @@ class TestMoney:
         assert await resumed.on_request() is None
         cost["cost_usd"] = limit
         assert await resumed.on_request() is not None
+
+        # One set in the settings comes only after the plugin was loaded.
+        cost["cost_usd"] = used
+        later = BudgetPlugin()
+        await _of_creature(later, cost, states)
+        later.set_options({"cost_budget": {"soft": 4, "hard": 5}})
+        assert await later.on_request() is None
 
         # Another limit is meant as it is written.
         changed = BudgetPlugin(cost_budget={"hard": used})

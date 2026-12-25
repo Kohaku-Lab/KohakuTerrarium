@@ -132,7 +132,7 @@ channel messages, sub-agent runs, jobs, turn rollups and artifact files.
 A creature's rows come from the store it was live in; rows of a creature
 that is not live there only fill gaps. New kinds of records need no entry
 here: every `state` key, every row of a further table in
-`lifecycle/tables.TABLE_NAMES` and every file in the artifact folder is
+`session/store/lifecycle/tables.TABLE_NAMES` and every file in the artifact folder is
 copied. A key with a record key as one of its `:` parts belongs to that
 creature; any other key or file path fills a gap, so it has to be unique
 across sessions. Only `meta`, which describes the session itself, is copied by
@@ -246,7 +246,10 @@ not read. A manifest that cannot be read is an error, never a reason to fall
 back to the recipe, which would bring removed creatures back.
 
 A session without a manifest is rebuilt from `meta.config_path` or from the
-config snapshot in its metadata, and gets its manifest then.
+config snapshot in its metadata, and gets its manifest then. A recipe on another
+computer that the user has not allowed is not read: the manifest is made from the
+records, and its creatures get their configs once it is allowed
+(`terrarium/resume/lost_manifest.py`).
 
 ## Invariants preserved
 
@@ -259,7 +262,10 @@ config snapshot in its metadata, and gets its manifest then.
   one new store; split duplicates the source store into each new
   store. No event is dropped, no event becomes unreadable.
 - **Lineage is recorded.** Every transition writes `parent_session_ids`
-  and a `merged_at` / `split_at` timestamp into the new store's meta.
+  and a `merged_at` / `split_at` timestamp into the new store's meta. So do
+  the owners, the seals and the names of who left (`terrarium/session/facts/`).
+  Each fact stands alone: one that cannot be written keeps none back, and a
+  line in the conversation says which is missing.
 - **Trigger objects always point at the live channel.** After any
   merge or split, every channel listen trigger has been torn down
   and re-injected against the surviving environment.
@@ -292,7 +298,7 @@ config snapshot in its metadata, and gets its manifest then.
   `CREATURE_STARTED`, `CREATURE_STOPPED`, `OUTPUT_WIRE_ADDED`,
   `OUTPUT_WIRE_REMOVED`, `PARENT_LINK_CHANGED`.
 - `src/kohakuterrarium/terrarium/resume/resume.py`: `resume_into_engine`,
-  recipe-driven topology reconstruction.
+  which rebuilds the team from its saved manifest.
 - `src/kohakuterrarium/terrarium/events.py`: `EngineEvent` taxonomy,
   `EventFilter`.
 - `src/kohakuterrarium/session/store/`: `SessionStore` API used

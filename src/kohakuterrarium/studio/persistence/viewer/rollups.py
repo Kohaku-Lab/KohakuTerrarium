@@ -15,8 +15,10 @@ from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, is_unpriced, made_media
+from kohakuterrarium.modules.subagent.side import ROLE as SIDE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.session.store.events.tally import (
     CHILD_TOKEN_TYPES,
     Did,
@@ -422,8 +424,9 @@ def list_agent_namespaces(store: SessionStore) -> list[tuple[str, str]]:
     """Return each event-producing agent namespace and its kind.
 
     ``main`` covers metadata-listed and event-discovered top-level agents;
-    ``attached`` covers ``<host>:attached:<role>:<seq>`` namespaces. First-seen
-    order keeps breakdowns deterministic across requests.
+    ``attached`` covers ``<host>:attached:<role>:<seq>`` namespaces, but not agents
+    beside a creature: the log of the creature has what they used. First-seen order
+    keeps breakdowns deterministic across requests.
     """
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -438,7 +441,7 @@ def list_agent_namespaces(store: SessionStore) -> list[tuple[str, str]]:
             seen.add(name)
     for entry in store.discover_attached_agents():
         ns = entry.get("namespace") or ""
-        if ns and ns not in seen:
+        if ns and ns not in seen and not is_beside(ns):
             out.append((ns, "attached"))
             seen.add(ns)
     return out
@@ -581,6 +584,11 @@ def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
     for usage in [*latest.values(), *anonymous]:
         _add_usage(total, usage)
     return total
+
+
+def side_total_usage(events: list[dict]) -> dict[str, Any]:
+    """The part of :func:`subagent_total_usage` that side conversations used."""
+    return subagent_total_usage([evt for evt in events if evt.get("name") == SIDE])
 
 
 def own_usage(store: SessionStore, agent: str) -> dict[str, Any]:

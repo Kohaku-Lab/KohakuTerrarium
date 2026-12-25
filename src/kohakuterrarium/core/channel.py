@@ -34,6 +34,9 @@ SHORT_ID_CHARS = 6
 """How much of a message id a creature is shown."""
 
 QUOTE_CHARS = 120
+
+# In ``ChannelMessage.attention``: whose messages its sender had still to read.
+UNREAD = "unread"
 """How much of an answered message goes along with its answer."""
 
 _UI_BLOCK = re.compile(r"<ui\b.*?(?:</ui>|\Z)", re.DOTALL | re.IGNORECASE)
@@ -54,7 +57,12 @@ def is_message(message_id: Any, wanted: str) -> bool:
 
 
 def plain_text(content: Any) -> str:
-    """The text of a message, with pictures and files by name."""
+    """The text of a message, with pictures and files by name.
+
+    What is neither text nor a list of parts is told as Python prints it.
+    """
+    if not isinstance(content, str | list | None):
+        return str(content)
     parts = normalize_content_parts(content)
     if parts is None or isinstance(parts, str):
         return parts or ""
@@ -107,6 +115,10 @@ class ChannelMessage:
     ``sender_id`` distinguishes creatures that share a display ``sender``;
     consumers fall back to ``sender`` for messages from older producers.
     ``quote`` describes the message ``reply_to`` names (see ``quote_of``).
+    ``attention`` says who reads it at once: ``named``, the ids of those it is for, and
+    ``now``, further ones; ``"*"`` is everybody. Without it all do. ``open``: who receives
+    it on another machine is to see whom it names. ``unread``: the ids of those whose
+    messages in the channel its sender had still to read.
     """
 
     sender: str
@@ -118,6 +130,7 @@ class ChannelMessage:
     channel: str | None = None
     sender_id: str | None = None
     quote: dict[str, Any] | None = None
+    attention: dict[str, Any] | None = None
 
     def fields(self) -> dict[str, Any]:
         """The JSON fields that every view of a message shares, without its time."""
@@ -128,6 +141,7 @@ class ChannelMessage:
             "content": self.content,
             "reply_to": self.reply_to,
             "quote": self.quote,
+            "attention": self.attention,
         }
 
 
@@ -142,6 +156,8 @@ class BaseChannel(ABC):
         self._on_send_callbacks: list[Any] = []
         # Finds a recorded message that is no longer in ``history``.
         self.find_recorded: Callable[[str], Awaitable[Any]] | None = None
+        # Completes a message before anybody gets it.
+        self.before_send: Callable[[ChannelMessage], None] | None = None
 
     async def _attach_quote(self, message: ChannelMessage) -> None:
         """Give an answer the whole id and the quote of the message it answers.
@@ -312,20 +328,21 @@ class ChannelSubscription:
         self,
         channel: "AgentChannel",
         subscriber_id: str,
-        queue: asyncio.Queue[ChannelMessage],
+        queue: asyncio.Queue[ChannelMessage | None],
     ):
         self._channel = channel
         self.subscriber_id = subscriber_id
         self._queue = queue
 
-    async def receive(self, timeout: float | None = None) -> ChannelMessage:
+    async def receive(self, timeout: float | None = None) -> ChannelMessage | None:
         """Receive the next message. Blocks until available.
 
         Args:
             timeout: Maximum seconds to wait. None means wait indefinitely.
 
         Returns:
-            The next ChannelMessage delivered to this subscriber.
+            The next ChannelMessage delivered to this subscriber; None once it has
+            unsubscribed.
 
         Raises:
             asyncio.TimeoutError: If timeout is exceeded before a message arrives.
@@ -342,8 +359,9 @@ class ChannelSubscription:
             return None
 
     def unsubscribe(self) -> None:
-        """Remove this subscription from the broadcast channel."""
+        """Remove this subscription from the broadcast channel, and end its wait."""
         self._channel.unsubscribe(self.subscriber_id)
+        self._queue.put_nowait(None)
 
     @property
     def empty(self) -> bool:
@@ -365,7 +383,7 @@ class AgentChannel(BaseChannel):
 
     def __init__(self, name: str, description: str = ""):
         super().__init__(name, description=description)
-        self._subscribers: dict[str, asyncio.Queue[ChannelMessage]] = {}
+        self._subscribers: dict[str, asyncio.Queue[ChannelMessage | None]] = {}
         # Called at once when a message is in the queue of that subscriber.
         self._arrived: dict[str, Callable[[], None]] = {}
 
@@ -380,6 +398,8 @@ class AgentChannel(BaseChannel):
         """
         message.channel = self.name
         await self._attach_quote(message)
+        if self.before_send is not None:
+            self.before_send(message)
         self.history.append(message)
         if len(self.history) > self._max_history:
             self.history = self.history[-self._max_history :]
@@ -419,7 +439,7 @@ class AgentChannel(BaseChannel):
             return ChannelSubscription(
                 self, subscriber_id, self._subscribers[subscriber_id]
             )
-        queue: asyncio.Queue[ChannelMessage] = asyncio.Queue()
+        queue: asyncio.Queue[ChannelMessage | None] = asyncio.Queue()
         self._subscribers[subscriber_id] = queue
         logger.debug("Subscriber '%s' joined channel '%s'", subscriber_id, self.name)
         return ChannelSubscription(self, subscriber_id, queue)

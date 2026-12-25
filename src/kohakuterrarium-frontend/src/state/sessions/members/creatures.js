@@ -65,6 +65,7 @@ export function besideSoleName(instance, name) {
 export function channelMembers(instance, channel, rootName = null) {
   return (instance?.creatures || [])
     .map((c) => ({
+      id: c.creature_id || c.id || c.name,
       name: c.name,
       key: tabKeyFor(c.name, rootName),
       status: creatureStatus(c),
@@ -193,4 +194,11 @@ export function screensOf(instance) {
   return (instance?.creatures || []).flatMap((c) =>
     c?.name ? (c.screens || []).map((place) => ({ creature: c.name, place })) : [],
   )
+}
+
+/** The machine the creature `who`, a name or an id, runs on. */
+export function homeOf(instance, who) {
+  const { creatures = [], home_node: node } = instance || {}
+  const creature = creatures.find((one) => [one.name, one.creature_id].includes(who))
+  return creature?.home_node || node || "_host"
 }

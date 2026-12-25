@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 )
 from kohakuterrarium.utils.timing.clock import awake
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.listening import keep_listening
 
 to_socket = deferred("kohakuterrarium.utils.outside.sockets:to_socket")
 
@@ -242,6 +243,7 @@ class WebSocketTransport:
                 if not conn._closed_event.is_set():
                     await conn.close()
 
+        keep_listening()
         server._ws_server = await _ws_serve(
             handler,
             host,

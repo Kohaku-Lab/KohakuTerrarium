@@ -59,11 +59,15 @@ def _plain(code: str) -> str:
     return "".join(ch for ch in code.lower() if ch in _CODE_LETTERS)
 
 
+def links_path() -> Path:
+    return config_dir() / "link.db"
+
+
 class LinkKeys:
     """The stored links of one KT installation. Every method blocks on disk."""
 
     def __init__(self, path: Path | None = None) -> None:
-        self._path = path or config_dir() / "link.db"
+        self._path = path or links_path()
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:

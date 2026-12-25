@@ -19,6 +19,7 @@ from kohakuterrarium.machines.answers.terrarium.spawned import spawn_creature
 from kohakuterrarium.machines.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.pictures.choice import CODEX, GROK, take_from_host
 from kohakuterrarium.llm.profiles.backend_registry import remember_package
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
 from kohakuterrarium.llm.profiles.outage import set_remote_outage
@@ -83,6 +84,9 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.utils.wording.language import DEFAULT
 
 logger = get_logger(__name__)
+
+# How long a message waits for the host to say what a model costs.
+PRICE_WAIT_S = 3.0
 
 
 class _NotHostedHere(KeyError):
@@ -313,6 +317,23 @@ class TerrariumRuntimeAdapter:
         provider, sep, _name = selector.partition("/")
         if sep:
             await self._identity_cache.prefetch_for_provider(provider)
+        if provider == CODEX:
+            await self._identity_cache.prefetch_for_codex_if_needed()
+
+    async def _use_price_of_now(self, creature: Creature) -> None:
+        """Know what the user gave as the price of the creature's model by now."""
+        cache = self._identity_cache
+        if cache is None:
+            return
+        try:
+            model = creature.agent.llm_identifier().partition("@")[0]
+            if not model:
+                return
+            cache.invalidate(kind="profile", name=model)
+            profile = await asyncio.wait_for(cache.get_profile(model), PRICE_WAIT_S)
+            self._stash_remote_preset(model, profile)
+        except Exception as exc:
+            logger.debug("price of a model not known anew", error=str(exc))
 
     async def host_compact_model(self) -> str:
         """The host's model for compactions, with what building it needs."""
@@ -328,6 +349,23 @@ class TerrariumRuntimeAdapter:
         if self._identity_cache is None:
             return 0
         return await self._identity_cache.get_compact_when_idle()
+
+    async def host_pictures(self, selector: str, own_provider: str) -> dict[str, Any]:
+        """The host's choice for pictures, with the login or key it needs."""
+        cache = self._identity_cache
+        if cache is None:
+            return {}
+        told = await cache.get_pictures(selector, own_provider)
+        provider = str(told.get("selector") or "").partition("/")[0]
+        if provider and told["format"] == CODEX and not told["backend"].get("base_url"):
+            await cache.prefetch_for_codex_if_needed()
+        elif provider and told["format"] != GROK:
+            await cache.prefetch_for_provider(provider)
+        return told
+
+    async def _know_host_pictures(self) -> None:
+        """Know what the host has chosen for pictures."""
+        take_from_host(await self.host_pictures("", ""))
 
     async def host_summary_settings(self) -> SummarySettings:
         """How the host has sessions summarized, with what building its model needs."""
@@ -348,10 +386,14 @@ class TerrariumRuntimeAdapter:
             await self.prepare_model(model)
 
     async def prepare_shared_models(self) -> None:
-        """Get what the default model and compactions need, while the host has a
-        creature built.
+        """Get what the default model, compactions and pictures need, while the host has
+        a creature built.
         """
-        for get in (self._use_host_default, self.host_compact_model):
+        for get in (
+            self._use_host_default,
+            self.host_compact_model,
+            self._know_host_pictures,
+        ):
             try:
                 await get()
             except Exception as exc:
@@ -624,6 +666,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["name"],
                     description=msg.body.get("description"),
                     closed=msg.body.get("closed"),
+                    attention=msg.body.get("attention"),
                 )
                 return {"channel": pack_channel_info(info)}
 
@@ -666,7 +709,7 @@ class TerrariumRuntimeAdapter:
             case "inject_input":
                 # Validate routing before injection to prevent retries duplicating input.
                 cid = msg.body["creature_id"]
-                self._require_hosted(cid)
+                await self._use_price_of_now(self._require_hosted(cid))
                 await service.inject_input(
                     cid,
                     unpack_content(msg.body["message"]),
@@ -953,7 +996,7 @@ class TerrariumRuntimeAdapter:
 
             case "list_modules":
                 cid = msg.body["creature_id"]
-                self._require_hosted(cid)
+                await self._use_price_of_now(self._require_hosted(cid))
                 return {"modules": await service.list_modules(cid)}
 
             case "get_module_options":

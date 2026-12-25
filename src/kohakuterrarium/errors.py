@@ -310,6 +310,10 @@ class ProviderMissingError(LLMNotConfiguredError):
     """The provider of a saved model preset is gone."""
 
 
+class NoModelYetError(LLMNotConfiguredError):
+    """Nobody has connected a model to this KohakuTerrarium so far."""
+
+
 # ---------------------------------------------------------------------------
 # Sessions
 # ---------------------------------------------------------------------------

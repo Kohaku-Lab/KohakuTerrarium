@@ -19,6 +19,8 @@ from kohakuterrarium.utils.wording.template import values_of
 # The type of the error of a compaction, and its heading.
 NOT_COMPACTED = "CompactError"
 _NOT_COMPACTED = "The conversation could not be compacted; it is unchanged"
+_ALLOWS_MORE = "{command} allows more and takes the question up again."
+GOES_ON = '"{title}" goes on beside the conversation.'
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
 # The one that names another model comes first: the short one fits it too.
@@ -85,6 +87,38 @@ def said_error(
     if reason and not reason.startswith(NO_MODEL_CHOSEN):
         text = f"{text}\n{said_reason(reason)}"
     return say("No model is connected"), text
+
+
+def beside_title(meta: dict[str, Any]) -> str:
+    """What stands over everything that a side conversation (``/btw``) says."""
+    return " · ".join(
+        filter(None, ("btw", " ".join((meta.get("title") or "").split())))
+    )
+
+
+def beside_started(question: str) -> str:
+    """That one works now: on ``question``, or on what its title says."""
+    asked = " ".join(question.split())
+    return f"› {asked}" if asked else Say(system_language())("running")
+
+
+def said_beside(
+    answer: str, ended: dict[str, Any], setup: str = "kt setup", onward: str = "/more"
+) -> str:
+    """How a side conversation ended: its ``answer``, and why there is no more of it.
+
+    ``ended`` is what its end tells; ``onward`` allows more there beyond a limit.
+    """
+    error = str(ended.get("error") or "")
+    if not error:
+        return answer
+    why = said_subagent_error(error)
+    if why == error:
+        why = said_error("", error, setup)[1]
+        why = f"{why[:1].upper()}{why[1:]}"
+    if (ended.get("stop_parts") or {}).get("more"):
+        why = f"{why}\n{Say(system_language())(_ALLOWS_MORE, command=onward)}"
+    return why if answer in ("", error) else f"{answer}\n\n{why}"
 
 
 def said_subagent_error(text: str) -> str:

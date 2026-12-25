@@ -135,8 +135,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   | `web_fetch`, `backend: auto` | none; `r.jina.ai` is used only when it is listed |
   | `web_fetch`, `backend: deepseek` | `api.deepseek.com` |
   | `web_search` | `duckduckgo.com`; with `backend: codex` `chatgpt.com`, with a DeepSeek backend `api.deepseek.com` |
-  | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
-  | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
+  | `image_gen` | the host of the service that draws: `chatgpt.com`, `api.x.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `openrouter.ai`, or that of the provider's own `base_url` |
+  | `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
 
   `web_fetch` judges every redirect as well, and its browser
   runs behind a filtering proxy, so scripts and embedded files follow the
@@ -362,17 +362,26 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
-| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session may cost, sub-agents and compaction included. At hard the turn ends. |
+| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session of the creature may cost, with sub-agents, `/btw`, compaction and the creatures it spawned. At hard the turns of all of them end. |
 
 At the soft number of an axis the model reads a reminder beside its newest message. At
 the hard one every further tool call and sub-agent is refused with a message that names
 the axis, and the model gives its answer with what it has; it may still be asked. Calls of
 one answer start together, so all of them run when there was room for the first.
 
-At the hard number of `cost_budget` the turn ends before the next request, that of a running sub-agent too, with a line
-that names the limit and what was spent. The user can go on: the button below the line, `alt+m` in ktui or `/more`
-raises both numbers by `hard`, as often as it takes to be above what is spent. That is kept with the session until
-`cost_budget` changes. Every new message is stopped the same way until then.
+`cost_budget` covers everybody below the creature: those it spawned and those they spawned, on every machine, down to a
+privileged one, which has a count of its own. The original of a bud does not count it: the bud has the limit too, from
+zero. What a removed creature cost stays with the one that has its children. Each of them reads in its system prompt whose limit it works under.
+
+At the hard number the turns end before the next request, that of a running sub-agent too. The creature with the limit
+says once what was spent, by itself and by the others, with the names of those who spent the most; the others have a line that names it, and their creators are not
+told that they failed. The user can go on: the button below the line, `alt+m` in ktui or `/more`
+raises both numbers by `hard`, as often as it takes to be above what is spent, and has everybody go on whom the limit
+held. A limit that one of them has itself is raised with it when it is reached too. That is kept with the session until
+`cost_budget` changes. Every new message is stopped the same way until then. For a creature run by a program of its own
+the limit is looked at only between turns.
+In a forked session the count begins at zero, for the creature and its team, and what was allowed beyond the limit is
+not taken over.
 
 ### State
 
@@ -574,7 +583,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. For `mcp_call` the word of the server counts (`readOnlyHint`). |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 

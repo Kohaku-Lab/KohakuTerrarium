@@ -9,8 +9,12 @@ on:
       part:
         description: "What to try"
         type: choice
-        options: [all, programs, app, tutorials]
+        options: [all, programs, app, tutorials, browser]
         default: all
+      mac:
+        description: "Label of a Mac of our own for the part app; empty: GitHub's Macs"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install
-        run: pip install -e ".[dev,ktui]"
+        run: pip install -e ".[dev,ktui,browser-use]"
 
       - name: What macOS allows before anybody was asked
         run: python -m kohakuterrarium.computer.macos.hand.asking
@@ -51,6 +55,14 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/src
         run: python scripts/mac_trial/programs.py --out trial
 
+      - name: What a creature's browser leaves behind
+        if: always()
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python -m playwright install chromium
+          python scripts/mac_trial/browsers_end.py --out trial
+
       - name: Tests of the hand on a Mac
         if: always()
         run: pytest -q tests/unit/computer/macos
@@ -60,6 +72,40 @@ jobs:
         with:
           name: programs-${{ matrix.os }}
           path: trial/
+
+  browser:
+    if: inputs.part == 'all' || inputs.part == 'browser'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pip install -e ".[dev,browser-use]"
+          python -m playwright install chromium
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+
+      - name: See what a user sees of a creature's browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python scripts/mac_trial/hidden_browser.py --out trial
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}
+          path: trial/hidden-browser/
 
   tutorials:
     if: inputs.part == 'all' || inputs.part == 'tutorials'
@@ -93,7 +139,7 @@ jobs:
 
   app:
     if: inputs.part == 'all' || inputs.part == 'app'
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 150
     env:
       COPYFILE_DISABLE: "1"
@@ -116,6 +162,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packaging/desktop/src-tauri
+          # A release reads this cache: it holds only what GitHub's machines built.
+          save-if: ${{ !inputs.mac }}
 
       - name: Prepare
         run: |

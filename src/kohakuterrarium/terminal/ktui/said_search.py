@@ -9,7 +9,7 @@ from kohakuterrarium.studio.persistence.session_index.said.finding import (
     SaidPlaces,
     find_said,
 )
-from kohakuterrarium.terminal.ktui.format import one_line
+from kohakuterrarium.terminal.ktui.format import said_line
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.palette.rank import found
 from kohakuterrarium.terminal.ktui.words import say
@@ -89,7 +89,7 @@ class SaidSearch:
         if not parts:
             return row
         part = next(filter(None, parts), "")
-        if about := one_line(part, PART_CELLS):
+        if about := said_line(part, PART_CELLS):
             row = row.telling(about)
         return replace(row, words=f"{row.words} {part} {self._query}")
 

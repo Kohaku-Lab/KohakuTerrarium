@@ -4,7 +4,11 @@ import asyncio
 from typing import Any, NamedTuple
 
 from kohakuterrarium.laboratory.bundle import push_bundle
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import packed_config
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
+from kohakuterrarium.terrarium.tools.spawn.elsewhere import packed_config
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class Brought(NamedTuple):
@@ -26,7 +30,18 @@ async def brought_to(service: Any, node: str, ref: str) -> Brought:
     root = await push_bundle(
         service.host, node, packed["folder"], packed["files"], keep_changed=True
     )
+    await noted_as_sent(service, ref, packed["folder"])
     return Brought("/".join(filter(None, (root, packed["path"]))), root)
 
 
-__all__ = ["Brought", "brought_to"]
+async def noted_as_sent(service: Any, ref: str, folder: str) -> None:
+    """Have Studio here know the creature or team ``ref`` by its folder on a machine."""
+    if not runs_here(service):
+        return
+    try:
+        await ask_here(service, "raising.went_out", ref=ref, folder=folder)
+    except Exception as error:  # noqa: BLE001 - it starts there all the same
+        logger.warning("A picture chosen there stays there", error=str(error))
+
+
+__all__ = ["Brought", "brought_to", "noted_as_sent"]

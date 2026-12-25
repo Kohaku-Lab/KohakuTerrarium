@@ -43,6 +43,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.llm.presets.store import set_remote_default
+from kohakuterrarium.llm.pictures import choice as pictures
 from kohakuterrarium.llm.profiles.compaction import idle as compact_idle
 from kohakuterrarium.llm.profiles.compaction.model import follow_host
 from kohakuterrarium.llm.codex.auth import (
@@ -231,6 +232,7 @@ async def running_worker(
     )
     follow_host(parts.runtime.host_compact_model)
     compact_idle.follow_host(parts.runtime.host_compact_when_idle)
+    pictures.follow_host(parts.runtime.host_pictures)
     session_summary.follow_host(parts.runtime.host_summary_settings)
     track_summaries(engine)
     StudioCatalogAdapter(client)
@@ -261,6 +263,7 @@ async def running_worker(
         except Exception:  # pragma: no cover - defensive
             pass
         follow_host(None)
+        pictures.follow_host(None)
         session_summary.follow_host(None)
         set_remote_default("")
         await parts.end_streams()
@@ -268,6 +271,9 @@ async def running_worker(
         parts.close()
         session_attacher.shelf.close()
         await engine.shutdown()
+
+
+_OTHER_ADDRESS = "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here."
 
 
 def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
@@ -280,6 +286,8 @@ def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
             said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
+            if why.startswith("could not connect"):
+                text = f"{text}\n{say(_OTHER_ADDRESS)}"
         case LinkChange.CONNECTED if not first:
             text = say("Connected to {host} again.", host=host)
         case _:

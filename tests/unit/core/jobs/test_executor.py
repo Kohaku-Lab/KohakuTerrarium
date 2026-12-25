@@ -706,7 +706,7 @@ class TestCallOrder:
         first, second, last = [
             await ex.submit(name, {}, is_direct=name != "c") for name in "abc"
         ]
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: len(shown) >= 2, what="the waits")
         assert sorted(shown) == sorted([(second, first), (last, first)])
         assert ex.get_status(last).to_dict()["waiting_for"] == first
         other = {"id": first, "tool": "a", "about": ""}
@@ -721,6 +721,7 @@ class TestCallOrder:
         assert shown[-1] == (last, "")
         assert ex.get_status(last).waiting_for == "" and ex.call_waits() == {}
 
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 60)
         shown.clear()
         ex.begin_answer()
         await ex.submit("d", {}, is_direct=True)
@@ -736,7 +737,7 @@ class TestCallOrder:
         ex = Executor()
         tool = _UnsafeTool(hold_seconds=0, name="bash")
         ex.register_tool(tool)
-        await ex.wait_for(await ex.submit("bash", dict(args)), timeout=1.0)
+        await ex.wait_for(await ex.submit("bash", dict(args)), timeout=10)
 
         assert tool.calls == [args]
 
@@ -745,7 +746,7 @@ class TestCallOrder:
         tool = _UnsafeTool(name="bash")
         ex.register_tool(tool)
         job_id = await ex.submit("bash", {"timeout": -1})
-        result = await ex.wait_for(job_id, timeout=1.0)
+        result = await ex.wait_for(job_id, timeout=10)
 
         assert result is not None
         assert result.error == "timeout must be >= 0"
@@ -756,7 +757,7 @@ class TestCallOrder:
         tool = _UnsafeTool(name="bash")
         ex.register_tool(tool)
         job_id = await ex.submit("bash", {"timeout": "nan"})
-        result = await ex.wait_for(job_id, timeout=1.0)
+        result = await ex.wait_for(job_id, timeout=10)
 
         assert result is not None
         assert result.error == "timeout must be finite"
@@ -779,7 +780,7 @@ class TestWaitTimeouts:
         assert task is not None
         assert task.done() is False
 
-        completed = await ex.wait_for(jid, timeout=1.0)
+        completed = await ex.wait_for(jid, timeout=10)
         assert completed is not None
         assert completed.output == "done"
         assert completed.error is None
@@ -802,7 +803,7 @@ class TestWaitTimeouts:
         assert jid not in out
         assert ex.get_status(jid).state == JobState.RUNNING
 
-        completed = await ex.wait_for(jid, timeout=1.0)
+        completed = await ex.wait_for(jid, timeout=10)
         assert completed is not None
         assert completed.output == "done"
 

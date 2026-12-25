@@ -36,8 +36,7 @@ abstraction.
 
 A trigger implements:
 
-- an async method `wait_for_trigger()` that waits and returns the next
-  `TriggerEvent` (or `None`, when there is nothing to report);
+- an async `wait_for_trigger()` that returns the next `TriggerEvent`, or `None`;
 - `to_resume_dict()` / `from_resume_dict()` so the trigger can be
   persisted and restored across sessions.
 
@@ -45,7 +44,7 @@ The trigger manager knows each trigger by a `trigger_id` (its `name` in the
 config, if it has one), so that it can be listed and cancelled.
 
 The trigger manager starts one background task per registered trigger.
-Each task calls `wait_for_trigger()` again and again and queues every event at once, also while a
+Each task calls `wait_for_trigger()` in a loop and queues every event at once, also while a
 turn runs. A trigger class with `waits_for_turn = True` (`timer`,
 `scheduler`, `context`) starts its next wait only after the turn that
 answered the last firing, so a slow turn does not pile up ticks.

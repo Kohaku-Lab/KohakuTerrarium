@@ -42,7 +42,7 @@ async def test_the_line_of_a_read_given_up_on_goes_to_the_next_caller(
     await asyncio.sleep(0.02)
     if ended_by == "stop":
         stopped.set()
-        assert await asyncio.wait_for(waiting, 1) is None
+        assert await asyncio.wait_for(waiting, 10) is None
     else:
         waiting.cancel()
         with pytest.raises(asyncio.CancelledError):

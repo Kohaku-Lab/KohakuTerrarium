@@ -18,15 +18,18 @@ external/
 ├── binding.py    which class a config + model selection builds (used by Agent.__new__)
 ├── handle.py     ExternalModelHandle: identity-only agent.llm; every model call refuses
 ├── harness.py    ExternalHarnessMixin  hook defaults; open/close; harness state save/restore
+├── said.py       what was said so far as text, for a harness that begins a new conversation
 ├── turn.py       ExternalTurnMixin     run_turn instead of the controller loop; steer; interrupt
+├── unasked.py    what a turn that a limit stopped was to say, in the session until a turn begins
 ├── model.py      ExternalModelMixin    agent.llm from the bound profile; queued set_model; no compaction
 ├── history.py    ExternalHistoryMixin  regen/edit/rewind/branch refusal; prompt-change notice
 ├── guest.py      GuestCreature: the seat of an agent outside KT (used by terrarium/guest)
 └── host/         ExternalHost (self.host), assembled from:
     ├── output.py   emit_text / emit_thought / emit_activity / emit_usage / emit_image / end_turn
     ├── tools.py    tools / execute_tool / subagents / run_subagent
-    ├── policy.py   pre_tool_hook / request_approval
-    └── prompt.py   system_prompt
+    ├── policy.py   pre_tool_hook / request_approval (about a call: permgate's card)
+    ├── waiting.py  the harness's open request at the creature's SilenceDesk
+    └── prompt.py   system_prompt / begins_anew
 ```
 
 ## Rules

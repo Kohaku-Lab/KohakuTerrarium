@@ -78,7 +78,8 @@ class Usage:
     def add(self, call: Mapping[str, Any]) -> None:
         """Count one request. A record without a cost is estimated by the model."""
         self.add_beside(call)
-        self.last_prompt = int(call.get("prompt_tokens", 0) or 0) or self.last_prompt
+        filled = call.get("context_tokens") or call.get("prompt_tokens")
+        self.last_prompt = int(filled or 0) or self.last_prompt
 
     def add_beside(self, call: Mapping[str, Any]) -> None:
         """Count a request that says nothing about the context, as of a compaction."""

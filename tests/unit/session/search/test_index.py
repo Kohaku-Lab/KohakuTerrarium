@@ -7,10 +7,11 @@ import pytest
 
 import kohakuterrarium.session.search.index as index_module
 from kohakuterrarium.session.conversation.continuation import persist_branch_view
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.source_events import sourced_events
+from kohakuterrarium.session.search.tables.keywords import facet_tokens
 from kohakuterrarium.session.store import SessionStore
 
 from tests.unit.session.search.former_index import write_former_index
@@ -180,12 +181,11 @@ class TestIndexing:
             patch.setattr(memory._state, "put_many", failing)
             with pytest.raises(OSError, match="interrupted write"):
                 memory.index_events("alice", rows)
-        # The rows of the failed step are in the table, not in the index.
         assert set(contents(memory.search("needle", mode="fts"))) == {
             "needle 0",
             "needle 1",
         }
-        assert memory._keywords._vault.count() == 4
+        assert memory._keywords._vault.count() == 2
         assert memory.get_stats()["fts_blocks"] == 2
         memory.close()
         memory = open_memory(Embedder())
@@ -321,19 +321,13 @@ class TestSeveralWriters:
             assert memory._keywords._vault.count() == 6
 
     @pytest.mark.parametrize("then", ["index", "reset"])
-    def test_rows_a_stopped_writer_left_are_removed(self, pair, monkeypatch, then):
+    def test_rows_an_earlier_kt_did_not_finish_are_removed(self, pair, then):
         source = index_module.ListedEvents(self.ROWS)
         one, other = pair
         one._index_step("alice", source)
         other._index_step("alice", source)
 
-        def stop():
-            raise KeyboardInterrupt
-
-        with monkeypatch.context() as patch:
-            patch.setattr(one._index, "commit", stop)
-            with pytest.raises(KeyboardInterrupt):
-                one._index_step("alice", source)
+        one._keywords.insert([("needle", facet_tokens(0, 0, 0, 0), {"group": 0})])
         if then == "reset":
             other.reset("alice")
         other.index_events("alice", self.ROWS)

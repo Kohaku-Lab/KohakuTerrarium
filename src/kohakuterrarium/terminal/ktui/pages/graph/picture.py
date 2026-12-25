@@ -13,15 +13,19 @@ from kohakuterrarium.terminal.ktui.pages.graph.team import (
     Spot,
     Team,
 )
-from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, absence_of
-from kohakuterrarium.terminal.ktui.view.signs import ASKS, IDLE, STOPPED
+from kohakuterrarium.terminal.ktui.remote.absence import (
+    MARK as AWAY,
+    absence_of,
+    machine_of,
+)
+from kohakuterrarium.terminal.ktui.view.signs import ASKS, IDLE, STOPPED, WORKS
 from kohakuterrarium.terminal.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
 
 WAITS = "◷"
-SENDS, LISTENS, BOTH = "●", "○", "◉"
+SENDS, LISTENS, BOTH = "●", "◯", "◎"
 FROM, RIGHT, LEFT = "■", "▶", "◀"
 ABOUT_MAX = 60
 
@@ -78,6 +82,8 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     context = say("ctx {pct}%", pct=pct) if pct is not None else say("ctx —")
     if guest_of(entry.creature) is not None:
         context = say("outside KT")
+    if machine := machine_of(entry.creature):
+        context = f"{context}\n{machine}"
     away = absence_of(entry.creature)
     return {
         "label": name,
@@ -98,7 +104,7 @@ def at_work(entry: "Entry", word: str) -> tuple[str, str]:
     """The mark and word of a busy creature; ``word`` unless it waits for its model."""
     if waits_for_service(entry):
         return WAITS, say("waits for its model")
-    return "⚙", word
+    return WORKS, word
 
 
 def runs(entry: "Entry") -> bool:
@@ -117,9 +123,9 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     if shell.is_busy(entry):
         jobs = [job for job in entry.view.jobs.values() if not job.by_user]
         if not jobs:
-            return "⚙", "running", say("working")
+            return WORKS, "running", say("working")
         ran = clock(jobs[-1].so_far())
-        return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
+        return WORKS, "running", f"{one_line(jobs[-1].name, 12)} {ran}"
     return resting(entry)
 
 

@@ -12,7 +12,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.laboratory.config import HostConfig
-from kohakuterrarium.session.search.embedding import NullEmbedder
+from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search import search as search_mod
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService

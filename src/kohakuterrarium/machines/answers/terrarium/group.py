@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.channel import generate_message_id
+from kohakuterrarium.errors import ConflictError, KTError
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessage,
     error_body,
@@ -18,7 +19,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID, too_old
 from kohakuterrarium.laboratory.bundle import in_requests
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
@@ -26,6 +27,12 @@ from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import GROUP_NAMESPACE
+from kohakuterrarium.terrarium.service.node.link import pack_error, unpack_error
+from kohakuterrarium.terrarium.service.node.unanswered import (
+    AWAY,
+    kind_of,
+    not_answered,
+)
 from kohakuterrarium.terrarium.tools.across import (
     HOST_SILENT,
     DrivesElsewhere,
@@ -50,11 +57,15 @@ _RELEASE = "release"
 _FILES = "files"
 _SPAWN = "spawn"
 _CALL_OFF = "call_off"
+_MONEY = "money"
+_ALLOW_MORE = "allow_more"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
 # A change may stop a creature on another machine and wait for a change before it.
 CHANGE_SECONDS = 120.0
+# The host asks for the graph, then the machine with the limit.
+ALLOW_SECONDS = 20.0
 # A start may send a folder over, load a model and wait for a change before it.
 SPAWN_SECONDS = 240.0
 _UNSURE = (
@@ -98,6 +109,11 @@ class TerrariumGroupHostAdapter:
                         tool=body["tool"],
                         args=body["args"],
                     )
+                case "money":
+                    done = await self._group.money(msg.sender_node, **body)
+                    return {"done": done}
+                case "allow_more":
+                    return await self._allow_more(msg.sender_node, body)
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
                 case (
@@ -107,6 +123,12 @@ class TerrariumGroupHostAdapter:
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
         return error_body("unknown_type", f"unknown group request {msg.type!r}")
+
+    async def _allow_more(self, machine: str, body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return {"allowed": await self._group.allow_more(machine, **body)}
+        except KTError as exc:
+            return {"failed": pack_error(exc)}
 
     async def _spawning(
         self, machine: str, type_: str, body: dict[str, Any]
@@ -214,6 +236,40 @@ class TerrariumGroupAdapter:
             return None
         return answer["parts"]
 
+    async def money(self, creature_id: str, to: str, word: str, value: Any) -> bool:
+        body = {"creature_id": creature_id, "to": to, "word": word, "value": value}
+        try:
+            answer = await self._ask(_MONEY, body)
+        except RequestRefusedError:
+            # A host with an older KT.
+            return True
+        except Exception as exc:  # noqa: BLE001 - it is sent again
+            logger.info("money of a team not told", reason=str(exc))
+            return False
+        return answer.get("done", True)
+
+    async def allow_more(self, creature_id: str, to: str) -> bool:
+        """Raise the limit of ``to`` on another machine, which holds a creature here.
+
+        Whether it was raised; an error says why the other machine did not do it.
+        """
+        if not self._has_host():
+            raise not_answered(AWAY, HOST_NODE_ID)
+        body = {"creature_id": creature_id, "to": to}
+        try:
+            answer = await self._ask(_ALLOW_MORE, body, ALLOW_SECONDS)
+        except (RequestRefusedError, ServiceNotAvailableError) as exc:
+            raise ConflictError(too_old(HOST_NODE_ID)) from exc
+        except RequestTimeoutError as exc:
+            if not (kind := kind_of(exc)):
+                raise
+            raise not_answered(kind, HOST_NODE_ID) from exc
+        if "failed" in answer:
+            raise unpack_error(answer["failed"])
+        if "error" in answer:
+            raise ConflictError(answer["error"]["message"])
+        return answer["allowed"]
+
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
         caller_id, message_id = caller.creature_id, generate_message_id()
         direct = _Direct(caller_id, caller.graph_id, to, message, message_id)
@@ -232,6 +288,7 @@ class TerrariumGroupAdapter:
     def try_now(self) -> None:
         """Try again at once what waits: a machine may be back."""
         self._held.try_now()
+        self._engine.money.try_now()
 
     def waiting_of(self, creature_id: str) -> list[str]:
         """Where the messages of a creature wait to go, one entry for each."""

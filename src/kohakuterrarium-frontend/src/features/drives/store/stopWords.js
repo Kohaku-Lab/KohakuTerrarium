@@ -10,9 +10,10 @@ export function stopWords(translate) {
   /** Why a drive has no next turn; "" while it has one, or when only its status is known. */
   function why(stopped) {
     if (!stopped) return ""
-    const { reason, used, limit, text } = stopped
+    const { reason, used, limit, text, money } = stopped
     if (["blocked", "other"].includes(reason))
       return text && wordOf(translate, `drive.cause.${text}`, text)
+    if (reason === "money") return translate(`drive.stop.money${money.name ? "Above" : ""}`, money)
     const size = reason === "time" ? 60 : 1
     return translate(`drive.stop.${reason}`, {
       used: Math.round(used / size),

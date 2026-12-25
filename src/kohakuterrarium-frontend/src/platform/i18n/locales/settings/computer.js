@@ -64,7 +64,7 @@ export default {
     "computer.place.macos.background.hint":
       "Recommended on a Mac. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
     "computer.mac.fact.tried":
-      "New: tried by a script on Macs with macOS 15, not by a person yet. Tell us what does not work.",
+      "New: tried by a script on Macs with macOS 15 and 26, not by a person yet. Tell us what does not work.",
     "computer.mac.fact.programs":
       "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some, and those made with Tk take no clicks.",
     "computer.mac.fact.yours":
@@ -263,14 +263,14 @@ export default {
     "computer.place.macos.background.hint":
       "Mac 上建議用這個。生物會在你的視窗後面開程式。滑鼠、鍵盤和你正在用的視窗都還是你的。",
     "computer.mac.fact.tried":
-      "新功能：由腳本在 macOS 15 的 Mac 上試過，還沒有人親自用過。有什麼不能用，請告訴我們。",
+      "新功能：由腳本在 macOS 15 和 26 的 Mac 上試過，還沒有人親自用過。有什麼不能用，請告訴我們。",
     "computer.mac.fact.programs":
       "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些，用 Tk 做的程式則收不到點擊。",
     "computer.mac.fact.yours":
       "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
     "computer.mac.fact.sound":
       "macOS 14.2 以上，生物聽得到它開啟的程式播放的聲音。你也在用的程式，它聽不到。第一次使用時，macOS 可能會問你是否允許。",
-    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在工作階段停止後會留著，並且問你。",
+    "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在對話停止後會留著，並問你。",
     "computer.mac.allow": "macOS 要你允許 {app}：在「系統設定」>「隱私權與安全性」裡有兩個開關。",
     "computer.mac.accessibility": "輔助使用",
     "computer.mac.accessibility.for": "用來點擊、按鍵和選單",
@@ -287,7 +287,7 @@ export default {
     "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
     "computer.background.fact.sound":
       "生物聽得到自己的程式播放的聲音，Microsoft Store 的應用程式也可以。你也在用的程式，它聽不到。",
-    "computer.background.fact.unsaved": "工作階段停止時，有內容還沒儲存的程式會繼續開著。",
+    "computer.background.fact.unsaved": "對話停止時，有內容還沒儲存的程式會繼續開著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
       "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
@@ -349,7 +349,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動工作階段。",
+      "可以用，但生物在那裡讀不到文字：缺 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
@@ -388,11 +388,11 @@ export default {
     "computer.new.network.hint": "桌面上的程式可以連網。",
     "computer.new.project_folder": "專案資料夾",
     "computer.new.project_folder.hint":
-      "桌面上看得到工作階段的工作資料夾，在那裡修改會直接改到真正的檔案。",
+      "桌面上看得到對話的工作資料夾，在那裡改就是改到真正的檔案。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面會一直保留裡面的程式和檔案，直到刪除為止。",
     "computer.desks.running": "執行中",
-    "computer.desks.unknown": "工作階段 {id}",
+    "computer.desks.unknown": "對話 {id}",
     "computer.desks.confirm": "要刪除這個桌面和裡面的檔案嗎？",
   },
   "zh-CN": {
@@ -438,7 +438,7 @@ export default {
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
     "computer.places.hint":
-      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+      "生物在这些屏幕上用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，默认用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
@@ -453,14 +453,14 @@ export default {
     "computer.place.macos.background.hint":
       "Mac 上推荐用这个。生物会在你的窗口后面打开程序。鼠标、键盘和你正在用的窗口都还是你的。",
     "computer.mac.fact.tried":
-      "新功能：由脚本在 macOS 15 的 Mac 上试过，还没有人亲自用过。有什么不能用，请告诉我们。",
+      "新功能：由脚本在 macOS 15 和 26 的 Mac 上试过，还没有人亲自用过。有什么不能用，请告诉我们。",
     "computer.mac.fact.programs":
       "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些，用 Tk 做的程序则收不到点击。",
     "computer.mac.fact.yours":
       "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
     "computer.mac.fact.sound":
       "macOS 14.2 及以上，生物听得到它打开的程序播放的声音。你也在用的程序，它听不到。第一次使用时，macOS 可能会问你是否允许。",
-    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在会话停止后会留着，并且问你。",
+    "computer.mac.fact.unsaved": "有内容还没保存的窗口，在对话停止后会留着，并且问你。",
     "computer.mac.allow": "macOS 要你允许 {app}：在“系统设置”>“隐私与安全性”里有两个开关。",
     "computer.mac.accessibility": "辅助功能",
     "computer.mac.accessibility.for": "用来点击、按键和菜单",
@@ -477,7 +477,7 @@ export default {
     "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
     "computer.background.fact.sound":
       "生物听得到自己的程序播放的声音，Microsoft Store 的应用也可以。你也在用的程序，它听不到。",
-    "computer.background.fact.unsaved": "会话停止时，有内容还没保存的程序会继续开着。",
+    "computer.background.fact.unsaved": "对话停止时，有内容还没保存的程序会继续开着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
       "它没有与你隔离：用的是你的 Windows 账号，生物能访问你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
@@ -539,7 +539,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新启动会话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开一个对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
@@ -577,12 +577,11 @@ export default {
     "computer.new.network": "网络",
     "computer.new.network.hint": "桌面上的程序可以联网。",
     "computer.new.project_folder": "项目文件夹",
-    "computer.new.project_folder.hint":
-      "桌面上看得到会话的工作文件夹，在那里修改会直接改到真正的文件。",
+    "computer.new.project_folder.hint": "桌面上能看到对话的工作目录，在那里修改会直接改到原文件。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面会一直保留里面的程序和文件，直到删除为止。",
     "computer.desks.running": "运行中",
-    "computer.desks.unknown": "会话 {id}",
+    "computer.desks.unknown": "对话 {id}",
     "computer.desks.confirm": "要删除这个桌面和里面的文件吗？",
   },
   ja: {
@@ -650,7 +649,7 @@ export default {
     "computer.place.macos.background.hint":
       "Mac ではこれがおすすめです。クリーチャーはあなたのウインドウの後ろでプログラムを開きます。マウス、キーボード、使用中のウインドウはあなたのもののままです。",
     "computer.mac.fact.tried":
-      "新しい機能です。macOS 15 の Mac でスクリプトが試しましたが、人はまだ使っていません。動かないことがあれば知らせてください。",
+      "新しい機能です。macOS 15 と 26 の Mac でスクリプトが試しましたが、人はまだ使っていません。動かないことがあれば知らせてください。",
     "computer.mac.fact.programs":
       "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは届かないことがあり、Tk で作られたプログラムはクリックを受け取りません。",
     "computer.mac.fact.yours":
@@ -858,7 +857,7 @@ export default {
     "computer.place.macos.background.hint":
       "Mac에서는 이것을 권장합니다. 크리처는 내 창 뒤에서 프로그램을 엽니다. 마우스와 키보드, 쓰고 있는 창은 그대로 내 것입니다.",
     "computer.mac.fact.tried":
-      "새 기능입니다. macOS 15 Mac에서 스크립트로 시험했고, 아직 사람이 써 보지는 않았습니다. 안 되는 것이 있으면 알려 주세요.",
+      "새 기능입니다. macOS 15와 26의 Mac에서 스크립트로 시험했고, 아직 사람이 써 보지는 않았습니다. 안 되는 것이 있으면 알려 주세요.",
     "computer.mac.fact.programs":
       "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있고, Tk로 만든 프로그램은 클릭을 받지 않습니다.",
     "computer.mac.fact.yours":
@@ -1067,7 +1066,7 @@ export default {
     "computer.place.macos.background.hint":
       "Auf einem Mac empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Maus, Tastatur und das Fenster, in dem du bist, bleiben deine.",
     "computer.mac.fact.tried":
-      "Neu: von einem Skript auf Macs mit macOS 15 ausprobiert, noch von keinem Menschen. Sag uns, was nicht geht.",
+      "Neu: von einem Skript auf Macs mit macOS 15 und 26 ausprobiert, noch von keinem Menschen. Sag uns, was nicht geht.",
     "computer.mac.fact.programs":
       "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit, und solche mit Tk nehmen keine Klicks an.",
     "computer.mac.fact.yours":

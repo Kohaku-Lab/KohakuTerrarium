@@ -162,7 +162,7 @@ async def _stop_session(
     if found is not None and members - stopped - below:
         return await _hold(service, note, creature_id)
     await service.group.stop_session(graph_id, note.machine, note.action == END)
-    await service.list_creatures()
+    await service.list_creatures(nodes={note.machine})
     return True
 
 

@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.builtins.tool_catalog import list_provider_native_tools
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.llm.profiles.resolve import _get_preset_definition
 
@@ -323,8 +324,8 @@ def format_variation_groups(
     if not variation_groups:
         return []
     lines = [say("Variation groups:")]
-    for group_name, options in sorted(variation_groups.items()):
-        option_names = ", ".join(sorted((options or {}).keys())) or say("(none)")
+    for group_name, options in sorted(in_order(variation_groups).items()):
+        option_names = ", ".join(options) or say("(none)")
         lines.append(f"  - {group_name}: {option_names}")
     return lines
 
@@ -338,8 +339,8 @@ def format_variation_examples(
         return []
     lines = [say("To choose one:")]
     pairs = []
-    for group_name, options in sorted(variation_groups.items()):
-        first_option = next(iter(sorted((options or {}).keys())), None)
+    for group_name, options in sorted(in_order(variation_groups).items()):
+        first_option = next(iter(options), None)
         if first_option:
             pairs.append((group_name, first_option))
     if not pairs:

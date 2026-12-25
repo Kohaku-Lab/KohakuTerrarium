@@ -17,6 +17,8 @@ from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.terminal.launch.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
 
+add_gem_subparser = deferred("kohakuterrarium.cli.parser.gem:add_gem_subparser")
+gem_cli = deferred("kohakuterrarium.cli.gem.gem:gem_cli")
 begin_tutorial = deferred("kohakuterrarium.studio.setup.tutorial.run:begin")
 tutorial_outline = deferred("kohakuterrarium.studio.setup.tutorial.run:outline")
 leave_tutorial = deferred("kohakuterrarium.studio.setup.tutorial.run:leave")
@@ -72,8 +74,11 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
         if not prompts.yes(prompts.text("cli.already", model=name)):
             return 0
     dialog = Dialog(flow, prompts, lang)
+    to_gem = dialog.wants_gem()
     if (event := dialog.connect()) is DEMO:
         return _lessons(prompts, lang, demo=True)
+    if to_gem:
+        return _start_gem(prompts)
     creature = event["creature"]
     dialog.choose_approvals()
     if not creature:
@@ -100,6 +105,16 @@ def _lessons(prompts: Prompts, lang: str, *, demo: bool = False) -> int:
     return open_lessons(str(creature), str(practice_folder()))
 
 
+def _start_gem(prompts: Prompts) -> int:
+    """Start the first Gems, or say how to do it later."""
+    if not prompts.yes(prompts.text("cli.start_now"), default=True):
+        prompts.say(prompts.text("cli.next", command="kt gems new"))
+        return 0
+    parser = argparse.ArgumentParser()
+    add_gem_subparser(parser.add_subparsers())
+    return gem_cli(parser.parse_args(["gems", "new"]))
+
+
 def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
     """Open the first session, in the practice folder when this one does not fit."""
     view = asyncio.run(flow.view(lang, here=Path.cwd()))
@@ -108,7 +123,7 @@ def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
     prompts.say(view["defaults"]["folder_text"]["text"])
     prompts.say(view["defaults"]["approvals_text"]["text"])
     if not prompts.yes(prompts.text("cli.start_now"), default=True):
-        command = f"kt-ui {creature}"
+        command = f"kt ui {creature}"
         prompts.say(prompts.text("cli.next", command=command))
         return 0
     enter_first_folder(flow)

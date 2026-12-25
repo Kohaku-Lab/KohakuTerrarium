@@ -219,10 +219,9 @@ def resolve_then_run(
 ) -> int:
     """Resolve a creature/recipe (or run the startup picker) then run it.
 
-    The shared core behind the ``kt-cli`` / ``kt-tui`` front doors and the
-    ``kt cli`` / ``kt tui`` subcommand aliases.  ``io_mode`` is forced by
-    the caller to ``"cli"`` or ``"tui"``.  When ``agent_path`` is ``None``
-    the startup picker runs — which requires an interactive terminal; in a
+    The shared core behind the ``kt ui`` / ``kt cli`` / ``kt tui`` front doors.
+    ``io_mode`` is forced by the caller to ``"ktui"``, ``"cli"`` or ``"tui"``.  When ``agent_path``
+    is ``None`` the startup picker runs — which requires an interactive terminal; in a
     non-TTY context we print guidance and return non-zero instead of
     hanging on a picker nobody can drive.
     """

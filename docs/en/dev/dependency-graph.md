@@ -91,6 +91,20 @@ required deps, optional deps, platform-only modules, and
 `scripts/dep_graph_allowlist.json`. Every allowlisted import needs a
 reason.
 
+### Modules of others
+
+Every module of a third party that the source imports, defers or loads with
+`import_module` has to be there after `pip install kohakuterrarium`, or KT has to know
+that it may be missing. `pyproject.toml` says which is which:
+
+- **Always there**: in `dependencies`, for every system, and kept in the Android app.
+- **May be missing**: in an extra, in `dependencies` for some systems only, left out by
+  `packaging/android/postcreate.py`, or from somewhere else (`FROM_ELSEWHERE` in the
+  script says from where). It is imported inside `try`/`except ImportError` or in a
+  function. No module may need it on the way of its imports at the top, except the parts
+  in `PARTS_FOR`, such as `terminal/ktui`.
+- **Refused**: in no list, or only in the extra `dev`, which no user has.
+
 ### Commands
 
 ```bash
@@ -152,7 +166,7 @@ Run `python scripts/dep_graph.py --fail` and confirm the output includes:
 None found. The runtime import graph is acyclic.
 ```
 
-If it exits non-zero, fix parse errors, cycles, or lint violations before merging. CI runs the same guard in `tests/unit/test_dep_graph_lint.py` as a dedicated `test-dep-graph` job.
+If it exits non-zero, fix parse errors, cycles, or lint violations before merging. CI runs the same guard in `tests/unit/test_dep_graph_lint.py` in its `guards` job.
 
 ## Adding a new package
 

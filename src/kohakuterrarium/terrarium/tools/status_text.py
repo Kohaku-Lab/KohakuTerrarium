@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.core.config.attention import ADDRESSED, EVERYONE, NAMED
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.terrarium.tools.messages_text import message_line
 
@@ -178,6 +179,13 @@ def _members(
     return "\n".join(lines)
 
 
+_READ_BY = {
+    ADDRESSED: "read at once by those a message is for",
+    EVERYONE: "read at once by everyone",
+    NAMED: "read at once only by who is named",
+}
+
+
 def _channels(channels: list[dict[str, Any]], labels: dict[str, str]) -> str:
     lines = [f"## Channels ({len(channels)})"]
     if not channels:
@@ -186,6 +194,8 @@ def _channels(channels: list[dict[str, Any]], labels: dict[str, str]) -> str:
         senders = ", ".join(labels.get(c, c) for c in ch["senders"]) or NONE
         listeners = ", ".join(labels.get(c, c) for c in ch["listeners"]) or NONE
         notes = ["closed"] if ch.get("closed") else []
+        if mode := (ch.get("attention") or {}).get("mode"):
+            notes.append(_READ_BY[mode])
         if ch.get("creator"):
             notes.append(f"made by {labels.get(ch['creator'], ch['creator'])}")
         if said := _last_said(ch.get("last_message_ago")):

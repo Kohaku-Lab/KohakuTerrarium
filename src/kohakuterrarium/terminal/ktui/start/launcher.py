@@ -26,8 +26,8 @@ from kohakutui.ui import Confirm, Node, Picker
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.format import (
     one_line,
+    said_line,
 )
-from kohakuterrarium.terminal.ktui.frame import ground
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.remote import saved as saved_there
@@ -36,6 +36,7 @@ from kohakuterrarium.terminal.ktui.remote.servers import (
     running_everywhere,
     someone_works,
     stop_session,
+    to_decide_here,
 )
 from kohakuterrarium.terminal.ktui.said_search import (
     Look,
@@ -80,13 +81,19 @@ def _running_items(sessions: list[dict]) -> list[dict]:
             names = ", ".join(
                 str(c.get("name", "")) for c in creatures if isinstance(c, dict)
             )
-        node = s.get("node_id") or HOST_NODE
-        where = "" if node == HOST_NODE else say("on {machine}", machine=node)
+        silent, away = s.get("last_known") or [], s.get("parts_away") or []
+        late = [one for one in silent if one not in away]
+        machines = s.get("machines") or [s.get("node_id") or HOST_NODE]
+        there = [one for one in machines if one not in {HOST_NODE, *silent}]
+        lost = say("{machine} is away", machine=", ".join(away)) if away else ""
+        kept = say("{machine}: last known", machine=", ".join(late)) if late else ""
+        where = say("on {machine}", machine=", ".join(there)) if there else ""
         asks = count_to_decide(s.get("to_decide") or 0)
         given = str(s.get("name") or "")
         called = one_line(s.get("shown") or given, 60)
         kind = given if given not in (called, names) else ""
-        about = (asks, one_line(s.get("about"), 40), kind, names or "—", where)
+        below = said_line(s.get("about"), 40)
+        about = (asks, lost, kept, below, kind, names or "—", where)
         items.append(
             {
                 "label": called or s["session_id"],
@@ -204,7 +211,6 @@ async def _running(app: App, value: str, name: str) -> str | None:
 
 async def _opened(app: App | None) -> App:
     """The terminal, or ``app``, started in the theme ktui has."""
-    await asyncio.to_thread(ground.ask)
     app = app or App(mode="inline", interrupt="event")
     app.start()
     tell(app)
@@ -298,7 +304,7 @@ async def _chosen(
         lists = served is not None
         if served is None:
             where, look = "saved", said_in(session_dir())
-            recent = await asyncio.to_thread(recent_sessions)
+            recent = await asyncio.to_thread(recent_sessions, await to_decide_here())
         else:
             where, look = "there", saved_there.said_at(url)
             recent = [saved_there.entry_of(row) for row in served]

@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import (
     inject_typed,
     run_detached,
 )
+from kohakuterrarium.utils.wording.answered import split_answered
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry
@@ -101,7 +102,7 @@ class ShellInput:
                 self.app.notify(
                     say("no creature named @{name} · not sent", name=name), "error"
                 )
-                self.back_to_input(text)
+                self.back_to_input(text, self.composing.quote)
                 return
             target, text = match, rest.strip()
             if not text:
@@ -139,21 +140,23 @@ class ShellInput:
             self.app.scroll_to(top=False)
         self.deliver(target, text, content, now, typed=typed or text)
 
-    def back_to_input(self, text: str) -> None:
-        """Puts a message that was not sent where it was typed; beside another draft it
-        is what ↑ brings back."""
+    def back_to_input(self, text: str, quote: dict | None = None) -> None:
+        """Puts a message that was not sent where it was typed, with the ``quote`` it
+        answers; beside another draft it is what ↑ brings back."""
         if self.composing.has_draft:
             self.composer.update(history=self.history.recall(text))
             self.app.notify(say("not sent · ↑ brings it back"), "info")
         else:
             self.composing.set_text(text)
+            self.composing.answer(quote)
 
     def give_back(self, pending_id: str) -> None:
         """The server did not take a message."""
         for entry in self.entries.values():
             entry.view.unqueue(pending_id)
-        if text := self._typed.pop(pending_id, ""):
-            self.back_to_input(text)
+        text, quote = self._typed.pop(pending_id, ("", None))
+        if text:
+            self.back_to_input(text, quote)
         self.refresh()
 
     def deliver(
@@ -174,13 +177,15 @@ class ShellInput:
         remote = getattr(self.engine, "keeps_running", False)
         if busy or remote:
             # a server names it by this id when it does not take it
-            self._typed[pending_id] = typed or text
+            self._typed[pending_id] = (typed or text, split_answered(content)[0])
             for old in list(self._typed)[:-KEEP_TYPED]:
                 del self._typed[old]
         if busy:
             if now:
                 target.agent.interrupt(send_now=pending_id)
-            target.view.queue(pending_id, text, len(carried(content).get("files", ())))
+            beside = carried(content)
+            files = len(beside.get("files", ()))
+            target.view.queue(pending_id, text, files, beside.get("quote"))
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
         waits = True
@@ -243,7 +248,8 @@ class ShellInput:
                 if not getattr(self.engine, "keeps_running", False):
                     kept = KeptInput(entry.creature, unsent["id"])
                     run_detached(kept.withdraw())
-                self.composing.replace(unsent["preview"])
+                self.composing.replace(unsent.get("text", unsent["preview"]))
+                self.composing.answer(unsent.get("quote"))
             self.refresh()
             return
         held = self.setup.forget(pending_id)

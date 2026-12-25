@@ -44,7 +44,7 @@ class _Aside(BaseUserCommand):
     async def _execute(self, args, context):
         return UserCommandResult(
             output=f"beside: {args} {HOSTILE}",
-            data={"type": "side_conversation", "job_id": "side-1"},
+            data={"type": "side_conversation", "job_id": "side-1", "title": "Is it?"},
         )
 
 
@@ -84,7 +84,7 @@ async def terminal():
 async def test_what_others_wrote_is_shown_as_they_wrote_it(terminal):
     terminal.tell("command_result", HOSTILE, command="/help", source="cli")
     terminal.tell("command_error", HOSTILE, command="/nope arg", source="cli")
-    terminal.tell("btw_result", HOSTILE, job_id="job", error="oops")
+    terminal.tell("btw_result", HOSTILE, job_id="job", title="Is it?", error="oops")
     await terminal.router.emit(
         OutputEvent(type="notification", payload={"title": HOSTILE, "text": HOSTILE})
     )
@@ -92,7 +92,7 @@ async def test_what_others_wrote_is_shown_as_they_wrote_it(terminal):
     lines = terminal.lines()
     assert len(lines) == 5 and all(HOSTILE in line for line in lines)
     assert "help" in lines[0] and "nope" in lines[1]
-    assert "side conversation job" in lines[2]
+    assert "Is it?" in lines[2] and "job" not in lines[2]
 
     fields = {name: HOSTILE for name in ("title", "subtitle", "body", "footer")}
     fields["fields"] = [{"label": HOSTILE, "value": HOSTILE}]
@@ -128,7 +128,7 @@ async def test_a_command_beside_the_work_leaves_the_turn_alone(terminal):
     await wait_until(lambda: terminal.agent.is_processing, timeout=10)
     app._handle_submit("/by-the-way why?")
     await wait_until(lambda: "beside: why?" in terminal.lines()[-1], timeout=10)
-    assert "side conversation side-1" in terminal.lines()[-1]
+    assert "btw · Is it?" in terminal.lines()[-1]
     assert HOSTILE in terminal.lines()[-1]
     assert terminal.agent.is_processing and not turn.done()
     app._on_ctrl_c()

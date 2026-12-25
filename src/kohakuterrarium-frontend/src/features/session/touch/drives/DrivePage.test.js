@@ -100,6 +100,7 @@ describe("the drive screens", () => {
     setActivePinia(createPinia())
     store = useDrivesStore("g1")
     store.sessionId = "g1"
+    store.loaded = true
     store.records = { d1: drive() }
     store.order = ["d1"]
     store.select = vi.fn((id) => (store.selectedId = id))

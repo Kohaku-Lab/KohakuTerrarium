@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.conversation.file_note import GUARD, LEFT_OUT
 
 UNLOCK = "KT_SANDBOX_ALLOW_UNLOCK=1"
@@ -41,22 +42,22 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Repariere es. Es ist gesperrt: Zum Ausschalten KT mit {setting} neu starten.",
     ),
     WITHIN: (
-        "它屬於子代理 {agent}：請在那個子代理的設定裡修好它。",
+        "它屬於 sub-agent {agent}：請到那個 sub-agent 的設定裡修好它。",
         "它属于子代理 {agent}：请在那个子代理的配置里修好它。",
         "サブエージェント {agent} のものです。その設定で直してください。",
         "하위 에이전트 {agent}의 것입니다. 그 설정에서 고치세요.",
         "Es gehört zum Sub-Agenten {agent}: Repariere es in dessen Konfiguration.",
     ),
     ELSEWHERE: (
-        "這個工作階段來自別處。只有它的檔案提到的東西，KT 都沒有使用：",
-        "这个会话来自别处。只有它的文件提到的东西，KT 都没有使用：",
+        "這份紀錄是從別處來的。下面這些只有它的檔案提到，KT 都沒有用：",
+        "这个对话来自别处。只有它的文件提到的东西，KT 都没有使用：",
         "このセッションはほかの場所から来たものです。そのファイルだけが挙げているものを KT は使っていません：",
         "이 세션은 다른 곳에서 왔습니다. 그 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
         "Diese Sitzung kommt von woanders. KT hat weggelassen, was nur ihre Datei nennt:",
     ),
     ALL: (
-        "從現在起，在這個工作階段裡全部使用嗎？",
-        "从现在起，在这个会话里全部使用吗？",
+        "要在這段對話裡全部啟用嗎？",
+        "从现在起，在这个对话里全部使用吗？",
         "これからこのセッションですべて使いますか？",
         "이제부터 이 세션에서 모두 사용할까요?",
         "Ab jetzt alles davon in dieser Sitzung verwenden?",
@@ -69,8 +70,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Mit {option} wird alles davon verwendet, auch danach.",
     ),
     SOME: (
-        "{command} 可以查看並使用這個外來工作階段略過的東西：{parts}",
-        "{command} 可以查看并使用这个外来会话略过的东西：{parts}",
+        "{command} 可以查看並啟用這份外來紀錄被略過的東西：{parts}",
+        "{command} 可以查看并使用这个外来对话里略过的部分：{parts}",
         "{command} で、ほかから来たこのセッションで使っていないものを確認して使えます：{parts}",
         "{command} 명령으로 다른 곳에서 온 이 세션에서 빠진 것을 보고 사용할 수 있습니다: {parts}",
         "{command} zeigt und verwendet, was in dieser Sitzung von woanders weggelassen ist: {parts}",
@@ -117,6 +118,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델 {name}의 주소",
         "Adresse des Modells {name}",
     ),
+    "extra settings of the model {name}": (
+        "模型 {name} 的額外設定",
+        "模型 {name} 的额外设置",
+        "モデル {name} の追加設定",
+        "모델 {name}의 추가 설정",
+        "zusätzliche Einstellungen des Modells {name}",
+    ),
     "search model {name}": (
         "搜尋模型 {name}",
         "搜索模型 {name}",
@@ -133,7 +141,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "working folder": (
         "工作資料夾",
-        "工作文件夹",
+        "工作目录",
         "作業フォルダー",
         "작업 폴더",
         "Arbeitsordner",
@@ -154,14 +162,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "switches the sandbox off": (
         "關掉沙盒",
-        "关掉沙盒",
+        "关掉沙箱",
         "サンドボックスをオフにする",
         "샌드박스를 끔",
         "schaltet die Sandbox aus",
     ),
     "does not ask before changes": (
-        "變更前不先詢問",
-        "改动前不先询问",
+        "改東西前不先問",
+        "改动前不再询问",
         "変更の前に確認しない",
         "변경 전에 묻지 않음",
         "fragt vor Änderungen nicht nach",
@@ -175,14 +183,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "loosens the sandbox": (
         "放寬沙盒",
-        "放宽沙盒",
+        "放宽沙箱",
         "サンドボックスの制限をゆるめる",
         "샌드박스 제한을 완화함",
         "lockert die Sandbox",
     ),
     "asks before fewer changes": (
-        "較少變更會先詢問",
-        "较少改动会先询问",
+        "有些改動不再先問",
+        "要先问你的改动变少了",
         "確認する変更を減らす",
         "묻는 변경을 줄임",
         "fragt vor weniger Änderungen nach",
@@ -195,7 +203,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ändert, was das Plugin {name} durchlässt",
     ),
     "never asks before {name}": (
-        "使用 {name} 前從不詢問",
+        "使用 {name} 前從不先問",
         "使用 {name} 前从不询问",
         "{name} の前に確認しない",
         "{name} 사용 전에 묻지 않음",
@@ -211,6 +219,7 @@ _KINDS = {
     "mcp_server": "MCP server {name}",
     "options": "options of {name}",
     "model": "address of the model {name}",
+    "model_options": "extra settings of the model {name}",
     "search": "search model {name}",
     "file": "file on another computer",
     "folder": "working folder",
@@ -243,7 +252,9 @@ def part_line(part: Mapping[str, str], say: Say) -> str:
 
 def guard_lines(name: str, guard: Mapping[str, Any], say: Say) -> tuple[str, str]:
     """What the creature ``name`` cannot do because of a guard, and what helps."""
-    failed = say(FAILED, name=name, plugin=guard["plugin"], error=guard["error"])
+    failed = say(
+        FAILED, name=name, plugin=guard["plugin"], error=translated(guard["error"])
+    )
     if guard.get("within"):
         helps = say(WITHIN, agent=guard["within"])
     elif guard.get("locked"):

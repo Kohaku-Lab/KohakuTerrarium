@@ -38,21 +38,10 @@ def commit_workspace_move(
             store.prepare_workspace_move(name, {"notice": note, "pwd": pwd})
             for name, note in notes.items()
         ]
-        if events:
-            store.events.put_many(events)
-        try:
+        with store.as_one():
+            # The notices last: none stays of a move that the metadata refuses.
             store.meta.put_many(list(updates.items()))
-        except Exception:
-            for key, _ in events:
-                try:
-                    store.events.delete(key)
-                except Exception:
-                    logger.warning(
-                        "Could not remove uncommitted move event",
-                        key=key,
-                        exc_info=True,
-                    )
-            raise
+            store.events.put_many(events)
         for key, event in events:
             try:
                 store.finish_workspace_move(key, event)

@@ -2,10 +2,10 @@
 
 When the framework runs inside the Android APK (``KT_PROFILE=mobile``),
 shell tools and any other ``subprocess.Popen`` callers can't rely on
-``/bin/sh`` or PATH lookups — there is no /bin on Android.  Instead
-the APK ships a bundled sandbox of static Linux binaries (busybox,
-ripgrep, fd, git) extracted to the app's private files dir at
-first launch.
+``/bin/sh`` or PATH lookups — there is no /bin on Android.  An APK
+may bring static Linux binaries of others; the one of KT names none
+in ``packaging/android/sandbox_manifest.toml`` and has its bash and
+git from ``packaging/android/programs``.
 
 This module resolves the bundled paths and exposes:
 
@@ -35,7 +35,7 @@ logger = get_logger(__name__)
 
 
 # Canonical short-name → ordered candidate bundled-filename list.
-# The bundled busybox provides ``sh``, ``grep``, ``find``, ``sed``,
+# A bundled busybox provides ``sh``, ``grep``, ``find``, ``sed``,
 # ``awk``, ``curl``, and ~290 other commands as a single multicall
 # binary.  The framework's standalone ``grep`` / ``glob`` tools are
 # pure-Python (no subprocess), so we don't need ripgrep / fd as

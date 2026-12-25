@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.told import record_told
+from kohakuterrarium.core.agent.turn.crossed import tell_crossed
 from kohakuterrarium.core.agent.turn.inbound import (
     INPUT_EVENT,
     inbound_metadata,
@@ -20,6 +21,7 @@ from kohakuterrarium.core.agent.turn.inbound import (
     is_inbound,
     record_joined,
 )
+from kohakuterrarium.core.agent.turn.later import is_later
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
@@ -115,30 +117,45 @@ class AgentMidTurnMixin:
             self._close_reply_capture(envelope.capture)
         return True
 
-    def _claim_foldable(self) -> list[EventEnvelope]:
+    def _claim_foldable(self, *, ending: bool = False) -> list[EventEnvelope]:
         """Claim every queued event the running turn may take now.
 
         Nothing joins the startup turn, a turn that is being stopped or that an edit is
         about to discard, or one that makes way for a message that opens the next alone;
         what arrived after a workspace move was asked for belongs to the new
         workspace and waits for it, and what waited before a rerun was asked for
-        is answered after the rerun.
+        is answered after the rerun. What was set aside does not keep a turn going
+        that is ``ending``.
         """
-        if (
-            not getattr(self, "_active_turn_open", True)
-            or self._interrupt_requested
-            or getattr(self, "_consumer_hold", None) is not None
-            or self._event_inbox.goes_alone
-        ):
+        if self._is_closed_to_others():
             return []
         workspace = getattr(self, "workspace", None)
         since = getattr(workspace, "move_requested_at", None)
         return self._event_inbox.drain_foldable(
-            queued_before=since, after=getattr(self, "_rerun_number", 0)
+            queued_before=since,
+            after=getattr(self, "_rerun_number", 0),
+            aside_alone=not ending,
+        )
+
+    def _claim_later(self) -> list[EventEnvelope]:
+        """Claim the channel messages for later, in a turn that takes nothing else."""
+        workspace = getattr(self, "workspace", None)
+        moves = getattr(workspace, "move_requested_at", None) is not None
+        if moves or self._is_closed_to_others():
+            return []
+        return self._event_inbox.take_aside(is_later)
+
+    def _is_closed_to_others(self) -> bool:
+        return bool(
+            not getattr(self, "_active_turn_open", True)
+            or self._interrupt_requested
+            or getattr(self, "_consumer_hold", None) is not None
+            or self._event_inbox.goes_alone
         )
 
     def _join_claimed(self, claimed: list[EventEnvelope]) -> None:
         """Make claimed envelopes part of the running turn."""
+        tell_crossed(self, [envelope.event for envelope in claimed])
         active_run = getattr(self, "_active_event_run", None)
         if active_run is not None:
             active_run.extend(claimed)
@@ -161,16 +178,19 @@ class AgentMidTurnMixin:
                 if envelope.event.type == EventType.TOOL_COMPLETE:
                     owed.discard(envelope.event.job_id or "")
 
-    async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
+    async def _drain_mid_turn_pending_inputs(
+        self, controller: Controller, *, ending: bool = False
+    ) -> int:
         """Take every waiting event into the running turn; return how many.
 
-        Events that arrive while others are being recorded are taken too.
+        Events that arrive while others are being recorded are taken too. The turn is
+        ``ending`` when it has nothing else to go on with.
         """
         active_run = getattr(self, "_active_event_run", None)
         working = active_run is None or self._answered_events < len(active_run)
         folded = 0
         await self._keep_waiting_given()
-        while claimed := self._claim_foldable():
+        while claimed := self._claim_foldable(ending=ending and not folded):
             self._join_claimed(claimed)
             joined = await self._fold_claimed(controller, claimed, working=working)
             folded += joined

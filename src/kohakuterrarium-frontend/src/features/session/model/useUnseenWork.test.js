@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
   terrariumAPI.listCreatureJobs.mockResolvedValue([
-    { job_id: "python_1", job_type: "tool", type_name: "python", duration: 3 },
+    { job_id: "python_1", job_type: "tool", type_name: "python", duration: 3, background: true },
   ])
   conversations.liveRows = row(running)
 })
@@ -55,7 +55,7 @@ describe("useUnseenWork", () => {
     await start(chat)
     expect(terrariumAPI.listCreatureJobs.mock.calls).toEqual([["g1", "w1"]])
     expect(chat.noteWork).toHaveBeenCalledWith("worker", {
-      python_1: expect.objectContaining({ name: "python", type: "tool" }),
+      python_1: expect.objectContaining({ name: "python", type: "tool", promotable: false }),
     })
     conversations.liveRows = row(running)
     await flushPromises()
@@ -95,6 +95,6 @@ describe("useUnseenWork", () => {
 it("jobsById keeps one entry per job and counts back to its start", () => {
   const sub = { job_id: "a", job_type: "subagent", type_name: "explore", duration: 2 }
   expect(jobsById([sub, sub], 10_000)).toEqual({
-    a: { name: "explore", type: "subagent", startedAt: 8000 },
+    a: { name: "explore", type: "subagent", startedAt: 8000, promotable: true },
   })
 })

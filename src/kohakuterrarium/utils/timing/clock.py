@@ -8,6 +8,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from kohakuterrarium.utils.timing.together import until_next
+
 # A sleeping machine and a changed clock are noticed after this long at the latest.
 LOOK_AGAIN_S = 60.0
 # Less than this is a correction that every computer makes now and then.
@@ -62,7 +64,7 @@ class AwakeTime:
         return self._stood
 
     def _look_on(self) -> None:
-        while not self._over.wait(_LOOK_S):
+        while not self._over.wait(until_next(_LOOK_S)):
             self()
 
 

@@ -392,7 +392,8 @@ class SubAgent:
             self.conversation.append(
                 "user", f"[Private context fork instructions]\n{prompt}"
             )
-        self.conversation.append("user", task)
+        if self.side is None or not self.side.goes_on:
+            self.conversation.append("user", task)
         # The tools stay what they are, as the prompt does; a hidden one is refused.
         tools = self.controller.live_tool_schemas()
         self.controller.request_tools = lambda: tools
@@ -468,7 +469,9 @@ class SubAgent:
 
     def _stopped(self, stop: StopTurn) -> SubAgentResult:
         said = f"Stopped: {stop.reason}; work may be incomplete."
-        return self.build_result(said, limit_reached="stopped")
+        if self.side is not None:
+            said = stop.reason
+        return self.build_result(said, limit_reached="stopped", stop_parts=stop.parts)
 
     async def _hear(self) -> None:
         """Put everything that waits for the model into the conversation."""

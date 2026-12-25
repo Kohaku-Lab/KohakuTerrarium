@@ -51,6 +51,8 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         await service.send_channel_message(team, "news", "meanwhile")
         await wait_until(lambda: "meanwhile" in recorded(stores[1]), timeout=15)
         assert await said() == ["before", "meanwhile"]
+        [session] = (await rooms.rooms_of(service)).values()
+        assert list(session["news"]["waits_for"].values()) == [["w1"]]
         assert await service.get_graph(team) is not None
         await service.add_channel(team, "plans")
         await service.update_channel(team, "plans", description="what comes next")
@@ -73,6 +75,8 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         await service.come_back()
         await wait_until(lambda: "meanwhile" in read_by(a), timeout=15)
         assert await said() == ["before", "meanwhile"]
+        [session] = (await rooms.rooms_of(service)).values()
+        assert not session["news"].get("waits_for")
         # What the user decided meanwhile is on the machine that was away too.
         for store in stores:
             await wait_until(

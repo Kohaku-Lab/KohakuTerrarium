@@ -8,7 +8,7 @@ from kohakutui.ui import Bars, Chart, Heatmap, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import is_number, items, number, text
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -38,7 +38,7 @@ def _data(raw: Any) -> list[float | None]:
     return [v if is_number(v) else None for v in raw] if isinstance(raw, list) else []
 
 
-def _chart(parent: Slot, node: dict, scope: dict) -> None:
+def _chart(parent: Box, node: dict, scope: dict) -> None:
     series = [
         {"name": to_display(s.get("name") or ""), "data": s.get("data")}
         for s in items(node.get("series"), scope)
@@ -68,7 +68,7 @@ def _chart(parent: Slot, node: dict, scope: dict) -> None:
 
 
 def _plot(
-    parent: Slot,
+    parent: Box,
     node: dict,
     scope: dict,
     kind: str,
@@ -102,8 +102,8 @@ def _plot(
             labels=labels or None,
             end_labels=True,
             colors="theme",
-        ),
-        data=feed,
+            feed=feed,
+        )
     )
 
 
@@ -118,7 +118,7 @@ def _points(raw: Any) -> list[list[float]]:
 
 
 def _bars(
-    box: Slot,
+    box: Box,
     node: dict,
     scope: dict,
     kind: str,
@@ -154,7 +154,7 @@ def _bars(
 
 
 def _heatmap(
-    box: Slot, node: dict, scope: dict, labels: list[str], series: list[dict]
+    box: Box, node: dict, scope: dict, labels: list[str], series: list[dict]
 ) -> None:
     rows = [one["data"] for one in series]
     box.add(

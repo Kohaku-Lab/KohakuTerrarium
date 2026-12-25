@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
-from kohakuterrarium.builtins.tools.ask.outside import CLOSES_WITH
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.external.types import ExternalInput, is_guest
 from kohakuterrarium.modules.output.questions.model import (
     ANSWER_PREFIX,
     split_version_id,
 )
+from kohakuterrarium.modules.trigger.channel_text import without_earlier
 from kohakuterrarium.session.creature_ids import next_free
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.records.guests import places_of
@@ -21,13 +21,14 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows, now
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+asking = deferred_module("kohakuterrarium.builtins.tools.ask.outside")
 GuestCreature = deferred("kohakuterrarium.external.guest:GuestCreature")
 
 logger = get_logger(__name__)
@@ -107,7 +108,7 @@ def _build(guest_id: str, name: str, pwd: str) -> Creature:
         build_pwd=pwd,
     )
     questions = agent.output_router.widgets.questions
-    questions.outside, questions.closes_with = True, CLOSES_WITH
+    questions.outside, questions.closes_with = True, asking.CLOSES_WITH
     agent.record = GuestRecord(creature, MemoryRows())
     agent.on_direct = lambda item: _record_arrival(creature, item)
     return creature
@@ -118,6 +119,8 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
     record = record_of(creature)
     sender = item.sender or item.source
     if item.channel:
+        if note := without_earlier(item.metadata.get("note") or ""):
+            creature.agent.note_under(item.metadata["message_id"], note)
         if record.in_memory:
             known = ("message_id", "sender_id", "reply_to", "quote")
             message = {key: item.metadata.get(key) for key in known}

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.terrarium.drive.models import (
     DriveAssignment,
     DriveDelivery,
@@ -25,9 +26,11 @@ _ASKED = frozenset({DriveStatus.ACTIVE, DriveStatus.BLOCKED})
 
 @dataclass(frozen=True)
 class Standing:
-    """When a Drive has its next turn after a pause, or why it has none."""
+    """What a Drive waits for, when it has its next turn after a pause, or why it has none."""
 
     goes_on_at: datetime | None = None
+    # The work its creature gave away, each with ``kind`` and ``name``.
+    waits_for: tuple[dict[str, Any], ...] = ()
     stopped: Stop | None = None
 
 
@@ -67,10 +70,23 @@ class ManagerStandingMixin:
             verdict,
             assigned=assigned,
             proposed=proposed,
+            held=self._held(assignment),
         )
         if stopped or not assigned or not getattr(verdict, "re_arm", False):
             return Standing(stopped=stopped)
+        if any(d.state in LIVE_DELIVERY_STATES for d in deliveries):
+            return Standing()
+        if record.drive_id in self._waits:
+            named = self._sink.waited_for(assignment.assignee_creature_id)
+            return Standing(waits_for=tuple(named))
         return Standing(goes_on_at=self._next_turn(record, assignment, deliveries))
+
+    def _held(self, assignment: DriveAssignment | None) -> StopTurn | None:
+        """The limit that holds back the creature of a drive."""
+        look = getattr(self._sink, "held_by", None)
+        if look is None or not (assignment and assignment.assignee_creature_id):
+            return None
+        return look(assignment.assignee_creature_id)
 
     async def _would_go_on(self, record: DriveRecord) -> bool:
         """Whether ``record`` gets a further turn that nobody has to ask for."""
@@ -99,7 +115,7 @@ class ManagerStandingMixin:
     ) -> datetime | None:
         """The end of the pause after turns with nothing done; None without one."""
         ended = [d.acknowledged_at for d in deliveries if d.acknowledged_at]
-        if not ended or any(d.state in LIVE_DELIVERY_STATES for d in deliveries):
+        if not ended:
             return None
         pause = self._pause_of(record, assignment, deliveries)
         when = max(ended) + timedelta(seconds=pause)

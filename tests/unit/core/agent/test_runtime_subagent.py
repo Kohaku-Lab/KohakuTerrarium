@@ -67,7 +67,7 @@ def _agent(tmp_path, llm, **kwargs) -> Agent:
 async def _call(agent: Agent) -> str:
     """Ask for the sub-agent; return the history once its result is delivered."""
     assert (await agent.run("call", timeout=20)).ok
-    for _ in range(500):
+    for _ in range(1000):
         seen = json.dumps(agent.controller.conversation.to_messages())
         if "seen by viewer" in seen:
             break

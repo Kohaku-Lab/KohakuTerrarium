@@ -4,7 +4,6 @@
 ``README.md`` for the part map and the assembly rules.
 """
 
-from collections.abc import Mapping
 from pathlib import Path
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndexMixin
@@ -12,6 +11,7 @@ from kohakuterrarium.session.store.derived import StoreDerivedMixin
 from kohakuterrarium.session.store.events.append import EventAppendMixin
 from kohakuterrarium.session.store.events.digest_store import EventDigestMixin
 from kohakuterrarium.session.store.events.read import EventReadMixin
+from kohakuterrarium.session.store.inherited.store import InheritedHistoryMixin
 from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
@@ -36,7 +36,6 @@ from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
-from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
@@ -62,6 +61,7 @@ class SessionStore(
     PearlChangesMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
+    InheritedHistoryMixin,
     StoreDerivedMixin,
     BranchIndexMixin,
 ):
@@ -81,7 +81,6 @@ class SessionStore(
         writer_lock: bool = False,
         read_only: bool = False,
         snapshot: bool = False,
-        table_policy: Mapping[str, TablePolicy] | None = None,
     ) -> None:
         self._init_affinity()
         self._init_handle(
@@ -89,7 +88,6 @@ class SessionStore(
             read_only=read_only,
             snapshot=snapshot,
             writer_lock=writer_lock,
-            table_policy=table_policy,
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
@@ -100,6 +98,7 @@ class SessionStore(
         self._init_subagents()
         self._init_state_rows()
         self._init_joined()
+        self._init_inherited()
 
         # Construction failures must not strand tables or the writer lock.
         try:
@@ -117,9 +116,11 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
+        self._show_inherited()
         self._begin_pearls_by_others()
         self._restore_channel_counters()
         self._restore_subagent_counters()
+        self._number_inherited_runs()
 
         if self._event_seq or self._channel_seq:
             logger.debug(

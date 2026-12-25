@@ -2,7 +2,8 @@
 those of one login when somebody signs out.
 
 A socket is checked when it opens. One that ends here looks to its endpoint like a
-client that left, and to the client like a server to connect to again. A request
+client that left, and to the client like a server to connect to again. Before the
+endpoint accepted it, that is a ``WebSocketDisconnect`` instead of a message. A request
 that waits for something runs in :meth:`_Socket.unless_ended`.
 """
 
@@ -13,6 +14,7 @@ from contextlib import contextmanager, suppress
 from typing import Any
 
 from starlette.types import Message, Receive, Send
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.utils.async_utils import end_tasks
 
@@ -52,7 +54,7 @@ class _Socket:
 
     def wrap(self, receive: Receive, send: Send) -> tuple[Receive, Send]:
         """Both directions of the socket; each closes it once the socket was ended."""
-        closed = False
+        closed = accepted = False
 
         async def close() -> None:
             nonlocal closed
@@ -61,6 +63,8 @@ class _Socket:
                 # The client may have left by itself.
                 with suppress(OSError):
                     await send({"type": "websocket.close", "code": CLOSE_CODE})
+            if not accepted:
+                raise WebSocketDisconnect(CLOSE_CODE)
 
         async def received() -> Message:
             message = asyncio.ensure_future(receive())
@@ -78,7 +82,9 @@ class _Socket:
             return {"type": "websocket.disconnect", "code": CLOSE_CODE}
 
         async def sent(message: Message) -> None:
+            nonlocal accepted
             if not self._ended.is_set():
+                accepted = accepted or message["type"] == "websocket.accept"
                 await send(message)
                 return
             await close()

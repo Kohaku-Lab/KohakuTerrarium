@@ -7,7 +7,7 @@ does, a sub-agent only when it is the built-in one, ``….<option>.label``, ``.d
 modules share. English has only what is said better than in the module itself.
 Plugins ``listed`` under one name are one entry to the user: ``settings.moduleGroup.<group>.label``
 and ``.doc`` name it, and ``….part`` a plugin in it. ``….standing.<standing>`` says what a
-plugin does now.
+plugin does now, ``settings.moduleHeld`` of one that keeps tools back and says nothing.
 A package brings files of its own (``packages/words.py``); what they say comes with the
 declaration of the option as ``i18n``.
 """
@@ -18,6 +18,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.wording.language import LANGUAGES
+
 ENGLISH = "en"
 
 
@@ -25,6 +27,12 @@ ENGLISH = "en"
 def _words(language: str) -> dict[str, str]:
     file = Path(__file__).with_name(f"{language}.json")
     return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+
+def about_built_in(kind: str, name: str) -> dict[str, str]:
+    """What a tool, sub-agent or plugin of KT does, by language, said to a person."""
+    key = f"settings.moduleInfo.{kind}.{name}"
+    return {one: said for one in LANGUAGES if (said := _words(one).get(key))}
 
 
 class ModuleWords:
@@ -75,6 +83,11 @@ class ModuleWords:
         now = self._module.get("standing")
         return self._known and self._find(f"{self._name}.standing.{now}") or ""
 
+    @property
+    def held(self) -> str:
+        """That it keeps tools back, without a reason."""
+        return self._find("settings.moduleHeld").format(name=self._module.get("name"))
+
     def _of_group(self, what: str) -> str:
         group = self._module.get("group")
         return self._find(f"settings.moduleGroup.{group}.{what}") or "" if group else ""
@@ -118,14 +131,39 @@ class ModuleWords:
         return _words(self._language).get(key) or _words(ENGLISH).get(key)
 
 
+def why_held(
+    tool: dict[str, Any], modules: Iterable[dict[str, Any]], language: str
+) -> str:
+    """Why the creature has not got ``tool`` now though it is on: what the plugin of
+    ``modules`` that keeps it back says of itself. Empty when nothing keeps it back."""
+    plugin = holder_of(tool, modules)
+    if plugin is None:
+        return ""
+    words = ModuleWords(plugin, language)
+    return words.standing or words.held
+
+
+def holder_of(
+    tool: dict[str, Any], modules: Iterable[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The plugin that keeps ``tool`` back."""
+    name = tool.get("held_back_by")
+    if not name:
+        return None
+    there = (m for m in modules if m.get("type") == "plugin" and m["name"] == name)
+    return next(there, {"type": "plugin", "name": name})
+
+
 def together(modules: Iterable[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     """The entries of a list of modules for a user: those of one group are one, where its
-    first stands; any other module is one by itself, and an unlisted one is none."""
+    first stands, and so are the tools that one plugin keeps back; any other module is one
+    by itself, and an unlisted one is none."""
     entries: dict[Any, list[dict[str, Any]]] = {}
     for module in modules:
         if module.get("listed") is False:
             continue
-        alone = (module.get("type"), module.get("name"))
+        held = module.get("held_back_by")
+        alone = ("held", held) if held else (module.get("type"), module.get("name"))
         entries.setdefault(module.get("group") or alone, []).append(module)
     return [
         sorted(entry, key=lambda m: m.get("group_order", 0))
@@ -139,4 +177,4 @@ def editor_kind(spec: dict[str, Any]) -> str:
     return "dict" if kind == "list" and spec.get("item_type") == "dict" else kind
 
 
-__all__ = ["ModuleWords", "editor_kind", "together"]
+__all__ = ["ModuleWords", "editor_kind", "holder_of", "together", "why_held"]

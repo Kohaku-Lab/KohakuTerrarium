@@ -12,7 +12,8 @@ import json
 import os
 import sys
 import threading
-import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.launcher import interpreter_mode
@@ -37,18 +38,40 @@ def emit_progress(phase: str, percent: float, message: str) -> None:
 PREPARED = 85.0
 # About how many modules a server has loaded when it answers.
 MODULES = 2700
+LAST_WORD_SECONDS = 2.0
 
 
-def show_loading(state_path: Path, start: float, message: str) -> None:
-    """Move the bar with the modules the server loads, until ``state_path`` tells of it."""
+@contextmanager
+def loading_shown(state_path: Path, start: float, message: str) -> Iterator[None]:
+    """Move the bar with the modules the server loads, until ``state_path`` tells of it.
+
+    Nothing is printed after it: Python aborts when it ends while a thread prints.
+    """
+    ended = threading.Event()
+    args = (state_path, start, message, ended)
+    shows = threading.Thread(
+        target=_show_loading, args=args, name="kt-loading", daemon=True
+    )
+    shows.start()
+    try:
+        yield
+    finally:
+        ended.set()
+        # A shell that reads no more must not hold the end.
+        shows.join(LAST_WORD_SECONDS)
+
+
+def _show_loading(
+    state_path: Path, start: float, message: str, ended: threading.Event
+) -> None:
     shown = start
-    while not state_path.exists():
+    while not state_path.exists() and not ended.is_set():
         loaded = min(len(sys.modules) / MODULES, 0.99)
         percent = start + (100 - start) * loaded
         if percent - shown >= 1:
             shown = percent
             emit_progress("Starting", percent, message)
-        time.sleep(0.1)
+        ended.wait(0.1)
 
 
 def for_the_shell(said: str, reason: str | None) -> str:
@@ -107,18 +130,15 @@ def main(argv: list[str] | None = None) -> int:
         return result.exit_code or 1
 
     site = site_packages_dir(result.version_root)
-    interpreter_mode.activate_release(str(site))
     export_release_path(site)
+    interpreter_mode.activate_release(str(site))
     said = words.say(words.FIRST_START) if unpacked else result.version or ""
     emit_progress("Starting", start, said)
-    threading.Thread(
-        target=show_loading, args=(args.state_path, start, said), daemon=True
-    ).start()
-
-    server = importlib.import_module("kohakuterrarium.serving.desktop.server")
-    return server.run_server_child(
-        args.port, args.log_level, args.state_path, parent_pid=args.parent_pid
-    )
+    with loading_shown(args.state_path, start, said):
+        server = importlib.import_module("kohakuterrarium.serving.desktop.server")
+        return server.run_server_child(
+            args.port, args.log_level, args.state_path, parent_pid=args.parent_pid
+        )
 
 
 if __name__ == "__main__":

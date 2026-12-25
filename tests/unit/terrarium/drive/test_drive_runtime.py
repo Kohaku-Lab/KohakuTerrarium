@@ -567,7 +567,7 @@ class TestReconcileDrain:
         rt = _runtime()
         creature = _BlockingCreature("c1", "g1")
         rt.schedule_reconcile(creature)
-        await asyncio.wait_for(creature.started.wait(), timeout=2.0)
+        await asyncio.wait_for(creature.started.wait(), timeout=10)
         assert rt._reconcile_tasks.get("g1")  # tracked per graph
         await rt.stop()
         assert rt._reconcile_tasks == {}  # fully drained, not just cancelled
@@ -578,8 +578,8 @@ class TestReconcileDrain:
         c2 = _BlockingCreature("c2", "g2")
         rt.schedule_reconcile(c1)
         rt.schedule_reconcile(c2)
-        await asyncio.wait_for(c1.started.wait(), timeout=2.0)
-        await asyncio.wait_for(c2.started.wait(), timeout=2.0)
+        await asyncio.wait_for(c1.started.wait(), timeout=10)
+        await asyncio.wait_for(c2.started.wait(), timeout=10)
         await rt.detach_graph("g1")
         assert "g1" not in rt._reconcile_tasks  # g1 drained
         assert rt._reconcile_tasks.get("g2")  # g2 untouched

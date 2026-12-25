@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.drive.tools.common import DriveCall
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
@@ -20,7 +21,10 @@ PART = "group.part"
 DELIVER = "group.deliver"
 CHANGE = "group.change"
 DRIVES = "group.drives"
+EARLIER = "group.earlier"
 KIN = "group.kin"
+MONEY = "group.money"
+ALLOW_MORE = "group.allow_more"
 
 _CHANGES = frozenset(
     {
@@ -62,7 +66,13 @@ async def part(
     if creature_id is not None:
         graph_id = engine._topology.creature_to_graph.get(creature_id)
     graph = engine._topology.graphs.get(graph_id or "")
-    return graph_part(engine, graph) if graph is not None else None
+    if graph is None:
+        return None
+    told = graph_part(engine, graph)
+    for one in told["creatures"]:
+        if (creature := engine._creatures.get(one["creature_id"])) is not None:
+            one["money"] = await engine.money.told(creature)
+    return told
 
 
 @node_op(DELIVER)
@@ -107,6 +117,20 @@ async def change(
     return await getattr(LocalChanges(service.engine), change)(**args)
 
 
+@node_op(EARLIER)
+async def earlier(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    channel: str,
+    rows: list[dict[str, Any]],
+    task_follows: bool = False,
+) -> None:
+    """Take in what a channel has that a creature here will join."""
+    creature = service.engine.get_creature(creature_id)
+    will_join(creature, channel, rows=rows, task_follows=task_follows)
+
+
 @node_op(DRIVES)
 async def drives(
     service: LocalTerrariumService,
@@ -140,6 +164,20 @@ async def drives(
     }
 
 
+@node_op(MONEY)
+async def money(
+    service: LocalTerrariumService, *, to: str, word: str, value: Any
+) -> bool:
+    """Take a word on the money of a team for a creature here."""
+    return await service.engine.money.hear(to, word, value)
+
+
+@node_op(ALLOW_MORE)
+async def allow_more(service: LocalTerrariumService, *, to: str, held: str) -> bool:
+    """Raise the limit of a creature here, which holds one on another machine."""
+    return await service.engine.money.allow(to, held)
+
+
 @node_op(KIN)
 async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
     """Take in which creatures here have a creator or children on other machines."""
@@ -152,4 +190,14 @@ async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
             engine._emit_parent_link(creature, "elsewhere")
 
 
-__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "PART", "RemoteSender"]
+__all__ = [
+    "ALLOW_MORE",
+    "CHANGE",
+    "DELIVER",
+    "DRIVES",
+    "EARLIER",
+    "KIN",
+    "MONEY",
+    "PART",
+    "RemoteSender",
+]

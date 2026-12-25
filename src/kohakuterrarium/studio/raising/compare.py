@@ -1,4 +1,5 @@
-"""Two generations of one creature, given the same messages side by side.
+"""Two generations of one creature, given the same messages side by side, or one with
+and without a plugin.
 
 Both run as sessions of their own. Each has a copy of the folder the trial works in, so
 that neither meets what the other writes, and nothing there is changed.
@@ -12,14 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
-from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
-from kohakuterrarium.studio.node.sessions.start import start_creature
-from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.keeper.ordered import by_trial
 from kohakuterrarium.studio.sessions.live.tracking import GENERATION, STUDIO, keep
 from kohakuterrarium.utils.logging import get_logger
@@ -49,6 +47,8 @@ class Pair:
     # The folder of the trial, and whether each has a copy of it.
     works_in: str
     copied: bool
+    # The plugin that the first side lacks, or "".
+    without: str = ""
     saying: set[asyncio.Task] = field(default_factory=set)
 
     def paths(self) -> list[str]:
@@ -56,55 +56,50 @@ class Pair:
 
 
 async def start_pair(
-    raising: Any, keys: tuple[str, str], home: Path, source: Path
+    raising: Any, keys: tuple[str, str], home: Path, source: Path, without: str = ""
 ) -> Pair:
     """Load both generations. ``home`` is where Studio keeps things, ``source`` the
-    folder the trial works in."""
-    if keys[0] == keys[1]:
+    folder the trial works in, ``without`` a plugin that the first one goes without."""
+    if keys[0] == keys[1] and not without:
         raise InvalidRequestError("Choose two different generations")
-    generations = Generations(raising.folder)
+    generations = raising.files.generations
     base = raising.own_name()
-    places = [home / "trials" / f"{base}-{key}" for key in keys]
+    names = [f"{base}-{key}" for key in keys]
+    if without:
+        names[0] += "-without"
+    places = [home / "trials" / name for name in names]
     copied = await asyncio.to_thread(_copies, source, places)
     sides: list[Side] = []
     try:
-        for key, place in zip(keys, places):
+        for key, name, place in zip(keys, names, places):
             folder = await asyncio.to_thread(
-                generations.copy_to, key, home / COMPARED / f"{base}-{key}"
+                generations.copy_to, key, home / COMPARED / name
             )
             works_in = place if copied else source
-            sides.append(await _start(raising, key, folder, works_in, copied))
+            lacks = without if not sides else ""
+            sides.append(await _start(raising, key, folder, works_in, copied, lacks))
     except BaseException:
         for side in sides:
             await raising.end(side.path)
         raise
-    return Pair((sides[0], sides[1]), str(source), copied)
+    return Pair((sides[0], sides[1]), str(source), copied, without)
 
 
 async def _start(
-    raising: Any, key: str, folder: Path, works_in: Path, copied: bool
+    raising: Any, key: str, folder: Path, works_in: Path, copied: bool, lacks: str
 ) -> Side:
-    config = await asyncio.to_thread(load_agent_config, folder)
-    # It is compared by what it answers, not by when it wakes.
-    config.triggers = []
-    session = await start_creature(
-        raising.service,
-        config=config,
-        pwd=str(works_in),
-        watched=True,
-        comes_back=False,
-    )
+    session = await raising.files.start_copy(raising.service, folder, works_in, lacks)
     store = raising.engine._session_stores[session.session_id]
-    about = {GENERATION: key}
+    about = {**raising.mark(), GENERATION: key}
     await mark_started(store, STUDIO, str(raising.folder), COMPARED, about=about)
     path = session_path(raising.service, session.session_id)
     await asyncio.to_thread(keep, path, raising.mark())
-    creature = raising.live(path)
-    own = {one.name for one in config.tools if one.type == "custom"}
+    own = raising.own_tools(path)
     given = works_in if copied else None
-    environment = raising.engine._environments[creature.graph_id]
+    environment = raising.engine._environments[session.session_id]
     environment.register(ORDERED, by_trial(lambda: given, lambda: own))
-    creature.agent.output_router.look_nearby(lambda: True)
+    for creature in raising.members(path):
+        creature.agent.output_router.look_nearby(lambda: True)
     return Side(key, path, works_in)
 
 

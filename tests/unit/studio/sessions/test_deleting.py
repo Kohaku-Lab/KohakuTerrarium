@@ -23,7 +23,7 @@ from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.sync import SAVED_PATHS_FILE
+from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
 from kohakuterrarium.studio.node.sessions import deleting as on_node
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -97,6 +97,7 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "desks": 1,
             "shown_elsewhere": False,
             "pearls": 0,
+            "joined": [],
             "node": "w1",
             "node_away": False,
         }

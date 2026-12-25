@@ -109,12 +109,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`은(는) pip으로 설치할 수 있는 표기가 아닙니다: {library}",
         "`{key}` kann pip so nicht installieren: {library}",
     ),
-    "{path} has no {file}": (
-        "{path} 裡沒有 {file}",
-        "{path} 里没有 {file}",
-        "{path} に {file} がありません",
-        "{path}에 {file}이(가) 없습니다",
-        "In {path} fehlt {file}",
+    "{path} has no {entry}": (
+        "{path} 裡沒有 {entry}",
+        "{path} 里没有 {entry}",
+        "{path} に {entry} がありません",
+        "{path}에 {entry}이(가) 없습니다",
+        "In {path} fehlt {entry}",
     ),
     "This file is not there: {path}": (
         "沒有這個檔案：{path}",
@@ -124,14 +124,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Diese Datei gibt es nicht: {path}",
     ),
     "The skill cannot be read": (
-        "無法讀取這個技能",
+        "無法讀取這個 skill",
         "无法读取这个技能",
         "このスキルを読み込めません",
         "이 스킬을 읽을 수 없습니다",
         "Der Skill lässt sich nicht lesen",
     ),
     "The skill has no `description`, so no creature knows when to use it": (
-        "這個技能沒有寫 `description`，生物不會知道什麼時候該用它",
+        "這個 skill 沒有寫 `description`，生物不會知道什麼時候該用它",
         "这个技能没有写 `description`，生物不会知道什么时候该用它",
         "このスキルには `description` がないため、クリーチャーはいつ使うのか分かりません",
         "이 스킬에는 `description`이 없어서 크리처가 언제 써야 하는지 알 수 없습니다",

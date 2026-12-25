@@ -173,6 +173,14 @@ def test_a_session_is_found_by_part_of_a_sentence(idx, typed, found):
     assert names == (["a"] if found else [])
 
 
+def test_a_session_is_found_by_who_gave_it(idx):
+    given = _entry(filename="a.kohakutr", preview="Plan the trip")
+    given.given = {"kind": "session", "by": "mira", "asked": ""}
+    idx.upsert(given)
+    idx.upsert(_entry(filename="b.kohakutr", preview="Plan the trip"))
+    assert [row["name"] for row in idx.list(search="mira").rows] == ["a"]
+
+
 class TestMutations:
 
     def test_the_same_text_is_not_indexed_again(self, idx, monkeypatch):
@@ -224,6 +232,24 @@ class TestMutations:
         assert e2._search_rowid > 0
         # Search still finds it.
         assert idx.list(search="recovered").total == 1
+
+    def test_an_entry_is_stored_whole_or_not_at_all(self, idx, monkeypatch):
+        """Else words would be found that belong to no session, for ever."""
+        idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
+
+        def full(*args):
+            raise OSError("database or disk is full")
+
+        for name in ("a.kohakutr", "b.kohakutr"):
+            with monkeypatch.context() as patch:
+                patch.setattr(idx._entries, "put", full)
+                with pytest.raises(OSError, match="disk is full"):
+                    idx.upsert(_entry(filename=name, preview="newer words"))
+        assert idx._search.count() == 1
+        for index in (idx, SessionIndex(Path(idx.path))):
+            assert [row["preview"] for row in index.matching()] == ["former words"]
+            assert index.list(search="former").total == 1
+        index.close()
 
     def test_delete_handles_missing_fts_row(self, idx, monkeypatch):
         idx.upsert(_entry(filename="a.kohakutr"))

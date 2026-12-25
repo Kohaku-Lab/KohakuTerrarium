@@ -306,3 +306,16 @@ def test_a_folder_with_a_read_only_file_is_removed(tmp_path):
     os.chmod(locked, stat.S_IREAD)
     _force_rmtree(tmp_path / "tree")
     assert not (tmp_path / "tree").exists()
+
+
+def test_the_app_of_a_phone_takes_what_it_has_and_names_what_it_lacks(
+    programs, package, monkeypatch
+):
+    monkeypatch.setenv("KT_PROFILE", "mobile")
+    _install_python_deps(package)
+    text = "name: p\npython_dependencies: [rich, no-such-library]"
+    (package / "kohaku.yaml").write_text(text)
+    with pytest.raises(PackageError, match="no-such-library") as told:
+        _install_python_deps(package)
+    assert "rich" not in str(told.value)
+    assert not programs.commands

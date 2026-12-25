@@ -177,6 +177,31 @@ describe("graph projection", () => {
     expect(lineage.edges.map((e) => e.kind)).toEqual(["lineage"])
   })
 
+  it("draws one line from a creature to its bud, also when it is its child", () => {
+    const of = { bud_of: { creature_id: "a", name: "a" } }
+    const team = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: [
+            creature("a"),
+            creature("users", of),
+            creature("child", { ...of, parent_creature_id: "a" }),
+            creature("orphan", { bud_of: { creature_id: "", name: "gone" } }),
+          ],
+        },
+      ],
+    })
+    const targets = (layers) =>
+      projectGraph(team, { sessionId: "g", groupBy: "none", layers })
+        .edges.map((e) => e.target)
+        .sort()
+    expect(targets({ buds: true, lineage: true })).toEqual(["child", "users"])
+    expect(targets({ buds: true })).toEqual(["child", "users"])
+    expect(targets({ lineage: true })).toEqual(["child"])
+    expect(targets({})).toEqual([])
+  })
+
   it("shows a privileged creature's listens, assigned sends and direct reach, each on its own layer", () => {
     const team = buildGraphModel({
       graphs: [

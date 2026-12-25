@@ -9,7 +9,6 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Node, Picker, Text, Tree
-from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.packages.installed.newer import newer_packages
 from kohakuterrarium.packages.walk import list_packages
@@ -17,7 +16,7 @@ from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.terminal.ktui.models.items import model_id
-from kohakuterrarium.terminal.ktui.pages.frame import AROUND, HEAD, ListDetail
+from kohakuterrarium.terminal.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.terminal.ktui.pages.settings.facts import installed_rows
 from kohakuterrarium.terminal.ktui.pages.settings.modules import Modules
 from kohakuterrarium.terminal.ktui.pages.settings.rows import (
@@ -39,6 +38,7 @@ from kohakuterrarium.terminal.ktui.pages.settings.sections import (
     Source,
     with_variation,
 )
+from kohakuterrarium.terminal.ktui.pages.settings.times import open_time
 from kohakuterrarium.terminal.ktui.palette.entry import Entry as ListEntry
 from kohakuterrarium.terminal.ktui.shell.attach import shown_folder
 from kohakuterrarium.terminal.ktui.words import reason_of, say
@@ -51,13 +51,13 @@ logger = get_logger(__name__)
 
 SETTINGS = "settings"
 STEPS = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10}
-# rows of the detail around its list: the title, what it is about, a blank line below each,
-# and room for what a row leaves out
-AROUND_ROWS = 6
-# cells between the list's divider and the detail's right edge that rows leave free
+# rows around the list of the detail: the tab strip and the key line, the title, what it is
+# about, a blank line below each, and room for what a row leaves out
+AROUND_ROWS = 8
+# cells at the right edge of the detail that rows leave free
 MARGIN = 4
-# cells a value leaves to the section's name
-NAME_ROOM = 10
+# the name of a section is whole, its value is what is cut
+NAMES = 48
 
 
 def _installed() -> list[Row]:
@@ -68,7 +68,7 @@ def _installed() -> list[Row]:
 class SettingsPage:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self.frame = ListDetail(shell)
+        self.frame = ListDetail(shell, SETTINGS, least=NAMES)
         self.modules = Modules(shell)
         self.source = Source(shell, self.modules)
         # the section the list is on, and the row each section was left on
@@ -237,8 +237,7 @@ class SettingsPage:
         if self._doc is None:
             self._make()
         section, entry = BY_ID[self.at], self.entry()
-        columns = self.shell.size[0]
-        width = columns - self.frame.beside(columns) - MARGIN
+        width = self.shell.chrome.columns(SETTINGS) - MARGIN
         rows, chosen = self._rows(), self.row()
         label = label_cells(rows, width)
         title, about = say(section.title), say(section.about)
@@ -250,7 +249,7 @@ class SettingsPage:
             title = say("{setting} for {name}", setting=title, name=entry.view.name)
         items = [item(r, label, width, r is chosen) for r in rows]
         at = chosen.key if chosen is not None else None
-        height = max(3, self.shell.size[1] - AROUND - AROUND_ROWS)
+        height = max(3, self.shell.size[1] - AROUND_ROWS)
         drawn = (title, about, items, at, height)
         if drawn != self._drawn:
             self._drawn = drawn
@@ -261,16 +260,18 @@ class SettingsPage:
         self.frame.facts(whole(chosen, label, width) if chosen is not None else "")
 
     def _groups(self) -> list[tuple[str, list[ListEntry]]]:
-        width = self.frame.width()
         out = []
         for group in GROUPS:
-            entries = []
-            for s in SECTIONS:
-                if s.group == group:
-                    room = width - cell_len(say(s.title)) - NAME_ROOM
-                    value = _fit(self.read(s.id).value, room)
-                    entries.append(ListEntry(say(s.title), kind=value, action=s.id))
-            out.append((group, entries))
+            sections = [s for s in SECTIONS if s.group == group]
+            out.append(
+                (
+                    group,
+                    [
+                        ListEntry(say(s.title), kind=self.read(s.id).value, action=s.id)
+                        for s in sections
+                    ],
+                )
+            )
         return out
 
     def _make(self) -> None:
@@ -389,8 +390,12 @@ class SettingsPage:
                 self._start(self.modules.options(entry, which))
             case "folder":
                 self._start(self._folder(entry))
+            case "time":
+                self._start(open_time(self.shell, entry, which))
             case "asks":
                 self._start(self.shell.asks.choose(entry, which))
+            case "draws":
+                self._start(self.shell.draws.open(entry))
             case "use":
                 self._start(settings.use_model(entry, which))
             case "offer":
@@ -528,9 +533,3 @@ class SettingsPage:
 def _moved(keys: list[str], at: str, by: int) -> str:
     index = keys.index(at) if at in keys else 0
     return keys[max(0, min(index + by, len(keys) - 1))]
-
-
-def _fit(text: str, room: int) -> str:
-    if cell_len(text) <= room:
-        return text
-    return set_cell_size(text, max(1, room) - 1).rstrip() + "…"

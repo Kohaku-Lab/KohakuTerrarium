@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
@@ -39,9 +40,11 @@ def _with_stem(name: str, stores: Iterable[SessionStore | None]) -> SessionStore
 
 
 def is_of_agent(key: str, agent: str) -> bool:
-    """Whether an event key (``<agent>:e<seq>``) is of ``agent`` or attached to it."""
+    """Whether an event key (``<agent>:e<seq>``) is of ``agent`` or attached to it, but
+    not beside it."""
     owner = key.rpartition(":e")[0]
-    return owner == agent or owner.startswith(f"{agent}:attached:")
+    is_attached = owner.startswith(f"{agent}:attached:") and not is_beside(owner)
+    return owner == agent or is_attached
 
 
 @node_stream("sessions.events")

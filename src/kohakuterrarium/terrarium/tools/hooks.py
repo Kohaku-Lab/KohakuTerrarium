@@ -14,12 +14,15 @@ When no hook is registered, calls degrade gracefully:
 - :func:`outside_names` is empty and :func:`write_outside` reaches nobody.
 - :func:`resolve_workspace` returns ``None`` (workspace-scoped lookups
   fall back to package-only).
+- :func:`known_sessions` knows of no session.
 
 This keeps ``terrarium`` runnable in tests and headless usage without
 the studio layer present.
 """
 
 import inspect
+from collections.abc import Collection, Iterable
+from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from kohakuterrarium.utils.logging import get_logger
@@ -39,6 +42,11 @@ OutsideNamesHook = Callable[[Any], list[str]]
 # (engine, sender, name, message) -> whether somebody of that name got it
 OutsideDeliverHook = Callable[[Any, Any, str, Any], bool]
 
+# (session folders, session ids) -> what is known of each, by id
+KnownSessionsHook = Callable[
+    [Iterable[Path], Collection[str]], dict[str, dict[str, Any]]
+]
+
 
 _store_attach: StoreAttachHook | None = None
 _name_apply: NameApplyHook | None = None
@@ -46,6 +54,7 @@ _spawnable: SpawnableHook | None = None
 _workspace_resolver: WorkspaceResolverHook | None = None
 _outside_names: OutsideNamesHook | None = None
 _outside_deliver: OutsideDeliverHook | None = None
+_known_sessions: KnownSessionsHook | None = None
 
 
 def register_store_attach(hook: StoreAttachHook) -> None:
@@ -72,6 +81,11 @@ def register_outside(names: OutsideNamesHook, deliver: OutsideDeliverHook) -> No
     """Who can be written to from outside its graph, and how."""
     global _outside_names, _outside_deliver
     _outside_names, _outside_deliver = names, deliver
+
+
+def register_known_sessions(hook: KnownSessionsHook) -> None:
+    global _known_sessions
+    _known_sessions = hook
 
 
 async def attach_session_store(
@@ -126,6 +140,13 @@ def resolve_workspace(engine: Any, creature: Any) -> Any | None:
         return _workspace_resolver(engine, creature)
     except Exception:
         return None
+
+
+def known_sessions(
+    folders: Iterable[Path], session_ids: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """How sessions stand that are, or were, in ``folders``, by id (blocking)."""
+    return _known_sessions(folders, session_ids) if _known_sessions else {}
 
 
 def outside_names(engine: Any) -> list[str]:

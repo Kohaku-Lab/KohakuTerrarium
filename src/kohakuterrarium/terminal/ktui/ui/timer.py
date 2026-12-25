@@ -8,7 +8,7 @@ from kohakutui.ui import Button, Columns, Text
 from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.builtins.kt_ui.fallback_extra import clock
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import flag, number, text
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -16,7 +16,7 @@ from kohakuterrarium.terminal.ktui.words import say
 LABEL = 12
 
 
-def _timer(parent: Slot, node: dict, scope: dict) -> None:
+def _timer(parent: Box, node: dict, scope: dict) -> None:
     """Start / pause and reset, as the web's timer; it ticks once a second while running. Its
     time survives the block being drawn again."""
     ui = parent.ui
@@ -28,7 +28,7 @@ def _timer(parent: Slot, node: dict, scope: dict) -> None:
     key = ui.key(node, scope) if ui is not None else ""
     state: dict[str, Any] | None = ui.remembered(key, None) if ui is not None else None
     if state is None:
-        state = {"before": 0.0, "since": None, "drawn": None, "timer": None}
+        state = {"before": 0.0, "since": None, "timer": None}
         # while the block is written there is nothing to remember yet
         if ui is not None and ui.live:
             ui.remember(key, state)
@@ -40,65 +40,44 @@ def _timer(parent: Slot, node: dict, scope: dict) -> None:
         running = time.monotonic() - since if since is not None else 0.0
         return state["before"] + running
 
-    def shown() -> dict[str, Any]:
-        """The text of now; a countdown that has run out stops."""
-        spent = elapsed()
-        runs = [{"text": label, "tone": "muted"}]
-        if countdown and spent >= total:
-            state["before"], state["since"] = total, None
-            runs.append({"text": clock(0), "tone": "attention", "bold": True})
-            runs.append({"text": say("  time is up"), "tone": "attention"})
-        else:
-            left = total - spent + 0.999 if countdown else spent
-            runs.append({"text": clock(left), "bold": True})
-        return {"spans": runs}
-
-    def segments() -> dict[str, Any]:
-        verb = say("pause" if state["since"] is not None else "start")
-        over = countdown and elapsed() >= total
-        first = [] if over else [{"label": f"[ {verb} ]", "value": "toggle"}]
-        return {
-            "segments": [*first, {"label": f"[ {say('reset')} ]", "value": "reset"}]
-        }
-
+    spent = elapsed()
+    over = countdown and spent >= total
+    if over:
+        state["before"], state["since"] = total, None
+        runs = [
+            {"text": clock(0), "tone": "attention", "bold": True},
+            {"text": say("  time is up"), "tone": "attention"},
+        ]
+    else:
+        left = total - spent + 0.999 if countdown else spent
+        runs = [{"text": clock(left), "bold": True}]
     if ui is not None and ui.over:
         # it stops with the block, at the time it shows
-        state["before"], state["since"] = elapsed(), None
+        state["before"], state["since"] = spent, None
     row = parent.add(Columns(gap=4, pack=True))
-    face = row.add(Text(**shown()))
+    row.add(Text(spans=[{"text": label, "tone": "muted"}, *runs]))
     if ui is None or not ui.live:
         return
-    buttons = row.add(Button(**segments(), separator="  "))
-    state["drawn"] = face.node
-
-    def redraw() -> None:
-        face.update(**shown())
-        buttons.update(**segments())
-
-    def tick() -> None:
-        # a redraw of the block may have put another face in its place
-        if state["drawn"] is face.node and state["since"] is not None:
-            redraw()
-            again()
-
-    def again() -> None:
-        if state["timer"] is not None:
-            state["timer"].cancel()
-        state["timer"] = asyncio.get_running_loop().call_later(1.0, tick)
 
     def pressed(what: str) -> None:
         if what == "reset":
             state["before"], state["since"] = 0.0, None
         elif state["since"] is None:
             state["since"] = time.monotonic()
-            again()
         else:
             state["before"], state["since"] = elapsed(), None
-        redraw()
+        ui.remember(key, state, draw=True)
 
-    ui.on_select(buttons.node, pressed, "buttons")
+    verb = say("pause" if state["since"] is not None else "start")
+    segments = [] if over else [{"label": f"[ {verb} ]", "value": "toggle"}]
+    segments.append({"label": f"[ {say('reset')} ]", "value": "reset"})
+    buttons = row.add(Button(segments=segments, separator="  "))
+    ui.on_select(buttons.spec, key, pressed, "buttons")
+    if state["timer"] is not None:
+        state["timer"].cancel()
     if state["since"] is not None:
-        again()
+        again = asyncio.get_running_loop().call_later
+        state["timer"] = again(1.0, lambda: ui.remember(key, state, draw=True))
 
 
 HANDLERS = {"timer": _timer}

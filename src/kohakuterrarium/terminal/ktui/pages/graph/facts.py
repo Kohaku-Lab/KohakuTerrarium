@@ -8,16 +8,23 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
-from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.terminal.ktui.format import clock, headed, one_line, tokens
+from kohakuterrarium.terminal.ktui.format import (
+    clock,
+    headed,
+    one_line,
+    said_line,
+    tokens,
+)
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.history.spent import money
 from kohakuterrarium.terminal.ktui.pages.graph import growth
+from kohakuterrarium.terminal.ktui.pages.graph.attention import mode_words
+from kohakuterrarium.terminal.ktui.pages.graph.budding import bud_of
 from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.terminal.ktui.pages.sections import Section
 from kohakuterrarium.terminal.ktui.pages.work.memory import notes_in
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
 from kohakuterrarium.terminal.ktui.words import many, say
 
 if TYPE_CHECKING:
@@ -143,7 +150,18 @@ def channel_rows(team: Team, name: str) -> Rows:
         (say("listens"), _list(team.on(name, LISTEN))),
         (say("created by"), _maker(team, team.creators.get(name))),
     ]
+    rows += _reading(team, name)
     return rows + ([(say("closed"), say(CLOSED))] if name in team.closed else [])
+
+
+def _reading(team: Team, name: str) -> Rows:
+    """Who reads its messages at once, where the channel or a member of it says so."""
+    said = team.reading.get(name) or {}
+    found = [mode_words(said["mode"])] if "mode" in said else []
+    for who, one in (said.get("members") or {}).items():
+        if "mode" in one:
+            found.append(f"{team.names.get(who, who)}: {mode_words(one['mode'])}")
+    return [(say("read at once"), " · ".join(found))] if found else []
 
 
 def _maker(team: Team, cid: str | None) -> str:
@@ -154,6 +172,8 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     """Who created it, and how far its own team may grow."""
     parent, limits = team.parents.get(cid), growth.growth(shell.entries[cid].creature)
     rows = [(say("created by"), _maker(team, parent))]
+    if of := bud_of(shell.entries[cid].creature):
+        rows.append((say("came out of"), of["name"]))
     if limits is not None:
         rows += growth.rows(limits, len(team.below(cid)))
     return rows
@@ -206,8 +226,8 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 
 def _machine(entry: Any) -> Rows:
     """Where it runs, when that is not the server itself."""
-    home = getattr(entry.creature, "home", HOST_NODE)
-    return [] if home == HOST_NODE else [(say("machine"), home)]
+    machine = machine_of(entry.creature)
+    return [(say("machine"), machine)] if machine else []
 
 
 def _wired(team: Team, cid: str) -> Rows:
@@ -268,7 +288,7 @@ def _latest(shell: "KtuiShell", team: Team) -> Rows:
             found.append((_when(message.timestamp), name, message))
     found.sort(key=lambda f: f[0], reverse=True)
     return [
-        (f"{at:%H:%M} {m.sender} → #{name}", one_line(_text(m.content), 200))
+        (f"{at:%H:%M} {m.sender} → #{name}", said_line(_text(m.content), 200))
         for at, name, m in found[:LATEST]
     ]
 

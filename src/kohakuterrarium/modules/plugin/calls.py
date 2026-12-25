@@ -24,8 +24,11 @@ class StopTurn:
     """End the turn once the model has its results; the agent keeps running.
 
     ``reason`` is the line the user reads. ``parts`` holds what it is made of,
-    a ``code`` and its values, for a page that says it in the user's language.
+    a ``code`` and its values, for a page that says it in the user's language. With a
+    ``note``, of a kind in ``session.file_note``, the user reads that quiet line instead,
+    and the creature goes on with the turn once something else lets it.
     """
 
     reason: str
     parts: dict[str, Any] = field(default_factory=dict)
+    note: dict[str, Any] | None = None

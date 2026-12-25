@@ -21,6 +21,7 @@ INTERFACES: frozenset[str] = frozenset(
         "approvals",
         "interrupt",
         "resume",
+        "fork",
         "model",
         "usage",
         "activity",
@@ -37,6 +38,7 @@ HOOKS_BY_INTERFACE: dict[str, tuple[str, ...]] = {
     "steer": ("steer",),
     "interrupt": ("interrupt_turn",),
     "resume": ("harness_state", "restore_harness"),
+    "fork": ("harness_place", "fork_harness"),
     "model": ("set_model",),
     "history_edit": ("regenerate_last_response", "edit_and_rerun", "rewind_to"),
 }
@@ -87,6 +89,8 @@ class HookDecision:
     action: Literal["allow", "deny", "modify"]
     args: dict[str, Any] = field(default_factory=dict)
     message: str = ""
+    # The user was asked about this very call and said yes.
+    agreed: bool = False
 
     @property
     def allowed(self) -> bool:
@@ -95,11 +99,16 @@ class HookDecision:
 
 @dataclass(frozen=True)
 class ApprovalOption:
-    """One choice offered by ``ExternalHost.request_approval``."""
+    """One choice offered by ``ExternalHost.request_approval``.
+
+    ``kind`` is what it means for a tool call, as ACP names it: ``allow_once``,
+    ``allow_always``, ``reject_once`` or ``reject_always``.
+    """
 
     id: str
     label: str = ""
     style: str = "secondary"
+    kind: str = ""
 
 
 def check_interfaces(cls: type, declared: frozenset[str]) -> None:

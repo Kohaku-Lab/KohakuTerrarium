@@ -15,6 +15,7 @@ from kohakuterrarium.errors import (
     PackageNotInstalledError,
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.unit._fakes.package_backend import (
@@ -130,6 +131,17 @@ class TestDoctorCli:
         assert "vtest" in out and "All checks passed." in out
         assert " ! Sub-agent 'critic' sets `max_turn`" in out
         assert "did you mean `max_turns`?" in out
+
+    def test_a_new_installation_lacks_a_model_and_nothing_is_broken(
+        self, kt_home, capsys
+    ):
+        code, out = doctor_cli(), capsys.readouterr().out
+        assert code == 0 and "✗" not in out, out
+        assert "kt setup" in out and "All checks passed." not in out
+        # A model that was chosen and is not there is a fault.
+        assert doctor_cli(llm="gone/model") == 1
+        set_default_model("gone/model")
+        assert doctor_cli() == 1
 
     def test_a_backend_that_is_not_ready_fails_it(self, echo, capsys):
         code, out = doctor_cli(llm=echo("Not logged in")), capsys.readouterr().out

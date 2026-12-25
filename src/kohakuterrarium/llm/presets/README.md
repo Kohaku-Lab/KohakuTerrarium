@@ -18,6 +18,7 @@ recommends the model, how it thinks, its cache, speed or smaller working context
 | `names.py` | `renewed()`: a saved selector with the name its model has now |
 | `store.py`, `changes.py` | the user's presets in `llm_profiles.yaml` |
 | `prices.py` | what tokens cost, with the page beside each maker |
+| `own_prices.py` | `known_price()`: the price that the user gave a preset, else that of `prices.py` |
 
 ## Three states
 

@@ -17,6 +17,7 @@ from kohakuterrarium.cli.words import (
     models,
     outlets,
     packages,
+    pictures,
     reasons,
     run,
     session,
@@ -27,6 +28,7 @@ from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
 from kohakuterrarium.core.config.words import told
+from kohakuterrarium.hosting import stopped_words
 from kohakuterrarium.llm.discovery import words as discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
@@ -70,6 +72,7 @@ WORDS: Table = (
     | newer_words.WORDS
     | outlets.WORDS
     | packages.WORDS
+    | pictures.WORDS
     | reasons.WORDS
     | run.WORDS
     | serve.WORDS
@@ -77,6 +80,7 @@ WORDS: Table = (
     | session.WORDS
     | settings.WORDS
     | standing.WORDS
+    | stopped_words.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
     | usage_words.WORDS
@@ -87,6 +91,7 @@ _REASONS: Table = (
     | errors.WORDS
     | mcp_serve.WORDS
     | packages.WORDS
+    | pictures.WORDS
     | reasons.WORDS
     | run.WORDS
     | session.WORDS

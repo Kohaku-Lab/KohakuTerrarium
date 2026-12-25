@@ -66,8 +66,10 @@ class FakeClock:
         await settled()
         while times := [at for at, _ in self._waiting.values() if at <= until]:
             self._now = max(self._now, min(times))
-            for at, reached in list(self._waiting.values()):
+            # Whoever is woken here waits no more, also before its task has run.
+            for key, (at, reached) in list(self._waiting.items()):
                 if at <= self._now:
+                    del self._waiting[key]
                     reached.set()
             await settled()
         self._now = until

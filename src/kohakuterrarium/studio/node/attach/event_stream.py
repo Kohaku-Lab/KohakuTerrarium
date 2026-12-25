@@ -2,6 +2,8 @@
 
 import asyncio
 import time
+from collections.abc import Callable
+from math import inf
 from typing import Any
 
 from kohakuterrarium.core.conversation.file_note import is_of_a_turn
@@ -10,6 +12,7 @@ from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
 )
+from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -135,6 +138,8 @@ class StreamOutput(OutputModule):
     When supplied, the live agent provides turn and branch identifiers for every
     frame. Those identifiers keep regeneration and edit-rerun streams attached to
     their originating branch even if the viewer switches branches mid-turn.
+    ``still_waits`` says of a frame that it has not left the queue: a text that waits
+    there takes up the words that follow it.
     """
 
     # A person at this output can answer questions.
@@ -147,6 +152,7 @@ class StreamOutput(OutputModule):
         *,
         agent: Any | None = None,
         own_inputs: set[str] | None = None,
+        still_waits: Callable[[dict], bool] | None = None,
     ):
         self._src = source
         self._q = queue
@@ -155,6 +161,9 @@ class StreamOutput(OutputModule):
         self._n = 0
         self._agent = agent
         self._client_renderers: dict[str, int] = {}
+        self._still_waits = still_waits
+        # The text frame this output put last, unless another frame came behind it.
+        self._last_text: dict | None = None
 
     @property
     def source(self) -> str:
@@ -236,7 +245,34 @@ class StreamOutput(OutputModule):
             return ti, bi
         return None, None
 
+    def _put_text(self, text: str) -> None:
+        """Send ``text``, in the frame before it when that can take it up."""
+        frame = self._last_text
+        if frame is not None and self._takes_up(frame):
+            frame["content"] += text
+            self._stamp_position(frame)
+            return
+        frame = {"type": "text", "content": text}
+        self._put(frame)
+        self._last_text = frame
+
+    def _takes_up(self, frame: dict) -> bool:
+        """Whether the waiting ``frame`` may be written on.
+
+        It is of the same turn and branch, and nobody read the history meanwhile: a
+        reader has all of a frame up to its position, or nothing of it.
+        """
+        if self._still_waits is None or not self._still_waits(frame):
+            return False
+        here = (self._src, *self._current_turn_branch())
+        if (frame["source"], frame.get("turn_index"), frame.get("branch_id")) != here:
+            return False
+        output = getattr(self._agent, "_session_output", None)
+        read = getattr(output, "read_position", None)
+        return read is None or frame.get("log_position", inf) > read
+
     def _put(self, msg: dict) -> None:
+        self._last_text = None
         msg["source"] = self._src
         msg["ts"] = time.time()
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
@@ -300,11 +336,11 @@ class StreamOutput(OutputModule):
         pass
 
     async def write(self, text: str) -> None:
-        self._put({"type": "text", "content": text})
+        self._put_text(text)
 
     async def write_stream(self, chunk: str) -> None:
         if chunk:
-            self._put({"type": "text", "content": chunk})
+            self._put_text(chunk)
 
     async def on_processing_start(self) -> None:
         self._put({"type": "processing_start"})
@@ -430,7 +466,7 @@ class StreamOutput(OutputModule):
             case "text":
                 content = event.content
                 if isinstance(content, str) and content:
-                    self._put({"type": "text", "content": content})
+                    self._put_text(content)
             case "processing_start":
                 frame = {"type": "processing_start"}
                 if event.payload.get("request_id") is not None:
@@ -511,6 +547,7 @@ _STREAM_METADATA_KEYS = (
     "completion_tokens",
     "total_tokens",
     "cached_tokens",
+    *COST_FIELDS,
     # Running per-creature totals and context fill (token_usage, compaction, clear).
     "totals",
     "context_tokens",
@@ -552,6 +589,12 @@ _STREAM_METADATA_KEYS = (
     "works_in_users",
     "background",
     "subagent",
+    # What a side conversation (`/btw`) is and what can be done with it.
+    "title",
+    "status",
+    "started_at",
+    "ended_at",
+    "way_on",
     "tool",
     "call",
     "interrupted",

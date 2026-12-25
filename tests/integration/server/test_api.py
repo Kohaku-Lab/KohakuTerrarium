@@ -40,6 +40,7 @@ import json
 import os
 import re
 import shutil
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
@@ -73,8 +74,9 @@ from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.machines.answers.terrarium.file_mutations import unlink_enrolled
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.session.search.embedding import NullEmbedder
+from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.attach.workspace import names as file_names
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
@@ -1651,6 +1653,29 @@ class TestApiIntegration:
         resp = client.get(f"{base}/triggers")
         assert resp.status_code == 200
         assert resp.json() == []
+        #     The user has it told something at set times, changes that and ends it.
+        check = {"every_minutes": 30, "prompt": "Read your rules again."}
+        resp = client.post(f"{base}/triggers", json=check)
+        assert resp.status_code == 200, resp.text
+        at = f"{base}/triggers/{resp.json()['id']}"
+        daily = {"daily_at": "09:00", "days": ["thu", "mon"], "prompt": "Look."}
+        assert client.put(at, json=daily).status_code == 200
+        (row,) = client.get(f"{base}/triggers").json()
+        assert row["time"] == {"daily_at": "09:00", "days": ["mon", "thu"]}
+        assert row["prompt"] == "Look." and row["next_at"] > time.time()
+        for wrong in ({}, {"every_minutes": 0}, {"hourly_at": 5, "daily_at": "9:00"}):
+            resp = client.post(f"{base}/triggers", json={"prompt": "Look.", **wrong})
+            assert resp.status_code == 400
+        said = client.post(
+            f"{base}/command", json={"command": "triggers", "args": "every 2h Rest."}
+        )
+        assert said.status_code == 200, said.text
+        rows = client.get(f"{base}/triggers").json()
+        assert [one["time"] for one in rows][1:] == [{"every_minutes": 120}]
+        client.post(f"{base}/command", json={"command": "triggers", "args": "remove 2"})
+        assert client.delete(at).status_code == 200
+        assert client.delete(at).status_code == 404
+        assert client.get(f"{base}/triggers").json() == []
         resp = client.get(f"{base}/env")
         assert resp.status_code == 200
         # ``/env`` reports the creature's real working dir + redacted env.
@@ -2599,7 +2624,8 @@ class TestApiIntegration:
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"only": "subagents"}
         )
-        assert resp.json()["totals"] == {"subagents": summary["totals"]["subagents"]}
+        beside = ("subagents", "side_conversations")
+        assert resp.json()["totals"] == {n: summary["totals"][n] for n in beside}
         # Summary scoped to a specific agent still reports that agent.
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"agent": "alice"}
@@ -2702,8 +2728,10 @@ class TestApiIntegration:
                 if "status" in frame:
                     break
         assert build_frames[-1]["status"] == "ok", build_frames[-1]
-        assert build_frames[0]["phase"] == "scan"
-        assert any(frame.get("percent") == 100 for frame in build_frames[:-1])
+        # Only how far it is now is told: a short build may be past its first phase.
+        phases = ["scan", "embed", "write"]
+        told = [(phases.index(f["phase"]), f["percent"]) for f in build_frames[:-1]]
+        assert told == sorted(told) and told[-1][1] == 100
 
         # Memory search over the saved session — FTS finds the turn we
         # wrote ("persist this turn"); ``count`` matches the result list.
@@ -4004,9 +4032,13 @@ terrarium:
                 assert seen and [r["turn_index"] for r in rows] == [
                     r["turn_index"] for r in seen
                 ]
-        # Its file was kept: without the one it went into it is listed again.
+        # Its file was kept: when that of the one it went into is lost, it is listed
+        # again.
         assert not went_in & {*listed()}
-        assert client.delete(f"/api/sessions/{team_file}").status_code == 200
+        kept_in = Path(os.environ["KT_SESSION_DIR"])
+        # Not while the server reads there what a later search will ask for.
+        for lost in list(kept_in.glob(f"{team_file}.kohakutr*")):
+            unlink_enrolled(lost)
         assert went_in <= {*listed()}
         assert in_terminal() == {*listed()}
         # It does not count as running or crashed, and goes on as a session of its

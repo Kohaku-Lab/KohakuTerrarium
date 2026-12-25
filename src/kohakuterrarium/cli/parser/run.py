@@ -170,9 +170,9 @@ def add_run(subparsers: Any) -> None:
 def add_doors(subparsers: Any) -> None:
     """``kt ui|cli|tui``: their own parsers read the rest."""
     for name, about in (
-        ("ui", "ktui: the launcher, or start / resume / attach (same as kt-ui)"),
-        ("cli", "ktui inline or hybrid (same as kt-cli)"),
-        ("tui", "ktui full screen (same as kt-tui)"),
+        ("ui", "ktui: the launcher, or start / resume / attach"),
+        ("cli", "ktui inline or hybrid"),
+        ("tui", "ktui full screen"),
     ):
         door = subparsers.add_parser(name, help=about, add_help=False)
         door.add_argument("argv", nargs=argparse.REMAINDER)

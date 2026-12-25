@@ -16,8 +16,15 @@ from kohakuterrarium.studio.persistence.session_index.said.finding import (
     PATIENCE,
     SaidPlaces,
 )
-from kohakuterrarium.terminal.ktui.format import age, one_line, who_is_in
-from kohakuterrarium.terminal.ktui.remote.servers import client_of, refusal, said_below
+from kohakuterrarium.terminal.ktui.format import age, one_line, said_line, who_is_in
+from kohakuterrarium.terminal.ktui.remote.servers import (
+    OPEN,
+    client_of,
+    refusal,
+    said_below,
+    shown_name,
+    to_decide_by_name,
+)
 from kohakuterrarium.terminal.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.deferred import deferred_module
@@ -34,7 +41,8 @@ Row = dict[str, Any]
 
 async def rows_of(url: str) -> list[Row] | None:
     """The saved sessions of the server at ``url``, the pinned ones and then the newest
-    first, those put away last; None when it does not list them."""
+    first, those put away last, each with ``to_decide``, how much waits for the user in it;
+    None when it does not list them."""
     try:
         async with client_of(url) as http:
             patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
@@ -42,6 +50,8 @@ async def rows_of(url: str) -> list[Row] | None:
             asked = {"limit": MOST, "refresh": "true", "pinned_first": "true"}
             response = await http.get("/api/sessions", params=asked, timeout=patience)
             listed = response.raise_for_status().json()["sessions"]
+            opened = await http.get(OPEN, timeout=patience)
+            waits = to_decide_by_name(opened.raise_for_status().json())
             marks = await _marks_of(http)
     except (httpx.HTTPError, ValueError, KeyError):
         return None
@@ -50,6 +60,7 @@ async def rows_of(url: str) -> list[Row] | None:
     for row in rows:
         row["pinned"] = not marks.pinned.isdisjoint(names_of(row))
         row["hidden"] = row["name"] in away
+        row["to_decide"] = sum(waits.get(name, 0) for name in names_of(row))
     return sorted(rows, key=lambda row: row["hidden"])
 
 
@@ -70,8 +81,7 @@ def names_of(row: Row) -> tuple[str, ...]:
 
 def called(row: Row) -> str:
     """What the lists call the session."""
-    shown = row.get("title") or row.get("summary") or row.get("preview") or ""
-    return one_line(str(shown), 60) or str(row["name"])
+    return one_line(shown_name(row), 60) or str(row["name"])
 
 
 def machines_of(row: Row) -> list[str]:
@@ -83,6 +93,8 @@ def machines_of(row: Row) -> list[str]:
 def _where(row: Row) -> str:
     if row.get("stop_reason") == STOP_ELSEWHERE:
         return say("open in another KT")
+    if port := row.get("of_port"):
+        return say("ran in the KT on port {port}", port=port)
     machines = ", ".join(machines_of(row))
     if not machines:
         return ""
@@ -106,16 +118,15 @@ def entry_of(row: Row) -> SavedEntry:
     """The session as a line of a list; its action is the name the server knows it by."""
     who = row.get("terrarium_name") or who_is_in(row.get("creatures") or ())
     who = who or who_is_in(row.get("agents") or ())
-    shown = row.get("title") or row.get("summary") or row.get("preview")
     turns = many(int(row.get("turn_count") or 0), "{n} turn", "{n} turns")
-    asks = len(row.get("questions") or ())
+    asks = row.get("to_decide") or 0
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
-    turns = turns if shown else say("nothing said yet")
+    turns = turns if shown_name(row) else say("nothing said yet")
     giver = (row.get("given") or {}).get("by")
     given = say("from {name}", name=giver) if giver else ""
     said = (
         waits,
-        one_line(said_below(row), 60),
+        said_line(said_below(row), 60),
         _open_in(row),
         given,
         who,

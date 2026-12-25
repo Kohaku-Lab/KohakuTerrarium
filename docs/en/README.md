@@ -57,7 +57,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Back up and move](guides/back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](guides/cost.md): what a session spends, and how to spend less.
 - [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
-- [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Terminal commands](guides/terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
 - [KT in scripts](guides/scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
@@ -73,6 +73,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Drives and /goal](guides/goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
 - [Computer use](guides/computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
 - [Browser](guides/browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
+- [Connect Claude Code, Codex, agy and others](guides/connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
 - [Symbionts](guides/symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
 - [External creatures](guides/external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
 

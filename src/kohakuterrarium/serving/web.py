@@ -46,6 +46,7 @@ from kohakuterrarium.utils.logging import (
 )
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.network.host_api import PORTS_TRIED
 from kohakuterrarium.utils.network.host_api import announce as announce_host_api
 from kohakuterrarium.utils.network.host_api import ports as host_api_ports
 from kohakuterrarium.utils.network.host_api import withdraw as withdraw_host_api
@@ -57,6 +58,7 @@ if sys.platform == "win32":
 logger = get_logger(__name__)
 
 names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
+tell_of_nodes = deferred("kohakuterrarium.api.node_watch:tell_of_nodes")
 
 # At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
@@ -80,7 +82,7 @@ WEB_DIST_DIR = Path(__file__).resolve().parent.parent / "web_dist"
 
 
 def find_free_port(
-    start: int = 8001, host: str = "127.0.0.1", max_tries: int = 50
+    start: int = 8001, host: str = "127.0.0.1", max_tries: int = PORTS_TRIED
 ) -> int:
     """Probe sequential TCP ports and return the first bindable candidate.
 
@@ -138,7 +140,7 @@ def start_uvicorn_with_port_fallback(
     *,
     requested_port: int = 8001,
     host: str = "127.0.0.1",
-    max_tries: int = 50,
+    max_tries: int = PORTS_TRIED,
     log_level: str = "warning",
     startup_timeout: float = 10.0,
     requests_seconds: int = REQUESTS_SECONDS,
@@ -248,6 +250,10 @@ class Terminal(Protocol):
 
     def listening(self, url: str, notes: list[str]) -> None:
         """The server answers at ``url``; ``notes`` say who can reach it."""
+
+    def creatures(self, news: str, status: Any, whose: str) -> None:
+        """What became of the process that runs the creatures of the account ``whose``
+        (``api/node_watch.py``)."""
 
     def ending(self) -> None:
         """The server closes its sessions, which may take some seconds."""
@@ -467,7 +473,17 @@ def run_web_server(
     _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
 
+    watching: asyncio.Task | None = None
+
+    def creatures(news: str, status: Any, whose: str) -> None:
+        told = logger.warning if status.hangs else logger.info
+        told("the creatures of the server", now=news, account=whose)
+        if terminal is not None:
+            terminal.creatures(news, status, whose)
+
     def listening() -> None:
+        nonlocal watching
+        watching = asyncio.create_task(tell_of_nodes(app.state, creatures))
         _publish_actual_port(
             state_path, host, port, notes + join_lines, stop_event=stop_event
         )
@@ -475,6 +491,8 @@ def run_web_server(
             terminal.listening(url, shown)
 
     async def ending() -> None:
+        if watching is not None:
+            watching.cancel()
         if terminal is not None:
             terminal.ending()
         await _tell_who_works(app, state_path)

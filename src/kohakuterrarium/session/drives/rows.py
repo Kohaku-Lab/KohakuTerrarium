@@ -114,6 +114,9 @@ class _Beside:
 
     def _look(self) -> None:
         """Let a database go that no longer reaches its file."""
+        if not self._hold.is_current():
+            self._let_go()
+            return
         try:
             self._db.execute("PRAGMA schema_version")
         except sqlite3.Error as error:

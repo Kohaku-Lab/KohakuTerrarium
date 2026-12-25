@@ -7,13 +7,13 @@ not given.
 """
 
 import os
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.utils import switches
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner
+from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import Unread, unread
 

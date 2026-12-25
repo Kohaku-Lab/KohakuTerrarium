@@ -79,7 +79,10 @@ class TestSessionInfoFrame:
         try:
             creature.agent.supports = lambda interface: interface != "history_edit"
             frame = session_info_frame(creature)
-            assert frame["capabilities"] == {"history_edit": False}
+            assert frame["capabilities"] == {
+                "history_edit": False,
+                "become_two": False,
+            }
         finally:
             del type(creature.agent).is_external_creature
 

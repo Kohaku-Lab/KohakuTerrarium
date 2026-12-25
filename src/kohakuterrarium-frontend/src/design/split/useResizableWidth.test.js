@@ -22,8 +22,10 @@ function mountWith(options) {
 
 async function drag(toX) {
   await wrapper.find(".grip").trigger("pointerdown", { pointerId: 1 })
-  document.dispatchEvent(new MouseEvent("pointermove", { clientX: toX }))
-  document.dispatchEvent(new MouseEvent("pointerup"))
+  for (const type of ["pointermove", "pointerup"]) {
+    const event = new MouseEvent(type, { clientX: toX, bubbles: true })
+    document.dispatchEvent(Object.assign(event, { pointerId: 1 }))
+  }
 }
 
 beforeEach(() => localStorage.clear())

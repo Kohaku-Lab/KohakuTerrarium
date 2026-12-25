@@ -33,7 +33,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 On Windows a test over its time limit ends its whole process. Under xdist the
 failure then reads `Timed out after 60 s: <test>` with the place where every
 thread waited; `worker 'gwN' crashed` means that the process ended for another
-reason.
+reason. On Linux and macOS only the test itself fails, and its error output says where
+each task of the event loop waited. Where the limit does not reach, in a library that
+waits, the process ends a minute later on every system, and the failure reads `Stood
+still past its limit: <test>` with the place of every thread
+(`tests/helpers/system/standstill.py`).
 
 ### Parallel runs
 
@@ -79,6 +83,27 @@ What keeps tests independent across workers:
   A new test that bounds elapsed time is a check on the machine, not the
   design.
 
+### On a slow machine
+
+A machine of GitHub is several times slower than one of ours, and stands still for a
+second now and then. A test holds there when it follows the order of the work, not its
+speed:
+
+- A wait for something that must happen names no seconds
+  (`wait_until(..., what=...)`), or at least ten. When it comes, the wait costs
+  nothing; when it never comes, a longer wait tells it as well.
+- KT writes the log of a session on a thread of its own. `rows_of(agent)`
+  (`tests/helpers/sessions/log_rows.py`) reads behind what is under way; a read from the
+  test's own thread may come before the last row.
+- A patience of KT that a test shortens also runs out while the server only thinks.
+  Shorten it for the step that is about it, not for the whole story.
+- A copy of a folder that KT writes in is made with `copy_of_live`
+  (`tests/helpers/sessions/live_copy.py`): the `-wal` of a database goes when it is closed.
+- What a test leaves behind is found by its name, or among what began since; threads and
+  processes of earlier tests end and begin at any time.
+- A test that needs more than half of its limit on one of GitHub's machines
+  (`test-times-…`) gets a larger one: over its limit it takes the whole worker along.
+
 ### Browser-backed tests
 
 `tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and
@@ -113,9 +138,12 @@ the other `kt` commands in the test process and returns what they print
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).
-The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
-with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
-machines` for `tests/e2e/machines/`.
+Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)`);
+`scripts/ci_parts.py` puts every test file into one part by its size, and
+`PARTS` in `scripts/ci_matrix.py` says how many there are.
+The e2e tier runs in three Linux jobs (`test-e2e`, Python 3.13): two for `one
+machine` with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and
+`several machines` for `tests/e2e/machines/`.
 Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
 ```bash
@@ -132,7 +160,7 @@ small disk of its own, which `KT_TEST_SMALL_DISK` names (CI mounts one); without
 `tests/unit/cli/documented/` reads every `kt` command line in `README*`,
 `docs/` and `examples/` (code blocks, inline code, comments of example
 files) and checks its words against the parser; nothing is run. It also
-checks that each language's `reference/cli.md` covers every command and flag.
+checks that the reference of `kt` in each language covers every command and flag.
 
 A line that shows something else on purpose, such as a command of an older
 version, takes the words `kt-docs: skip` and a reason, in a comment at its end
@@ -186,6 +214,15 @@ same places as the marker above:
 ```markdown
 <!-- docs-link: skip: a page of the next release -->
 ```
+
+### Paths in the documentation
+
+`tests/unit/docs/paths/` reads every path in backticks: in the READMEs, in
+`docs/<language>/dev` and `concepts`, and elsewhere those that begin with a
+folder of the repository. Each has to name a file or folder, seen from the
+root, `src/kohakuterrarium`, the page's `src`, `tests` and its tiers, or the
+folder of the document or one above it; a README may shorten what lies below
+it. What a build or a KT that runs makes is listed as `MADE` in `reading.py`.
 
 ## The three tiers: what each one actually is
 
@@ -292,16 +329,17 @@ Each mirrors how the **real consumer** drives that folder.
 | File | Folder | The workflow it runs | Real consumer it mirrors |
 |---|---|---|---|
 | `creature/test_core.py` | `core/` | build an `Agent` → inject input → controller loop → direct + background tool dispatch → sub-agent dispatch → output routing → compaction → termination → interrupt → history ops | `terrarium/creature/host.py`, `bootstrap/agent_init.py` |
-| `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/factory.py`, `core/agent.py.__init__` |
-| `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/persistence.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
+| `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/creature/host.py`, `core/agent/construct.py` |
+| `sessions/beside/test_beside_a_creature.py` | `session/`, `modules/plugin/` | a plugin runs an agent of its own beside a creature → its record is in the session and the creature notices nothing → killed → resumed → a second record → usage counted once → fork → a copy for somebody else → search | `modules/plugin/base.py` (`PluginContext.build_agent`), `studio/persistence/viewer/` |
+| `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/session/autosession.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
 | `teams/test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
 | `machines/test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
 | `server/test_studio.py` | `studio/` | `Studio` façade → catalog → editors create workspace creature → sessions start+chat → persistence save/resume/fork → identity → attach | `api/routes/*`, `cli/*` |
 | `server/test_api.py` | `api/` | `create_app()` + `TestClient` → create session → WS chat → settings → history → hot-plug → save/resume → delete | frontend `platform/api/api.js` call sequence |
-| `creature/test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent_*` invokes |
-| `creature/test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `core/agent_init`, `bootstrap` |
+| `creature/test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent/` invokes |
+| `creature/test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `bootstrap/agent_init.py` |
 | `creature/test_parsing.py` | `parsing/` | feed real streamed LLM output through `StreamParser` across chunk boundaries → exact tool-call/command/text events | `core/controller/controller.py` |
-| `creature/test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller`, `core/agent_handlers` |
+| `creature/test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller/controller.py` |
 | `creature/test_mcp.py` | `mcp/` | real in-process stdio MCP server → connect → list → call → disconnect, cross-task as `core/agent/mcp.py` drives it | `core/agent/mcp.py` |
 | `teams/test_compose.py` | `compose/` | build real `>>` / `&` / `\|` / `*` pipelines over engine-backed runnables and run them | user code (compose is a public API) |
 | `server/test_serving.py` | `serving/` | `KohakuManager` + `AgentSession` → create session → stream chat → lifecycle | `api/`, `compose/` |
@@ -375,12 +413,12 @@ Covered by e2e where possible, manual testing otherwise.
 | Path | Reason |
 |---|---|
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
-| `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
+| `terminal/rich/`, `terminal/textual/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
 | `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/terminal/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
-| `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
+| `session/search/models/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
 | `laboratory/_internal/transport/ws.py` | `websockets` library: `InProcTransport` is the test transport |
 | `builtins/inputs/cli*.py`, `builtins/inputs/tui*.py`, `builtins/outputs/*` (terminal/audio) | CLI / TUI / audio UI |
 | `serving/web.py` (the pywebview / uvicorn boot path) | Desktop bundling, manual test only |

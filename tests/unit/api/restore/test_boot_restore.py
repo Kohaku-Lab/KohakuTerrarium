@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.restore.setting import auto_resume_enabled
 from kohakuterrarium.api.restore import boot as boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -27,6 +26,7 @@ from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import closed_message
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -294,6 +294,8 @@ def test_retry_needs_a_row_and_a_hosting_service_then_records_the_outcome(
     tmp_path, monkeypatch
 ):
     client, app = _client(tmp_path)
+    # The folder is there: it has another session.
+    (tmp_path / "other.kohakutr").touch()
     missing = client.post(
         "/api/sessions/restore-state/retry",
         json={"path": str(tmp_path / "none.kohakutr")},

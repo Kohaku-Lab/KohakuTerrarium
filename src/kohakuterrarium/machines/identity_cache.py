@@ -35,6 +35,8 @@ NAMESPACE = "studio.identity"
 DEFAULT_KEY_TTL_SECONDS = 30.0
 DEFAULT_PROFILE_TTL_SECONDS = 300.0
 DEFAULT_MCP_TTL_SECONDS = 300.0
+# How long a model of this machine waits for the price its host knows.
+PRICE_WAIT_SECONDS = 2.0
 
 
 class IdentityNotFound(KeyError):
@@ -135,6 +137,11 @@ class IdentityCache:
             self._summary_refused = exc
             self._ask_summary_at = time.monotonic() + self._profile_ttl
             raise
+
+    async def get_pictures(self, selector: str, own_provider: str) -> dict[str, Any]:
+        """The host's choice for pictures now, or ``selector`` with what it needs."""
+        body = {"selector": selector, "own_provider": own_provider}
+        return await self._request("get_pictures", body)
 
     async def get_default_model(self) -> str:
         """The host's default model now, ``""`` without one."""
@@ -310,7 +317,7 @@ class IdentityCache:
         # Worker-local profiles intentionally override host profiles.
         local = profile_record(name, definitions=load_presets(include_remote=False))
         if local is not None:
-            return local
+            return await self._with_price_of_host(local)
         provider, sep, bare = name.partition("/")
         query = {"name": bare, "provider": provider} if sep else {"name": name}
         try:
@@ -325,6 +332,21 @@ class IdentityCache:
         if sep and profile.get("provider") != provider:
             raise IdentityNotFound(name)
         return profile
+
+    async def _with_price_of_host(self, local: dict[str, Any]) -> dict[str, Any]:
+        """A model of this machine, with the price the host's user gave the same one."""
+        if local.get("price") is not None:
+            return local
+        query = {"name": local["name"], "provider": local["provider"]}
+        try:
+            asked = self._request("get_profile", query)
+            told = (await asyncio.wait_for(asked, PRICE_WAIT_SECONDS))["profile"]
+        except Exception as exc:
+            logger.debug("no price from the host", model=local["name"], error=str(exc))
+            return local
+        same = all(told.get(key) == local.get(key) for key in ("provider", "model"))
+        price = told.get("price") if same else None
+        return {**local, "price": price} if price is not None else local
 
     async def _fetch_mcp(self, name: str) -> dict[str, Any]:
         body = await self._request("get_mcp_server", {"name": name})

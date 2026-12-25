@@ -8,15 +8,31 @@ secret and no model is used.
   Open and Save panels, a page in Safari (`page.py`), Calculator, a Tk window that takes no
   clicks (`small_window.py`) and Terminal with ktui (`ktui_here.py`), through `MacPlace` as
   a session does, and checks that it hears what the creature plays and not what the user
-  does (`heard.wav`). `person.py` is the user at the keyboard. `allow.py` switches on the three
-  permissions, which works only where the protection of the system is off, as on GitHub's Macs.
+  does (`heard.wav`). `parts.py` writes down what Accessibility says of a panel.
+  `person.py` is the user at the keyboard. `allow.py` switches on the three permissions,
+  which works only where the protection of the system is off, as on GitHub's Macs.
 - `tutorials.py` follows the first three tutorials with a model server of the tests: the
-  commands and files of the pages, ktui in Terminal, what the Option key sends there and in
-  iTerm (`keys_here.py`), and the language `kt` speaks.
+  commands and files of the pages, ktui in Terminal, also with Option and an arrow, what the
+  Option key sends there and in iTerm (`keys_here.py`), and the language `kt` speaks.
+- `browsers_end.py` ends a creature's browser in every way it can end (closed, hanging,
+  killed from outside, KT itself killed) and looks for processes that still run. It
+  changes nothing on the computer and runs on any system.
+- `hidden_browser.py` lets a creature browse while the user writes in TextEdit, with
+  KohakuTerrarium's own Chromium, Chrome and Edge, and writes down each window, each icon
+  in the Dock and each program in front meanwhile (`watching.py`). The user then opens
+  their own Chrome or Edge, follows a link and quits it. Chrome and Edge are also tried as
+  an app of another name (`own_app.py`), so that macOS does not take both for one.
+- `questions.py` answers what macOS asks in front of everything with no.
+- `local_server.py` serves the page and the update without a question of macOS.
 - `app.py` takes the app in two versions, built with a key made for the run. It installs the
-  first from its `.dmg`, lets it update itself to the second, starts the app and the server
-  the way a login does, and removes everything.
+  first from its `.dmg`, lets it update itself to the second, sees whether
+  a release that a program runs from is known, starts the app and the server the way a
+  login does, and removes everything.
 
 Every check is tried, also after one failed. `report.json` has each with its time, what was
 found and the text of a failure; beside it lie pictures of the desk and of the whole monitor.
-The scripts change the Mac they run on, so they start only where `GITHUB_ACTIONS` is set.
+The other scripts change the Mac they run on, so they start only where `GITHUB_ACTIONS` is set.
+
+With the input `mac`, the label of a Mac of our own, the part `app` runs there instead of on
+GitHub's. The app then goes to the folder in `KT_TRIAL_APPS` and not to `/Applications`. The
+other parts need `sudo` and stay on GitHub's.

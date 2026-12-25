@@ -12,7 +12,11 @@ from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.lenient import is_damage, is_damaged_value
 from kohakuterrarium.session.vault.library import KVault
-from kohakuterrarium.session.vault.read import open_read_table, uri_for_full_disk
+from kohakuterrarium.session.vault.read import (
+    open_read_table,
+    undid_cut_off,
+    uri_for_full_disk,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -133,6 +137,8 @@ class MetaTableRead:
         try:
             return KVault(self.source, **options)
         except KohakuVaultError as exc:
+            if undid_cut_off(exc, self.source):
+                return KVault(self.source, **options)
             if still := uri_for_full_disk(exc, self.source):
                 return KVault(still, **options)
             raise

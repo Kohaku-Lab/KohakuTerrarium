@@ -14,6 +14,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.terminal.ktui.asked.interactions import Interactions
 from kohakuterrarium.terminal.ktui.asked.pending import REPORTS_DRAFT
+from kohakuterrarium.terminal.ktui.shell.dialogs import answer_of
 from tests.helpers.waiting import wait_until
 
 
@@ -64,10 +65,10 @@ class _Shell:
         self.attention = SimpleNamespace(asked=lambda _text: None)
         self.interactions = Interactions(self)
 
-    async def dialog(self, spec, on_open=None, unseen=0.0):
+    async def dialog(self, spec, *how):
         self.dialogs += 1
         try:
-            return await self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+            return await answer_of(self.app, spec, *how)
         finally:
             self.dialogs -= 1
 
@@ -88,8 +89,11 @@ class _Shell:
     def reads(self, item: str) -> bool:
         return self.reading == item
 
-    def beside_chat(self, columns: int) -> int:
-        return 0
+    # of a chat in full screen
+    read = 90
+
+    def columns(self, page: str = "") -> int:
+        return self.read
 
     def choose(self, item: str) -> None:
         self.chosen = item
@@ -103,6 +107,9 @@ async def shell(monkeypatch):
     app.start()
     yield _Shell(app)
     app.stop()
+
+
+ONE_LINE = {"multiline": False}
 
 
 def _ask(shell, event_id: str, router=None, detail: str = "ls", **kwargs) -> _Router:
@@ -226,6 +233,23 @@ async def test_the_answer_that_counted_is_named(shell):
         "Which bucket for b? · answered elsewhere: theirs",
         "Which bucket for c? · answered elsewhere: theirs",
     ]
+
+
+async def test_an_answer_may_have_several_lines(shell):
+    """Unless the asker says that it is one line."""
+    newline = {"key": "alt+enter"}
+    for event_id, said, more in (("a", "first\nsecond", {}), ("b", "x", ONE_LINE)):
+        router = _ask_text(shell, event_id, **more)
+        first, *rest = said.split("\n")
+        await _type_answer(shell, first, first)
+        for line in rest:
+            shell.app.inject(newline, {"text": line})
+            await wait_until(lambda: line in _screen(shell), what="the next line")
+        assert ("alt+enter newline" in _screen(shell)) is not bool(more)
+        shell.app.inject({"key": "enter"})
+        await wait_until(lambda: router.replies, what="the reply")
+        assert router.replies[0].values == {"text": said}
+        shell.interactions.answered(event_id, "submit", {"text": said})
 
 
 async def test_a_message_that_became_the_answer_is_not_called_another_ones(shell):
@@ -425,7 +449,7 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
     app.start()
     try:
         shell = _Shell(app)
-        shell.mode, shell.beside_chat = "fullscreen", lambda columns: 24
+        shell.mode, shell.read = "fullscreen", 56
         prompt = "Allow tool: write? (sub-agent worker)"
         path = "path: C:/work/service/src/limiter/window.py"
         options = [

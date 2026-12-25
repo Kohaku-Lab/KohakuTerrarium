@@ -1,9 +1,11 @@
-"""Provide the Studio workspace each account has open.
+"""Provide the Studio workspace a request works in.
 
-Without accounts there is one for the whole server.
+A page names the folder it shows. For a request that names none it is the one its
+account opened last; without accounts there is one of these for the whole server.
 """
 
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
@@ -14,9 +16,17 @@ from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_open_folder = deferred(
+    "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
+)
+
+#: The folder a page shows, percent-encoded.
+FOLDER_HEADER = "X-KT-Folder"
 
 _open: dict[int | None, Workspace] = {}
 
@@ -41,12 +51,26 @@ def get_workspace_owner(
     return user.id if accounts and user is not None else None
 
 
+def _named_folder(name: str, paths: HostPaths) -> Workspace | None:
+    """The folder a page names; ``None`` when it is gone or closed to the caller."""
+    path = unquote(name)
+    # Asked before the folder is touched: one on the network would be signed in to.
+    if paths.limited and paths.refuses(path):
+        return None
+    try:
+        return _open_folder(path)
+    except (OSError, ValueError):
+        return None
+
+
 def get_workspace_optional(
+    conn_info: HTTPConnection,
     paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
 ) -> Workspace | None:
-    """The caller's open workspace, for routes that also work without one."""
-    ws = open_workspace_of(owner)
+    """The workspace of the request, for routes that also work without one."""
+    name = conn_info.headers.get(FOLDER_HEADER)
+    ws = _named_folder(name, paths) if name else open_workspace_of(owner)
     if ws is not None and paths.limited and paths.refuses(ws.root):
         return None
     return ws

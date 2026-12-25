@@ -10,13 +10,13 @@ export default {
     "configNotes.of": "{names}：{note}",
     "configNotes.more": "還有 {n} 項",
     "configNotes.less": "收起",
-    "configNotes.close": "在這個工作階段不再顯示",
+    "configNotes.close": "在這段對話不再顯示",
   },
   "zh-CN": {
     "configNotes.of": "{names}：{note}",
     "configNotes.more": "还有 {n} 项",
     "configNotes.less": "收起",
-    "configNotes.close": "在这个会话不再显示",
+    "configNotes.close": "在这个对话里不再显示",
   },
   ja: {
     "configNotes.of": "{names}：{note}",

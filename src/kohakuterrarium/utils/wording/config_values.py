@@ -1,7 +1,6 @@
 """The sentences about a config value of the wrong kind."""
 
 import json
-import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -9,12 +8,8 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.wording.near_words import close_to
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib  # type: ignore
 
 A_LIST = "a list"
 A_MAPPING = "a mapping of keys and values"

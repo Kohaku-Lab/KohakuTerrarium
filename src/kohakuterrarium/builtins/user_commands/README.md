@@ -1,7 +1,7 @@
 # builtins/user_commands/
 
 The slash commands. One command per file, registered with `@register_user_command(name)`
-(`registry.py`). `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
+(`registry.py`). `/bud`, `/give-back`, `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
 `terrarium/commands/`.
 
 | Command | Purpose |
@@ -10,7 +10,7 @@ The slash commands. One command per file, registered with `@register_user_comman
 | `/exit` (`quit`, `q`) | end the session |
 | `/settings` (`config`) | keys, providers, models, MCP |
 | `/status` (`info`) | the creature and its session |
-| `/model [name]` (`llm`) | list models or switch |
+| `/model [name]` (`llm`) | list models or switch; `/model pictures` for the model that draws (`model_pictures.py`) |
 | `/module` (`modules`, `mod`), `/plugin` (`plugins`), `/tool_options` | options of modules, plugins on and off, options of provider tools |
 | `/skill` (`skills`) | list skills, turn them on or off |
 | `/memory` | show or change the creature's memory |

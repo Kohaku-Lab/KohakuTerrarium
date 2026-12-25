@@ -50,7 +50,8 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
-from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
+from kohakuterrarium.terrarium.multi_node.routing import graph_members
+from kohakuterrarium.terrarium.multi_node.taking import bind_home
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
@@ -597,7 +598,8 @@ async def resume_cluster(
     roster: tuple = ()
     if callable(list_creatures):
         try:
-            roster = tuple(await list_creatures())
+            nodes = {node for _sid, _meta, node in resumed.values()}
+            roster = tuple(await list_creatures(nodes=nodes))
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,

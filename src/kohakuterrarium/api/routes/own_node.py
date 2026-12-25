@@ -21,7 +21,10 @@ router = Router()
 
 
 def node_state(node: HostNode | None) -> dict[str, Any]:
-    """What a page shows of ``node``; ``since`` is a time of day in seconds."""
+    """What a page shows of ``node``; ``since`` is a time of day in seconds.
+
+    One that ``hangs`` is busy for so long that it may never answer again.
+    """
     if not isinstance(node, ApartNode):
         return {"separate": False, "state": READY}
     status = node.keeper.status
@@ -33,14 +36,18 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "exit_code": status.exit_code,
         "next_try": status.next_try and int(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
+        "hangs": status.hangs,
     }
 
 
-async def shown_state(node: HostNode | None) -> dict[str, Any]:
-    """:func:`node_state`, and whether KT can save nothing since its disk is full."""
+def state_now(node: HostNode | None) -> dict[str, Any]:
+    """:func:`node_state`, and whether KT can save nothing since its disk is full (blocks)."""
     folders = [config_dir(), *([Path(node.session_dir)] if node is not None else [])]
-    full = await run_in_io_executor(lambda: any(map(has_no_room, folders)))
-    return {**node_state(node), "disk_full": full}
+    return {**node_state(node), "disk_full": any(map(has_no_room, folders))}
+
+
+async def shown_state(node: HostNode | None) -> dict[str, Any]:
+    return await run_in_io_executor(state_now, node)
 
 
 def _apart(node: HostNode | None = Depends(get_node)) -> ApartNode:

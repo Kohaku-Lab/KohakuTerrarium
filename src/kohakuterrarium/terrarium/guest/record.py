@@ -203,6 +203,12 @@ def _rows_back(
     return found
 
 
+def _for_later(agent: Any) -> set[str]:
+    """The ids of the channel messages that ``agent`` does not read yet."""
+    waiting = agent.reads_later.waiting().values()
+    return {env.event.context["message_id"] for envs in waiting for env in envs}
+
+
 async def next_messages(
     record: GuestRecord,
     cursor: Cursor,
@@ -217,6 +223,8 @@ async def next_messages(
 
     ``name`` is for :meth:`Hearing.hung_up`. ``stays``: something listens again after the turn these cause. ``peek``: the agent
     does not read them by this. Raises when the guest loses its seat meanwhile.
+    Channel messages that are for later are not waited for until it is time; whoever
+    asks without waiting gets them too.
     """
     agent = record.creature.agent
     deadline = asyncio.get_running_loop().time() + timeout
@@ -228,7 +236,7 @@ async def next_messages(
                 raise NotFoundError("The guest is not in the session any more.")
             if this.gone:
                 return [], cursor
-            messages, cursor = await record.since(cursor)
+            messages, end = await record.since(cursor)
             heard = set(record.creature.listen_channels)
             others = [
                 m
@@ -236,12 +244,20 @@ async def next_messages(
                 if not m["own"] and (m["channel"] is None or m["channel"] in heard)
             ]
             left = deadline - asyncio.get_running_loop().time()
+            later = _for_later(agent) if timeout > 0 else set()
+            if others and later.issuperset(m["id"] for m in others):
+                others, end = [], cursor
+            else:
+                cursor = end
             if others or left <= 0:
                 this.news, this.full = bool(others), timeout >= WAIT_AT_MOST
                 agent.seen()
+                for one in others:
+                    one["note"] = agent.noted(one["id"], keep=peek)
                 if not peek:
                     agent.has_read(cursor["at"])
-                return others, cursor
+                    agent.reads_later.read_now({m["channel"] for m in others})
+                return others, end
             try:
                 await asyncio.wait_for(arrival.wait(), left)
             except asyncio.TimeoutError:

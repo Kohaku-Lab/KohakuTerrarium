@@ -3,6 +3,7 @@
 import importlib
 import os
 import sys
+from importlib.machinery import PathFinder
 
 
 def _canonical_path(path: str) -> str:
@@ -44,6 +45,35 @@ def _adopt_own_launcher() -> None:
 
 
 _adopt_own_launcher()
+
+
+class _FormerPlaces:
+    """Finds the parts of KohakuTerrarium, those included that are somewhere else now.
+
+    It is asked before the finder of Python, which takes a folder without code, such as
+    git leaves behind for its ``__pycache__``, for a package.
+    """
+
+    @staticmethod
+    def find_spec(name: str, path: object = None, target: object = None):
+        if not name.startswith(f"{__name__}."):
+            return None
+        found = PathFinder.find_spec(name, path, target)
+        former = f"{__name__}.utils.former"
+        if (found is not None and found.origin) or name.startswith(former):
+            return found
+        return importlib.import_module(former).find_spec(name)
+
+
+def _place_of_paths() -> int:
+    """Where the finder of folders stands; an app may have put its own kind there."""
+    for place, finder in enumerate(sys.meta_path):
+        if isinstance(finder, type) and issubclass(finder, PathFinder):
+            return place
+    return len(sys.meta_path)
+
+
+sys.meta_path.insert(_place_of_paths(), _FormerPlaces)
 
 _EXPORTS = {
     "Activity": "kohakuterrarium.core.turn",

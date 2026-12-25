@@ -6,7 +6,7 @@ is implemented by the sibling ``creature_*.py`` modules.
 """
 
 import asyncio
-from contextlib import suppress
+from contextlib import AbstractAsyncContextManager, suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -53,6 +53,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    calling,
     free_in_team,
     of_team,
     keep_suggested_name,
@@ -345,7 +346,15 @@ async def _start_remote_terrarium(
     )
 
 
-def list_sessions(service: "TerrariumService") -> list[SessionListing]:
+async def listed_sessions(service: "TerrariumService") -> list[SessionListing]:
+    """:func:`list_sessions` for the event loop; only names are read off it."""
+    return list_sessions(service, await asyncio.to_thread(listings_here, service))
+
+
+def list_sessions(
+    service: "TerrariumService",
+    here: tuple[list[SessionListing], set[str]] | None = None,
+) -> list[SessionListing]:
     """List every active session (one per graph).
 
     Includes both the graphs of this computer (walked off its engine) AND
@@ -364,9 +373,12 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     without it the user sees two rail entries after a cross-node connect.
 
     A session that is still being resumed is not listed: creatures of it are missing.
+    ``here`` are the :func:`listings_here`, when they are read already. All else is of
+    one moment on the event loop.
     """
     meta_registry = meta_for(service)
-    out, coming = listings_here(service)
+    out, coming = here or listings_here(service)
+    out, coming = list(out), coming | record_of(service).assembling
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -583,20 +595,29 @@ async def _rename_session_now(
         raise ValueError("name must not be empty")
     part = cluster_fold.naming_member(service, session_id)
     if is_session_here(service, part):
-        renamed = await ask_here(
-            service,
-            "sessions.rename",
-            session_id=part,
-            name=name,
-        )
+        async with calling(service, part):
+            renamed = await ask_here(
+                service,
+                "sessions.rename",
+                session_id=part,
+                name=name,
+            )
         await name_team(service, part, name)
         if session_scope(service, part) == {part}:
             return Session(**renamed)
         return get_session(service, part)
     await learn_start(service, part)
-    await rename_remote_session(service, part, name)
+    async with calling(service, part):
+        await rename_remote_session(service, part, name)
     await name_team(service, part, name)
     return get_session(service, part)
+
+
+def once_back(
+    service: "TerrariumService", creature_id: str
+) -> AbstractAsyncContextManager[None]:
+    """Wait while a machine is just getting the session of a creature."""
+    return one_resume(*_being_resumed(service, _missed_graph(service, creature_id)))
 
 
 async def rename_creature(
@@ -611,9 +632,7 @@ async def rename_creature(
     """
 
     async def rename() -> dict:
-        async with one_resume(
-            *_being_resumed(service, _missed_graph(service, creature_id))
-        ):
+        async with once_back(service, creature_id):
             return await _rename_creature_now(service, creature_id, name)
 
     soon = {"creature_id": creature_id, "name": (name or "").strip()}
@@ -636,20 +655,23 @@ async def _rename_creature_now(
 
 
 async def set_look(
-    service: "TerrariumService", creature_id: str, look: str
+    service: "TerrariumService", creature_id: str, look: str, *, chosen: bool = True
 ) -> dict[str, str]:
-    """Show a creature of any machine with another look, from now on."""
-    asked = {"creature_id": creature_id, "look": look}
-    async with one_resume(
-        *_being_resumed(service, _missed_graph(service, creature_id))
-    ):
+    """Show a creature of any machine with another look, from now on; ``chosen`` says that
+    the user did that."""
+    asked = {"creature_id": creature_id, "look": look, "chosen": chosen}
+    async with once_back(service, creature_id):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
         given = await service.node_call(
             "sessions.set_look", asked, creature=creature_id
         )
         # The host gives nobody else in the team this look.
-        await service.list_creatures()
+        await service.list_creatures(nodes={service.home_of(creature_id)})
+        if chosen and (place := given.get("made_of")) and runs_here(service):
+            # What it is made of may be of this computer, where Studio shows it.
+            kept = {"place": place, "name": given["name"], "look": given["look"]}
+            await ask_here(service, "raising.picked_there", **kept)
         return given
 
 
@@ -823,6 +845,7 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
@@ -841,7 +864,8 @@ async def add_creature(
     wiring in the config raise ``InvalidRequestError``.
 
     The creature joins the session's member group, so it stays in the
-    session until removed. ``is_privileged`` None makes it privileged, as any
+    session until removed. ``llm`` is its model instead of the config's.
+    ``is_privileged`` None makes it privileged, as any
     creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
     its :func:`cluster_fold.home_member`.
     """
@@ -855,6 +879,7 @@ async def add_creature(
                 "sessions.add_creature",
                 session_id=session_id,
                 config=config,
+                llm=llm,
                 is_privileged=is_privileged,
                 start=start,
                 watched=watched,
@@ -877,6 +902,7 @@ async def add_creature(
             graph_id=session_id,
             on_node=on_node,
             name=config.name,
+            llm=llm,
             is_privileged=is_privileged,
             start=start,
             pwd=session_pwd(service, session_id),
@@ -977,5 +1003,5 @@ async def find_session_for_creature(
     if info.graph_id not in meta_for(service):
         node = getattr(service, "home_of", lambda _id: None)(creature_id)
         if node in getattr(service, "connected_nodes", tuple)():
-            await follow_sessions(service, nodes={node})
+            await follow_sessions(service, nodes={node}, wait=True)
     return info.graph_id

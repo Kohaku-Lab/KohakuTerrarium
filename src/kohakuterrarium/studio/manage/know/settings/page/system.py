@@ -12,6 +12,8 @@ from kohakuterrarium.launcher.old_copies import find_old_copies
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.lessons.kept import SEEN
+from kohakuterrarium.studio.lessons.lessons import lessons
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.settings.entry import (
@@ -223,6 +225,11 @@ def _tutorial(here: Here) -> str:
     return f"lessons done: {done or 'none'}"
 
 
+def _lessons(here: Here) -> str:
+    seen = [name for name in lessons() if SEEN + name in here.prefs]
+    return f"seen: {counted(seen) or 'none'}"
+
+
 def _files(here: Here) -> str:
     return f"in {config_path()}"
 
@@ -327,11 +334,13 @@ ENTRIES = (
     setting(
         "software",
         "version",
-        "The version of KT, updating it and going back.",
+        "The version of KT, updating it and going back. In the app of a phone also which "
+        "programs came with it, and their licences.",
         _version,
         "app-update",
         host=False,
-        words=("update", "rollback"),
+        words=("update", "rollback", "licence", "license"),
+        cards=("app-programs",),
         by_user=NOTHING,
     ),
     setting(
@@ -404,6 +413,20 @@ ENTRIES = (
         host=False,
         words=("lesson", "demo", "learn", "started", "beginner", "first"),
         by_user=NOTHING,
+    ),
+    setting(
+        "setup",
+        "lessons",
+        "Short lessons on the pages themselves: Studio, the graph, channels, the canvas, "
+        "the Library, other machines, use from outside, computer use. A frame shows "
+        "where to press, and the user does the real thing. Each opens once by itself "
+        "for somebody new; the light bulb of its page shows it again.",
+        _lessons,
+        "settings",
+        host=False,
+        words=("lesson", "learn", "light bulb", "beginner", "show me", "explain"),
+        by_user="The user does a lesson in the page; kt_point(lesson=ID) begins one there, "
+        "and kt_look(at='page') lists them.",
     ),
     setting(
         "storage",

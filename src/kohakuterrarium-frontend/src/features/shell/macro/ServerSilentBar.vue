@@ -4,6 +4,7 @@
     }}<template v-if="waiting.unsentCount.value"
       >{{ " " }}<b class="font-medium" data-test="server-silent-unsent">{{ t("remote.silentUnsent", { n: waiting.unsentCount.value }) }}</b></template
     >
+    <button v-if="other" type="button" class="ml-2 min-h-8 px-2 rounded-md border-none bg-transparent kt-text-body font-medium text-iolite dark:text-iolite-light underline" data-test="server-silent-other" @click="other.go">{{ other.text }}</button>
   </div>
 </template>
 
@@ -13,6 +14,9 @@ import { computed, ref } from "vue"
 import { backendState } from "@/features/shell/desktop/backendState"
 import { useTopBar } from "@/design/dom/useTopBar"
 import { useWaiting } from "@/features/waiting/useWaiting"
+import { computersOf } from "@/features/accounts/hosts/places/useAppPlace"
+import { inPhoneApp, onThisPhone, openComputer, openThisPhone } from "@/platform/device/phoneApp"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { appNotice } from "@/platform/desktop/vscode/app"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"
@@ -23,6 +27,13 @@ const { t } = useI18n()
 const waiting = useWaiting()
 const bar = ref(null)
 useTopBar(bar)
+/** In the app of a phone, the KT to go on with meanwhile: the phone's own, or that of a computer. */
+const other = computed(() => {
+  if (!inPhoneApp()) return null
+  if (!onThisPhone()) return { text: t("appPlace.stay"), go: () => openThisPhone() }
+  const [computer] = computersOf(useHostsStore())
+  return computer ? { text: t("appPlace.go", { name: computer.name }), go: () => openComputer(computer) } : null
+})
 // Each of these says more in its own place.
 const silent = computed(() => serverSilent.value && !addressClosed.value && !backendState.value && appNotice.value !== "gone")
 </script>

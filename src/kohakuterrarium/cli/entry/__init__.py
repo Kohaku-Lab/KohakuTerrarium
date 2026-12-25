@@ -1,1 +1,1 @@
-"""Console-script entry points: kt-cli and kt-tui."""
+"""Console-script entry points: ``kt ui``, ``kt cli`` and ``kt tui``."""

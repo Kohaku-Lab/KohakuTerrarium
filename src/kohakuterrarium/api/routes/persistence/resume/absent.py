@@ -43,7 +43,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     record_of,
     teams_changed,
 )
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes, machines_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -148,17 +148,21 @@ async def without_ended(
     asked: Path,
     find: Callable[[ClusterMember], Path | None],
 ) -> list[ClusterMember]:
-    """Those of a running team to resume when the session of ``asked`` is opened.
+    """Those of a team to resume when the session of ``asked`` is opened.
 
-    A member that was ended comes back only when it is asked for itself.
+    A member that was ended comes back only when it is asked for itself, or with a team
+    that rests and whose session of ``asked`` was ended too, or is away while all of
+    ``there`` were ended.
     """
+    if not running and await _has_ended(asked):
+        return list(there)
     left = []
     for one in there:
         path = await asyncio.to_thread(find, one)
         own = path is None or same_session(path, asked)
         if own or one.sid in running or not await _has_ended(path):
             left.append(one)
-    return left
+    return left or list(there)
 
 
 def rejoins_teams(function: Rejoin) -> Rejoin:
@@ -414,7 +418,8 @@ async def expect_members(
         team = record_of(service).team_of(service, session_id)
         await join_channels(service, {*team, *resumed})
         # Its creatures learn whom they work with from the next list.
-        await service.list_creatures()
+        homes = machines_of(service, {*team, *resumed})
+        await service.list_creatures(nodes=set(homes.values()))
     return absent_members(service, session_id)
 
 

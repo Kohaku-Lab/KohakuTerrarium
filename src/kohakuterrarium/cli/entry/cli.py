@@ -1,6 +1,6 @@
-"""``kt-cli`` — the terminal front door that stays in the scrollback.
+"""``kt cli`` (also the command ``kt-cli``): the front door that stays in the scrollback.
 
-With kohakutui installed it is ktui (``kt-ui``) opening inline, or hybrid when the remembered
+With kohakutui installed it is ktui (``kt ui``) opening inline, or hybrid when the remembered
 renderer is full screen. Without it, and as ``legacy-cli``, it is the rich inline CLI
 (prompt-toolkit): ``kt run <creature> --mode cli`` with an optional creature (startup picker
 when omitted) and a leading ``resume`` verb.
@@ -8,6 +8,7 @@ when omitted) and a leading ``resume`` verb.
 
 import sys
 
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.parser.doors import parse_standalone_args
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.terminal.launch.ktui_support import (
@@ -26,12 +27,12 @@ resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``kt-cli``: ktui (inline, or hybrid); the rich inline CLI when kohakutui is not installed."""
+    """``kt cli``: ktui (inline, or hybrid); the rich inline CLI when kohakutui is not installed."""
     if ktui_unavailable():
         if too_old := ktui_too_old():
             print(too_old, file=sys.stderr)
-        return legacy_main(argv, prog="kt-cli")
-    return ui_main(argv, prog="kt-cli", preset=inline_or_hybrid)
+        return legacy_main(argv, prog="kt cli")
+    return ui_main(argv, prog="kt cli", preset=inline_or_hybrid)
 
 
 def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
@@ -39,6 +40,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
     configure_utf8_stdio(log=True)
     lift_process_limits(log=True)
     trust_as_the_system_does()
+    note_first_use()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="cli")
@@ -68,7 +70,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
 
 
 def inline_or_hybrid(remembered: str) -> str:
-    """kt-cli stays in the terminal's scrollback: the remembered renderer unless that is
+    """kt cli stays in the terminal's scrollback: the remembered renderer unless that is
     full screen, then hybrid (inline chat, full-screen panels)."""
     return remembered if remembered in ("inline", "hybrid") else "hybrid"
 

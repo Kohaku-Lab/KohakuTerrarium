@@ -1,5 +1,5 @@
 <template>
-  <div class="room-composer kt-tap relative" data-bottom-bar :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
+  <div class="room-composer kt-tap relative" data-bottom-bar data-control="session.say" :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
     <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">
@@ -7,10 +7,9 @@
       <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
     </p>
     <div class="room-composer__box">
-      <div v-if="room.replying.value" class="room-composer__reply" data-test="room-replying">
-        <RoomQuote :id="messageId(room.replying.value)" class="flex-1" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
-        <button type="button" class="room-composer__drop" :title="t('room.dropReply')" :aria-label="t('room.dropReply')" data-test="room-drop-reply" @mousedown.prevent @click="room.dropReply"><span class="i-carbon-close" /></button>
-      </div>
+      <ReplyBar v-if="room.replying.value" class="room-composer__reply" @drop="room.dropReply">
+        <RoomQuote :id="messageId(room.replying.value)" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
+      </ReplyBar>
       <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
           <StickerButton v-model:open="choosing" :disabled="movePending" />
@@ -40,6 +39,7 @@ import { addReference } from "@/features/files/reference/fileReference"
 import AttachmentMark from "@/features/chat/composer/AttachmentMark.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
+import ReplyBar from "@/features/chat/room/ReplyBar.vue"
 import RoomQuote from "@/features/chat/room/RoomQuote.vue"
 import { mentionable } from "@/features/chat/room/mentions"
 import { useRoom } from "@/features/chat/room/room"
@@ -54,7 +54,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
-import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 
 /**
@@ -155,23 +155,7 @@ function pickInProject() {
   border-color: var(--kg-mark-iolite);
 }
 .room-composer__reply {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   padding: 0.375rem 0.375rem 0 0.625rem;
-}
-.room-composer__drop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: none;
-  color: var(--kg-muted);
-  cursor: pointer;
 }
 .room-composer :deep(.kt-chat-composer__attachments) {
   margin: 0;

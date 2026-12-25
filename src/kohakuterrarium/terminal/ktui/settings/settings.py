@@ -39,6 +39,8 @@ from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.terminal.ktui.settings.kept import (
     ASKING,
+    ATTENTION,
+    DRAWING,
     IDLE,
     LOGS,
     MEDIA,
@@ -49,7 +51,9 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
 )
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.models.picker import ModelPicker
+from kohakuterrarium.terminal.ktui.models.pictures import default_words
 from kohakuterrarium.terminal.ktui.models.sources import LocalModels, source_for
+from kohakuterrarium.terminal.ktui.pages.graph import attention
 from kohakuterrarium.terminal.ktui.pages.graph import growth
 from kohakuterrarium.terminal.ktui.pages.settings.options import parse
 from kohakuterrarium.terminal.ktui.pages.settings.rows import option_name
@@ -94,7 +98,11 @@ AROUND = (
     ("space", "Disk space used", "by saved sessions; files that may go"),
     ("machines", "Machines", "other computers whose creatures work with those here"),
     ("gems", "Gems", "creatures that wake by themselves and look after your KT"),
-    ("invite", "Agents outside KT", "Claude Code, Codex and others that manage KT"),
+    (
+        "invite",
+        "Claude Code, Codex, agy …",
+        "in this team, in this session, or managing KT",
+    ),
 )
 EACH_FIRST = "how many may be alive below each one a privileged one made"
 
@@ -242,6 +250,15 @@ class Settings:
                 "group": "models",
             },
         ]
+        if told := self.shell.kept.now(DRAWING):
+            items.append(
+                {
+                    "label": say("Model for pictures"),
+                    "detail": default_words(told),
+                    "value": "model:pictures",
+                    "group": "models",
+                }
+            )
         if told := self.shell.kept.now(IDLE):
             idle = _item(say("Compact while idle"), _idle(told["tokens"]), "idle:")
             items.append({**idle, "group": "models"})
@@ -257,6 +274,9 @@ class Settings:
         if told := kept.now(SPAWNING):
             limits = say("below each: {limits}", limits=_by_generation(told))
             items.append(_item(say("Spawned creatures"), limits, "spawning:"))
+        if told := kept.now(ATTENTION):
+            reads = attention.in_words(told)
+            items.append(_item(say("Channel messages"), reads, "attention:"))
         if told := kept.now(SUMMARIES):
             items.append(
                 _item(say("Session summaries"), _summaries(told), "summaries:")
@@ -269,7 +289,12 @@ class Settings:
     def _kt_items(self) -> list[dict]:
         kept = self.shell.kept
         items = [
-            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:")
+            _item(say("Setup"), say("connect a model, take the tutorial"), "setup:"),
+            _item(
+                say("Show me how it works"),
+                say("how the Work page, the Graph page or ctrl+k works, by doing it"),
+                "lesson:",
+            ),
         ]
         told = kept.now(PROCESS)
         if told.get("can_separate"):
@@ -379,12 +404,16 @@ class Settings:
                 await self.pick_model(shell.focused)
             case "model" if rest == "compaction":
                 await self._compact_model()
+            case "model" if rest == "pictures":
+                await self.shell.draws.open_default()
             case "model":
                 await self._default_model()
             case "switch":
                 await self.switch(rest)
             case "spawning":
                 await self.set_spawning()
+            case "attention":
+                await self.set_attention()
             case "summaries":
                 await self.set_summaries()
             case "pictures":
@@ -399,6 +428,8 @@ class Settings:
                 await shell.converter.settle()
             case "setup":
                 await shell.setup.open()
+            case "lesson":
+                await shell.teaching.open(rest)
             case "around":
                 await shell.command(f"/{rest}")
             case "page":
@@ -439,6 +470,15 @@ class Settings:
         if limits:
             now = await self.shell.kept.save(SPAWNING, limits)
             said = say("below each: {limits}", limits=_by_generation(now))
+            self.shell.app.notify(said, "success")
+
+    async def set_attention(self) -> None:
+        """Who reads a channel message at once, and when the others do."""
+        fields = attention.fields(self.shell.kept.now(ATTENTION), None)
+        values = await self.shell.forms.ask(say("Channel messages"), fields)
+        if values and (new := attention.changed(fields, values)):
+            now = await self.shell.kept.save(ATTENTION, new)
+            said = say("read at once by {words}", words=attention.in_words(now))
             self.shell.app.notify(said, "success")
 
     async def set_summaries(self) -> None:
@@ -692,6 +732,7 @@ class Settings:
         result = await entry.agent._try_slash_command_text(text)
         error = getattr(result, "error", None)
         now = model_id(entry.agent)
+        shell.draws.forget()
         entry.view.usage.model = now or entry.view.usage.model
         said = (
             say("{name}: model not switched: {why}")

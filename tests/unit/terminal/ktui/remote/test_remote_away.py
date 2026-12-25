@@ -218,7 +218,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         await terminal.open()
         assert [c.name for c in terminal.creatures.values()] == ["far"]
         await open_one.refresh_creatures()
-        assert _marks(shown) == {("○", "running", "idle")}
+        assert _marks(shown) == {("◯", "running", "idle")}
 
 
 async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
@@ -249,7 +249,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         attached.http = http
         shown = RemoteCreature(attached, {"creature_id": "far", "name": "far"})
         attached.creatures["far"] = shown
-        assert _marks(shown) == {("○", "running", "idle")}
+        assert _marks(shown) == {("◯", "running", "idle")}
         said = []
         attached.on_state = lambda _level, text: said.append(text)
         for _ in range(2):

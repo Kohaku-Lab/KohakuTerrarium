@@ -8,8 +8,10 @@
  * `attachments` is a ref of the open conversation's, `filesOf(tab)` that of another one; `onSent()`
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
- * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
- * `viewing` is the session's open file (`viewing.said(tab)`).
+ * the message each draft answers (`of(tab)`, `drop(tab)`, `set(tab, answered)`): a row of a
+ * channel, or for a creature what the message carries of it.
+ * `viewing` is the session's open file (`viewing.said(tab)`). `writeTo()` gives what the empty
+ * box says where the page has words of its own, `toldAs()` the step of a guide that a sent message ends.
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -21,6 +23,7 @@ import { guestOfTab, hasCreatureTab } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
+import { partOfQuote, splitAnswered } from "@/state/message/answered"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
 import { forgetUnsure, placeIn } from "@/features/chat/store/sending/sentAgain"
 import { useConversationsStore } from "@/state/sessions/conversations"
@@ -33,6 +36,7 @@ import {
   namePastedFile,
   unsentFileText,
 } from "@/features/chat/composer/chatAttachments"
+import { did } from "@/features/pointing/pointing"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/chat/composer/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -51,6 +55,8 @@ export function useComposerSend({
   answering = null,
   viewing = null,
   named = null,
+  writeTo = () => "",
+  toldAs = () => "session.say",
   onSent,
 }) {
   const { t } = useI18n()
@@ -133,7 +139,7 @@ export function useComposerSend({
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     const machine = chat.machineAwayAt(tab)
     if (machine) return t("machine.composer", { machine })
-    return t(named ? "reference.placeholder" : "chat.messagePlaceholder")
+    return writeTo() || t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })
   const labels = computed(() => ({
     attach: t("touch.attach.title"),
@@ -208,7 +214,7 @@ export function useComposerSend({
     ({ key, text }) => {
       if (key !== draftKey()) return
       inputText.value = text
-      nextTick(() => composerEl.value?.[text ? "resize" : "resetHeight"]?.())
+      nextTick(() => composerEl.value?.resize?.())
     },
     { flush: "sync" },
   )
@@ -240,7 +246,9 @@ export function useComposerSend({
 
   /** Add the content of a message that was taken back to the draft of its conversation. */
   function takeBack(tab, content) {
-    const { text, attachments: files } = contentToEditableDraft(content)
+    const { quote, rest } = splitAnswered(content)
+    if (quote && !answering?.of(tab)) answering?.set(tab, quote)
+    const { text, attachments: files } = contentToEditableDraft(rest)
     const added = filesOf(tab)
     if (files.length) added.value = [...added.value, ...files]
     if (!text) return
@@ -278,7 +286,8 @@ export function useComposerSend({
     }
   }
 
-  async function send() {
+  /** Send what the box holds. `handed` when it was written on another page: that ends no step of a guide. */
+  async function send({ handed = false } = {}) {
     if (
       submitInFlight.value ||
       movePending.value ||
@@ -308,7 +317,7 @@ export function useComposerSend({
       const sendText = inputText.value
       const sendAttachments = [...attachments.value]
       const isChannel = sendTab.startsWith("ch:")
-      const answered = isChannel ? answering?.of(sendTab) : null
+      const answered = answering?.of(sendTab)
       const isBtw = !isChannel && _parseSlashCommand(sendText)?.command === "btw"
       if (isBtw && sendAttachments.length) {
         ElMessage.error("/btw accepts text only. Remove attachments first.")
@@ -355,6 +364,9 @@ export function useComposerSend({
         return
       }
       if (!sameSession()) return clearOwnedSlashTarget()
+      // A command answers nothing: the quote waits for the next message.
+      if (slashTarget || isBtw) sent.answered = null
+      else if (answered && !isChannel) parts.unshift(partOfQuote(answered))
       chat.markSlashTarget(sendTab, slashTarget)
       ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
 
@@ -386,7 +398,7 @@ export function useComposerSend({
           return
         }
         if (parsed) slash.noteSent(slashTarget)
-        const replyTo = answered?.message_id || answered?.id
+        const replyTo = isChannel && (answered?.message_id || answered?.id)
         const pending = chat.send(parts, {
           tab: sendTab,
           ...(replyTo ? { replyTo } : {}),
@@ -396,6 +408,7 @@ export function useComposerSend({
         if (sameSession()) {
           clearedDraft = true
           takeSent(sent)
+          if (!handed) did(toldAs())
         }
         if (!isBtw && tabKey.value === sendTab) onSent?.()
         if (viaHttp) {
@@ -484,6 +497,8 @@ export function useComposerSend({
     attachments,
     composerEl,
     processing,
+    /** Whether a message is on its way out. */
+    sending: submitInFlight,
     placeholder,
     viewing,
     named,

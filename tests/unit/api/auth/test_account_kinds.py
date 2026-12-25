@@ -434,6 +434,10 @@ class TestStudio:
 
         body = {"path": str(host.closed)}
         assert _closed(ann.post(self.OPEN, json=body))
+        # Nor does a request that only names the folder reach it.
+        named = {"X-KT-Folder": str(host.closed)}
+        assert ann.get(self.NOW, headers=named).status_code == 409
+        assert boss.get(self.NOW, headers=named).json()["root"] == body["path"]
         assert boss.post(self.OPEN, json=body).is_success
         assert tess.post(self.OPEN, json=body).is_success
 
@@ -869,14 +873,14 @@ class TestSockets:
         with sockets.of(ANN) as mine, sockets.of(BEN) as other:
             _, sent = mine.wrap(asyncio.Event().wait, send)
             _, others = other.wrap(asyncio.Event().wait, send)
-            await sent({"type": "websocket.send"})
+            await sent({"type": "websocket.accept"})
             sockets.end(ANN)
             await asyncio.sleep(0)
             for _ in range(2):
                 with pytest.raises(OSError):
                     await sent({"type": "websocket.send"})
             await others({"type": "websocket.send"})
-        assert passed == ["websocket.send", "websocket.close", "websocket.send"]
+        assert passed == ["websocket.accept", "websocket.close", "websocket.send"]
         sockets.end(ANN)
 
     def test_without_accounts_nothing_is_closed(self, host):

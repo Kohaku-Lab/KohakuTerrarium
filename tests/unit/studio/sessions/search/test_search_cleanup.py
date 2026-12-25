@@ -15,8 +15,8 @@ import pytest
 
 from kohakuterrarium.errors import SessionError
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore

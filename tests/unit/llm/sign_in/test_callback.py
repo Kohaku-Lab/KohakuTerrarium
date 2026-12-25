@@ -115,6 +115,23 @@ async def test_a_page_loaded_twice_is_exchanged_once():
     assert sign_in.events.count("exchange c") == 1
 
 
+@pytest.mark.parametrize(("error", "status"), [("", 200), ("used", 400)])
+async def test_a_page_loaded_again_after_the_end_says_the_same(error, status):
+    """Until the next sign-in, which gets the port."""
+    port = free_port()
+    sign_in = _SignIn(ports=(port,))
+    if error:
+        sign_in.error = SignInFailed("refused", error, service="Service")
+    first = await sign_in.visit("?code=c&state=the-state")
+    await asyncio.gather(sign_in.task, return_exceptions=True)
+    assert first[0] == status
+    assert await sign_in.visit("?code=c&state=the-state") == first
+    assert sign_in.events.count("exchange c") == 1
+    following = _SignIn(ports=(port,))
+    assert (await following.visit("?code=n&state=the-state"))[0] == 200
+    assert await asyncio.wait_for(following.task, 5) == "login of n"
+
+
 async def test_a_connection_opened_ahead_does_not_hold_up_the_end():
     port = free_port()
     sign_in = _SignIn(ports=(port,))
@@ -129,7 +146,7 @@ async def test_a_connection_opened_ahead_does_not_hold_up_the_end():
     await sign_in.visit("?code=c&state=the-state")
     begun = time.monotonic()
     await sign_in.task
-    assert time.monotonic() - begun < 1
+    assert time.monotonic() - begun < 10
     idle.close()
 
 

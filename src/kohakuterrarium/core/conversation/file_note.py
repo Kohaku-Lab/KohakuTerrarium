@@ -60,6 +60,10 @@ PLUGIN_FAILED = "plugin_failed"
 # ``model`` is not known, "subscription" when one pays; without ``model`` a sub-agent's.
 MONEY_NOT_COUNTED = "money_not_counted"
 
+# The turn waits: the creature ``name`` above this one reached its money limit of ``limit``
+# dollars, and what this one costs counts for it.
+LIMIT_ABOVE = "limit_above"
+
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
@@ -100,6 +104,24 @@ LONG_MESSAGE = "long_message"
 # does not know enough of them to have them here. Those in ``maybe`` left it at a time that it
 # does not know. What the team had on ``machines`` is gone.
 NOT_IN_BRANCH = "not_in_branch"
+
+# Two sessions were joined, or one was split, and the ``missing`` facts of the whole could
+# not be written into the new file: ``error`` says why.
+FACTS_MISSING = "facts_missing"
+
+# What each missing fact is, by its word in ``missing``.
+FACTS = {
+    "origin": "which sessions it came from",
+    "settings": "how it is opened again",
+    "owners": "whose it is",
+    "team": "who is in the team",
+    "starter": "who started it",
+    "trust": "what you allowed in it, so KT may ask again",
+}
+
+# The creature is a bud, and went its own way here: what is above was said with ``of``.
+# ``folder`` is its own copy of the project, on the Git branch ``branch``.
+BEGAN_AS_BUD = "began_as_bud"
 
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
@@ -275,6 +297,16 @@ def part_named(note: Mapping[str, Any], *, hook: bool = True) -> str:
     return f"{name} ({note['package']})" if note.get("package") else name
 
 
+def began_with_text(note: dict) -> str:
+    """The line for a conversation that began anew and was given the former one as text."""
+    return (
+        "The program that runs this creature could not copy its conversation up to here, "
+        "so it began a new one. It was given what was said before as text, without what "
+        "its tools returned"
+        + (", and without the beginning, which was too long." if note["cut"] else ".")
+    )
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -290,6 +322,16 @@ def file_note_text(note: dict) -> str:
                 "The file of this session was damaged. What could be read in it"
                 f"{older} is here. The damaged file: {file}"
             )
+        case "began_as_bud":
+            of = note["of"]
+            began = (
+                f"From here on this is a bud of {of}. What is above was said with {of}."
+            )
+            if note.get("folder"):
+                began += (
+                    f" It works in {note['folder']}, on the branch {note['branch']}."
+                )
+            return began
         case "cut_off":
             return "This turn was cut off before it was done."
         case "new_conversation" if note.get("elsewhere"):
@@ -297,6 +339,8 @@ def file_note_text(note: dict) -> str:
                 "The former conversation of this creature is on another machine, so it "
                 "began a new one here. It does not know what was said before."
             )
+        case "new_conversation" if note.get("told"):
+            return began_with_text(note)
         case "new_conversation":
             return (
                 "This creature could not go on with its former conversation, so it began "
@@ -332,6 +376,12 @@ def file_note_text(note: dict) -> str:
                 f"This creature works without {note['key']}, which is not on the "
                 f"computer it runs on: {_where_to_give(note)}."
             )
+        case "limit_above":
+            return (
+                f"The money limit of ${note['limit']} that {note['name']} and the "
+                "creatures below it share is reached. This creature goes on once "
+                f"{note['name']} is allowed more."
+            )
         case "money_not_counted":
             model = note.get("model")
             who = (
@@ -340,11 +390,12 @@ def file_note_text(note: dict) -> str:
                 else "What the model of a sub-agent or a compaction costs"
             )
             why = (
-                "a subscription pays for it"
+                "a subscription pays for it."
                 if note["why"] == "subscription"
-                else "KT does not know its price"
+                else "KT does not know its price. You can give it in Settings → Models, "
+                "under Price; from then on it counts."
             )
-            return f"{who} is not counted for the money limit: {why}."
+            return f"{who} is not counted for the money limit: {why}"
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (
@@ -407,6 +458,13 @@ def file_note_text(note: dict) -> str:
             )
         case "not_in_branch":
             return " ".join(_not_in_branch(note))
+        case "facts_missing":
+            missing = "; ".join(FACTS[one] for one in note["missing"])
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                "This session was joined or split, and KT could not write into its new "
+                f"file: {missing}. The conversation is all here. {why}"
+            )
         case "folder_gone":
             return (
                 f"The working folder {note['folder']} is not there. What this creature "

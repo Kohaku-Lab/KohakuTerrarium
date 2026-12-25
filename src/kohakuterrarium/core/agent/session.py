@@ -32,7 +32,12 @@ from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures, whole_cost
 from kohakuterrarium.llm.recovery.recordings import when_refused
-from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
+from kohakuterrarium.modules.plugin.creature import (
+    CreatureInfo,
+    DriveInfo,
+    MemoryNote,
+    SessionInfo,
+)
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
@@ -44,6 +49,7 @@ from kohakuterrarium.session.history.conversation_log import (
 )
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.own.parts import vouch_search as _vouch_search
+from kohakuterrarium.session.pearls.made import pearls_by_call
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.project_key import project_key
@@ -107,7 +113,12 @@ class AgentSessionMixin:
                 self.session_store.state["embedding_config"] = embed_cfg
                 _vouch_search(self.session_store, embed_cfg)
 
-        # Get the actual model name from the LLM provider
+        self.output_router.notify_activity(
+            "session_info", "", metadata=self._session_info_told(session_id)
+        )
+
+    def _session_info_told(self, session_id: str) -> dict[str, Any]:
+        """What ``session_info`` says: the model by its names, and its room."""
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
@@ -121,18 +132,14 @@ class AgentSessionMixin:
         # conservative — the event still fires with best-effort data).
         llm_identifier = self.llm_identifier()
         if not llm_identifier and not self._llm_is_given:
-            llm_identifier = selected_llm_name
-        self.output_router.notify_activity(
-            "session_info",
-            "",
-            metadata={
-                "session_id": session_id,
-                "model": model,
-                "llm_name": llm_identifier,
-                "agent_name": shown_name(self),
-                **context_figures(self),
-            },
-        )
+            llm_identifier = self._llm_selector or self.config.llm_profile or ""
+        return {
+            "session_id": session_id,
+            "model": model,
+            "llm_name": llm_identifier,
+            "agent_name": shown_name(self),
+            **context_figures(self),
+        }
 
     def tell_what_it_gets(self) -> None:
         """Tell every open view the model again, with what it gets of files now.
@@ -169,6 +176,7 @@ class AgentSessionMixin:
         Wires scratchpad + plugin-hook observers so
         ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
         """
+        comes_late = store is not None and self.session_store is None and self._running
         if self.session_store is not store:
             # The engine can attach its store after start, before the first turn.
             if self.session_store is not None and hasattr(self.llm, "prompt_cache_key"):
@@ -215,6 +223,7 @@ class AgentSessionMixin:
             _vouch_search(store, embedding)
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
+        self.follow_session()
         load_known_files(self)
         if self.environment is not None:
             self.environment.team_notes.bind(store)
@@ -266,6 +275,10 @@ class AgentSessionMixin:
             persist_prompt_edits(self)
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
+        if comes_late:
+            # The session was not there when the creature named its model at its start.
+            told = self._session_info_told(self._bind_model_session(self.llm))
+            self._session_output.on_activity_with_metadata("session_info", "", told)
         self._announce_session_attach()
         self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)
@@ -292,7 +305,9 @@ class AgentSessionMixin:
         if self._session_output is not None:
             await self._session_output.drain()
         view = live_branch_path(self)
-        return await read_beside(store, read_conversation, self.config.name, view)
+        name = self.config.name
+        made = await store.run(pearls_by_call, store, name, view)
+        return await read_beside(store, read_conversation, name, view, made)
 
     async def whole_cost(self) -> dict[str, float]:
         """What this agent and its sub-agents cost in the session, see ``llm.cost``."""
@@ -306,6 +321,16 @@ class AgentSessionMixin:
         return [
             MemoryNote(n.name, n.text or "", n.where, n.at, n in whole) for n in notes
         ]
+
+    async def sessions_known(self, session_ids: list[str]) -> dict[str, SessionInfo]:
+        """What became of these sessions; without an engine nothing is known of them."""
+        ask = getattr(engine_of(self), "sessions_known", None)
+        return await ask(self, session_ids) if ask is not None else {}
+
+    async def drives_known(self) -> list[DriveInfo]:
+        """The Drives this agent's creature works on, oldest first."""
+        read = getattr(engine_of(self), "drives_known", None)
+        return await read(self) if read is not None else []
 
     def creature_info(self) -> CreatureInfo:
         """Who this agent is in its engine, and where it works (blocking)."""

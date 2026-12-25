@@ -25,8 +25,10 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
 )
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.live.tracking import kept_files, release
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -60,6 +62,14 @@ def _saved_store(
     store.close(update_status=False)
 
 
+def _last_active(path) -> str:
+    store = SessionStore.open_readonly(path)
+    try:
+        return store.load_meta()["last_active"]
+    finally:
+        store.close(update_status=False)
+
+
 # Not set in the tasks an engine runs in the background.
 counting = ContextVar("counting", default=False)
 
@@ -67,6 +77,9 @@ counting = ContextVar("counting", default=False)
 @pytest.fixture
 def looks(monkeypatch):
     """Counts what the caller asks the disk while its ``counting`` is set."""
+    # The list looks at each session that a Gems of this process keeps, of other tests too.
+    for path, _by in kept_files():
+        release(str(path))
     counts = Counter()
 
     def counted(owner, name, label=None):
@@ -313,6 +326,38 @@ class TestOpenSessions:
             "conversation-primary",
             "conversation-peer",
         }
+
+    def test_a_team_was_active_when_a_part_on_another_machine_was(
+        self, tmp_path, monkeypatch
+    ):
+        """The list would tell a team by its part at home alone: its hour, and nobody away."""
+        far = tmp_path / "mirror" / "far.kohakutr"
+        far.parent.mkdir()
+        _saved_store(far, session_id="far", conversation_open=True)
+        service = SimpleNamespace(
+            _cluster_links={frozenset({("_host", "home"), ("quarry", "far")})},
+            mirror=SimpleNamespace(path_of=lambda sid: far.with_stem(sid)),
+            connected_nodes=set,
+            _record=HostRecord(away={"digger": ("quarry", "far")}),
+        )
+        long_ago = "2020-01-01T00:00:00+00:00"
+        monkeypatch.setattr(
+            lifecycle,
+            "list_sessions",
+            # A team is listed by its smallest id, also while that part is away.
+            lambda _: [SimpleNamespace(session_id="far", node_id="_host")],
+        )
+        session = SimpleNamespace(
+            has_root=False, creatures=[], name="", pwd="", created_at=long_ago
+        )
+        monkeypatch.setattr(lifecycle, "get_session", lambda *_: session)
+        monkeypatch.setattr(open_sessions, "home_member", lambda *_: "home")
+        rows = open_sessions.build_open_session_rows(
+            service, tmp_path, {"home": {"meta": {"last_active": long_ago}}}
+        )
+        (running,) = [row for row in rows if row["is_live"]]
+        assert running["last_active"] == _last_active(far)
+        assert running["parts_away"] == ["quarry"]
 
     async def test_live_store_wins_over_its_saved_index_row(self, tmp_path):
         engine = await (

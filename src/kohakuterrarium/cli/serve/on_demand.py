@@ -1,5 +1,5 @@
 """A KT server on demand: the one ``kt serve`` runs, started in the background when none is
-(``kt-ui --daemon``). Started this way it stops by itself once unused (``--idle-exit``).
+(``kt ui --daemon``). Started this way it stops by itself once unused (``--idle-exit``).
 """
 
 import argparse
@@ -27,7 +27,7 @@ from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.utils.process.identity import Match, is_running
 
-# a server started on demand (``kt-ui --daemon``, ``kt-ui attach``) stops this long after its
+# a server started on demand (``kt ui --daemon``, ``kt attach``) stops this long after its
 # last session has gone
 ON_DEMAND_IDLE_EXIT = 120.0
 
@@ -79,8 +79,10 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         recorded = _is_recorded(
             pid, host=args.host, port=args.port, dev=False, log_level="INFO"
         )
-        if not recorded and (url := address_without_record(pid)):
-            return {**_running({"url": url}), "started": True}
+        if not recorded:
+            url = address_without_record(pid, args.host, args.port)
+            if url:
+                return {**_running({"url": url}), "started": True}
         # marked as started on demand (``kt serve start`` / ``status`` say it stops itself)
         _save_state({**_load_state(), "idle_exit": idle_exit})
         status = _wait_until_bound(pid, timeout=60.0)

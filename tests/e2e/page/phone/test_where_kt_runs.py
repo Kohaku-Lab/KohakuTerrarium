@@ -1,0 +1,159 @@
+"""The app of a phone: it asks where KT runs, leads to a computer and back.
+
+The Java of the app is played here: it tells the page where it is, and what the page asks
+of it by an address of its own is done by the test. Real is everything in the page, the KT
+of the phone and the one of the computer.
+"""
+
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from tests.e2e._kt import Kt
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(240)
+
+SHOWN = 30_000
+OUTSIDE = "/api/remote-access"
+JAVA = """
+const place = %s
+window.KohakuBridge = {
+  place: () => JSON.stringify(place),
+  nameComputer: (name) => window.tellJava("name", name),
+  forgetComputer: (url) => window.tellJava("forget", url),
+}
+"""
+
+
+class App:
+    """The app on a phone, whose own KT is at ``phone``."""
+
+    def __init__(self, browser, phone: str) -> None:
+        self.browser, self.phone = browser, phone
+        self.computer = self.name = ""
+        self.told: list[tuple[str, str]] = []
+        self.kept, self.page = None, None
+
+    def show(self, url: str, *, lost: bool = False):
+        """Load ``url`` with what Java knows by now; cookies and storage stay."""
+        if self.page:
+            self.kept = self.page.context.storage_state()
+            self.page.context.close()
+        context = self.browser.new_context(
+            viewport={"width": 390, "height": 844},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+            storage_state=self.kept,
+        )
+        context.expose_function("tellJava", lambda *said: self.told.append(said))
+        place = {"phone": self.phone, "computer": self.computer, "name": self.name}
+        context.add_init_script(JAVA % json.dumps({**place, "lost": lost}))
+        self.page = context.new_page()
+        self.page.set_default_timeout(SHOWN)
+        # No event of Playwright tells of an address the browser cannot open.
+        door = context.new_cdp_session(self.page)
+        door.send("Page.enable")
+        door.on("Page.frameRequestedNavigation", self._asked)
+        self.page.goto(url)
+        return self.page
+
+    def _asked(self, event: dict) -> None:
+        if event["url"].startswith("ktapp:"):
+            self.told.append(("open", event["url"]))
+
+    def part(self, name: str):
+        return self.page.locator(f"[data-test='{name}']:visible")
+
+    def places(self) -> None:
+        """Open the list of places."""
+        self.part("place-line").tap()
+        self.part("hosts").wait_for()
+        # A new sheet drops what still belongs to a double tap.
+        self.page.wait_for_timeout(600)
+
+    def heard(self, kind: str) -> str:
+        """The next thing of this kind the page asked of the app."""
+
+        def found():
+            self.page.wait_for_timeout(50)
+            return [said for said in self.told if said[0] == kind]
+
+        said = wait_until_sync(found, what=f"the page to ask: {kind}", timeout=30)[0]
+        self.told.remove(said)
+        return said[1]
+
+    def goes(self) -> tuple[str, dict[str, str]]:
+        """Where the page wants to go: the place and what it says of it."""
+        asked = urlsplit(self.heard("open"))
+        values = parse_qs(asked.query)
+        return asked.netloc, {name: value[0] for name, value in values.items()}
+
+
+def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
+    phone = Kt(tmp_path / "phone", None)
+    phone.env["KT_PROFILE"] = "mobile"
+    desk = Kt(tmp_path / "desk", [{"response": "Hello."}])
+    desk.command = "tests.helpers.network.kt_home_network"
+    with phone.serve() as here, desk.serve() as there:
+
+        def outside(name: str):
+            return wait_until_sync(
+                lambda: there.get(OUTSIDE)[name], what=name, timeout=30
+            )
+
+        there.post("/api/setup/approvals", {"choice": "free"})
+        there.post(f"{OUTSIDE}/open", {"way": "home"})
+        code = outside("code")
+        computer = code["link"].partition("/#")[0]
+        app = App(browser, here.url)
+
+        # Before any way to a model: where KT runs, the computer first.
+        app.show(here.url)
+        app.part("setup-place").wait_for()
+        assert app.part("setup-sources").count() == 0
+        app.part("setup-place-computer").tap()
+        # No camera here: the page goes on with the address.
+        app.part("to-computer-address").fill(computer.removeprefix("http://"))
+        app.part("to-computer-code").fill(code["text"].lower())
+        app.part("to-computer-go").tap()
+        where, wanted = app.goes()
+        assert where == "computer"
+
+        # The page of the computer pairs the phone and says whose it is.
+        app.computer = computer
+        app.show(wanted["url"])
+        request = outside("request")
+        app.page.get_by_text(request["number"]).wait_for()
+        there.post(f"{OUTSIDE}/requests/{request['id']}", {"allow": True})
+        app.part("place-line").wait_for()
+        app.name = app.heard("name")
+        assert app.name and app.name in app.part("place-line").inner_text()
+        assert app.part("setup-place").count() == 0
+        app.places()
+        app.part("host-this-phone").locator("[data-test=host-use]").tap()
+        assert app.goes() == ("phone", {"show": "chosen"})
+
+        # The phone does not ask again, and keeps the computer in its list.
+        app.show(f"{here.url}/#place=chosen")
+        app.part("setup-way-creature").wait_for()
+        assert app.part("setup-place").count() == 0
+        app.places()
+        app.part("host-use").filter(has_text=app.name).tap()
+        assert app.goes() == ("computer", {"url": computer, "name": app.name})
+
+        # A computer that did not answer is named, and the phone offered; it is there again.
+        app.show(here.url, lost=True)
+        app.part("lost-computer").get_by_text(app.name).first.wait_for()
+        assert app.goes()[0] == "computer"
+        app.part("lost-stay").tap()
+        assert app.goes()[0] == "phone"
+
+        # Removed at the phone, the app forgets it too.
+        app.places()
+        app.part("host-edit").last.tap()
+        app.part("host-remove").tap()
+        app.part("host-remove-yes").tap()
+        assert app.heard("forget") == computer

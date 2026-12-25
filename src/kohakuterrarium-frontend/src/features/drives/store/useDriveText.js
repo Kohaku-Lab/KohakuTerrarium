@@ -2,6 +2,7 @@
 
 import { parseActor, standingOf } from "@/features/drives/store/driveStatus"
 import { stopWords, wordOf } from "@/features/drives/store/stopWords"
+import { waitsLine } from "@/features/drives/store/waitsLine"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
@@ -40,6 +41,8 @@ export function useDriveText() {
 
   return {
     t,
+    /** The button that raises a money limit by `more` dollars. */
+    allow: (more) => translate("chat.stopped.goOn", { more }),
     who,
     why,
     stoppedLine,
@@ -51,7 +54,11 @@ export function useDriveText() {
     /** Why it has its status: KT's own reasons in words, those of a creature as it gave them. */
     cause: (value) => word("cause", value),
     status: (value) => word("status", value),
-    standing: (record) => word("status", standingOf(record)),
+    /** How it stands in a word, or whom it waits for: "Waits for scout and writer". */
+    standing: (record) => {
+      const stands = standingOf(record)
+      return stands === "waits" ? waitsLine(t, record.waits_for) : word("status", stands)
+    },
     availability: (value) => word("availability", value),
     ago: (time, now) => relativeTime(time, locale.value, now),
   }

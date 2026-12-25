@@ -19,7 +19,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
+| Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt`) | `kt resume`, `kt resume --last` |
 | Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | `/resume` | |
 | Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher, or `/sessions` | |
@@ -36,8 +36,13 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 A branch is the team as it was at that moment. A creature you removed later is in it, with
 its conversation, channels and wiring; one that joined later is not. Without an event,
-`/fork` copies the team as it is now. A session from an older KT may not know enough of
+`/fork` copies the team as it is now. It copies the whole team also when that is on several
+machines, wherever you type it, and saves the new session on the computer that runs KT for
+all of them. A session from an older KT may not know enough of
 somebody who left: then the branch says who is missing.
+A creature that [another program runs](external-creatures.md) goes on in a copy of that
+program's conversation. Where the program cannot make one, the creature is given what was
+said before as text, and the chat says so.
 
 ## When a creature stops
 
@@ -71,19 +76,27 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 | The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
-middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+middle of a turn goes on with it. When KT did not end in order (a crash, a power cut, its processes
+ended by force), that turn is marked as cut off and goes on only when you press **Continue** or send a
+message, as nobody knows what it had done already; it is in **For you to decide** until then. Gems, goals
+and timers go on by their own clock. One that you had paused or stopped stays so. Each is told once which of
 its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
 ## When you deleted a session
 
 A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
-on other machines go too. What is still there:
+on other machines go too. If it was joined from several sessions, those go with it: the question before it names them.
+What is still there:
 
 - **What it changed in your folders.** Deleting a session touches none of it.
 - **Its pictures, videos and other files**, unless you ticked the box that deletes them too:
   Settings → **Files** lists them.
 - **What you took out before**: a session you continued in a new one from the middle, an
   exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+- **What a plugin wrote down of it** in files of its own, until that plugin runs again. KT then
+  tells a plugin that asks that you deleted the session, and it can
+  [forget it](../reference/plugin-hooks.md#sessions-that-a-plugin-remembers). For that a file in the
+  session folder keeps a fingerprint of the session's id, and nothing else of it.
 
 A session that you only closed is not deleted. It is in **History**.
 
@@ -528,7 +541,7 @@ A session that another KT has open, such as `kt run` in a terminal, says so in i
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
-and what you and the creatures said in them. What tools returned is found by the search
+who gave you a copy, and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
 **Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.
@@ -559,6 +572,9 @@ the first. A team spread over several machines is copied as a whole: each part s
 and ends at the same moment. A creature that joined after that answer is not in the new session.
 There is no button while one of its machines is away, or for the
 session a Gems lives in.
+
+To go on from an answer in the same session, with both creatures in one team, let the creature
+[become two](become-two.md).
 
 ## Projects
 
@@ -641,7 +657,7 @@ one record. For full offline inspection, use `SessionReader` below.
 ## Interrupt and resume workflow
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 # work... then /exit, or Ctrl+C twice when nothing runs
 # later:
 kt resume --last
@@ -705,14 +721,21 @@ came from another computer or another person, KT uses of that only what is here 
 
 - everything that KT brings and that installed packages bring;
 - MCP servers with the same command or address, and model providers with the same address
-  and key, that your settings have, whatever they are called there.
+  and key, that your settings have, whatever they are called there;
+- the models for a search by meaning that KT offers itself.
 
-The rest is left out. The session opens all the same, and a bar above the conversation
+The rest is left out, also extra settings that a model would be asked with, and a search
+model that only the file names. The session opens all the same, and a bar above the conversation
 lists what is missing with its exact command, module or address. **Use all of it** loads
 the session again with everything. That holds for this session from then on, also when it
 is copied or backed up here. The creature knows what it goes without and tells you when a
 task needs it. Until then the session works in a folder of its own, `work/` in the KT
 folder, unless you choose one when you open it.
+
+A session of an older KT may name its recipe only by path. When that is on another
+computer of the network, KT does not read it there by itself, because Windows would sign
+in with your name. The creatures open with their conversation, their last instructions
+and the tools of a new creature; with **Use all of it** they are what the recipe says.
 
 The same holds for what guards the creature, such as the sandbox and
 [asking before changes](asking-before-changes.md). A file that switches one of them off,
@@ -734,8 +757,9 @@ key in the KT folder (`own_sessions.json`), so a file cannot say of itself that 
 yours. The seals are good in a backup, and on a new computer when the whole KT folder
 [moved there](back-up-and-move.md). On a server with accounts a seal is for one account: a
 [copy that somebody gives you](give-a-copy.md) is a session from elsewhere for you.
-What lay in the session folder when this KT first ran counts as yours too. If you take
-only session files to a new computer, each asks once. A session of a
+What an earlier KT left in the session folder counts as yours too. If you take
+only session files to a new computer, each asks once, also when you put them there before
+KT ran for the first time. A session of a
 [worker](laboratory.md) is yours too: the copy that the host keeps has a seal for all that the
 worker knows, so it goes on elsewhere without a question, also while that worker is away.
 

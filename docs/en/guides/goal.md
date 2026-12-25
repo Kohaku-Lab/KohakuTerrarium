@@ -239,6 +239,19 @@ when it goes on. It goes on at once when the creature gets any other turn, such
 as your message or a timer, when you change or wake the Drive, and after the next turn
 that does something the pause is over.
 
+## A Drive waits for the work its creature gave away
+
+When the creature ends its turn while creatures it spawned, or its own background
+jobs, still work, the Drive gives it no further turn. It goes on when one of them
+writes to it, ends or fails, and at the latest when none of them works any more.
+This holds for creatures on other machines too; one whose machine is away counts
+as working. A server that runs in the background and only waits for connections is
+not waited for. You can always give the Drive a turn yourself.
+
+Meanwhile every list shows what it waits for in place of "active", with the sign of
+something at work: "waits for scout and writer", "waits for a command", with more than three
+"waits for scout, writer and 2 more". The status itself stays `active`.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs
@@ -259,6 +272,12 @@ for you, also after a restart, until you give it more (the same amount again is 
 call it done. A Drive that its creature blocked or reports as done waits for you the same way;
 one you blocked yourself does not. One that only waits longer, because nothing got done, reads
 **resting** with the time it goes on.
+
+A money limit of its creature, or of one above it, stops a Drive too
+([`cost_budget`](../reference/builtin-plugins.md#budget)). It gets no turn while that limit is
+reached, says so ("The money limit of $5.00 is reached, $5.10 used"), and goes on by itself as
+soon as more is allowed: with the button there, with the one in the chat, or in the settings of
+the creature.
 
 A program gives it more with `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` and ends
 it with `/finish` ([all routes](../reference/http-routes.md)).
@@ -293,8 +312,9 @@ a crash). On restart, after the
 the still-active Drive comes back as a recovery event whose guidance is
 explicit:
 
-> A previous attempt may have executed side effects. Inspect the current
-> world before repeating any side effect.
+> A previous attempt may have executed side effects. Inspect current state and
+> reconcile before repeating actions. Use the delivery ID as an idempotency key
+> where supported.
 
 The framework never tells the creature to blindly replay, and it never
 softens this warning. If a step of a Drive has external effects that must not

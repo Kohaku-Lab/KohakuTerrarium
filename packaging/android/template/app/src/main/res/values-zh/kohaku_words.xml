@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app says while it has no page to show. -->
+<resources>
+    <string name="host_starting">KohakuTerrarium 启动中…</string>
+    <string name="host_late">KohakuTerrarium 启动中…比平时久。</string>
+    <string name="host_down">这部手机上的 KohakuTerrarium 停止了。退出应用再打开一次。</string>
+    <string name="computer_connecting">正在连接 %1$s…</string>
+    <string name="computer_lost">%1$s 没有响应。</string>
+    <string name="computer_open">打开 %1$s</string>
+    <string name="file_saving">正在保存 %1$s…</string>
+    <string name="file_saved">已保存到“下载”：%1$s</string>
+    <string name="file_not_saved">无法保存 %1$s。</string>
+</resources>

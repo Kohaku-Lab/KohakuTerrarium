@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import pytest
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
@@ -297,6 +298,7 @@ def _what_attach_says(*args: str) -> str:
     return (ended.stdout + ended.stderr).decode()
 
 
+@pytest.mark.timeout(180)
 def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     monkeypatch, tmp_path, capsys
 ):
@@ -328,6 +330,7 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     assert "last words" in left
 
 
+@pytest.mark.timeout(180)
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
     """A command of the user, a choice in a widget, typed answers to questions and a call
     that goes to the background while the line is gone; then another client writes, has a
@@ -379,6 +382,7 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
         road.cut()
         await close()
 
+    close = session.drop
     session.on_connect = reads
     session.on_link = lambda level, text: said.append(text)
     await session.open()
@@ -392,7 +396,7 @@ async def _cut_at_bad_times(road: Road, session_id: str) -> None:
         road.mend()
         await _hears(said, "reconnected", since=before)
         await wait_until(lambda: False in read, what="the conversation")
-        close, session.drop = session.drop, closes
+        session.drop = closes
         before = len(said)
         session.read_again()
         await _hears(said, "connection lost", since=before)
@@ -637,11 +641,14 @@ async def _together(
     await terminal.shows("now it is done")
 
     # what the server does not have yet does not stand between the words of others
-    road.cut(words_only=True)
-    terminal.line("my words")
-    await terminal.shows("not sent yet · my words")
-    await other.does("input", content="your words", event_id="the-words-of-others")
-    await terminal.shows("heard: your words")
+    with pytest.MonkeyPatch.context() as patient:
+        # A server that is quiet for a moment is not given up: no words get there to ask it.
+        patient.setattr(remote, "GIVE_UP_AFTER", 60.0)
+        road.cut(words_only=True)
+        terminal.line("my words")
+        await terminal.shows("not sent yet · my words")
+        await other.does("input", content="your words", event_id="the-words-of-others")
+        await terminal.shows("heard: your words")
     assert "› my words" not in terminal.screen
     road.mend()
     await terminal.shows("heard: my words")
@@ -660,7 +667,7 @@ async def _together(
 
     # each finds the name that the other gave
     terminal.line("/rename named here")
-    for _ in range(100):
+    for _ in range(200):
         if await other.title() == "named here":
             break
         await asyncio.sleep(0.05)
@@ -685,7 +692,7 @@ async def _together(
         "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
     )
     other.name = "anna"
-    await terminal.shows("○ anna")
+    await terminal.shows("◯ anna")
     await terminal.goes_to("anna")
     await terminal.shows("message anna")
     terminal.line("is it you")

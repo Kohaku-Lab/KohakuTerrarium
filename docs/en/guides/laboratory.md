@@ -77,8 +77,8 @@ another name, takes another account, or makes a command that also
   it on again and they come back by themselves.
 - **After a restart** of KT it is open again if it was on.
 - **When the address of this computer changes** KT opens at the new one and the page
-  shows it. A machine that joined at the old address needs the command once more;
-  the name of this computer as own address, or a fixed address in the router, avoids that.
+  shows it. A machine that joined at the old address needs the command once more: the
+  page says so beside it, and so does the terminal there. The name of this computer as own address, or a fixed address in the router, avoids that.
 - **When it cannot open**, because another program has the port or there is no network,
   the page says so in one sentence, and KT tries again by itself.
 - **Nothing happens on the other computer?** The firewall of this one may block the port.
@@ -362,8 +362,8 @@ one of the session or a new one, `team`.
 
 A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
 rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
-new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer; it cannot be
-moved to another project or continued from its middle.
+new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer. A project in which
+another part works says so and opens the team. A team cannot be moved to another project or continued from its middle.
 
 ### From the HTTP API
 
@@ -604,6 +604,9 @@ back to the host mirror as normal.
 The page asks the host only; the host fetches a file from the machine that has it,
 over the connection the worker opened. No port has to be opened on a worker.
 
+- When a team works in several folders, on one machine or more, the Workspace tab names
+  the shown one over the files; a click on it leads to the others. A file that a creature
+  touched is opened on the machine of that creature.
 - Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
   the host with the session's record. They stay visible while the worker is away.
   One that had not been copied yet says that its machine is not connected, and
@@ -693,14 +696,16 @@ again by itself. Until then the host remembers what it runs:
   meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
   in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
   **Continue**, with what it had answered so far. If the
-  host was down too, as after a power cut, such a creature goes on by itself like
-  those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
+  host was started again too, such a creature goes on by itself like those of the
+  host, unless the worker had crashed or lost its power: then it waits for
+  **Continue** all the same. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a
   creature of a team also on the graph and in its chat (`did not come back`). After a
   failure that may pass, such as a lost connection or a file that is still open, it is
   tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
   missing folder or a damaged file waits for you, as does what failed every time. `Retry`
-  brings it back at once, and a turn that was cut off then goes on. `Dismiss` leaves it as
+  brings it back at once; a turn that was cut off goes on or waits for **Continue** as
+  above. `Dismiss` leaves it as
   it is; you can still resume it from History. What you write to such a creature
   meanwhile waits for it.
 
@@ -709,6 +714,11 @@ connection. After about one and a half heartbeats without a sign of life
 (7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
+
+A worker that only answers late holds up nobody else. The lists, the graph, the channels
+and the chat of a team open at once with what it said last, and what is new follows when
+its answer is there. When it has said nothing for 20 seconds, `last known` stands at its
+name. Only what needs that very worker waits for it.
 
 What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the

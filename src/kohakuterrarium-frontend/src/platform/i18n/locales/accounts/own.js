@@ -34,14 +34,14 @@ export default {
     "accountLogins.endNamed": "結束：{name}",
     "accountLogins.ended": "這個登入已經結束。",
     "accountLogins.unknown": "不明裝置",
-    "accountLogins.program": "{name}（從別的位址或 app 使用 KT）",
+    "accountLogins.program": "{name}（從別的網址或 App 使用 KT）",
     "accountLogins.used": "上次使用：{time}",
     "accountLogins.password":
-      "換新密碼會結束其他所有瀏覽器的登入。API 權杖和 app 會留著，直到你結束它們。",
+      "換密碼後，其他瀏覽器都會被登出。API token 和 App 會保留，直到你結束它們。",
     "accountLogins.passwordDone": ({ n }) =>
       n ? `已變更密碼，並結束了另外 ${n} 個登入。` : "已變更密碼。你沒有在其他地方登入。",
     "accountLogins.passwordLeft": ({ n }) =>
-      `還有 ${n} 個 app 或 API 權杖可以進來。不要的，請在下面結束。`,
+      `還有 ${n} 個 App 或 API token 能連進來。不要的話在下面結束。`,
     "accountLogins.drafts": "登出時，你打了但沒有送出的內容會從這個瀏覽器移除。",
     "contact.title": "可以問誰",
     "contact.hint":
@@ -57,15 +57,15 @@ export default {
     "accountLogins.endNamed": "结束：{name}",
     "accountLogins.ended": "这个登录已经结束。",
     "accountLogins.unknown": "未知设备",
-    "accountLogins.program": "{name}（从别的地址或 app 使用 KT）",
+    "accountLogins.program": "{name}（从别的地址或应用使用 KT）",
     "accountLogins.used": "上次使用：{time}",
     "accountLogins.password":
-      "换新密码会结束其他所有浏览器的登录。API 令牌和 app 会保留，直到你结束它们。",
+      "改密码会退出其他所有浏览器里的登录。API Token 和应用仍然有效，直到你结束它们。",
     "accountLogins.passwordDone": ({ n }) =>
       n ? `已更改密码，并结束了另外 ${n} 个登录。` : "已更改密码。你没有在其他地方登录。",
     "accountLogins.passwordLeft": ({ n }) =>
-      `还有 ${n} 个 app 或 API 令牌可以进来。不要的，请在下面结束。`,
-    "accountLogins.drafts": "退出登录时，你输入但没有发送的内容会从这个浏览器移除。",
+      `还有 ${n} 个应用或 API Token 能进来。不想留的，在下面结束。`,
+    "accountLogins.drafts": "退出登录时，你打了字但没发送的内容会从这个浏览器里删掉。",
     "contact.title": "可以问谁",
     "contact.hint":
       "用你自己的话写一行，例如名字和联系方式。它会出现在登录页，以及 KT 说需要管理员的地方。打开页面的人都看得到。",

@@ -1,9 +1,12 @@
 """What a fork takes of the tables beside the events when later events stay behind."""
 
-from collections.abc import Iterable
+import time
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
+from kohakuterrarium.session.store.records.channel_activity import ACTIVITY_KEY
+from kohakuterrarium.session.store.records.limit_told import LIMIT_TOLD_KEY
 from kohakuterrarium.session.store.team.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
@@ -15,6 +18,11 @@ from kohakuterrarium.session.vault.io import (
 )
 
 USAGE_KEY = ":token_usage"
+# What a creature had used before its session was forked, and until when; a limit does
+# not count it.
+USED_BEFORE_KEY = ":used_before"
+# What the team below a creature cost, and whom its limit holds.
+TEAM_MONEY_KEY = ":team_money"
 
 # After these the next request starts with a small context again.
 _EMPTIED = ("compact_complete", "context_cleared")
@@ -63,11 +71,13 @@ class Cut:
         for key, event in taken:
             keys.add(key)
             self._taken.setdefault(agent_of(key), []).append(event)
-        # The first event of each agent that stays behind.
+        # The first event of each agent that stays behind, and all of them.
         self._behind: dict[str, str] = {}
+        self._left: dict[str, list[str]] = {}
         for key in map(key_text, scan_keys(source.events)):
             if key not in keys:
                 self._behind.setdefault(agent_of(key), key)
+                self._left.setdefault(agent_of(key), []).append(key)
 
     @property
     def wrote(self) -> set[str]:
@@ -88,6 +98,13 @@ class Cut:
         }
         rows = read_values(self._source.events, list(firsts), what="first event")
         return {firsts[key_text(key)] for key, event in rows if joins_with(event)}
+
+    def left_behind(self, agent: str) -> Iterator[dict[str, Any]]:
+        """The events of ``agent`` from after the cut."""
+        keys = self._left.get(agent, [])
+        for _, event in read_values(self._source.events, keys, what="event behind"):
+            if isinstance(event, dict):
+                yield event
 
     def copy_turn_rollups(self, dest: SessionStoreLike) -> None:
         """Copy the figures of the turns that the fork has."""
@@ -123,10 +140,25 @@ class Cut:
             if usage is not None:
                 dest.state[f"{agent}{USAGE_KEY}"] = usage
 
+    def begin_count(self, dest: SessionStoreLike) -> None:
+        """Note what each agent had used, so that its limit counts from here on."""
+        usage = {
+            key.removesuffix(USAGE_KEY): dest.state[key]
+            for key in map(key_text, scan_keys(dest.state))
+            if key.endswith(USAGE_KEY)
+        }
+        for agent in self.wrote | set(usage):
+            used = usage.get(agent)
+            before = dict(used) if isinstance(used, dict) else {}
+            dest.state[f"{agent}{USED_BEFORE_KEY}"] = {**before, "until": time.time()}
+
     def keeps_state(self, key: str) -> bool:
         """Whether a row of the state is as it was at the cut."""
-        return not (
-            key.endswith(USAGE_KEY) and key.removesuffix(USAGE_KEY) in self._behind
+        if key.endswith((USED_BEFORE_KEY, TEAM_MONEY_KEY, LIMIT_TOLD_KEY)):
+            return False
+        return not any(
+            key.endswith(of_then) and key.removesuffix(of_then) in self._behind
+            for of_then in (USAGE_KEY, ACTIVITY_KEY)
         )
 
 

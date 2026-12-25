@@ -40,7 +40,7 @@ vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
 }))
 const items = vi.hoisted(() => ({ value: [] }))
 const openCreature = vi.hoisted(() => vi.fn(async () => true))
-vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
+vi.mock("@/features/waiting/useWaiting", () => ({ useWaiting: () => ({ items, all: items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
 import { useClusterStore } from "@/state/machines/cluster"
@@ -48,7 +48,6 @@ import { openStudioWith } from "@/state/tabs/studioDoor"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
 const session = (name, over = {}) => ({
   name,
@@ -95,10 +94,27 @@ beforeEach(() => {
   tab = tabs.byId["saved-sessions"]
   vi.spyOn(useInstancesStore(), "fetchAll").mockResolvedValue()
   api.list.mockResolvedValue({ sessions: [session("one")], total: 1 })
+  api.delete.mockResolvedValue({ joined: [] })
 })
 afterEach(() => {
   w?.unmount()
   document.body.innerHTML = ""
+})
+
+describe("a project in which a team of another one works", () => {
+  it("is called empty only when the team is gone", async () => {
+    api.list.mockResolvedValue({ sessions: [], total: 0 })
+    tab.project = "p-far"
+    const conversations = useConversationsStore()
+    vi.spyOn(conversations, "fetchAll").mockResolvedValue()
+    conversations.rows = [{ id: "c1", saved_name: "team", creatures: [], also_in: ["p-far"] }]
+    await mountPage()
+    expect(w.find('[data-test="team-here-team"]').exists()).toBe(true)
+    expect(w.find('[data-test="history-empty"]').exists()).toBe(false)
+    conversations.rows = []
+    await flushPromises()
+    expect(w.find('[data-test="history-empty"]').exists()).toBe(true)
+  })
 })
 
 describe("a row of the History list", () => {
@@ -151,11 +167,13 @@ describe("a row of the History list", () => {
         session("gone", { node_id: "laptop", stop_reason: "away" }),
         session("part", { kept_from: "laptop" }),
         session("cut", { stop_reason: "crash" }),
+        session("open"),
       ],
-      total: 4,
+      total: 5,
     })
     useConversationsStore().rows = [
       { saved_name: "asks", runtime_id: "g1", is_live: true, node_id: "desk", creatures: [] },
+      { saved_name: "open", runtime_id: "g2", is_live: true, creatures: [] },
     ]
     items.value = [
       {
@@ -165,11 +183,14 @@ describe("a row of the History list", () => {
         message: null,
         asked: { tool: "bash", text: "ls" },
       },
+      { key: "l", sessionId: "g2", who: "lead", asked: { text: "Blue?", wait: false } },
     ]
     await mountPage()
     expect(row("asks").get('[data-test="history-waits"]').text()).toBe("lead · bash: ls")
     expect(row("asks").find('[data-test="history-status-running"]').exists()).toBe(false)
     expect(row("asks").find('[role="img"] .i-carbon-help').exists()).toBe(true)
+    expect(row("open").get('[data-test="history-left"]').text()).toContain("Blue?")
+    expect(row("open").find('[data-test="history-waits"]').exists()).toBe(false)
     expect(under("asks")).toContain("on desk")
     expect(row("gone").find('[data-test="history-status-away"]').exists()).toBe(true)
     expect(under("gone")).toContain("on laptop")
@@ -265,23 +286,15 @@ describe("the actions behind the three dots", () => {
     expect(body("history-actions-sheet")).toBeNull()
   })
 
-  it.each([
-    ["in Studio on a tablet", 1024, 1],
-    ["as a conversation on a phone, which has no Studio", 390, 0],
-  ])("goes on with a creature that is being raised %s", async (_, width, inStudio) => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }))
-    vi.stubGlobal("innerWidth", width)
-    _resetShellKindForTests()
+  it("goes on in Studio with a creature that is being raised", async () => {
     const studio = { creature: "tea", folder: "/w/creatures/tea", part: "trial", now: true }
     api.list.mockResolvedValue({ sessions: [session("one", { studio })], total: 1 })
     const create = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("g")
     await mountPage()
     await more("one")
     await press("history-resume")
-    vi.unstubAllGlobals()
-    _resetShellKindForTests()
-    expect(openCreature.mock.calls).toEqual(inStudio ? [[{ workspace: "/w", name: "tea" }]] : [])
-    expect(create).toHaveBeenCalledTimes(1 - inStudio)
+    expect(openCreature.mock.calls).toEqual([[{ workspace: "/w", name: "tea" }]])
+    expect(create).not.toHaveBeenCalled()
   })
 
   it("renames, builds the search index and deletes, each without the sheet", async () => {

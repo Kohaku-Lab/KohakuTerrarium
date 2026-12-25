@@ -229,12 +229,18 @@ export default {
   "software.updateFailed": "Could not start the update.",
   "software.rollbackFailed": "Could not roll back.",
   "software.rolledBack": "Reverted to {version}. Restart the app to use it.",
+  "software.progress.resolve": "Looking for the new version",
+  "software.progress.download": "Downloading",
+  "software.progress.extract": "Unpacking",
+  "software.progress.smoke": "Trying the new version",
+  "software.progress.done": "Updated",
+  "software.progress.failed": "The update failed",
   "software.progress.starting": "Starting…",
   "software.progress.background": "Continue in background",
   "software.progress.line": "Updating KT, {percent}%",
   "software.progress.lost":
     "The connection was lost, so the progress no longer shows. Reload the page to see which version is installed.",
-  "software.restart": "Quit and relaunch the app to use the new version.",
+  "software.restart": "Quit KT and start it again to use the new version.",
   "software.build": "build {id}",
   "software.status.current": "You're up to date",
   "software.status.available": "Version {version} is available",
@@ -254,6 +260,10 @@ export default {
   "software.action.update": "Update to {version}",
   "software.action.install": "Install {version}",
   "software.action.rollback": "Roll back to {version}",
+  "software.rollback.older":
+    "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} does not know limits to folders: ${count} account${count === 1 ? "" : "s"} could then use all folders and run commands.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatic updates",
   "software.mode.manual": "Never look for one by itself",
@@ -535,7 +545,6 @@ export default {
   "chat.inlineUi.rate": "Rate {n} of {max}",
   "chat.inlineUi.pros": "Pros",
   "chat.inlineUi.cons": "Cons",
-  "chat.inlineUi.closeImage": "Close",
   "chat.subagent.conversation": "Conversation",
   "chat.subagent.empty": "(no messages)",
   "chat.subagent.readOnly": "Read-only — this sub-agent run has finished.",
@@ -645,6 +654,14 @@ export default {
   "chat.given.frames": "{name}: this model does not watch videos; it gets pictures from it.",
   "chat.given.video":
     "{name}: this model does not watch videos; it gets the name, place and length.",
+  "chat.given.heard":
+    "{name}: the creature hears the first {time} and plays more where it needs to.",
+  "chat.given.watched":
+    "{name}: the creature watches the first {time} and plays more where it needs to.",
+  "chat.given.crowded":
+    "{name}: this model has no room for more pictures; the creature opens the rest itself.",
+  "chat.given.few": ({ name, count }) =>
+    `${name}: this model has room for ${count} page${count === 1 ? "" : "s"} of a PDF at once; the creature reads on where it needs to.`,
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
@@ -753,22 +770,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `Added ${name} to kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} is already listed in kohaku.yaml`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "Provider",
-  "studio.historySearch.providerHint":
-    "Leave on (inherit) to use the runtime default — `auto` picks the lightest available backend.",
-  "studio.historySearch.providerInherit": "(inherit default)",
-  "studio.historySearch.model": "Model",
-  "studio.historySearch.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
-  "studio.historySearch.modelHintApi":
-    "Remote embedding endpoint identifier (e.g. text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "Device",
-  "studio.historySearch.dimensions": "Dimensions",
-  "studio.historySearch.dimensionsHint":
-    "Matryoshka truncation — only effective on models that support it.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -782,35 +783,11 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "Add MCP server",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "Options (JSON)",
-  "studio.plugin.optionsHint": "This plugin takes a free-form options dict. Edit as JSON.",
-  "studio.plugin.optionsMustBeObject": "Options must be a JSON object.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "Compaction",
-  "studio.compact.enableHint": "When conversation history grows too large, summarize older turns.",
-  "studio.compact.maxTokens": "Max tokens",
-  "studio.compact.maxTokensHint":
-    "Compaction triggers when the conversation exceeds this. Auto = derive from model.",
-  "studio.compact.threshold": "Threshold",
-  "studio.compact.thresholdHint": "Fraction of max tokens that triggers compaction (0-1).",
-  "studio.compact.atMost": "Start at",
-  "studio.compact.atMostHint":
-    "Or already at this many tokens, when that comes first. Empty = only the threshold.",
-  "studio.compact.target": "Target",
-  "studio.compact.targetHint": "Fraction of max tokens to shrink to (0-1).",
-  "studio.compact.keepRecentTurns": "Keep recent turns",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(inherit default)",
   "studio.creature.identity.reasoningHint": "Model reasoning depth. Inherit = use model's default.",
-  "studio.creature.identity.toolFormatHint":
-    "How it writes its tool calls. native is what current models are made for.",
   "studio.creature.identity.temperatureHint": "Leave blank to use the model's default.",
   "studio.creature.identity.temperatureDefault": "default (model-defined)",
-  "studio.creature.identity.maxMessages": "Max messages",
-  "studio.creature.identity.maxMessagesPlaceholder": "0 (unlimited)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "Refresh",
@@ -849,14 +826,7 @@ export default {
   "studio.creature.pool.noTriggers": "No triggers in catalog.",
   "studio.creature.pool.noPlugins": "No plugins in catalog.",
 
-  "studio.creature.identity.name": "Name",
-  "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Built on",
-  "studio.creature.identity.noBase": "(none, it stands alone)",
-  "studio.creature.identity.description": "Description",
-  "studio.creature.identity.noDescription": "(no description)",
   "studio.creature.identity.reasoning": "Reasoning effort",
-  "studio.creature.identity.toolFormat": "Tool format",
   "studio.creature.identity.temperature": "Temperature",
 
   "studio.creature.systemPrompt.title": "System prompt",
@@ -871,9 +841,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
   "studio.creature.modules.expand": "Expand options",
   "studio.creature.modules.collapse": "Collapse",
-
-  "studio.schema.optional": "optional",
-  "studio.schema.noOptions": "(this module has no configurable options)",
 
   "studio.creature.advanced.historySearch": "History search / embedding",
   "studio.creature.advanced.mcp": "MCP servers",
@@ -1201,18 +1168,13 @@ export default {
   "shell.stats.searchIndexes": "Search indexes",
   "shell.stats.generatedMedia": "Generated media",
   "shell.stats.totalOnDisk": "Total on disk",
-  "shell.stats.oldest": "Oldest",
-  "shell.stats.newest": "Newest",
-  "shell.stats.sessionsOverview": "Sessions overview",
-  "shell.stats.liveActivity": "Live activity",
-  "shell.stats.workspace": "Workspace",
+  "shell.stats.sessionsOverview": "Sessions",
+  "shell.stats.liveActivity": "Running now",
   "shell.stats.providers": "Providers",
-  "shell.stats.mcpServers": "MCP servers",
   "shell.stats.system": "System",
   "shell.stats.loading": "Loading…",
   "chat.tool.savedArtifacts": "Saved files",
   "chat.skillInstructions": "Skill instructions",
-  "shell.stats.liveThroughput": "Live throughput",
   "shell.stats.liveThroughputCaveat": "last 5 min · per minute",
   "shell.stats.llmCalls": "LLM calls",
   "shell.stats.toolCalls": "Tool calls",
@@ -1229,6 +1191,7 @@ export default {
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} machine${n === 1 ? "" : "s"}`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} away`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",

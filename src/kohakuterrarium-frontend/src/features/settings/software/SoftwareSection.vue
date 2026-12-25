@@ -11,6 +11,7 @@
           <DetailsGroup v-if="diagnostics" :data="diagnostics" />
         </SettingsFold>
       </template>
+      <PhonePrograms />
     </div>
   </SectionShell>
 </template>
@@ -24,6 +25,7 @@ import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedUpdateGroup from "@/features/settings/software/AdvancedUpdateGroup.vue"
 import DetailsGroup from "@/features/settings/software/DetailsGroup.vue"
 import DiagnosticsActions from "@/features/settings/software/DiagnosticsActions.vue"
+import PhonePrograms from "@/features/settings/software/PhonePrograms.vue"
 import UpdateSettingsGroup from "@/features/settings/software/UpdateSettingsGroup.vue"
 import VersionCard from "@/features/settings/software/VersionCard.vue"
 import { useAppUpdate } from "@/features/update/useAppUpdate"

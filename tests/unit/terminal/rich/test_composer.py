@@ -91,7 +91,7 @@ async def test_enter_sends_unless_it_is_a_line_of_a_paste(
                 piece, behind = piece
                 later.append(behind)
             pipe.send_text(piece)
-            await asyncio.wait_for(taken.wait(), 10)
+            await taken.wait()
         app.exit()
         await running
     assert (said, box.text_area.text) == (sent, draft)

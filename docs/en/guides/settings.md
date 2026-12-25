@@ -17,6 +17,7 @@ a guide of its own, listed at the end.
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
+| Have a page show you where to press, again | The light bulb of the page, or Settings → **Learn KT** → **On the page itself** | `/lesson` | |
 | Light or dark theme, language | Settings → **Appearance** | `ctrl+k` → **Appearance** | `kt` speaks [the language of the computer](../reference/cli.md#language) |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
@@ -27,6 +28,7 @@ a guide of its own, listed at the end.
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
+| Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Model for pictures** | `kt config pictures set model <name>` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
 | See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
@@ -85,7 +87,7 @@ The settings are files in `~/.kohakuterrarium/`, or in the folder that
 Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
 files for 30 days, or as long as you set. Deleting old log files never touches a session.
 
-## The Check page
+## The Security check page
 
 It lists what other people or devices could reach, and what happens without a question
 to you: a server open to the network without a login, tools you always allow, a machine

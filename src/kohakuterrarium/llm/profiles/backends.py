@@ -193,6 +193,11 @@ def profile_transaction():
         lock.release()
 
 
+def in_snapshot() -> bool:
+    """Whether profiles are resolved here from one reading of the store, or a trial."""
+    return _snapshot.get() is not None
+
+
 def editing_profiles() -> bool:
     snapshot = _snapshot.get()
     return snapshot is not None and snapshot[1]
@@ -275,7 +280,7 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             name="grok-subscription",
             backend_type="grok-subscription",
             provider_name="grok-subscription",
-            provider_native_tools=["grok_image_gen", "video_gen"],
+            provider_native_tools=["image_gen", "video_gen"],
         ),
         "openai": LLMBackend(
             name="openai",

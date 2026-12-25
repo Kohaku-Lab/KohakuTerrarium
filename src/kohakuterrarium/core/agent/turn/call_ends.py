@@ -2,8 +2,9 @@
 
 from collections.abc import Iterable
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
+import kohakuterrarium.session.store.records.limit_told as limit_told
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -11,6 +12,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
@@ -23,6 +25,36 @@ _MORE_TEXT = (
     "beyond it. Pick up where you left off, and answer what was said meanwhile.]"
 )
 _MORE_SHOWN = "You allowed more. The creature goes on."
+
+
+class TeamMoney(Protocol):
+    """The creatures below one creature and the limits above it; ``Agent.team_money``."""
+
+    async def costs(self) -> list[tuple[str, dict[str, float]]]:
+        """The name of each creature below it and what it cost, as in ``llm.cost``."""
+
+    async def stopped(self) -> StopTurn | None:
+        """The end of its turn when a limit above it is reached."""
+
+    async def allow_above(self) -> bool:
+        """Raise the limit above that holds it, on whichever machine; whether one does.
+
+        Raises an ``UnansweredError`` when that machine cannot be asked."""
+
+    def held_by(self) -> str:
+        """The name of the creature above whose limit ended its last turn, else empty."""
+
+    def release(self) -> bool:
+        """Have those below go on that its limit held; whether it held any."""
+
+    def allowed(self) -> None:
+        """More was allowed: what waited beside its turns goes on."""
+
+    def bud_of(self) -> str:
+        """The name of the creature it is a bud of, else empty."""
+
+    def buds_apart(self) -> list[str]:
+        """The names of its buds that have a count of their own."""
 
 
 class AgentCallEndsMixin:
@@ -42,6 +74,12 @@ class AgentCallEndsMixin:
         self._ended_calls: list[CallEnd] = []
         self._outside_input = False
         self._turn_stopped = ""
+        # Whether the turn waits for a limit above this creature to be raised.
+        self._turn_held = False
+        # The limit that the user was last told of, until more is allowed.
+        self._limit_told: tuple[Any, ...] = ()
+        # Set by the engine: the money of the creatures below and the limits above.
+        self.team_money: TeamMoney | None = None
 
     def _open_call(self, job_id: str, kind: str, name: str, args: dict) -> None:
         given = {k: v for k, v in args.items() if not k.startswith("_")}
@@ -54,6 +92,11 @@ class AgentCallEndsMixin:
             self._awaited_background.discard(job_id)
             self._settle_wake.set()
         return self._open_calls.pop(job_id, None)
+
+    def running_call(self, job_id: str) -> tuple[str, str]:
+        """The kind (``tool`` or ``subagent``) and name of a running call; "" for others."""
+        kind, name, _args = self._open_calls.get(job_id, ("", "", {}))
+        return kind, name
 
     def _expect_background_report(self, job_id: str) -> None:
         """Note a background job whose result will start or join a turn.
@@ -92,19 +135,49 @@ class AgentCallEndsMixin:
             self._outside_input = True
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
+        if any(event.type == EventType.USER_INPUT for event in events):
+            self._note_limit_told(())
 
-    def allow_more(self) -> bool:
-        """Raise the limit of a plugin that ended the last turn, and go on with it.
+    @property
+    def has_open_work(self) -> bool:
+        """Whether the last turn was stopped, or something is not answered yet."""
+        last = self.controller.conversation.get_last_message()
+        answered = last is None or (last.role == "assistant" and not last.tool_calls)
+        return bool(self._turn_stopped) or not answered
 
+    async def allow_more(self) -> bool:
+        """Raise the limit of a plugin that is reached, and go on with what it stopped.
+
+        Those below that it held go on too. For a creature that a limit above holds, that
+        one is raised; an ``UnansweredError`` says that its machine cannot be asked.
         False when no limit is reached.
         """
-        if self.plugins is None or not self.plugins.allow_more():
-            return False
+        team = self.team_money
+        raised = self.plugins is not None and self.plugins.allow_more()
+        released = team is not None and team.release()
+        if not raised and not released:
+            return team is not None and await team.allow_above()
+        self.go_on_beyond()
+        return True
+
+    def go_on_beyond(self) -> None:
+        """Go on with what a limit stopped, now that more is allowed."""
+        self._note_limit_told(())
+        if self.team_money is not None:
+            self.team_money.allowed()
+        if not self.has_open_work:
+            return
         detail = "the user allows more than the limit"
         self.post_event(
             go_on_event(MORE_ALLOWED, _MORE_TEXT, detail, shown=_MORE_SHOWN)
         )
-        return True
+
+    async def tell_limit(self) -> bool:
+        """Tell the user of a limit that others ran into; False when none is reached."""
+        stop = await self.plugins.before_request() if self.plugins else None
+        if stop is not None:
+            self._tell_stop(stop)
+        return stop is not None
 
     async def _stopped_by_plugin(self) -> bool:
         """Report the ended calls and end the turn when a plugin asks for it.
@@ -124,6 +197,34 @@ class AgentCallEndsMixin:
         if stop is None:
             return False
         self._turn_stopped = stop.reason
+        self._turn_held = stop.note is not None
+        self._tell_stop(stop)
+        return True
+
+    def _note_limit_told(self, told: tuple[Any, ...]) -> bool:
+        """Remember the limit the user is told of, in the session too; whether it is new."""
+        if told == self._limit_told:
+            return False
+        self._limit_told = told
+        if self._session_output is not None:
+            self._session_output.keep_limit_told(told)
+        return True
+
+    def _follow_limit(self) -> None:
+        """Know from the session attached last which limit the user was told of."""
+        if not self._limit_told:
+            self._limit_told = limit_told.read(self.session_store, self.config.name)
+        else:
+            self._session_output.keep_limit_told(self._limit_told)
+
+    def _tell_stop(self, stop: StopTurn) -> None:
+        """Show the user why the turn ended, the same limit once until somebody writes."""
+        if (limit := stop.parts.get("limit")) is not None:
+            if not self._note_limit_told((stop.note is None, limit)):
+                return
+        if stop.note is not None:
+            tell_note(self.output_router, stop.note)
+            return
         self.output_router.notify_activity(
             "processing_error",
             f"Stopped: {stop.reason}",
@@ -134,4 +235,3 @@ class AgentCallEndsMixin:
                 **({"stop_parts": dict(stop.parts)} if stop.parts else {}),
             },
         )
-        return True

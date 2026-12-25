@@ -8,7 +8,6 @@ those payloads report.
 
 from typing import Any
 
-from kohakuterrarium.core.given.part import given_rules
 from kohakuterrarium.core.jobs.child_costs import ChildCosts
 from kohakuterrarium.llm.cost import (
     add_cost,
@@ -20,7 +19,10 @@ from kohakuterrarium.llm.cost import (
 )
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+given_rules = deferred("kohakuterrarium.core.given.part:given_rules")
 
 logger = get_logger(__name__)
 
@@ -54,10 +56,11 @@ class TokenLedger:
     a different store is seen the ledger takes the field-wise maximum of its
     own and the persisted totals, so resume, store merges and splits keep
     lifetime figures. ``context_tokens`` is the prompt size of the most recent
-    LLM call and drops to zero when the conversation is compacted or cleared.
+    LLM call, or the ``context_used`` it reports, and drops to zero when the conversation is compacted or cleared.
     ``total`` is always ``prompt + completion``. ``cost`` holds what the tokens
     cost, in the shape of :mod:`kohakuterrarium.llm.cost`. ``children`` holds what
-    sub-agents and helpers cost, which is not in the totals.
+    sub-agents and helpers cost, which is not in the totals. ``before`` is the part of
+    ``cost`` from before the session was forked, and ``forked_at`` when that was.
     """
 
     def __init__(self) -> None:
@@ -66,6 +69,8 @@ class TokenLedger:
         self.completion = 0
         self.cached = 0
         self.cost = no_cost()
+        self.before = no_cost()
+        self.forked_at = 0.0
         self.context_tokens = 0
         self._context_known = False
         self._seeded_store: Any = None
@@ -86,22 +91,30 @@ class TokenLedger:
             raw = store.state.get(f"{namespace}:token_usage")
         except Exception:
             raw = None
+        self._seed_before(store, namespace, llm)
         if not isinstance(raw, dict):
             return
-        before = {}
         for field, persisted_key, event_key in _PERSISTED_KEYS:
             persisted = _as_int(raw.get(persisted_key, raw.get(event_key)))
-            before[event_key] = persisted
             setattr(self, field, max(getattr(self, field), persisted))
-        cost = cost_fields(raw)
-        if not cost:
-            provider, model = identity(llm)
-            cost = estimated_cost(model, before, covered=is_subscription(provider))
-        for name, persisted in cost.items():
-            self.cost[name] = max(self.cost[name], persisted)
+        _raise_to(self.cost, _cost_of(raw, llm))
         if not self._context_known and "last_prompt_tokens" in raw:
             self.context_tokens = _as_int(raw.get("last_prompt_tokens"))
             self._context_known = True
+
+    def _seed_before(self, store: Any, namespace: str, llm: Any) -> None:
+        """Take over what was used before the session was forked."""
+        try:
+            raw = store.state.get(f"{namespace}:used_before")
+        except Exception:
+            raw = None
+        if isinstance(raw, dict):
+            _raise_to(self.before, _cost_of(raw, llm))
+            self.forked_at = max(self.forked_at, float(raw.get("until") or 0))
+
+    def own_cost(self) -> dict[str, float]:
+        """What the tokens cost since the session was forked, or from its start."""
+        return {name: max(0, v - self.before[name]) for name, v in self.cost.items()}
 
     def add(self, usage: dict[str, Any], llm: Any = None) -> dict[str, float]:
         """Account one call to ``llm``, take its prompt as context fill, return its cost."""
@@ -109,7 +122,7 @@ class TokenLedger:
         self.prompt += prompt
         self.completion += _as_int(usage.get("completion_tokens"))
         self.cached += _as_int(usage.get("cached_tokens"))
-        self.context_tokens = prompt
+        self.context_tokens = _as_int(usage.get("context_used")) or prompt
         self._context_known = True
         cost = call_cost(llm, usage)
         add_cost(self.cost, cost)
@@ -136,6 +149,23 @@ class TokenLedger:
             "total": self.total,
             **self.cost,
         }
+
+
+def _cost_of(raw: dict[str, Any], llm: Any) -> dict[str, float]:
+    """The cost of persisted totals; those without one are taken as tokens of ``llm``."""
+    if cost := cost_fields(raw):
+        return cost
+    used = {
+        event: _as_int(raw.get(key, raw.get(event)))
+        for _, key, event in _PERSISTED_KEYS
+    }
+    provider, model = identity(llm)
+    return estimated_cost(model, used, covered=is_subscription(provider))
+
+
+def _raise_to(total: dict[str, float], known: dict[str, float]) -> None:
+    for name, amount in known.items():
+        total[name] = max(total[name], amount)
 
 
 def usage_beside(used: dict[str, Any]) -> dict[str, int | float]:
@@ -171,7 +201,10 @@ def token_snapshot(agent: Any) -> dict[str, Any]:
 
 
 async def whole_cost(agent: Any) -> dict[str, float]:
-    """What ``agent`` and its sub-agents cost in this session, also before a resume."""
+    """What ``agent`` and its sub-agents cost in this session, also before a resume.
+
+    What a forked session took over from the other one is not in it.
+    """
     ledger = ledger_for(agent)
     children, store = ledger.children, getattr(agent, "session_store", None)
     if store is not None and not children.is_whole:
@@ -184,9 +217,15 @@ async def whole_cost(agent: Any) -> dict[str, float]:
                 error=str(exc),
             )
             events = []
-        children.take_saved(events)
+        # What was there before a fork or a bud was spent by another one.
+        since = ledger.forked_at
+        children.take_saved(
+            e
+            for e in events
+            if (e.get("ts") or 0) >= since and not e.get("inherited_from")
+        )
     total = children.total()
-    add_cost(total, ledger.cost)
+    add_cost(total, ledger.own_cost())
     return total
 
 

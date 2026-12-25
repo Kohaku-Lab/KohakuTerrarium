@@ -129,7 +129,7 @@ def merge_summary(
     error_turns: list[int] = []
     compact_turns: list[int] = []
     hot_turns: list[dict[str, Any]] = []
-    subagents = no_usage()
+    subagents, sides = no_usage(), no_usage()
     present = {name for _sid, part in per_member for name in part.get("present") or ()}
     left = [
         creature
@@ -143,8 +143,9 @@ def merge_summary(
                 seen_agents.add(a)
                 agents.append(a)
         t = payload.get("totals") or {}
-        used = t.get("subagents") or {}
-        _add_usage(subagents, _usage_from_event({**used, **_token_fields(used)}))
+        for whole, part in ((subagents, "subagents"), (sides, "side_conversations")):
+            used = t.get(part) or {}
+            _add_usage(whole, _usage_from_event({**used, **_token_fields(used)}))
         totals_acc["turns"] += int(t.get("turns") or 0)
         tk = t.get("tokens") or {}
         totals_acc["prompt_tokens"] += int(tk.get("prompt") or 0)
@@ -195,6 +196,7 @@ def merge_summary(
             "cost_usd": totals_acc["cost_usd"] if totals_acc["cost_seen"] else None,
             **{note: totals_acc[note] for note in COST_NOTES},
             "subagents": usage_totals(subagents),
+            "side_conversations": usage_totals(sides),
             "tool_calls": totals_acc["tool_calls"],
             "errors": totals_acc["errors"],
             "compacts": totals_acc["compacts"],

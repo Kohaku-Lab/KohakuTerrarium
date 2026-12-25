@@ -9,6 +9,8 @@ one that is not called here fails the test.
 import asyncio
 import json
 import re
+import shutil
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
 from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.core.given.played.converter.here import CONVERTER
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
@@ -28,6 +31,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
+from kohakuterrarium.studio.setup.detect import logins
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
@@ -104,7 +108,10 @@ class _Script:
                 (operation, f"{type(exc).__name__}: {self._plain(str(exc))}")
             )
             return None
-        self.answers.append((operation, self._plain(answer)))
+        told = self._plain(answer)
+        if operation == "raising.faces":
+            told = re.sub(r': "[\w-]+"', ': "<figure>"', told)
+        self.answers.append((operation, told))
         return answer
 
     def node(self) -> str:
@@ -123,6 +130,11 @@ class _Script:
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         # Each creature is given a figure at random.
         text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
+        text = re.sub(
+            r'"looks": \{[^}]*\}',
+            lambda all_: re.sub(r': "[\w-]+"', ': "<figure>"', all_[0]),
+            text,
+        )
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
@@ -315,6 +327,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     for choice in ("ask", "free", "settings"):
         await ask("approvals.choose_for_one", **one, choice=choice)
 
+    # Which model draws for it: it has no tool for that.
+    one = {"creature_id": alice, "settings": {"model": "", "last_pictures": -1}}
+    assert await ask("pictures.of_one", **one) == {"has": False}
+    await ask("pictures.choose_for_one", **one, model="openai/gpt-image-2")
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -433,8 +450,6 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         name="second",
     )
     member = team["creatures"][0]["creature_id"]
-    answer = {"line": "/status", "output": "fine", "error": None}
-    assert await ask("creatures.keep_answer", creature_id=member, **answer)
     order = {"text": "Count the tiles.", "background_wait": 0}
     task = {"order": order, "authority": asker, "language": "en"}
     done = await ask("creatures.task", creature_id=member, **task)
@@ -475,6 +490,14 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
         kept = await ask("rooms.decisions", **room)
         assert [m["message_id"] for m in kept] == left
+    # What another machine said last of when a channel is read holds here too.
+    graph_id = part["graph_id"]
+    for at, mode, holds in ((2.0, "named", "named"), (1.0, "everyone", "named")):
+        channels = {"talk": {"mode": mode, "changed_at": at}}
+        await ask("rooms.attention_join", graph_id=graph_id, channels=channels)
+        kept = await ask("rooms.attention_read", graph_id=graph_id)
+        assert kept["talk"]["mode"] == holds
+    assert await ask("rooms.read_now", **room) == []
     assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
@@ -489,6 +512,28 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         args={"creature_id": member, "parent_id": "lead-elsewhere"},
     )
     assert engine.get_creature(member).parent_creature_id == "lead-elsewhere"
+    # What stands in a channel before a creature here joins it, and the money of a team.
+    row = {
+        "sender": "ivy",
+        "content": "Which tiles?",
+        "message_id": "m-early",
+        "ts": time.time(),
+    }
+    plan = {"graph_id": part["graph_id"], "name": "early"}
+    await ask("group.change", change="create_channel", args=plan)
+    joins = {"creature_id": member, "channel": "early"}
+    await ask("group.earlier", **joins, rows=[row], task_follows=False)
+    here = engine.get_creature(member)
+    await engine.connect(member, member, channel="early")
+    await wait_until(
+        lambda: "Which tiles?" in str(here.agent.controller.conversation.to_messages())
+        or any("Which tiles?" in str(one.prompt_override) for one in posted)
+    )
+    gone = {"rex_old": {**no_cost(), "name": "rex", "cost_usd": 1.5}}
+    spent = {"to": member, "word": "gone", "value": gone}
+    assert await ask("group.money", **spent) is True
+    assert await ask("group.money", **{**spent, "to": "nobody"}) is False
+    assert await ask("group.allow_more", to="nobody", held=member) is False
     near = {"machines": ["w2"], "creator": "lead", "has_team": False}
     await ask("group.kin", kin={member: near})
     assert kin_elsewhere(engine, member) == near
@@ -507,6 +552,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         parts=[{**part, "machine": "w1"}],
     )
     assert listed is None or listed["error"] is None
+    # The programs of this machine that can work in a team; one it does not know.
+    assert await ask("programs.look", lang="en")
+    await ask("programs.prepare", program="other", lang="en", may_install=False)
     # This process is no worker, so there is nothing to start at a login.
     no_worker = {"supported": False, "on": False, "gone": ""}
     assert await ask("login.state") == no_worker
@@ -517,6 +565,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await wait_until(lambda: not any(is_at_work(one) for one in members))
     await ask("sessions.reread", session_id=team["session_id"])
     await _raise_creatures(ask, script, engine, team["session_id"])
+    await _become_two(ask, engine, alice)
     await ask("sessions.stop", session_id=team["session_id"])
     path = str(engine._session_stores[sid].path)
     # Who deletes a session hears that it runs, and stops it.
@@ -552,7 +601,7 @@ async def _raise_creatures(
 
     config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
     daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
-    text = yaml.safe_dump(config | {"triggers": [daily]})
+    text = yaml.safe_dump(config | {"triggers": [daily], "look": "jade"})
     (folder / "config.yaml").write_text(text, encoding="utf-8")
 
     await ask("raising.before", at=at)
@@ -571,6 +620,29 @@ async def _raise_creatures(
     while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)
+    assert set(await ask("raising.faces", ref=str(folder))) == {""}
+    shown = await ask("raising.looks", creatures=str(folder.parent))
+    # A copy is shown like it at once, and what is given away names its picture.
+    twin = shutil.copytree(folder, folder.parent / "twin")
+    for one in (folder, twin):
+        config = yaml.safe_load((one / "config.yaml").read_text(encoding="utf-8"))
+        config.pop("look", None)
+        (one / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    await ask("raising.copied", source=str(folder), copy=str(twin))
+    looks = await ask("raising.looks", creatures=str(folder.parent))
+    assert looks[twin.name] == looks[folder.name] == shown[folder.name] == "jade"
+    gift = shutil.copytree(folder, script.root / "gift" / folder.name)
+    source, gifts = str(folder.parent), str(gift.parent)
+    await ask("raising.given", source=source, given=gifts)
+    config = yaml.safe_load((gift / "config.yaml").read_text(encoding="utf-8"))
+    assert config["look"] == "jade"
+    # A picture chosen where a copy of it runs is its own too.
+    ref = str(folder)
+    await ask("raising.went_out", ref=ref, folder="sent-1")
+    there = {"place": "/there/sent-1", "name": folder.name}
+    await ask("raising.picked_there", **there, look="ruby")
+    assert await ask("raising.faces", ref=ref) == {"": "ruby"}
+    shutil.rmtree(twin)
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])
@@ -578,6 +650,9 @@ async def _raise_creatures(
     kept = (await ask("raising.generations", at=at))["generations"]
     assert [one["by"] for one in kept] == ["keeper", "hand"]
     first = kept[-1]["id"]
+    changed = await ask("raising.changed", at=at, generation=first, since="")
+    assert changed["now"]["id"] == first
+    await ask("raising.show", at=at, what="files")
     paired = await ask("raising.compare", at=at, left=kept[0]["id"], right="")
     assert len(paired["compared"]["sides"]) == 2
     await ask("raising.say_to_both", at=at, messages=["Hi"])
@@ -589,6 +664,32 @@ async def _raise_creatures(
     elsewhere = str(script.root / "elsewhere")
     moved = await ask("raising.work_in", at=at, folder=elsewhere)
     assert moved["trial"]["works_in"] == elsewhere
+    await ask("raising.skills", at=at)
+    read = {"path": str(folder / "config.yaml")}
+    await ask("raising.use_tool", at=at, tool="read", args=read)
+    assert (await ask("raising.sizes", at=at))["loaded"]
+    assert (await ask("raising.tool", at=at, tool="memory"))["description"]
+    skill = folder / "prompts" / "skills" / "sing" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text(
+        "---\nname: sing\ndescription: Sing.\n---\nLa.\n", encoding="utf-8"
+    )
+    one = {"at": at, "kind": "skill", "name": "sing"}
+    assert (await ask("raising.part", **one))["body"].strip() == "La."
+    written = {"description": "Sing.", "body": "La, la."}
+    assert (await ask("raising.write_part", **one, change=written))["body"] == "La, la."
+    assert "La, la." in skill.read_text(encoding="utf-8")
+    # One more makes a team of it, and it is one again without that one.
+    for name, ends in (
+        ("owl", ("raising.remove_creature", {"name": "owl"})),
+        ("jay", ("raising.back_to_one", {"as_before": False})),
+    ):
+        crew = await ask("raising.add_creature", at=at, name=name)
+        team = {**at, "folder": crew["folder"]}
+        members = (await ask("raising.team", at=team))["members"]
+        assert name in [one["name"] for one in members] and len(members) == 2
+        operation, args = ends
+        assert (await ask(operation, at=team, **args))["folder"] == at["folder"]
     assert await ask("raising.start_over", at=at, kind="trial")
     assert await ask("raising.rename", at=at, name="wren")
     assert await ask("raising.look", at=at) == {"moved_to": "wren"}
@@ -596,6 +697,17 @@ async def _raise_creatures(
     assert (await ask("raising.look", at=at))["keeper"]["session_id"]
     await ask("raising.forget", at=at)
     assert set(engine._session_stores) == running
+
+
+async def _become_two(ask, engine: Terrarium, creature: str) -> None:
+    """Make a bud of a creature, and have it give back what it learned."""
+    assert (await ask("sessions.bud_before", creature_id=creature))["cannot"] == ""
+    bud = await ask("sessions.bud", creature_id=creature, task="Look around")
+    two = [engine.get_creature(one) for one in (creature, bud["creature_id"])]
+    await wait_until(lambda: not any(is_at_work(one) for one in two))
+    await ask("sessions.give_back", creature_id=bud["creature_id"])
+    await wait_until(lambda: bud["creature_id"] not in engine, timeout=20)
+    await wait_until(lambda: not is_at_work(two[0]))
 
 
 async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
@@ -690,6 +802,7 @@ class TestStudioNodeIntegration:
         monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
         monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
         monkeypatch.setattr(PROGRAM, "path_of", lambda name: None)
+        monkeypatch.setattr(logins, "signed_in", lambda _program: False)
         monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
         monkeypatch.setattr(CONVERTER, "set_up", _fetch_nothing)
         scripts = {}

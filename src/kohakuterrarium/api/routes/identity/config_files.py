@@ -1,8 +1,7 @@
 """List, read, and safely write whitelisted identity configuration files.
 
 The routes never accept arbitrary paths. Structured content is validated before
-persistence, writes support optimistic concurrency, and affected in-process
-caches are invalidated when possible so subsequent reads observe the edit.
+persistence, and writes support optimistic concurrency.
 """
 
 from contextlib import nullcontext
@@ -19,11 +18,9 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.identity import api_keys as _api_keys_mod
 from kohakuterrarium.studio.identity.drive_settings import (
     settings as _drive_settings_mod,
 )
-from kohakuterrarium.studio.identity.llm import profiles as _llm_profiles_mod
 from kohakuterrarium.terrarium.drive.errors import (
     DriveSettingsConflictError,
     DriveValidationError,
@@ -35,9 +32,6 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.codex.image.budget import valid_image_count
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_atomic
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 router = Router()
 
@@ -156,13 +150,8 @@ def _read_sync(name: str) -> ConfigFileContent:
     )
 
 
-def _validate_and_reload(name: str, path: Path, content: str) -> None:
-    """Validate structured content and invalidate affected runtime caches.
-
-    Parse failures reject the write. Cache invalidation is best-effort because a
-    successfully persisted file should not be reported as a failed write merely
-    because an in-process cache could not refresh.
-    """
+def _validate(name: str, path: Path, content: str) -> None:
+    """Refuse content that cannot be read as what the file holds."""
     kind = _kind_for(path)
     try:
         if kind == "yaml":
@@ -185,19 +174,6 @@ def _validate_and_reload(name: str, path: Path, content: str) -> None:
             _drive_settings_mod.parse_settings(parsed)
         except DriveValidationError as e:
             raise HTTPException(400, f"drive-settings schema error: {e}") from e
-
-    try:
-        if name == "llm_profiles":
-            if hasattr(_llm_profiles_mod, "invalidate_cache"):
-                _llm_profiles_mod.invalidate_cache()
-        elif name == "mcp_servers":
-            # MCP servers are loaded fresh on demand, so no cache can become stale.
-            pass
-        elif name == "api_keys":
-            if hasattr(_api_keys_mod, "invalidate_cache"):
-                _api_keys_mod.invalidate_cache()
-    except Exception as e:  # pragma: no cover - reload best-effort
-        logger.warning("config hot-reload failed", file=name, error=str(e))
 
 
 def _write_drive_settings(path: Path, body: ConfigFileWrite, new_bytes: bytes) -> dict:
@@ -252,7 +228,7 @@ def _write_sync(name: str, body: ConfigFileWrite) -> dict:
             ).hexdigest()
             if actual != body.sha256_expected:
                 raise HTTPException(409, "file changed externally since you opened it")
-        _validate_and_reload(name, path, body.content)
+        _validate(name, path, body.content)
         if name == "llm_profiles":
             write_profile_bytes(path, new_bytes)
         else:

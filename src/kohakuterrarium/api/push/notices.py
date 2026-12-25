@@ -6,11 +6,11 @@ The page gives the words when it switches a device on, with ``{target}``, ``{sum
 
 import hashlib
 import json
-import re
 from urllib.parse import urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
+    CRASHED,
     CUT_OFF,
     GEMS,
     GIVEN,
@@ -19,6 +19,7 @@ from kohakuterrarium.api.push.items import (
     WAITS,
     Item,
 )
+from kohakuterrarium.utils.wording.plain import plain_text
 
 # The texts a page gives, and how long one may be.
 WORDS = (
@@ -28,6 +29,8 @@ WORDS = (
     "allowTool",
     "cutOffBody",
     "cutOffMany",
+    "crashedBody",
+    "crashedMany",
     "completedTitle",
     "completedBody",
     "completedBodySummary",
@@ -53,17 +56,6 @@ TEST = "test"
 def _short(text: str, most: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= most else text[: most - 1].rstrip() + "…"
-
-
-# What marks a text in Markdown: headings, quotes, lists, emphasis, code and links.
-_LINE_MARKS = re.compile(r"^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+|```.*$)", re.MULTILINE)
-_LINKS = re.compile(r"!?\[([^\]]*)\]\([^)\s]*\)")
-_MARKS = re.compile(r"\*\*|~~|`")
-
-
-def plain(text: str) -> str:
-    """``text`` without the marks of Markdown, which a notification does not draw."""
-    return _MARKS.sub("", _LINKS.sub(r"\1", _LINE_MARKS.sub("", text)))
 
 
 def _say(device: PushDevice, word: str, **values: str) -> str:
@@ -92,7 +84,7 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
     """Title and text. Of an approval only the tool is named, never what it would do."""
     target, preview = _target(item, device), device.wants.get("preview", False)
     if item.kind == TOLD:
-        text = _short(plain(item.text), SUMMARY) if preview else ""
+        text = _short(plain_text(item.text), SUMMARY) if preview else ""
         more = _say(device, "toldMore", n=str(item.more)) if item.more else ""
         first = text or _say(device, "toldBody", target=target)
         return target, "\n".join(part for part in (first, more) if part)
@@ -101,18 +93,23 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         word = "givenPearl" if item.how == "pearl" else "givenSession"
         # A device of before has no words for it.
         return _say(device, word, name=name) or name, copy
-    if item.how == CUT_OFF:
-        word = "cutOffMany" if item.more else "cutOffBody"
+    if item.how in (CUT_OFF, CRASHED):
+        one, many = ("cutOffBody", "cutOffMany")
+        if item.how == CRASHED:
+            one, many = ("crashedBody", "crashedMany")
+        word = many if item.more else one
         # A device of before has no words for it.
         text = _say(device, word, target=target, n=str(item.more + 1))
         text = text or _say(device, "waitingBody", target=target)
         return _say(device, "waitingTitle"), text
     if item.kind == WAITS:
         title, short, long = "waitingTitle", "waitingBody", "waitingBodySummary"
-        said = _say(device, "allowTool", tool=item.tool) if item.tool else item.text
+        said = plain_text(item.text)
+        if item.tool:
+            said = _say(device, "allowTool", tool=item.tool)
     elif item.how == "completed":
         title, short, long = "completedTitle", "completedBody", "completedBodySummary"
-        said = plain(said)
+        said = plain_text(said)
     else:
         title, short, long, said = "stoppedTitle", "stoppedBody", "stoppedBody", ""
     summary = _short(said, SUMMARY) if preview else ""

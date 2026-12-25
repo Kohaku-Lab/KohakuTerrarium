@@ -1,10 +1,11 @@
-/* Less motion asked for: what moves is simply there. What turns while something is at work
+/* Less motion asked for: what moves is simply there. Any other duration than none would be a
+   transition of every property of every element. What turns while something is at work
    fades slowly in its place instead, so that it still tells it from what rests. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }

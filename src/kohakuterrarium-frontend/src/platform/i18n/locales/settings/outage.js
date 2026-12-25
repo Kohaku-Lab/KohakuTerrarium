@@ -13,7 +13,7 @@ export default {
   "zh-TW": {
     "settings.outage.title": "服務沒有回應時",
     "settings.outage.hint":
-      "模型的服務停擺、過載或連不上時，生物會等待，然後自己接著做。等待會越來越久：第一次的 1、2、4、10、20 倍。金鑰錯誤或額度用完時不會等。",
+      "模型服務掛掉、過載或連不上時，生物會等，然後自己接著做。等的時間越來越久：第一次的 1、2、4、10、20 倍。金鑰錯誤或額度用完時不等。",
     "settings.outage.on": "等待並重試",
     "settings.outage.tries": "次數",
     "settings.outage.endless": "0：沒有上限",
@@ -21,7 +21,7 @@ export default {
     "settings.outage.saved": "已儲存",
   },
   "zh-CN": {
-    "settings.outage.title": "服务没有回应时",
+    "settings.outage.title": "服务没有响应时",
     "settings.outage.hint":
       "模型的服务中断、过载或连不上时，生物会等待，然后自己接着做。等待会越来越久：第一次的 1、2、4、10、20 倍。密钥错误或额度用完时不会等。",
     "settings.outage.on": "等待并重试",

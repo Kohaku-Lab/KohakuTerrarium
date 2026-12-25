@@ -1,6 +1,6 @@
 ---
 title: MCP 服务器
-summary: 在一个统一的 MCP 端点上注册多个工作区，连接外部客户端，管理工具任务，并按需启用本地生物或子代理委派。
+summary: 在一个统一的 MCP 端点上注册多个工作区，让外部客户端连上来，管理工具任务，需要时还能把任务委派给本地的生物或子代理。
 tags:
   - guides
   - mcp
@@ -9,44 +9,44 @@ tags:
 
 # MCP 服务器
 
-MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT 能力。客户端可以直接调用文件与命令工具，也可以按需把任务委派给本地生物或一次性子代理。仅使用直接工具时，不会创建生物，也不会启动本地模型。
+有了 MCP 服务器，外部的 MCP 客户端就能在这台机器上注册过的工作区里使用 KT 的能力。客户端可以直接调用文件和命令工具，也可以把任务委派给本地的生物或一次性子代理。只用直接工具时，不会创建生物，也不会启动本地模型。
 
-`kt mcp-serve` 在每个 KT 配置环境中管理一个**统一端点**：一个后台进程、一个具备验证机制的 Streamable HTTP 端点，以及选用的托管 ngrok 或 Cloudflare 隧道。你在这个端点上注册一个或多个工作区，客户端通过 `workspace_id` 选择要操作的目录。本指南介绍的是“让外部客户端调用 KT”；若要让生物调用其他 MCP 服务器，请阅读 [MCP 客户端配置](mcp.md)。
+每个 KT 配置环境里，`kt mcp-serve` 管一个**统一端点**：一个后台进程、一个带认证的 Streamable HTTP 端点，外加一条可选的、由 KT 托管的 ngrok 或 Cloudflare 隧道。你在端点上注册一个或多个工作区，客户端用 `workspace_id` 指定要操作哪个目录。这一页讲的是“让外部客户端调用 KT”；要让生物去调用别的 MCP 服务器，看 [MCP 客户端配置](mcp.md)。
 
-> **开放前请确认权限范围。** 默认工具包含文件写入和命令执行；工作区是默认执行目录，**不是沙盒**。完整连接 URL 含访问密钥，持有它即可访问该端点上**所有已注册的工作区**，应当按凭据保管。详细说明见 [访问与隔离边界](#访问与隔离边界)。
+> **开放之前先想清楚给了多大权限。** 默认工具能写文件、执行命令。工作区只是默认的执行目录，**不是沙箱**。完整的连接 URL 里带着访问密钥，拿到它就能访问这个端点上**所有已注册的工作区**，要像密码、凭据一样保管。详见[访问与隔离边界](#访问与隔离边界)。
 
-要从网页版 ChatGPT 使用这台电脑，照着 [连接 ChatGPT](#连接-chatgpt) 做即可。其他首次使用的情况从 [首次接入](#首次接入) 开始。已经连通时，可直接查看 [注册与管理工作区](#注册与管理工作区)、[调用工具与管理任务](#调用工具与管理任务)、[自定义直接工具与插件](#自定义直接工具与插件) 或 [委派给本地生物或子代理](#委派给本地生物或子代理)。从旧版“每个工作区一个端点”升级时，见 [从旧版按工作区端点迁移](#从旧版按工作区端点迁移)；连接或运行异常见 [故障排查](#故障排查)。
+想在网页版 ChatGPT 里使用这台电脑，照着[连接 ChatGPT](#连接-chatgpt) 做。其他情况的第一次使用，从[首次设置](#首次设置)开始。已经连通了，直接看[注册与管理工作区](#注册与管理工作区)、[调用工具与管理任务](#调用工具与管理任务)、[自定义直接工具与插件](#自定义直接工具与插件)或[委派给本地生物或子代理](#委派给本地生物或子代理)。从以前“每个工作区一个端点”的版本升级，看[从旧版按工作区端点迁移](#从旧版按工作区端点迁移)。连不上或运行不正常，看[故障排查](#故障排查)。
 
 ## 在哪里设置
 
-网页上用按钮就能做到同样的事，而且每个 Agent 各自登录：[让 Agent 使用这台电脑](use-from-outside.md#让-agent-使用这台电脑)。反过来，让生物调用 MCP 服务器的工具，见 [MCP](mcp.md)。
+网页上点按钮也能做同样的事，而且每个 Agent 单独登录：[让 Agent 使用这台电脑](use-from-outside.md#让-agent-使用这台电脑)。反过来，让生物调用某个 MCP 服务器的工具，见 [MCP](mcp.md)。
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 为当前目录开启临时网址 | | | `kt mcp-serve start`、`start --temporary` |
-| 首次设置、更换入口 | | | `kt mcp-serve setup` |
-| 启动、停止、查看状态 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
-| 取得连接 URL、更换其中的密钥 | | | `kt mcp-serve url`、`rotate` |
-| 加入或删除工作区 | | | `kt mcp-serve workspace` |
+| 给当前目录开一个临时网址 | | | `kt mcp-serve start`、`start --temporary` |
+| 做设置、换接入方式 | | | `kt mcp-serve setup` |
+| 启动、停止、看状态 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
+| 取连接 URL、换掉其中的密钥 | | | `kt mcp-serve url`、`rotate` |
+| 添加或移除工作区 | | | `kt mcp-serve workspace` |
 
 ## 连接 ChatGPT
 
-网页版 ChatGPT 通过一个公开的 HTTPS 网址连到这台电脑。先用临时网址试试：不需要账号，也不需要设置。日常使用请改用[固定网址](#日常使用固定网址)，或不需要公开网址的 [OpenAI 自己的隧道](#不需要公开网址openai-自己的隧道)。其他入口见 [准备条件与接入模式](#准备条件与接入模式)。
+网页版 ChatGPT 要通过一个公开的 HTTPS 网址才能连到这台电脑。先用临时网址试试：不用账号，也不用设置。要天天用，就换成[固定网址](#日常使用固定网址)，或者用不需要公开网址的 [OpenAI 自家隧道](#不用公开网址openai-自家的隧道)。其他接入方式见[准备条件与接入模式](#准备条件与接入模式)。
 
-### 先试试：临时网址
+### 先试一下：临时网址
 
-到要让 ChatGPT 工作的目录：
+进到想让 ChatGPT 干活的目录：
 
 ```powershell
 cd ./my-project
 kt mcp-serve start
 ```
 
-它会在 Cloudflare 开启一个临时网址，把这个目录注册为工作区，等到网址真的有响应，再显示要粘贴的完整 URL。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并检查它的指纹。已经安装的 `cloudflared` 会直接使用。
+它会在 Cloudflare 上开一个临时网址，把这个目录注册为工作区，等网址真的能响应了，再打印出完整 URL 供你粘贴。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并校验它的指纹。电脑上已经装了 `cloudflared` 的话，就直接用现成的。
 
-URL 的形式为 `https://four-random-words-here.trycloudflare.com/mcp/<密钥>`。**每次启动的网址和密钥都是新的**，运行 `kt mcp-serve restart` 之后，以及 `cloudflared` 必须自行重新启动时也一样。这时要在 ChatGPT 中换上新的 URL；`kt mcp-serve url` 会显示当前的 URL。Cloudflare 不保证这种网址一直可用。
+URL 长这样：`https://four-random-words-here.trycloudflare.com/mcp/<secret>`。**每次启动，网址和密钥都会换新的**；执行 `kt mcp-serve restart` 之后、`cloudflared` 不得不自己重启时也一样。换了之后要到 ChatGPT 里把 URL 换掉，当前的 URL 用 `kt mcp-serve url` 查看。Cloudflare 不保证这种网址一直可用。
 
-这些都不会保存。已经设置了其他入口时，也可以另外开启临时网址，原来的设置不变：
+这些都不会保存。已经设置好别的接入方式时，也可以另外开一个临时网址，原来的设置不动：
 
 ```powershell
 kt mcp-serve start --temporary
@@ -54,35 +54,35 @@ kt mcp-serve start --temporary
 
 ### 在 ChatGPT 中
 
-1. 打开 [插件](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
-2. 输入名称。在 **Connection** 下方的 **Server URL** 粘贴命令行显示的完整 URL。认证方式选 **No authentication**：密钥已经在 URL 里。
-3. 阅读警告，点 **I understand and want to continue**，再点 **Create as a plugin**，然后安装这个插件。
-4. 在对话的输入框输入 `@`，选择这个插件，然后提出要求，例如：“调用 `workspaces`，再显示 `my-project` 的 `tree`。”
+1. 打开[插件](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
+2. 起个名字。在 **Connection** 下，把命令行打印的完整 URL 粘贴到 **Server URL**。认证方式选 **No authentication**：密钥已经在 URL 里了。
+3. 看完警告，勾选 **I understand and want to continue**，再点 **Create as a plugin**，然后安装这个插件。
+4. 开一个对话，在输入框里输入 `@`，选中这个插件，然后提要求，比如：“调用 `workspaces`，然后给我看 `my-project` 的 `tree`。”
 
-OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https://developers.openai.com/api/docs/guides/custom-mcp-server)为准。在公司的 ChatGPT 工作区中，能不能添加服务器由管理员决定。
+OpenAI 时不时会改这些菜单，最新步骤以[他们的文档](https://developers.openai.com/api/docs/guides/custom-mcp-server)为准。如果是公司的 ChatGPT 工作区，能不能添加服务器由管理员决定。
 
-持有这个 URL 的任何人都能在这台电脑上读写文件和运行命令，注册的目录以外也可以，所以要像密码一样保管。ChatGPT 默认会在使用可能造成变更的工具之前先询问。电脑开着而且服务器在运行时才能连接：电脑重启后，再运行一次 `kt mcp-serve start`；使用固定网址时 URL 不变。如果 KT 的网页也用[在外面使用](use-from-outside.md)开着同一个固定网址，请见[两个程序用同一个网址](#两个程序用同一个网址)。
+谁拿到这个 URL，谁就能在这台电脑上读写文件、执行命令，注册目录之外的也行，所以要像密码一样保管。默认情况下，ChatGPT 用可能改动东西的工具之前会先问你。电脑开着、服务器在运行，连接才能用：电脑重启后要再执行一次 `kt mcp-serve start`；用固定网址的话 URL 不变。如果 KT 网页的[在外面使用](use-from-outside.md)里也开着同一个固定网址，看[两个程序用同一个网址](#两个程序用同一个网址)。
 
 ### 日常使用：固定网址
 
-以下使用 ngrok，它的免费方案就给每个账号一个固定网址。如果你在 Cloudflare 有自己的域名，见 [Cloudflare 本机管理的隧道](#cloudflare-本机管理的隧道)。
+下面用 ngrok，它的免费套餐给每个账号一个固定网址。如果你在 Cloudflare 有自己的域名，看 [Cloudflare 本地管理隧道](#cloudflare-本地管理隧道)。
 
-1. [安装 ngrok](https://ngrok.com/download)、注册账号，并把[你的 authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 存到这台电脑：
+1. [安装 ngrok](https://ngrok.com/download)，注册账号，把[你的 authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 存到这台电脑上：
 
    ```powershell
    ngrok config add-authtoken YOUR_AUTHTOKEN
    ```
 
-2. 在 [Domains](https://dashboard.ngrok.com/domains) 查看你的固定网址，形式像 `your-name.ngrok-free.dev`。
-3. 告诉 KT 使用哪个入口。模式是 `ngrok`，origin 是在这个网址前面加上 `https://`，后面不加任何东西。KT 会自己启动 ngrok，不需要运行 `ngrok http`：
+2. 在 [Domains](https://dashboard.ngrok.com/domains) 里找到你的固定网址，长得像 `your-name.ngrok-free.dev`。
+3. 告诉 KT 走哪种接入方式。模式是 `ngrok`，origin 就是这个网址前面加 `https://`，后面什么都不带。ngrok 由 KT 自己启动，不用执行 `ngrok http`：
 
    ```powershell
    kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
    ```
 
-   如果回答是 `找不到程序 ngrok`，加上 `--ngrok-bin` 并写出这个程序的完整路径。
+   如果提示 `找不到程序 ngrok`，加上 `--ngrok-bin`，后面写这个程序的完整路径。
 
-4. 到要让 ChatGPT 工作的目录，注册它、启动，并显示连接 URL：
+4. 进到想让 ChatGPT 干活的目录，注册、启动，再打印连接 URL：
 
    ```powershell
    cd ./my-project
@@ -91,28 +91,28 @@ OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https:/
    kt mcp-serve url
    ```
 
-   `start` 显示 `从外面能连到：是` 就表示已就绪，否则请见 [故障排查](#故障排查)。URL 的形式为 `https://your-name.ngrok-free.dev/mcp/<密钥>`。
+   `start` 打印出 `从外面能连到: 是` 就说明就绪了；没有的话看[故障排查](#故障排查)。URL 长这样：`https://your-name.ngrok-free.dev/mcp/<secret>`。
 
-接着照 [在 ChatGPT 中](#在-chatgpt-中) 的步骤添加。
+然后照[在 ChatGPT 中](#在-chatgpt-中)的步骤添加。
 
-### 不需要公开网址：OpenAI 自己的隧道
+### 不用公开网址：OpenAI 自家的隧道
 
-OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 让 ChatGPT 连到这台电脑，不需要公开网址，也不需要 ngrok。它的程序 `tunnel-client` 在这台电脑上运行，向 OpenAI 取回请求。
+OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 能让 ChatGPT 连到这台电脑，不需要公开网址，也不需要 ngrok。它的程序 `tunnel-client` 在本机运行，从 OpenAI 那边把请求拉过来。
 
-> **还没有用真正的 OpenAI 账号试过。** 这个模式是用 OpenAI 的程序搭配模拟的服务试的。
+> **还没用真实的 OpenAI 账号试过。** 这个模式是用 OpenAI 的程序加一个模拟服务测试的。
 
-开始之前，OpenAI 那边需要先具备以下全部：
+开始之前，OpenAI 那边要备齐这些：
 
-- 一个可以使用隧道的 OpenAI Platform 组织（个人账号有自己的组织）：创建隧道需要 **Read** 与 **Manage** 权限，运行隧道需要 **Read** 与 **Use** 权限。
-- 一个在 [Tunnels](https://platform.openai.com/settings/organization/tunnels) 创建的隧道，并关联到你使用的 ChatGPT 工作区。记下它的 ID，形式为 `tunnel_…`。
-- 一把具有隧道 **Read** 与 **Use** 权限的 [API 密钥](https://platform.openai.com/settings/organization/api-keys)。
-- 在 ChatGPT 中添加自己的 MCP 服务器的权限。
+- 一个能用隧道的 OpenAI Platform 组织（个人账号自带一个）：创建隧道要有 **Read** 和 **Manage** 权限，运行隧道要有 **Read** 和 **Use** 权限。
+- 一条在 [Tunnels](https://platform.openai.com/settings/organization/tunnels) 里建好的隧道，并关联到你用的 ChatGPT 工作区。记下它的 ID，形如 `tunnel_…`。
+- 一个带隧道 **Read** 和 **Use** 权限的 [API 密钥](https://platform.openai.com/settings/organization/api-keys)。
+- 在 ChatGPT 里添加自己的 MCP 服务器的权限。
 
 然后：
 
-1. 下载适合你系统的 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 并解压。KT 不会下载它。
-2. 用文本编辑器把 API 密钥单独存成一个文件，例如 `openai.key`。KT 只保存这个文件的路径。
-3. 设置这个模式、注册要让 ChatGPT 工作的目录，然后启动：
+1. 按你的系统下载 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 并解压。KT 不会替你下载。
+2. 用文本编辑器把 API 密钥单独存成一个文件，比如 `openai.key`。KT 只记这个文件的路径。
+3. 设置这个模式，注册想让 ChatGPT 干活的目录，然后启动：
 
    ```powershell
    kt mcp-serve setup --non-interactive --mode openai --openai-tunnel-id tunnel_0123456789abcdef0123456789abcdef --openai-key-file ./openai.key --tunnel-client-bin ./tunnel-client
@@ -121,54 +121,54 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
    kt mcp-serve start
    ```
 
-   `tunnel-client` 同时连到这个服务器和 OpenAI 时，`start` 就表示已就绪；否则会说明原因，例如 OpenAI 拒绝了密钥。如果它说 `tunnel-client` 没有回应，请在终端里运行一次那个程序：macOS 可能要你先允许它运行。
-4. 在 ChatGPT 中照 [在 ChatGPT 中](#在-chatgpt-中) 的步骤做，只有一点不同：在 **Connection** 下选择 **Tunnel**，再选你的隧道，或粘贴它的 ID。没有要粘贴的 URL；`kt mcp-serve url` 会再次显示这个 ID。
+   `tunnel-client` 既连上了本机服务器、又连上了 OpenAI，`start` 才算就绪；否则它会说明原因，比如 OpenAI 拒绝了密钥。如果提示 `tunnel-client` 没有响应，先在终端里手动运行一次这个程序：macOS 可能会先问你是否允许它运行。
+4. 在 ChatGPT 里照[在 ChatGPT 中](#在-chatgpt-中)的步骤做，只有一处不同：**Connection** 下选 **Tunnel**，再选你的隧道，或者粘贴它的 ID。这里没有 URL 可粘贴；`kt mcp-serve url` 会再显示一次这个 ID。
 
-在隧道所关联的组织与工作区中，凡是可以使用这个隧道的人都能使用这些工具，所以只关联你自己的。OpenAI 会在 120 秒后结束一个请求，大小上限为 10 MiB：较长的命令请在后台运行，见 [后台执行、查询与等待](#后台执行查询与等待)。
+在隧道关联的组织和工作区里，能用这条隧道的人就能用这些工具，所以只关联你自己的。OpenAI 在 120 秒后结束请求，单个请求上限 10 MiB：耗时长的命令放到后台跑，见[后台执行、查询与等待](#后台执行查询与等待)。
 
-## 首次接入
+## 首次设置
 
 ### 准备条件与接入模式
 
-安装包含 `kt mcp-serve` 的 KT 版本，再从下列连接模式中择一使用。除了 `cloudflare-quick` 与 `openai`，都需要你准备一个稳定的公开 HTTPS 入口：
+装一个带 `kt mcp-serve` 的 KT 版本，再选一种接入模式。除了 `cloudflare-quick` 和 `openai`，其他模式都要你自己备好一个稳定的公开 HTTPS 入口：
 
-| 模式 | 你需要准备 | KT 负责的部分 |
+| 模式 | 你要准备什么 | KT 负责什么 |
 | --- | --- | --- |
-| `cloudflare-quick` | 不需要准备，适合先试试。[临时网址](#先试试临时网址)，每次启动都是新的 | 询问后取得 `cloudflared`，并启动、监督和回收它 |
-| `ngrok` | 已安装并配置认证的 ngrok、账号和固定 HTTPS 域名 | 启动、监督和回收 ngrok 隧道进程 |
-| `cloudflare-fixed`，也可写成 `cloudflare` | 已安装的 cloudflared、一个本机管理的隧道（locally managed tunnel）、它的 UUID 与凭据文件，以及指向该隧道的固定主机名称 | 生成专用的本机 ingress 配置，并监督 cloudflared |
-| `external` | 自行维护的稳定 HTTPS 入口，并将请求转发到本机回环端口 | 只管理本地 MCP 服务，不启动或停止外部隧道 |
-| `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 创建的隧道与密钥；只供 ChatGPT 与其他 OpenAI 产品使用。见 [OpenAI 自己的隧道](#不需要公开网址openai-自己的隧道) | 启动、监督和回收 `tunnel-client` |
+| `cloudflare-quick` | 什么都不用，适合试用。给一个[临时网址](#先试一下临时网址)，每次启动都换 | 问过你之后下载 `cloudflared`，负责启动、监督和回收 |
+| `ngrok` | 装好并完成认证的 ngrok、一个账号、一个固定 HTTPS 域名 | 启动、监督和回收 ngrok 隧道进程 |
+| `cloudflare-fixed`，也可写 `cloudflare` | 装好的 cloudflared、一条本地管理隧道（locally managed tunnel）、它的 UUID 和凭据文件，以及指向这条隧道的固定主机名 | 生成专用的本地 ingress 配置，并监督 cloudflared |
+| `external` | 一个你自己维护的稳定 HTTPS 入口，把请求转发到本机回环端口 | 只管本地 MCP 服务，不启动也不停止外部隧道 |
+| `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 建好的隧道和密钥；只用于 ChatGPT 和其他 OpenAI 产品。见 [OpenAI 自家的隧道](#不用公开网址openai-自家的隧道) | 启动、监督和回收 `tunnel-client` |
 
-本地端口默认是 8765。使用 `external` 时，将入口转发到 `http://127.0.0.1:8765`；选择其他端口时相应调整。即使宿主机本身可公网访问，也需要 HTTPS 反向代理：KT 只监听回环地址，不自行终止 TLS。入口部署可参考 [反向代理部署](deployment-reverse-proxy.md)。
+本地端口默认 8765。用 `external` 模式时，把入口转发到 `http://127.0.0.1:8765`；换了端口就跟着改。哪怕主机本身能从公网访问，也得配 HTTPS 反向代理：KT 只监听回环地址，也不做 TLS 终止。入口怎么搭，见[反向代理与 TLS](deployment-reverse-proxy.md)。
 
-向导中的 **公网 HTTPS origin** 是入口的协议、域名及可选端口，例如 `https://your-domain.example`，不含 MCP 路径。它不是稍后要填写到客户端中的完整连接 URL。
+向导问的**公网 HTTPS origin**，是入口的协议、域名加可选端口，比如 `https://your-domain.example`，不带 MCP 路径。它不是之后要填进客户端的完整连接 URL。
 
-### 通过本机代理检查公网就绪
+### 通过本机网络代理检查公网就绪
 
-公网就绪检查默认直接连接，并忽略代理环境变量。主机无法可靠地直接连到公网 origin 时，可以指定一个受信任的本机 HTTP 代理来做检查：
+公网就绪检查默认直连，忽略网络代理的环境变量。如果主机直连公网 origin 不稳定，可以指定一个信得过的本机 HTTP 网络代理来做检查：
 
 ```powershell
 kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-只接受回环地址 `127.0.0.1` 或 `[::1]` 上的 `http` 代理，端口不能为零，也不能带凭据。代理会收到对公开主机名称的 CONNECT 请求，TLS 仍然启用；MCP 路径含有密钥，所以只使用受信任的代理与受信任的 TLS 根凭据。这只影响就绪检查，不影响客户端流量或隧道连接。`--clear-probe-proxy` 恢复直接检查。重启后变更才生效。检查通过只证明从所配置的检查路径可以连到，不代表每个客户端网络都可以。较旧的 KT 版本读不了已保存的代理配置：降级之前先清除它，并用这个版本重启。
+只接受回环 IP `127.0.0.1` 或 `[::1]` 上的 `http` 网络代理，端口不能是零，也不能带凭据。网络代理会收到针对公开主机名的 CONNECT 请求，TLS 照常启用；MCP 路径里带着密钥，所以只用信得过的网络代理和 TLS 根证书。这个设置只影响就绪检查，不影响客户端流量和隧道连接。`--clear-probe-proxy` 改回直连检查。改完要重启才生效。检查通过只说明从这条检查路径能连上，不代表所有客户端网络都能连上。旧版 KT 读不了保存下来的网络代理设置：要降级，先清掉它，并用当前版本重启一次。
 
-### Cloudflare 本机管理的隧道
+### Cloudflare 本地管理隧道
 
-安装 `cloudflared`，依 [Cloudflare 的说明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登录并创建本机管理的隧道。为固定主机名称创建 DNS 路由，并记下隧道 UUID 与生成的凭据文件。KT 不会创建隧道或 DNS 记录，也不管理远程配置的隧道。Quick Tunnel 是 `cloudflare-quick` 模式。
+装好 `cloudflared`，按 [Cloudflare 的文档](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/)登录并创建一条本地管理隧道。给固定主机名建好 DNS 路由，记下隧道 UUID 和生成的凭据文件。KT 不会创建隧道或 DNS 记录，也不管理远程配置的隧道。Quick Tunnel 对应的是 `cloudflare-quick` 模式。
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
 kt mcp-serve start
 ```
 
-可执行文件不在 PATH 上时使用 `--cloudflared-bin`。KT 为所配置的主机名称与 `http://127.0.0.1:<port>` 写入自己的 ingress 配置，不会修改你既有的 cloudflared YAML。更改 KT 的端口后，运行 `kt mcp-serve restart` 为新实例重新生成路由。隧道凭据文件与 MCP URL 都要当作密钥保护。访问策略或防火墙必须同时允许 MCP 客户端与 KT 的公网就绪检查。请为这个端点使用专用的隧道：KT 的连接器对其他主机名称返回 404，与其他服务或配置不同的连接器共享隧道，会干扰送往它们的流量。同一隧道有多个连接器时，它们通往这个端点的路由必须一致。较旧的 KT 版本读不了已保存的 Cloudflare 模式端点；降级之前先切换回它支持的模式。
+可执行文件不在 PATH 里时，用 `--cloudflared-bin` 指定。KT 会针对你配置的主机名和 `http://127.0.0.1:<port>` 写一份自己的 ingress 配置，不会改你现有的 cloudflared YAML。改了 KT 端口之后，执行 `kt mcp-serve restart`，为新实例重新生成路由。隧道凭据文件和 MCP URL 都要当密钥保护。访问策略或防火墙要同时放行 MCP 客户端和 KT 的公网就绪检查。给这个端点单独用一条隧道：KT 的连接器对其他主机名返回 404，跟别的服务或配置不同的连接器共用隧道，会打乱发给它们的流量。一条隧道挂多个连接器时，它们到这个端点的路由要一致。旧版 KT 读不了保存下来的 Cloudflare 模式端点；降级之前先切回它支持的模式。
 
-### 配置、注册工作区并启动
+### 设置、注册工作区、启动
 
-以下命令可以在任意目录运行，它们管理的是当前 KT 配置环境中的端点（见 [选择配置环境](#选择配置环境)）：
+这几条命令在哪个目录执行都行，管的是当前 KT 配置环境的端点（见[选择配置环境](#选择配置环境)）：
 
 ```powershell
 kt mcp-serve setup
@@ -177,33 +177,33 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`setup` 打开交互式设置向导，依序选择入口（按各自需要什么列出）、公网 origin（临时网址与 OpenAI 的隧道不需要）、本机端口、选用的 MCP 工具配置文件，以及所选隧道的可执行文件与它的配置文件或凭据。首次只使用默认工具时，可以不指定工具配置文件。保存前会显示变更摘要并要求确认；在向导中取消或输入结束（EOF）不会改动原配置。
+`setup` 打开一个交互式向导，依次问：接入方式（列表里写明每种各需要什么）、公网 origin（临时网址和 OpenAI 隧道不问）、本地端口、可选的 MCP 工具配置文件，以及所选隧道的可执行文件和配置或凭据。一开始只用默认工具的话，工具配置文件可以跳过。保存前会列出改动摘要让你确认；取消或输入结束（EOF）时，原配置原样不动。
 
-**`setup` 只保存端点配置。** 它不会注册工作区、启动服务、安装隧道软件、注册账号、创建隧道或 DNS 路由、分配域名或测试公开连通性。保存前会检查本机依赖项；各项检查的时机见 [命令参数与非交互使用](#命令参数与非交互使用)。
+**`setup` 只保存端点配置。** 它不注册工作区、不启动服务、不装隧道软件、不注册账号、不创建隧道或 DNS 路由、不分配域名，也不测试公网能不能连通。保存前会检查本地依赖；每项检查什么时候做，见[命令选项与非交互用法](#命令选项与非交互用法)。
 
-`workspace add` 以 `myproject` 为名称注册一个已存在的目录，客户端之后用这个名称作为 `workspace_id`。可以注册多个工作区；详细规则见 [注册与管理工作区](#注册与管理工作区)。`start` 会自动注册运行时所在的目录，所以在项目目录里可以省略这条命令。没有注册任何工作区时，端点也能启动，但客户端除了 `workspaces` 以外没有可操作的目录。
+`workspace add` 把一个已有目录注册为 `myproject`，之后客户端就用这个名字当 `workspace_id`。可以注册多个工作区，规则见[注册与管理工作区](#注册与管理工作区)。`start` 会自动注册它所在的目录，所以在项目目录里可以省掉这一步。一个工作区都没注册，端点也能启动，只是客户端除了 `workspaces` 之外没有可操作的东西。
 
-`start` 使用已保存的配置启动服务，没有保存配置时则使用临时网址，并等待公网就绪检查。退出码 0 表示已通过公网完成带认证的初始化，并确认连接到当前实例；非零退出码不一定表示本地进程未启动，见 [区分本地就绪与公网就绪](#区分本地就绪与公网就绪)。
+`start` 按保存的配置启动服务，什么都没保存就用临时网址，然后等公网就绪检查通过。退出码 0 表示：经公网入口做的带认证初始化成功了，连到的正是当前这个实例。退出码非零不一定说明本地进程没起来，见[本地就绪与公网就绪](#本地就绪与公网就绪)。
 
 ### 添加到客户端
 
-服务就绪后，人类可读的启动输出会显示完整连接 URL，也可通过 `kt mcp-serve url` 再次获取。在支持 Streamable HTTP 的外部客户端中添加 MCP 服务器，粘贴这个**完整 URL**，不要只填写公网 origin。
+服务就绪后，启动命令给人看的输出里会显示完整连接 URL，之后用 `kt mcp-serve url` 可以再查。在支持 Streamable HTTP 的外部客户端里添加 MCP 服务器，粘贴这个**完整 URL**，不要只填公网 origin。
 
-完整 URL 的形式为 `https://your-domain.example/mcp/<密钥>`，其中密钥是首次运行 `setup` 时生成的 43 个字符的随机串。一个配置环境只有一个 URL，它覆盖该端点上注册的所有工作区。
+完整 URL 长这样：`https://your-domain.example/mcp/<secret>`，其中密钥是 `setup` 第一次保存配置时随机生成的 43 个字符。一个配置环境只有一个 URL，管着端点上注册的所有工作区。
 
-完整 URL 含访问密钥，不要放入版本控制、普通日志或公开截图。客户端要求的工具调用确认仍由客户端处理，KT 不会绕过确认。
+完整 URL 里带访问密钥，别提交进版本控制，别写进普通日志，截图公开时也要遮住。客户端要求的工具调用确认仍然由客户端处理，KT 不会绕过。
 
-### 验证首次工具调用
+### 验证第一次工具调用
 
-连接后，先让客户端调用 `workspaces`，确认返回的列表中包含你注册的名称以及 `instance_id`；这一步不会加载任何工作区。再调用 `tree(workspace_id="myproject")` 查看工作区根目录，验证一次只读工具操作。这一步会加载该工作区的运行时，但不需要启动本地模型，也不需要写入文件。
+连上之后，先让客户端调用 `workspaces`，确认结果里有你注册的名字和一个 `instance_id`；这一步不加载任何工作区。再对工作区根目录调用 `tree(workspace_id="myproject")`，验证一次只读的工具操作。这一步会加载这个工作区的运行时，但不启动本地模型，也不写文件。
 
-到这里应分别确认四个结果：端点配置已保存、工作区已注册、服务器公网就绪、客户端实际能调用工具。只看到 `setup` 成功，并不代表后面几步已经完成。
+到这里要分别确认四件事：端点配置存好了、工作区注册了、服务器公网就绪、客户端确实能调用工具。光是 `setup` 成功，不代表后面几步做完了。
 
-## 日常启停与状态
+## 日常启动、停止和查看状态
 
-### 启动、停止与重新获取 URL
+### 启动、停止、查 URL
 
-配置完成后，日常使用不需要重复 `setup`：
+设置好之后，日常使用不用再执行 `setup`：
 
 ```powershell
 kt mcp-serve start
@@ -213,67 +213,67 @@ kt mcp-serve url
 kt mcp-serve stop
 ```
 
-重复或同时运行 `start` 会重用现有实例，不会重复启动，也不会自动应用[待生效配置](#当前配置与待生效配置)。`stop` 会取消所有工作区中的所属任务、关闭本机监听并回收所管理的隧道进程，保留端点配置与工作区注册，不删除云端资源。再次启动会重用这些配置，但会创建新的运行实例；任务与会话的生命周期见 [调用工具与管理任务](#调用工具与管理任务)。
+重复执行或同时执行多个 `start`，都会复用已有实例：不会再起一个，也不会自动应用[待生效配置](#当前配置与待生效配置)。`stop` 会取消所有工作区里归它管的任务，关掉本地监听，回收托管的隧道进程；端点配置和工作区注册保留，云端资源不删。再次启动沿用这些设置，但会生成一个新的运行实例；任务和对话能活多久，见[调用工具与管理任务](#调用工具与管理任务)。
 
-`restart` 先检查已保存的本机配置，再在同一把生命周期锁下停止并启动。它会取消运行中的任务与会话、造成停机，启动失败时也不会回滚。端点已经停止时，它会直接启动。以临时网址运行的实例重启后仍是临时网址，但网址是新的。`--wait`、就绪与退出码的行为与 `start` 相同；它以运行该命令的 Python 环境启动，不会更新已安装的软件，也不会重启外部隧道。
+`restart` 先检查保存的本地配置，再在同一把生命周期锁里先停后起。它会取消正在运行的任务和对话，服务会中断一会儿；启动失败也不回滚。端点本来就停着时，它直接启动。临时网址的运行重启后仍是临时的，但换了新网址。`--wait`、就绪判断和退出码跟 `start` 一样；它用执行命令的那个 Python 环境启动，不更新已装的软件，也不重启外部隧道。
 
-监督进程不是开机服务。崩溃或重启电脑后，需要重新运行 `start`。
+监督进程不是开机自启服务。崩溃或电脑重启后，要再执行 `start`。
 
 ### 选择配置环境
 
-端点按 **KT 配置环境** 划分，而不是按当前目录划分。默认配置环境是环境变量 `KT_CONFIG_DIR` 指定的目录；未设置时为 `~/.kohakuterrarium`。所有子命令都可以用 `--home-dir PATH` 指定其他配置环境，例如：
+端点按 **KT 配置环境**划分，跟当前目录无关。默认环境是环境变量 `KT_CONFIG_DIR` 指的目录，没设就是 `~/.kohakuterrarium`。每个子命令都能用 `--home-dir PATH` 换一个环境，例如：
 
 ```powershell
 kt mcp-serve status --home-dir ./another-kt-home
 ```
 
-每个配置环境有独立的端点配置、密钥、工作区注册表和后台进程，相关文件保存在 `<配置环境>/mcp-serve/endpoint/` 下。需要两个互不相通的端点（例如使用不同密钥开放给不同客户端）时，使用两个配置环境，并为它们设置不同的本地端口。
+每个配置环境各有自己的端点配置、密钥、工作区注册表和后台进程，都放在 `<environment>/mcp-serve/endpoint/` 下。需要两个独立端点时（比如给不同客户端发不同密钥），就用两个配置环境，本地端口也分开。
 
-端点配置损坏时，`setup`、`start`、`status`、`url` 和 `rotate` 都会拒绝继续操作；处理方法见 [密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)。
+端点配置损坏时，`setup`、`start`、`status`、`url` 和 `rotate` 都不会继续执行，见[密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)。
 
-### 区分本地就绪与公网就绪
+### 本地就绪与公网就绪
 
-公开地址一有响应，`start` 就会返回。固定地址没有响应时，它会在几次检查失败后返回：`external` 模式下只需几秒；由 KT 启动隧道程序时约 15 秒，因为程序需要先连上；如果该程序多次退出，则会更早返回。这时它会说明服务已在本机运行、但地址还没有响应；服务会继续运行并继续检查。不加 `--wait` 时最多等待 30 秒；使用临时网址时最多 120 秒，因为新的名称要过几秒才查得到。加上 `--wait`（1–120 秒）时，会用完这段时间等待地址响应。例如：
+公开网址一有响应，`start` 就返回。固定网址没响应时，它在几次检查失败后返回：`external` 模式下几秒钟；KT 启动隧道程序的模式下大约 15 秒，因为程序得先连上；如果那个程序连续几次退出，还会更早返回。这时它会告诉你：服务已经在本机运行，但网址还没响应；服务会继续跑，继续检查。不带 `--wait` 时，最多等 30 秒；临时网址最多等 120 秒，因为新域名要过几秒才解析得到。带 `--wait`（1–120 秒）时，它会等满这段时间看网址有没有响应，从服务器起来时开始算。例如：
 
 ```powershell
 kt mcp-serve start --wait 60
 kt mcp-serve status --json
 ```
 
-只有状态为 `ready` 且公网检查通过时，`start` 才返回 0。退出码 1 可能表示本地服务已经运行，但公网尚未连通或管理通道异常。此时查看状态中的 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近公网检查时间，不要仅凭启动命令的退出码判断进程是否存在。公网就绪状态始终针对正在运行的实例，而不是尚未生效的配置。
+只有状态是 `ready` 且公网检查通过，`start` 才返回 0。退出码 1 可能是本地服务已经在跑、只是公网还没通，也可能是管理通道不正常。这时看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公网检查时间，不要只凭启动命令的退出码判断进程在不在。公网就绪指的永远是正在运行的实例，不是还没生效的配置。
 
-`status --json` 中与就绪相关的字段：
+`status --json` 里跟就绪有关的字段：
 
 | 字段 | 取值与含义 |
 | --- | --- |
-| `state` | `starting` 启动中；`ready` 本地已监听，且最近一次公网检查通过；`offline` 本地已运行，但公网检查未通过或隧道未运行；`degraded` 服务在运行，但本地管理通道异常，见 `management`；`failed` 启动或运行出错，原因见 `error`；`stopped` 未运行；`unresponsive` 进程仍持有实例锁，但运行状态超过 30 秒未更新或无法读取 |
-| `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过。在 `openai` 模式下，后者表示 `tunnel-client` 是否连到这个服务器并得到 OpenAI 的响应 |
-| `tunnel_state` | 在 `external` 以外的托管模式下为 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定为 `external` |
-| `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。检查通过后约每 10 秒复查一次，未通过时约每 2 秒重试，隧道程序启动后的前 15 秒内则每半秒一次 |
-| `public_origin` | 当前的公开网址；临时网址尚未取得时，以及在 `openai` 模式下，为 `null` |
-| `address_changed` | 只在使用临时网址时出现：启动之后网址是否换过 |
+| `state` | `starting`：正在启动；`ready`：本地在监听，最近一次公网检查通过；`offline`：本地在运行，但公网检查没通过，或隧道没在运行；`degraded`：在运行，但本地管理通道不正常，看 `management`；`failed`：启动或运行出错，看 `error`；`stopped`：没在运行；`unresponsive`：进程还占着实例锁，但运行状态超过 30 秒没更新，或读不出来 |
+| `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过。`openai` 模式下，后者表示 `tunnel-client` 是否连上了这个服务器、OpenAI 是否回应它 |
+| `tunnel_state` | 托管模式（`external` 以外的所有模式）下是 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定是 `external` |
+| `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。通过后大约每 10 秒复查一次；没通过大约每 2 秒一次，隧道程序启动后的头 15 秒每半秒一次 |
+| `public_origin` | 当前的公开网址；临时网址还没拿到时，以及 `openai` 模式下，是 `null` |
+| `address_changed` | 只有临时网址才有：启动之后网址换过没有 |
 | `address_shared` | 同一个 KT 文件夹的网页是否也开着这个网址，见[两个程序用同一个网址](#两个程序用同一个网址) |
-| `from_setup` | 运行中的实例是否使用已保存的配置启动；另外开启的临时网址为 `false` |
-| `management` | 本地管理通道的状态，用于运行中的 `workspace` 命令；`state` 为 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
-| `error` | 最近一次错误信息，不含密钥 |
-| `home_dir` / `record_path` | 所属配置环境 / 端点记录 `connection.json` 的完整路径 |
+| `from_setup` | 运行中的实例是不是按保存的设置启动的；另开的临时运行是 `false` |
+| `management` | 本地管理通道的状态，运行中的 `workspace` 命令走这条通道；它的 `state` 是 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
+| `error` | 最近一条错误信息，不会包含密钥 |
+| `home_dir` / `record_path` | 配置环境 / 端点记录 `connection.json` 的完整路径 |
 
-如果等待到期时监督进程还未接管实例，启动命令会回收该子进程并报告错误。较慢的宿主机可增加 `--wait` 后重试。
+服务器有一分钟的启动时间；`--wait` 设得更长就按它算。到时间还没接管实例，启动命令会结束这个进程并报错。
 
 ### 两个程序用同一个网址
 
-KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 手机与远程**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
+KT 网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设成同一个固定网址：你在 Cloudflare 的域名、一个 ngrok 网址，或 OpenAI 的一条隧道。两边都照常启动，只要另一边还在，各自都会提示：这边是 `start` 和 `status`，网页那边在**设置 → 手机与远程**。它们只看同一个 KT 文件夹，有变化几秒内就能反映出来。
 
-- **Cloudflare 和 OpenAI** 可能把每个请求送到两者中的任何一个，所以 Agent 可能碰到它没预期的文件夹或登录，网址检查也可能偶尔失败。
-- **ngrok** 只会把网址连到其中一个；另一个会被拒绝，直到前一个停止。
+- **Cloudflare 和 OpenAI** 可能把请求发给两边中的任意一个，所以 Agent 可能碰到意料之外的文件夹或登录页，网址检查也可能时不时失败。
+- **ngrok** 只把网址指给其中一个。另一个会被拒绝，直到前一个停掉。
 
-请停止不需要的那一个：`kt mcp-serve stop`，或在网页上按 **关闭**。要同时使用两者，请让它们各用一个网址。
+把不用的那个停掉：`kt mcp-serve stop`，或在网页上点**关闭**。要两个同时用，就给它们各配一个网址。
 
 ## 注册与管理工作区
 
-### 注册、查看与移除
+### 注册、查看、移除
 
-工作区只能在本机通过 CLI 注册和移除，客户端无法远程修改注册表：
+工作区只能在本机用 CLI 注册和移除，客户端没法远程改注册表：
 
 ```powershell
 kt mcp-serve workspace add myproject ./my-project
@@ -281,91 +281,91 @@ kt mcp-serve workspace list
 kt mcp-serve workspace remove myproject
 ```
 
-`workspace add NAME PATH` 注册一个已存在的目录，相对路径按命令运行时的当前目录解析，并解析符号链接和 Windows 路径大小写。名称必须以字母或数字开头，只能包含字母、数字、`_`、`.` 和 `-`，最长 64 个字符，并且在同一配置环境中唯一。名称与目录无关：移动目录不会自动更新注册，同一目录也可以用不同名称重复注册，每个名称各自拥有独立的运行时。
+`workspace add NAME PATH` 注册一个已有目录。相对路径从执行命令的目录算起，符号链接和 Windows 路径大小写会解析成实际路径。名字要以字母或数字开头，只能用字母、数字、`_`、`.`、`-`，最长 64 个字符，在同一配置环境里不能重名。名字和目录没有绑定关系：移动了目录，注册不会跟着改；同一个目录也可以用几个名字注册，每个名字各有一个运行时。
 
-`kt mcp-serve start` 也会把运行时所在的目录以目录名注册为工作区，并在输出里说明。目录已经在某个工作区内、是你的主目录、或是磁盘根目录时不会注册。
+`kt mcp-serve start` 也会把它所在的目录按文件夹名注册进去，并告诉你。如果这个目录已经在某个注册过的工作区里面，或者它是你的主目录、某个盘的根目录，就什么都不添加。
 
-这三条命令的输出始终是 JSON；加 `--json` 时输出为单行。
+这三条命令总是输出 JSON；加 `--json` 时输出成一行。
 
 ### 工作区运行时与状态
 
-每个注册的工作区在第一次被工具调用时才加载自己的运行时，并在之后一直保留，直到服务停止或该工作区被移除。客户端调用 `workspaces` 可以看到每个工作区的 `state`：
+每个注册过的工作区在第一次有工具调用时才加载自己的运行时，之后一直留着，直到服务停止或工作区被移除。客户端通过 `workspaces` 能看到每个工作区的 `state`：
 
 | 状态 | 含义 |
 | --- | --- |
-| `unloaded` | 尚未加载；第一次工具调用时加载 |
-| `ready` | 运行时已加载，可以处理调用 |
-| `unavailable` | 上次加载失败，原因见 `error`，例如目录已被删除；下一次调用会重新尝试加载 |
-| `draining` | 正在移除，不再接受新调用 |
+| `unloaded` | 还没加载；第一次工具调用时加载 |
+| `ready` | 运行时已加载，正在处理调用 |
+| `unavailable` | 上次加载失败，比如目录被删了；看 `error`。下次调用会重试加载 |
+| `draining` | 正在移除；新调用会被拒绝 |
 
-每个工作区的运行时相互独立，各自拥有任务列表、文件读取记录和委派会话。工具结果中的 `instance_id` 是该工作区运行时的标识，`server_instance_id` 是整个端点实例的标识。
+各工作区的运行时互相独立：各有自己的任务列表、文件读取记录和委派对话。工具结果里的 `instance_id` 标识这个工作区运行时，`server_instance_id` 标识整个端点实例。
 
-### 服务运行时的管理命令
+### 运行中的管理命令
 
-服务停止时，`workspace` 命令直接修改注册表。服务运行时，`add`、`remove` 和 `list` 会通过私密的本地文件交给正在运行的实例执行，结果立即生效：新注册的工作区马上出现在 `workspaces` 中，`list` 显示实时状态。这类命令逐条串行处理，并与 `start`、`stop` 等生命周期命令互斥。
+服务停着时，`workspace` 命令直接改注册表。服务运行时，`add`、`remove`、`list` 通过本地的私有文件交给运行中的实例，立即生效：新注册的工作区马上出现在 `workspaces` 里，`list` 显示实时状态。这些命令一条一条处理，也不能跟 `start`、`stop` 这类生命周期命令同时进行。
 
-对运行中的端点执行 `remove` 时，如果该工作区还有运行中的调用、未完成的任务或未关闭的委派会话，命令会拒绝执行，并提示先完成任务、关闭会话，或使用 `--force`。`--force` 会取消这些调用并关闭运行时，然后删除注册。移除后，该工作区的所有 `job_id` 和 `session_id` 都失效。
+从运行中的端点 `remove` 工作区时，如果它还有正在运行的调用、没做完的任务或没关的委派对话，命令会拒绝，让你先把任务做完、把对话关掉，或者加 `--force`。`--force` 会取消这些调用、关掉运行时，然后删除注册。移除之后，这个工作区的所有 `job_id` 和 `session_id` 都作废。
 
-如果命令报告结果**未确认**（`不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list`），说明命令可能已经执行，也可能没有。此时先运行 `workspace list` 查看实际状态，再决定是否重试，不要直接重复执行。管理通道持续异常时，`status` 中的 `state` 会显示为 `degraded`，需要停止并重新启动端点；这不会影响已在运行的工具调用和 HTTP 服务。
+如果命令说不知道有没有做成（`不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list`），那它可能执行了，也可能没有。先用 `workspace list` 看实际状态，再决定要不要重试，千万别直接再跑一遍。如果管理通道一直不正常，`status` 会把服务器显示为“只有部分可用”（`--json` 里 `state` 是 `degraded`），这时要停掉端点再启动；正在运行的工具调用和 HTTP 服务不受影响。
 
 ## 调用工具与管理任务
 
 ### 默认工具与普通调用
 
-客户端先调用 `workspaces` 获取已注册的名称。除 `workspaces` 外，每个工具都必须带上 `workspace_id` 参数；缺少或名称未知时，调用会返回错误并提示先调用 `workspaces`。
+客户端先调用 `workspaces` 拿到已注册的名字。除 `workspaces` 外，每个工具都要传 `workspace_id`；没传或名字不认识，会返回错误，让客户端先调用 `workspaces`。
 
-不指定工具配置文件时，每个工作区提供九个直接工具：`read`、`write`、`edit`、`multi_edit`、`glob`、`grep`、`tree`、`bash` 和 `python`，工作区目录是它们的默认工作文件夹。
+没有工具配置文件时，每个工作区提供九个直接工具：`read`、`write`、`edit`、`multi_edit`、`glob`、`grep`、`tree`、`bash` 和 `python`，默认工作目录就是工作区目录。
 
-前台调用返回 KT Executor 的 `job_id`、输出、错误、退出码和元数据，并附带 `workspace_id`、`instance_id` 和 `server_instance_id`。`job_id` 标识该工作区中的一次执行，后续查询、等待或取消都使用该 ID 和同一个 `workspace_id`，不需要重新执行原操作。
+前台调用返回 KT Executor 的 `job_id`、输出、错误、退出码和元数据，还带上 `workspace_id`、`instance_id` 和 `server_instance_id`。`job_id` 标识这个工作区里的一次执行；之后查询、等待、取消都用它加上同一个 `workspace_id`，不会重新执行原来的操作。
 
-读取图片文件时，结果以 MCP 图片内容返回。读取 PDF 时返回每页文本；渲染后的页面图片目前不会作为 MCP 图片内容返回。
+读图片文件返回 MCP 图片内容。读 PDF 返回每一页的文字；渲染出来的页面图片目前不会作为 MCP 图片内容返回。
 
 ### 后台执行、查询与等待
 
-对 `bash` / `python` 传入 `run_in_background: true` 会立即返回**同一个 KT job ID**，执行继续进行。以下四个任务工具用于查询和控制这些任务：
+给 `bash` / `python` 传 `run_in_background: true`，会立刻返回**同一个 KT job ID**，执行继续进行。下面四个任务工具用来查询和控制这些任务：
 
 | 工具 | 行为 |
 | --- | --- |
-| `job_status` | 读取单个任务；省略 `job_id` 时列出该工作区保留的任务及 `instance_id` |
-| `job_wait` | 等待 0–60 秒，默认 10 秒；超时返回当前状态 |
-| `job_cancel` | 取消所属的运行中任务；生物委派的取消范围更大，见 [补充输入与取消](#补充输入与取消) |
-| `job_promote` | 将前台调用释放到后台，保留原 job ID，不重复执行 |
+| `job_status` | 读一个任务；不传 `job_id` 就列出这个工作区保留的任务和它的 `instance_id` |
+| `job_wait` | 等 0–60 秒，默认 10 秒；超时返回当前状态 |
+| `job_cancel` | 请求取消归自己管、正在运行的直接工具任务；委派任务的取消范围和等待规则见[补充输入与取消](#补充输入与取消) |
+| `job_promote` | 把前台调用转到后台，job ID 不变，不重新执行 |
 
-任务不会仅因经过一段时间就自动转后台。等待超时、等待请求断开或被取消，都不会取消所属任务；需要停止执行时，应显式使用 `job_cancel`。
+任务不会因为跑得久就自动转后台。等待超时、等待请求断开、等待请求被取消，都不会取消任务本身；要停止执行，明确调用 `job_cancel`。
 
-对直接工具的任务，`job_cancel` 返回 `cancelled: true` 表示已收到取消请求，不代表运行或清理已经完成。工具或它的取消清理仍在运行时，`job_status` 报告 `state: running`；用 `job_wait` 观察它何时结束。压下取消的工具会保留它实际的成功或错误结果。委派的取消依下文自己的范围与等待规则。
+**后台任务做完不会自动唤醒 ChatGPT 对话。** 客户端要自己查询或等结果。本地委派也用这套任务工具，但委派提交本身就是异步的，用不着 `job_promote`。
 
-**后台完成不会自动唤醒 ChatGPT 对话。** 客户端需要主动查询或等待结果。本地委派也使用这些任务工具，但委派提交本身已经异步，无需再调用 `job_promote`。
+### 取消、重试与保留
 
-### 取消、重试与结果保留
+任务本身的结果，和这次 MCP 查询成不成功，是两回事。任务失败或被取消了，读取或等待它的记录仍然是一次成功的 MCP 调用；任务结果看 `state`、`error` 和 `exit_code`。任务不存在、查询参数无效、前台执行失败，仍然算 MCP 错误。
 
-任务结果与 MCP 查询是否成功是两件事。即使任务失败或被取消，读取或等待其保留记录仍是成功的 MCP 调用；`state`、`error` 和 `exit_code` 描述的是任务结果。未知任务、无效查询参数和前台执行失败仍属于 MCP 错误。
+直接工具任务上，`job_cancel` 返回 `cancelled: true` 只表示收到了取消请求，不代表执行或清理已经结束。工具或它的取消清理还在跑时，`job_status` 显示 `state: running`；用 `job_wait` 看它什么时候落定。工具如果吞掉了取消，保留的就是它实际的成功或错误结果。委派的取消按下面单独的范围和等待规则处理。
 
-`job_id` 和 `session_id` 只属于创建它们的工作区运行时。未知或已过期的 ID **不要换一个 `workspace_id` 重试**；变更操作的 HTTP 回复丢失后，也不要立即重复提交。先用同一个 `workspace_id` 调用 `job_status` 查询；涉及委派时，同时检查会话状态，避免把回复丢失误当作任务未执行。
+`job_id` 或 `session_id` 只属于创建它的那个工作区运行时。**未知或过期的 ID，绝对不要换个 `workspace_id` 重试**；会改东西的操作如果 HTTP 回复丢了，也别马上重新提交。先用同一个 `workspace_id` 调 `job_status` 查；涉及委派时还要看对话状态，免得把“回复丢了”当成“根本没执行”。
 
-每个工作区运行时最多保留 100 个已完成任务，直接工具任务与委派任务采用相同的有界保留规则。正常停止服务器会取消所属任务；重启会创建新实例，移除工作区会关闭其运行时，两者都不会恢复旧任务，旧 ID 不会匹配新任务。连接 URL 的身份与这些运行时状态相互独立，URL 不变不代表旧任务仍然存在。
+每个工作区运行时最多保留 100 个做完的任务；直接工具任务和委派任务按同一套上限保留。服务器正常停止会取消归它管的任务。重启会生成新实例，移除工作区会关闭它的运行时；两种情况都不会恢复旧任务，旧 ID 也不会对上新任务。连接 URL 的身份跟这些运行状态无关：URL 没变，不代表旧任务还在。
 
 ## 自定义直接工具与插件
 
 ### 配置文件与路径规则
 
-配置分为几个不同层次，不要把它们当作同一种文件：
+配置分好几层，别把它们当成同一种文件：
 
-| 配置 | 负责什么 | 如何指定 |
+| 配置 | 管什么 | 怎么指定 |
 | --- | --- | --- |
-| 端点配置 | 密钥、公网 origin、端口、接入模式及外部配置文件路径 | 由 `kt mcp-serve setup` 管理 |
-| 工作区注册表 | 工作区名称与目录的对应关系 | 由 `kt mcp-serve workspace` 管理 |
+| 端点配置 | 密钥、公网 origin、端口、接入模式和外部配置文件的路径 | 由 `kt mcp-serve setup` 管理 |
+| 工作区注册表 | 工作区名字到目录的对应关系 | 由 `kt mcp-serve workspace` 管理 |
 | MCP 工具配置文件 | 直接工具、执行插件和委派目标注册，对所有工作区生效 | `setup --config ./mcp.yaml` |
-| 生物或子代理定义 | 委派目标自己的模型、工具、插件和运行限制 | MCP 工具配置中的 `delegation.<别名>.config` |
-| ngrok 配置文件 | ngrok 自身的设置 | 托管模式下的 `setup --ngrok-config PATH` |
+| 生物或子代理定义 | 委派目标自己的模型、工具、插件和运行限制 | MCP 工具配置里的 `delegation.<alias>.config` |
+| ngrok 配置文件 | ngrok 自己的设置 | 托管模式下用 `setup --ngrok-config PATH` |
 
-端点配置保存在 `<配置环境>/mcp-serve/endpoint/connection.json`，工作区注册表保存在同目录的 `workspaces.json`，后续启动都会复用。自定义直接工具时，另建独立的 YAML 或 JSON 文件，而不是把普通生物配置直接交给 `--config`。
+端点配置存在 `<environment>/mcp-serve/endpoint/connection.json`，工作区注册表是旁边的 `workspaces.json`，以后启动都沿用。要定制直接工具，单独写一个 YAML 或 JSON 文件，别把普通的生物配置传给 `--config`。
 
-**MCP 工具配置文件是全局的，不能包含 `workspace` 字段**，否则会被拒绝；它定义的工具、插件和委派目标会应用到每个注册的工作区。文件中执行插件的 `module` 和委派目标的 `config` 如果是相对路径，以**配置文件所在目录**为基准解析；`@package/...` 引用沿用 KT 包解析规则。
+**MCP 工具配置文件是全局的，不能有 `workspace` 字段**，带了会被拒绝。它定义的工具、插件和委派目标对每个注册的工作区都生效。执行插件的 `module` 或委派目标的 `config` 写相对路径时，以**配置文件所在目录**为基准；`@package/...` 引用按 KT 包的常规规则解析。
 
-### 选择工具和设置运行参数
+### 选择工具和运行时选项
 
-示例 `mcp.yaml`：
+`mcp.yaml` 示例：
 
 ```yaml
 name: KT tools
@@ -388,7 +388,7 @@ tools:
 plugins: []
 ```
 
-保存配置路径，再重启服务以启用它：
+把配置路径保存下来，再重启服务让它生效：
 
 ```powershell
 kt mcp-serve setup --config ./mcp.yaml
@@ -396,59 +396,59 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-省略 `tools` 会启用前述九个工具。工具名称必须唯一，`type` 必须为 `builtin`（默认值）。支持 `max_output` 及各工具声明的运行时选项：`timeout` 适用于 bash/Python，`env` 适用于 bash。不接受逐工具 `working_dir`，因为目录由各工作区的执行上下文提供。
+不写 `tools` 就启用上面那九个工具。工具名不能重复，`type` 只能是 `builtin`（默认值）。支持 `max_output` 和各工具声明的运行时选项：`timeout` 用于 bash/Python，`env` 用于 bash。不接受按工具设的 `working_dir`，目录由每个工作区的执行上下文决定。
 
-MCP 工具配置顶层不接受 `workspace`、控制器通知设置、LLM 配置、提示词、触发器、compact 或 AgentConfig 继承；这些字段会被明确拒绝，而不是悄悄忽略。需要本地模型执行任务时，应使用下一节的委派目标配置。
+MCP 工具配置的顶层不接受 `workspace`、控制器通知设置、LLM profile、提示词、触发器、compact 或 AgentConfig 继承；这些字段会直接报错拒绝，不会悄悄忽略。要让本地模型干活，用下一节的委派目标配置。
 
-工作区目录是默认执行位置，**不是沙盒**。KT 原有的先读后写、过期读取检查、路径保护和执行策略仍然适用。`pwd_guard` 控制对工作区外路径的访问。默认的 `warn` 会放行，并在第一次用到某个路径时在结果里注明；`block` 始终拒绝；`off` 不检查。
+工作区目录是默认执行位置，**不是沙箱**。KT 原有的先读后写、过期读取检查、路径守卫和执行策略照样生效。`pwd_guard` 控制能不能访问工作区之外的路径。默认的 `warn` 放行，并在某个路径第一次被用到时在结果里说明；`block` 一律拒绝；`off` 不检查。
 
-### 执行插件及其能力限制
+### 执行插件及其限制
 
-直接工具的执行插件使用常规 `name`、`type`、`module`、`class` 和 `options` 配置，只支持执行侧能力：加载与卸载、分发、执行前后钩子、运行时服务和转后台。插件在端点启动时统一校验，加载失败会中止启动；之后每个工作区加载运行时时还会各自实例化插件，此时失败会使该工作区进入 `unavailable` 状态。覆盖 LLM、Agent 生命周期、事件、compact、提示词、可见性、命令或终止钩子的插件会被拒绝。
+直接工具的执行插件用常见的 `name`、`type`、`module`、`class`、`options` 写法，只支持执行这一侧的能力：加载与卸载、分发、执行前后的 hook、运行时服务，以及转后台。端点启动时统一校验一次插件，加载失败就中止启动；之后每个工作区加载运行时时还会各自再实例化一遍，这时失败，那个工作区进入 `unavailable` 状态。覆盖 LLM、Agent 生命周期、事件、compact、提示词、可见性、命令或终止 hook 的插件会被拒绝。
 
-这些插件在运行时能获取的上下文只有工作文件夹、名称和实例 ID，没有宿主 Agent、控制器、会话持久化、模型切换或子代理创建能力。自定义插件需要遵守此约定；插件属于受信任的本地代码。这里的限制针对直接工具运行时，不替代委派目标自己的插件配置。
+运行时这些插件只能拿到工作目录、名字和实例 ID；没有宿主 Agent、控制器、对话记录持久化、模型切换和创建子代理的能力。自定义插件要遵守这个约定；插件是受信任的本地代码。这些限制只针对直接工具运行时，不会替代委派目标自己的插件配置。
 
 ## 委派给本地生物或子代理
 
-本节是可选能力。只使用直接工具时，无需准备模型配置或注册委派目标。
+这一节是可选的。只用直接工具的话，不需要配置模型，也不需要委派目标。
 
-> 委派目标共享工作区文件，但使用自己的工具与插件策略。直接 MCP 工具白名单不会限制委派能力；启用前请核对目标定义中的权限与运行限制，详见 [访问与隔离边界](#访问与隔离边界)。
+> 委派目标和你共用工作区里的文件，但用它们自己的工具和插件策略。直接 MCP 工具的白名单管不到委派；启用之前先看清楚目标定义里的权限和运行限制。见[访问与隔离边界](#访问与隔离边界)。
 
-### 选择目标类型
+### 选哪种目标
 
-| 类型 | 适用方式 | 对话生命周期 |
+| 类型 | 适合什么 | 对话能续多久 |
 | --- | --- | --- |
-| `creature` | 需要多轮续接，或使用生物的工具、插件和自动触发器 | 可用 `session_id` 续接；已关闭会话不能续接 |
-| `subagent` | 一次性任务，无需父生物 | 运行中可补充输入，完成后不能在同一对话继续；新任务创建新子代理 |
+| `creature` | 要多轮接着聊，或要用生物的工具、插件和自动触发器 | 用 `session_id` 接着聊；对话关掉后就不能续了 |
+| `subagent` | 一次性任务，不需要父生物 | 运行中可以补充输入；做完之后不能在同一段对话里继续；新任务会新建一个子代理 |
 
-目标只从本地配置中注册，并对每个工作区都可用。客户端可以选择别名，但不能提交配置路径、内联定义，或覆盖模型与工具配置。仅注册目标不会立即创建实例或启动模型。
+目标只能在本地配置里注册，每个工作区都能用。客户端只能选别名，不能提交配置路径或内联定义，也不能覆盖模型和工具设置。注册目标不会立即创建实例或启动模型。
 
-### 注册目标并准备模型配置
+### 注册目标、准备模型
 
-先用常规 KT 命令配置本地模型凭据和模型配置，并准备好目标定义。生物使用普通 KT 配置格式；下面的 `coder` 示例要求已安装包含该定义的 `@kt-biome` 包。
+先用普通的 KT 命令配好本地的模型凭据和 profile，再写好目标定义。生物用普通的 KT 配置格式；下面的 `coder` 示例要求装了包含这个定义的 `@kt-biome` 包。
 
-在前述 `mcp.yaml` 中添加 `delegation` 字段。下面只展示委派部分；已有的 `tools`、`plugins` 等字段可以保留：
+在上面的 `mcp.yaml` 里加一个 `delegation` 字段。这里只列委派部分，`tools`、`plugins` 等原有字段可以保留：
 
 ```yaml
 delegation:
   coder:
     kind: creature
     config: "@kt-biome/creatures/swe"
-    description: "在指定工作区实现并验证修改"
+    description: "Implement and verify changes in the selected workspace"
   reviewer:
     kind: subagent
     config: ./reviewer.yaml
-    description: "审查具体修改并报告发现"
+    description: "Review a concrete change and report findings"
 ```
 
-目标定义的相对路径以 MCP 工具配置文件所在目录为基准。定义在委派实例创建时加载；错误定义会使该任务失败，不会悄悄丢弃配置的能力。
+目标定义的相对路径以 MCP 工具配置文件所在目录为基准。定义在创建委派实例时才加载；定义有问题，那个任务会失败，不会悄悄丢掉你配置的能力。
 
-独立子代理的 YAML/JSON 文件使用普通子代理定义的字段（见 [子代理](sub-agents.md)）。将以下内容保存为与 `mcp.yaml` 同目录的 `reviewer.yaml`；`llm: default` 引用已配置的本地 KT 模型配置：
+独立子代理的 YAML/JSON 文件用普通的子代理定义字段（见[子代理](sub-agents.md)）。把下面这段存成 `mcp.yaml` 旁边的 `reviewer.yaml`；`llm: default` 指一个配置好的本地 KT 模型 profile：
 
 ```yaml
 name: reviewer
 llm: default
-system_prompt: "审查请求中的修改，报告具体发现。"
+system_prompt: "Review the requested change. Report concrete findings."
 tools:
   - name: read
   - name: glob
@@ -462,100 +462,100 @@ timeout: 600
 plugins: []
 ```
 
-子代理的 `tools` 支持工具名称或普通工具配置项。自定义工具、包工具和插件的写法与普通 KT 配置相同，相对路径以定义文件所在目录为基准。省略 `llm` 时，也可通过 `model` 选择子代理模型；这里没有父模型可继承。运行限制和沙盒策略应配置在目标定义及其插件中。
+子代理的 `tools` 可以写工具名，也可以写普通的工具配置项。自定义工具、包里的工具和插件，写法跟普通 KT 配置一样，相对路径以定义文件所在目录为基准。不写 `llm` 时，可以用 `model` 指定子代理的模型；这里没有父模型可继承。运行限制和沙箱策略写在目标定义和它的插件里。
 
-若尚未保存 `mcp.yaml` 的路径，运行 `kt mcp-serve setup --config ./mcp.yaml`。随后执行 `kt mcp-serve stop`、`kt mcp-serve start`，并刷新客户端工具栏表。修改目标清单需要重启服务器；修改所引用的定义只影响新创建的委派实例，不改变现有实例。
+还没保存过 `mcp.yaml` 路径的话，执行 `kt mcp-serve setup --config ./mcp.yaml`。然后执行 `kt mcp-serve stop` 和 `kt mcp-serve start`，再刷新客户端的工具列表。改目标清单要重启服务器；改被引用的定义只影响之后新建的委派实例，不影响已有的。
 
-### 发起任务与续接会话
+### 提交任务、接着对话
 
-注册委派目标后，会增加六个工具，它们同样需要 `workspace_id`：
+注册了委派目标后，会多出六个工具，它们同样要传 `workspace_id`：
 
 | 工具 | 用途 |
 | --- | --- |
-| `delegation_targets` | 列出目标别名和描述，不启动模型 |
-| `delegate` | 提交 `target`、`prompt`，可用 `session_id` 续接生物会话 |
-| `delegation_send` | 向运行中的委派任务（按 `job_id`）补充信息 |
-| `delegation_sessions` | 列出该工作区中本服务器拥有的会话、忙碌状态和当前委派任务 |
-| `delegation_history` | 分页读取会话活动或当前公开对话快照 |
-| `delegation_close` | 停止并关闭本服务器拥有的会话，保留可读历史 |
+| `delegation_targets` | 列出目标别名和说明，不启动模型 |
+| `delegate` | 提交 `target` 和 `prompt`；可以带 `session_id` 接着某个生物对话 |
+| `delegation_send` | 给运行中的委派任务（按 `job_id`）补充信息 |
+| `delegation_sessions` | 列出这个工作区里归本服务器管的对话、忙闲状态和当前的委派任务 |
+| `delegation_history` | 分页看对话里的活动，或当前公开的聊天记录快照 |
+| `delegation_close` | 停止并关闭归本服务器管的对话，可读的历史保留 |
 
-委派实例以所选工作区为工作文件夹，会话属于该工作区的运行时，只能用同一个 `workspace_id` 访问。一次典型的生物委派流程如下。以下是 MCP 工具调用示意，不是终端命令：
+委派实例以所选工作区为工作目录，它的对话属于那个工作区的运行时，只能用同一个 `workspace_id` 访问。下面是一次典型的生物委派流程。这些是 MCP 工具调用，不是终端命令：
 
-1. 调用 `delegation_targets(workspace_id="myproject")`，选择目标别名。
-2. 调用 `delegate(workspace_id="myproject", target="coder", prompt="调查失败的测试")`，保存返回的 `job_id` 和 `session_id`。前者标识本次执行，后者标识对话；提交在模型执行前返回。
-3. 使用 `job_status` / `job_wait` 获取结果，或用 `delegation_history` 查看活动。等待与重试遵循前述 [任务管理规则](#调用工具与管理任务)，无需 `job_promote`。
-4. 本轮结束后，用 `delegate(workspace_id="myproject", target="coder", session_id=..., prompt="应用修复")` 续聊。省略 `session_id` 会创建独立对话；不再需要会话时调用 `delegation_close`。
+1. 调用 `delegation_targets(workspace_id="myproject")`，挑一个目标别名。
+2. 调用 `delegate(workspace_id="myproject", target="coder", prompt="Investigate the failing test")`，记下返回的 `job_id` 和 `session_id`。前者代表这次执行，后者代表这段对话；提交在模型开始跑之前就返回了。
+3. 用 `job_status` / `job_wait` 拿结果，或用 `delegation_history` 看活动。等待和重试按上面的[任务管理规则](#调用工具与管理任务)来；不需要 `job_promote`。
+4. 这一轮结束后，用 `delegate(workspace_id="myproject", target="coder", session_id=..., prompt="Apply the fix")` 接着聊。不带 `session_id` 会开一段独立的对话；对话用完了调用 `delegation_close`。
 
-每个生物会话同时接受一个活动委派轮次。忙碌会话会拒绝新任务，而不是把它排队。自动触发轮次也可能使会话忙碌，此时不一定存在 MCP 委派 job ID。
+每个生物对话同一时间只接一个进行中的委派轮次。对话忙的时候，新任务直接被拒绝，不排队。自动触发的轮次也会让对话处于忙碌状态，这时可能没有对应的 MCP 委派任务 ID。
 
-`delegation_sessions` 读取生物的实时状态，包括 `idle`、`paused` 和 `stopped`，不根据目标配置推断状态。遇到忙碌会话时，结合历史查看它正在做什么。
+`delegation_sessions` 读的是生物的实时状态，包括 `idle`、`paused` 和 `stopped`，不是根据目标配置推断的。对话忙的时候，看它的历史就知道它在干什么。
 
 ### 补充输入与取消
 
-运行期间，用 `delegation_send` 向活动 `job_id` 补充信息。补充输入不是另一项排队委派。对生物而言，补充输入会先被缓冲，在当前这批工具调用的结果写入对话之后、下一次调用模型之前并入本轮对话。只有委派任务仍在运行时才会接受补充输入；返回结果中 `accepted` 为 `false` 表示没有送达，例如任务已结束或正在取消。处理补充输入时，KT 可能将前台工具转为后台，随后原委派轮次结束。
+任务运行期间，用 `delegation_send` 给活动的 `job_id` 补充信息。补充输入不是另排一个委派任务。对生物来说，它先缓冲起来，等当前这批工具调用的结果写进聊天记录之后、下一次调用模型之前，并入当前这一轮。只有委派任务还在运行时才接收补充输入；结果里 `accepted: false` 表示没送到，比如任务已经结束或正在取消。处理补充输入时，KT 可能把前台工具转到后台，原来那个委派轮次随之结束。
 
-**生物轮次结束不等于其后台任务全部结束。** 自动活动属于会话历史，不会被当作无关任务的结果。需要停止执行时，根据希望保留的会话状态选择操作：
+**生物的一轮结束，不代表它的后台工作都结束了。** 自动活动记在对话历史里，不会被当成某个无关任务的结果上报。要停止执行，看你想保留什么样的对话状态来选操作：
 
-| 操作 | 停止范围 | 后续是否可以续接 |
+| 操作 | 停掉什么 | 之后能接着聊吗 |
 | --- | --- | --- |
-| 对运行中的生物委派执行 `job_cancel` | 复用 KT stop：停止该生物、触发器及所有由 KT 管理的工具和子代理，包括之前轮次留下的后台工作；等待清理并保留历史 | 同一服务器生命周期内，可显式使用原 `session_id` 续接；取消本身不会自动重启 |
-| 对运行中的独立子代理委派执行 `job_cancel` | 只停止该子代理自己的任务范围，并等待原有取消链完成 | 一次性子代理不能续接，后续任务创建新实例 |
-| 执行 `delegation_close` | 停止并关闭指定会话，保留可读历史 | 已关闭会话不能续接 |
-| 移除工作区或停止 MCP 服务器 | 取消所属任务，结束相关会话的生命周期 | 不自动恢复任务或会话，旧 MCP 句柄不再有效 |
+| 对运行中的生物委派调用 `job_cancel` | 复用 KT 的停止逻辑：停掉这只生物、它的触发器，以及所有由 KT 管理的工具和子代理，包括之前轮次留下的后台工作；等清理完成，历史保留 | 在同一个服务器生命周期内，用原来的 `session_id` 明确续上；取消本身绝不会让它重启 |
+| 对运行中的独立子代理委派调用 `job_cancel` | 只停这个子代理自己的任务范围，并等它正常的取消链走完 | 一次性子代理续不了；之后的任务会新建实例 |
+| `delegation_close` | 停止并关闭指定对话，可读历史保留 | 关掉的对话不能续 |
+| 移除工作区，或停止 MCP 服务器 | 取消归它管的任务，结束受影响对话的生命周期 | 任务和对话不会自动恢复，旧的 MCP 句柄失效 |
 
-> 对**已完成任务**调用 `job_cancel` 不会产生效果。要停止生物会话中剩余的后台工作，应使用 `delegation_close`。取消不会复原改过的文件；已经脱离 KT 管理的进程也不一定会停止。
+> 对**已经做完的任务**调用 `job_cancel` 没有任何效果。要停掉某个生物对话里剩下的后台工作，用 `delegation_close`。取消不会撤销文件改动，对脱离了 KT 管理的系统进程，也不保证能回收。
 
-取消生物后，显式续接同一个、本服务器拥有的会话，会从已持久化的会话文件重建运行时（见 [查看历史与会话生命周期](#查看历史与会话生命周期)）。这与“关闭会话”或“重启服务器”不同，不应混为一谈。
+生物被取消之后，明确地续同一个归本服务器管的对话，会从持久化的记录文件里重建它的运行时（见[历史与对话生命周期](#历史与对话生命周期)）。这跟关闭对话、重启服务器不是一回事，别搞混。
 
-### 查看历史与会话生命周期
+### 历史与对话生命周期
 
-`delegation_history(workspace_id=..., session_id=..., view="events")` 查看活动；`view="conversation"` 查看公开消息和完整保留的工具结果。两种视图通过 `cursor` 和 `limit`（1–200）分页，但保留与分页方式不同：
+`delegation_history(workspace_id=..., session_id=..., view="events")` 看活动；`view="conversation"` 看公开消息和完整保留的工具结果。两种视图都用 `cursor` 和 `limit`（1–200）分页，但保留策略和分页方式不同：
 
-| 视图 | 需要注意的限制 |
+| 视图 | 要注意的限制 |
 | --- | --- |
-| `events` | 只保留最新 2,000 条事件；用 `truncated` / `earliest_cursor` 报告淘汰情况 |
-| `conversation` | 分页读取的是可变快照；压缩或进行中的轮次可能改变偏移量 |
+| `events` | 只保留最新的 2,000 条事件；用 `truncated` / `earliest_cursor` 告诉你丢了旧的 |
+| `conversation` | 翻的是一份会变的快照；压缩或进行中的轮次可能让偏移错位 |
 
-生物会话在显式关闭、所属工作区被移除或服务器停止前保留；取消运行不会删除可供续接的历史。服务器不会连接其他 KT 进程、导入任意已保存的会话，也不会在自身重启后自动恢复任务或会话。
+生物对话一直保留，直到你明确关闭、它所在的工作区被移除，或服务器停止；取消一次执行不会删掉续聊需要的历史。服务器不会连别的 KT 进程，不会导入任意的已存记录，自己重启后也不会自动恢复任务或对话。
 
-生物持久化使用 `<配置环境>/mcp-serve/sessions/<工作区运行时 instance_id>/` 下的普通 `.kohakutr` 文件。文件保留不代表原 MCP 句柄还能使用：这些句柄只在当前工作区运行时的生命周期内有效。
+生物的持久化就是普通的 `.kohakutr` 文件，放在 `<environment>/mcp-serve/sessions/<workspace runtime instance_id>/` 下。文件还在，不代表原来的 MCP 句柄还能用：这些句柄只在当前工作区运行时的生命周期内有效。
 
-## 修改配置并使其生效
+## 修改配置并让它生效
 
-### 保存配置与重启
+### 保存和重启
 
-再次运行 `setup` 即可修改端点配置。修改已有配置时，未指定的字段保留原值；首次创建时，未指定的可选字段采用默认值。向导中留空保留显示值，输入 `-` 清除可选文件路径。`--clear-config` 和 `--clear-ngrok-config` 分别清除对应的自定义文件路径，恢复默认设置。工作区注册不属于 `setup` 的管理范围，见 [注册与管理工作区](#注册与管理工作区)。
+要改端点配置，再执行一次 `setup`。改已有配置时，没指定的字段保持原值；第一次创建时，没指定的可选字段用默认值。向导里直接回车保留显示的值，输入 `-` 清掉一个可选的文件路径。`--clear-config` 和 `--clear-ngrok-config` 分别清掉对应的自定义文件路径，回到默认。工作区注册不归 `setup` 管，见[注册与管理工作区](#注册与管理工作区)。
 
-**保存配置不会改变当前运行实例。** 新设置需要停止服务后重新启动才会生效；重复执行 `start` 只会复用当前实例并报告待生效变更，不会悄悄重启。
+**保存配置不会改变正在运行的实例。** 新设置要停掉服务再启动才生效；再执行一次 `start` 只会复用当前实例、提示有待生效的改动，不会偷偷重启。
 
-例如，改用一个准备好的新公网 origin：
+例如，换到一个已经准备好的新公网 origin：
 
 ```powershell
 kt mcp-serve setup --non-interactive --origin https://new-domain.example
 kt mcp-serve status
-kt mcp-serve url                 # 服务运行时显示当前 URL；停止时显示已保存 URL
-kt mcp-serve url --configured    # 显式获取下一次启动使用的 URL
+kt mcp-serve url                 # running URL while the service runs; saved URL when stopped
+kt mcp-serve url --configured    # explicitly get the URL the next start will use
 kt mcp-serve stop
 kt mcp-serve start
 ```
 
-修改 origin 不会轮替密钥（轮替密钥使用 `rotate`，见 [密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)），但重启后需要更新客户端中的连接 URL。切换模式会清除前一个模式的隧道专用配置；传入另一个模式的配置会被拒绝。`openai` 模式不保留 origin，所以从它切换到其他模式时要重新指定 `--origin`。没有这些模式的 KT 版本读不了已保存的 `openai` 或 `cloudflare-quick` 配置；降级之前先切换到其他模式。
+改 origin 不会换密钥（换密钥用 `rotate`，见[密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)），但重启之后要更新客户端里的连接 URL。切换模式会清掉上一个模式的隧道专用设置；传别的模式的设置会被拒绝。`openai` 模式不保留 origin，所以从它切走时要重新给 `--origin`。没有这些模式的旧版 KT 读不了保存下来的 `openai` 或 `cloudflare-quick` 设置；降级前先换成别的模式。
 
 ### 当前配置与待生效配置
 
-`status` 显示 `active`、`configured`、`pending_changes` 和 `restart_required`，不显示凭据。它们分别用于查看当前运行配置、已保存配置、两者差异及是否需要重启；其中 `tools_revision` 是工具配置内容的摘要。公网就绪检查仍针对当前运行实例。
+`status` 显示 `active`、`configured`、`pending_changes` 和 `restart_required`，不带凭据。它们依次表示：正在运行的配置、保存的配置、两者的差异、是否需要重启；`tools_revision` 是工具配置内容的摘要。公网就绪检查仍然针对正在运行的实例。
 
-启动时，端点配置和工具配置的内容会一起写入绑定运行标识的私密 `active.json` 快照。当前实例及其所有隧道重试、以及之后才加载的工作区运行时，都使用这份快照，不会在运行中途采用待生效配置。修改工具配置文件后，`tools_revision` 的差异会出现在 `pending_changes` 中；重启后才生效。
+启动时，端点配置和工具配置的内容会一起写进一个私有的 `active.json` 快照，和这次运行的标识绑定。当前实例、它之后的所有隧道重试，以及后面才加载的工作区运行时，都用这份快照，运行途中不会吃进待生效的配置。改了工具配置文件后，`tools_revision` 的差异会出现在 `pending_changes` 里；重启后生效。
 
-**快照不包含委派目标定义、ngrok 配置文件、Cloudflare 凭据文件与 OpenAI 密钥文件的内容。** 委派目标定义在委派实例创建时读取，修改后影响新创建的实例；隧道的配置文件或凭据文件变更后，可能影响下一次隧道重试。状态比较不检测这些文件的内容。
+**快照不包含委派目标定义、ngrok 配置文件、Cloudflare 凭据文件和 OpenAI 密钥文件的内容。** 委派目标定义在创建委派实例时读取，所以改动会影响新建的实例；隧道配置或凭据文件的改动可能影响下一次隧道重试。状态对比发现不了这些文件内容的变化。
 
-### 并发修改
+### 同时修改
 
-向导会检查配置记录是否在打开后发生变化。如果另一个终端已保存新配置，或者在此期间执行过 `rotate`，本次保存会报冲突并要求重开向导，不覆盖对方修改。所有校验都先于单次原子保存。启动失败会保留新配置并报告错误，不自动回滚。
+向导会检查配置记录在打开之后有没有变过。如果这期间另一个终端保存了新配置，或执行过 `rotate`，这次保存会报冲突、让你重新打开向导，不会覆盖对方的改动。所有校验都在一次原子保存之前做完。启动失败时，新配置保留并报错，不回滚。
 
 ## 从旧版按工作区端点迁移
 
-旧版本为每个工作区维护独立的端点和密钥，记录保存在 `~/.kohakuterrarium/mcp-serve/<workspace-key>/connection.json`。新版 CLI 不再读取这些记录，也不会自动转换它们；需要用 `migrate` 显式导入：
+旧版本给每个工作区单独建端点和密钥，记录在 `~/.kohakuterrarium/mcp-serve/<workspace-key>/connection.json`。新版 CLI 既不读这些记录，也不自动转换；要用 `migrate` 手动导入一个：
 
 ```powershell
 kt mcp-serve migrate --workspace ./my-project --name myproject
@@ -563,54 +563,54 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-迁移的前提和效果：
+前提条件和效果：
 
-- **旧服务必须已经停止。** 新版 CLI 无法停止旧版启动的进程；请在升级前用旧版的 `kt mcp-serve stop --workspace PATH` 停止它。旧服务仍在运行时，迁移会报错并且不做任何修改。 <!-- kt-docs: skip: a command of the old version -->
-- **目标配置环境必须为空**：还没有端点配置，也没有注册任何工作区。因此一次只能迁移一个旧工作区；其余旧工作区用 `workspace add` 注册到同一端点即可，它们各自的旧密钥不再使用。
-- 旧记录中的 origin、接入模式、端口和 ngrok 设置会被保留；旧工具配置会去掉 `workspace` 字段，转换为 `<配置环境>/mcp-serve/endpoint/migrated-tools.json`。该工作区以 `--name` 指定的名称注册。
-- **迁移会生成新密钥**，因此连接 URL 会改变，需要在客户端中更新。旧记录只被读取，不会被修改或删除。
+- **旧服务必须已经停掉。** 新版 CLI 停不了旧版启动的进程，所以升级前先用旧版的 `kt mcp-serve stop --workspace PATH` 停掉。旧服务还在跑的话，迁移会失败，什么都不改。 <!-- kt-docs: skip: a command of the old version -->
+- **目标配置环境必须是空的**：没有端点配置，也没有注册过工作区。所以只能迁移一个旧工作区；其余的用 `workspace add` 注册到同一个端点上，它们的旧密钥不再使用。
+- 旧记录里的 origin、接入模式、端口和 ngrok 设置会保留。旧的工具配置去掉 `workspace` 字段后，转成 `<environment>/mcp-serve/endpoint/migrated-tools.json`。工作区按 `--name` 给的名字注册。
+- **迁移会生成新密钥**，所以连接 URL 变了，要在客户端里更新。旧记录只读取，不修改也不删除。
 
 旧记录不在默认位置时，用 `--legacy-state-dir` 指定旧版的 `mcp-serve` 状态目录。
 
 ## 故障排查
 
-监督进程和隧道的诊断信息保存在 `<配置环境>/mcp-serve/endpoint/` 下的 `server.log`、`tunnel.log`。排查连接问题时，先查看 `kt mcp-serve status --json`，再结合日志判断。
+监督进程和隧道的诊断日志是 `<environment>/mcp-serve/endpoint/` 下的 `server.log` 和 `tunnel.log`。连接出问题时，先看 `kt mcp-serve status --json`，再看日志。
 
-| 现象 | 检查与处理 |
+| 现象 | 怎么查、怎么办 |
 | --- | --- |
-| `start` 返回非零，但本地服务似乎已经运行 | 查看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近公网检查时间；区分公网尚未连通、管理通道异常与本地启动失败。若监督进程尚未接管就超时，可增加 `--wait` 后重试 |
-| `setup` 成功，但无法从客户端连接 | `setup` 不验证公网连通性。确认入口转发到所选回环端口、服务公网就绪，并确认客户端填写的是完整连接 URL 而不是 origin |
-| 本地端口被占用 | 检查占用情况，或用 `setup --port` 保存其他端口；`external` 入口的转发目标也需相应调整，再启动服务。多个配置环境需要使用不同端口 |
-| 报错 `工具配置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的，删除其中的 `workspace` 字段，改用 `workspace add` 注册目录 |
-| 工具调用报错 `Unknown workspace` | 名称拼写错误或尚未注册；调用 `workspaces` 查看已注册的名称 |
-| `workspaces` 中某个工作区为 `unavailable` | 查看其 `error`：常见原因是目录已被删除或移动、插件加载失败。修复后下一次调用会重新加载；目录已移动时，移除旧注册并重新 `workspace add` |
-| `workspace remove` 报错 `工作区正在使用：请先完成工作并关闭会话，或用 --force` | 该工作区仍有运行中的调用、任务或未关闭的会话；先完成或关闭它们，或使用 `--force` |
-| 报错 `不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list` | 命令可能已经执行；先运行 `workspace list` 确认，再决定是否重试，不要直接重复执行 |
-| 状态显示 `degraded`，或报错 `运行中的 MCP 服务器不接受命令。请先停止再启动它。` | 本地管理通道异常；已有工具调用不受影响，但需要停止并重新启动端点后才能执行 `workspace` 命令 |
-| 修改配置后没有生效 | 查看 `pending_changes`、`restart_required`，停止后再启动；重复 `start` 不会重启。若改的是委派目标定义或 ngrok 配置文件的内容，状态差异不会检测它 |
-| 增加了委派目标，但客户端找不到工具 | 修改目标清单后需要重启服务器，并刷新客户端工具栏表 |
-| 后台任务完成后没有收到回复 | 后台完成不会自动唤醒客户端对话；主动调用 `job_status` 或 `job_wait` |
-| 委派返回 busy，但没有活动的 MCP 委派 job ID | 生物可能正在处理自动触发轮次；检查 `delegation_sessions` 的实时状态和 `delegation_history` |
-| 状态显示 `unresponsive` | 运行状态超过 30 秒未更新，不一定表示工具已停止执行；结合日志判断，原因见 [进程与隧道恢复机制](#进程与隧道恢复机制) |
-| 报错 `Invalid saved endpoint` | 端点记录损坏，见 [密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏) |
-| `rotate` 报错 `MCP instance lock is busy` | 服务仍在运行，先执行 `stop`；如果已经停止，稍后重试 |
-| 重启后旧 `job_id` / `session_id` 不可用 | 服务器重启创建新实例，不自动恢复旧任务或会话；持久化文件与稳定连接 URL 不会延长旧 MCP 句柄的有效期 |
+| `start` 返回非零，但本地服务好像在运行 | 看 `state`、`local_ready`、`public_ready`、`tunnel_state` 和最近一次公网检查时间；分清是“公网还没通”“管理通道不正常”还是“本地启动失败”。如果监督进程还没接管就超时了，加大 `--wait` 重试 |
+| `setup` 成功了，客户端却连不上 | `setup` 不验证公网连通性。确认入口转发到了所选的回环端口、服务公网就绪、客户端用的是完整连接 URL 而不是 origin |
+| 本地端口被占用 | 查是谁占着，或用 `setup --port` 换一个；`external` 入口的转发目标跟着改，再启动服务。多个配置环境要用不同端口 |
+| 报错 `工具配置文件对所有工作区都有效，里面不能有 workspace。把它删掉，再用 kt mcp-serve workspace add 添加文件夹。` | 工具配置文件现在是全局的；删掉它的 `workspace` 字段，目录用 `workspace add` 注册 |
+| 工具调用报 `Unknown workspace` | 名字拼错了或没注册；调用 `workspaces` 看注册了哪些 |
+| `workspaces` 里某个工作区是 `unavailable` | 看它的 `error`：常见原因是目录被删或挪走、插件加载失败。修好后下次调用会重新加载；目录挪走了的话，移除旧注册，再 `workspace add` |
+| `workspace remove` 报 `工作区正在使用` | 工作区还有正在运行的调用、任务或没关的对话；先做完或关掉，或者加 `--force` |
+| 报错 `不知道有没有做成。再试之前，请先看 kt mcp-serve workspace list` | 命令可能已经执行了；先用 `workspace list` 确认，再决定要不要重试，千万别直接再跑一遍 |
+| 状态是“只有部分可用”（`degraded`），或报错 `运行中的 MCP 服务器不接受命令。请先停止再启动它。` | 本地管理通道不正常；已有的工具调用不受影响，但要停掉端点再启动，`workspace` 命令才能用 |
+| 改了配置没生效 | 看 `pending_changes` 和 `restart_required`，然后停掉再启动；只重复执行 `start` 不会重启。如果改的是委派目标定义或 ngrok 配置文件，状态差异里看不出来 |
+| 加了委派目标，客户端却找不到工具 | 改目标清单要重启服务器，还要刷新客户端的工具列表 |
+| 后台任务做完了，没有回复 | 后台任务做完不会唤醒客户端对话；主动调用 `job_status` 或 `job_wait` |
+| 委派返回 busy，但没有进行中的 MCP 委派任务 ID | 生物可能正在跑一个自动触发的轮次；在 `delegation_sessions` 和 `delegation_history` 里看实时状态 |
+| 状态显示“没有响应”（`unresponsive`） | 运行状态超过 30 秒没更新，不一定是工具停了；看日志，原因见[进程与隧道恢复](#进程与隧道恢复) |
+| 报错 `Invalid saved endpoint` | 端点记录损坏，见[密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏) |
+| `rotate` 报 `服务器还在运行：请先用 kt mcp-serve stop 停止；若已停止，请再试一次` | 服务还在运行；先执行 `stop`。如果已经停了，过一会儿重试 |
+| 重启后旧的 `job_id` / `session_id` 用不了 | 重启会生成新实例，不恢复旧任务和对话；记录文件还在、连接 URL 没变，都不会延长旧 MCP 句柄的有效期 |
 
 ## 访问与隔离边界
 
-完整密钥 URL 是**持有者凭据**，不是 OAuth 或 ChatGPT 账号身份；持有 URL 的人即可访问该端点上所有已注册工作区的工具。`setup` 摘要、状态和生命周期命令的 JSON 输出会隐藏密钥，但人类可读的就绪启动输出和 `url` 命令会主动显示完整 URL。客户端只能查看已注册的工作区，不能远程注册、移除工作区或修改配置。
+带密钥的完整 URL 是一个 **bearer 凭据**，不是 OAuth，也不代表某个 ChatGPT 账号身份；谁拿到 URL，谁就能用端点上注册的所有工作区的工具。`setup` 摘要、状态和生命周期命令的 JSON 输出会隐藏密钥，但 `start`、`restart` 给人看的就绪输出和 `url` 命令会故意显示完整 URL。客户端只能查看已注册的工作区，不能远程注册、移除工作区或改配置。
 
-工作区之间的隔离是**运行状态隔离，不是权限隔离**：每个工作区有独立的任务、文件读取记录和委派会话，但它们运行在同一个进程中、使用同一份密钥，而且 `bash` 等工具本身可以访问工作区以外的路径。不要把不同工作区当作安全边界；需要真正隔离的访问范围时，使用不同的配置环境（不同的密钥和进程），并考虑操作系统层面的隔离。
+工作区之间隔离的是**运行状态，不是权限**。每个工作区有自己的任务、文件读取记录和委派对话，但它们跑在同一个进程里、用同一个密钥，而且 `bash` 这类工具本来就能访问工作区之外的路径。别把不同工作区当安全边界；真要分开访问范围，用不同的配置环境（不同的密钥和进程），并考虑操作系统层面的隔离。
 
-同一工作区的所有已认证客户端共享该工作区的读取记录、任务，以及委派会话与历史的访问权限。不要把不同客户端或不同对话当作权限隔离边界。
+连同一个工作区的所有已认证客户端，共享它的读取记录和任务，也都能访问它的委派对话和历史。别把不同客户端、不同对话当权限边界。
 
-委派实例以所选工作区为工作文件夹，不同对话共享目录中的文件，不创建 worktree 或文件系统隔离。MCP 不额外增加路径限制；委派目标的工具、插件和自动触发器遵循目标配置，**不受直接 MCP 工具白名单及其策略约束**。需要的运行限制和沙盒策略应配置在目标定义及其插件中。
+委派实例以所选工作区为工作目录。不同对话共用目录里的文件，不会建 worktree，也没有文件系统隔离。MCP 不额外限制路径；委派目标的工具、插件和自动触发器按目标配置走，**不受直接 MCP 工具白名单及其策略约束**。运行限制和沙箱策略要写在目标定义和它的插件里。
 
-HTTPS 隧道在服务商处终止 TLS，不应假设服务商无法看到明文。
+HTTPS 隧道在服务商那里终止 TLS；别以为服务商看不到明文。
 
 ### 密钥泄露或端点记录损坏
 
-密钥泄露或需要定期更换时，停止服务后用 `rotate` 生成新密钥：
+密钥泄露了，或想定期更换，停掉服务后用 `rotate` 生成新的：
 
 ```powershell
 kt mcp-serve stop
@@ -619,85 +619,85 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`rotate` 替换当前配置环境中端点的密钥，因此对该端点上的所有工作区同时生效；origin、接入模式、端口、配置文件路径和工作区注册都保持不变，其他配置环境不受影响。它只能在服务停止时运行，也不会替你停止服务：实例仍在运行时会报错 `MCP instance lock is busy`，不做任何修改。执行时没有二次确认，完成后服务仍保持停止。轮换只要求已有有效的端点记录，不要求 ngrok 或工具配置等依赖可用。
+`rotate` 换的是当前配置环境的端点密钥，所以端点上所有工作区同时生效；origin、接入模式、端口、配置文件路径和工作区注册都不变，其他配置环境不受影响。它只能在服务停着时执行，也绝不会替你停服务：实例还在跑时，它报 `服务器还在运行：请先用 kt mcp-serve stop 停止；若已停止，请再试一次`，什么都不改。执行时没有确认提示，执行完服务仍是停的。轮换只要求保存的端点记录有效，ngrok、工具配置之类的依赖不需要可用。
 
-`rotate` 的普通输出和 `--json` 输出都不包含密钥或连接 URL；用 `url` 获取新 URL，并更新所有客户端。重新启动后，旧 URL 不再通过认证。建议逐条执行上面的命令，确认 `stop` 和 `rotate` 都成功后再继续。使用非默认配置环境时，每条命令都要带上相同的 `--home-dir`。
+`rotate` 的普通输出和 `--json` 输出都不含密钥和连接 URL；用 `url` 取新 URL，更新所有客户端。下次启动后，旧 URL 就认证不过了。上面的命令要一条一条执行，确认 `stop` 和 `rotate` 成功了再往下走。用的不是默认配置环境时，每条命令都带上同一个 `--home-dir`。
 
-`setup` 仍然不会更换密钥。如果在轮换前已经打开了 `setup` 向导，保存时会报配置冲突，需要重新运行 `setup`。
+`setup` 依然不会换密钥。如果轮换之前已经打开了一个 `setup` 向导，保存时会报配置冲突；重新执行 `setup`。
 
-端点记录损坏时，`rotate`、`setup` 和其他生命周期命令都会报错 `Invalid saved endpoint; restore it explicitly`。此时按以下步骤重新生成端点：
+端点记录损坏时，`rotate`、`setup` 和其他生命周期命令都会报 `Invalid saved endpoint; restore it explicitly`。这时按下面的步骤重新生成端点：
 
-1. 运行 `kt mcp-serve stop`。必须先停止服务，再移动记录。该命令仍会停止运行中的实例，但结束时可能报错，可以忽略。
-2. 将 `<配置环境>/mcp-serve/endpoint/connection.json` 移出原目录作为备份。同目录的 `workspaces.json` 不需要移动，工作区注册会保留。
-3. 重新运行 `kt mcp-serve setup`。这相当于首次配置：需要重新提供 origin、模式、端口、`--config` 等设置，保存时会生成新密钥。
-4. 运行 `kt mcp-serve start`，在客户端中把旧 URL 替换为新 URL。
+1. 执行 `kt mcp-serve stop`。移动记录之前必须先停服务。这条命令仍能停掉运行中的实例，但最后可能报个错，可以忽略。
+2. 把 `<environment>/mcp-serve/endpoint/connection.json` 挪出原目录当备份。旁边的 `workspaces.json` 别动，工作区注册会保留。
+3. 重新执行 `kt mcp-serve setup`。这算第一次设置：origin、模式、端口、`--config` 等设置要重新给。保存时会生成新密钥。
+4. 执行 `kt mcp-serve start`，把客户端里的旧 URL 换成新的。
 
-如果你有完好的备份，也可以在停止服务后用备份覆盖 `connection.json`，这样会保留原密钥和 URL。如果备份中的密钥可能已经泄露，恢复后应立即运行 `rotate`。工作区注册表本身损坏时，命令会报错 `Invalid workspace registry`；可以同样移走 `workspaces.json`，再用 `workspace add` 重新注册。
+如果手上有完好的备份，也可以停掉服务后用备份覆盖 `connection.json`，这样原来的密钥和 URL 都保得住。如果备份里的密钥可能已经泄露，恢复后立刻执行 `rotate`。如果损坏的是工作区注册表本身，命令会报 `Invalid workspace registry`；同样把 `workspaces.json` 挪开，再用 `workspace add` 重新注册工作区。
 
 ## 高级参考
 
-### 命令参数与非交互使用
+### 命令选项与非交互用法
 
-配置参数属于 **`setup`**，而不是 `start`：
+配置类选项属于 **`setup`**，不属于 `start`：
 
-| 命令 | 主要参数 |
+| 命令 | 主要选项 |
 | --- | --- |
 | `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` / `restart` | `--wait`，仅控制启动等待；`start` 还有 `--temporary`。不接受上述配置参数 |
-| `url` | `--configured`，获取下一次启动使用的 URL。`openai` 模式下改为显示要选择的隧道 |
-| `rotate` | 无专用参数；仅在服务停止时替换密钥，保留其他设置 |
+| `start` / `restart` | `--wait`，只控制启动时等多久；`start` 还有 `--temporary`。不接受配置类选项 |
+| `url` | `--configured`，取下次启动会用的 URL。`openai` 模式下，它给出的是要选哪条隧道 |
+| `rotate` | 没有专用选项；在服务停着时换密钥，其他设置不变 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支持 `--force` |
-| `migrate` | `--workspace PATH`、`--name NAME`（均必填）、`--legacy-state-dir PATH` |
-| 所有子命令 | `--home-dir PATH`，选择配置环境；默认使用 `KT_CONFIG_DIR` 或 `~/.kohakuterrarium` |
+| `migrate` | `--workspace PATH` 和 `--name NAME`（都必填）、`--legacy-state-dir PATH` |
+| 所有子命令 | `--home-dir PATH`，选配置环境；默认 `KT_CONFIG_DIR` 或 `~/.kohakuterrarium` |
 | 除 `url` 外的所有子命令 | `--json`，输出不含 MCP 密钥的 JSON |
 
-没有已保存的配置时，`start` 使用临时网址。脚本中可显式选择一种接入模式；以下两条是替代方案，不需要连续执行：
+没有保存过配置时，`start` 用临时网址。脚本里可以明确指定接入模式；下面两行是二选一，不是依次执行：
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-fixed-domain.example
 kt mcp-serve setup --non-interactive --mode external --origin https://your-domain.example
 ```
 
-非 TTY 输入、`--non-interactive` 或 `--json` 会关闭 `setup` 的所有交互提示；缺少必要参数时返回非零退出码。交互模式下的命令行参数用于预填向导。
+输入不是 TTY，或用了 `--non-interactive`、`--json`，`setup` 就不弹任何提示；缺少必需选项时退出码非零。交互模式下，命令行选项会预填到向导里。
 
-各命令的退出码：
+退出码：
 
-| 退出码 | 情况 |
+| 退出码 | 什么时候 |
 | --- | --- |
-| 0 | 命令成功；对 `start` 与 `restart` 而言，表示状态为 `ready` 且已通过公网就绪检查。交互式 `setup` 在确认环节选择不保存时也返回 0 |
-| 1 | `start` 或 `restart` 结束时尚未 `ready`（本机服务可能已在运行）；配置、依赖项、锁或进程出错，例如没有已保存配置、另一条生命周期命令仍在运行、`stop` 在 20 秒内未能停止实例、对运行中的端点运行 `rotate`、`workspace` 命令被拒绝或结果未确认；交互式 `setup` 被 Ctrl+C 或 EOF 中断 |
-| 2 | 命令行参数不合法 |
+| 0 | 命令成功；`start` 和 `restart` 是状态为 `ready` 且公网就绪检查通过。交互式 `setup` 在确认时回答“no”也返回 0 |
+| 1 | `start` 或 `restart` 到结束还没 `ready`（本地服务可能已经在跑）；配置、依赖、锁或进程出错，比如没有保存过配置、另一条生命周期命令还在跑、`stop` 在 20 秒内没能停掉实例、对运行中的端点执行 `rotate`、`workspace` 命令被拒绝或结果未确认；交互式 `setup` 被 Ctrl+C 或 EOF 打断 |
+| 2 | 命令行参数无效 |
 
-使用 `--json` 时，出错的命令输出 `{"error": "..."}`。
+带 `--json` 时，失败的命令输出 `{"error": "..."}`。
 
-保存前会检查 origin 与本机依赖项：解析工具配置、确认能找到所选的托管隧道可执行文件、确认明确指定的 ngrok 配置文件可读取，确认 Cloudflare 凭据与隧道 UUID 相符，以及确认 OpenAI 密钥文件以纯文本存放一把密钥。ngrok 配置文件的内容由 ngrok 在启动时验证，本机端口是否被占用也在启动时检查。
+保存前会校验 origin 和本地依赖：工具配置能解析、所选的托管程序能找到、显式指定的 ngrok 配置文件能读、Cloudflare 凭据跟隧道 UUID 对得上、OpenAI 密钥文件里是一个纯文本密钥。ngrok 配置文件的内容由 ngrok 启动时校验；本地端口在启动时检查。
 
-### 进程与隧道恢复机制
+### 进程与隧道恢复
 
-后台监督进程为每个配置环境持有操作系统文件锁，单凭旧 PID 不会认定进程归属。停止请求和 `workspace` 管理命令都通过私密本地文件携带当前运行标识，不通过远程管理接口发送；旧的请求不能作用于新一轮实例。管理命令的结果会在本地确认，未确认的命令不会被自动重放。
+后台监督进程为每个配置环境持有一把操作系统文件锁；光凭一个过期的 PID 永远不能认定进程归属。停止请求和 `workspace` 管理命令通过私有本地文件带上当前运行标识，不走远程管理接口；旧请求影响不到新实例。管理命令的结果在本地确认，没确认的命令绝不会自动重放。
 
-公开连接故障不会触发随机域名回退，也不会创建新的工具实例。只有临时网址会在它的 `cloudflared` 结束时换成另一个；任务与会话不受影响。托管隧道结束后会以 1–30 秒的有界退避重试；仍在运行的隧道自行处理网络重连。监督进程会定期检查公开端点的实例身份，不下载任务内容。
+公网故障不会触发随机域名兜底，也不会新建工具实例。只有临时网址会在它的 `cloudflared` 退出后换成新的；任务和对话继续。托管隧道退出后按 1–30 秒的有界退避重试；还在运行的隧道自己处理网络重连。监督进程定期复查公开端点的实例身份，不下载任务内容。
 
-ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道令牌或凭据环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
+ngrok 子进程不继承 HTTP 网络代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道 Token 或凭据环境变量；`tunnel-client` 保留连 OpenAI 用的网络代理设置，但不从环境里拿任何密钥、目标或监听地址。系统网络代理设置不会被改动。一条归属管道让隧道守护进程能在监督进程意外退出时回收自己的子进程。
 
-Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新。此类诊断写入失败不会停止工具执行；运行状态超过 30 秒未更新时会显示为 `unresponsive`，而仍被持有的归属锁会阻止重复启动。
+Windows 上，别的程序短暂占用文件，可能推迟状态文件的原子更新。这类诊断写入失败不会中断工具执行；运行状态超过 30 秒没更新会显示为“没有响应”（`unresponsive`），而仍被持有的归属锁会阻止重复启动。
 
 ### 委派运行时与团队协作范围
 
-生物使用 KT 无界面 I/O，并保留命名输出和触发器。生态瓶配方不是委派目标：团队任务的关联、完成和取消需要单独的协作协议；内部使用生态瓶承载生物，并不提供这套团队级语义。
+生物用 KT 的无界面 I/O 运行，命名输出和触发器照常保留。生态瓶的配方不能作为委派目标：团队任务的关联、完成和取消需要另一套协作协议；就算内部用生态瓶托管生物，也不提供这种团队层面的语义。
 
 ### 嵌入 ASGI 应用
 
-`api.mcp_tools.create_app(config, secret=..., port=..., public_origin=...)` 返回 ASGI 应用，支持两种模式：
+`api.mcp_tools.create_app(config, secret=..., port=..., public_origin=...)` 返回一个 ASGI 应用，有两种模式：
 
-- **注册工作区模式**：传入不含 `workspace` 的全局工具配置（`GlobalToolsConfig`）和 `registry=WorkspaceRegistry(...)`，可选 `base_dir`。行为与 `kt mcp-serve` 相同，提供 `workspaces` 工具，其他工具需要 `workspace_id`。
-- **固定工作区模式**：传入绑定 `workspace` 的 `MCPToolsConfig`，不传 `registry` 和 `base_dir`。只服务这一个目录，不提供 `workspaces` 工具，工具也不接受 `workspace_id`。
+- **注册工作区模式**：传入不含 `workspace` 的全局工具配置（`GlobalToolsConfig`）和 `registry=WorkspaceRegistry(...)`，可再带 `base_dir`。行为跟 `kt mcp-serve` 一样：提供 `workspaces` 工具，其他工具要传 `workspace_id`。
+- **固定工作区模式**：传入绑定了 `workspace` 的 `MCPToolsConfig`，不传 `registry` 和 `base_dir`。只服务这一个目录，没有 `workspaces` 工具，工具也不接受 `workspace_id`。
 
-运行其 lifespan，并**关闭宿主访问日志**。所有请求（包括发现）都需要精确的密钥路径，或是路径 `/mcp` 加上标头 `KT-MCP-Secret` 中的密钥。SDK 看到的是已脱敏的路径，并校验允许的 Host/Origin。不要挂载未受保护的副本，也不要同时公开 Studio 管理 API。
+运行它的 lifespan，并**关掉宿主的访问日志**。所有请求（包括发现请求）都要带准确的密钥路径，或者走路径 `/mcp` 并把密钥放在请求头 `KT-MCP-Secret` 里。SDK 看到的是脱敏后的路径，并强制检查允许的 Host/Origin。不要挂载一份没有防护的副本，也不要把 Studio 管理 API 一起发布出去。
 
-## 参阅
+## 延伸阅读
 
-- [MCP 客户端配置](mcp.md)：将外部 MCP 工具接入生物。
-- [做一只生物](creatures.md)：定义本地委派目标。
-- [子代理](sub-agents.md)：子代理能力与配置。
-- [反向代理部署](deployment-reverse-proxy.md)：维护外部 HTTPS 入口。
+- [MCP 客户端配置](mcp.md)：把外部 MCP 工具接到生物上。
+- [做一只生物](creatures.md)：定义本地委派的目标。
+- [子代理](sub-agents.md)：子代理的能力和配置。
+- [反向代理与 TLS](deployment-reverse-proxy.md)：维护一个外部 HTTPS 入口。

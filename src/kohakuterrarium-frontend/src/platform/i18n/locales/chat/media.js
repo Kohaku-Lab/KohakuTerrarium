@@ -20,7 +20,7 @@ export default {
     "chat.media.unavailable": "Media unavailable",
   },
   "zh-CN": {
-    "chat.media.notReady": "会话还没准备好，请稍等再加载媒体。",
+    "chat.media.notReady": "对话还没准备好，稍等一下再加载媒体。",
     "chat.media.prepareFailed": "无法加载 {name}",
     "chat.media.loading": "正在加载媒体…",
     "chat.media.open": "打开",
@@ -29,7 +29,7 @@ export default {
     "chat.media.unavailable": "媒体不可用",
   },
   "zh-TW": {
-    "chat.media.notReady": "工作階段還沒準備好，請稍等再載入媒體。",
+    "chat.media.notReady": "對話還沒準備好，稍等一下再載入媒體。",
     "chat.media.prepareFailed": "無法載入 {name}",
     "chat.media.loading": "正在載入媒體…",
     "chat.media.open": "開啟",

@@ -6,6 +6,7 @@ runs. Indexing advances in short committed steps and goes on where it stopped.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,13 +15,14 @@ import numpy as np
 
 from kohakuterrarium.core.config.secrets.home import hidden_options
 from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.own.parts import search_seals
 from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
     Block,
     BlockReader,
     fingerprint,
 )
-from kohakuterrarium.session.search.embedding import (
+from kohakuterrarium.session.search.models.embedding import (
     BaseEmbedder,
     NullEmbedder,
     configured_model,
@@ -34,8 +36,8 @@ from kohakuterrarium.session.search.results import (
     SearchResult,
     fuse,
 )
+from kohakuterrarium.session.search.shared_rows import SharedRows
 from kohakuterrarium.session.search.source_events import ListedEvents, StoredEvents
-from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.keywords import (
@@ -54,7 +56,7 @@ from kohakuterrarium.session.search.tables.vectors import (
 )
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
-from kohakuterrarium.session.vault.library import KVault, TextVault
+from kohakuterrarium.session.vault.library import Vault, mapped_bytes
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.logging import get_logger
 
@@ -148,21 +150,13 @@ class HistoryIndex:
             raise
 
     def _open_indexes(self, db_path: str) -> None:
-        self._state = self._resources.open(
-            KVault, db_path, table=STATE_TABLE, page_size=PAGE_SIZE
+        self._file = self._resources.open(
+            Vault, db_path, page_size=PAGE_SIZE, mmap_size=mapped_bytes(db_path)
         )
+        self._state = self._file.kv(STATE_TABLE)
         self._state.enable_auto_pack()
-        self._keywords = KeywordTable(
-            self._resources.open(
-                TextVault,
-                db_path,
-                table=keyword_table.TABLE,
-                columns=list(keyword_table.COLUMNS),
-            )
-        )
-        self._vectors = VectorTable(
-            self._resources.open(KVault, db_path, table=VECTORS)
-        )
+        self._keywords = KeywordTable.of(self._file)
+        self._vectors = VectorTable(self._file.kv(VECTORS))
         self._index = IndexState(self._state)
         self._previous = (
             PreviousIndex(self._resources, db_path, self._state)
@@ -174,6 +168,17 @@ class HistoryIndex:
                 still=self._store.read_only,
             )
         )
+
+    @contextmanager
+    def _as_one(self) -> Iterator[None]:
+        """What is written to the index inside is committed together, or not at all."""
+        with self._writing:
+            try:
+                with self._file.batch():
+                    yield
+            except BaseException:
+                self._index.invalidate()
+                raise
 
     def close(self) -> None:
         """Release the native SQLite handles this index opened.
@@ -213,10 +218,13 @@ class HistoryIndex:
         """Have later searches use these settings; those that name no model are not kept."""
         settings = {key: value for key, value in settings.items() if value}
         settings = hidden_options(settings)
-        if settings.get("provider") in (None, "auto", "none") or settings == self.model:
+        if settings.get("provider") in (None, "auto", "none"):
             return
+        if settings == self.model and self._vectors.seals is not None:
+            return
+        seals = search_seals(self._inside or self._path, settings)
         with self._writing:
-            self._vectors.model = settings
+            self._vectors.made_with(settings, seals)
 
     def _space(self) -> dict | None:
         """The vectors of the attached model, else of the one used last."""
@@ -245,16 +253,21 @@ class HistoryIndex:
 
     def _prepare_tables(self) -> None:
         if not self._read_index():
-            self._keywords.clear()
-            self._vectors.clear()
-            if self.embeds:
-                self.attach_embedder(self._embedder)
+            with self._as_one():
+                self._empty_tables()
+
+    def _empty_tables(self) -> None:
+        self._keywords.clear()
+        self._vectors.clear()
+        if self.embeds:
+            self.attach_embedder(self._embedder)
 
     def index_step(self, agent: str) -> bool:
         """Index the next events of an agent from the Store; True while more remain."""
         if self._hidden(agent):
             return False
-        return self._index_step(agent, StoredEvents(self._store, agent))[1]
+        source = StoredEvents(self._store, agent)
+        return self._index_step(agent, source, source.shared)[1]
 
     def _index_step(
         self, agent: str, source: ListedEvents | StoredEvents, first: int = 0
@@ -290,13 +303,17 @@ class HistoryIndex:
             return 0, True
         if count == total:
             return 0, False
-        added = self._add_events(number, agent, cursor, last, events, first)
+        rows = self._read_events(number, agent, cursor, last, events, first)
         cursor["sourced"] = cursor["sourced"] and source.sourced
         self._index.touch(number)
-        self._index.commit()
-        return added, cursor["count"] < total
+        with self._as_one():
+            if rows:
+                ids = self._keywords.insert(rows)
+                self._extend(ids[0], ids[-1])
+            self._index.commit()
+        return len(rows), cursor["count"] < total
 
-    def _add_events(
+    def _read_events(
         self,
         number: int,
         agent: str,
@@ -304,8 +321,8 @@ class HistoryIndex:
         last: dict | None,
         events: Iterable[dict],
         first: int,
-    ) -> int:
-        """Write the rows of new events, which follow ``last``; advance the cursor."""
+    ) -> list[tuple[str, str, dict]]:
+        """The rows of new events, which follow ``last``; advances the cursor."""
         head, position = self._index.head, cursor["count"]
         reader = BlockReader(agent, cursor)
         if last is not None:
@@ -327,20 +344,17 @@ class HistoryIndex:
             position += 1
             if len(rows) >= STEP_ROWS or chars >= STEP_CHARS:
                 break
-        if rows:
-            ids = self._keywords.insert(rows)
-            self._extend(ids[0], ids[-1])
-            head["rows"] += len(rows)
-            cursor["rows"] += len(rows)
+        head["rows"] += len(rows)
+        cursor["rows"] += len(rows)
         cursor["count"] = position
         cursor["anchor"] = fingerprint(event)
-        return len(rows)
+        return rows
 
     def _extend(self, first: int, last: int) -> None:
         """Take the new rows ``first`` to ``last`` into the index.
 
-        Ids before ``first`` that it does not hold are rows of a step that
-        was never committed.
+        Ids before ``first`` that it does not hold are rows of a step that an
+        earlier KT wrote and did not finish.
         """
         head = self._index.head
         self._keywords.delete(range(head["rows_end"] + 1, first))
@@ -348,12 +362,13 @@ class HistoryIndex:
 
     def _retire(self, number: int) -> None:
         """Take an agent's rows out of every search and index it from the start."""
-        self._index.retire(number)
-        mark = self._keywords.add_end_mark()
-        self._extend(mark, mark)
-        self._index.commit()
-        used = np.array([owner >= 0 for owner, *_ in self._index.groups], dtype=bool)
-        self._vectors.recount(used)
+        with self._as_one():
+            self._index.retire(number)
+            mark = self._keywords.add_end_mark()
+            self._extend(mark, mark)
+            self._index.commit()
+            owners = (owner for owner, *_ in self._index.groups)
+            self._vectors.recount(np.array([one >= 0 for one in owners], dtype=bool))
 
     def reset(self, agent: str) -> None:
         """Have an agent's whole history indexed again."""
@@ -394,7 +409,7 @@ class HistoryIndex:
         source = StoredEvents(self._store, agent)
         added, more = 0, not self._hidden(agent)
         while more:
-            step, more = self._index_step(agent, source)
+            step, more = self._index_step(agent, source, source.shared)
             added += step
             self._make_room()
             if progress is not None:
@@ -566,15 +581,17 @@ class HistoryIndex:
         if not start:
             return False
         stop = min(head["rows_end"], start + _SWEEP_ROWS - 1)
-        self._keywords.delete(
+        retired = [
             row_id
             for row_id, _, meta in self._keywords.read(start, stop + 1)
             if self._index.groups[meta["group"]][0] < 0
-        )
+        ]
         head["sweep_from"] = stop + 1
         if stop >= head["rows_end"]:
             self._index.finish_sweep()
-        self._index.commit()
+        with self._as_one():
+            self._keywords.delete(retired)
+            self._index.commit()
         return bool(head["sweep_from"])
 
     def tidy(self) -> None:
@@ -587,22 +604,29 @@ class HistoryIndex:
         with self._writing:
             while self._previous.remove_step():
                 pass
-            self._keywords.clear()
-            self._vectors.clear()
-            self._index.begin()
-            self._index.commit()
-            if self.embeds:
-                self.attach_embedder(self._embedder)
+            with self._as_one():
+                self._index.begin()
+                self._index.commit()
+                self._empty_tables()
 
     # -- search ------------------------------------------------------------
 
     def _live_groups(self, wanted: HistoryFilter) -> set[int]:
         """Groups on the selected branches of the agents a search covers."""
-        return self._index.live_groups(
+        live = self._index.live_groups(
             (number, load_persisted_branch_view(self._store, name))
             for number, name in enumerate(self._index.head["agents"])
             if (not wanted.agent or name == wanted.agent) and not self._hidden(name)
         )
+        shared = SharedRows.of(self._store, wanted.agent)
+        return live if shared is None else live | shared.groups(self._index)
+
+    def visible(self, ranking: Ranking, wanted: HistoryFilter) -> Ranking:
+        """``ranking`` without rows that an original recorded after its bud."""
+        shared = SharedRows.of(self._store, wanted.agent)
+        if shared is None:
+            return ranking
+        return [row for row in ranking if shared.holds(self._keywords.get(row[0]))]
 
     def _round_range(self, wanted: HistoryFilter) -> tuple[int, int] | None:
         if wanted.first_round is None and wanted.last_round is None:
@@ -643,15 +667,32 @@ class HistoryIndex:
         found: dict[int, float] = {}
         whole = True
         for part, words in enumerate(keyword_expressions(query)):
-            for row_id, score in self._keywords.search(
-                words, k, self._index.head["rows_end"], only=only, without=without
-            ):
+            for row_id, score in self._keyword_rows(words, k, wanted, only, without):
                 found.setdefault(row_id, score)
             if part == 0:
                 whole = bool(found)
             if len(found) >= k:
                 break
         return list(found.items())[:k], not whole and bool(found)
+
+    def _keyword_rows(
+        self,
+        words: str,
+        k: int,
+        wanted: HistoryFilter,
+        only: list[str],
+        without: list[str],
+    ) -> Ranking:
+        """The best ``k`` rows for an expression among those the search covers."""
+        depth, end = k, self._index.head["rows_end"]
+        while True:
+            rows = list(
+                self._keywords.search(words, depth, end, only=only, without=without)
+            )
+            found = self.visible(rows, wanted)
+            if len(found) >= k or len(rows) < depth:
+                return found[:k]
+            depth *= 4
 
     def scan_vectors(
         self, vector: Any, k: int, wanted: HistoryFilter = HistoryFilter()
@@ -669,30 +710,32 @@ class HistoryIndex:
         allowed = VectorFilter(live, kinds, tool, self._round_range(wanted))
         return self._vectors.scan(space, vector, allowed, k)
 
-    def results(self, ranking: Ranking) -> SearchHits:
-        """The ranked rows as search results."""
+    def results(
+        self, ranking: Ranking, wanted: HistoryFilter = HistoryFilter()
+    ) -> SearchHits:
+        """The ranked rows as results of the search ``wanted``."""
         hits = SearchHits()
+        shared = SharedRows.of(self._store, wanted.agent)
         for row_id, score in ranking:
             row = self._keywords.get(row_id)
             if row is None:
                 continue
             text, meta = row
-            hits.append(
-                SearchResult(
-                    content=text,
-                    round_num=meta["round"],
-                    block_num=meta["block"],
-                    agent=meta["agent"],
-                    block_type=meta["type"],
-                    score=score,
-                    ts=meta["ts"],
-                    tool_name=meta["tool_name"],
-                    channel=meta["channel"],
-                    block_id=meta["block_id"],
-                    source_ref=meta.get("source_ref", ""),
-                    source_fingerprint=meta.get("source_fingerprint", ""),
-                )
+            hit = SearchResult(
+                content=text,
+                round_num=meta["round"],
+                block_num=meta["block"],
+                agent=meta["agent"],
+                block_type=meta["type"],
+                score=score,
+                ts=meta["ts"],
+                tool_name=meta["tool_name"],
+                channel=meta["channel"],
+                block_id=meta["block_id"],
+                source_ref=meta.get("source_ref", ""),
+                source_fingerprint=meta.get("source_fingerprint", ""),
             )
+            hits.append(hit if shared is None else shared.as_own(hit))
         return hits
 
     def search(
@@ -723,20 +766,25 @@ class HistoryIndex:
                 "use mode='auto'/'hybrid' for graceful fallback"
             )
         if mode == "fts" or not self.embeds:
-            return self.keyword_results(*self.rank_keywords(query, k, wanted))
+            return self.keyword_results(*self.rank_keywords(query, k, wanted), wanted)
         depth = k if mode == "semantic" else k * 2
         scan = self.scan_vectors(self._embedder.encode_one(query), depth, wanted)
         while scan is not None and scan.step():
             pass
-        meaning = scan.hits() if scan is not None else []
+        meaning = self.visible(scan.hits(), wanted) if scan is not None else []
         if mode == "semantic":
-            return self.results(meaning)
+            return self.results(meaning, wanted)
         words, _ = self.rank_keywords(query, depth, wanted)
-        return self.results(fuse([words, meaning], k))
+        return self.results(fuse([words, meaning], k), wanted)
 
-    def keyword_results(self, ranking: Ranking, partial: bool) -> SearchHits:
+    def keyword_results(
+        self,
+        ranking: Ranking,
+        partial: bool,
+        wanted: HistoryFilter = HistoryFilter(),
+    ) -> SearchHits:
         """Keyword results, with a notice when no event holds the whole query."""
-        hits = self.results(ranking)
+        hits = self.results(ranking, wanted)
         if partial and hits:
             hits.warning = (
                 "No event holds every word of the query; "

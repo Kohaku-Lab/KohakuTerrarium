@@ -5,11 +5,16 @@ where history and resume find it.
 """
 
 from collections.abc import Mapping
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.creature_ids import name_with_machine
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.node.sessions.here import HOST_NODE, ask_here
+from kohakuterrarium.studio.node.sessions.here import (
+    HOST_NODE,
+    ask_here,
+    creatures_here,
+)
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
 from kohakuterrarium.terrarium.creature.naming import (
@@ -57,6 +62,15 @@ def persist_session_name(
         write_name(store.meta, name, chosen=chosen)
     except Exception as exc:  # noqa: BLE001 - the live name still applies
         logger.warning("session name persist failed", error=str(exc))
+
+
+def calling(
+    service: "TerrariumService", session_id: str
+) -> AbstractAsyncContextManager[None]:
+    """While a person calls a session something: no earlier name of its team comes after
+    that."""
+    names = getattr(service, "team_names", None)
+    return names.calling(session_id) if names is not None else nullcontext()
 
 
 async def name_team(service: "TerrariumService", session_id: str, name: str) -> None:
@@ -124,6 +138,17 @@ def of_team(service: "TerrariumService", *, creature_id: str) -> dict[str, bool]
     return {"in_team": True} if _teammates(service, graph_id) else {}
 
 
+def names_elsewhere(service: "TerrariumService", creature_id: str) -> list[str]:
+    """How the teammates of a creature on other machines are called."""
+    graphs = _teammates(service, _graph_of(service, creature_id))
+    if not graphs:
+        return []
+    found = {one["name"] for one in creatures_here(service, graphs)}
+    for infos in record_of(service).creatures.values():
+        found |= {info.name for info in infos if info.graph_id in graphs}
+    return sorted(found)
+
+
 def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:
     """``name``, with its machine when a teammate on another one is called that already.
 
@@ -174,7 +199,7 @@ async def rename_remote_creature(
     except NodeOperationError:
         return _shown_as(meta_registry, home_lookup, creature_id, name)
     # The host finds creatures by name too.
-    known = await service.list_creatures()
+    known = await service.list_creatures(nodes={home_lookup.get(creature_id)})
     session_id = status["graph_id"]
     alone = not team and sum(info.graph_id == session_id for info in known) == 1
     if (meta := meta_registry.get(session_id)) is not None:

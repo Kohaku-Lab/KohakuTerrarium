@@ -4,13 +4,18 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import KVault, Vault, open_table
 from kohakuterrarium.utils.file.beside import read_start
 from kohakuterrarium.utils.file.computer import unreadable_for_room
 from kohakuterrarium.utils.file.share import on_share
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.disk_room import is_open_now, still_uri
 
+logger = get_logger(__name__)
+
 _MISSING_TABLE = "no such table"
+# What a read-only opening says of a file whose last commit was cut off.
+_CUT_OFF = "readonly database"
 # Where the header of an SQLite file tells how it is written, and the byte for a log.
 _WRITTEN_AT, _BY_WAL = 18, b"\x02"
 
@@ -107,11 +112,32 @@ def has_wal(path: str | Path) -> bool:
 def is_snapshot_target(path: Path, snapshot: bool) -> bool:
     """Whether a read of ``path`` opens immutable rather than shared with a writer.
 
-    Without a write-ahead log, as on a share, nothing tells that somebody writes.
+    Without a write-ahead log, as on a share, nothing tells that somebody writes, and
+    a commit that was cut off is still to be undone.
     """
-    if not snapshot or is_open_now(path):
+    if not snapshot or is_open_now(path) or _journal(path).exists():
         return False
     return not on_share(path) or has_wal(path)
+
+
+def _journal(path: Path) -> Path:
+    """What undoes the commit that is being made, in a file without a log."""
+    return Path(f"{path}-journal")
+
+
+def undid_cut_off(error: BaseException, path: Path) -> bool:
+    """Whether ``error`` came from a commit that a kill cut off and that is undone now.
+
+    Only an opening that may write can do it.
+    """
+    if _CUT_OFF not in str(error) or not _journal(path).exists():
+        return False
+    try:
+        Vault(path, enable_wal=False).close()
+    except Exception as failure:
+        logger.warning("Cut off commit not undone", path=str(path), error=str(failure))
+        return False
+    return not _journal(path).exists()
 
 
 def uri_for_full_disk(error: BaseException, path: Path) -> str:
@@ -140,10 +166,12 @@ def open_read_table(
     else:
         target = str(path)
     try:
-        vault = KVault(target, table=table, read_only=True, **options)
+        vault = open_table(target, table, read_only=True, **options)
     except Exception as exc:
         if _MISSING_TABLE in str(exc):
             return None
+        if undid_cut_off(exc, path):
+            return open_read_table(path, table, snapshot=snapshot, **options)
         still = uri_for_full_disk(exc, path)
         if not still or still == target:
             raise
@@ -154,6 +182,41 @@ def open_read_table(
         vault.close()
         raise
     return vault
+
+
+def open_read_file(path: Path, *, snapshot: bool, **options: Any) -> Vault:
+    """The file open read-only, for several of its tables.
+
+    ``snapshot`` is as in :func:`open_read_table`.
+    """
+    if is_snapshot_target(path, snapshot):
+        return Vault(still_uri(path), read_only=True, **options)
+    try:
+        return Vault(path, read_only=True, **options)
+    except Exception as exc:
+        if undid_cut_off(exc, path):
+            return Vault(path, read_only=True, **options)
+        if not (still := uri_for_full_disk(exc, path)):
+            raise
+        return Vault(still, read_only=True, **options)
+
+
+def read_table(file: Vault, table: str) -> KVault | None:
+    """``table`` of an open file with auto-pack; ``None`` when it is absent."""
+    try:
+        found = file.kv(table)
+    except Exception as exc:
+        if _MISSING_TABLE in str(exc):
+            return None
+        raise
+    found.enable_auto_pack()
+    return found
+
+
+def read_table_or_absent(file: Vault, table: str) -> Any:
+    """``read_table``, with an :class:`AbsentTable` for a missing table."""
+    found = read_table(file, table)
+    return AbsentTable(table) if found is None else found
 
 
 def open_read_table_or_absent(

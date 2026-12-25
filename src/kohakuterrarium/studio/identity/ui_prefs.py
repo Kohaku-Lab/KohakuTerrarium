@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.wording.language import system_language
 
 # Retain the legacy display constants; live reads and writes resolve through
@@ -20,6 +21,7 @@ from kohakuterrarium.utils.wording.language import system_language
 EVERYWHERE = "kt.everywhere"
 
 _WAITS_S = 0.5
+_file = ParsedFile(json.loads)
 
 DEFAULTS: dict[str, Any] = {
     "theme": "system",
@@ -60,18 +62,21 @@ def load_prefs(user_id: int | None = None) -> dict[str, Any]:
     """Load shared or per-user UI preferences merged over defaults.
 
     Missing, malformed, and non-object files degrade to a fresh copy of the
-    defaults.
+    defaults. While another program holds the file they are what was read last.
     """
     try:
-        return _to_change(ui_prefs_path(user_id))
-    except OSError:
+        return _over_defaults(_file.read_to_show(ui_prefs_path(user_id)))
+    except (OSError, ValueError):
         return dict(DEFAULTS)
+
+
+def _over_defaults(data: Any) -> dict[str, Any]:
+    return {**DEFAULTS, **data} if isinstance(data, dict) else dict(DEFAULTS)
 
 
 def _to_change(path: Path) -> dict[str, Any]:
     """The preferences in ``path``; raises ``OSError`` when it cannot be opened."""
-    data = read_json_to_change(path)
-    return {**DEFAULTS, **data} if isinstance(data, dict) else dict(DEFAULTS)
+    return _over_defaults(read_json_to_change(path))
 
 
 def language_of(user_id: int | None = None) -> str:
@@ -91,14 +96,32 @@ def save_prefs(
     """
     path = ui_prefs_path(user_id)
     with _alone(path):
-        merged = {**_to_change(path), **(values or {})}
-        if everywhere:
-            stamps = set_everywhere(merged)
-            now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])
-            merged[EVERYWHERE] = {**stamps, **dict.fromkeys(values, now)}
-        merged = {k: v for k, v in merged.items() if v is not None}
-        text = json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True)
-        write_atomic(path, text.encode("utf-8"), keep_access=True)
+        return _change(path, values or {}, everywhere)
+
+
+def keep_first(key: str, value: Any, *, user_id: int | None = None) -> bool:
+    """Keep ``value`` for ``key`` unless there is one; whether it is the one kept now."""
+    path = ui_prefs_path(user_id)
+    with _alone(path):
+        if key in _to_change(path):
+            return False
+        _change(path, {key: value})
+        return True
+
+
+def _change(
+    path: Path, values: dict[str, Any], everywhere: bool = False
+) -> dict[str, Any]:
+    """Write ``values`` into ``path``; the caller holds its lock."""
+    merged = {**_to_change(path), **values}
+    if everywhere:
+        stamps = set_everywhere(merged)
+        now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])
+        merged[EVERYWHERE] = {**stamps, **dict.fromkeys(values, now)}
+    merged = {k: v for k, v in merged.items() if v is not None}
+    text = json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True)
+    write_atomic(path, text.encode("utf-8"), keep_access=True)
+    _file.wrote(path, text)
     return merged
 
 

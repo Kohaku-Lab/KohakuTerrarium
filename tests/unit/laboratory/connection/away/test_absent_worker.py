@@ -166,8 +166,10 @@ class TwoPairs:
 
 @pytest.fixture
 def soon(monkeypatch):
-    """What waits for a machine is tried again at once when it is back."""
+    """What waits for a machine is tried again at once when it is back, and one that is
+    silent is not waited for long."""
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    monkeypatch.setattr(broadcast.TerrariumBroadcastAdapter, "REQUEST_TIMEOUT", 3.0)
 
 
 @asynccontextmanager

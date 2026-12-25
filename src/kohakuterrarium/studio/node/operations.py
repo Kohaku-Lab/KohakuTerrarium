@@ -41,7 +41,7 @@ from kohakuterrarium.studio.node.sessions.changing import recipe
 from kohakuterrarium.studio.persistence.resume import resume
 from kohakuterrarium.studio.sessions.live import after_start
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
-from kohakuterrarium.terrarium.service.node.registry import offer_later
+from kohakuterrarium.terrarium.service.node.registry import let_last, offer_later
 
 _MODULES: tuple[ModuleType, ...] = (
     chat,
@@ -80,6 +80,10 @@ _MODULES: tuple[ModuleType, ...] = (
 # By the module that defines them, its operations and its streams. A module that
 # another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kohakuterrarium.studio.node.sessions.changing.budding": (
+        ("sessions.bud", "sessions.bud_before", "sessions.give_back"),
+        (),
+    ),
     "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),
     "kohakuterrarium.studio.manage.afar.there": (
         (
@@ -137,25 +141,50 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.raising.ops": (
         (
+            "raising.add_creature",
+            "raising.back_to_one",
             "raising.before",
             "raising.begun",
             "raising.compare",
+            "raising.copied",
             "raising.end_comparison",
+            "raising.faces",
             "raising.forget",
+            "raising.given",
             "raising.generations",
             "raising.give",
             "raising.go_back",
             "raising.load_saved",
             "raising.look",
+            "raising.looks",
             "raising.marks",
             "raising.open",
+            "raising.picked_there",
+            "raising.remove_creature",
             "raising.rename",
             "raising.restore",
             "raising.say_to_both",
+            "raising.show",
             "raising.start_over",
             "raising.wake",
+            "raising.went_out",
             "raising.work_in",
         ),
+        (),
+    ),
+    "kohakuterrarium.studio.raising.facts.ops": (
+        (
+            "raising.changed",
+            "raising.sizes",
+            "raising.skills",
+            "raising.team",
+            "raising.tool",
+            "raising.use_tool",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.raising.part.ops": (
+        ("raising.part", "raising.write_part"),
         (),
     ),
     "kohakuterrarium.studio.raising.from_session": (
@@ -228,8 +257,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
+    "kohakuterrarium.studio.node.programs": (
+        ("programs.look", "programs.prepare"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.asking": (
         ("approvals.choose_for_one", "approvals.of_one"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.creature.pictures": (
+        ("pictures.choose_for_one", "pictures.of_one"),
         (),
     ),
     "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
@@ -250,10 +287,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.node.sessions.rooms": (
         (
+            "rooms.attention_join",
+            "rooms.attention_read",
             "rooms.decide",
             "rooms.decisions",
             "rooms.find",
             "rooms.read",
+            "rooms.read_now",
             "rooms.states",
             "rooms.stop",
             "rooms.team_join",
@@ -274,6 +314,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 for _module, (_names, _streams) in LATER.items():
     offer_later(_module, operations=_names, streams=_streams)
+
+# The lists a page begins with, and what only the process knows of an open session.
+let_last(
+    "approvals.of_one",
+    "audit.look",
+    "gems.list",
+    "pictures.of_one",
+    "rooms.states",
+    "symbionts.list",
+)
 
 
 def load() -> tuple[str, ...]:

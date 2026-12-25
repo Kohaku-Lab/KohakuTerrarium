@@ -23,6 +23,7 @@
 import { computed } from "vue"
 
 import InlineName from "@/design/InlineName.vue"
+import { lineOf } from "@/features/chat/room/rows"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -44,7 +45,7 @@ function preview(r) {
   const last = list?.[list.length - 1]
   if (!last) return ""
   const text = typeof last.content === "string" ? last.content : ""
-  return text ? t("widget.channels.last", { sender: last.sender || "?", text: text.slice(0, 120) }) : ""
+  return text ? t("widget.channels.last", { sender: last.sender || "?", text: lineOf(text, t).slice(0, 120) }) : ""
 }
 
 function open(r) {

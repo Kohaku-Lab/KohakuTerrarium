@@ -43,7 +43,7 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
 )
-from kohakuterrarium.modules.subagent.side import Side, SideConversationMixin
+from kohakuterrarium.modules.subagent.side import ROLE, Side, SideConversationMixin
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
@@ -81,7 +81,8 @@ class SubAgentJob:
 
     @property
     def for_user(self) -> bool:
-        """Whether it is a side conversation, of which the creature hears nothing."""
+        """Whether it is a side conversation: the creature hears nothing of it and only
+        counts what it costs."""
         return self.subagent is not None and self.subagent.side is not None
 
 
@@ -362,7 +363,10 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         desk = getattr(self._host_agent, "silence", None)
         if desk is not None:
             child.controller.asks = partial(desk.asks, job=job.job_id)
-        if job.for_user or self._on_tool_activity is None:
+        if self._on_tool_activity is None:
+            return
+        if job.for_user:
+            child.on_tool_activity = partial(self._tell_side_spent, job)
             return
         told = self._on_tool_activity
 
@@ -400,7 +404,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             JobStatus(
                 job_id=job.job_id,
                 job_type=JobType.SUBAGENT,
-                type_name=job.name,
+                type_name=ROLE if job.for_user else job.name,
                 state=JobState.RUNNING,
             )
         )

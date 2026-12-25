@@ -3,6 +3,7 @@
 import { rowText } from "@/features/chat/message/answers"
 import { splitMentions } from "@/features/markdown/mentions"
 import { extractTextPreview } from "@/state/message/multimodal"
+import { plainLine } from "@/state/message/plainText"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 import { dateLanguage, dateText } from "@/platform/time/dateText"
 
@@ -20,6 +21,12 @@ export const messageId = (row) => row?.message_id || row?.id || ""
 
 /** Whether the user wrote it: only creatures have a sender id. */
 export const isMine = (row) => row?.sender === "human" && !row.senderId
+
+/** The machine the creature `name` of `session` is on, "" for one that is not in it now. */
+export function machineOfSender(session, name) {
+  const creature = (session?.creatures || []).find((one) => one.name === name)
+  return creature ? creature.home_node || session.home_node || "_host" : ""
+}
 
 const timeOf = (row) => Date.parse(row?.timestamp || "") || 0
 const dayOf = (ms) => new Date(ms).toDateString()
@@ -57,6 +64,24 @@ export function comingsAfter(rows, lines) {
     if (named.length) comings.set(id, named)
   }
   return comings
+}
+
+/**
+ * Who reads which message of `channel` later, by message id. `waits` is
+ * `[{ member, waiting }]` with the events that wait for each member. Of messages that
+ * follow each other and wait for the same members only the last one says it.
+ */
+export function laterReaders(rows, waits, channel) {
+  const readers = new Map()
+  for (const { member, waiting } of waits)
+    for (const item of waiting)
+      if (item.later && item.channel === channel && item.message_id)
+        readers.set(item.message_id, [...(readers.get(item.message_id) || []), member])
+  const namesAt = (row) => (readers.get(messageId(row)) || []).map((one) => one.name).join("\n")
+  rows.forEach((row, at) => {
+    if (namesAt(row) && namesAt(row) === namesAt(rows[at + 1])) readers.delete(messageId(row))
+  })
+  return readers
 }
 
 /** Whether the time stands over `row`: after a long pause and on a new day. */
@@ -114,6 +139,12 @@ const withoutUi = (text, word) =>
 /** The text of a message to read outside its row, inline UI as a short word. */
 export const readableOf = (row) => withoutUi(textOf(row), INLINE_UI)
 
+/** What `text` says without its inline UI; one that is only that is named. */
+export const spokenOf = (text) => withoutUi(text, "").trim() || (text.trim() && INLINE_UI)
+
+/** The letters of a `text` in Markdown, by which one is found in another. */
+export const lettersOf = (text) => plainLine(spokenOf(text)).replace(/\s+/g, "")
+
 /** The text of a message to copy, without inline UI; one that is only that stays as written. */
 export function copyableOf(row) {
   const text = textOf(row)
@@ -131,26 +162,12 @@ export const inLanguage = (text, t) =>
     (_, kind, name) => `[${t(`room.part.${PART_TEXT[kind]}`)}${name ? ` ${name}` : ""}]`,
   )
 
-// The rows of a table have no form on one line: the bars go, with the line under the heading.
-const withoutTable = (text) =>
-  /\|\s*:?--/.test(text)
-    ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
-    : text
-
-/** `text` on one line, without the marks of Markdown. */
-export const plain = (text) =>
-  withoutTable(text)
-    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
-    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
-    .replace(/^\s*>\s/gm, "")
-    .replace(/```\w*/g, " ")
-    .replace(/[*`]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
+/** What `text`, written in Markdown and with inline UI, says on one line. */
+export const lineOf = (text, t) => inLanguage(plainLine(withoutUi(text || "", INLINE_UI)), t)
 
 /** The quote of a row on one line. */
 export function quoteOf(row) {
-  const text = Array.from(plain(readableOf(row))).slice(0, QUOTE_CHARS)
+  const text = Array.from(plainLine(readableOf(row))).slice(0, QUOTE_CHARS)
   return { sender: row.sender, sender_id: row.senderId || "", text: text.join("") }
 }
 
@@ -171,16 +188,23 @@ export function answerTo(rows, id) {
 export function answeredApart(row, rows, names) {
   const answered = row.answeredBy || []
   if (!answered.length) return []
-  const called = splitMentions(textOf(row), names).filter((piece) => piece.name && !piece.me)
+  const pieces = splitMentions(textOf(row), names)
+  const called = pieces.filter((piece) => piece.name && !piece.me && !piece.everybody)
   const meant = new Set(called.map((piece) => piece.name))
   if (row.quote?.sender_id) meant.add(row.quote.sender)
-  const toAll = !meant.size && isMine(row)
+  const toAll = pieces.some((piece) => piece.everybody) || (!meant.size && isMine(row))
   const id = messageId(row)
   const here = new Set(rows.filter((one) => one.replyTo === id).map((one) => one.sender))
   return answered.filter((name) => (toAll || meant.has(name)) && !here.has(name))
 }
 
-const squeezed = (text) => plain(text).replace(/\s+/g, "")
+// A found text can be cut anywhere, so each mark goes by itself, with its partner or without.
+const squeezed = (text) =>
+  (/\|\s*:?--/.test(text) ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+|\|/gm, "") : text)
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
+    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
+    .replace(/^\s*>\s/gm, "")
+    .replace(/```\w*|[*`]|\s+/g, "")
 const PROBE_CHARS = 40
 
 /**
@@ -216,7 +240,7 @@ export function callOf(row, { tool, text }) {
 }
 
 /** The turn of each row; one without a number belongs to the turn that goes on below it. */
-function turnsOf(rows) {
+export function turnsOf(rows) {
   const turns = rows.map((row) => row.turnIndex)
   for (let at = turns.length - 2; at >= 0; at--) turns[at] ??= turns[at + 1]
   return turns

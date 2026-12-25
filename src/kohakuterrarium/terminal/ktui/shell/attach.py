@@ -11,8 +11,8 @@
   go by their bytes and other files by their path (attached to a server they are brought
   there first: ``remote_files.py``).
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
-* Each conversation keeps its own unsent draft and files: switching creature or channel
-  swaps them.
+* Each conversation keeps its own unsent draft, files and the message it answers: switching
+  creature or channel swaps them.
 """
 
 import asyncio
@@ -24,14 +24,21 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.part import by_path, not_given, part_of
+from kohakuterrarium.core.given.part import by_path, last_not_given, part_of
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
-from kohakuterrarium.llm.message import FilePart, TextPart
+from kohakuterrarium.llm.media.played import clock
+from kohakuterrarium.llm.message import (
+    FilePart,
+    TextPart,
+    content_part_from_dict,
+)
 from kohakuterrarium.terminal.ktui.dropped import dropped_images
 from kohakuterrarium.terminal.ktui.format import size_text
 from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.terrarium.attention.named import EVERYBODY
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.answered import part_of_quote
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -46,13 +53,18 @@ logger = get_logger(__name__)
 MAX_SUGGESTIONS = 40
 # between two parts of what a console hands over as one piece
 PIECE_SECONDS = 0.1
-# What the creature does not get of a file, as :func:`not_given` names it.
+# What the creature does not get of a file, as :func:`last_not_given` names it.
 NOT_GIVEN = {
     "picture": "{name}: this model does not see pictures; it gets the name and place",
     "sound": "{name}: this model does not hear; it gets the name, place, length and loudness",
     "frames": "{name}: this model does not watch videos; it gets pictures from it",
     "video": "{name}: this model does not watch videos; it gets the name, place and length",
     "converter": "{name}: this computer has nothing yet that opens it; alt+g downloads that",
+    "heard": "{name}: the creature hears the first {time} and plays more where it needs to",
+    "watched": "{name}: the creature watches the first {time} and plays more where it needs to",
+    "crowded": "{name}: this model has no room for more pictures; the creature opens it itself",
+    "few": "{name}: this model has room for {count} pages of a PDF at once; "
+    "the creature reads on where it needs to",
     "pages": "{name}: of a long PDF the creature reads the pages it needs",
     "rest": "{name}: the creature gets the beginning and reads on where it needs to",
     "content": "{name}: the creature gets its name and place and opens what it needs",
@@ -162,6 +174,8 @@ class ComposerHelper:
         self.shell = shell
         # what is attached and not sent, per conversation
         self._files: dict[str, list[Path]] = {}
+        # the earlier message that the next one answers, per conversation
+        self._quotes: dict[str, dict[str, Any]] = {}
         # pasted pictures, until ktui ends
         self._pasted: tempfile.TemporaryDirectory | None = None
         # what was typed and not sent, per conversation (a creature, or ``ch:<name>``)
@@ -187,6 +201,21 @@ class ComposerHelper:
     def files(self) -> list[Path]:
         """The files attached for the conversation on screen."""
         return self._files.setdefault(self._conversation(), [])
+
+    @property
+    def quote(self) -> dict[str, Any] | None:
+        """What the next message of the conversation on screen answers."""
+        return self._quotes.get(self._conversation())
+
+    def answer(self, quote: dict[str, Any] | None) -> None:
+        """The next message answers ``quote``, or nothing."""
+        if quote:
+            self._quotes[self._conversation()] = quote
+        else:
+            self.drop_answer()
+
+    def drop_answer(self) -> None:
+        self._quotes.pop(self._conversation(), None)
 
     def follow_conversation(self) -> None:
         """Another conversation shown: its own draft goes into the composer (an edit of a
@@ -252,6 +281,7 @@ class ComposerHelper:
     def clear(self) -> None:
         """Empties the input; ↑ brings the text back."""
         self.shell.palette.close()
+        self.drop_answer()
         text = self.drafts.get(self._conversation(), "")
         self.set_text("")
         if text.strip():
@@ -334,6 +364,9 @@ class ComposerHelper:
                     items.append(
                         {"label": name, "value": name, "detail": say("creature")}
                     )
+            if shell.chrome.channel is not None and EVERYBODY.startswith(query.lower()):
+                detail = say("everyone reads it at once")
+                items.append({"label": EVERYBODY, "value": EVERYBODY, "detail": detail})
         there = getattr(shell.focused.agent, "files", None)
         word = f"{ask.get('trigger') or '@'}{query}"
         if there is not None:
@@ -387,19 +420,27 @@ class ComposerHelper:
             return
         if path not in self.files:
             self.files.append(path)
-            self.shell.spawn(self._say_not_given(path, self.shell.focused))
+            self.shell.spawn(self._say_not_given(list(self.files), self.shell.focused))
         self.show()
 
-    async def _say_not_given(self, path: Path, entry: "Entry") -> None:
-        """Tell what of a file the creature will not get, before it is sent."""
+    async def _say_not_given(self, paths: list[Path], entry: "Entry") -> None:
+        """Tell what of the last file the creature will not get, before it is sent."""
         try:
-            missing = await asyncio.to_thread(not_given, path, entry.view.usage.given)
+            missing, fit = await asyncio.to_thread(
+                last_not_given, paths, entry.view.usage.given
+            )
         except OSError:
             return
         if missing:
             entry.view.usage.lacks_converter |= missing == "converter"
             self.shell.keys.refresh()
-            said = say(NOT_GIVEN[missing], name=path.name)
+            most = fit.heard if missing == "heard" else fit.watched
+            said = say(
+                NOT_GIVEN[missing],
+                name=paths[-1].name,
+                time=clock(most or 0),
+                count=fit.pages,
+            )
             self.shell.app.notify(said, "info")
 
     def paste_image(self) -> None:
@@ -434,8 +475,8 @@ class ComposerHelper:
             self.shell.composer.update(attachments=[_chip(p) for p in self.files])
 
     def content(self, text: str, entry: "Entry") -> str | list:
-        """The message to send: plain text, or text plus the attached files and the places
-        of the mentioned ones, which a server is asked for on the way.
+        """The message to send: plain text, or text after what it answers, plus the attached
+        files and the places of the mentioned ones, which a server is asked for on the way.
 
         Raises :class:`OSError` when an attached file cannot be read any more; everything
         stays attached then.
@@ -445,13 +486,19 @@ class ComposerHelper:
         there = getattr(entry.agent, "files", None) is not None
         found = [] if there else mentioned_files(text, root)
         named = [path for path in found if path not in files]
-        if not files and not named:
+        quote = self.quote if entry is self.shell.focused else None
+        if not files and not named and not quote:
             return text
-        parts: list[Any] = [TextPart(text=text)] if text.strip() else []
+        parts: list[Any] = (
+            [content_part_from_dict(part_of_quote(quote))] if quote else []
+        )
+        parts += [TextPart(text=text)] if text.strip() else []
         for path in files:
             path.stat()
             parts.append(by_path(path) if there else part_of(path))
         parts += [place_part(path, root) for path in named]
+        if quote:
+            self.drop_answer()
         self.files.clear()
         self.show()
         return parts

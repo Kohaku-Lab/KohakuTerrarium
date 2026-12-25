@@ -46,6 +46,10 @@ html.dark .kt-graph-surface {
   outline-offset: 3px;
 }
 
+/* Vue Flow gives each node a visibility of its own. */
+.kt-graph-canvas.is-arriving :is(.vue-flow__transformationpane, .vue-flow__node) {
+  visibility: hidden !important;
+}
 .kt-graph-surface .vue-flow__controls {
   box-shadow: none;
   border: 1px solid var(--kt-graph-panel-border);

@@ -1,12 +1,14 @@
 """Turn what a caller typed into full-text expressions over indexed text.
 
-The full-text tokenizer keeps a run of Chinese, Japanese or Korean characters
-as one word. Index text therefore carries a break between such characters, and
-the same break inside a quoted phrase matches any part of a sentence.
+In a table opened with ``WORDS`` each Chinese, Japanese or Korean character is a word
+of its own, and a quoted phrase of them matches any part of a sentence.
 """
 
 import re
 
+# How KT's full-text tables break text into words, also those of an earlier KT.
+WORDS = "cjk"
+# What such a table keeps beside each of these characters.
 _BREAK = "\u200b"
 _CJK = (
     "\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u31f0-\u31ff\u3400-\u4dbf"
@@ -25,7 +27,8 @@ _FILLER = frozenset(
 )
 
 
-def _encodable(text: str) -> str:
+def storable(text: str) -> str:
+    """The text without halves of characters, which no table takes."""
     try:
         text.encode("utf-8")
     except UnicodeEncodeError:
@@ -33,27 +36,17 @@ def _encodable(text: str) -> str:
     return text
 
 
-def split_words(text: str) -> str:
-    """Index form of a text: a break around every CJK character."""
-    if text.isascii():
-        return text
-    return _CJK_RUN.sub(
-        lambda run: _BREAK + _BREAK.join(run[0]) + _BREAK, _encodable(text)
-    )
-
-
-def join_words(text: str) -> str:
-    """The readable text behind its index form."""
-    return text if text.isascii() else text.replace(_BREAK, "")
-
-
 def same_text(one: str, other: str) -> bool:
-    """Whether two texts have the same index form."""
-    return one == other or join_words(_encodable(one)) == join_words(_encodable(other))
+    """Whether two texts are the same in a table."""
+    return one == other or _bare(one) == _bare(other)
+
+
+def _bare(text: str) -> str:
+    return storable(text).replace(_BREAK, "")
 
 
 def _phrase(text: str) -> str:
-    return '"' + split_words(text).replace('"', " ") + '"'
+    return '"' + storable(text).replace('"', " ") + '"'
 
 
 def _chunks(query: str) -> list[str]:

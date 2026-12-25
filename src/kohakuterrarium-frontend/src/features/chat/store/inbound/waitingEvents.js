@@ -17,17 +17,24 @@ function eventRow(item) {
     preview: item.preview || "",
     replyTo: item.reply_to || "",
     quote: item.quote || null,
+    later: !!item.later,
   }
 }
 
-/** Messages of other creatures that follow each other as one row with all of them. */
+/**
+ * Messages of other creatures that follow each other as one row with all of them; those
+ * that are read later in a row of their own.
+ */
 function grouped(rows) {
   const inbound = (row) => (row.waitingEvent ? waitingInboundOf(row) : null)
-  return inboundRuns(rows, inbound).map(([start, end]) => {
-    if (end - start === 1) return rows[start]
-    const messages = rows.slice(start, end).map(inbound)
-    return { id: messages[0].id, waitingEvent: true, messages }
-  })
+  const [now, later] = [rows.filter((row) => !row.later), rows.filter((row) => row.later)]
+  return [now, later].flatMap((some) =>
+    inboundRuns(some, inbound).map(([start, end]) => {
+      if (end - start === 1) return some[start]
+      const messages = some.slice(start, end).map(inbound)
+      return { id: messages[0].id, waitingEvent: true, messages, later: some[start].later }
+    }),
+  )
 }
 
 /** How many messages and events stand in `rows`. */
@@ -67,6 +74,7 @@ export function syncQueuedMessages(queue, waiting, known) {
     const item = held.get(message.eventId)
     if (message.fromBackend && wordsOf(item) !== message.content) message.content = wordsOf(item)
     if (message.fromBackend) message.files = item.files || []
+    if (message.fromBackend) message.quote = item.quote || null
     if (item && message.unsent && !item.unsent) message.unsent = false
     held.delete(message.eventId)
   }
@@ -77,6 +85,7 @@ export function syncQueuedMessages(queue, waiting, known) {
       role: "user",
       content: wordsOf(item),
       files: item.files || [],
+      quote: item.quote || null,
       eventId: item.id,
       queued: true,
       backendQueued: true,

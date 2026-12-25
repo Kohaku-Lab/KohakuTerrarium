@@ -148,9 +148,7 @@ class TestInstallSh:
         file.write_text("alias x=y")
         out = machine(SHELL=shell).stdout
         bin = f"{machine.home}/.local/bin"
-        last = (
-            f"Start with:  {bin}/kt-ui in the terminal, or {bin}/kt web in the browser"
-        )
+        last = f"Start with:  {bin}/kt in the terminal, or {bin}/kt web in the browser"
         assert out.rstrip().endswith(last)
         assert str(file) in out
         assert "wrote kt\n" in out and "advice" not in out
@@ -223,7 +221,7 @@ class TestInstallSh:
     def test_the_last_line_is_short_when_the_folder_is_on_path(self, machine):
         path = f"{machine.home}/../commands:{os.environ['PATH']}"
         out = machine(PATH=f"{path}:{machine.home}/.local/bin").stdout
-        last = "Start with:  kt-ui in the terminal, or kt web in the browser"
+        last = "Start with:  kt in the terminal, or kt web in the browser"
         assert out.rstrip().endswith(last)
 
     @pytest.mark.parametrize(

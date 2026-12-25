@@ -105,7 +105,7 @@ from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
 from tests.helpers.sessions import resume_shadow
-from tests.helpers.system import windows_runs
+from tests.helpers.system import standstill, whole_teardown, windows_runs
 from tests.helpers.network.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser.site import enforce_browser  # noqa: E402
 from tests.helpers.system.fake_winreg import FakeWinreg  # noqa: E402
@@ -208,6 +208,20 @@ def pytest_runtest_makereport(item, call):
     report = yield
     enforce_browser(report)
     return report
+
+
+# The config folder of a test, beside the folder of the test.
+_CONFIG_HOME = pytest.StashKey[Path]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item):
+    """Remove the config folder once nothing that the test replaced stands any more."""
+    try:
+        return (yield)
+    finally:
+        if home := item.stash.get(_CONFIG_HOME, None):
+            shutil.rmtree(home, ignore_errors=True)
 
 
 @pytest.hookimpl(trylast=True)
@@ -354,6 +368,8 @@ def pytest_configure(config):
     nothing changes for explicit ``--timeout-method`` overrides.
     """
     windows_runs.install(config)
+    whole_teardown.install()
+    standstill.install(config)
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
@@ -420,7 +436,7 @@ def _fresh_model_registry():
 
 
 @pytest.fixture(autouse=True)
-def _default_isolated_config_dir(tmp_path, monkeypatch):
+def _default_isolated_config_dir(request, tmp_path, monkeypatch):
     """Belt-and-braces: every test gets a tmp ``KT_CONFIG_DIR``.
 
     Any code path that saves a profile / api key / mcp server / ui pref
@@ -437,7 +453,15 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # any inherited value from the operator's shell — the inherited
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
+    # Beside the folder of the test, which is empty when it begins.
+    home = tmp_path.with_name(f"{tmp_path.name}-config")
+    request.node.stash[_CONFIG_HOME] = home
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    # A KT was used with it before, so that the sessions a test puts there are its own.
+    earlier = home / "logs" / "earlier.log"
+    earlier.parent.mkdir(parents=True)
+    earlier.touch()
+    os.utime(earlier, (0, 0))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # ``setenv`` first: what a test starts through the launcher ends with the test.
     monkeypatch.setenv("KT_LAUNCHER_EXEC", "")

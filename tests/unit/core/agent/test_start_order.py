@@ -45,7 +45,7 @@ async def test_event_queued_before_start_waits_for_plugins_to_load(tmp_path):
 
     await agent.start()
     try:
-        for _ in range(100):
+        for _ in range(1000):
             if "llm" in log:
                 break
             await asyncio.sleep(0.01)

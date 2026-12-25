@@ -15,7 +15,7 @@ from kohakutui import App
 from kohakutui.ui import Cell, Node, Text
 from rich.cells import cell_len
 
-from kohakuterrarium.terminal.ktui.format import one_line, waiting_line
+from kohakuterrarium.terminal.ktui.format import one_line, said_line, waiting_line
 from kohakuterrarium.terminal.ktui.view.transcript import Transcript
 from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.words import many, say
@@ -63,7 +63,8 @@ class Inbound:
 
 def answered_line(sender: str, text: str) -> str:
     """``↳ bob: how it begins``, the message that another one answers."""
-    return one_line(f"↳ {sender}: {text}", LINE_MAX)
+    begins = f"↳ {sender}: "
+    return begins + said_line(text, max(1, LINE_MAX - cell_len(begins)))
 
 
 def readable_note(text: str) -> str:
@@ -132,7 +133,7 @@ def _folded(messages: list[Inbound]) -> dict[str, Any]:
     return {
         "title": heading(messages),
         "collapsed": True,
-        "summary": mark + one_line(last.text, LINE_MAX),
+        "summary": mark + said_line(last.text, LINE_MAX),
     }
 
 
@@ -179,7 +180,7 @@ class InboundCells:
             message.text.strip()
         ):
             line = {
-                "text": f"{message.source}: {message.text.strip()}",
+                "text": f"{message.source}: {said_line(message.text, LINE_MAX)}",
                 "tone": "attention",
             }
             quote = {"text": message.quoted, "tone": "muted"}
@@ -250,7 +251,7 @@ class InboundCells:
         else:
             messages = _messages(items)
             spec = Cell(
-                role="system", detail=say("queued"), tone="faint", **_folded(messages)
+                role="system", detail=_waits(items), tone="faint", **_folded(messages)
             )
             node = self.app.live.add(spec)
             body = node.add(Text(listing(messages), tone="faint"))
@@ -263,9 +264,14 @@ class InboundCells:
 
 
 def _waiting_rows(waiting: Iterable[dict]) -> Iterable[list[dict]]:
-    """The events of each row: messages that follow each other share one."""
-    for together, items in groupby(waiting, lambda w: w.get("kind") in MESSAGES):
-        if together:
+    """The events of each row: messages that follow each other share one, those that are
+    read later another."""
+
+    def together(item: dict) -> tuple[bool, bool]:
+        return item.get("kind") in MESSAGES, bool(item.get("later"))
+
+    for (messages, _later), items in groupby(waiting, together):
+        if messages:
             yield list(items)
         else:
             yield from ([item] for item in items)
@@ -273,6 +279,10 @@ def _waiting_rows(waiting: Iterable[dict]) -> Iterable[list[dict]]:
 
 def _key(items: list[dict]) -> tuple[str, bool]:
     return str(items[0].get("id", "")), len(items) > 1
+
+
+def _waits(items: list[dict]) -> str:
+    return say("reads later") if items[0].get("later") else say("queued")
 
 
 def _messages(items: list[dict]) -> list[Inbound]:

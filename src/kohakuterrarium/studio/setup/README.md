@@ -16,10 +16,14 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `view.py` | the plain data a screen draws |
 | `readiness.py` | whether something answers, whether setup opens by itself |
 | `start.py` | first creature and folder, ready-made or own |
+| `offers.py` | the packages KT recommends: which are missing here, installing one, putting it away for an account |
 | `state.py` | `setup.json`: what setup remembers |
 | `detect/` | what is on this computer |
 | `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
+| `kept.py` | the same programs where KT installs them itself, in its app on a phone |
+| `sign_in_window.py` | the terminal in which such a program itself asks for its login; what is typed there is neither read nor kept |
+| `as_creature.py` | Claude Code, Codex and Antigravity as creatures of a team: their state, and what a creature of one is started with |
 | `problems.py` | a failure as title, cause and actions |
 | `llm/profiles/companies.py` | names, key pages, known key shapes |
 | `memory.py` | a local model that fits this computer |

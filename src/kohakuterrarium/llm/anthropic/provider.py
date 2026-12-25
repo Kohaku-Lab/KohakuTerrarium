@@ -69,7 +69,12 @@ from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.llm.stream.replay import ReplayFilter
-from kohakuterrarium.llm.stream.signs import Sign, sign_hooks, tell_sign
+from kohakuterrarium.llm.stream.signs import (
+    Sign,
+    sign_hooks,
+    tell_again,
+    tell_sign,
+)
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
 from kohakuterrarium.utils.config_dir import to_run
@@ -358,6 +363,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                         delay=delay,
                         error=str(exc),
                     )
+                    tell_again(attempt, self._retry_policy.max_retries)
                     await asyncio.sleep(delay)
                     continue
                 raise

@@ -9,6 +9,7 @@ from kohakuterrarium.hosting.page_socket import PageSocket
 from kohakuterrarium.api.started import config_dirs, server_address_lines
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.network.host_api import announce as announce_host_api
+from kohakuterrarium.utils.network.listening import keep_listening
 from kohakuterrarium.utils.process.limits import lift_process_limits
 
 configure_utf8_stdio(log=True)
@@ -39,6 +40,7 @@ if __name__ == "__main__":
     print(f"KohakuTerrarium API server: {url}", *notes, sep="\n  ", flush=True)
     announce_host_api(args.port)
     app.state.bound_host = args.host
+    keep_listening()
     uvicorn.run(
         "kohakuterrarium.api.main:app" if args.reload else app,
         host=args.host,

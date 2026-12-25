@@ -3,7 +3,7 @@
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
       <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
-    <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
+    <HelperAnimals v-if="up && animals" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="entries" @pick="pick" @close="menu = null" />
   </div>
 </template>
@@ -18,6 +18,7 @@ import { behind } from "@/features/looks/chat/behind"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 import { chatSize } from "@/features/looks/store/shown"
+import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -75,15 +76,22 @@ const squeezed = ref(false)
 const low = ref(false)
 const under = ref(false)
 const right = computed(() => MARGIN + docked.value)
-const animals = computed(() => Math.round(props.size * 0.36))
-const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
+// The width of the edge she stands on.
+const wide = ref(Infinity)
+const helping = computed(() => ({ subagents: props.helpers.subagents.length, commands: props.helpers.commands.length }))
+const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), wide.value - right.value - props.size - BESIDE))
+const beside = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
 const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value && !low.value && !under.value)
-// The end of the conversation leaves the view for a moment when rows change.
+// Whether she was on the page in a frame yet.
+let drawn = false
+onMounted(() => requestAnimationFrame(() => (drawn = true)))
+// The end of the conversation leaves the view for a moment when rows change; a reader who comes
+// back to a place further up never sees her there.
 watch(
   () => props.reading,
   (reading, _, onCleanup) => {
-    if (!reading) return (further.value = false)
+    if (!reading || !drawn) return (further.value = reading)
     const timer = setTimeout(() => (further.value = true), STAYS_MS)
     onCleanup(() => clearTimeout(timer))
   },
@@ -107,14 +115,18 @@ function pick(id) {
 let frame = 0
 let since = 0
 let kept = 0
+// The list of rows that was told so.
+let told = null
 // A conversation that has just come into view has her room at once.
 let fresh = true
 function measure() {
   frame = 0
   const view = props.transcript
   const list = view?.firstElementChild
-  if (!edge.value) return
+  // What is not on the page measures zero: its conversation keeps the room for when it is seen again.
+  if (!edge.value?.offsetWidth) return
   const place = edge.value.getBoundingClientRect()
+  wide.value = edge.value.offsetWidth
   makeWay(place)
   under.value = props.covered && liesUnder()
   if (!list && !props.greeting) return
@@ -125,7 +137,7 @@ function measure() {
   const side = size * AIR * zoom
   const tall = Math.max(1, props.look.loops.work?.tall || 1) + AIR
   const boxes = [{ left: her - side, right: her + size * zoom + side, height: size * tall * zoom }]
-  if (beside.value) boxes.push({ left: her - beside.value * animals.value * 1.6 * zoom, right: her, height: (animals.value + 12) * zoom })
+  if (beside.value) boxes.push({ left: her - (BESIDE + beside.value) * zoom, right: her, height: (animals.value + 12) * zoom })
   low.value = !!list && boxes[0].height / zoom > view.clientHeight * SHARE
   if (!list) {
     const words = props.greeting.lastElementChild?.getBoundingClientRect().bottom
@@ -134,10 +146,11 @@ function measure() {
   const end = view.getBoundingClientRect().bottom - parseFloat(getComputedStyle(view).paddingBottom) * zoom
   const over = end - place.bottom + boxes[0].height
   const room = low.value ? 0 : Math.max(0, Math.ceil(over / zoom))
-  if (room !== kept) {
-    view.style.setProperty(`${ROOM}-ease`, room > kept && !fresh ? "0.3s" : "0s")
-    view.style.setProperty(ROOM, `${room}px`)
+  if (room !== kept || list !== told) {
+    list.style.setProperty(`${ROOM}-ease`, room > kept && !fresh ? "0.3s" : "0s")
+    list.style.setProperty(ROOM, `${room}px`)
     kept = room
+    told = list
     fresh = false
   }
 
@@ -152,6 +165,11 @@ function measure() {
 }
 function measureSoon() {
   frame ||= requestAnimationFrame(measure)
+}
+/** Before what changed its size is drawn. */
+function measureNow() {
+  cancelAnimationFrame(frame)
+  measure()
 }
 watch([() => props.size, () => props.greeting, () => props.reading, () => props.covered, right, beside], measureSoon, { flush: "post" })
 
@@ -188,8 +206,8 @@ onMounted(() => {
   const box = () => column.querySelector("textarea")?.clientHeight || 0
   const lowest = box()
   sizes = new ResizeObserver(() => {
-    grown.value = box() - lowest > GROWN
-    measureSoon()
+    if (edge.value?.offsetWidth) grown.value = box() - lowest > GROWN
+    measureNow()
   })
   sizes.observe(column)
   const follow = () => {
@@ -203,6 +221,7 @@ onMounted(() => {
   }
   // An open window moves the composer to the left without a change of its size.
   column.addEventListener("transitionend", measureSoon)
+  measure()
 })
 watch(
   () => props.transcript,
@@ -210,20 +229,23 @@ watch(
     if (!view) return
     fresh = true
     const changes = new MutationObserver(measureSoon)
-    const resized = new ResizeObserver(measureSoon)
+    const resized = new ResizeObserver(measureNow)
     changes.observe(view, { childList: true, characterData: true, subtree: true })
     resized.observe(view)
     resized.observe(view.firstElementChild)
     view.addEventListener("scroll", measureSoon, { passive: true })
+    // Before it is drawn, and before the view goes to the end.
+    measure()
     onCleanup(() => {
       changes.disconnect()
       resized.disconnect()
       view.removeEventListener("scroll", measureSoon)
-      view.style.removeProperty(ROOM)
+      told?.style.removeProperty(ROOM)
+      told = null
       kept = 0
     })
   },
-  { immediate: true },
+  { immediate: true, flush: "post" },
 )
 onBeforeUnmount(() => {
   sizes?.disconnect()

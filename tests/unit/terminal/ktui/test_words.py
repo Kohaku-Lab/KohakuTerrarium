@@ -2,23 +2,24 @@
 and a thing has one name."""
 
 import ast
+import re
 from collections import Counter
 from pathlib import Path
 from string import Formatter
 
+import kohakutui
 import pytest
-from rich.cells import cell_len
 
 from kohakuterrarium.terminal import rich as cli_rich
 from kohakuterrarium.terminal import ktui
 from kohakuterrarium.terminal.rich import attention as terminal_attention
 from kohakuterrarium.terminal import textual as tui
-from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.command_words import Say, translations
+from kohakuterrarium.builtins.command_words.away import said_unanswered
 from kohakuterrarium.builtins.inputs import cli as typed
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
 from kohakuterrarium.terminal.ktui.keys import table
 from kohakuterrarium.terminal.ktui.keys.arming import Arm, ctrl_c, escape
-from kohakuterrarium.terminal.ktui.keys.line import key_line
 from kohakuterrarium.terminal.ktui.keys.state import KeyState
 from kohakuterrarium.terminal.ktui.pages.settings.sections import GROUPS, SECTIONS
 from kohakuterrarium.terminal.ktui.words import (
@@ -34,12 +35,24 @@ from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
-from kohakuterrarium.hosting.stopped_words import STOPPED_UNTIL
+from kohakuterrarium.hosting.stopped_words import (
+    HANGS,
+    RESTARTING,
+    STANDS,
+    STANDS_UNTIL,
+    STOPPED_UNTIL,
+)
 from kohakuterrarium.modules.output.questions.model import Answer, answer_message
 from kohakuterrarium.terminal import launch as cli
+from kohakuterrarium.terrarium.service.node.unanswered import AWAY, not_answered
 from kohakuterrarium.utils.wording.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.wording.language import prefer
 
+from tests.unit.terminal.ktui.keys.screen import Screen
+
+PAGE_WORDS = (
+    "kohakuterrarium-frontend/src/platform/i18n/locales/machines/nodeProcess.js"
+)
 PAGES = ("chat", "graph", "work", "debug", "settings")
 SITUATIONS = (
     {},
@@ -47,7 +60,8 @@ SITUATIONS = (
     {"draft": True, "working": "coder"},
     {"working": "coder", "chats": 2, "waiting": 2, "queued": 1, "active": 1},
     {"working": "coder", "outage": True},
-    {"fullscreen": False},
+    {"node": "hangs"},
+    {"node": "stopped"},
     {"editing": True},
     {"opened": True},
     {"writing": True},
@@ -57,6 +71,8 @@ SITUATIONS = (
     {"picking": True, "covered": True},
     *({"block": kind} for kind in table.BLOCK),
 )
+# what KohakuTUI has on Linux and macOS only
+ELSEWHERE = {"Back to the shell for a while"}
 # which arguments are sentences
 SAID = {"say": slice(0, 1), "many": slice(1, 3)}
 # keyword arguments and dictionary keys whose text a page shows through ``say``
@@ -69,7 +85,7 @@ def _sentences(tree: ast.AST) -> set[str]:
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg in SHOWN:
             found |= _texts(node.value)
-        if isinstance(node, ast.Constant) and str(node.value).startswith("enter:"):
+        if isinstance(node, ast.Constant) and re.match(r"enter:\S", str(node.value)):
             found.add(node.value.removeprefix("enter:"))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             for said in node.args[SAID.get(node.func.id, slice(0))]:
@@ -90,9 +106,10 @@ def _said() -> set[str]:
     for front_end in (cli, cli_rich, ktui, tui):
         files += Path(front_end.__file__).parent.rglob("*.py")
     found = set().union(*(_sentences(ast.parse(f.read_text("utf-8"))) for f in files))
-    states = [KeyState(page=page, **more) for page in PAGES for more in SITUATIONS]
-    found |= {key.hint(state) for state in states for key in table.KEYS if key.hint}
-    found |= {what for _, what in table.WORK_ENTER} | set(GROUPS)
+    hints = {word for key in table.KEYS for word in key.hint.values()}
+    found |= (hints - {table.ANSWERS, table.ENTERS}) | set(GROUPS)
+    # those of KohakuTUI, but for the ones that are only keys
+    found |= (set(kohakutui.WORDS) - {"enter", "←→ · enter"}) | ELSEWHERE
     found |= {text for s in SECTIONS for text in (s.title, s.about)}
     found |= set(SKIPPED.values())
     return found - {""}
@@ -114,30 +131,42 @@ def test_every_sentence_is_there_in_every_language():
             assert _places(text) == _places(english), text
 
 
+@pytest.mark.parametrize("sentence", [HANGS, RESTARTING, STANDS, STANDS_UNTIL])
+def test_the_page_and_the_terminal_say_the_same_of_the_process(sentence):
+    page = Path(ktui.__file__).parents[3] / PAGE_WORDS
+    there = page.read_text("utf-8")
+    assert {text for text in (sentence, *WORDS[sentence]) if text not in there} == set()
+
+
 def test_a_sentence_has_one_translation():
     """The later of two tables would take the words of the first without a sign."""
     found = Counter(english for table in TABLES for english in table.WORDS)
     assert [english for english, times in found.items() if times > 1] == []
 
 
+@pytest.fixture(scope="module")
+def screen():
+    with Screen() as there:
+        yield there
+
+
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_the_way_back_stays_on_a_narrow_terminal(lang):
+def test_the_way_back_stays_on_a_narrow_terminal(screen, lang):
     prefer(lang)
     for page in PAGES:
         for more in ({"opened": True}, {"editing": True}, {"draft": True}):
-            left, right = key_line(KeyState(page=page, **more), 60)
+            _, right = screen.line(KeyState(page=page, **more), 60)
             assert right.startswith("esc "), (page, more)
-            assert cell_len(left) + cell_len(right) < 60
 
 
 @pytest.mark.parametrize("lang", ("en", *LANGUAGES))
-def test_what_enter_and_esc_do_stays_on_the_line_while_an_answer_is_due(lang):
+def test_what_enter_and_esc_do_stays_on_the_line_while_an_answer_is_due(screen, lang):
     prefer(lang)
     can = frozenset({"read", "enter:open", "change", "model", "stop", "remove"})
     for page in PAGES:
         for more in ({}, *SITUATIONS):
             state = KeyState(page=page, can=can, **{**more, "waiting": 1})
-            wide, narrow = (key_line(state, width) for width in (400, 80))
+            wide, narrow = (screen.line(state, width) for width in (400, 80))
             for whole, line in zip(wide, narrow):
                 kept = [
                     e for e in whole.split("   ") if e.startswith(("enter ", "esc "))
@@ -182,6 +211,20 @@ def test_a_stopped_process_is_told_in_the_language_of_the_user(say_refusal):
         assert say_refusal("no such session") == "no such session"
     finally:
         prefer(None)
+
+
+@pytest.mark.parametrize(
+    ("machine", "said"),
+    [("_host", "Der Host ist gerade nicht"), ("box", "box ist gerade nicht")],
+)
+def test_a_machine_that_is_away_is_told_by_ktui_and_by_commands(machine, said):
+    error = not_answered(AWAY, machine)
+    prefer("de")
+    try:
+        assert said_by_server(str(error)).startswith(said)
+    finally:
+        prefer(None)
+    assert said_unanswered(Say("de"), error).startswith(said)
 
 
 @pytest.mark.parametrize("lang", [one for one in OFFERED if one != "en"])

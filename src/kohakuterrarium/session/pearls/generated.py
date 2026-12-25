@@ -99,12 +99,17 @@ def _holds(pearl: dict[str, Any], made: Made) -> bool:
 
 
 async def keep_generated(
-    agent: Any, artifacts: list[str], place: Place, kind: Kind = "image"
+    agent: Any,
+    artifacts: list[str],
+    place: Place,
+    kind: Kind = "image",
+    *,
+    job_id: str = "",
 ) -> str:
     """Make each stored file in ``artifacts`` a pearl, or the next version at ``place``.
 
     Returns what the creature is told about them. Of several files each is a pearl
-    of its own.
+    of its own. ``job_id`` is the tool call that made them.
     """
     store = _store_of(agent)
     if store is None:
@@ -114,13 +119,15 @@ async def keep_generated(
     kept = []
     for path in artifacts:
         try:
-            kept.append(await _keep(agent, store, path, place, kind))
+            kept.append(await _keep(agent, store, path, place, kind, job_id))
         except Exception as e:  # noqa: BLE001 - the picture itself is already delivered
             logger.warning("Generated picture not kept as a pearl", error=str(e))
     return "\n".join(kept)
 
 
-async def _keep(agent: Any, store: Any, artifact: str, place: Place, kind: Kind) -> str:
+async def _keep(
+    agent: Any, store: Any, artifact: str, place: Place, kind: Kind, job_id: str
+) -> str:
     name = PurePosixPath(artifact)
     file = Path(store.artifacts_dir) / artifact
     pearl_id = place.pearl_id or image_pearl_id(artifact)
@@ -136,6 +143,7 @@ async def _keep(agent: Any, store: Any, artifact: str, place: Place, kind: Kind)
         size=file.stat().st_size,
         change={"kind": "edited"} if place.pearl_id else None,
         surface="chat",
+        job_id=job_id,
     )
     await publish_version(agent, version)
     if artifact == place.before:

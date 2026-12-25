@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.bundle import (
     wire_files,
 )
 from kohakuterrarium.llm.profiles.access import normalize_capabilities
+from kohakuterrarium.studio.manage.afar.brought import noted_as_sent
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
@@ -55,6 +56,7 @@ async def start_remote_terrarium(
     files = await asyncio.to_thread(wire_files, carried.files)
     folder = name_of_files(f"recipe-{PurePosixPath(carried.path).stem}", files)
     root = await push_bundle(service.host, on_node, folder, files, keep_changed=True)
+    await noted_as_sent(service, config_path, folder)
 
     defaults = session_defaults(watched)
     remote_service = service.service_for(on_node)

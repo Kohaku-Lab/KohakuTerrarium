@@ -31,7 +31,7 @@ vi.mock("@/features/newSession/NewSessionDialog.vue", () => ({
 }))
 
 import StudioRailNav from "./StudioRailNav.vue"
-import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { _resetStudioRouteForTests, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 
 const SUMMARY = {
@@ -123,14 +123,14 @@ describe("StudioRailNav", () => {
     w.unmount()
   })
 
-  it("lists terrariums and offers to run one", async () => {
+  it("lists teams and opens the page of one", async () => {
     useStudioWorkspaceStore().summary = {
       ...SUMMARY,
       terrariums: [{ name: "team", ref: "@/terrariums/team" }],
     }
     const w = mount(StudioRailNav, { attachTo: document.body })
     await w.find("[data-test='studio-rail-terrarium-team']").trigger("click")
-    expect(w.find("[data-test='run-dialog']").attributes("data-config")).toBe("@/terrariums/team")
+    expect(useStudioRoute().route.value).toEqual({ view: "team", name: "team" })
     w.unmount()
   })
 

@@ -7,6 +7,9 @@ from kohakuterrarium.core.config.foreign.left_out import parts_left_out
 from kohakuterrarium.core.conversation.file_note import GUARD, GUARD_FAILED, LEFT_OUT
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.utils.deferred import deferred
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 _WORKS = "The plugin {plugin} works again."
 _OFF = "The plugin {plugin}, which had failed, was switched off."
@@ -35,10 +38,20 @@ def wire_guards(agent: Any) -> None:
 def standing_of(agent: Any) -> list[dict[str, Any]]:
     """What stands over ``agent`` now, each with its ``kind``."""
     guards = getattr(getattr(agent, "plugins", None), "guards", None)
-    found = [{"kind": GUARD, **one} for one in (guards.standing() if guards else ())]
+    found = [
+        {"kind": GUARD, **one, "said": in_all_languages(one["error"])}
+        for one in (guards.standing() if guards else ())
+    ]
     if parts := parts_left_out(agent):
         found.append({"kind": LEFT_OUT, "parts": [part.row() for part in parts]})
     return found
 
 
-__all__ = ["standing_of", "wire_guards"]
+def notes_to_tell(agent: Any) -> list[str]:
+    """What the config of ``agent`` says in vain, but for what a guard says of itself."""
+    plugins = getattr(agent, "plugins", None)
+    said = plugins.fault_notes() if plugins is not None else ()
+    return [one for one in getattr(agent, "config_notes", ()) if one not in said]
+
+
+__all__ = ["notes_to_tell", "standing_of", "wire_guards"]

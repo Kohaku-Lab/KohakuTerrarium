@@ -1,6 +1,62 @@
-"""What ``kt link`` says: invitations for agents outside KT."""
+"""What ``kt link`` says: Claude Code, Codex, agy and others, started by KT or invited."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "Connect Claude Code, Codex, agy …: what shall it do?": (
+        "連接 Claude Code、Codex、agy…：要它做什麼？",
+        "连接 Claude Code、Codex、agy…：要它做什么？",
+        "Claude Code、Codex、agy などをつなぐ：何をさせますか？",
+        "Claude Code, Codex, agy 등 연결: 무엇을 하게 할까요?",
+        "Claude Code, Codex, agy … verbinden: Was soll es tun?",
+    ),
+    "Work in this team: KT starts it as a creature": (
+        "在這個團隊工作：由 KT 啟動，當一隻生物",
+        "在这个团队里工作：由 KT 启动，作为一只生物",
+        "このチームで働く：KT がクリーチャーとして起動する",
+        "이 팀에서 일하기: KT가 크리처로 시작",
+        "In diesem Team arbeiten: KT startet es als Kreatur",
+    ),
+    "Come into this session from its own window": (
+        "從它自己的視窗進這段對話",
+        "从它自己的窗口加入这个对话",
+        "自分のウィンドウからこのセッションに入る",
+        "자기 창에서 이 세션으로 들어오기",
+        "Aus seinem eigenen Fenster in diese Sitzung kommen",
+    ),
+    "Manage the whole KT from its own window": (
+        "從它自己的視窗管理整個 KT",
+        "从它自己的窗口管理整个 KT",
+        "自分のウィンドウから KT 全体を管理する",
+        "자기 창에서 KT 전체를 관리하기",
+        "Aus seinem eigenen Fenster das ganze KT verwalten",
+    ),
+    "Which one works in this team?": (
+        "哪一個在這個團隊裡工作？",
+        "哪一个在这个团队里工作？",
+        "どれをこのチームで働かせますか？",
+        "어느 것이 이 팀에서 일하나요?",
+        "Welches arbeitet in diesem Team?",
+    ),
+    "Its model (enter: {model})": (
+        "它的模型（按 Enter：{model}）",
+        "它的模型（按 Enter：{model}）",
+        "そのモデル（Enter：{model}）",
+        "모델(Enter: {model})",
+        "Sein Modell (Enter: {model})",
+    ),
+    "{name} works in the session now ({model}).": (
+        "{name} 現在在這段對話裡工作（{model}）。",
+        "{name} 现在在这个对话里工作（{model}）。",
+        "{name} がセッションで働き始めました（{model}）。",
+        "{name}이(가) 이제 세션에서 일합니다({model}).",
+        "{name} arbeitet jetzt in der Sitzung ({model}).",
+    ),
+    "No session was open: {name} works in a new one ({model}). Open it: {command}": (
+        "沒有開著的對話：開了一段新的給 {name} 工作（{model}）。打開：{command}",
+        "没有打开的对话：{name} 在一个新对话里工作（{model}）。打开：{command}",
+        "開いているセッションがなかったので、{name} は新しいセッションで働きます（{model}）。開く：{command}",
+        "열린 세션이 없어 {name}이(가) 새 세션에서 일합니다({model}). 열기: {command}",
+        "Es war keine Sitzung offen: {name} arbeitet in einer neuen ({model}). Öffnen: {command}",
+    ),
     "No KT server is running. Start one with `{command}`, or name one with --url.": (
         "沒有 KT 伺服器在執行。用 `{command}` 啟動一個，或用 --url 指定。",
         "没有 KT 服务器在运行。用 `{command}` 启动一个，或用 --url 指定。",
@@ -10,7 +66,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT does not answer at {url} ({reason}).": (
         "KT 在 {url} 沒有回應（{reason}）。",
-        "KT 在 {url} 没有回应（{reason}）。",
+        "KT 在 {url} 没有响应（{reason}）。",
         "{url} の KT から返事がありません（{reason}）。",
         "{url}의 KT가 응답하지 않습니다({reason}).",
         "KT antwortet unter {url} nicht ({reason}).",
@@ -23,22 +79,22 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dieser Server verlangt eine Anmeldung. Lade über seine Webseite ein.",
     ),
     "No session is open.": (
-        "沒有開著的工作階段。",
-        "没有打开的会话。",
+        "沒有開著的對話。",
+        "没有打开的对话。",
         "開いているセッションがありません。",
         "열린 세션이 없습니다.",
         "Es ist keine Sitzung offen.",
     ),
     "Say which session with --session:": (
-        "用 --session 指定工作階段：",
-        "用 --session 指定会话：",
+        "用 --session 指定哪段對話：",
+        "用 --session 指定对话：",
         "--session でセッションを指定してください：",
         "--session으로 세션을 지정하세요:",
         "Nenne die Sitzung mit --session:",
     ),
     "Paste this into your chat with the agent, and add what you want from it": (
         "把這段貼到你和 agent 的對話裡，再加上你想請它做的事",
-        "把这段贴到你和 Agent 的对话里，再加上你想请它做的事",
+        "把这段贴到你和 Agent 的聊天里，再加上你想请它做的事",
         "これをエージェントとの会話に貼り付け、頼みたいことを書き添えてください",
         "이것을 에이전트와의 대화에 붙여 넣고 부탁할 일을 덧붙이세요",
         "Füge das in deinen Chat mit dem Agenten ein und schreib dazu, was er tun soll",
@@ -51,7 +107,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "({kind}, gilt einmal, 10 Minuten lang):",
     ),
     "For an agent on another machine: --at http://ADDRESS:PORT": (
-        "agent 在另一台機器上時：--at http://位址:連接埠",
+        "agent 在另一台電腦上時：--at http://位址:連接埠",
         "Agent 在另一台机器上时：--at http://地址:端口",
         "別のマシンのエージェントには: --at http://アドレス:ポート",
         "다른 컴퓨터의 에이전트에는: --at http://주소:포트",
@@ -79,8 +135,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "verwaltet das ganze KT",
     ),
     "away": (
-        "不在",
-        "不在",
+        "離線",
+        "离线",
         "不在",
         "자리에 없음",
         "getrennt",
@@ -94,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "not listening since {since}": (
         "從 {since} 起沒在聽",
-        "从 {since} 起没在听",
+        "从 {since} 起没在接收",
         "{since} から待機していません",
         "{since}부터 듣고 있지 않음",
         "hört seit {since} nicht zu",

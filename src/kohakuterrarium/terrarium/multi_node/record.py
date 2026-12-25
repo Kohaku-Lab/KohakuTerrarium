@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannels
 from kohakuterrarium.terrarium.multi_node.away.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.late import LateMachines
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.away.line_limits import WaitingLineLimits
 from kohakuterrarium.terrarium.multi_node.away.notes import Note, Notes
@@ -104,6 +105,8 @@ class HostRecord:
     # How many lists were asked for, and worker -> the newest one it answered.
     lists: int = 0
     answered: dict[str, int] = field(default_factory=dict)
+    # Who answers late, and what it said last.
+    late: LateMachines = field(default_factory=LateMachines)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
@@ -140,6 +143,8 @@ class HostRecord:
     joining: set[str] = field(default_factory=set)
     # One for each start or resume whose sessions may run before their team is known.
     gathering: set[object] = field(default_factory=set)
+    # Graphs that run again while the absent members of their team are not known yet.
+    assembling: set[str] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -160,6 +165,16 @@ class HostRecord:
             yield
         finally:
             self.gathering.discard(mark)
+
+    @contextmanager
+    def assembles(self, graph_ids: Collection[str]) -> Iterator[None]:
+        """While these graphs come back, before their team is known."""
+        new = set(graph_ids) - self.assembling
+        self.assembling |= new
+        try:
+            yield
+        finally:
+            self.assembling -= new
 
     @property
     def notes(self) -> tuple[Notes[Any], ...]:
@@ -198,6 +213,7 @@ class HostRecord:
         """Keep what the service knows of a worker that goes away."""
         self.left[node_id] = time.time()
         self.listed.discard(node_id)
+        self.late.forget(node_id)
         for name, entries in service._creature_name_cache.items():
             here = {entry for entry in entries if entry[1] == node_id}
             before = {e for e in self.names.pop(name, ()) if e[1] != node_id}

@@ -1,12 +1,6 @@
 // Texts about Symbionts that manage the whole KT.
 export default {
   en: {
-    "symbionts.kind": "The whole KT",
-    "symbionts.kind.hint":
-      "Manages KT from outside, like a Gems: it starts sessions, talks with every creature and hears how they went.",
-    "symbionts.invite": "Invite an agent to manage KT",
-    "symbionts.intro":
-      "Claude Code, Codex or any agent that can run a command manages KT from its own program, like a Gems: it starts sessions, talks with every creature and hears how they went.",
     "symbionts.manages": "Manages KT from outside",
     "symbionts.startedBy": "started by {name}",
     "symbionts.unread": "{n} new",
@@ -65,12 +59,6 @@ export default {
     "symbionts.change.wire.gone": "no longer passes the answers of {who} on to {name}",
   },
   "zh-TW": {
-    "symbionts.kind": "整個 KT",
-    "symbionts.kind.hint":
-      "從外面管理 KT，位置和 Gems 相同：它開工作階段、和每隻生物說話，並得知結果。",
-    "symbionts.invite": "請外面的 agent（如 Claude Code）來管理 KT",
-    "symbionts.intro":
-      "Claude Code、Codex 或任何能跑指令的 agent 都能從自己的程式管理 KT，就像 Gems 一樣：開工作階段、和每隻生物說話、得知結果。",
     "symbionts.manages": "從外面管理 KT",
     "symbionts.startedBy": "由 {name} 開的",
     "symbionts.unread": "{n} 則新的",
@@ -92,8 +80,8 @@ export default {
     "symbionts.news.answer": "{who} 回答它",
     "symbionts.news.joined": "加入了",
     "symbionts.news.left": "離開了",
-    "symbionts.did.started": "開了這個工作階段",
-    "symbionts.did.continued": "重新打開這個工作階段",
+    "symbionts.did.started": "開了這段對話",
+    "symbionts.did.continued": "重新打開這段對話",
     "symbionts.did.asked": "問 {who}",
     "symbionts.did.wrote": "寫給 {who}",
     "symbionts.did.answered": "回答 {who}",
@@ -105,13 +93,13 @@ export default {
     "symbionts.did.set": "改了設定",
     "symbionts.did.point": "示範了怎麼做",
     "symbionts.change.interrupt": "停下 {who} 這一輪",
-    "symbionts.change.stop": "停下這個工作階段，內容已存好",
-    "symbionts.change.end": "結束這個工作階段，歷史裡還看得到",
+    "symbionts.change.stop": "停掉這段對話，內容已存好",
+    "symbionts.change.end": "結束這段對話，歷史裡還看得到",
     "symbionts.change.rename": "改名為「{name}」",
-    "symbionts.change.hide": "隱藏了這個工作階段",
-    "symbionts.change.hide.not": "取消隱藏這個工作階段",
-    "symbionts.change.move": "把這個工作階段搬到 {name}",
-    "symbionts.change.move.here": "把這個工作階段搬到這台電腦",
+    "symbionts.change.hide": "隱藏了這段對話",
+    "symbionts.change.hide.not": "取消隱藏這段對話",
+    "symbionts.change.move": "把這段對話搬到 {name}",
+    "symbionts.change.move.here": "把這段對話搬到這台電腦",
     "symbionts.change.times": "設定了 {who} 自己醒來的時間",
     "symbionts.change.times.daily": "讓 {who} 每天 {daily_at} 自己醒來",
     "symbionts.change.times.gone": "拿掉了 {who} 的一個醒來時間",
@@ -119,7 +107,7 @@ export default {
     "symbionts.change.model.new": "把 {who} 的模型換成 {now}",
     "symbionts.change.on": "替 {who} 打開 {name}",
     "symbionts.change.off": "替 {who} 關掉 {name}",
-    "symbionts.change.asks": "讓 {who} 更動前先詢問",
+    "symbionts.change.asks": "讓 {who} 改東西前先問我",
     "symbionts.change.asks.not": "讓 {who} 不再詢問就做事",
     "symbionts.change.add_creature": "加入了 {name}",
     "symbionts.change.remove_creature": "讓 {who} 離開",
@@ -129,14 +117,8 @@ export default {
     "symbionts.change.wire.gone": "不再把 {who} 的回答轉給 {name}",
   },
   "zh-CN": {
-    "symbionts.kind": "整个 KT",
-    "symbionts.kind.hint":
-      "从外面管理 KT，位置和 Gems 相同：它开会话、和每只生物说话，并得知结果。",
-    "symbionts.invite": "请外面的 Agent（如 Claude Code）来管理 KT",
-    "symbionts.intro":
-      "Claude Code、Codex 或任何能跑命令的 Agent 都能从自己的程序管理 KT，就像 Gems 一样：开启会话、和每只生物说话、得知结果。",
     "symbionts.manages": "从外面管理 KT",
-    "symbionts.startedBy": "由 {name} 开的",
+    "symbionts.startedBy": "由 {name} 创建",
     "symbionts.unread": "{n} 条新的",
     "symbionts.left": "已离开",
     "symbionts.work": "它的清单",
@@ -156,8 +138,8 @@ export default {
     "symbionts.news.answer": "{who} 回答它",
     "symbionts.news.joined": "加入了",
     "symbionts.news.left": "离开了",
-    "symbionts.did.started": "开了这个会话",
-    "symbionts.did.continued": "重新打开这个会话",
+    "symbionts.did.started": "开了这个对话",
+    "symbionts.did.continued": "重新打开这个对话",
     "symbionts.did.asked": "问 {who}",
     "symbionts.did.wrote": "写给 {who}",
     "symbionts.did.answered": "回答 {who}",
@@ -169,13 +151,13 @@ export default {
     "symbionts.did.set": "改了设置",
     "symbionts.did.point": "示范了怎么做",
     "symbionts.change.interrupt": "停下 {who} 这一轮",
-    "symbionts.change.stop": "停下这个会话，内容已保存",
-    "symbionts.change.end": "结束这个会话，历史里还能看到",
+    "symbionts.change.stop": "停下这个对话，内容已保存",
+    "symbionts.change.end": "结束这个对话，历史里还能看到",
     "symbionts.change.rename": "改名为“{name}”",
-    "symbionts.change.hide": "隐藏了这个会话",
-    "symbionts.change.hide.not": "取消隐藏这个会话",
-    "symbionts.change.move": "把这个会话搬到 {name}",
-    "symbionts.change.move.here": "把这个会话搬到这台电脑",
+    "symbionts.change.hide": "隐藏了这个对话",
+    "symbionts.change.hide.not": "取消隐藏这个对话",
+    "symbionts.change.move": "把这个对话挪到 {name}",
+    "symbionts.change.move.here": "把这个对话挪到这台电脑",
     "symbionts.change.times": "设置了 {who} 自己醒来的时间",
     "symbionts.change.times.daily": "让 {who} 每天 {daily_at} 自己醒来",
     "symbionts.change.times.gone": "去掉了 {who} 的一个醒来时间",
@@ -183,8 +165,8 @@ export default {
     "symbionts.change.model.new": "把 {who} 的模型换成 {now}",
     "symbionts.change.on": "为 {who} 打开 {name}",
     "symbionts.change.off": "为 {who} 关闭 {name}",
-    "symbionts.change.asks": "让 {who} 更改前先询问",
-    "symbionts.change.asks.not": "让 {who} 不再询问就做事",
+    "symbionts.change.asks": "让 {who} 改东西前先问",
+    "symbionts.change.asks.not": "让 {who} 改东西不用再问",
     "symbionts.change.add_creature": "加入了 {name}",
     "symbionts.change.remove_creature": "让 {who} 离开",
     "symbionts.change.channel": "设好 #{name}",
@@ -193,12 +175,6 @@ export default {
     "symbionts.change.wire.gone": "不再把 {who} 的回答转给 {name}",
   },
   ja: {
-    "symbionts.kind": "KT 全体",
-    "symbionts.kind.hint":
-      "Gems と同じ立場で外から KT を管理します。セッションを始め、すべてのクリーチャーと話し、結果を受け取ります。",
-    "symbionts.invite": "外部のエージェントに KT の管理を任せる",
-    "symbionts.intro":
-      "Claude Code、Codex など、コマンドを実行できるエージェントが、Gems のように自分のプログラムから KT を管理します。セッションを開始し、すべてのクリーチャーと会話し、結果を受け取ります。",
     "symbionts.manages": "外から KT を管理",
     "symbionts.startedBy": "{name} が開始",
     "symbionts.unread": "新着 {n}",
@@ -257,12 +233,6 @@ export default {
     "symbionts.change.wire.gone": "{who} の回答を {name} に渡す設定を解除",
   },
   ko: {
-    "symbionts.kind": "KT 전체",
-    "symbionts.kind.hint":
-      "Gems처럼 밖에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전달받습니다.",
-    "symbionts.invite": "KT를 관리할 에이전트 초대",
-    "symbionts.intro":
-      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 Gems처럼 자기 프로그램에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전해 듣습니다.",
     "symbionts.manages": "밖에서 KT를 관리",
     "symbionts.startedBy": "{name}이(가) 시작함",
     "symbionts.unread": "새 메시지 {n}",
@@ -321,12 +291,6 @@ export default {
     "symbionts.change.wire.gone": "{who}의 답변을 {name}에게 더는 전달하지 않음",
   },
   de: {
-    "symbionts.kind": "Das ganze KT",
-    "symbionts.kind.hint":
-      "Verwaltet KT von außen, wie ein Gems: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
-    "symbionts.invite": "Einen Agenten einladen, KT zu verwalten",
-    "symbionts.intro":
-      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, verwaltet KT aus seinem eigenen Programm, wie ein Gems: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
     "symbionts.manages": "Verwaltet KT von außen",
     "symbionts.startedBy": "gestartet von {name}",
     "symbionts.unread": "{n} neu",

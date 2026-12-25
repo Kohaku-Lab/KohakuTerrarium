@@ -4,8 +4,8 @@ same functions as ``kt config``, kt-cli's settings and the web settings page:
 * **Providers**: add (name, backend type, base URL, key variable), edit, delete (built-in
   ones are read only); signing in is ``sign_in.py``.
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
-  and what its provider sends of output size, temperature, reasoning effort and service
-  tier), delete one of yours, make one the default.
+  what its provider sends of output size, temperature, reasoning effort and service
+  tier, and what the user pays), delete one of yours, make one the default.
 * **MCP servers**: add (pasted or field by field), edit, test, delete.
 * **Drives**: create a drive with a goal for the focused creature.
 
@@ -13,8 +13,10 @@ Each entry opens a menu of its actions, then a form (``forms.py``).
 """
 
 import asyncio
+import re
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker, Prompt
@@ -26,6 +28,7 @@ from kohakuterrarium.terminal.ktui.pages.settings.options import parse
 from kohakuterrarium.terminal.ktui.words import many, reason_of, said_by_server, say
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.llm.discovery.discovery import discover_models, supports_discovery
+from kohakuterrarium.llm.presets.prices import price_of
 from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
@@ -39,7 +42,12 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
 )
 from kohakuterrarium.llm.profiles.takes import takes_of, takes_word, takes_words
-from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.profiles.types import (
+    PRICE_PARTS,
+    LLMBackend,
+    LLMPreset,
+    price_in,
+)
 from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
 from kohakuterrarium.mcp.entry.pasted import Blank
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
@@ -135,7 +143,55 @@ async def _check_model(values: dict[str, str]) -> dict[str, str]:
     for size in ("max_context", "max_output"):
         if not values.get(size, "0").strip().isdecimal():
             wrong[size] = say("takes a whole number")
-    return wrong | _check_number(values, "temperature", say("takes a number"))
+    wrong |= _check_number(values, "temperature", say("takes a number"))
+    return wrong | _check_price(values)
+
+
+def _check_price(values: dict[str, str]) -> dict[str, str]:
+    """Why the price is not taken, by field."""
+    try:
+        price = _price_of(values["price"])
+    except ValueError:
+        return {"price": say("takes {example}", example=_PRICE_EXAMPLE)}
+    if price is not None and price_in(price) != price:
+        return {"price": say("takes {example}", example=_PRICE_EXAMPLE)}
+    return {}
+
+
+def _price_line(price: Callable[[str], float | None]) -> str:
+    """The parts of a price in one line, a dash for a missing one before another."""
+    parts = [price(part) for part in PRICE_PARTS]
+    while parts and parts[-1] is None:
+        parts.pop()
+    return " / ".join("-" if one is None else f"{one:g}" for one in parts)
+
+
+def _price_field(preset: LLMPreset | None) -> dict[str, Any]:
+    """The field for what the user pays; its hint has the price that KT knows."""
+    known = price_of(preset.model) if preset else None
+    usual = _price_line(partial(getattr, known.rates)) if known else ""
+    parts = say(
+        "input / output / cached input / writing to the cache, dollars per million"
+    )
+    return {
+        "name": "price",
+        "label": say("Price"),
+        "value": _price_line(((preset.price if preset else None) or {}).get),
+        "hint": say("empty: {price}", price=usual) + f" ({parts})" if usual else parts,
+    }
+
+
+def _price_of(text: str) -> dict[str, float] | None:
+    """The price in a line of the model form, None when it is empty."""
+    parts = [one for one in re.split(r"[\s/;]+|,\s+", text.strip()) if one]
+    if len(parts) > len(PRICE_PARTS):
+        raise ValueError(text)
+    given = {
+        part: float(one.replace(",", "."))
+        for part, one in zip(PRICE_PARTS, parts)
+        if one != "-"
+    }
+    return given or None
 
 
 async def _check_server(values: dict[str, str]) -> dict[str, str]:
@@ -151,6 +207,8 @@ async def _check_server(values: dict[str, str]) -> dict[str, str]:
     return wrong | _check_number(values, "connect_timeout", say("takes seconds"))
 
 
+# input / output / cached input
+_PRICE_EXAMPLE = "0.4 / 1.2 / 0.1"
 # a transport whose form has the field
 _KIND_WITH = {"env": "stdio", "headers": "sse"}
 
@@ -532,6 +590,7 @@ class ConfigEdit:
                     "value": takes_word(preset.takes if preset else None),
                     "hint": say("auto: KT finds out"),
                 },
+                _price_field(preset),
             ],
             _check_model,
         )
@@ -550,6 +609,7 @@ class ConfigEdit:
             provider=to,
             max_context=int(values["max_context"]),
             takes=takes_of(values["takes"]),
+            price=_price_of(values["price"]),
             **given,
         )
         if backends[to].backend_type != "openai":

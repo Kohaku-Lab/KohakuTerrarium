@@ -6,9 +6,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
+from kohakuterrarium.core.budget import COST_REACHED
 from kohakuterrarium.core.spoken import SpokenText
+from kohakuterrarium.session.history.inbound import MORE_ALLOWED, as_shown
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.digest import job_of
+from kohakuterrarium.utils.wording.answered import answered_in, answered_line
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
@@ -45,6 +48,8 @@ class TurnOver:
     stopped: bool = False
     # Whether the user had a part in it.
     with_user: bool = True
+    # The money limit that ended it, with ``limit`` and ``more`` in dollars.
+    money: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,9 @@ class Conversation:
         self._calls = False
         self._error = self._stop = False
         self._answered = False
+        self._money: dict[str, str] | None = None
+        # Whether a money limit keeps words of the user from their answer.
+        self._held = False
 
     @property
     def with_user(self) -> bool:
@@ -117,6 +125,8 @@ class Conversation:
                     key = str(event.get("pending_id") or "")
                     text = user_words(event.get("content"))
                     found.append(Said(number, text, by_user=True, key=key))
+                case "inbound_message" if self._held and is_more(event):
+                    self._to_user, self._held = True, False
                 case (
                     "inbound_message" | "trigger_fired" | "activity:wire_inbound"
                 ) if not self._asked:
@@ -153,7 +163,7 @@ class Conversation:
                         )
                     self._calls = False
                 case "processing_error":
-                    self._error = True
+                    self._error, self._money = True, money_of(event)
                 case "activity:interrupt":
                     self._stop = True
                 case "processing_end":
@@ -162,12 +172,29 @@ class Conversation:
                     self._made = []
                     stopped = self._stop and not self._answered
                     failed = self._error and not self._answered and not stopped
-                    found.append(TurnOver(number, failed, stopped, self._to_user))
+                    money = self._money if failed else None
+                    self._held = bool(money and (self._to_user or self._held))
+                    found.append(
+                        TurnOver(number, failed, stopped, self._to_user, money)
+                    )
                     self._words, self._answered = SpokenText(), False
-                    self._error = self._stop = False
+                    self._error, self._stop, self._money = False, False, None
                     self._to_user = self._asked = False
                     self.settled = {"event": number, "ts": event.get("ts") or 0}
         return said
+
+
+def is_more(event: dict[str, Any]) -> bool:
+    """Whether the creature goes on as the user allowed more than its limit."""
+    return as_shown(event).get("trigger_id") == MORE_ALLOWED
+
+
+def money_of(event: dict[str, Any]) -> dict[str, str] | None:
+    """The limit in dollars that an error is about, and what one step adds to it."""
+    parts = event.get("stop_parts") or {}
+    if not str(parts.get("code") or "").startswith(COST_REACHED):
+        return None
+    return {name: str(parts.get(name) or "") for name in ("limit", "more")}
 
 
 def symbol_label(token: str) -> str:
@@ -201,6 +228,8 @@ def user_words(content: Any) -> str:
         match part.get("type"):
             case "text":
                 lines.append(str(part.get("text") or ""))
+            case "file" if (said := answered_in(part)) is not None:
+                lines.append(answered_line(said))
             case "file":
                 name = (part.get("file") or {}).get("name") or "file"
                 lines.append(f"[file: {name}]")

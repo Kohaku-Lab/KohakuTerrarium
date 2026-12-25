@@ -1,16 +1,22 @@
 """The Settings page and ``/config``."""
 
 WORDS = {
-    "Before changes": ("更動之前", "更改之前", "変更の前", "변경 전", "Vor Änderungen"),
+    "Before changes": (
+        "改東西之前",
+        "更改之前",
+        "変更の前",
+        "변경 전",
+        "Vor Änderungen",
+    ),
     "Whether it asks you before it runs a command or changes something.": (
-        "執行指令或改東西之前，會不會先問你。",
+        "執行指令或改東西之前要不要先問你。",
         "运行命令或改东西之前，会不会先问你。",
         "コマンドの実行や変更の前に、あなたに確認するかどうか。",
         "명령을 실행하거나 무언가를 바꾸기 전에 물을지 여부.",
         "Ob sie dich fragt, bevor sie einen Befehl ausführt oder etwas ändert.",
     ),
     "Before {name} changes something": (
-        "{name} 要更動東西之前",
+        "{name} 改東西之前",
         "{name} 要更改东西之前",
         "{name} が変更する前に",
         "{name}이(가) 무언가를 바꾸기 전에",
@@ -33,7 +39,7 @@ WORDS = {
         "bevor sie einen Befehl ausführt oder etwas ändert",
     ),
     "what waits for your answer now goes on too": (
-        "不再問，正在等你回答的也會繼續做",
+        "現在在等你回答的也會直接做",
         "不再问，正在等你回答的也会继续做",
         "いま答えを待っているものも進む",
         "지금 답을 기다리는 것도 진행됨",
@@ -56,8 +62,8 @@ WORDS = {
     "asks you first": ("先問我", "先问我", "先に確認", "먼저 묻기", "fragt erst"),
     "goes ahead": ("直接做", "直接做", "そのまま進む", "바로 진행", "macht einfach"),
     "chosen in this conversation": (
-        "在這個對話選的",
-        "在这个对话选的",
+        "在這段對話選的",
+        "在这个对话里选的",
         "この会話で選択",
         "이 대화에서 선택함",
         "in diesem Gespräch gewählt",
@@ -70,14 +76,14 @@ WORDS = {
         "wie in den Einstellungen",
     ),
     "since it began; Settings say otherwise": (
-        "從啟動時就這樣，和設定不同",
+        "啟動時就這樣，跟設定裡的不一樣",
         "从启动时就这样，和设置不同",
         "始めたときのまま。設定とは違います",
         "시작할 때 그대로이며 설정과 다름",
         "seit dem Start so; die Einstellungen sagen etwas anderes",
     ),
     "{name} cannot ask before it changes something": (
-        "{name} 沒辦法在更動前先問",
+        "{name} 沒辦法在改東西前先問你",
         "{name} 没办法在更改前先问",
         "{name} は変更前に確認できません",
         "{name}은(는) 변경 전에 물을 수 없습니다",
@@ -85,8 +91,8 @@ WORDS = {
     ),
     # the groups
     "This session": (
-        "這個工作階段",
-        "这个会话",
+        "這段對話",
+        "这个对话",
         "このセッション",
         "이 세션",
         "Diese Sitzung",
@@ -104,21 +110,21 @@ WORDS = {
     ),
     # the sections
     "Changes apply from the next request on.": (
-        "變更從下一次請求開始生效。",
+        "下一次請求起生效。",
         "更改从下一次请求开始生效。",
         "変更は次のリクエストから反映されます。",
         "변경 사항은 다음 요청부터 적용됩니다.",
         "Änderungen gelten ab der nächsten Anfrage.",
     ),
     "Extra abilities and limits. Changes apply at once.": (
-        "額外的能力與限制。變更立即生效。",
+        "多給一些能力和限制。改了立刻生效。",
         "额外的能力与限制。更改立即生效。",
         "追加の機能と制限。変更はすぐに反映されます。",
         "추가 기능과 제한. 바로 적용됩니다.",
         "Weitere Fähigkeiten und Grenzen. Änderungen gelten sofort.",
     ),
     "What the creature can call. Changes apply at once.": (
-        "生物能呼叫的工具。變更立即生效。",
+        "生物能呼叫的工具。改了立刻生效。",
         "生物能调用的工具。更改立即生效。",
         "クリーチャーが呼び出せるもの。変更はすぐに反映されます。",
         "크리처가 호출할 수 있는 도구. 바로 적용됩니다.",
@@ -133,16 +139,66 @@ WORDS = {
         "Wo ihre Befehle laufen und Dateien gelesen werden.",
     ),
     "Triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
-    "What wakes the creature by itself. The creature sets them.": (
-        "會自動叫醒生物的觸發條件，由生物自己設定。",
-        "会自动唤醒生物的触发条件，由生物自己设定。",
-        "クリーチャーを自動で起こすもの。クリーチャーが自分で設定します。",
-        "크리처를 저절로 깨우는 것. 크리처가 직접 정합니다.",
-        "Was die Kreatur von selbst weckt. Die Kreatur legt sie an.",
+    "What wakes the creature by itself: the times you or it set, and what it listens to.": (
+        "會自己叫醒生物的東西：你或它定的時間，和它在聽的東西。",
+        "会自动唤醒生物的东西：你或它设定的时间，以及它在听的内容。",
+        "クリーチャーを自動で起こすもの：あなたかクリーチャーが決めた時刻と、聞いているもの。",
+        "크리처를 저절로 깨우는 것: 당신이나 크리처가 정한 시각, 그리고 듣고 있는 것.",
+        "Was die Kreatur von selbst weckt: Zeiten, die du oder sie festlegen, und worauf sie hört.",
+    ),
+    "+ add a timed check": (
+        "+ 新增定時提醒",
+        "+ 新增定时提醒",
+        "+ 定時の連絡を追加",
+        "+ 정해진 알림 추가",
+        "+ feste Zeit hinzufügen",
+    ),
+    "Tell {name} something at set times": (
+        "在固定時間告訴 {name} 一件事",
+        "在固定时间告诉 {name} 一件事",
+        "{name} に決まった時刻に伝える",
+        "{name}에게 정해진 시각에 알려 주기",
+        "{name} zu festen Zeiten etwas sagen",
+    ),
+    "When": ("時間", "时间", "いつ", "언제", "Wann"),
+    "What it is told": (
+        "告訴它的話",
+        "告诉它的话",
+        "伝える内容",
+        "알려 줄 내용",
+        "Was ihr gesagt wird",
+    ),
+    "every 30m, every 2h, hourly 15, daily 09:00; on some days: daily 09:00 on mon,thu. A time that comes while it works is left out, but not one of a day": (
+        "every 30m（每 30 分鐘）、every 2h（每 2 小時）、hourly 15（每小時第 15 分）、daily 09:00（每天）；只在某幾天：daily 09:00 on mon,thu。時間到時它正好在忙就跳過，每天一次的不會跳",
+        "every 30m（每 30 分钟）、every 2h（每 2 小时）、hourly 15（每小时第 15 分）、daily 09:00（每天）；只在某几天：daily 09:00 on mon,thu。它在工作时遇到的时间会略过，每天一次的不会",
+        "every 30m（30 分ごと）、every 2h（2 時間ごと）、hourly 15（毎時 15 分）、daily 09:00（毎日）。曜日を限る：daily 09:00 on mon,thu。作業中に来た時刻は飛ばします（毎日のものは飛ばしません）",
+        "every 30m(30분마다), every 2h(2시간마다), hourly 15(매시 15분), daily 09:00(매일); 특정 요일만: daily 09:00 on mon,thu. 작업 중에 온 시각은 건너뛰지만 매일 한 번인 것은 건너뛰지 않습니다",
+        "every 30m (alle 30 Minuten), every 2h (alle 2 Stunden), hourly 15 (jede Stunde zur Minute 15), daily 09:00 (täglich); nur an manchen Tagen: daily 09:00 on mon,thu. Eine Zeit, die kommt, während sie arbeitet, fällt aus, eine tägliche nicht",
+    ),
+    "for example: Read your rules again and check what you do against them": (
+        "例如：重讀一次你的規則，對照你正在做的事",
+        "例如：重读一次你的规则，对照你正在做的事",
+        "例：自分のルールをもう一度読み、今していることと照らし合わせて",
+        "예: 규칙을 다시 읽고 지금 하는 일과 맞춰 보세요",
+        "zum Beispiel: Lies deine Regeln noch einmal und vergleiche damit, was du tust",
+    ),
+    "is not a time": (
+        "不是時間",
+        "不是时间",
+        "は時刻ではありません",
+        "은(는) 시각이 아닙니다",
+        "ist keine Zeit",
+    ),
+    "needs a text": (
+        "要寫內容",
+        "要写内容",
+        "には文が必要です",
+        "에 글이 필요합니다",
+        "braucht einen Text",
     ),
     "Spawned creatures": (
-        "衍生的生物",
-        "派生的生物",
+        "開出來的幫手",
+        "帮手生物",
         "生成されたクリーチャー",
         "생성된 크리처",
         "Erzeugte Kreaturen",
@@ -189,8 +245,8 @@ WORDS = {
     ),
     "Cost": ("費用", "费用", "コスト", "비용", "Kosten"),
     "This session, by the price lists of the models' makers.": (
-        "這個工作階段，依模型供應商的價目表計算。",
-        "这个会话，按模型供应商的价目表计算。",
+        "這段對話，照模型公司的價目表算。",
+        "这个对话，按模型供应商的价目表计算。",
         "このセッションの分。モデルの提供元の価格表に基づきます。",
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
@@ -271,7 +327,7 @@ WORDS = {
     ),
     "without a key": ("沒有金鑰", "没有密钥", "キーなし", "키 없음", "ohne Schlüssel"),
     "providers not read: {no_names}": (
-        "讀不到供應商：{no_names}",
+        "沒讀到的供應商：{no_names}",
         "读不到供应商：{no_names}",
         "プロバイダーを読み込めません：{no_names}",
         "제공자를 읽지 못함: {no_names}",
@@ -301,6 +357,13 @@ WORDS = {
     ),
     # what enter does
     "add one": ("新增", "添加", "追加", "추가", "hinzufügen"),
+    "give its price": (
+        "填寫它的價格",
+        "填写它的价格",
+        "価格を入れる",
+        "가격 적기",
+        "seinen Preis angeben",
+    ),
     "browse": ("瀏覽", "浏览", "一覧を見る", "둘러보기", "stöbern"),
     # modules
     "native tool": (
@@ -519,28 +582,6 @@ WORDS = {
         "자동: 터미널의 배경을 따릅니다",
         "automatisch: wie der Hintergrund des Terminals",
     ),
-    "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again.": (
-        "GNU screen 把線條和圓點算成兩格寬，畫面會錯位。請在 ~/.screenrc 加上 "
-        "`cjkwidth off`，再重新開 screen。",
-        "GNU screen 把线条和圆点算成两格宽，画面会错位。请在 ~/.screenrc 加上 "
-        "`cjkwidth off`，再重新打开 screen。",
-        "GNU screen は線や点を 2 桁と数えるので、表示がずれます。~/.screenrc に "
-        "`cjkwidth off` を書いて、screen を開き直してください。",
-        "GNU screen이 선과 점을 두 칸으로 세어 화면이 어긋납니다. ~/.screenrc에 "
-        "`cjkwidth off`를 넣고 screen을 다시 여세요.",
-        "GNU screen zählt Linien und Punkte als zwei Spalten, deshalb steht nichts an seinem Platz. Trage `cjkwidth off` in ~/.screenrc ein und starte screen neu.",
-    ),
-    "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow.": (
-        "這個終端機把線條和圓點畫成兩格寬，畫面會錯位。請在終端機的設定裡把"
-        "「寬度不明確的字元」改成窄（半形）。",
-        "这个终端把线条和圆点画成两格宽，画面会错位。请在终端的设置里把"
-        "“宽度不明确的字符”改成窄（半角）。",
-        "このターミナルは線や点を 2 桁の幅で描くので、表示がずれます。ターミナルの設定で"
-        "「曖昧な幅の文字」を狭く（半角に）してください。",
-        "이 터미널은 선과 점을 두 칸 너비로 그려 화면이 어긋납니다. 터미널 설정에서 "
-        "너비가 모호한 문자를 좁게 바꾸세요.",
-        "Dieses Terminal zeichnet Linien und Punkte zwei Spalten breit, deshalb steht nichts an seinem Platz. Stelle in seinen Einstellungen Zeichen mit unklarer Breite auf schmal.",
-    ),
     "auto follows this computer": (
         "自動：跟隨這台電腦",
         "自动：跟随这台电脑",
@@ -583,8 +624,8 @@ WORDS = {
         "Fenstertitel",
     ),
     "the terminal title follows what the session does": (
-        "終端機的標題會顯示工作階段在做什麼",
-        "终端的标题会显示会话在做什么",
+        "終端機標題會顯示這段對話在做什麼",
+        "终端的标题会显示对话在做什么",
         "ターミナルのタイトルがセッションの状態に合わせて変わります",
         "터미널 제목이 세션 상태를 따릅니다",
         "der Titel des Terminals zeigt, was die Sitzung tut",
@@ -634,21 +675,21 @@ WORDS = {
         "tippen filtert die Einstellungen",
     ),
     "Session model": (
-        "工作階段的模型",
-        "会话的模型",
+        "這段對話的模型",
+        "对话的模型",
         "セッションのモデル",
         "세션 모델",
         "Modell der Sitzung",
     ),
     "for new sessions": (
-        "給新的工作階段",
-        "给新的会话",
+        "給新的對話",
+        "给新对话",
         "新しいセッション用",
         "새 세션용",
         "für neue Sitzungen",
     ),
     "summarizes older messages": (
-        "摘要較早的訊息",
+        "把舊訊息寫成摘要",
         "摘要较早的消息",
         "古いメッセージを要約",
         "이전 메시지를 요약",
@@ -677,15 +718,15 @@ WORDS = {
         "nicht angemeldet",
     ),
     "creatures no longer ask before they change something": (
-        "生物改東西之前不再先問",
+        "生物改東西前不再問了",
         "生物改动东西之前不再先问",
         "クリーチャーは変更の前に確認しなくなりました",
         "크리처가 이제 바꾸기 전에 묻지 않습니다",
         "Kreaturen fragen nicht mehr, bevor sie etwas ändern",
     ),
     "creatures ask before they change something, in new sessions": (
-        "在新的工作階段裡，生物改東西之前會先問",
-        "在新的会话里，生物改动东西之前会先问",
+        "新的對話裡，生物改東西之前會先問",
+        "新对话里，生物改东西之前会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認します",
         "새 세션에서는 크리처가 바꾸기 전에 묻습니다",
         "in neuen Sitzungen fragen Kreaturen, bevor sie etwas ändern",
@@ -699,14 +740,14 @@ WORDS = {
     ),
     "Days": ("天數", "天数", "日数", "일수", "Tage"),
     "days after its last line; 0 keeps all": (
-        "從最後一行算起的天數；0 表示全部保留",
+        "最後一次有紀錄後幾天刪；0 表示全留",
         "从最后一行算起的天数；0 表示全部保留",
         "最後の行からの日数。0 ならすべて残します",
         "마지막 줄부터의 일수. 0이면 모두 보관",
         "Tage nach der letzten Zeile; 0 behält alle",
     ),
     "log files: {kept}": (
-        "日誌檔案：{kept}",
+        "log 檔：{kept}",
         "日志文件：{kept}",
         "ログファイル：{kept}",
         "로그 파일: {kept}",
@@ -720,14 +761,14 @@ WORDS = {
         "alle bleiben erhalten",
     ),
     "deleted {n} day after their last line": (
-        "最後一行的 {n} 天後刪除",
+        "最後一次紀錄 {n} 天後刪除",
         "最后一行的 {n} 天后删除",
         "最後の行から {n} 日後に削除",
         "마지막 줄에서 {n}일 뒤 삭제",
         "{n} Tag nach der letzten Zeile gelöscht",
     ),
     "deleted {n} days after their last line": (
-        "最後一行的 {n} 天後刪除",
+        "最後一次紀錄 {n} 天後刪除",
         "最后一行的 {n} 天后删除",
         "最後の行から {n} 日後に削除",
         "마지막 줄에서 {n}일 뒤 삭제",
@@ -840,7 +881,7 @@ WORDS = {
     ),
     "from {tokens} tokens on": (
         "從 {tokens} 個 token 起",
-        "从 {tokens} 个 token 起",
+        "从 {tokens} 个 Token 起",
         "{tokens} トークンから",
         "{tokens} 토큰부터",
         "ab {tokens} Tokens",
@@ -853,7 +894,7 @@ WORDS = {
         "Ab Tokens",
     ),
     "0 turns it off · only where that is cheaper and the provider says how long its cache lasts": (
-        "0 為關閉 · 只在比較便宜、而且供應商說明快取保留多久時才做",
+        "0 關閉 · 只在比較省、而且供應商說得出快取留多久時才做",
         "0 为关闭 · 只在比较便宜、而且供应商说明缓存保留多久时才做",
         "0 でオフ · 安くなり、プロバイダーがキャッシュの期間を示している場合だけ",
         "0이면 끔 · 더 저렴하고 제공자가 캐시 유지 시간을 밝힌 경우에만",
@@ -903,14 +944,14 @@ WORDS = {
     ),
     "Again after": ("每隔", "每隔", "更新の間隔", "갱신 간격", "Erneut nach"),
     "Ask before changes": (
-        "更動前先詢問",
-        "更改前先询问",
+        "改東西前先問我",
+        "改东西前先问我",
         "変更の前に確認する",
         "변경 전에 묻기",
         "Vor Änderungen fragen",
     ),
     "Creatures in a process of their own": (
-        "生物放在自己的程序裡",
+        "生物獨立在自己的 process 裡跑",
         "生物放在自己的进程里",
         "クリーチャーを専用のプロセスで動かす",
         "크리처를 별도 프로세스에서 실행",
@@ -954,24 +995,24 @@ WORDS = {
         "Mehr auf der Seite",
     ),
     "Settings of this computer. The session runs in the KT of another one.": (
-        "這台電腦的設定。這個工作階段在另一台電腦的 KT 裡執行。",
-        "这台电脑的设置。这个会话在另一台电脑的 KT 里运行。",
+        "這台電腦的設定。這段對話跑在另一台電腦的 KT 裡。",
+        "这台电脑的设置。这个对话在另一台电脑的 KT 里运行。",
         "このコンピューターの設定です。セッションは別のコンピューターの KT で動いています。",
         "이 컴퓨터의 설정입니다. 이 세션은 다른 컴퓨터의 KT에서 실행됩니다.",
         "Von diesem Computer. Die Sitzung läuft im KT eines anderen.",
     ),
     "Pictures": ("圖片", "图片", "画像", "이미지", "Bilder"),
     "Session summaries": (
-        "工作階段摘要",
-        "会话摘要",
+        "對話摘要",
+        "对话摘要",
         "セッションの要約",
         "세션 요약",
         "Sitzungszusammenfassungen",
     ),
-    "Setup": ("設定導覽", "设置导览", "セットアップ", "초기 설정", "Einrichtung"),
+    "Setup": ("設定導覽", "新手引导", "セットアップ", "초기 설정", "Einrichtung"),
     "Setup, its process and files, and what only the page can set.": (
-        "設定導覽、程序與檔案，以及只能在網頁上改的設定。",
-        "设置导览、进程与文件，以及只能在网页上改的设置。",
+        "設定導覽、process 和檔案，以及只能在網頁上改的設定。",
+        "新手引导、进程与文件，以及只能在网页上改的设置。",
         "セットアップ、プロセスとファイル、ページでしか変えられない設定。",
         "초기 설정, 프로세스와 파일, 그리고 페이지에서만 바꿀 수 있는 설정.",
         "Einrichtung, Prozess und Dateien, und was nur die Seite einstellen kann.",
@@ -992,15 +1033,15 @@ WORDS = {
         "Was für jede Kreatur dieses KT gilt.",
     ),
     "What new creatures start with, and models you added to the built-in ones.": (
-        "新生物用的模型，以及你在內建模型之外加入的模型。",
+        "新生物用什麼模型，以及你在內建之外加的模型。",
         "新生物用的模型，以及你在内置模型之外添加的模型。",
         "新しいクリーチャーが使うモデルと、自分で追加したモデル。",
         "새 크리처가 쓰는 모델과 직접 추가한 모델.",
         "Womit neue Kreaturen beginnen, und Modelle, die du hinzugefügt hast.",
     ),
     "When {name} does not answer": (
-        "{name} 沒有回應時",
-        "{name} 没有回应时",
+        "{name} 沒回應時",
+        "{name} 没有响应时",
         "{name} が応答しないとき",
         "{name}이(가) 응답하지 않을 때",
         "Wenn {name} nicht antwortet",
@@ -1014,7 +1055,7 @@ WORDS = {
     ),
     "Written by": ("撰寫者", "撰写者", "書き手", "작성 방식", "Geschrieben von"),
     "a crash does not take the page down with it · from the next start": (
-        "生物當掉時頁面不受影響 · 下次啟動時生效",
+        "生物當掉時網頁不受影響 · 下次啟動生效",
         "生物崩溃时页面不受影响 · 下次启动时生效",
         "落ちてもページは影響を受けません · 次の起動から",
         "크리처 쪽이 비정상 종료되어도 페이지는 유지 · 다음 시작부터",
@@ -1043,14 +1084,14 @@ WORDS = {
         "bevor sie einen Befehl ausführen oder etwas ändern",
     ),
     "below each: {limits}": (
-        "每個底下：{limits}",
+        "每隻最多再開：{limits}",
         "每个下面：{limits}",
         "それぞれの配下：{limits}",
         "각각 아래에: {limits}",
         "unter jeder: {limits}",
     ),
     "connect a model, take the tutorial": (
-        "連接模型、上教學課程",
+        "接上模型、跟著教學走一遍",
         "连接模型、看教程",
         "モデルの接続とチュートリアル",
         "모델 연결과 튜토리얼",
@@ -1065,8 +1106,8 @@ WORDS = {
     ),
     "never ask": ("都不問", "都不问", "確認しない", "묻지 않음", "fragen nie"),
     "provider/model; empty: the session's own": (
-        "provider/model；留空就用工作階段自己的",
-        "provider/model；留空就用会话自己的",
+        "provider/model；留空就用這段對話自己的",
+        "provider/model；留空就用对话自己的",
         "provider/model；空欄ならセッションのモデル",
         "provider/model; 비우면 세션의 모델",
         "provider/model; leer: das der Sitzung",
@@ -1079,8 +1120,8 @@ WORDS = {
         "Sekunden; jede weitere Wartezeit ist länger",
     ),
     "session summaries: {how}": (
-        "工作階段摘要：{how}",
-        "会话摘要：{how}",
+        "對話摘要：{how}",
+        "对话摘要：{how}",
         "セッションの要約：{how}",
         "세션 요약: {how}",
         "Sitzungszusammenfassungen: {how}",
@@ -1094,7 +1135,7 @@ WORDS = {
     ),
     "the newest ones of a conversation, with each request": (
         "對話中最新的幾張，每次請求都附上",
-        "对话中最新的几张，每次请求都附上",
+        "聊天记录里最新的几张，每次请求都附上",
         "会話の新しいものから、リクエストごとに",
         "대화의 최신 이미지, 요청마다 함께",
         "die neuesten eines Gesprächs, mit jeder Anfrage",
@@ -1109,7 +1150,7 @@ WORDS = {
     "turns": ("輪", "轮", "ターン", "턴", "Runden"),
     "when it does not answer…": (
         "沒有回應時…",
-        "没有回应时…",
+        "没有响应时…",
         "応答しないとき…",
         "응답하지 않을 때…",
         "wenn er nicht antwortet…",
@@ -1191,5 +1232,19 @@ WORDS = {
         "音声と動画を開くためのものを削除しますか？",
         "소리와 동영상을 여는 구성 요소를 삭제할까요?",
         "Löschen, was Töne und Videos öffnet?",
+    ),
+    "Channel messages": (
+        "頻道訊息",
+        "频道消息",
+        "チャンネルのメッセージ",
+        "채널 메시지",
+        "Kanalnachrichten",
+    ),
+    "read at once by {words}": (
+        "立刻讀：{words}",
+        "立刻读：{words}",
+        "すぐ読むのは：{words}",
+        "바로 읽음: {words}",
+        "sofort gelesen: {words}",
     ),
 }

@@ -28,6 +28,9 @@
       <KButton v-else-if="update.state.package" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
     </div>
 
+    <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.older_sessions" class="kt-text-caption text-warm-500" data-older-sessions>{{ t("software.rollback.older", { version: update.previous.value.version, current: version }) }}</p>
+    <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.unlimited_accounts" class="kt-text-caption text-warm-500" data-unlimited-accounts>{{ t("software.rollback.unlimited", { version: update.previous.value.version, count: update.previous.value.unlimited_accounts }) }}</p>
+
     <div v-if="update.status.value === 'reinstall' && auth.mayChangeHost" class="flex flex-col gap-1" data-reinstall>
       <p class="kt-text-caption text-warm-500">{{ t("software.reinstall.how") }}</p>
       <a :href="update.probe.site" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light break-all">{{ update.probe.site }}</a>
@@ -68,7 +71,7 @@ const version = computed(() => props.update.state.active?.version || props.diagn
 const meta = computed(() => {
   const parts = []
   const kind = props.diagnostics?.install_kind
-  if (kind) parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
+  if (kind && kind !== "phone") parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
   if (props.update.state.platform) parts.push(props.update.state.platform)
   if (props.update.state.active?.build_id) parts.push(t("software.build", { id: props.update.state.active.build_id }))
   return parts
@@ -88,7 +91,7 @@ const statusText = computed(() => {
     case "container":
       return t("software.status.container")
     case "unmanaged":
-      return t("software.status.unmanaged")
+      return t(props.diagnostics?.install_kind === "phone" ? "phonePrograms.update" : "software.status.unmanaged")
     default:
       return t("software.status.unknown")
   }

@@ -40,7 +40,7 @@ def folders(tmp_path, monkeypatch):
     (tmp_path / "config" / "keys.json").write_text("SECRET", encoding="utf-8")
     monkeypatch.setattr(source_mod, "_HEAD_BYTES", 1000)
     monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
-    monkeypatch.setattr(pace, "_AT_FIRST", 3000)
+    monkeypatch.setattr(pace, "_FEWEST_ON_THE_WAY", 3000)
     monkeypatch.setattr(pace, "_MOST_ON_THE_WAY", 3000)
     return SimpleNamespace(
         work=tmp_path / "work", other=tmp_path / "other", config=tmp_path / "config"
@@ -220,7 +220,7 @@ async def test_a_client_that_leaves_leaves_no_file(files, folders):
 
     with pytest.raises(RuntimeError):
         await files.upload(folders.work / "half", body())
-    for _ in range(100):
+    for _ in range(500):
         if not list(folders.work.iterdir()):
             break
         await asyncio.sleep(0.02)

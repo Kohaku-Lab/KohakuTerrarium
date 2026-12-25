@@ -21,6 +21,8 @@ right in your files, it just does. The card says what is new, what is uncertain 
 
 - Press **Yes** or **No, or not now**, pick an option, or say it in your own words. Own words are always
   an answer.
+  In a field for an answer, `Enter` sends and `Shift+Enter` begins a line. On a phone `Enter` begins
+  a line and **Send** sends.
 - A creature that cannot go on stands still until you answer. Words you type in the chat answer it too.
 - Otherwise it goes on, and you answer when you like, also after a restart. The answer reaches it as a
   message. A bare "no" starts no turn: it reads that with your next message.
@@ -40,7 +42,7 @@ always yours to decide: what they say to it stands on the card under their name,
 
 | To do | Web page, desktop app | ktui, terminal |
 |---|---|---|
-| See all that waits for you, in every session | **For you to decide** in the left column | How many wait stands beside each session in the list of `kt` and `/resume`; open one to answer |
+| See all that waits for you, in every session | **For you to decide** in the left column | How many wait stands beside each session in the list of `kt` and `/resume`: questions, stopped Drives and turns that were cut off; open one to answer |
 | Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat; that of a [Gems](gems.md) or an agent managing KT beside any session opened with `kt attach` |
 | Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
 

@@ -24,7 +24,11 @@ from kohakuterrarium.terminal.ktui.palette.also import SECTIONS as SECTION_WORDS
 from kohakuterrarium.terminal.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.terminal.ktui.settings.settings import shown_item
-from kohakuterrarium.terminal.ktui.shell.commands import command_list, skill_list
+from kohakuterrarium.terminal.ktui.shell.commands import (
+    command_list,
+    opens_page,
+    skill_list,
+)
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
@@ -56,6 +60,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         adding,
         commands,
         asks,
+        draws,
         models,
         plugins,
         settings,
@@ -126,7 +131,7 @@ def left(shell: "KtuiShell") -> list[Entry]:
             about=say("read what it said"),
             kind=say("left"),
             action=f"left:{name}",
-            icon="○",
+            icon="◯",
         )
         for name in shell.gone.names()
     ]
@@ -244,6 +249,21 @@ def commands(shell: "KtuiShell") -> list[Entry]:
     ]
 
 
+def typed_commands(shell: "KtuiShell") -> list[Entry]:
+    """What a ``/`` in the input box finds: the commands, and the pages by their names."""
+    return commands(shell) + [
+        Entry(
+            name=f"/{page}",
+            about=say(about),
+            kind=COMMAND,
+            action=f"{COMMAND}:{page}",
+            words=f"{name} {say(name)}",
+        )
+        for name, about, page in PAGES
+        if opens_page(shell, page)
+    ]
+
+
 def asks(shell: "KtuiShell") -> list[Entry]:
     """Whether the creature on screen asks before it changes something."""
     entry = shell.focused
@@ -259,6 +279,23 @@ def asks(shell: "KtuiShell") -> list[Entry]:
             action=f"asks:{entry.creature.creature_id}",
             icon="?",
             words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
+        )
+    ]
+
+
+def draws(shell: "KtuiShell") -> list[Entry]:
+    """Which model draws for the creature on screen."""
+    entry = shell.focused
+    now = shell.draws.words(entry)
+    if not now:
+        return []
+    return [
+        Entry(
+            name=say("Model for pictures"),
+            about=now,
+            kind=say("creature"),
+            action=f"draws:{entry.creature.creature_id}",
+            words="pictures images draw image_gen model",
         )
     ]
 
@@ -304,7 +341,7 @@ def _model(item: dict[str, Any], kind: str, action: str) -> Entry:
         about=about,
         kind=kind,
         action=action,
-        icon="●" if item["current"] else "○",
+        icon="●" if item["current"] else "◯",
     )
 
 
@@ -324,7 +361,7 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
                 about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
                 kind=say("plugin"),
                 action=f"plugins:{module['group']}" if words.group else action,
-                icon="✓" if on else "○",
+                icon="✓" if on else "◯",
             )
         )
     return out

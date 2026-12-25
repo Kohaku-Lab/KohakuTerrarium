@@ -9,16 +9,16 @@ tags:
 
 # 外掛 hooks
 
-這份文件整理所有提供給外掛的生命週期、LLM、工具、子代理與 callback hook。這些 hook 由 `kohakuterrarium.modules.plugin` 裡的 `Plugin` protocol 定義；`BasePlugin` 提供預設的 no-op 實作。實際接線點在 `bootstrap/plugins.py`。
+這份文件整理所有提供給外掛的生命週期、LLM、工具、sub-agent 與 callback hook。這些 hook 由 `kohakuterrarium.modules.plugin` 裡的 `Plugin` protocol 定義；`BasePlugin` 提供預設的 no-op 實作。實際接線點在 `bootstrap/plugins.py`。
 
 先了解[外掛的概念](../concepts/modules/plugin.md)會更容易懂。怎麼寫，見[外掛](../guides/plugins.md)和[自訂模組](../guides/custom-modules.md)。
 
-## 回傳值語意
+## 回傳值的意思
 
 - **轉換型 hooks**（`pre_*`、`post_*`）：回傳 `None` 代表保持原值不變；回傳新值則會取代傳入下一個外掛或框架的值。
-- **Callback hooks**（`on_*`）：回傳值會被忽略；屬於 fire-and-forget。
+- **Callback hooks**（`on_*`）：只是通知，除了下面表格寫明的以外，回傳值會被忽略。
 
-Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，輪次照常進行，工作階段會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。子代理裡的失敗會在父代理的工作階段裡說。表格裡是普通 `def` 的 hook 寫成 `async def`，也算失敗。
+Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，輪次照常進行，對話會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。sub-agent 裡的失敗會在父 agent 的對話裡說。表格裡是普通 `def` 的 hook 寫成 `async def`，也算失敗。
 
 ## 阻擋
 
@@ -32,20 +32,20 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 |---|---|---|---|
 | `on_load` | `async on_load(ctx: PluginContext) -> None` | 外掛被載入到 agent 時。 | 忽略 |
 | `on_unload` | `async on_unload() -> None` | 外掛被卸載，或 agent 停止時。 | 忽略 |
-| `on_disable` | `def on_disable() -> None` | 執行時 `PluginManager.disable()` 生效後（狀態確實改變、清單已刷新）；此時不會呼叫 `on_unload`。每次實際生效的停用只呼叫一次：未改變狀態的停用與卸載時都不會呼叫。同步執行（`async def` 的 hook 不會被執行，只記錄警告）且必須盡快返回。它只是生命週期通知，不是拆除屏障：管理器不會等待在此啟動的清理，已在進行中的 hook 呼叫也可能仍在執行。重新啟用會再次呼叫 `on_load`，此時清理可能尚未完成，因此持有資源的外掛需自行安排清理與之後 `on_load` 的先後順序，並在 `on_unload` 中等待清理完成。拋出的例外只記錄日誌，不會撤銷停用。 | 忽略 |
-| `should_apply` | `def should_apply(ctx: PluginContext) -> bool` | 每次呼叫 hook 之前。 | `False` 表示在這個上下文略過此外掛。 |
+| `on_disable` | `def on_disable() -> None` | 執行時 `PluginManager.disable()` 生效後（狀態確實改變、清單已刷新）；此時不會呼叫 `on_unload`。每次實際生效的停用只呼叫一次：未改變狀態的停用與卸載時都不會呼叫。同步執行（`async def` 的 hook 不會被執行，只記錄警告）且必須盡快返回。它只是生命週期通知，不是拆除屏障：管理器不會等待在此啟動的清理，已在進行中的 hook 呼叫也可能仍在執行。重新啟用會再次呼叫 `on_load`，此時清理可能尚未完成，因此持有資源的外掛需自行安排清理與之後 `on_load` 的先後順序，並在 `on_unload` 中等待清理完成。拋出的例外只記錄 log，不會撤銷停用。 | 忽略 |
+| `should_apply` | `def should_apply(ctx: PluginContext) -> bool` | 每次呼叫 hook 之前。 | `False` 表示在這個 context 略過此外掛。 |
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 載入之後，接上控制器時。 | 控制器指令名稱的對應表。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上終止條件時。 | 檢查函式，或 `None`。 |
 
-`context.working_dir`、`context.model` 與 `context.session_id` 是讀取當下的值，切換之後也一樣。`PluginContext` 讓外掛能存取所在的 agent、工作階段儲存、記憶（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等輔助方法。`inject_event(...)` 在回傳前就把事件排進佇列：執行中的輪次在下一個輪次邊界取用，閒置的 agent 則開始一輪。`inject_message_before_llm(...)` 只在下一次請求中，把一則訊息放在最新一則旁邊；請用 `user` 角色，因為多數供應商把 `system` 當作系統提示詞的一部分，快取就認不出它。外掛也可以用 `applies_to = {agent_names, model_patterns}` 宣告固定的篩選條件。
+`context.working_dir`、`context.model` 與 `context.session_id` 是讀取當下的值，切換之後也一樣。`PluginContext` 讓外掛能存取所在的 agent、對話儲存、記憶（`context.scratchpad`）、registry、控制器、sub-agent 管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等輔助方法。`inject_event(...)` 在回傳前就把事件排進佇列：執行中的輪次在下一個輪次邊界取用，閒置的 agent 則開始一輪。`inject_message_before_llm(...)` 只在下一次請求中，把一則訊息放在最新一則旁邊；請用 `user` 角色，因為多數供應商把 `system` 當作系統提示詞的一部分，快取就認不出它。外掛也可以用 `applies_to = {agent_names, model_patterns}` 宣告固定的篩選條件。
 
-`add_slip(text, key=None, in_summary=False, meta=None)` 讓模型在下一次請求時讀到一段文字，使用者看到的對話裡不會出現；回傳的 id 可以交給 `withdraw_slip(id)`，在放進對話之前收回。它不會開始新的輪次。同一個 `key` 還在等待的紙條會被取代，離開分支時那個分支的紙條會丟掉。紙條隨工作階段記錄，下次壓縮時離開上下文；`in_summary=True` 讓摘要可以使用它。文字本身要說明它從哪裡來。
+`add_slip(text, key=None, in_summary=False, meta=None)` 讓模型在下一次請求時讀到一段文字，使用者看到的對話裡不會出現；回傳的 id 可以交給 `withdraw_slip(id)`，在放進對話之前收回。它不會開始新的輪次。同一個 `key` 還在等待的紙條會被取代，離開分支時那個分支的紙條會丟掉。紙條隨對話記錄，下次壓縮時離開 context；`in_summary=True` 讓摘要可以使用它。文字本身要說明它從哪裡來。
 
-在 hook 中讀取 `context.model_identity` 可取得宿主控制器目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設集名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設集未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立子代理或壓縮請求所用的模型。
+在 hook 中讀取 `context.model_identity` 可取得宿主控制器目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設集名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設集未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立 sub-agent 或壓縮請求所用的模型。
 
-沒有預設集設定的用戶端可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
+沒有預設集設定的 client 可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
 
-`context.room` 是同一個模型的上下文。少於 100,000 個 Token 時 `room.small` 為真，`room.tokens` 是大小（不知道時為 0），`room.of(limit)` 是你自己的上限按比例縮小後的值。會在提示裡加入很多內容的外掛應該照著它做。
+`context.room` 是同一個模型的 context。少於 100,000 個 token 時 `room.small` 為真，`room.tokens` 是大小（不知道時為 0），`room.of(limit)` 是你自己的上限按比例縮小後的值。會在提示裡加入很多內容的外掛應該照著它做。
 
 ---
 
@@ -55,41 +55,103 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 | 成員 | 給什麼 |
 |---|---|
-| `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。工作階段沒有儲存時為空。 |
+| `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。對話沒有儲存時為空。 |
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用；路徑會寫成完整的，KT 知道資料夾搬過家時也不變；沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
-| `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括工作階段的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在工作階段開始和壓縮之後，生物只拿到筆記的名字或開頭。 |
-| `data_dir()` | 外掛放檔案的資料夾，比工作階段活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
+| `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括對話的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在對話開始和壓縮之後，生物只拿到筆記的名字或開頭。 |
+| `await sessions(ids)` | `dict[str, SessionInfo]`：外掛記著的那些對話後來怎麼樣了，每個 id 一項。見[下文](#外掛記著的對話)。 |
+| `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
+| `data_dir()` | 外掛放檔案的資料夾，比對話活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
-| `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進工作階段總量，不算作生物的上下文。`llm` 是所問的模型：給了它，這些 Token 才有費用。 |
+| `await build_agent(config, role="child", ...)` | 外掛在生物旁邊跑的 `Agent`，還沒啟動。參數與 `Agent.build` 相同。對話會留下[它的紀錄](#生物旁邊的 agent)。 |
+| `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進對話總量，不算作生物的 context。`llm` 是所問的模型：給了它，這些 token 才有費用。 |
 
 `ConversationRecord` 的欄位：
 
 | 欄位 | 意思 |
 |---|---|
-| `event_id`、`time`、`turn` | 在工作階段中的位置。 |
+| `event_id`、`time`、`turn` | 在對話中的位置。 |
 | `kind` | `message`、`tool`、`slip`、`memory` 或 `compaction`。 |
 | `sender` | `user`、`creature` 或另一隻生物的名字。不是誰寫的（例如計時器）則為空。 |
 | `text` | 訊息、工具的主要參數，或記憶條目的新內容。絕不含工具輸出。 |
 | `name` | 工具、記憶條目，或 slip 的 key。 |
-| `source` | slip 是誰加的：外掛或 KT 某部分的名字。記憶項目則是它的位置：`session`、`team`（整個圖共用的筆記）或 `kept`（以後的工作階段也有的筆記）；各處可以各有一則同名的。生物的記錄裡只有它自己或它的使用者改過的團隊筆記。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的工作階段為 `unknown`。 |
+| `source` | slip 是誰加的：外掛或 KT 某部分的名字。記憶項目則是它的位置：`session`、`team`（整個圖共用的筆記）或 `kept`（以後的對話也有的筆記）；各處可以各有一則同名的。生物的記錄裡只有它自己或它的使用者改過的團隊筆記。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的對話為 `unknown`。 |
 | `ok` | 呼叫失敗或被停止時為 `False`。 |
-| `visible` | 生物的上下文裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
+| `visible` | 生物的 context 裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
+| `written_by` | `sender` 為 `user` 的訊息：寫的人不是這裡的使用者，而是把對話送給他的人時，是那個人的名字；否則為空。 |
+| `pearls` | 一次工具呼叫做出或修改的珍珠，各是一個 `PearlRef`：`pearl_id`、`number`（版本，和頁面上顯示的一樣）、`kind`、`title`。使用者刪掉的不在內。KT 3.0 之前記錄的呼叫只有當時顯示的圖片。 |
 
-其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的工作階段只有縮短過的內容。
+其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的對話只有縮短過的內容。
+
+### 生物旁邊的 agent
+
+要分好幾步做的事，用 `build_agent()` 做一個外掛自己的 agent：
+
+```python
+async def watch(context, llm):
+    agent = await context.build_agent(
+        AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+        role="watcher",
+        llm=llm,
+        tools=[look_up],
+        io="headless",
+    )
+    async with agent:
+        result = await agent.run("What matters in this?")
+```
+
+- 從第一輪起，它看到、想到、呼叫和回答的一切都記在生物的對話裡。使用者在頁面的 Debug > 軌跡，或已儲存對話的軌跡分頁裡讀；在終端機則是 Debug 頁按 `w`。生物什麼都不會察覺，`conversation()` 裡也沒有。
+- 每做一個 agent 就有一份自己的紀錄，同一個 `role` 依序編號。屬於同一件事的工作請留用同一個 agent。
+- 它和它的 sub-agent 用掉的，以外掛的名字算進對話。不要再用 `record_usage()` 回報一次。
+- 恢復對話時不會再啟動它：請做一個新的。分叉會帶走到那裡為止的紀錄。送給別人或下載的對話裡沒有這些紀錄，搜尋也找不到。
+- 只有內容屬於這段對話的工作才放在這裡。其他的請用不留紀錄的 `Agent.build()`，並自己回報 token。
+- 對話沒有儲存時什麼都不記。不在執行中的生物裡呼叫會拋出 `RuntimeError`。
+
+### 外掛記著的對話
+
+在 `data_dir()` 裡有檔案的外掛，可能比使用者更久地記得一段對話。引用之前先問：
+
+```python
+from kohakuterrarium.modules.plugin import BasePlugin, PluginContext
+
+class Diary(BasePlugin):
+    name = "diary"
+
+    def __init__(self, options=None):
+        super().__init__()
+        self.notes = {}                 # 它記下的 id，按對話
+
+    async def on_load(self, context: PluginContext) -> None:
+        for session_id, info in (await context.sessions(self.notes)).items():
+            if info.state == "deleted":
+                del self.notes[session_id]
+```
+
+生物所在對話的 id 是 `context.session_store.load_meta()["session_id"]`。`SessionInfo` 的欄位：
+
+| 欄位 | 意思 |
+|---|---|
+| `session_id` | 你問的 id。 |
+| `state` | `saved`；`deleted`：使用者刪掉了，請忘掉從它知道的一切；或 `unknown`。 |
+| `hidden` | 使用者是否在列表裡把它收起來了。這時不要主動提起它；使用者可能再把它放回來，所以留著你知道的。 |
+| `given_by` | 把副本送給使用者的人的名字，否則為空。那個人寫的訊息在對話裡有 `written_by`。 |
+
+`unknown` 不代表已刪除。以下情況 KT 都會這樣回答：對話是在檔案管理員裡或 KT 3.0 之前刪掉的、放在 KT 不列出的資料夾裡，以及 worker 連不到主機時的每一段對話。與別的對話合併過或拆分過的，只要還有一個帶著它內容的對話在，就是 `saved`。分叉是獨立的對話：分叉還是 `saved` 時，原本的可以是 `deleted`。在 worker 上由主機回答，因為列表在主機上。從別的電腦拿來、不是透過 KT 贈送的紀錄檔，不會說明是誰寫的。
 
 同一個專案的所有子資料夾與 Git worktree 的 `project_key` 都相同，可以當資料夾名。
 
 把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等輪次結束。
 
-`examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
+生物[分化成兩隻](../guides/become-two.md)時，新的那隻一開始就有外掛用 `set_state` 存在對話裡的資料副本。只屬於原本那隻的 key（例如它花了多少），寫在類別屬性 `not_for_buds = frozenset({"spent"})` 裡。
+
+`examples/plugins/turn_journal.py` 用到 `build_agent()`、`memory()`、`sessions()`、`drives()` 以外的全部。
 
 ---
 
 ## LLM hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
-| `pre_llm_call` | `async pre_llm_call(messages: list[dict], **kwargs) -> list[dict] \| None` | 每次 LLM 請求前（控制器、子代理、compact 都會走）。 | `None` 保留原訊息；回傳新 list 則取代。可丟出 `PluginBlockError`。 |
+| `pre_llm_call` | `async pre_llm_call(messages: list[dict], **kwargs) -> list[dict] \| None` | 每次 LLM 請求前（控制器、sub-agent、compact 都會走）。 | `None` 保留原訊息；回傳新 list 則取代。可丟出 `PluginBlockError`。 |
 | `post_llm_call` | `async post_llm_call(messages: list[dict], response: str, usage: dict, **kwargs) -> str \| None` | 最後的 assistant 訊息組裝完成後。 | `None` 保留文字；回傳的字串會改寫它，再交給下一個外掛或最終輸出。 |
 
 `pre_llm_call` 把文字加在哪裡，決定這次請求的費用。供應商從對話的開頭開始快取，所以加在前面或寫進較早訊息裡的文字，每次一變，它後面的全部內容就都沒有快取。請加在最後：寫進最後一則訊息，或在它後面加一則 `user` 訊息。多數情況有比這個 hook 更簡單的做法：
@@ -108,7 +170,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 外掛可以在不動 registry 的前提下，縮小提供給模型的工具目錄。`PluginManager` 會依類別取各貢獻的交集，所以每個外掛只能讓目錄變小。
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `get_tool_visibility` | `def get_tool_visibility(context: PluginContext) -> ToolVisibility \| None` | 每次建構原生請求的 tool schemas 與 provider-native tools 之前，以及組裝系統提示詞時。 | `None` 不限制。`ToolVisibility(allowed_tools=..., allowed_subagents=...)` 只保留指定名稱；空的 `frozenset` 隱藏整個類別。 |
 
@@ -122,60 +184,56 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 ## 工具貢獻
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每個外掛實例一次：建構 agent 時，或外掛被加入、啟用或載入時。 | 外掛啟用期間工具保持註冊，停用或取消註冊時移除。名稱已被使用時丟出 `PluginToolConflictError`。 |
-| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些子代理就存在。`folders` 是專案的資料夾，儲存庫根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的子代理優先；agent 沒有的工具會略過。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些 sub-agent 就存在。`folders` 是專案的資料夾，repository 根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的 sub-agent 優先；agent 沒有的工具會略過。 |
 
 ---
 
 ## 工具 hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
 | `pre_tool_dispatch` | `async pre_tool_dispatch(call: ToolCallEvent, context: PluginContext) -> ToolCallEvent \| None` | 解析之後、交給 executor 之前。 | `None` 保留呼叫；回傳的事件會改寫工具名稱或參數。可丟出 `PluginBlockError`。 |
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | 即將執行工具時。 | `None` 保留 `args`；回傳新 dict 則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `tool_name`、`job_id`。 |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | 工具完成後（包含錯誤結果）。 | `None` 保留結果；回傳新 `ToolResult` 則取代。`kwargs` 包含 `tool_name`、`job_id`、`args`。 |
-| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
-| `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，子代理的也一樣；外部代理則在每一輪之前。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或 sub-agent 呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
+| `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，sub-agent 的也一樣；外部 agent 則在每一輪之前。生物的 Drive 等著下一輪時，兩輪之間也會問：在回傳 `None` 之前 Drive 都停著。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
 | `allow_more` | `allow_more() -> bool` | 使用者讓生物超過結束該輪的上限繼續做。`StopTurn` 的 `parts` 裡有 `more` 時才會提供。 | 這個外掛有這樣的上限並且提高了，就回傳 `True`；生物接著做下去。 |
+| `money_limit` | `money_limit() -> dict \| None` | 每當這隻生物生出的生物要請求模型時，以及組成它的系統提示時。 | `{"hard": 美元, "soft": 美元}`，包含使用者提高的部分：這隻生物和它生出的合計到 `hard` 時，那些生物的這一輪也結束。沒有上限時回傳 `None`。 |
 
-`CallEnd` 與 `StopTurn` 來自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
-`kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（呼叫被拒絕或無法啟動時為
-false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新輸入加入該輪時會忽略
-`StopTurn`，讓該輸入得到回答。在子代理中，這個 hook 會結束該次執行，父代理會在結果中
-讀到原因。`StopTurn(reason, parts={"code": ..., ...})` 會一併送出組成原因的各部分：網頁有該
-`code` 的文字時，會以使用者的語言顯示，否則顯示 `reason`。
+`CallEnd` 與 `StopTurn` 來自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（呼叫被拒絕或無法啟動時為 false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新輸入加入該輪時會忽略 `StopTurn`，讓該輸入得到回答。在 sub-agent 中，這個 hook 會結束該次執行，父 agent 會在結果中讀到原因。`StopTurn(reason, parts={"code": ..., ...})` 會一併送出組成原因的各部分：網頁有該 `code` 的文字時，會以使用者的語言顯示，否則顯示 `reason`。
 
 ---
 
-## 子代理 hooks
+## sub-agent hooks
 
-| Hook | 簽章 | 觸發時機 | 回傳語意 |
+| Hook | 簽章 | 觸發時機 | 回傳值代表 |
 |---|---|---|---|
-| `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其結果即將送到父生物），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
+| `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | sub-agent 被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | sub-agent 完成後（其結果即將送到父生物），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
-### 子代理的授權策略
+### sub-agent 的授權策略
 
-父代理的外掛不會自動成為子代理的外掛。外掛設 `inherit_fork_policy = True`（預設 `False`），就會為每個子代理提供一個工具呼叫前的授權檢查。`fork_tool_policy() -> Callable[..., Any]` 回傳某一次子代理執行所用的檢查，預設回傳 `self.pre_tool_execute`；有狀態的策略應覆寫它，為該次執行設定私有狀態。檢查會收到 `args`、`tool_name`、`subagent`（子代理名稱）與執行參數；回傳 `None` 或未改動的參數表示放行，丟出 `PluginBlockError` 表示拒絕。
+父 agent 的外掛不會自動成為 sub-agent 的外掛。外掛設 `inherit_fork_policy = True`（預設 `False`），就會為每個 sub-agent 提供一個工具呼叫前的授權檢查。`fork_tool_policy() -> Callable[..., Any]` 回傳某一次 sub-agent 執行所用的檢查，預設回傳 `self.pre_tool_execute`；有狀態的策略應覆寫它，為該次執行設定私有狀態。檢查會收到 `args`、`tool_name`、`subagent`（sub-agent 名稱）與執行參數；回傳 `None` 或未改動的參數表示放行，丟出 `PluginBlockError` 表示拒絕。
 
-執行期會在每次子代理的工具呼叫時，於子代理自己的參數轉換之後，依父代理當下啟用且適用的外掛檢查。檢查可以是同步或非同步。改動參數、改寫回傳值與未預期的例外都會阻擋該次呼叫：繼承來的檢查只負責授權，不負責轉換。非同步核准還在等待時，如果適用的父代理策略或其選項改變，該次呼叫會以要求重試的錯誤被阻擋，不會依過時的核准執行。父代理的預算計算、上下文 hook 與生命週期 hook 不會繼承。
+執行期會在每次 sub-agent 的工具呼叫時，於 sub-agent 自己的參數轉換之後，依父 agent 當下啟用且適用的外掛檢查。檢查可以是同步或非同步。改動參數、改寫回傳值與未預期的例外都會阻擋該次呼叫：繼承來的檢查只負責授權，不負責轉換。非同步核准還在等待時，如果適用的父 agent 策略或其選項改變，該次呼叫會以要求重試的錯誤被阻擋，不會依過時的核准執行。父 agent 的預算計算、context hook 與生命週期 hook 不會繼承。
 
 負責檢查的外掛設 `guards_calls = True`，`sandbox` 與 `permgate` 都設了。它丟出 `PluginBlockError` 以外的例外時，呼叫會怎樣由 `refuses_unchecked` 決定：
 
-- `False`（預設，`permgate` 也是）：生物自己的呼叫會繼續，而每一次這樣的呼叫，使用者都會讀到它沒有經過檢查。子代理的呼叫會被拒絕。
+- `False`（預設，`permgate` 也是）：生物自己的呼叫會繼續，而每一次這樣的呼叫，使用者都會讀到它沒有經過檢查。sub-agent 的呼叫會被拒絕。
 - `True`（會阻擋呼叫的 `sandbox`）：所有呼叫都以 `GuardFailedError` 拒絕。生物會讀到是檢查本身出錯，再試也沒有用；使用者會看到生物的警告，直到它恢復正常或被關掉。KT 每隔幾秒會再問一次出錯的檢查。
 
 其他外掛在 hook 裡丟出例外時，使用者會被告知，呼叫照常繼續。
 
-內建的 `sandbox` 與 `permgate` 採用這個機制。`permgate` 遵守父代理當下的策略，「這個工作階段都允許」對整個工作階段有效：父代理、子代理，以及同一張圖裡的其他生物。
+內建的 `sandbox` 與 `permgate` 採用這個機制。`permgate` 遵守父 agent 當下的策略，「這段對話都允許」對整個對話有效：父 agent、sub-agent，以及同一張圖裡的其他生物。
 
-`copied_to_subagents = False`（預設 `True`）讓父代理 `default_plugins` 裡的外掛不在每個子代理中再建一份。`permgate` 設了它，因為只有父代理有可以提問的輸出。
+`copied_to_subagents = False`（預設 `True`）讓父 agent `default_plugins` 裡的外掛不在每個 sub-agent 中再建一份。`permgate` 設了它，因為只有父 agent 有可以提問的輸出。
 
-用 `group_add_node` 衍生的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的工作階段；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
+用 `group_add_node` 衍生的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的對話；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
 
 這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙盒，也不會自動限制任意的自訂工具程式碼。
 
@@ -183,18 +241,18 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 ## Callback hooks
 
-所有 callback 都是 fire-and-forget，回傳值會被忽略；例外寫在表中。
+callback 只是通知。除了表格寫明的以外，回傳值會被忽略。
 
 | Hook | 簽章 | 觸發時機 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已經結束正在進行的回合（它的 `on_turn_end` 在此之前）和背景子代理。接著是 `on_unload`。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已經結束正在進行的輪（它的 `on_turn_end` 在此之前）和背景 sub-agent。接著是 `on_unload`。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的輪次已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |
-| `on_session_attach` | `async on_session_attach() -> None` | 事件迴圈執行期間接上工作階段儲存（引擎可能在 `start()` 之後才接上）。 |
+| `on_session_attach` | `async on_session_attach() -> None` | 事件迴圈執行期間接上對話儲存（引擎可能在 `start()` 之後才接上）。 |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | 直接執行的任務轉為背景。 |
-| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 壓縮之前；子代理自己的外掛也會收到子代理的壓縮。回傳 `False` 會否決這一次壓縮。 |
+| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 壓縮之前；sub-agent 自己的外掛也會收到 sub-agent 的壓縮。回傳 `False` 會否決這一次壓縮。 |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | 壓縮完成之後。 |
 
 ---
@@ -250,7 +308,7 @@ plugins:
     class: GuardPlugin
 ```
 
-執行時可透過 `/plugin toggle guard`（見 [內建功能參考：User commands](builtins.md#使用者命令)）或 HTTP 的外掛切換端點啟用／停用。
+執行時可透過 `/plugin toggle guard`（見 [內建功能參考：User commands](builtins.md#使用者命令)）或 HTTP 的外掛切換 endpoint 啟用／停用。
 
 ---
 

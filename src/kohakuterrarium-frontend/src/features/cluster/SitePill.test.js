@@ -61,4 +61,19 @@ describe("SitePill", () => {
     const w = mount(SitePill)
     expect(w.find("button").text()).toMatch(/\b3\b/)
   })
+
+  it("says of the last machine that it is away, and does not vanish with it", async () => {
+    nodesAPI.list.mockResolvedValueOnce({
+      nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 1 }],
+    })
+    nodesAPI.labStatus.mockResolvedValueOnce({
+      mode: "lab-host",
+      clients: [],
+      away: [{ node_id: "worker-1", last_seen: 1, sessions: ["g1"] }],
+    })
+    const cluster = useClusterStore()
+    await cluster.hydrate()
+    const w = mount(SitePill)
+    expect(w.find("button").attributes("title")).toContain("worker-1")
+  })
 })

@@ -8,6 +8,8 @@ from typing import Any
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.session.history.inbound import JOBS_LOST, as_shown
 from kohakuterrarium.session.history.record_json import PATH_FIELD, RecordEncoder
+from kohakuterrarium.session.store.events.carried import INHERITED
+from kohakuterrarium.utils.wording.answered import answered_in
 
 TOOL_RESULT_INDEX_CHARS = 50_000
 _TOOL_CALL_CHARS = 1_000
@@ -15,6 +17,8 @@ _TOOL_CALL_CHARS = 1_000
 _PARAGRAPH_CHARS = 300
 # Tools whose calls and results repeat what the history already holds.
 SEARCH_TOOLS = frozenset({"search_history", "search_memory"})
+# A path has a digest of its own; whose history a row is read in is not in the row.
+_READERS_FIELDS = frozenset({PATH_FIELD, INHERITED})
 _ROW_FIELDS = frozenset({"event_id", "ts"})
 
 
@@ -38,7 +42,7 @@ class Fingerprints:
             self._path_digest = hashlib.sha256(
                 self._encoder.encode(path).encode()
             ).digest()
-        record = {key: value for key, value in event.items() if key != PATH_FIELD}
+        record = {k: v for k, v in event.items() if k not in _READERS_FIELDS}
         digest = hashlib.sha256(self._encoder.encode(record).encode())
         if path is not None:
             digest.update(self._path_digest)
@@ -89,7 +93,7 @@ def _content_to_text(content: Any) -> str:
                     kind = part.get("type") or ""
                     if kind in ("image_url", "image"):
                         chunks.append("[image]")
-                    elif kind == "file":
+                    elif kind == "file" and answered_in(part) is None:
                         chunks.append("[file]")
         return " ".join(c for c in chunks if c)
     if isinstance(content, dict):

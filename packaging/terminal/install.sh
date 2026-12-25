@@ -288,16 +288,16 @@ main() {
     bin="$HOME/.local/bin"
     say ""
     say "KohakuTerrarium is installed."
-    start=kt-ui web="kt web"
+    start=kt web="kt web"
     case ":$PATH:" in
         *":$bin:"*) ;;
         *)
-            start="$bin/kt-ui" web="$bin/kt web"
+            start="$bin/kt" web="$bin/kt web"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
-                say "To type just kt-ui, add this line to $(shell_start_file):"
+                say "To type just kt, add this line to $(shell_start_file):"
                 say "    $(path_line)"
             else
-                say "New terminals find the commands kt and kt-ui. For this one, type:"
+                say "New terminals find the command kt. For this one, type:"
                 say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac

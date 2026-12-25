@@ -50,6 +50,7 @@ import SavedToken from "@/features/accounts/hosts/edit/SavedToken.vue"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"
 import { INPUT, LABEL, PRIMARY, SECONDARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import { useHostWords } from "@/features/accounts/hosts/hostWords"
+import { removeComputer } from "@/features/accounts/hosts/places/useAppPlace"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { shownAddress } from "@/platform/hosts/address"
@@ -120,7 +121,7 @@ async function logOut() {
 }
 function remove() {
   forgetPage(host.value)
-  hosts.removeHost(props.id)
+  removeComputer(host.value)
   emit("removed")
 }
 </script>

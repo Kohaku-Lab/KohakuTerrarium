@@ -2,6 +2,21 @@
 !include "TextFunc.nsh"
 !define KT_HOOKS "${__FILEDIR__}"
 
+; There while this setup.exe puts itself in the place of an installed KT: the uninstaller of that one,
+; also that of an .msi (leave_app.py), then keeps what the new one goes on with. Windows ends it with the process.
+!define KT_REPLACING "Global\KohakuTerrarium-replacing"
+; 1 in an uninstaller that another installer of KT runs.
+Var KtReplaced
+; What the uninstaller found as the start of the app at login.
+Var KtAppStart
+
+; The uninstaller also gets the file for what it ends that has to start again.
+!macro KT_REPLACE
+  InitPluginsDir
+  System::Call 'kernel32::SetEnvironmentVariable(t "KT_WORKERS_FILE", t "$PLUGINSDIR\kt-workers.txt")'
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "${KT_REPLACING}") p .R8'
+!macroend
+
 ; Runs installer.ps1 with ACTION, as text so that no policy on script files stops it.
 !macro KT_RUN ACTION
   InitPluginsDir
@@ -11,7 +26,10 @@
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_NOTE_FILE", t "$PLUGINSDIR\kt-note.txt")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_INSTALLER", t "$PLUGINSDIR\kt-installer.ps1")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_APP_PYTHON", t "$INSTDIR\python\")'
-  System::Call 'kernel32::SetEnvironmentVariable(t "KT_WORKERS_FILE", t "$PLUGINSDIR\kt-workers.txt")'
+  ReadEnvStr $R8 KT_WORKERS_FILE
+  ${If} $R8 == ""
+    System::Call 'kernel32::SetEnvironmentVariable(t "KT_WORKERS_FILE", t "$PLUGINSDIR\kt-workers.txt")'
+  ${EndIf}
   nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($$env:KT_INSTALLER))) ${ACTION}"`
   Pop $R8
 !macroend
@@ -50,8 +68,41 @@
   ${EndIf}
 !macroend
 
+; KT is installed once: an .msi goes before setup.exe comes. With windows the page of the bundler
+; has removed it already; without them nothing did.
+!macro KT_REMOVE_MSI
+  Call FindWixInstall
+  ${If} $WixSearchResult != ""
+    !insertmacro KT_REPLACE
+    ${GetFileName} "$WixSearchResult" $R7
+    StrCpy $R6 "/passive" ; Windows asks for the rights of an administrator
+    UserInfo::GetAccountType
+    Pop $R8
+    ${If} $R8 == "Admin"
+      StrCpy $R6 "/qn"
+    ${EndIf}
+    ExecWait '"$SYSDIR\msiexec.exe" /x $R7 $R6 /norestart' $R8
+    SetOutPath $INSTDIR
+  ${EndIf}
+!macroend
+
+; What the page about an installed KT does next is known to the uninstaller it runs. On the page for the
+; same version of setup.exe only "Uninstall" runs one: that is a farewell.
+!define MUI_CUSTOMFUNCTION_GUIINIT KtGuiInit
+!macro NSIS_HOOK_PREFINISHPAGE
+  Function KtGuiInit
+    Call FindWixInstall
+    ReadRegStr $R7 SHCTX "${UNINSTKEY}" "DisplayVersion"
+    ${If} $WixSearchResult != ""
+    ${OrIf} $R7 != "${VERSION}"
+      !insertmacro KT_REPLACE
+    ${EndIf}
+  FunctionEnd
+!macroend
+
 ; A worker or server that starts at login runs from the app's own Python and holds its files open.
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro KT_REMOVE_MSI
   !insertmacro KT_OWN_FOLDER
   InitPluginsDir
   File "/oname=$PLUGINSDIR\python-runtime.json" "${KT_HOOKS}\..\python-runtime.json"
@@ -66,6 +117,7 @@
 ; were replaced. bundle.publisher would also name the registry key that remembers the folder.
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Kohaku-Lab"
+  !insertmacro KT_RUN "after-install"
   ClearErrors
   FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r
   ${IfNot} ${Errors}
@@ -87,6 +139,19 @@
 
 ; Asks before anything is removed while a person still has KT open in a terminal.
 !macro NSIS_HOOK_PREUNINSTALL
+  StrCpy $KtReplaced 0
+  ${GetParameters} $R8
+  ClearErrors
+  ${GetOptions} $R8 "/KTREPLACED" $R7
+  ${IfNot} ${Errors}
+    StrCpy $KtReplaced 1
+  ${EndIf}
+  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "${KT_REPLACING}") p .R8'
+  ${If} $R8 P<> 0
+    StrCpy $KtReplaced 1
+    System::Call 'kernel32::CloseHandle(p R8)'
+  ${EndIf}
+  ReadRegStr $KtAppStart HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${If} $UpdateMode <> 1
   ${AndIf} $PassiveMode <> 1
   ${AndIfNot} ${Silent}
@@ -106,7 +171,9 @@
     ${Loop}
   ${EndIf}
   !insertmacro KT_RUN "before"
-  ${If} $UpdateMode <> 1
+  ${If} $KtReplaced = 1
+    !insertmacro KT_RUN "end-server"
+  ${ElseIf} $UpdateMode <> 1
     !insertmacro KT_RUN "leave"
   ${EndIf}
 !macroend
@@ -115,7 +182,12 @@
 !macro NSIS_HOOK_POSTUNINSTALL
   DeleteRegKey HKCU "Software\Classes\Directory\shell\KohakuTerrarium"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\KohakuTerrarium"
-  ${If} $UpdateMode <> 1
+  ${If} $KtReplaced = 1
+    !insertmacro KT_RUN "replaced"
+    ${If} $KtAppStart != ""
+      WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" "$KtAppStart"
+    ${EndIf}
+  ${ElseIf} $UpdateMode <> 1
     !insertmacro KT_ASK "removed"
     ${If} $R7 != ""
       DetailPrint "Still in use, deleted when you next sign in to Windows: $R7"

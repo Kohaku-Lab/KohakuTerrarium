@@ -14,6 +14,7 @@ from kohakuterrarium.core.compact.window import (
     note_request,
     record_prompt_usage,
     request_tokens,
+    sizes_beside_text,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
@@ -146,6 +147,36 @@ class TestEnsureFits:
         await _manager(host, llm).ensure_fits()
         assert host.conversation.get_messages() == before
         assert llm.calls == 0
+
+    async def test_a_long_sound_does_not_stay_in_a_large_context(self):
+        """Counted as its few words, it would stay and nothing be won."""
+        host = _host()
+        host.llm = types.SimpleNamespace(
+            _profile_max_context=200_000, takes=["audio"], plays=frozenset({"audio"})
+        )
+        sound = {**HEARD, "meta": {"seconds": 3_000}}
+        shown = {"path": "a.wav", "parts": [sound]}
+        given = FilePart(path="a.wav", shown=shown)
+        host.conversation.append("user", [given, TextPart(text="Listen.")])
+        host.conversation.append("assistant", "I heard it.")
+        host.conversation.append("user", "newest question")
+        _measure(host, 105_000)
+        config = {"max_tokens": 200_000, "target": 0.3}
+        manager = _manager(host, _Summarizer(), **config)
+        assert manager.trigger_compact()
+        await manager.wait_for_current()
+        assert host.conversation.get_last_message().content == "newest question"
+        assert request_tokens(host) < 10_000
+
+    def test_a_sound_that_no_request_holds_any_more_takes_nothing(self):
+        """A request has 20 minutes of sound; the ones before are words in it."""
+        host = _host()
+        host.llm = types.SimpleNamespace(takes=["audio"], plays=frozenset({"audio"}))
+        shown = {"path": "a.wav", "parts": [{**HEARD, "meta": {"seconds": 1_000}}]}
+        for _ in range(3):
+            host.conversation.append("user", [FilePart(path="a.wav", shown=shown)])
+        sizes = sizes_beside_text(host, host.conversation.get_messages())
+        assert sizes[-3:] == [0, 0, 32_000]
 
     async def test_disabled_compaction_is_respected(self):
         host, llm = _host(), _Summarizer()

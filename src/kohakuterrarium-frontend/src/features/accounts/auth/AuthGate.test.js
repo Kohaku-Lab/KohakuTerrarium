@@ -62,6 +62,19 @@ it("asks again who is there once the server is back, as accounts may be off by t
   expect(card().exists()).toBe(false)
 })
 
+it("keeps the question and what is typed while one look at the server gets no answer", async () => {
+  stubServers({ "": { accounts: "required" } })
+  await open()
+  await page.find("[data-test=login-username]").setValue("mira")
+  await page.find("[data-test=login-password]").setValue("what was it")
+  stubServers({})
+  await useAuthStore().check()
+  await flushPromises()
+  expect(reload).not.toHaveBeenCalled()
+  expect(card().find("[data-test=login-username]").element.value).toBe("mira")
+  expect(card().find("[data-test=login-password]").element.value).toBe("what was it")
+})
+
 it("asks for the token at the start and loads the page again with the right one", async () => {
   stubServers({ "": { token: "t" } })
   await open()

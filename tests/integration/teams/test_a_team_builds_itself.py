@@ -1,5 +1,7 @@
 """A creature shares out its work: it spawns members, hears of each, and lets them go."""
 
+import asyncio
+
 import pytest
 
 import kohakuterrarium.session.run_state as run_state
@@ -10,11 +12,14 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_whole_run,
 )
+from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.guest.talk import send
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import finish_within, wait_until
 
 pytestmark = pytest.mark.timeout(90)
 
@@ -73,8 +78,15 @@ MEMBERS = {
         ScriptEntry("told it"),
     ],
     "stuck": [ScriptEntry("half", delay_per_chunk=600), ScriptEntry("found it")],
+    "slow": [
+        call("group_send", to="lead", message="RESULT of slow"),
+        ScriptEntry("told it"),
+    ],
+    "silent": [ScriptEntry("text of silent")],
     "lead": [],
 }
+# Those that work until the test lets them go.
+HELD = ("slow", "silent")
 DIRECT = ("writes", "forgets", "breaks", "leads")
 
 # Members whose parts touch: what each does with what it reads, then its last text.
@@ -119,6 +131,31 @@ class Reader(ScriptedLLM):
         return read(messages)
 
 
+class Held(ScriptedLLM):
+    def __init__(self, script):
+        super().__init__(script)
+        self.free = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        await self.free.wait()
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
+class HeldAtTheEnd(Reader):
+    """Answers once, and goes on when the test lets it."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.free = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        if self.call_log:
+            await self.free.wait()
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
 class Broken(ScriptedLLM):
     async def chat(self, messages, **kwargs):
         raise ValueError("no such model")
@@ -143,6 +180,8 @@ def models(monkeypatch, tmp_path):
     def create(config, llm=None):
         kind = Reader if config.name in TALKING else ScriptedLLM
         kind = Broken if config.name == "breaks" else kind
+        kind = Held if config.name in HELD else kind
+        kind = HeldAtTheEnd if config.name == "speaks" else kind
         return built.setdefault(config.name, kind(scripts[config.name]))
 
     monkeypatch.setattr(bootstrap_llm, "create_llm_provider", create)
@@ -156,7 +195,7 @@ def read(messages) -> str:
 
 def read_by(llm) -> str:
     """All that the creature of a model was sent beside its own words."""
-    return read(llm.call_log[-1] if llm.call_log else [])
+    return read(llm.call_log[-1] if llm and llm.call_log else [])
 
 
 def lead_config(folder):
@@ -212,6 +251,68 @@ async def test_a_lead_hears_of_every_member_and_lets_them_go(models, tmp_path):
         assert left["below"] == {"prompt": 100, "completion": 10, "cached": 0}
 
 
+async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):
+    script = [ScriptEntry(calls=[spawn(tmp_path, name) for name in HELD])]
+    model = ScriptedLLM([*script, *[ScriptEntry("I wait")] * 12])
+    async with Terrarium(
+        pwd=str(tmp_path), session_dir=tmp_path / "sessions"
+    ) as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
+        )
+        user = ActorRef("user", "anna")
+        goal = await engine.drives.manager_for(lead.graph_id).create_drive(
+            CreateDriveRequest(
+                kind="goal",
+                title="the wall",
+                spec={"objective": "a wall"},
+                scope_type="graph",
+                scope_id=lead.graph_id,
+                owner=user,
+                owner_scope="graph",
+                created_by=user,
+                assignee_creature_id=lead.creature_id,
+            ),
+            actor=user,
+            graph_id=lead.graph_id,
+            is_privileged=True,
+        )
+        service = LocalTerrariumService(engine)
+
+        async def shown_to_wait_for(*names: str) -> None:
+            """The lists of drives come to name these and nobody else."""
+
+            async def comes() -> None:
+                shown = None
+                while shown != set(names):
+                    await asyncio.sleep(0.01)
+                    view = await service.get_drive(
+                        goal.drive_id, actor=user, is_privileged=True
+                    )
+                    shown = {one["name"] for one in view.waits_for}
+
+            await finish_within(comes(), f"the goal waiting for {names}", 20)
+
+        await wait_until(
+            lambda: models.keys() >= set(HELD) and lead.status == "idle",
+            what="both to have their work",
+        )
+        await shown_to_wait_for(*HELD)
+        models["slow"].free.set()
+        await wait_until(
+            lambda: "RESULT of slow" in read_by(model) and lead.status == "idle",
+            what="the word of the first",
+        )
+        # The other one still works.
+        assert read_by(model).count("Goal ID:") == 1
+        await shown_to_wait_for("silent")
+        models["silent"].free.set()
+        await wait_until(
+            lambda: read_by(model).count("Goal ID:") > 1, what="the goal to go on"
+        )
+        assert "text of silent" in read_by(model)
+
+
 async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(
     models, tmp_path
 ):
@@ -244,6 +345,17 @@ async def test_members_ask_each_other_and_the_lead_hears_the_end_of_each(
             config, llm=model, is_privileged=True, io="headless"
         )
         await lead.run("too much for one")
+
+        def is_over(name: str, word: str) -> bool:
+            """Whether ``name`` ended its turn after it had read ``word``."""
+            status = {one.name: one.status for one in engine.list_creatures()}
+            return word in read_by(models.get(name)) and status[name] == "idle"
+
+        # It has the word of its member, which still writes when it ends itself.
+        await wait_until(
+            lambda: is_over("between", "RESULT of speaks"), what="the end of between"
+        )
+        models["speaks"].free.set()
         told = (
             "RESULT of keeps",
             "RESULT of asks",
@@ -323,6 +435,25 @@ async def test_what_the_user_or_a_wire_brings_is_not_told_again(models, tmp_path
         assert "said to the user" not in read_by(model)
 
 
+def team(engine):
+    return {one.name: one for one in engine.list_creatures()}
+
+
+async def restart(engine, *, by_itself=False):
+    """End ``engine`` as KT ends, and bring its one session back in another."""
+    (store,) = engine._session_stores.values()
+    run_state.mark_shutdown(store)
+    await engine.shutdown()
+    run_state.BOOT_ID = run_state.new_node_boot()
+    left = read_whole_run(store.path)
+    engine = Terrarium(session_dir=engine.session_dir)
+    graph_id = await engine.adopt_session(store.path)
+    run_state.thaw(engine._session_stores[graph_id])
+    run_state.set_lifecycle(engine._session_stores[graph_id], live=True)
+    await apply_run_classes(engine, graph_id, **left, nudge=by_itself)
+    return engine
+
+
 async def test_a_first_task_that_a_restart_cut_off_is_told_once(
     models, tmp_path, monkeypatch
 ):
@@ -331,24 +462,8 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
     script = [ScriptEntry(calls=[spawn(tmp_path, "middle")]), *map(ScriptEntry, "abc")]
     models["lead"] = model = ScriptedLLM(script)
 
-    def team(engine):
-        return {one.name: one for one in engine.list_creatures()}
-
     def asked():
         return [len(models[name].call_log) for name in ("lead", "middle", "stuck")]
-
-    async def restart(engine):
-        (store,) = engine._session_stores.values()
-        run_state.mark_shutdown(store)
-        await engine.shutdown()
-        run_state.BOOT_ID = run_state.new_node_boot()
-        left = read_whole_run(store.path)
-        engine = Terrarium(session_dir=sessions)
-        graph_id = await engine.adopt_session(store.path)
-        run_state.thaw(engine._session_stores[graph_id])
-        run_state.set_lifecycle(engine._session_stores[graph_id], live=True)
-        await apply_run_classes(engine, graph_id, **left, nudge=False)
-        return engine
 
     engine = Terrarium(pwd=str(tmp_path), session_dir=sessions)
     try:
@@ -361,7 +476,11 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
         await wait_until(
             lambda: "stuck" in models and asked() == [2, 2, 1], what="the first tasks"
         )
-        await wait_until(lambda: team(engine)["middle"].status == "idle", what="middle")
+        (store,) = engine._session_stores.values()
+        await wait_until(
+            lambda: run_state.read_run(store, "middle").get("waits_with"),
+            what="middle to wait for its own member",
+        )
 
         # The second one comes before anybody has read of the first.
         ran = run_state.BOOT_ID
@@ -384,3 +503,120 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
         assert "found it" in heard
     finally:
         await engine.shutdown()
+
+
+@pytest.mark.parametrize("by_itself", [False, True])
+async def test_who_waited_for_a_word_when_kt_restarted_is_told_when_none_comes(
+    models, tmp_path, monkeypatch, by_itself
+):
+    """Fault: nobody knew after the restart that it waited, and its creator never heard."""
+    monkeypatch.setattr(run_state, "BOOT_ID", run_state.BOOT_ID)
+    models["right"] = other = Reader(
+        [ScriptEntry("half", delay_per_chunk=600), ScriptEntry("nothing to say")]
+    )
+    rooms = [
+        ("group_channel", {"action": action, "channel": "pair"})
+        for action in ("create", "unwire")
+    ]
+    members = [spawn(tmp_path, name, "pair") for name in ("right", "left")]
+    calls = [*rooms, *members]
+    models["lead"] = model = Reader([ScriptEntry(match="too much", calls=calls), "ok"])
+    end = "left got no answer"
+
+    def waits():
+        found = team(engine)
+        record = found.get("left") and run_state.read_run(store, "left")
+        rest = record and record["state"] == run_state.IDLE and record.get("waits_with")
+        return bool(rest and other.call_log and found["lead"].status == "idle")
+
+    engine = Terrarium(pwd=str(tmp_path), session_dir=tmp_path / "sessions")
+    try:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True
+        )
+        await lead.run("too much for one")
+        (store,) = engine._session_stores.values()
+        await wait_until(waits, what="left to wait for right")
+        asked = len(model.call_log)
+        engine = await restart(engine, by_itself=by_itself)
+        if not by_itself:
+            assert team(engine)["right"].turn_status()["cut_off"]
+            assert len(model.call_log) == asked, "the user alone starts a turn"
+            team(engine)["right"].go_on()
+        await wait_until(lambda: end in read_by(model), what="the end of left")
+        await wait_until(lambda: team(engine)["lead"].status == "idle", what="rest")
+        assert read_by(model).count(end) == 1
+        assert "nothing to say" in read_by(model)
+    finally:
+        await engine.shutdown()
+
+
+async def test_who_comes_later_reads_what_was_asked_before(models, tmp_path):
+    """Fault: a question asked before the other member existed was never read by it."""
+    say = "send_channel"
+    questions = [
+        (say, {"channel": "pair", "message": text})
+        for text in ("ALL: who has the plan?", "@right which port?")
+    ]
+    models["left"] = Reader(
+        [
+            ScriptEntry(match="do left", calls=questions),
+            on("PORT 8000", "group_send", to="lead", message="RESULT of left"),
+            "left waits",
+        ]
+    )
+    models["right"] = right = Reader(
+        [on("which port?", say, channel="pair", message="PORT 8000"), "done"]
+    )
+    rooms = [
+        ("group_channel", {"action": action, "channel": "pair"})
+        for action in ("create", "unwire")
+    ]
+    model = Reader(
+        [
+            ScriptEntry(match="begin", calls=[*rooms, spawn(tmp_path, "left", "pair")]),
+            ScriptEntry(match="go on", calls=[spawn(tmp_path, "right", "pair")]),
+            "ok",
+        ]
+    )
+    models["lead"] = model
+    async with Terrarium(pwd=str(tmp_path), session_dir=tmp_path / "s") as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True
+        )
+        await lead.run("begin")
+        asked = "which port?"
+        room = engine._environments[lead.graph_id].shared_channels.get("pair")
+        await wait_until(lambda: any(asked in m.content for m in room.history))
+        await lead.run("go on")
+        await wait_until(lambda: "RESULT of left" in read_by(model), what="the result")
+        first = read(right.call_log[0])
+        for text in ("do right", asked, "who has the plan?"):
+            assert first.count(text) == 1
+
+        # Without a task only the one that is named begins a turn.
+        service = LocalTerrariumService(engine)
+        late = {}
+        for name in ("named", "other"):
+            config = AgentConfig(name=name, input=InputConfig(type="none"))
+            late[name] = llm = Reader(["read"] * 3)
+            await engine.add_creature(config, llm=llm, graph=lead.graph_id)
+        pair = lead.graph_id, "pair"
+        await service.send_channel_message(*pair, "@named are you there?")
+        for name in ("other", "named"):
+            member = team(engine)[name].creature_id
+            for way in ("send", "listen"):
+                await service.wire_creature(lead.graph_id, member, "pair", way)
+        await wait_until(lambda: late["named"].call_log, what="named to read")
+        assert "are you there?" in read_by(late["named"])
+        assert not late["other"].call_log
+        other = team(engine)["other"]
+        await other.run("hello")
+        assert "who has the plan?" in read_by(late["other"])
+        assert asked not in read_by(late["other"]), "that was for somebody else"
+        for on_it in (False, True):
+            await service.wire_creature(
+                lead.graph_id, other.creature_id, "pair", "listen", enabled=on_it
+            )
+        await other.run("once more")
+        assert read_by(late["other"]).count("who has the plan?") == 1

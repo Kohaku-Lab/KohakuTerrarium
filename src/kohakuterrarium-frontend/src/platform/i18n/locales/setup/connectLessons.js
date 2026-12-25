@@ -36,6 +36,8 @@ export default {
     "connect.program.install":
       "{program} has to be on the computer KT runs on. This page shows how to install it.",
     "connect.program.command": "Copy this, run it in a terminal on that computer and sign in.",
+    "connect.program.elsewhere":
+      "{program} runs on a computer. This opens the way to the KT there: scan its QR code.",
     "connect.program.look": "Signed in? Then let KT look again.",
     "connect.program.again":
       "Now choose it. KT installs its package and asks {program} whether you are signed in.",
@@ -52,13 +54,16 @@ export default {
       "Leave it as it is, unless the provider names a kind. Some have one address for OpenAI and another for Anthropic.",
     "connect.own.key":
       "Paste the key from the provider's page. A server of your own often needs none: then press “{send}”.",
+    "connect.program.keep":
+      "KT gets {program} from its maker and installs it on this phone. This takes a few minutes.",
+    "connect.program.keepSignIn": "Now {program} asks for your login.",
   },
   "zh-TW": {
     "connect.show": "一步一步帶我做",
     "connect.ask": "你手上有什麼？",
     "connect.providers": "KT 可以一步一步帶你做，最後會測試模型。",
     "connect.another": "連接其他模型",
-    "behaviour.ask": "更動前先詢問",
+    "behaviour.ask": "改東西前先問我",
     "behaviour.ask.more": "會問哪些事、怎麼問",
     "behaviour.ask.hint": "生物執行指令或更改檔案前，會等你同意。",
     "connect.have.codex": "ChatGPT 訂閱",
@@ -73,17 +78,18 @@ export default {
     "connect.signIn": "登入：在那台電腦的終端機執行這行指令。",
     "connect.look": "然後再找一次。",
     "connect.send": "KT 會先問有哪些模型，再送出一個簡短的請求。有回答才會儲存。",
-    "connect.models": "選一個模型開始。之後每個工作階段都可以換別的。",
+    "connect.models": "選一個模型開始。之後每段對話都可以換別的。",
     "connect.problem": "還沒成功：文字說明了原因，第一個按鈕通常就能解決。目前什麼都沒有儲存。",
     "connect.done": "模型有回答，已經連接好了。請在下面繼續。",
-    "connect.done.program":
-      "{program} 已經連接好了。在工作階段裡，點輸入框下方的模型名稱就能換模型。",
+    "connect.done.program": "{program} 已經連接好了。在對話裡點輸入框下方的模型名稱就能換模型。",
     "connect.codex.way": "這會使用你的 ChatGPT 訂閱，不需要金鑰。",
     "connect.codex.page":
       "打開頁面，登入 ChatGPT 並同意。如果這裡顯示代碼，就在那個頁面輸入。之後 KT 會自己繼續。",
     "connect.program.way": "KT 會使用你自己的 {program} 和它的訂閱，但看不到你的登入資料。",
     "connect.program.install": "執行 KT 的電腦上要有 {program}。這個頁面說明怎麼安裝。",
     "connect.program.command": "複製這行指令，在那台電腦的終端機執行並登入。",
+    "connect.program.elsewhere":
+      "{program} 要在電腦上執行。這裡會帶你連到那台電腦的 KT：掃描它的 QR code。",
     "connect.program.look": "登入好了嗎？讓 KT 再找一次。",
     "connect.program.again": "現在選它。KT 會安裝它的套件，並詢問 {program} 你是否已登入。",
     "connect.openrouter.way": "一把 OpenRouter 金鑰就能使用很多公司的模型，用多少付多少。",
@@ -95,15 +101,17 @@ export default {
     "connect.own.api":
       "維持原樣就好，除非供應商有說明是哪一種。有些供應商的 OpenAI 和 Anthropic 網址不同。",
     "connect.own.key": "貼上供應商頁面上的金鑰。自己的伺服器通常不需要：直接按「{send}」。",
+    "connect.program.keep": "KT 會從原廠取得 {program}，裝在這支手機上。需要幾分鐘。",
+    "connect.program.keepSignIn": "接著 {program} 要你登入。",
   },
   "zh-CN": {
     "connect.show": "一步一步带我做",
     "connect.ask": "你手上有什么？",
     "connect.providers": "KT 可以一步一步带你做，最后会测试模型。",
     "connect.another": "连接其他模型",
-    "behaviour.ask": "更改前先询问",
+    "behaviour.ask": "改东西前先问我",
     "behaviour.ask.more": "会问哪些事、怎么问",
-    "behaviour.ask.hint": "生物执行命令或更改文件前，会等你同意。",
+    "behaviour.ask.hint": "生物执行命令或修改文件之前，会先等你同意。",
     "connect.have.codex": "ChatGPT 订阅",
     "connect.have.claude": "Claude 订阅",
     "connect.have.agy": "Google Antigravity",
@@ -116,16 +124,18 @@ export default {
     "connect.signIn": "登录：在那台电脑的终端运行这行命令。",
     "connect.look": "然后再找一次。",
     "connect.send": "KT 会先问有哪些模型，再发送一个简短的请求。有回答才会保存。",
-    "connect.models": "选一个模型开始。之后每个会话都可以换别的。",
+    "connect.models": "选一个模型开始。之后每个对话都能换别的。",
     "connect.problem": "还没成功：文字说明了原因，第一个按钮通常就能解决。目前什么都没有保存。",
     "connect.done": "模型有回答，已经连接好了。请在下面继续。",
-    "connect.done.program": "{program} 已经连接好了。在会话里，点输入框下方的模型名称就能换模型。",
+    "connect.done.program": "{program} 已经连接好了。在对话里，点输入框下方的模型名称就能换模型。",
     "connect.codex.way": "这会使用你的 ChatGPT 订阅，不需要密钥。",
     "connect.codex.page":
-      "打开页面，登录 ChatGPT 并同意。如果这里显示代码，就在那个页面输入。之后 KT 会自己继续。",
+      "打开页面，登录 ChatGPT 并同意。如果这里显示验证码，就在那个页面输入。之后 KT 会自己继续。",
     "connect.program.way": "KT 会使用你自己的 {program} 和它的订阅，但看不到你的登录信息。",
     "connect.program.install": "运行 KT 的电脑上要有 {program}。这个页面说明怎么安装。",
     "connect.program.command": "复制这行命令，在那台电脑的终端运行并登录。",
+    "connect.program.elsewhere":
+      "{program} 要在电脑上运行。这里会带你连到那台电脑的 KT：扫描它的二维码。",
     "connect.program.look": "登录好了吗？让 KT 再找一次。",
     "connect.program.again": "现在选它。KT 会安装它的包，并询问 {program} 你是否已登录。",
     "connect.openrouter.way": "一个 OpenRouter 密钥就能使用很多公司的模型，用多少付多少。",
@@ -137,6 +147,8 @@ export default {
     "connect.own.api":
       "保持原样就好，除非供应商有说明是哪一种。有些供应商的 OpenAI 和 Anthropic 网址不同。",
     "connect.own.key": "粘贴供应商页面上的密钥。自己的服务器通常不需要：直接按“{send}”。",
+    "connect.program.keep": "KT 会从厂商那里下载 {program}，装在这部手机上。需要几分钟。",
+    "connect.program.keepSignIn": "接着 {program} 要你登录。",
   },
   ja: {
     "connect.show": "手順を順番に見る",
@@ -175,6 +187,8 @@ export default {
       "KT が動いているコンピューターに {program} が必要です。このページにインストール方法があります。",
     "connect.program.command":
       "これをコピーし、そのコンピューターのターミナルで実行してログインします。",
+    "connect.program.elsewhere":
+      "{program} はコンピューターで動きます。ここから、そこの KT に接続します。QR コードを読み取ってください。",
     "connect.program.look": "ログインしたら、KT にもう一度探させます。",
     "connect.program.again":
       "これを選びます。KT がパッケージをインストールし、ログイン済みかを {program} に確認します。",
@@ -191,6 +205,9 @@ export default {
       "プロバイダーが種類を指定していなければ、このままにします。OpenAI 用と Anthropic 用でアドレスが違うプロバイダーもあります。",
     "connect.own.key":
       "プロバイダーのページのキーを貼り付けます。自分のサーバーなら、たいていは不要です。そのまま「{send}」を押します。",
+    "connect.program.keep":
+      "KT が {program} を提供元から取得し、このスマホにインストールします。数分かかります。",
+    "connect.program.keepSignIn": "次に {program} へのサインインです。",
   },
   ko: {
     "connect.show": "단계별로 보여 주기",
@@ -227,6 +244,8 @@ export default {
     "connect.program.install":
       "KT가 실행되는 컴퓨터에 {program} 프로그램이 있어야 합니다. 이 페이지에 설치 방법이 있습니다.",
     "connect.program.command": "이것을 복사해 그 컴퓨터의 터미널에서 실행하고 로그인하세요.",
+    "connect.program.elsewhere":
+      "{program}: 컴퓨터에서 실행되는 프로그램입니다. 여기서 그 컴퓨터의 KT에 연결합니다. QR 코드를 스캔하세요.",
     "connect.program.look": "로그인했나요? 그러면 KT에서 다시 찾아보세요.",
     "connect.program.again":
       "이제 선택하세요. KT가 패키지를 설치하고 로그인했는지 {program}에 물어봅니다.",
@@ -242,6 +261,9 @@ export default {
       "제공자가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
     "connect.own.key":
       "제공자 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
+    "connect.program.keep":
+      "KT가 {program} 프로그램을 제공사에서 받아 이 휴대폰에 설치합니다. 몇 분 걸립니다.",
+    "connect.program.keepSignIn": "이제 {program} 로그인 차례입니다.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",
@@ -280,6 +302,8 @@ export default {
       "{program} muss auf dem Computer sein, auf dem KT läuft. Diese Seite zeigt, wie du es installierst.",
     "connect.program.command":
       "Kopiere das, führe es in einem Terminal auf diesem Computer aus und melde dich an.",
+    "connect.program.elsewhere":
+      "{program} läuft auf einem Computer. Hier verbindest du dich mit dem KT dort: Scanne seinen QR-Code.",
     "connect.program.look": "Angemeldet? Dann lass KT erneut suchen.",
     "connect.program.again":
       "Wähle es jetzt aus. KT installiert das Paket und fragt {program}, ob du angemeldet bist.",
@@ -296,5 +320,8 @@ export default {
       "Lass es so, außer der Anbieter nennt eine Art. Manche haben eine Adresse für OpenAI und eine andere für Anthropic.",
     "connect.own.key":
       "Füge den Schlüssel von der Seite des Anbieters ein. Ein eigener Server braucht oft keinen: Drücke dann „{send}“.",
+    "connect.program.keep":
+      "KT holt {program} beim Hersteller und installiert es auf diesem Handy. Das dauert ein paar Minuten.",
+    "connect.program.keepSignIn": "Jetzt fragt {program} nach deiner Anmeldung.",
   },
 }

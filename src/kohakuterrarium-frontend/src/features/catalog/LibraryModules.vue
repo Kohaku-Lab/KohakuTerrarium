@@ -2,7 +2,7 @@
   <div class="kt-v2 flex flex-col gap-2" data-test="library-modules">
     <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" :label="t('library.allKinds')" test-id="module-kind" />
 
-    <div v-if="loading && !modules.length" class="py-8 text-center kt-text-caption text-warm-500">{{ t("common.loading") }}</div>
+    <div v-if="loading" class="py-8 text-center kt-text-caption text-warm-500">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>
     <div v-else-if="!filtered.length" class="py-10 text-center kt-text-caption text-warm-500" data-test="modules-empty">{{ modules.length ? t("library.noModuleMatch") : t("extensions.none") }}</div>
 
@@ -35,6 +35,7 @@ import { computed, onMounted, ref } from "vue"
 import Segments from "@/design/choice/Segments.vue"
 import { extensionsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Every module the installed packages contribute (plugins, tools, triggers,
@@ -59,7 +60,7 @@ const KIND_ICON = {
 
 const { t, describe } = useI18n()
 const modules = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const error = ref("")
 const kind = ref("")
 let request = 0
@@ -84,7 +85,6 @@ function iconFor(k) {
 
 async function load() {
   const mine = ++request
-  loading.value = true
   error.value = ""
   try {
     const data = await extensionsAPI.list()
@@ -99,5 +99,6 @@ async function load() {
 }
 
 onMounted(load)
+useServerChanged(["packages"], load)
 defineExpose({ load })
 </script>

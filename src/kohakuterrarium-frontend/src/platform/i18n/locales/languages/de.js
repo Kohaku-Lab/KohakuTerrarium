@@ -507,22 +507,6 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "Anbieter",
-  "studio.historySearch.providerHint":
-    "„(Standard übernehmen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
-  "studio.historySearch.providerInherit": "(Standard übernehmen)",
-  "studio.historySearch.model": "Modell",
-  "studio.historySearch.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
-  "studio.historySearch.modelHintApi":
-    "Kennung des entfernten Embedding-Endpunkts (z. B. text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "Gerät",
-  "studio.historySearch.dimensions": "Dimensionen",
-  "studio.historySearch.dimensionsHint":
-    "Matrjoschka-Kürzung – wirkt nur bei Modellen, die das unterstützen.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -537,36 +521,12 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "MCP-Server hinzufügen",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "Optionen (JSON)",
-  "studio.plugin.optionsHint": "Dieses Plugin nimmt beliebige Optionen an. Bearbeite sie als JSON.",
-  "studio.plugin.optionsMustBeObject": "Optionen müssen ein JSON-Objekt sein.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "Verdichtung",
-  "studio.compact.enableHint": "Fasst ältere Runden zusammen, wenn der Verlauf zu groß wird.",
-  "studio.compact.maxTokens": "Max. Tokens",
-  "studio.compact.maxTokensHint":
-    "Verdichtet wird, sobald das Gespräch diesen Wert überschreitet. Auto = aus dem Modell abgeleitet.",
-  "studio.compact.threshold": "Schwelle",
-  "studio.compact.thresholdHint": "Anteil der maximalen Tokens, ab dem verdichtet wird (0–1).",
-  "studio.compact.atMost": "Beginn bei",
-  "studio.compact.atMostHint":
-    "Oder schon bei so vielen Tokens, wenn das zuerst erreicht ist. Leer = nur die Schwelle.",
-  "studio.compact.target": "Ziel",
-  "studio.compact.targetHint": "Anteil der maximalen Tokens, auf den verkleinert wird (0–1).",
-  "studio.compact.keepRecentTurns": "Letzte Runden behalten",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(Standard übernehmen)",
   "studio.creature.identity.reasoningHint":
     "Wie gründlich das Modell nachdenkt. Übernehmen = Standard des Modells.",
-  "studio.creature.identity.toolFormatHint":
-    "Wie sie Werkzeugaufrufe schreibt. native ist das, wofür heutige Modelle gemacht sind.",
   "studio.creature.identity.temperatureHint": "Leer: Standard des Modells.",
   "studio.creature.identity.temperatureDefault": "Standard (vom Modell)",
-  "studio.creature.identity.maxMessages": "Max. Nachrichten",
-  "studio.creature.identity.maxMessagesPlaceholder": "0 (unbegrenzt)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "Neu laden",
@@ -605,14 +565,7 @@ export default {
   "studio.creature.pool.noTriggers": "Keine Trigger im Katalog.",
   "studio.creature.pool.noPlugins": "Keine Plugins im Katalog.",
 
-  "studio.creature.identity.name": "Name",
-  "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Baut auf",
-  "studio.creature.identity.noBase": "(nichts, eigenständig)",
-  "studio.creature.identity.description": "Beschreibung",
-  "studio.creature.identity.noDescription": "(keine Beschreibung)",
   "studio.creature.identity.reasoning": "Denkaufwand",
-  "studio.creature.identity.toolFormat": "Werkzeugformat",
   "studio.creature.identity.temperature": "Temperatur",
 
   "studio.creature.systemPrompt.title": "System-Prompt",
@@ -627,9 +580,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",
   "studio.creature.modules.expand": "Optionen aufklappen",
   "studio.creature.modules.collapse": "Einklappen",
-
-  "studio.schema.optional": "optional",
-  "studio.schema.noOptions": "(dieses Modul hat keine einstellbaren Optionen)",
 
   "studio.creature.advanced.historySearch": "Verlaufssuche / Embedding",
   "studio.creature.advanced.mcp": "MCP-Server",
@@ -816,6 +766,7 @@ export default {
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.sites": ({ n }) => `${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
+  "cluster.pill.away": ({ n }) => `${n} nicht verbunden`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden – für Details klicken`,
   "cluster.popover.title": "Verbundene Maschinen",
@@ -930,6 +881,14 @@ export default {
   "chat.given.sound": "{name}: Dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit.",
   "chat.given.frames": "{name}: Dieses Modell sieht keine Videos; es bekommt Bilder daraus.",
   "chat.given.video": "{name}: Dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge.",
+  "chat.given.heard":
+    "{name}: Die Kreatur hört die ersten {time} und spielt weiter, wo sie es braucht.",
+  "chat.given.watched":
+    "{name}: Die Kreatur sieht die ersten {time} und spielt weiter, wo sie es braucht.",
+  "chat.given.crowded":
+    "{name}: Dieses Modell hat keinen Platz für mehr Bilder; den Rest öffnet die Kreatur selbst.",
+  "chat.given.few": ({ name, count }) =>
+    `${name}: Dieses Modell hat Platz für ${count === 1 ? "eine PDF-Seite" : `${count} PDF-Seiten`} auf einmal; die Kreatur liest weiter, wo sie es braucht.`,
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",
@@ -984,7 +943,6 @@ export default {
   "chat.inlineUi.rate": "{n} von {max} geben",
   "chat.inlineUi.pros": "Vorteile",
   "chat.inlineUi.cons": "Nachteile",
-  "chat.inlineUi.closeImage": "Schließen",
   "chat.subagent.conversation": "Gespräch",
   "chat.subagent.empty": "(keine Nachrichten)",
   "chat.subagent.readOnly": "Nur lesen – dieser Lauf des Sub-Agenten ist beendet.",
@@ -1093,12 +1051,18 @@ export default {
   "software.updateFailed": "Das Update konnte nicht gestartet werden.",
   "software.rollbackFailed": "Die Rückkehr zur früheren Version ist fehlgeschlagen.",
   "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
+  "software.progress.resolve": "Neue Version wird gesucht",
+  "software.progress.download": "Wird heruntergeladen",
+  "software.progress.extract": "Wird entpackt",
+  "software.progress.smoke": "Neue Version wird ausprobiert",
+  "software.progress.done": "Aktualisiert",
+  "software.progress.failed": "Die Aktualisierung ist fehlgeschlagen",
   "software.progress.starting": "Wird gestartet…",
   "software.progress.background": "Im Hintergrund weiter",
   "software.progress.line": "KT wird aktualisiert, {percent} %",
   "software.progress.lost":
     "Die Verbindung ist abgebrochen; der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
-  "software.restart": "Beende die App und starte sie neu, um die neue Version zu nutzen.",
+  "software.restart": "Beende KT und starte es neu, um die neue Version zu nutzen.",
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
@@ -1119,6 +1083,10 @@ export default {
   "software.action.update": "Auf {version} aktualisieren",
   "software.action.install": "{version} installieren",
   "software.action.rollback": "Zurück auf {version}",
+  "software.rollback.older":
+    "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} kennt keine Begrenzung auf Ordner: ${count === 1 ? "1 Konto könnte" : `${count} Konten könnten`} dann alle Ordner benutzen und Befehle ausführen.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatische Updates",
   "software.mode.manual": "Nicht von selbst suchen",
@@ -1203,17 +1171,12 @@ export default {
   "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
-  "shell.stats.oldest": "Älteste",
-  "shell.stats.newest": "Neueste",
-  "shell.stats.sessionsOverview": "Sitzungen im Überblick",
-  "shell.stats.liveActivity": "Laufende Aktivität",
-  "shell.stats.workspace": "Arbeitsbereich",
+  "shell.stats.sessionsOverview": "Sitzungen",
+  "shell.stats.liveActivity": "Läuft gerade",
   "shell.stats.providers": "Anbieter",
-  "shell.stats.mcpServers": "MCP-Server",
   "shell.stats.system": "System",
   "shell.stats.loading": "Wird geladen…",
   "chat.tool.savedArtifacts": "Gespeicherte Dateien",
-  "shell.stats.liveThroughput": "Aktueller Durchsatz",
   "shell.stats.liveThroughputCaveat": "letzte 5 Min. · pro Minute",
   "shell.stats.llmCalls": "LLM-Aufrufe",
   "shell.stats.toolCalls": "Werkzeugaufrufe",
@@ -1627,6 +1590,7 @@ export default {
   "lab.rail.projects.forget": "Vergessen",
   "lab.rail.projects.more": "Projektaktionen",
   "lab.rail.projects.noSessions": "Noch keine Sitzungen.",
+  "lab.rail.projects.teamHere": "Das Team „{name}“ arbeitet auch hier",
   "lab.rail.projects.loadFailed": "Die Sitzungen konnten nicht geladen werden.",
   "lab.rail.projects.missing": "Ordner nicht gefunden",
   "lab.rail.projects.onNode": "auf {node}",
@@ -1634,7 +1598,7 @@ export default {
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
-  "lab.new.run": "{name} ausführen",
+  "lab.new.run": "Gespräch mit {name} beginnen",
   "lab.studio.open": "{name} in Studio öffnen",
   "lab.studio.edit": "In Studio ändern",
   "lab.new.mode.creature": "Eine Kreatur",
@@ -1672,6 +1636,9 @@ export default {
   "lab.history.status.running": "läuft",
   "lab.history.status.crashed": "abgebrochen",
   "lab.history.status.shutdown": "Server beendet",
+  "lab.history.status.ofPort": "lief auf Port {port}",
+  "lab.history.status.ofPortHint":
+    "Sie lief im KT auf Port {port}. Startet KT dort, kommt sie von selbst zurück; oder hier fortsetzen",
   "lab.history.status.crashedHint": "Der Server ist ausgefallen, während diese Sitzung lief",
   "lab.history.status.shutdownHint": "Der Server wurde beendet, während diese Sitzung lief",
   "lab.history.status.elsewhereHint":
@@ -1714,8 +1681,8 @@ export default {
       : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
-      ? "Der Neustart hat 1 Aufgabe abgebrochen; die Kreatur weiß Bescheid"
-      : `Der Neustart hat ${n} Aufgaben abgebrochen; die Kreaturen wissen Bescheid`,
+      ? "Der Neustart hat 1 Aufgabe abgebrochen; die Kreatur erfährt davon"
+      : `Der Neustart hat ${n} Aufgaben abgebrochen; die Kreaturen erfahren davon`,
   "lab.restore.retry": "Erneut versuchen",
   "lab.restore.dismiss": "Ausblenden",
   "lab.restore.retried": "Sitzung wiederhergestellt",
@@ -1752,7 +1719,5 @@ export default {
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",
-  "studioApp.nav.modules": "Module",
   "studioApp.nav.noCreatures": "Noch keine Kreaturen.",
-  "studioApp.nav.terrariums": "Terrarien",
 }

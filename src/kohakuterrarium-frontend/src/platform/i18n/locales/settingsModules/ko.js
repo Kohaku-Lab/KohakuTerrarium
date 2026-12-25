@@ -20,6 +20,7 @@ export default {
   "settings.modules.standing.on":
     "이 크리처는 {machine}에서 실행되므로 그 컴퓨터의 스위치가 적용됩니다.",
   "settings.modules.standing.open": "설정 열기",
+  "settings.modules.held": "도구 {n}개, 지금은 없음",
   "settings.modules.off": "꺼짐",
   "settings.modules.toggleWarning": "{name}을(를) 껐습니다. {warning}",
   "settings.modules.toggleMissing":

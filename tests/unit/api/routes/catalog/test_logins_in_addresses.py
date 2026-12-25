@@ -6,7 +6,7 @@ import os
 import subprocess
 import threading
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 
 import pytest
@@ -16,6 +16,7 @@ from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.installed import record as record_of
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.utils.logging import current_log_path, enable_file_logging
+from tests.helpers.network.local_http import LocalHTTPServer
 from tests.helpers.waiting import wait_until
 
 LOGIN = "somebody:hunter2-canary"
@@ -58,9 +59,7 @@ def served(tmp_path, monkeypatch):
     _git("-C", work, "commit", "-m", "1.0")
     _git("clone", "--bare", work, shown / "walker.git")
     _git("-C", shown / "walker.git", "update-server-info")
-    server = ThreadingHTTPServer(
-        ("127.0.0.1", 0), partial(_Guarded, directory=str(shown))
-    )
+    server = LocalHTTPServer(("127.0.0.1", 0), partial(_Guarded, directory=str(shown)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     host = f"127.0.0.1:{server.server_port}"
     try:

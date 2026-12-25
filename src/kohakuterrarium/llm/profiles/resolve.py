@@ -51,6 +51,7 @@ from kohakuterrarium.llm.profiles.backends import (
     validate_backend_type,
     validate_persistable_backend_dialect,
 )
+from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
@@ -511,6 +512,7 @@ def _write_profile(
                 else profile.context_window
             ),
             takes=profile.takes,
+            price=existing_preset.price if existing_preset else None,
         )
         preset.inherit_context_fold(existing_preset)
 
@@ -1038,10 +1040,13 @@ def list_all() -> list[dict[str, Any]]:
             "effective_api_dialect": configured_api_dialect(
                 profile.backend_type, profile.selected_api_dialect, profile.base_url
             ),
-            "variation_groups": deepcopy(preset.variation_groups if preset else {}),
+            "variation_groups": deepcopy(
+                in_order(preset.variation_groups if preset else {})
+            ),
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
             "takes": profile.takes,
+            "price": preset.price if preset else None,
             # whether KT or a package ships a model of this name, also under a changed one
             "built_in": (profile.provider, profile.name) in catalog,
             # the model to take instead of one that is kept for old configs

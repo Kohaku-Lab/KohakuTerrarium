@@ -100,7 +100,7 @@ async def assign_root_to(
         listened.append(ch_name)
 
     # 5. privilege, and the tools that come with it.
-    root.is_privileged = True
+    root.is_privileged = root.follows_team = True
     _wiring.install_output_wiring_resolver(engine)
     with one_prompt_refresh(root.agent):
         sync_group_tools(root)

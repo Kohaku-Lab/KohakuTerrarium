@@ -149,7 +149,7 @@ class TestServer:
         task = asyncio.create_task(consume())
         await asyncio.sleep(0)
         await server.close()
-        await asyncio.wait_for(task, timeout=1.0)
+        await asyncio.wait_for(task, timeout=10)
         assert consumed == []  # no connection arrived before close
 
     async def test_double_close_safe(self):

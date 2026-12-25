@@ -61,6 +61,9 @@ class GroupLink(Protocol):
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         """The parts of a creature's graph on other machines; None without an answer."""
 
+    async def money(self, creature_id: str, to: str, word: str, value: Any) -> bool:
+        """Bring a word on the money of a team; False when it has to be sent again."""
+
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
         """Send ``message`` of ``caller`` to a creature on another machine."""
 

@@ -5,12 +5,12 @@ import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null }))
+const server = vi.hoisted(() => ({ state: {}, probe: {}, saved: null, kind: "" }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   settingsAPI: { getLogs: async () => ({ keep_days: 9 }) },
-  configAPI: { getDiagnostics: () => Promise.reject(new Error("none")) },
+  configAPI: { getDiagnostics: async () => ({ install_kind: server.kind }) },
 }))
 vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
@@ -90,6 +90,28 @@ it("keeps as many older versions as chosen, whatever else is changed after that"
   page.unmount()
 })
 
+it.each([
+  [true, 2],
+  [true, 0],
+  [false, 0],
+])(
+  "says beside going back what the older version does not see (%s) or limit (%s)",
+  async (older_sessions, unlimited_accounts) => {
+    const older = { version: "2.2.7", older_sessions, unlimited_accounts }
+    const installed = [{ version: "3.0.0" }, older]
+    server.state = { ...launcher, package: null, installed }
+    setActivePinia(createPinia())
+    const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+    const page = mount(SoftwareSection, { global: { stubs } })
+    await flushPromises()
+    expect(page.find("[data-action='rollback']").text()).toContain("2.2.7")
+    expect(page.find("[data-older-sessions]").exists()).toBe(older_sessions)
+    const accounts = page.find("[data-unlimited-accounts]")
+    expect(accounts.exists() && accounts.text().includes("2 accounts")).toBe(unlimited_accounts > 0)
+    page.unmount()
+  },
+)
+
 it("says in a container that the image is what gets newer", async () => {
   server.state = { active: { version: "3.0.0" }, launcher_install: false, container: true }
   setActivePinia(createPinia())
@@ -114,4 +136,19 @@ it("shows somebody who may not update it the version alone", async () => {
   for (const part of ["[data-status]", "[data-package]", "[data-place='details']"])
     expect(page.find(part).exists()).toBe(false)
   page.unmount()
+})
+
+it("shows the programs of others in the app of a phone, and names no command to update it", async () => {
+  server.state = {}
+  server.kind = "phone"
+  const programs = [{ name: "bash", version: "5.3", licence: "GPL-3.0-or-later", text: "GNU" }]
+  window.KohakuBridge = { place: () => "{}", licences: () => JSON.stringify(programs) }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.find("[data-status]").text()).not.toContain("pip")
+  expect(page.find("[data-test='phone-programs']").text()).toContain("bash")
+  page.unmount()
+  delete window.KohakuBridge
 })

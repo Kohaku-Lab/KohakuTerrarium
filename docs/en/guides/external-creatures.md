@@ -23,7 +23,8 @@ subclass's `run_turn`.
 Two packages bring one that is ready to use, with the program installed and signed in on this
 computer: [`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code) for Claude Code and
 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy) for Google Antigravity
-(`kt install @kt-agy`, then `kt run @kt-agy/creatures/agy`). The rest of this page is for writing
+(`kt install @kt-agy`, then `kt run @kt-agy/creatures/agy`).
+[Connect Claude Code, Codex, agy and others](connect-agents.md) installs and starts them for you. The rest of this page is for writing
 your own.
 
 **The harness owns its loop.** KT never drives the harness step by step, and
@@ -82,6 +83,8 @@ activity and session records a normal turn produces.
 | `async interrupt_turn()` | `interrupt` | the user interrupts the running turn |
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
 | `async restore_harness(state)` | `resume` | before the first turn of a resumed session, on the machine that saved the state; raises when it cannot go on with it |
+| `harness_place() -> str` | `fork` | with `harness_state()`: where the harness's conversation stands after this turn, `""` when it cannot say |
+| `async fork_harness(state, place)` | `fork` | when a copy of the session opens for the first time (the branch button under an answer, `/fork`), instead of `restore_harness`: go on in a copy of the conversation of `state`, cut after `place`, and leave the conversation itself alone; raises when no such copy can be made |
 | `async set_model(model, options)` | `model` | before the next turn after a model switch |
 | `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` is a new text: before the first turn, after the harness compacted (`compact_done`), after `update_system_prompt(replace=True)`, for another model, when no saved state was restored, and with a change after a day without a turn |
 
@@ -111,8 +114,9 @@ part of KT keeps working unchanged.
 | `approvals` | `host.request_approval()` | no approval round-trips |
 | `interrupt` | `interrupt_turn()` asks the harness to stop | interrupt only marks the turn and cancels the KT tool calls it awaits; the turn ends when the harness ends |
 | `resume` | harness state saved and restored; on another machine, or when `restore_harness` raises, a new conversation begins and the chat says so (`resumes_anywhere = True` on the class: the state is valid on every machine) | a resumed session starts a fresh harness; the session history is still shown |
+| `fork` | a copy of a session gets a copy of the harness's conversation, cut where the copy begins | the copy begins a new conversation, which is given what was said before as text; the chat says so. The same happens where no place is known, on another machine, or when `fork_harness` raises |
 | `model` | an allowed switch goes to `set_model()` | model switch is refused with a clear message |
-| `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports | no usage updates |
+| `usage` | `host.emit_usage()` updates tokens, context fill and, with `cost_usd`, the dollars the agent reports. `prompt_tokens` is all input of the round, the cached part included; `context_used` is how full the context is | no usage updates |
 | `activity` | `host.emit_activity()` shows built-in tool calls | built-in tool calls are not shown |
 | `thoughts` | `host.emit_thought()` shows reasoning | reasoning is dropped |
 | `images` | input images are passed; `host.emit_image()` shows images | images are replaced by a short note; output images are dropped |
@@ -121,7 +125,9 @@ part of KT keeps working unchanged.
 
 Always true for an external creature: KT compaction is off (`/compact` answers
 "Compaction not configured."), and LLM-level plugin hooks (`pre_llm_call`,
-`post_llm_call`) never fire, because no KT model call happens.
+`post_llm_call`) never fire, because no KT model call happens. It cannot
+[become two](become-two.md), because KT has only a part of its conversation; no
+interface offers it.
 
 ## Host services
 
@@ -135,6 +141,11 @@ Always true for an external creature: KT compaction is off (`/compact` answers
   sections are never included. It returns the same text for as long as the harness's
   conversation goes on, so the harness's prompt cache stays valid; pass it on as it is
   when a conversation is opened or resumed.
+- **`begins_anew()`**: call it when the harness lost its conversation while the creature runs
+  and a new one begins, before you take `system_prompt()` for that. The chat says that the
+  creature does not know what was said before, and the prompt and the notes in its memory are
+  given again. A conversation that is lost while a session is resumed is told by
+  `restore_harness` raising.
 - **`tools()`** returns `ExternalTool(name, description, parameters)` for the
   creature's visible, turned-on tools (tool switches and plugin visibility
   apply). **`execute_tool(name, args, call_id)`** runs the real KT tool through
@@ -146,19 +157,37 @@ Always true for an external creature: KT compaction is off (`/compact` answers
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** run a normal KT
   sub-agent. It needs a model of its own: one that would inherit the parent's
   model fails with a clear error, and context-fork sub-agents are not offered.
-- **`pre_tool_hook(name, args)`** runs the `pre_tool_execute` plugin chain for a
+- **`pre_tool_hook(name, args, *, call_id="", call_name="")`** runs the `pre_tool_execute` plugin chain for a
   harness built-in tool without executing anything and returns a
   `HookDecision` (`allow`, `modify` with new `args`, or `deny` with a
   `message`). Name built-ins after the KT tool they resemble (`bash`, `read`,
-  `write`, ...) so path- and command-aware plugins apply their rules.
-- **`request_approval(title, details, options, *, default=None, timeout_s=None)`**
-  shows the same confirm dialog permgate uses and returns the chosen option id
-  (the default when nobody answers).
+  `write`, ...) so path- and command-aware plugins apply their rules. `agreed` is
+  true when the user was asked about this very call and allowed it: let the harness
+  run it without a question of its own. `call_id` and `call_name` are the `id` and
+  `name` that the call has in `emit_activity`; its row then shows what the user said.
+- **`request_approval(title, details, options, *, default=None, timeout_s=None, tool="",
+  args=None, call_id="", call_name="")`** asks the user and returns the chosen option id (the default
+  when nobody answers). For a question about a tool call, give `tool` and `args` as for
+  `pre_tool_hook`, and options with the `kind` that ACP has for them: `allow_once` and
+  `reject_once`, one of each. The user then sees KT's own question before a tool call, in
+  their language, with "Always allow" and "Allow everything, never ask again". Nothing is
+  asked where they said one of these before, and the id of `allow_once` comes back. An
+  option of the kind `allow_always` is not shown, since "Always allow" of KT stands in
+  its place. `call_id` and `call_name` are as for `pre_tool_hook`. Without `tool` the
+  question has your `title`, `details` and labels as they are.
 - **Output sinks**: `emit_text`, `emit_thought`, `emit_activity(kind, payload)`
   (`tool_start` / `tool_update` / `tool_done` / `tool_error` with `id`, `name`,
   `args`, `output`, `error`), `emit_usage`, `emit_image`, and
   `end_turn(reason, error=None)`. A sink for an undeclared interface drops its
   input. Output after `end_turn` is dropped.
+- **While nothing comes** for 20 seconds, the chat says that the service has the request
+  and has not begun to answer, as it does for a model. The time counts from the start of the
+  turn and from the end of the last tool call, until text or the next call. A thought says
+  that the model thinks. Inside `run_turn`, `tell_sign(Sign.THINKS)` tells it without a text and
+  `tell_sign(Sign.WORKS)` is a sign of life (`kohakuterrarium.llm.stream.signs`).
+  `tell_again(attempt, of)` there says that the harness asks a service again that did not
+  answer; the chat shows it at once. A harness
+  that does not declare `activity` gets no such line: KT would not know of its tool calls.
 - **`session_store`**: the creature's session store, or `None`.
 
 ## Binding a backend to the creature class

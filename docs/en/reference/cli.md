@@ -220,9 +220,9 @@ kt info <agent_path>
 
 ### `kt ui`, `kt cli`, `kt tui`
 
-Work with agents in ktui, the terminal front end. Same as the `kt-ui`,
-`kt-cli` and `kt-tui` commands: `kt ui` opens in the remembered layout,
-`kt cli` inline or hybrid, `kt tui` full screen. See
+Work with agents in ktui, the terminal front end: `kt ui` opens in the
+remembered layout, `kt cli` inline or hybrid, `kt tui` full screen. The
+commands `kt-ui`, `kt-cli` and `kt-tui` are the same three in one word. See
 [Terminal commands](../guides/terminal-commands.md).
 
 ```
@@ -268,7 +268,8 @@ the token without a question. What happens when the line to the server breaks:
 
 ### `kt setup`
 
-Connect a model. In a terminal it asks; with `--source` it asks nothing and suits scripts.
+Connect a model. In a terminal it asks, and offers `kt-biome` below the ways to a model; with
+`--source` it asks nothing and suits scripts.
 
 ```
 kt setup
@@ -317,8 +318,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 ### `kt doctor`
 
 Check the setup: config folder, installed packages, the libraries of KT itself, terminal
-commands, desktop window support, and the default model. Exit code `0` only when every check
-passed. After the checks it lists what is open: the same list as **Settings →
+commands, desktop window support, and the default model. Exit code `0` only when no check
+failed: what is only not set up yet, such as the model of a new installation, is marked with `–` and
+fails nothing. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
 
@@ -366,15 +368,18 @@ kt open <path>...
 
 ### `kt link`
 
-Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
-server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
+Connect Claude Code, Codex, agy and others to the running server: have KT start one in a team, let one
+come into a session from its own window, or let it manage the whole KT. `kt link` alone asks which. See
+[Connect Claude Code, Codex, agy and others](../guides/connect-agents.md).
 
 ```
+kt link add [PROGRAM] [--model MODEL] [--name NAME] [--session NAME] [--url URL] [--home-dir PATH]
 kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
+- `add`: KT starts Claude Code (`claude-code`), a creature with the models of your ChatGPT subscription (`codex`) or Antigravity (`agy`) in the session; without an open session in a new one, in the current folder. Without `PROGRAM` it asks. A missing package is installed.
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
 - `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.
@@ -690,6 +695,19 @@ follows a change from its next spawn on.
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
 ```
 
+### `kt config attention`
+
+Show or set when creatures read the messages of a channel, for the whole KT
+([When a channel message is read](configuration.md#when-a-channel-message-is-read)).
+A running KT follows a change with the next message.
+
+```
+kt config attention {show | set <field> <value|default>}
+```
+
+`<field>` is `mode` (`addressed`, `everyone`, `named`), `quiet_seconds`, `messages`,
+`pause_seconds` or `active_turns`.
+
 ### `kt config node`
 
 Show or choose where the creatures of a server run
@@ -707,6 +725,19 @@ the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). 
 
 ```
 kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
+```
+
+### `kt config pictures`
+
+Show or set [the model that draws](../guides/models-and-keys.md#the-model-that-draws) for every creature, and how
+many of the last pictures go along with each request. `list` shows the models you can use (`✓`), your own ones and
+the chosen one (`*`), `--all` every one. `add` puts a model that is not in the list at one of your providers.
+
+```
+kt config pictures list [--all]
+kt config pictures {show | set model <provider/model|default> | set last_pictures <0-16|default>}
+kt config pictures add <provider> <model> [--format openai|gemini]
+kt config pictures delete <provider> <model>
 ```
 
 ### `kt config logs`

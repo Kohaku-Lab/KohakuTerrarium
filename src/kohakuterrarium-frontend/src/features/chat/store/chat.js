@@ -74,7 +74,7 @@ import {
 import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
 import { channelRow } from "@/features/chat/store/inbound/channelRow"
 import { roomFor } from "@/features/chat/store/history/held"
-import { continuedRows } from "@/features/chat/store/continuedRows"
+import { continuedRows, withCutAnswer } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -1149,9 +1149,10 @@ function _resolveSelectedBranches(
     }
   }
   const selected = new Map()
+  const matches = pathMatcher(selected)
   const turns = [...branchesByTurn.keys()].sort((a, b) => a - b)
   for (const ti of turns) {
-    const candidates = branchesByTurn.get(ti).filter((entry) => pathMatches(entry.path, selected))
+    const candidates = branchesByTurn.get(ti).filter((entry) => matches(entry.path, ti))
     if (branchView && Object.prototype.hasOwnProperty.call(branchView, ti)) {
       const requested = branchView[ti]
       const match = candidates.find((entry) => entry.branch === requested)
@@ -1693,8 +1694,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         name: evt.name || (t === "subagent_call" ? "subagent" : "tool"),
         type: t === "subagent_call" ? "subagent" : "tool",
         startedAt: _evtStartedTs(evt),
+        promotable: !evt.background,
       }
     }
+    if (t === "activity:task_promoted" && pendingJobs[evt.job_id])
+      pendingJobs[evt.job_id].promotable = false
     if (jobId && (t === "tool_result" || t === "subagent_result")) {
       completedJobs.add(jobId)
     }
@@ -2563,6 +2567,8 @@ const _chatStoreOptions = {
     savedSubagentUsage: null,
     /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
     leftUsage: [],
+    /** Rows by creature that the page showed while this session had another id, see `takeSeen`. */
+    seenByName: {},
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -3037,6 +3043,8 @@ const _chatStoreOptions = {
         }
         // Same instance, WS already up: live WS frames stream new events, so
         // only tabs that just changed owner reload history inside syncRoster.
+        // One that waits to be opened again has its session back by now.
+        this._comesBack?.now()
         return
       }
       if (this._instanceId !== instance.id || hostChanged) releaseRoster(this)
@@ -3583,7 +3591,7 @@ const _chatStoreOptions = {
       this._socketTab = target
       this._openWs({
         generation,
-        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
+        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat?groups=1`,
         onOpen: () => {
           const socket = this._ws
           // Load history for the *active* tab first, then the WS-bound tab
@@ -3658,18 +3666,15 @@ const _chatStoreOptions = {
           return
         }
         watching.heard()
-        if (data.type === "pong") return
-        this._noteAnswer(data)
-        if (data.type !== "error") {
-          this._comesBack?.good()
-          this._machineLeftTold = false
-          this._chatHeard = true
+        if (data.type !== "frames") return this._takeFrame(data)
+        for (const frame of data.frames) {
+          try {
+            this._takeFrame(frame)
+          } catch (err) {
+            console.error("A frame could not be shown:", err)
+          }
+          if (ws !== this._ws) return
         }
-        const waiting = this._historyLoaded
-          ? this._heldFramesByTab[this._tabForSource(data.source || "")]
-          : this._wsBuffer
-        if (waiting) waiting.push(data)
-        else this._onMessage(data)
       }
       const watching = markRaw(
         watchSocket(ws, {
@@ -3738,6 +3743,22 @@ const _chatStoreOptions = {
         // onclose fires after this; reconnect is scheduled there.
         this._releaseBranchOperations()
       }
+    },
+
+    /** Take one frame of the open socket: it is shown, or held while the history it follows loads. */
+    _takeFrame(data) {
+      if (data.type === "pong") return
+      this._noteAnswer(data)
+      if (data.type !== "error") {
+        this._comesBack?.good()
+        if (this._machineLeftTold) this._machineLeftTold = false
+        if (!this._chatHeard) this._chatHeard = true
+      }
+      const waiting = this._historyLoaded
+        ? this._heldFramesByTab[this._tabForSource(data.source || "")]
+        : this._wsBuffer
+      if (waiting) waiting.push(data)
+      else this._onMessage(data)
     },
 
     /** Drop a scheduled reconnect and the wait for the machine. */
@@ -3826,11 +3847,12 @@ const _chatStoreOptions = {
         }
         // Merge, not replace: replay carries canonical fields (name,
         // type, startedAt) and wins for those, but UI-only fields set on
-        // the live entry (promotable, cancelling, …) that the replay
-        // never carries must survive.
+        // the live entry (cancelling, …) that the replay never carries
+        // must survive. A job never comes back from the background.
         this.runningJobs[jobId] = {
           ...existing,
           ...job,
+          promotable: job.promotable !== false && existing?.promotable !== false,
           tab: job.tab || existing?.tab || tab || undefined,
           startedAt,
         }
@@ -3858,7 +3880,7 @@ const _chatStoreOptions = {
     },
 
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
-     *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
+     *  startedAt, promotable}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
       if (tab in this.processingByTab || this.machineAwayAt(tab)) return
       this.processingByTab[tab] = true
@@ -3916,7 +3938,8 @@ const _chatStoreOptions = {
             completion: prev.completion + (evt.completion_tokens || 0),
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
-            lastPrompt: (isTokenEvt && evt.prompt_tokens) || prev.lastPrompt,
+            lastPrompt:
+              (isTokenEvt && (evt.context_tokens || evt.prompt_tokens)) || prev.lastPrompt,
             cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
@@ -5707,17 +5730,17 @@ const _chatStoreOptions = {
         )
       const selectedView = { ...(view || this.branchViewByTab[tab]) }
       const selected = project(selectedView)
-      const anchor = [...selected]
-        .reverse()
-        .map(([turn, branch]) =>
-          events.find((event) => event.turn_index === turn && event.branch_id === branch),
-        )
-        .find(Boolean)
-      const path = parentPaths.get(anchor?.event_id) || branchPathPairs(anchor?.parent_branch_path)
-      for (const [turn, branch] of path) {
-        if (!selected.has(turn)) selectedView[turn] = branch
+      let anchor = null
+      for (const [turn, branch] of [...selected].reverse()) {
+        anchor = events.find((event) => event.turn_index === turn && event.branch_id === branch)
+        if (anchor) break
       }
-      this._pendingBranchPathByTab[tab] = [...project(selectedView)]
+      const path = parentPaths.get(anchor?.event_id) || branchPathPairs(anchor?.parent_branch_path)
+      const missing = path.filter(([turn]) => !selected.has(turn))
+      const whole = missing.length
+        ? project({ ...selectedView, ...Object.fromEntries(missing) })
+        : selected
+      this._pendingBranchPathByTab[tab] = [...whole]
     },
 
     /** Transfer captured send ancestry onto the live streaming target. */
@@ -6671,11 +6694,12 @@ const _chatStoreOptions = {
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
       next = next?.filter((row) => row === holds || !isSavingNote(row))
-      const prev = toRaw(this.messagesByTab[tab])?.map(toRaw)
+      const prev = toRaw(this._seenIn(tab, next))?.map(toRaw)
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
         const continued = continuedRows(prev, next)
+        if (this.machineAwayAt(tab)) next = withCutAnswer(prev, next, continued)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined

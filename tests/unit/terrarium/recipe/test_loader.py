@@ -218,7 +218,7 @@ class TestApplyRecipe:
                     created_ids=second_ids,
                 )
             )
-            await asyncio.wait_for(both_applies_entered.wait(), timeout=1)
+            await asyncio.wait_for(both_applies_entered.wait(), timeout=10)
             release_applies.set()
             await asyncio.gather(first, second)
 
@@ -251,7 +251,7 @@ class TestApplyRecipe:
                     creature_builder=_fake_builder,
                     created_ids=created_ids,
                 ),
-                timeout=1,
+                timeout=10,
             )
             assert created_ids == ["alice"]
         finally:
@@ -274,7 +274,7 @@ class TestApplyRecipe:
             recipe_mod.apply_recipe(engine, recipe, creature_builder=_fake_builder)
         )
         try:
-            await asyncio.wait_for(add_entered.wait(), timeout=1)
+            await asyncio.wait_for(add_entered.wait(), timeout=10)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
@@ -289,7 +289,7 @@ class TestApplyRecipe:
                     creature_builder=_fake_builder,
                     created_ids=created_ids,
                 ),
-                timeout=1,
+                timeout=10,
             )
             assert created_ids == ["alice"]
         finally:

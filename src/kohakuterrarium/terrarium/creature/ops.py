@@ -31,15 +31,18 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
+from kohakuterrarium.core.config.attention import without_time
 from kohakuterrarium.session.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.modules.trigger.times import time_of
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.attention.earlier import give_earlier
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
@@ -113,6 +116,7 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
 
 
 def agent_triggers(agent: Any) -> list[dict[str, Any]]:
+    """What wakes the creature; ``time`` says when for those that go by a clock."""
     tm = getattr(agent, "trigger_manager", None)
     if tm is None:
         return []
@@ -123,6 +127,8 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "running": info.running,
             "created_at": info.created_at.astimezone().isoformat(),
             "next_at": tm.next_at(tm.get_trigger(info.trigger_id)),
+            "time": time_of(tm.get_trigger(info.trigger_id)),
+            "prompt": getattr(tm.get_trigger(info.trigger_id), "prompt", None) or "",
         }
         for info in tm.list()
     ]
@@ -190,7 +196,7 @@ def wire_creature_on_engine(
         )
         if channel not in creature.listen_channels:
             creature.listen_channels.append(channel)
-            _channels.tell_of_earlier(engine, creature, channel)
+            give_earlier(engine, creature, channel)
     else:
         _topo.set_send(engine._topology, creature_id, channel, sending=True)
         if channel not in creature.send_channels:
@@ -488,6 +494,12 @@ def session_attach_policies_for(engine: Terrarium, session_id: str) -> list[str]
 # ---------------------------------------------------------------------------
 
 
+def works_now(creature: Any) -> bool:
+    """Whether a creature is in a turn or has a job that runs."""
+    agent = creature.agent
+    return bool(getattr(agent, "is_processing", False) or agent_live_job_ids(agent))
+
+
 def build_runtime_graph_snapshot_for(
     engine: Terrarium,
     *,
@@ -608,6 +620,7 @@ def _channels_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
                 "direct": bool(getattr(topo_info, "direct", False)),
                 "creator": getattr(topo_info, "creator", None),
                 "closed": bool(getattr(topo_info, "closed", False)),
+                "attention": without_time(getattr(topo_info, "attention", None)),
                 "qsize": int(getattr(runtime_channel, "qsize", 0) or 0),
                 "message_count": len(history),
             }
@@ -721,6 +734,7 @@ __all__ = [
     "agent_working_dir",
     "attach_policies_for",
     "build_runtime_graph_snapshot_for",
+    "works_now",
     "chat_branches_for",
     "chat_history_for",
     "normalize_command_args",

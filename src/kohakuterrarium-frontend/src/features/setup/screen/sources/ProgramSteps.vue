@@ -1,5 +1,6 @@
 <template>
-  <ol class="m-0 p-0 list-none flex flex-col gap-3" data-test="setup-program-steps">
+  <KeptProgram v-if="source.kept" :source="source" @search="$emit('search')" />
+  <ol v-else class="m-0 p-0 list-none flex flex-col gap-3" data-test="setup-program-steps">
     <li v-for="(step, i) in steps" :key="step" class="flex items-start gap-3">
       <span class="w-5 shrink-0 kt-text-caption leading-5 text-warm-500" aria-hidden="true">{{ i + 1 }}.</span>
       <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5">
@@ -27,11 +28,12 @@
 import { computed } from "vue"
 
 import { HINT, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import KeptProgram from "@/features/setup/screen/sources/KeptProgram.vue"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What has to be done outside KT before the program of `source` can be used. */
+/** What has to be done before the program of `source` can be used: outside KT, or here where KT keeps it itself. */
 const props = defineProps({
   source: { type: Object, required: true },
   searching: { type: Boolean, default: false },
@@ -40,5 +42,5 @@ defineEmits(["search"])
 
 const { t } = useI18n()
 const { copied, copy } = useCopy()
-const steps = computed(() => [...(props.source.here ? [] : ["install"]), "command", "search"])
+const steps = computed(() => [...(props.source.here === false ? ["install"] : []), "command", "search"])
 </script>

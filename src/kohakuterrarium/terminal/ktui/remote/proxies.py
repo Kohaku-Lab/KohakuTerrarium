@@ -38,6 +38,7 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 )
 from kohakuterrarium.terminal.ktui.history.turns import versions_at
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
@@ -390,9 +391,10 @@ class RemoteAgent:
         self.session.spawn(self.session.post(self._path(f"promote/{job_id}")))
         return True
 
-    def allow_more(self) -> None:
+    async def allow_more(self) -> bool:
         """Have it go on beyond the limit that ended its turn."""
-        self.session.spawn(self.session.post(self._path("go-on"), {"more": True}))
+        done = await self.session.post(self._path("go-on"), {"more": True})
+        return bool((done or {}).get("going"))
 
     async def set_working_dir(self, path: str) -> None:
         body = await self.session.put(self._path("working-dir"), {"path": path})
@@ -460,6 +462,15 @@ class RemoteAgent:
 
     async def export(self, fmt: str) -> str:
         return await self.session.export(self.config.name, fmt)
+
+    async def session_tree(self) -> dict[str, Any]:
+        """What the session has beside its creatures, as the viewer shows it."""
+        return await self.session.viewed("tree")
+
+    async def session_events(self, name: str, cursor: int | None) -> dict[str, Any]:
+        """A page of the events recorded for ``name``, those after ``cursor``."""
+        after = {} if cursor is None else {"cursor": cursor}
+        return await self.session.viewed("events", agent=name, limit=1000, **after)
 
     def get_system_prompt(self) -> str:
         if not self.system_prompt:
@@ -660,8 +671,11 @@ class RemoteCreature:
         # whose chat is shown first
         self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
+        # the creature it came out of as its second, while that is here
+        self.bud_of = info.get("bud_of")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
+        self.capabilities = normalize_capabilities(info.get("capabilities"))
         # set while its machine is away
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
@@ -741,6 +755,7 @@ class RemoteEngine:
                 closed=bool(c.get("closed", False)),
                 former=tuple(c.get("former_names") or ()),
                 attendance=[Attendance(**line) for line in c.get("attendance") or []],
+                attention=c.get("attention"),
             )
             for c in session.channels
         }
@@ -796,6 +811,29 @@ class RemoteEngine:
         await self.session.refresh_creatures()
         return (body or {}).get("waiting") or []
 
+    async def bud_before(self, cid: str) -> dict[str, Any]:
+        """What to know before a creature becomes two; an older server cannot do it."""
+        session = self.session
+        try:
+            return await session.get(
+                f"/api/sessions/{session.session_id}/creatures/{cid}/bud"
+            )
+        except RemoteError as exc:
+            if exc.status in (404, 405):
+                return {"cannot": "older"}
+            raise
+
+    async def bud(self, cid: str, **asked: Any) -> dict[str, Any]:
+        """Let a creature become two, which copies its project first."""
+        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/bud"
+        made = await self.session.post(path, asked, timeout=None)
+        await self.session.refresh_creatures()
+        return made
+
+    async def give_back(self, cid: str) -> dict[str, str]:
+        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/give-back"
+        return await self.session.post(path)
+
     async def set_look(self, cid: str, look: str) -> None:
         """Another picture for a creature."""
         await self.session.post(
@@ -821,7 +859,7 @@ class RemoteEngine:
         await self.session.refresh_creatures()
 
     async def update_channel(self, graph_id: str, name: str, **changes: Any) -> None:
-        """``description`` and ``closed``, those that are given."""
+        """``description``, ``closed`` and ``attention``, those that are given."""
         await self.session.patch(
             f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}",
             changes,

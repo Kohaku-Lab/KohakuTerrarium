@@ -1,11 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.session.search.tables.keywords`."""
 
 import pytest
-from kohakuvault import TextVault
+from kohakuvault import Vault
 
 from kohakuterrarium.session.search.tables.keywords import (
-    COLUMNS,
-    TABLE,
     KeywordTable,
     facet_tokens,
     round_tokens,
@@ -15,9 +13,9 @@ from kohakuterrarium.session.vault.handles import dispose
 
 @pytest.fixture
 def table(tmp_path):
-    vault = TextVault(str(tmp_path / "k.db"), table=TABLE, columns=list(COLUMNS))
-    yield KeywordTable(vault)
-    dispose(vault)
+    file = Vault(tmp_path / "k.db")
+    yield KeywordTable.of(file)
+    dispose(file)
 
 
 def add(table, *texts, group=0, kind=0, tool=0, round_num=0):

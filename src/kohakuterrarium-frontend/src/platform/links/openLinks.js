@@ -15,14 +15,16 @@ import {
   openSandboxFile,
 } from "@/platform/desktop/hostBridge.js"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
 
 const SANDBOX_SCHEME = /^sandbox:/i
 const SANDBOX_DATA_DIR = "/mnt/data/"
+const HAS_ENDING = /^[^?#]*\.\w+(?:[?#]|$)/
 
-/** Whether an app shows this page, a native shell or VS Code: such a page has no new tab. */
-const embedded = () => hasDesktopHost() || inEditor()
+/** Whether an app shows this page, a native shell, VS Code or that of a phone: such a page has no new tab. */
+const embedded = () => hasDesktopHost() || inEditor() || inPhoneApp()
 
 function currentOrigin() {
   if (typeof window === "undefined" || !window.location) return null
@@ -51,7 +53,8 @@ export function applyExternalLinkRule(md) {
 }
 
 /**
- * Open `url` outside the app. A native shell or VS Code opens the system browser itself;
+ * Open `url` outside the app. A native shell or VS Code opens the system browser itself, and
+ * the app of a phone does so for every address that is not its own;
  * `window.open` is only safe in a real browser, where it makes a new tab.
  */
 export function openExternal(url) {
@@ -62,6 +65,10 @@ export function openExternal(url) {
   }
   if (hasDesktopHost()) {
     void openExternalViaHost(url)
+    return
+  }
+  if (inPhoneApp()) {
+    window.location.assign(url)
     return
   }
   window.open(url, "_blank", "noopener,noreferrer")
@@ -79,7 +86,9 @@ export function openBackendResource(url) {
     return
   }
   if (isImageUrl(url)) openImageLightbox(url)
-  else downloadUrl(url)
+  else if (HAS_ENDING.test(url)) downloadUrl(url)
+  // The server says the name that the address does not.
+  else downloadUrl(url, "")
 }
 
 function message(key) {

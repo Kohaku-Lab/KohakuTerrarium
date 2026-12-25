@@ -32,6 +32,8 @@ _streams: dict[str, Callable[..., Awaitable[None]]] = {}
 # The module that defines an operation or stream which is not loaded yet, by name.
 _later_operations: dict[str, str] = {}
 _later_streams: dict[str, str] = {}
+# The operations of which the last answer is shown while their node is held up.
+_lasting: set[str] = set()
 
 
 def _origin(handler: Callable[..., Any]) -> tuple[str, str]:
@@ -72,6 +74,18 @@ def offer_later(
     _later_streams.update(dict.fromkeys(streams, module))
 
 
+def let_last(*names: str) -> None:
+    """Have the last answer of these stand while the node process is held up.
+
+    They change nothing, and one node answers the same question alike whoever asks.
+    """
+    _lasting.update(names)
+
+
+def is_lasting(name: str) -> bool:
+    return name in _lasting
+
+
 def operation(name: str) -> NodeOperation:
     if name not in _operations and name in _later_operations:
         importlib.import_module(_later_operations[name])
@@ -101,6 +115,8 @@ def stream_names() -> list[str]:
 __all__ = [
     "NodeOperation",
     "NodeOperationError",
+    "is_lasting",
+    "let_last",
     "node_op",
     "node_stream",
     "offer_later",

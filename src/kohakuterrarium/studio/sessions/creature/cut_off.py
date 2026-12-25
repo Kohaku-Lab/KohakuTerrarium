@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.utils.logging import get_logger
 
@@ -41,11 +42,8 @@ async def go_on_with(service: Any, session_id: str, cut_off: str) -> list[str]:
     parts = {session_id}
     if callable(getattr(service, "service_for", None)):
         parts |= {graph for _node, graph in cluster_members_for(service, session_id)}
-    stand = [
-        one
-        for one in await service.list_creatures()
-        if one.graph_id in parts and _restart_of(one) == cut_off
-    ]
+    there = await creatures_in(service, parts, now=True)
+    stand = [one for one in there if _restart_of(one) == cut_off]
     going, problem = [], None
     for one in lowest_first(stand):
         asked = {"creature_id": one.creature_id}

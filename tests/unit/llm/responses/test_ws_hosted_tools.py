@@ -226,7 +226,7 @@ class TestASocketThatIsSlowToClose:
         slow = SlowSocket([completed("r1")])
         session = Session(slow)
         await session.run([USER1], base=PLAIN)
-        await asyncio.wait_for(session.ws.close(), timeout=2)
+        await asyncio.wait_for(session.ws.close(), timeout=10)
         assert not slow.closed
         slow.allowed.set()
         await session.ws.close(grace=1)

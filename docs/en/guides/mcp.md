@@ -24,7 +24,7 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
 | See whether it works | Settings → **MCP Servers** → **Test** | `ctrl+k` → **MCP servers** → the server → **test it** | `kt config mcp test <name>` |
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
-| Give a server to one creature | **Studio** → the creature → **What it can do** | | `mcp_servers:` in its config |
+| Give a server to one creature | **Studio** → the creature → **What it is made of** → **+** at **Tools** → **Connect MCP** | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
 A running creature follows the servers of your settings: from its next message on it has
@@ -35,7 +35,7 @@ read when its session is opened.
 
 The README of nearly every server has a block to paste into another program. Paste it as
 it is, in Settings, in ktui, at `kt config mcp add`, or in the MCP tab of `/settings` in
-`kt-cli`. KT reads:
+[the rich CLI](cli-multi-creature.md). KT reads:
 
 - the JSON for Claude, Cursor, Windsurf, VS Code or Zed, also a part of it and with
   comments, and the TOML of Codex
@@ -247,6 +247,10 @@ You don't need to wire each MCP tool individually; the meta-tool approach keeps 
 Pictures in a result are shown to the model and in the chat. Sound and other files are saved, and the
 model is told where. Text over 96 KB is cut for the model, and the whole of it is saved for it
 to read on. A server that says its tools have changed is asked for them again.
+
+Where creatures [ask before changes](asking-before-changes.md), a tool that its server marks with `readOnlyHint` runs
+without a question. KT believes the server there; name `mcp_call` in `gated_tools` of `permgate` to be asked every
+time.
 
 ## Reading resources
 

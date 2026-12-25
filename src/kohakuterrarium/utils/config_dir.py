@@ -129,6 +129,8 @@ def server_run_dir() -> Path:
 
 # In the folder of the saved sessions: a host's copies of those other machines run.
 MIRRORED_SESSIONS = "mirror"
+# In the KT home: the key of this KT, and which sessions are older than it.
+OWN_SESSIONS = "own_sessions.json"
 # In the run folder, held while a background server is being started.
 START_LOCK = "start.lock"
 
@@ -173,6 +175,7 @@ def config_subdir(*parts: str) -> Path:
 
 __all__ = [
     "MIRRORED_SESSIONS",
+    "OWN_SESSIONS",
     "START_LOCK",
     "config_dir",
     "config_subdir",

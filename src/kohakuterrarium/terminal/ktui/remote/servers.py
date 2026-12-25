@@ -1,4 +1,4 @@
-"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ``kt-ui``
+"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ktui
 launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` recorded in
 ``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``. Where nobody named one,
 every other server of this user on this machine, the desktop app included, is asked too.
@@ -19,6 +19,7 @@ from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.network.host_api import is_loopback, ports
 from kohakuterrarium.utils.outside.clients import async_client, client
+from kohakuterrarium.utils.wording.plain import plain_text
 
 httpx = deferred_module("httpx")
 AppPass = deferred("kohakuterrarium.terminal.ktui.remote.app_pass:AppPass")
@@ -31,6 +32,8 @@ stored_key = deferred("kohakuterrarium.llm.profiles.api_keys:stored_key")
 logger = get_logger(__name__)
 
 DEFAULT_URL = "http://127.0.0.1:8001"
+# The list of open sessions, with what waits for the user in each.
+OPEN = "/api/sessions/open"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
 _LOOPBACK_CONNECT_S = 0.5
 # Before the address of a server: the name its sign-in has among the stored keys.
@@ -353,8 +356,11 @@ async def _rows(url: str, path: str) -> list[dict]:
     return [row for row in listed or [] if isinstance(row, dict)]
 
 
-# What the lists call a session by, as the page does: the first of these that it has.
-_CALLED = ("title", "summary", "preview")
+def shown_name(row: dict[str, Any]) -> str:
+    """What the lists call a session, as the page does: its title, else its summary or what
+    was said first in it, both without the marks of Markdown; "" when new."""
+    about = str(row.get("summary") or row.get("preview") or "")
+    return str(row.get("title") or "").strip() or plain_text(about)
 
 
 def said_below(row: dict[str, Any]) -> str:
@@ -367,16 +373,14 @@ async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
     called as ``shown``, what stands below that as ``about``, how much waits for the user
     in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
-    running, opened = await asyncio.gather(
-        running_sessions(url), _rows(url, "/api/sessions/open")
-    )
+    running, opened = await asyncio.gather(running_sessions(url), _rows(url, OPEN))
     rows = {row.get("runtime_id"): row for row in opened}
     return [
         {
             **one,
             "url": url,
             "saved_name": row.get("saved_name") or "",
-            "shown": next(filter(None, map(row.get, _CALLED)), ""),
+            "shown": shown_name(row),
             "about": said_below(row),
             "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),
@@ -384,6 +388,22 @@ async def _with_names(url: str) -> list[dict]:
         for one in running
         for row in [rows.get(one["session_id"]) or {}]
     ]
+
+
+async def to_decide_here() -> dict[str, int]:
+    """How much waits for the user in each session that the servers of this computer list as
+    open, by the name of its file; the one that runs it knows most."""
+    urls = [f"http://127.0.0.1:{port}" for port in ports()]
+    found: dict[str, int] = {}
+    for rows in await asyncio.gather(*(_rows(url, OPEN) for url in urls)):
+        for name, count in to_decide_by_name(rows).items():
+            found[name] = max(count, found.get(name, 0))
+    return found
+
+
+def to_decide_by_name(rows: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """The same of ``rows``, the open list of one server."""
+    return {str(row.get("saved_name")): row.get("to_decide") or 0 for row in rows}
 
 
 async def running_everywhere(url: str | None = None) -> list[dict]:

@@ -141,6 +141,27 @@ describe("ModelEditor", () => {
     expect(wrapper.find('[data-action="set-default"]').exists()).toBe(false)
   })
 
+  it("saves what the user pays, and nothing for empty fields", async () => {
+    const preset = { ...USER, price: { input: 0.4, output: 1.2 } }
+    const wrapper = await mountEditor({ preset, mode: "edit" }, true)
+    const field = (part) => wrapper.findComponent(`[data-field="price.${part}"]`)
+    expect(field("input").props("modelValue")).toBe(0.4)
+    field("cached").vm.$emit("update:modelValue", 0)
+    await wrapper.vm.$nextTick()
+    await action(wrapper, "save").trigger("click")
+    // What comes out has a price as well, or the whole is empty.
+    field("output").vm.$emit("update:modelValue", null)
+    await wrapper.vm.$nextTick()
+    expect(action(wrapper, "save").attributes("disabled")).toBeDefined()
+    for (const part of ["input", "cached"]) {
+      field(part).vm.$emit("update:modelValue", null)
+      await wrapper.vm.$nextTick()
+    }
+    await action(wrapper, "save").trigger("click")
+    const saved = wrapper.emitted("save").map(([payload]) => payload.price)
+    expect(saved).toEqual([{ input: 0.4, cached: 0, output: 1.2 }, null])
+  })
+
   it("blocks saving while a variation is invalid and says why", async () => {
     const preset = { ...USER, variation_groups: { "": { low: {} } } }
     const wrapper = await mountEditor({ preset, mode: "new" }, true)

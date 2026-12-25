@@ -32,6 +32,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 import "@/platform/i18n/accountsTexts"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The browsers and programs the account is logged in with; its API tokens have a card of their own. */
 const ICONS = { browser: "i-carbon-devices", program: "i-carbon-application" }
@@ -74,4 +75,5 @@ async function end(login) {
 
 defineExpose({ load })
 load()
+useServerChanged(["accounts"], load)
 </script>

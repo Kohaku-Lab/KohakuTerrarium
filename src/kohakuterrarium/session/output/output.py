@@ -16,6 +16,8 @@ from contextlib import nullcontext
 from functools import partial
 from typing import Any, Callable
 
+import kohakuterrarium.session.store.records.channel_activity as channel_activity
+import kohakuterrarium.session.store.records.limit_told as limit_told
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.llm.cost import cost_fields
@@ -28,6 +30,7 @@ from kohakuterrarium.session.output.activity import (
     _token_metadata as _token_metadata,  # noqa: F401
 )
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
+from kohakuterrarium.session.output.boundary import BoundaryMixin
 from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
@@ -64,6 +67,7 @@ class SessionOutput(
     SessionMemoryMixin,
     SessionWidgetsMixin,
     SavingWatchMixin,
+    BoundaryMixin,
     OutputModule,
 ):
     """Output module that records events to a SessionStore.
@@ -102,6 +106,8 @@ class SessionOutput(
         self._hook_times = HookTimes()
         # Number of the latest routed output handled here; see ``live_tail``.
         self.position: int = 0
+        # The position up to which ``live_tail`` told last.
+        self.read_position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
         self._widget_places: dict[str, tuple[int | None, int | None]] = {}
@@ -127,6 +133,7 @@ class SessionOutput(
         self._checkpoint_turn_ok = True
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
         self._init_saving_watch()
+        self._init_boundary()
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
         self._mark_cut_off_turn()
@@ -150,7 +157,7 @@ class SessionOutput(
             return None
         return [tuple(p) for p in path]
 
-    def _record(self, event_type: str, data: dict, *, in_turn: bool = True) -> None:
+    def _record(self, event_type: str, data: dict, *, in_turn: bool = True) -> Future:
         """Record a non-text event, closing the open text segment first.
 
         A routed non-text event defines a segment boundary, so buffered text
@@ -165,9 +172,8 @@ class SessionOutput(
         self._recover_open_text()
         self._flush_text_segment()
         if in_turn:
-            self._append_event(event_type, data)
-        else:
-            self._append_event_at(event_type, data, None, None, None)
+            return self._append_event(event_type, data)
+        return self._append_event_at(event_type, data, None, None, None)
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""
@@ -280,12 +286,24 @@ class SessionOutput(
         """The agent takes no turns, or takes them again."""
         self._run.paused(paused)
 
-    def mark_first_task(self, known: dict[str, bool | None]) -> None:
+    def mark_first_task(self, known: dict[str, Any]) -> None:
         """What the agent owes the creature that spawned it."""
         self._run.first_task(known)
 
-    def keep_mail(self, waiting: dict[str, str]) -> None:
-        """Hold what others sent and waits for a turn (id to text) in the session."""
+    def keep_channel_activity(self, activity: dict[str, Any]) -> None:
+        """Hold in which of its last turns the agent wrote in a channel."""
+        self._submit_store_write(
+            channel_activity.keep, self._store, self._event_key_prefix, activity
+        )
+
+    def keep_limit_told(self, told: tuple[Any, ...]) -> None:
+        """Hold of which limit the user was told last."""
+        self._submit_store_write(
+            limit_told.keep, self._store, self._event_key_prefix, told
+        )
+
+    def keep_mail(self, waiting: list[dict[str, Any]]) -> None:
+        """Hold what others sent and waits for a turn in the session."""
         self._submit_store_write(
             unread_mail.keep, self._store, self._event_key_prefix, waiting
         )
@@ -336,6 +354,7 @@ class SessionOutput(
         its stream shows only the frames after it.
         """
         turn_index, branch_id = self._current_turn_branch()
+        self.read_position = self.position
         return {
             "position": self.position,
             "text": self.open_text(),
@@ -434,15 +453,17 @@ class SessionOutput(
         self._open_text.rebind(store, self._event_key_prefix)
         self._run.rebind(store, self._event_key_prefix)
         self._rebind_assistant_round(event_id)
+        self._boundary = None
 
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0
+        self._boundary = None
         self._saving_turn_started()
         self._write_hook_times(but=self._current_turn_branch())
         payload = {"request_id": request_id} if request_id is not None else {}
         self._record("processing_start", payload)
-        self._submit_store_write(self._store.touch)
+        self._note_use()
         self._run.turn_started(turn_id=self._current_turn_branch()[0])
 
     async def on_processing_end(self) -> None:
@@ -454,14 +475,22 @@ class SessionOutput(
         # A turn that the end of its server cuts off is no use of the session. Committed
         # with the event that ends the turn.
         if not is_frozen(self._store):
-            self._submit_store_write(self._store.touch)
+            self._note_use()
         self._run.turn_ended()
-        self._record("processing_end", {})
+        self._set_boundary(self._record("processing_end", {}), is_open=False)
         # _record flushed the open text segment and queued processing_end
         # itself; drain again so the turn's final events are durable and
         # the snapshot watermark below cannot run ahead of the log.
         await self.drain()
+        await self._save_turn()
+        self._saving_turn_ended()
 
+    def _note_use(self) -> None:
+        """A turn is a use of the session."""
+        self._submit_store_write(self._store.touch)
+
+    async def _save_turn(self) -> None:
+        """Save the conversation and the state of the agent, for its next start."""
         # Agent-side inputs are read here; the store writes and the
         # fallback event scan run on the store's affinity thread (inline
         # for duck-typed stores without submit).
@@ -518,7 +547,6 @@ class SessionOutput(
             self._persist_turn_snapshot(
                 messages, branch_tag, state_kwargs, saved_compact_state
             )
-        self._saving_turn_ended()
 
     def save_scratchpad(self) -> None:
         """Queue the current scratchpad snapshot for persistence.
@@ -766,8 +794,7 @@ class SessionOutput(
             case "processing_end":
                 await self.on_processing_end()
             case "user_input":
-                # The agent writes the canonical user-input event directly.
-                pass
+                self._note_input(event)
             case "assistant_image":
                 payload = event.payload
                 self.on_assistant_image(
@@ -787,6 +814,9 @@ class SessionOutput(
                 detail = event.content if isinstance(event.content, str) else ""
                 name, info = _parse_detail(detail)
                 self._record_activity(event.type, name, info, event.payload or {})
+
+    def _note_input(self, event: OutputEvent) -> None:
+        """Nothing: the agent itself records what it is asked."""
 
     def on_supersede(self, event_id: str) -> None:
         """Persist the terminal lifecycle marker used by history reconstruction."""

@@ -19,14 +19,10 @@
   <div v-else-if="type === 'gallery'" class="ktui-gallery" :style="{ gridTemplateColumns: `repeat(${galleryColumns}, minmax(0, 1fr))` }" data-test="ktui-gallery">
     <figure v-for="(img, i) in galleryItems" :key="i" class="ktui-gallery-item">
       <UiImage v-slot="{ url }" :src="img.src" :alt="img.alt">
-        <button type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="zoomed = { ...img, url }"><img :src="url" :alt="img.alt" loading="lazy" /></button>
+        <button type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="openImageLightbox(url, { name: img.caption || img.alt || undefined })"><img :src="url" :alt="img.alt" loading="lazy" /></button>
       </UiImage>
       <figcaption v-if="img.caption">{{ img.caption }}</figcaption>
     </figure>
-    <div v-if="zoomed" ref="zoomEl" class="ktui-gallery-zoom" role="dialog" aria-modal="true" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
-      <img :src="zoomed.url" :alt="zoomed.alt" />
-      <button type="button" class="ktui-gallery-close" :title="t('chat.inlineUi.closeImage')"><span class="i-carbon-close" /></button>
-    </div>
   </div>
   <div v-else-if="type === 'compare'" class="ktui-compare" data-test="ktui-compare">
     <section v-for="(item, i) in compareItems" :key="i" class="ktui-compare-item">
@@ -80,15 +76,15 @@ let instances = 0
 
 <script setup>
 import { getActivePinia } from "pinia"
-import { computed, ref } from "vue"
+import { computed } from "vue"
 import { ElButton } from "element-plus"
 
 import { translate, useI18n } from "@/platform/i18n/i18n"
 
-import { useLayer } from "@/design/dom/useLayer"
 import AppFrame from "@/features/pageFrame/AppFrame.vue"
 import { loadMath, mathParts } from "@/features/markdown/math"
 import { useCopy } from "@/platform/clipboard/useCopy"
+import { openImageLightbox } from "@/platform/links/imageLightbox"
 import { openExternal } from "@/platform/links/openLinks"
 import { findWidgetRenderer } from "@/ext/kinds/chat/widgets.js"
 import { BUILTIN_KEY } from "@/features/chat/widgets/builtin.js"
@@ -110,9 +106,6 @@ const props = defineProps({
 // Hosts without a Pinia store (package widgets, tests) get the English text.
 const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, args)
 const ctx = useKtUi()
-const zoomed = ref(null)
-const zoomEl = ref(null)
-useLayer(zoomEl, { close: () => (zoomed.value = null) })
 const groupName = `ktui-quiz-${++instances}`
 const { copied, copy } = useCopy()
 

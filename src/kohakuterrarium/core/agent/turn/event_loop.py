@@ -10,9 +10,11 @@ from typing import Any
 
 from kohakuterrarium.core.recovery.missing_folder import tell_folder_gone
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
+from kohakuterrarium.core.agent.turn.crossed import tell_crossed
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
 )
+from kohakuterrarium.core.agent.turn.later import ReadsLater, takes_later_along
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.given.files import keep_waiting_given
@@ -96,6 +98,7 @@ class AgentEventLoopMixin:
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/incoming/inbox.py`` + this module).
         self._event_inbox = EventInbox()
+        self.reads_later = ReadsLater(self._event_inbox, lambda: bool(self._running))
         self._consumer_task: asyncio.Task | None = None
         # Paused while the running turn waits for a person.
         self._turn_waits = WaitGroup()
@@ -293,6 +296,8 @@ class AgentEventLoopMixin:
                     run[0].number if primary.context.get("rerun") else 0
                 )
                 self._events_told = False
+                if self._active_turn_open:
+                    self.reads_later.turn_began()
                 try:
                     if not self._running:
                         self._reject_run(run, status="rejected")
@@ -329,6 +334,7 @@ class AgentEventLoopMixin:
             run,
             status="interrupted" if ending.stopped else "ok",
             interrupted=bool(primary.context.get("interrupted_by_user")),
+            stopped="" if self.ended_itself else self._turn_stopped,
         )
 
     async def _run_turn(self, run: list[EventEnvelope]) -> TurnEnding:
@@ -341,6 +347,8 @@ class AgentEventLoopMixin:
         try:
             if joins:
                 self._join_claimed(self._claim_foldable())
+            elif takes_later_along(run[0]):
+                self._join_claimed(self._claim_later())
             events = [env.event for env in run]
             begun = len(events)
             await self._begin_batch(events)
@@ -399,15 +407,25 @@ class AgentEventLoopMixin:
             await self._keep_waiting_given()
 
     def _resolve_run(
-        self, run: list[EventEnvelope], *, status: str, interrupted: bool = False
+        self,
+        run: list[EventEnvelope],
+        *,
+        status: str,
+        interrupted: bool = False,
+        stopped: str = "",
     ) -> None:
         """Resolve every awaiting envelope's future at turn end.
 
         The first envelope of a fresh run is the primary (``was_primary``);
         the rest folded. Capture-based callers build their ``TurnResult``
-        from their own capture and read only ``status`` + interrupt here."""
+        from their own capture and read only ``status``, interrupt and stop here."""
         for idx, env in enumerate(run):
-            env.resolve(status, was_primary=idx == 0, interrupted_by_user=interrupted)
+            env.resolve(
+                status,
+                was_primary=idx == 0,
+                interrupted_by_user=interrupted,
+                stopped=stopped,
+            )
 
     def _reject_run(
         self, run: list[EventEnvelope], *, status: str = "rejected"
@@ -422,6 +440,9 @@ class AgentEventLoopMixin:
         ``run`` / ``run_event`` caller hangs after the agent stopped."""
         for env in self._event_inbox.drain_all():
             env.resolve("rejected")
+        # What was set aside is read after the next start; nobody waits for that.
+        for env in self._event_inbox.aside:
+            env.resolve("rejected")
         self._close_all_reply_captures()
 
     async def _begin_batch(self, events: list) -> None:
@@ -429,6 +450,7 @@ class AgentEventLoopMixin:
         session / output / plugin bookkeeping, folded-event injected
         records, and ONE combined background-delivery banner."""
         primary = events[0]
+        tell_crossed(self, events)
         is_rerun = bool(primary.context.get("rerun")) if primary.context else False
         is_edited = bool(primary.context.get("edited")) if primary.context else False
         is_pure_rerun = is_rerun and not is_edited

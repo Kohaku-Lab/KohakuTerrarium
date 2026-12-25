@@ -20,6 +20,7 @@ from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.artifact_sync.names import folder_files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
@@ -34,6 +35,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.creatures.pearl_pages import pearl_pages
 from tests.helpers.sessions.session_formats import store_whole
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -390,6 +392,15 @@ async def test_a_pearl_of_a_closed_session_is_changed_on_the_machine_that_has_it
             saved = store.get_events("far")
         assert [e["type"] for e in saved].count("pearl_version") == 3
 
+        def has_come() -> bool:
+            """Whether the text itself, which follows its record, is here too."""
+            folders = one.sessions.rglob("*.artifacts")
+            files = [
+                each / name for each in folders for name in folder_files(each, None)
+            ]
+            return b"# While it is closed" in [file.read_bytes() for file in files]
+
+        await wait_until(has_come, timeout=10)
         await one.leave()
         shown = (await http.get(at)).json()
         assert (shown["away"], shown["machine"]) == (True, "w1")

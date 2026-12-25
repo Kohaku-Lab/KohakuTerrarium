@@ -5,6 +5,7 @@ creature has a computer. ``network`` and ``project_folder`` say what a new
 desktop reaches. ``browser`` opens the browser for every creature.
 """
 
+import asyncio
 import json
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -13,9 +14,13 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
 _file = ParsedFile(json.loads)
+# What each file said last, and those that are just being read again.
+_last: dict[Path, "ComputerSettings"] = {}
+_reading: set[Path] = set()
 
 
 @dataclass(frozen=True)
@@ -48,11 +53,39 @@ def parse_settings(raw: Any) -> ComputerSettings:
 
 
 def load_settings() -> ComputerSettings:
-    """The stored settings; a missing or unreadable file means nothing is opened."""
+    """The stored settings; a missing or unreadable file means nothing is opened.
+
+    On an event loop they are what was read or saved last, so that it waits for no disk;
+    the file is read again behind that, for whoever asks next.
+    """
+    return once((__name__,), _load)
+
+
+def _load() -> ComputerSettings:
+    path = settings_path()
     try:
-        return parse_settings(_file.read(settings_path()))
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return _read(path)
+    if path not in _last:
+        return _read(path)
+    if path not in _reading:
+        _reading.add(path)
+        loop.run_in_executor(None, _read, path)
+    return _last[path]
+
+
+def _read(path: Path) -> ComputerSettings:
+    before = _last.get(path)
+    try:
+        settings = parse_settings(_file.read(path))
     except (OSError, ValueError):
-        return ComputerSettings()
+        settings = ComputerSettings()
+    finally:
+        _reading.discard(path)
+    if _last.get(path) is before:  # else they were saved meanwhile
+        _last[path] = settings
+    return settings
 
 
 def save_settings(values: dict[str, Any]) -> ComputerSettings:
@@ -67,4 +100,5 @@ def save_settings(values: dict[str, Any]) -> ComputerSettings:
         before = ComputerSettings()
     settings = parse_settings({**asdict(before), **values})
     write_json(path, asdict(settings))
+    _last[path] = settings
     return settings

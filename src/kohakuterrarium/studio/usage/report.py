@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.llm.cost import is_covered, made_media, provider_of
+from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.studio.usage import DAYS, MOST_DAYS
 from kohakuterrarium.studio.usage.plans import Plan
 from kohakuterrarium.studio.usage.recorded import Used
@@ -21,6 +22,7 @@ _HEAD = (
 _WHAT = {
     "": "answers",
     "compaction": "compaction",
+    "btw": "side conversations (/btw)",
     "session_summary": "session summaries",
     "web_search": "web search",
     "embedding": "embeddings for the history search",
@@ -33,6 +35,8 @@ _MADE = (
     ("pictures", "1 picture", "{n} pictures"),
     ("videos", "1 video", "{n} videos"),
 )
+# What costs less is said without an amount.
+_CENT = 0.01
 Say = Callable[..., str]
 
 
@@ -50,15 +54,16 @@ def days_of(name: str) -> int | None:
 
 
 def money(cost: dict[str, float], say: Say = in_english) -> str:
-    """What is to pay, what a subscription covers, and what has no known price."""
+    """What is to pay, what a subscription covers with its price from a cent on, and
+    what has no known price."""
     parts = []
     paid = cost["cost_usd"] - cost["covered_usd"]
     if paid > 1e-8:
         parts.append(_dollars(paid, say))
-    if by_api := cost["covered_usd"]:
+    if (by_api := cost["covered_usd"]) >= _CENT:
         usd = _dollars(by_api, say)
         parts.append(say("covered by a subscription ({usd} if paid by API)", usd=usd))
-    elif is_covered(cost):
+    elif by_api or is_covered(cost):
         parts.append(say("covered by a subscription"))
     if cost["unpriced_tokens"]:
         tokens = count(cost["unpriced_tokens"])
@@ -71,7 +76,7 @@ def money(cost: dict[str, float], say: Say = in_english) -> str:
 
 
 def _dollars(value: float, say: Say) -> str:
-    small = 0 < value < 0.01
+    small = 0 < value < _CENT
     return say("less than $0.01") if small else f"${value:.2f}"
 
 
@@ -122,7 +127,7 @@ def report(
         if 1 < days <= DAYS:
             lines += _days(found, say)
         for title, key in (
-            ("By model:", lambda _, used: used.model or say("model not recorded")),
+            ("By model:", lambda _, used: _model(used, say)),
             ("By what it was for:", lambda _, used: _what(used, say)),
             ("By creature:", lambda _, used: used.creature),
             ("By session:", _session),
@@ -130,6 +135,15 @@ def report(
             lines += _table(found, title, key, say)
         lines += _media(found, say)
     return "\n".join(lines + _plans(plans, found, say))
+
+
+def _model(used: Used, say: Say) -> str:
+    if not used.model:
+        return say("model not recorded")
+    price = known_price(used.model)
+    if price is None or not price.is_own:
+        return used.model
+    return say("{model} (your price)", model=used.model)
 
 
 def _what(used: Used, say: Say) -> str:

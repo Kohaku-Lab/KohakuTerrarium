@@ -2,7 +2,7 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { workspaceAPI } from "@/features/studio/store/api"
-import { onNoWorkspace } from "@/features/studio/store/lostFolder"
+import { nameFolder } from "@/features/studio/store/openFolder"
 
 const RECENT_KEY = "studio:recent-workspaces"
 const RECENT_MAX = 8
@@ -29,8 +29,8 @@ function saveRecent(list) {
 /**
  * Studio workspace store.
  *
- * Exactly one workspace is "open" at a time per process — the
- * backend enforces this. The store mirrors that assumption.
+ * Exactly one workspace is "open" at a time in a page, and every request
+ * names it. Other windows may show others.
  */
 export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
   const root = ref(null) // absolute path string
@@ -165,12 +165,7 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
     }
   }
 
-  onNoWorkspace(async () => {
-    const mine = root.value
-    if (!mine) return false
-    const res = await workspaceAPI.open(mine, { unlessOpen: true })
-    return res.root === mine
-  })
+  nameFolder(() => root.value)
 
   return {
     // state

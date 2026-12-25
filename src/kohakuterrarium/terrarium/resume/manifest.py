@@ -13,6 +13,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
+from kohakuterrarium.core.config.foreign.parts import recipe_part
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.own.parts import EVERYTHING, OWN_PARTS, Known
@@ -22,6 +23,7 @@ from kohakuterrarium.session.own.resuming import (
     known_of,
     sifted_snapshot,
     unread_folders,
+    unread_sources,
 )
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -31,6 +33,7 @@ from kohakuterrarium.session.resume.images import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.terrarium.budding.descent import read_descent
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
@@ -145,6 +148,12 @@ async def resume_manifest_into_engine(
         )
 
 
+def _only(item: _manifest.ManifestCreature) -> dict[str, Any]:
+    """What a manifest says of where ``item`` was read from."""
+    said = {"source_ref": item.source_ref, "injected_runtime": item.injected_runtime}
+    return {"creatures": [said]}
+
+
 def _said_of_parts(store: SessionStore) -> dict[str, Any]:
     """What a session file says of its parts, with every path as it was saved."""
     return {key: store.meta.get(key) for key in (_manifest.MANIFEST_KEY, OWN_PARTS)}
@@ -236,6 +245,9 @@ async def _resume_reserved_manifest(
             if missing:
                 creature.agent.missing_keys.marks = missing
             creature.agent.left_out.take(known, left)
+            for source in unread_sources({_manifest.MANIFEST_KEY: _only(item)}):
+                creature.injected_runtime = item.injected_runtime
+                creature.agent.left_out.miss(recipe_part(source))
             if folder != item.pwd:
                 creature.agent.left_out.stay_out_of(item.pwd, creature.build_pwd)
             creature.agent._llm_spec = None
@@ -245,6 +257,8 @@ async def _resume_reserved_manifest(
             creature.former_ids = item.former_ids
             creature.unsettled = item.unsettled
             creature.look = item.look or creature.look
+            creature.follows_team = item.follows_team
+            creature.left_channels = dict(item.left_channels)
             if item.output_log_size is not None:
                 creature.keep_output_log(item.output_log_size)
             created.append(creature)
@@ -262,6 +276,7 @@ async def _resume_reserved_manifest(
                 creator=channel.creator or channel.creator_elsewhere,
                 closed=channel.closed,
                 attendance=channel.attendance,
+                attention=channel.attention,
             )
             _channels.register_channel_in_environment(
                 environment.shared_channels,
@@ -310,6 +325,7 @@ async def _resume_reserved_manifest(
                 keep_model=llm is not None,
             )
             creature.agent.left_out.tell_model(creature.agent)
+            creature.descent = await store.run(read_descent, store, item.name)
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
             if item.display_name is not None:

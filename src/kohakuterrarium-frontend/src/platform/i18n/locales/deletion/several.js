@@ -7,6 +7,7 @@ export default {
       n === 1
         ? "One of them is running and is stopped first."
         : `${n} of them are running and are stopped first.`,
+    "sessionDelete.several.joined": "The sessions that were joined into them go too ({n}).",
     "sessionDelete.several.files":
       "Also delete their pictures, videos and other files ({n}, {size})",
     "sessionDelete.several.filesAway":
@@ -28,42 +29,43 @@ export default {
     "sessionDelete.several.failed": "Not deleted: {names}. {message}",
   },
   "zh-TW": {
-    "sessionDelete.several.ask": "要刪除這 {n} 個工作階段嗎？",
+    "sessionDelete.several.ask": "要刪除這 {n} 段對話嗎？",
     "sessionDelete.several.more": "還有 {n} 個",
     "sessionDelete.several.running": "其中 {n} 個正在執行，會先停下來。",
+    "sessionDelete.several.joined": "併進它們的對話也會一起刪除（{n} 段）。",
     "sessionDelete.several.files": "一併刪除它們的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.several.filesAway": "一併刪除它們在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.several.filesAndDesks":
       "一併刪除它們的圖片、影片與其他檔案（{n} 個，{size}），以及其中生物的桌面（{desks} 個）",
     "sessionDelete.several.desks": "一併刪除其中生物的桌面（{n} 個）",
     "sessionDelete.several.shared":
-      "留下來的工作階段可能還會顯示其中一些圖片與影片，那些檔案會留在磁碟上。",
-    "sessionDelete.several.pearls":
-      "裡面的 {n} 顆珍珠會一起刪除。分支出去的工作階段保有自己的珍珠。",
+      "留下來的對話可能還會顯示其中一些圖片和影片，那些檔案會留在硬碟上。",
+    "sessionDelete.several.pearls": "裡面的 {n} 顆珍珠會一起刪除。分支出去的對話保有自己的珍珠。",
     "sessionDelete.several.machine": "{machine} 上的副本也會刪除。",
-    "sessionDelete.several.machineAway": "{machine} 不在線：那裡的副本會在它回來後刪除。",
+    "sessionDelete.several.machineAway": "{machine} 離線中：那裡的副本等它回來後刪除。",
     "sessionDelete.several.machineWaits": "{machine} 上的副本會在它下次連線時刪除",
-    "sessionDelete.several.deleted": "已刪除 {n} 個工作階段",
-    "sessionDelete.several.kept": "檔案留在磁碟上",
-    "sessionDelete.several.desksLeft": "有桌面沒刪掉，仍列在設定裡",
+    "sessionDelete.several.deleted": "已刪除 {n} 段對話",
+    "sessionDelete.several.kept": "檔案留在硬碟上",
+    "sessionDelete.several.desksLeft": "有桌面沒刪成，還列在設定裡",
     "sessionDelete.several.failed": "沒有刪除：{names}。{message}",
   },
   "zh-CN": {
-    "sessionDelete.several.ask": "要删除这 {n} 个会话吗？",
+    "sessionDelete.several.ask": "要删除这 {n} 个对话吗？",
     "sessionDelete.several.more": "还有 {n} 个",
     "sessionDelete.several.running": "其中 {n} 个正在运行，会先停下来。",
+    "sessionDelete.several.joined": "并入它们的 {n} 个对话也会一起删除。",
     "sessionDelete.several.files": "同时删除它们的图片、视频和其他文件（{n} 个，{size}）",
     "sessionDelete.several.filesAway": "同时删除它们在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.several.filesAndDesks":
       "同时删除它们的图片、视频和其他文件（{n} 个，{size}），以及其中生物的桌面（{desks} 个）",
     "sessionDelete.several.desks": "同时删除其中生物的桌面（{n} 个）",
     "sessionDelete.several.shared":
-      "留下来的会话可能还会显示其中一些图片和视频，那些文件会留在磁盘上。",
-    "sessionDelete.several.pearls": "里面的 {n} 颗珍珠会一起删除。分支出去的会话保有自己的珍珠。",
+      "保留下来的对话可能还会显示其中一些图片和视频，那些文件留在磁盘上。",
+    "sessionDelete.several.pearls": "里面的 {n} 颗珍珠会一起删除。开出去的分支保留自己的珍珠。",
     "sessionDelete.several.machine": "{machine} 上的副本也会删除。",
-    "sessionDelete.several.machineAway": "{machine} 不在线：那里的副本会在它回来后删除。",
+    "sessionDelete.several.machineAway": "{machine} 离线：那边的副本会在它回来后删除。",
     "sessionDelete.several.machineWaits": "{machine} 上的副本会在它下次连接时删除",
-    "sessionDelete.several.deleted": "已删除 {n} 个会话",
+    "sessionDelete.several.deleted": "已删除 {n} 个对话",
     "sessionDelete.several.kept": "文件留在磁盘上",
     "sessionDelete.several.desksLeft": "有桌面没删掉，仍列在设置里",
     "sessionDelete.several.failed": "没有删除：{names}。{message}",
@@ -72,6 +74,7 @@ export default {
     "sessionDelete.several.ask": "この {n} 件のセッションを削除しますか？",
     "sessionDelete.several.more": "ほか {n} 件",
     "sessionDelete.several.running": "そのうち {n} 件は実行中のため、先に停止します。",
+    "sessionDelete.several.joined": "これらにまとめたセッション {n} 件も一緒に削除されます。",
     "sessionDelete.several.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.several.filesAway":
       "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
@@ -96,6 +99,7 @@ export default {
     "sessionDelete.several.ask": "이 세션 {n}개를 삭제할까요?",
     "sessionDelete.several.more": "외 {n}개",
     "sessionDelete.several.running": "그중 {n}개는 실행 중이므로 먼저 중지합니다.",
+    "sessionDelete.several.joined": "이 세션들에 합친 세션 {n}개도 함께 삭제됩니다.",
     "sessionDelete.several.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
     "sessionDelete.several.filesAway":
       "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
@@ -122,6 +126,8 @@ export default {
       n === 1
         ? "Eine davon läuft und wird zuerst beendet."
         : `${n} davon laufen und werden zuerst beendet.`,
+    "sessionDelete.several.joined":
+      "Die Sitzungen, die in ihnen aufgegangen sind, werden mit gelöscht ({n}).",
     "sessionDelete.several.files":
       "Auch ihre Bilder, Videos und anderen Dateien löschen ({n}, {size})",
     "sessionDelete.several.filesAway":

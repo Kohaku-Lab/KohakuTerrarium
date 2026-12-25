@@ -1,5 +1,6 @@
 """Install the app from its ``.dmg``, update it, start it as a login does, and remove it."""
 
+import _socket
 import argparse
 import asyncio
 import functools
@@ -15,9 +16,12 @@ import time
 import urllib.request
 from pathlib import Path
 
+from local_server import LocalServer
 from report import Report, only_on_a_runner, photograph
 
-APP = Path("/Applications/KohakuTerrarium.app")
+# Where the app goes: a Mac of our own has the app of its owner in /Applications.
+APPS = Path(os.environ.get("KT_TRIAL_APPS", "/Applications"))
+APP = APPS / "KohakuTerrarium.app"
 RESOURCES = APP / "Contents" / "Resources"
 AGENTS = Path.home() / "Library" / "LaunchAgents"
 REPOSITORY = Path(__file__).parents[2]
@@ -38,6 +42,17 @@ def said(*command: object, check: bool = True, **more) -> str:
     if check and done.returncode:
         raise RuntimeError(f"{command} ended with {done.returncode}:\n{done.stdout}")
     return done.stdout.strip()
+
+
+def _in_use(release: Path) -> tuple[str, float]:
+    """What KT says of a release, and how long it takes; in a process of its own, as this
+    one has nothing of KT."""
+    code = "import sys, pathlib; from kohakuterrarium.launcher.keeping import in_use; "
+    code += "print(in_use(pathlib.Path(sys.argv[1])))"
+    environment = {**os.environ, "PYTHONPATH": str(REPOSITORY / "src")}
+    began = time.monotonic()
+    told = said(sys.executable, "-c", code, release, env=environment)
+    return told, round(time.monotonic() - began, 2)
 
 
 def program() -> Path:
@@ -77,12 +92,15 @@ class Trial:
         return said(python, "-m", launcher, *words, check=check, env=environment)
 
     async def install_from_the_dmg(self):
-        volume = "/Volumes/KohakuTerrarium"
+        volume = self.report.folder / "volume"
+        volume.mkdir(exist_ok=True)
+        APPS.mkdir(parents=True, exist_ok=True)
         said("xattr", "-w", "com.apple.quarantine", DOWNLOADED, self.old)
         said("hdiutil", "attach", self.old, "-mountpoint", volume, "-nobrowse")
         listed = said("ls", "-la", volume)
         said("ditto", f"{volume}/{APP.name}", APP)
         said("hdiutil", "detach", volume)
+        volume.rmdir()
         assert version() == self.first, version()
         return listed
 
@@ -111,7 +129,7 @@ class Trial:
         serve = functools.partial(
             http.server.SimpleHTTPRequestHandler, directory=str(self.new)
         )
-        feed = http.server.ThreadingHTTPServer(("127.0.0.1", FEED_PORT), serve)
+        feed = LocalServer(FEED_PORT, serve)
         threading.Thread(target=feed.serve_forever, daemon=True).start()
         before = said("codesign", "-dvv", "-r-", APP)
         out = self.report.folder / "update.json"
@@ -145,6 +163,25 @@ class Trial:
         spoken = self.kt("--version")
         assert self.second in spoken, (active, spoken)
         return active, spoken, ran
+
+    async def knows_a_release_in_use(self):
+        """What keeps an older release from being deleted while a program runs from it."""
+        release = self.config / "in-use"
+        release.mkdir()
+        library = shutil.copy2(_socket.__file__, release)
+        code = f"import ctypes; ctypes.CDLL({library!r}); print(1, flush=True); input()"
+        before, took = _in_use(release)
+        runs = subprocess.Popen(
+            [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        )
+        runs.stdout.readline()
+        while_it_runs, _ = _in_use(release)
+        runs.communicate(b"\n")
+        after, _ = _in_use(release)
+        shutil.rmtree(release)
+        told = before, while_it_runs, after
+        assert told == ("False", "True", "False"), told
+        return {"seconds of one question": took}
 
     async def app_starts_at_login(self):
         """The entry the switch in the settings writes, started as a login starts it."""
@@ -212,8 +249,9 @@ class Trial:
         for does in (
             *(self.install_from_the_dmg, self.what_macos_says_of_it),
             *(self.allowed_by_hand, self.runs, self.updates_itself),
-            *(self.the_new_release_runs, self.app_starts_at_login),
-            *(self.server_starts_at_login, self.is_removed),
+            *(self.the_new_release_runs, self.knows_a_release_in_use),
+            *(self.app_starts_at_login, self.server_starts_at_login),
+            self.is_removed,
         ):
             await self.check(does.__name__.replace("_", " "), does)
         return self.report.failed

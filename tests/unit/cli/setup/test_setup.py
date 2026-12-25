@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.studio.lessons.kept import choose_way
 from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -47,6 +48,7 @@ def server(monkeypatch, tmp_path):
 @pytest.fixture
 def answers(monkeypatch):
     """What the user types, in order; running out of it is the end of input."""
+    choose_way("creature")
     typed: list[str] = []
 
     def read(question=""):
@@ -117,6 +119,28 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert answers == []
 
 
+def test_somebody_new_may_want_a_gems_first_and_is_asked_once(
+    server, answers, opened, capsys
+):
+    choose_way("")
+    assert _setup() == 1
+    printed = capsys.readouterr().out
+    assert "What would you like first?" in printed and "Paste an API key" not in printed
+    answers += ["2"]
+    assert _setup() == 1
+    choice = _number(capsys, "Paste an API key")
+    choose_way("")
+    answers += ["2", choice, KEY, "n"]
+    assert _setup() == 0
+    printed = capsys.readouterr().out
+    assert "kt gems new" in printed and "Do creatures ask" not in printed
+    assert opened == [] and answers == []
+    answers += ["y"]
+    assert _setup() == 0, "it left again, and a model is connected already"
+    printed = capsys.readouterr().out
+    assert "Paste an API key" in printed and "What would you like first?" not in printed
+
+
 def test_how_to_begin_is_not_asked_of_who_has_chosen_already(
     server, answers, opened, capsys, tmp_path, monkeypatch
 ):
@@ -154,7 +178,11 @@ def test_from_the_home_folder_the_first_session_opens_in_the_practice_folder(
 ):
     monkeypatch.chdir(Path.home())
     _setup()
-    answers += [_number(capsys, "Paste an API key"), KEY, "1", "2", "y"]
+    choice = _number(capsys, "Paste an API key")
+    answers += [choice, KEY, "1", "2", "n"]
+    assert _setup() == 0 and opened == []
+    assert f"kt ui {start.OWN_CREATURE}" in capsys.readouterr().out
+    answers += ["y", choice, KEY, "y"]
     assert _setup() == 0
     assert opened[0][1] == start.practice_folder().resolve()
 

@@ -19,6 +19,9 @@
  *   - ``pageKey``     proves that the host allowed this page, sent as
  *                     ``X-KT-Page-Key``.  Only a host without a login that
  *                     lies at another address than the page asks for it.
+ *   - ``ownPage``     a computer that the app of a phone opens at its own
+ *                     address (``platform/device/phoneApp.js``).  It is never
+ *                     the active host: this page sends it no requests.
  *   - ``currentUser`` { id, username, role } snapshot of the logged-in
  *                     user.  Mirrored from ``GET /api/auth/me`` for the
  *                     user menu / AuthGate; cleared on logout.
@@ -31,8 +34,8 @@
  *     Migration is lossless — missing fields default to ``""`` / null.
  *
  * ``page`` holds the host and admin token of the server the page came
- * from. It is an extra field of schema 2, as ``pageKey`` is: older pages
- * ignore it.
+ * from. It is an extra field of schema 2, as ``pageKey`` and ``ownPage``
+ * are: older pages ignore it.
  *
  * Active host semantics:
  *
@@ -92,6 +95,7 @@ function _normaliseHost(h) {
     adminToken: typeof h.adminToken === "string" ? h.adminToken : "",
     userToken: typeof h.userToken === "string" ? h.userToken : "",
     pageKey: typeof h.pageKey === "string" ? h.pageKey : "",
+    ownPage: h.ownPage === true,
     currentUser: h.currentUser && typeof h.currentUser === "object" ? h.currentUser : null,
   }
 }
@@ -263,7 +267,7 @@ export const useHostsStore = defineStore("hosts", {
      *  unless the caller explicitly passes a new value (e.g. via
      *  ``login()``), since re-adding a host shouldn't silently log
      *  out the existing session. */
-    addHost({ name, url, token, adminToken, userToken, pageKey }) {
+    addHost({ name, url, token, adminToken, userToken, pageKey, ownPage }) {
       const normUrl = normaliseHostUrl(url)
       if (!normUrl) throw new Error("Host URL is required")
       const trimmedName = (name || "").trim() || normUrl
@@ -278,6 +282,7 @@ export const useHostsStore = defineStore("hosts", {
         if (adminToken !== undefined) existing.adminToken = trimmedAdmin
         if (userToken !== undefined) existing.userToken = trimmedUser
         if (pageKey) existing.pageKey = pageKey
+        existing.ownPage = Boolean(ownPage)
         _persist(this.$state)
         return existing.id
       }
@@ -290,6 +295,7 @@ export const useHostsStore = defineStore("hosts", {
         adminToken: trimmedAdmin,
         userToken: trimmedUser,
         pageKey: pageKey || "",
+        ownPage: Boolean(ownPage),
         currentUser: null,
       })
       _persist(this.$state)

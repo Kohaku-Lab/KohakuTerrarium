@@ -15,12 +15,14 @@ from kohakuterrarium.studio.persistence.session_index.refresh import list_again
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
-create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+create_embedder = deferred(
+    "kohakuterrarium.session.search.models.embedding:create_embedder"
+)
 history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
 index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
 record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 session_embedding = deferred(
-    "kohakuterrarium.session.search.embedding:session_embedding"
+    "kohakuterrarium.session.search.models.embedding:session_embedding"
 )
 
 logger = get_logger(__name__)
@@ -145,7 +147,7 @@ def build_index(
     store = SessionStore.open_readonly(path)
     try:
         meta = store.load_meta()
-        agents = list(meta.get("agents", []))
+        agents = store.with_originals(meta.get("agents", []))
         if not agents:
             emit("write", 100, blocks_indexed=0, blocks_total=0)
             resolved_provider = "model2vec" if provider == "auto" else provider

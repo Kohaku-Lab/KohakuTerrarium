@@ -22,7 +22,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.
 - [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](cost.md): what a session spends, and how to spend less.
-- [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Terminal commands](terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
 - [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
 - [Raise a creature](raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
@@ -36,6 +36,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Configuration](configuration.md): task-oriented "how do I configure X" recipes.
 - [Plugins](plugins.md): lifecycle hooks and prompt contributions.
 - [Sub-agents](sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
+- [Connect Claude Code, Codex, agy and others](connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
 - [External creatures](external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
 - [Symbionts](symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
 - [Custom Modules](custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.
@@ -50,6 +51,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Multi-agent and composition
 
 - [Terrariums](terrariums.md): channels, privileged nodes, hot-plug, observers, and the `Terrarium` runtime class.
+- [One creature becomes two](become-two.md): a second creature that knows what the first one knows, with a copy of the project of its own.
 - [Studio](studio.md): manage running sessions and saved state through the `Studio` class.
 - [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
 - [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.

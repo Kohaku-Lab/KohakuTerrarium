@@ -23,6 +23,7 @@ import { tabKindRegistry } from "@/state/tabs/tabKindRegistry"
 import { useThemeStore } from "@/platform/prefs/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
+import { registerConnect } from "@/features/connect/register"
 import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { beginSidebar } from "@/state/sessions/sidebarStart"
@@ -44,7 +45,10 @@ import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { takeShow } from "@/platform/device/phoneApp"
+import { savesToPhone } from "@/platform/device/phoneSaves"
 import { installHeardParts } from "@/platform/device/heardParts"
+import { installInStep } from "@/platform/device/inStep"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
@@ -63,10 +67,12 @@ import "./design/surfaces.css"
 import "./platform/theme/less-motion.css"
 import "./platform/theme/forced-colors.css"
 
+savesToPhone(window)
 meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
 const place = takePlace()
+const show = takeShow()
 
 const router = createRouter({ history: createWebHistory(), routes: ADDRESSES })
 router.beforeEach((to) => (isRetired(to.path) ? "/" : undefined))
@@ -76,6 +82,7 @@ async function bootstrap() {
   const popoutScope = popoutScopeFromSearch(location.search)
   const secondary = Boolean(overlayKey || popoutScope)
   registerBuiltinTabKinds()
+  registerConnect()
   registerSetupSection()
   // The tab this window opens on starts loading now, not once the shell is up.
   const opening = secondary
@@ -104,7 +111,7 @@ async function bootstrap() {
   const pinia = createPinia()
   const app = createApp(
     root.default,
-    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : { place },
+    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : { place, show },
   )
 
   app.use(pinia)
@@ -133,6 +140,7 @@ async function bootstrap() {
   installArrowKeys()
   installPlainFields()
   installHeardParts()
+  installInStep()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()

@@ -31,7 +31,9 @@ def test_only_a_graph_with_a_link_goes_on_elsewhere():
     link = TeamNotesLink(engine, _Node())
     assert engine._team_link is link and not link.linked("g")
     links = {"g": {"w2": {"far"}}}
-    engine._broadcast_adapter = SimpleNamespace(links_of=lambda g: links.get(g, {}))
+    engine._broadcast_adapter = SimpleNamespace(
+        links_of=lambda g: links.get(g, {}), listeners_changed=lambda: None
+    )
     assert link.linked("g") and not link.linked("other")
 
 

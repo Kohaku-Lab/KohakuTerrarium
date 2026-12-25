@@ -13,6 +13,18 @@ SORRY: dict[str, str] = {
     "de": "⚠️ Ich konnte gerade nicht antworten. Ich versuche es weiter und antworte, "
     "sobald es geht; den Grund zeigt KT.",
 }
+LIMIT: dict[str, str] = {
+    "en": "⏸️ My money limit of ${limit} is reached, so I have stopped. Write /more "
+    "here and I go on with ${more} more.",
+    "zh-TW": "⏸️ 我的金額上限 ${limit} 用完了，所以先停下來。在這裡回 /more，我就能再用 ${more} 繼續。",
+    "zh-CN": "⏸️ 我的花费上限 ${limit} 到了，所以先停下来。在这里回 /more，我再用 ${more} 继续。",
+    "ja": "⏸️ 金額の上限 ${limit} に達したので止まりました。ここに /more と書くと、"
+    "あと ${more} 使って続けます。",
+    "ko": "⏸️ 금액 한도 ${limit}에 도달해서 멈췄습니다. 여기에 /more라고 쓰면 "
+    "${more}를 더 써서 계속합니다.",
+    "de": "⏸️ Meine Geldgrenze von ${limit} ist erreicht, deshalb habe ich angehalten. "
+    "Schreib hier /more, dann mache ich mit ${more} mehr weiter.",
+}
 NOT_ACCEPTED: dict[str, str] = {
     "en": "⚠️ A message was not accepted here. You can read it in KT.",
     "zh-TW": "⚠️ 有一則訊息這裡不接受，可以在 KT 裡看到。",
@@ -88,6 +100,7 @@ __all__ = [
     "CONNECTED",
     "HELLO",
     "LANGUAGES",
+    "LIMIT",
     "MORE_WAITS",
     "NOT_ACCEPTED",
     "SORRY",

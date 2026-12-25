@@ -16,6 +16,7 @@ from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     MarketplaceNotFoundError,
 )
+from kohakuterrarium.studio.setup.kept import kept_program, signed_out
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.problems import (
     SetupProblem,
@@ -23,6 +24,7 @@ from kohakuterrarium.studio.setup.problems import (
     explain,
     problem,
     program_actions,
+    sign_in_actions,
     without_secrets,
 )
 from kohakuterrarium.utils.deferred import deferred
@@ -31,11 +33,16 @@ ensure = deferred("kohakuterrarium.packages.install:ensure")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 
 _STATUS_SECONDS = 8
+# A phone takes longer to start a program.
+_KEPT_STATUS_SECONDS = 40
 
 
 def signed_in(program: Program) -> bool | None:
     """What the program itself says about its login; None when it cannot say."""
     path = shutil.which(program.command)
+    kept = kept_program(program)
+    if kept is not None and not program.status:
+        return kept.signed_in
     if path is None or not program.status:
         return None
     try:
@@ -45,7 +52,7 @@ def signed_in(program: Program) -> bool | None:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=_STATUS_SECONDS,
+            timeout=_KEPT_STATUS_SECONDS if kept else _STATUS_SECONDS,
             check=False,
             stdin=subprocess.DEVNULL,
         )
@@ -116,6 +123,8 @@ def program_problem(program: Program, error: BaseException) -> SetupProblem:
     """The problem behind a failed check of ``program``."""
     found = explain(error, provider=program.provider)
     if found.id in ("signed_out", "program_failed"):
+        if found.id == "signed_out":
+            signed_out(program)
         return SetupProblem(found)
     texts = []
     current: BaseException | None = error
@@ -123,11 +132,10 @@ def program_problem(program: Program, error: BaseException) -> SetupProblem:
         texts.append(str(current))
         current = current.__cause__ or current.__context__
     raw = " ".join(texts)
-    command = action("copy_command", command=program.sign_in)
     if "not signed in" in raw.lower():
-        return problem(
-            "signed_out", command, "retry", "other_way", program=program.name
-        )
+        signed_out(program)
+        ways = sign_in_actions(program.provider, program.sign_in)
+        return problem("signed_out", *ways, program=program.name)
     return problem(
         "program_failed",
         *program_actions(program.provider),

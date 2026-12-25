@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.hosting.loop_watchdog import END_SECONDS, WatchdogSettings
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.hosting.stopped_words import STOPPED_UNTIL
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -33,11 +34,15 @@ ASLEEP = "asleep"
 
 # A node that sent nothing for this long is at work on one thing.
 BUSY_AFTER_SECONDS = 3.0
+# So long after the time at which code of a package is ended, it hangs.
+HANGS_AFTER_SECONDS = 10.0
 # Of how many processes the log is shown: the one that crashed says why.
 KEPT_LOGS = 3
 CONNECT_SECONDS = 120.0
 _LOOK_SECONDS = 0.02
 STOP_SECONDS = 20.0
+# One that hangs hardly ends in order.
+STOP_HANGING_SECONDS = 3.0
 # This many crashes in this time are one trouble.
 MOST_CRASHES = 3
 CRASH_WINDOW_SECONDS = 600.0
@@ -45,7 +50,8 @@ CRASH_WINDOW_SECONDS = 600.0
 PAUSES = (600.0, 3600.0)
 
 
-# From the boot id of a process, the session files with a turn it had not ended.
+# Told once of the boot id of a process that crashed or hung; gives the session files with a turn
+# it had not ended.
 AtWork = Callable[[str], set[str]]
 # From the boot id of a process that ended, what it was doing, for the log.
 WasDoing = Callable[[str], list[str]]
@@ -72,6 +78,8 @@ class NodeStatus:
     left_out: tuple[str, ...] = ()
     # When a stopped one is started again, as a time of day.
     next_try: float | None = None
+    # Whether a busy one took so long that it may never answer again.
+    hangs: bool = False
 
 
 @dataclass
@@ -141,11 +149,14 @@ class NodeKeeper:
         self._at_work = at_work
         self._was_doing = was_doing
         self._clock = clock or Clock()
+        ends_after = WatchdogSettings.from_env().end_after or END_SECONDS
+        self._hangs_after = ends_after + HANGS_AFTER_SECONDS
         self._status = NodeStatus()
         self._crashes = _Crashes()
         # Set when somebody starts a stopped one before its time.
         self._at_once = asyncio.Event()
         self._process: NodeProcess | None = None
+        self._boot_id = ""
         self._keeping: asyncio.Task | None = None
         self._restarting: asyncio.Task | None = None
         # Held while a process is ended; nothing starts once it is closed.
@@ -164,7 +175,12 @@ class NodeKeeper:
         """What the node does now; a node that is not heard is busy."""
         silent = self._laboratory.silence_of_own_node()
         if self._status.state == READY and silent > BUSY_AFTER_SECONDS:
-            return replace(self._status, state=BUSY, since=time.time() - silent)
+            return replace(
+                self._status,
+                state=BUSY,
+                since=time.time() - silent,
+                hangs=silent > self._hangs_after,
+            )
         return self._status
 
     def start(self) -> None:
@@ -236,7 +252,8 @@ class NodeKeeper:
     async def restart(self) -> None:
         """End the process in order, and start another one.
 
-        One that is asked for while another runs is that one.
+        One that hangs is ended as it is: its turns wait for the user, as after a
+        crash. A restart that is asked for while another runs is that one.
         """
         if not _runs(self._restarting):
             self._restarting = asyncio.create_task(self._restart())
@@ -246,9 +263,16 @@ class NodeKeeper:
         async with self._ending:
             if self._closed:
                 return
+            hangs = self.status.hangs
             why = AGAIN if self._status.state == READY else self._why
             self._begin(RESTARTING)
-            await self._end()
+            if hangs:
+                why = AFTER_CRASH
+                code = await self._end(STOP_HANGING_SECONDS)
+                await asyncio.to_thread(self._at_work, self._boot_id)
+                self._change(pid=None, exit_code=code)
+            else:
+                await self._end()
             if not self._closed:
                 self._keeping = asyncio.create_task(self._keep(why))
 
@@ -259,14 +283,14 @@ class NodeKeeper:
         async with self._ending:
             await self._end()
 
-    async def _end(self) -> None:
+    async def _end(self, patience: float = STOP_SECONDS) -> int | None:
+        """End the process; gives its exit code."""
         keeping, self._keeping = self._keeping, None
         if keeping is not None:
             keeping.cancel()
             await asyncio.gather(keeping, return_exceptions=True)
         process, self._process = self._process, None
-        if process is not None:
-            await process.stop(STOP_SECONDS)
+        return None if process is None else await process.stop(patience)
 
     async def _keep(self, why: str) -> None:
         left_out: tuple[str, ...] = ()
@@ -276,10 +300,10 @@ class NodeKeeper:
                 order = await self._order(why, left_out)
                 process = NodeProcess(order)
             except Exception:
-                logger.exception("the node process cannot be started")
+                logger.warning("the node process cannot be started", exc_info=True)
                 await self._stay_stopped(pid=None)
                 continue
-            self._process = process
+            self._process, self._boot_id = process, order.boot_id
             self.log_paths.append(process.log_path)
             self._change(pid=process.pid)
             code = await self._watch(process)
@@ -288,7 +312,8 @@ class NodeKeeper:
             at_work = await asyncio.to_thread(self._at_work, order.boot_id)
             now = self._clock.now()
             left_out = self._crashes.add(now, now - begun, at_work)
-            logger.error(
+            # Whoever shows the state says it to the user: the page, or the terminal.
+            logger.warning(
                 "the node process ended",
                 pid=process.pid,
                 exit_code=code,
@@ -338,7 +363,7 @@ class NodeKeeper:
             if coming.done():
                 self._change(state=READY)
             elif not process.ended.done():
-                logger.error("the node process does not connect", pid=process.pid)
+                logger.warning("the node process does not connect", pid=process.pid)
                 return await process.stop(0)
             return await asyncio.shield(process.ended)
         finally:

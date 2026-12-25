@@ -25,7 +25,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 import { useAccessStore } from "@/platform/hosts/access"
-import XtermHost from "@/features/session/side/terminal/XtermHost.vue"
+import XtermHost from "@/features/terminal/XtermHost.vue"
 
 /** A terminal in a creature's working directory beside the chat; starts on the focused creature, then stays on its own pick. */
 defineProps({ payload: { type: Object, default: () => ({}) } })

@@ -42,6 +42,32 @@ class Brew(BaseTool):
 """
 
 
+STEEP = """\
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.tool.base import ToolResult
+
+
+class Steep(BasePlugin):
+    name = "steep"
+
+    def get_prompt_content(self, context):
+        return "## Steeping\\n\\nEverything is steeped."
+
+    async def post_tool_execute(self, result, **kwargs):
+        if kwargs["tool_name"] == "brew" and result.success:
+            return ToolResult(output=f"{result.output}, steeped")
+"""
+
+POUR = """\
+---
+name: pour
+description: How to pour tea.
+---
+
+Pour slowly.
+"""
+
+
 SHOP = """\
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
@@ -248,7 +274,7 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
     folder = str(studio.folder())
     raised = {"creature": studio.name, "folder": folder, "part": "trial"}
-    assert [row["studio"] for row in listed] == [{**raised, "now": True}]
+    assert [row["studio"] for row in listed] == [{**raised, "team": False, "now": True}]
     counted = studio.ask("GET", "/projects")
     assert not counted["projects"] and not counted["unassigned"]["session_count"]
     assert studio.ask("GET", "/sessions/stats")["count"] == 0
@@ -349,6 +375,232 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
     assert (seen["sessions"], seen["hidden"]) == ([], 2)
     assert not studio.ask("GET", "/sessions")["sessions"]
     assert studio.ask("GET", "/sessions?studio=true")["total"] == 2
+
+
+def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
+    """The facts beside a creature; none of them is said to its model."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    path = f"/studio/raise/creatures/{studio.name}"
+    for place, text in {
+        "tools/brew.py": BREW,
+        "tools/steep.py": STEEP,
+        "prompts/skills/pour/SKILL.md": POUR,
+    }.items():
+        (studio.folder() / place).parent.mkdir(parents=True, exist_ok=True)
+        (studio.folder() / place).write_text(text, encoding="utf-8")
+    brew = {"name": "brew", "type": "custom", "module": "./tools/brew.py"}
+    steep = {"name": "steep", "type": "custom", "module": "./tools/steep.py"}
+    config = {
+        "tools": [brew | {"class": "Brew"}, "write"],
+        "plugins": [steep | {"class": "Steep"}],
+    }
+    studio.save("You sell tea.", **config)
+
+    # Before a trial there is nothing to weigh, and the shelf says what a tool will take.
+    assert studio.ask("GET", f"{path}/sizes")["loaded"] is False
+    assert studio.ask("GET", f"{path}/trials")["trials"] == []
+    shelf = studio.ask("GET", "/studio/catalog/sizes")
+    (pour,) = [
+        one for one in studio.ask("GET", f"{path}/skills") if one["name"] == "pour"
+    ]
+    assert (pour["origin"], pour["body"].strip()) == ("creature", "Pour slowly.")
+
+    _Model.trial.append(
+        ScriptEntry("Green tea.", usage={"prompt_tokens": 900, "completion_tokens": 9})
+    )
+    studio.say("trial", "Which tea?")
+    weighed = studio.ask("GET", f"{path}/sizes")
+    parts = {(one["kind"], one["name"]): one for one in weighed["parts"]}
+    assert weighed["tokens"] == sum(one["tokens"] for one in parts.values())
+    assert parts["tool", "brew"]["origin"]["kind"] == "custom"
+    assert shelf["tools"]["write"] >= parts["tool", "write"]["tokens"] > 0
+    assert parts["prompt", ""]["tokens"] > 0
+    (steep,) = [one for one in weighed["plugins"] if one["name"] == "steep"]
+    assert steep["tokens"] == parts["plugin", "steep"]["tokens"] > 0
+    assert (steep["hooks"], steep["brings"]) == (["post_tool_execute"], ["prompt"])
+
+    # What a tool says of itself, and what it takes.
+    write = studio.ask("GET", f"{path}/tools/write")
+    assert write["description"] and not write["fault"]
+    assert {"path", "content"} <= {one["name"] for one in write["params"]}
+    assert studio.ask("GET", f"{path}/tools/kettle")["params"] == []
+
+    # A tool is called as the creature would, with its plugins and in its folder.
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    assert (tried["ok"], tried["output"]) == (True, "oolong: 4 minutes, steeped")
+    leaf = {"path": "leaf.txt", "content": "green"}
+    assert studio.ask("POST", f"{path}/tools/write/try", args=leaf)["ok"]
+    works_in = Path(studio.raising()["trial"]["works_in"])
+    assert (works_in / "leaf.txt").read_text("utf-8") == "green"
+    assert not studio.ask("POST", f"{path}/tools/brew/try", args={})["ok"]
+    studio.ask("POST", f"{path}/tools/kettle/try", 400, args={})
+    studio.say("trial", "And now?")
+    assert "oolong" not in _Model.read_by_trial[-1]
+
+    # Every conversation with it, also an ended one, and what all of them took.
+    studio.raising("/start-over", kind="trial")
+    studio.say("trial", "Hello")
+    studio.say("keeper", "Hello")
+    told = studio.ask("GET", f"{path}/trials?count=1")
+    assert (told["total"], len(told["trials"]), told["unread"]) == (2, 1, 0)
+    newest, older = studio.ask("GET", f"{path}/trials")["trials"]
+    assert (newest["now"], older["now"]) == (True, False)
+    said = [(one["user"], one["reply"]) for one in older["exchanges"]]
+    assert said[0] == ("Which tea?", "Green tea.") and len(said) == 2
+    assert older["tokens_in"] >= 900
+    assert told["used"]["trial"]["tokens_in"] == sum(
+        one["tokens_in"] for one in (newest, older)
+    )
+
+    # The same question with a plugin and without it.
+    compared = studio.ask("POST", f"{path}/compare", without="steep")["compared"]
+    read = len(_Model.read_by_trial)
+    studio.ask("POST", f"{path}/compare/say", messages=["Which tea?"])
+    studio.until(lambda: all(_answers(studio, one) for one in compared["sides"]))
+    steeped = ["Everything is steeped." in one for one in _Model.read_by_trial[read:]]
+    assert sorted(steeped) == [False, True]
+    studio.ask("DELETE", f"{path}/compare")
+
+    # The keeper hears what the page has open, and a look in the config is its picture.
+    studio.ask("POST", f"{path}/shown", what="the tool brew")
+    studio.say("keeper", "Make this one shorter")
+    assert "the tool brew" in _Model.read_by_keeper[-1]
+    studio.save("You sell tea.", **config, look="onyx")
+    assert studio.raising()["looks"][""] == "onyx"
+
+
+def test_a_creature_has_one_face_in_studio_and_in_its_sessions(studio):
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    face = studio.raising()["looks"][""]
+
+    def worn(session: str) -> str:
+        [one] = studio.ask("GET", f"/sessions/active/{session}")["creatures"]
+        return one["look"]
+
+    def begin() -> str:
+        where = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
+        begun = studio.ask("POST", "/sessions/active/creature", **where)
+        return begun["session_id"]
+
+    # Its trial has it, also when that takes changed files or was not loaded for a while.
+    for prompt in ("You sell tea.", "You sell coffee."):
+        studio.save(prompt)
+        studio.say("trial", "Hello")
+        trial = studio.raising()["trial"]["session_id"]
+        assert worn(trial) == studio.raising()["looks"][""] == face
+        studio.ask("DELETE", f"/sessions/active/{trial}")
+        assert studio.raising()["looks"][""] == face
+
+    assert studio.ask("GET", "/studio/raise/faces") == {studio.name: face}
+
+    # Every session has it; one that is picked there is that of the creature everywhere.
+    first, second = begin(), begin()
+    assert (worn(first), worn(second)) == (face, face)
+    another = "onyx" if face != "onyx" else "jade"
+    [one] = studio.ask("GET", f"/sessions/active/{second}")["creatures"]
+    at = f"/sessions/active/{second}/creatures/{one['creature_id']}/look"
+    studio.ask("POST", at, look=another)
+    assert (worn(first), worn(second)) == (another, another)
+    assert studio.raising()["looks"][""] == another
+    assert studio.ask("GET", "/studio/raise/faces") == {studio.name: another}
+
+    # So is one that is picked in Studio, also for the sessions that run.
+    studio.raising("/open", kind="trial")
+    studio.save("You sell tea.", look="shell")
+    assert studio.raising()["looks"][""] == "shell"
+    assert worn(studio.raising()["trial"]["session_id"]) == "shell"
+    assert (worn(begin()), worn(first)) == ("shell", "shell")
+
+
+def test_a_copy_and_what_is_given_away_have_the_face_of_the_creature(studio, tmp_path):
+    """Its face was given at random, so no file of it names one."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    face = studio.raising()["looks"][""]
+    creatures = "/studio/creatures"
+    source = str(studio.folder())
+    studio.ask("POST", creatures, status=201, name="twin", fork_from=source)
+    away = studio.ask("POST", f"{creatures}/{studio.name}/copy", status=201)
+    faces = studio.ask("GET", "/studio/raise/faces")
+    assert faces == {studio.name: face, "twin": face}
+    gift = studio.ask(
+        "POST",
+        "/studio/workspace/package",
+        status=201,
+        name="a-gift",
+        folder=str(tmp_path / "gifts"),
+        parts=[f"creatures/{studio.name}"],
+    )
+    given = Path(gift["root"]) / "creatures" / studio.name / "config.yaml"
+    assert yaml.safe_load(given.read_text("utf-8"))["look"] == face
+    studio.ask("POST", "/studio/workspace/open", path=away["root"])
+    assert studio.ask("GET", "/studio/raise/faces") == {away["name"]: face}
+
+
+def test_a_part_of_a_creature_is_read_changed_and_weighed_against_its_absence(studio):
+    """What the page of one tool, plugin, sub-agent or skill does."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    path = f"/studio/raise/creatures/{studio.name}"
+    for place, text in {
+        "tools/brew.py": BREW.replace("\n", "\r\n"),
+        "tools/steep.py": STEEP,
+        "prompts/skills/pour/SKILL.md": POUR,
+    }.items():
+        (studio.folder() / place).parent.mkdir(parents=True, exist_ok=True)
+        (studio.folder() / place).write_bytes(text.encode())
+    brew = {"name": "brew", "type": "custom", "module": "./tools/brew.py"}
+    steep = {"name": "steep", "type": "custom", "module": "./tools/steep.py"}
+    config = {
+        "tools": [brew | {"class": "Brew"}, "write"],
+        "plugins": [steep | {"class": "Steep"}],
+        "subagents": ["explore"],
+    }
+    studio.save("You sell tea.", **config)
+
+    def part(which: str, status: int = 200, **change: Any) -> dict[str, Any]:
+        method = "PUT" if change else "GET"
+        return studio.ask(method, f"{path}/parts/{which}", status, **change)
+
+    # Each says where it is from and who has it, also what is not of this workspace.
+    own = part("tool/brew")
+    assert (own["origin"]["kind"], own["own"]) == ("creature", True)
+    assert own["users"] == [studio.name]
+    assert part("tool/write")["origin"]["kind"] == "builtin"
+    assert "path" in [one["name"] for one in part("tool/write")["gets"]]
+    assert part("subagent/explore")["prompt"].startswith("# explore")
+    plugin = part("plugin/steep")
+    assert (plugin["hooks"], plugin["brings"]) == (["post_tool_execute"], ["prompt"])
+    assert part("skill/pour")["body"].strip() == "Pour slowly."
+    part("tool/kettle", 404)
+
+    # Changed by hand: the rest of the file and its line ends stay, the trial has it.
+    source = own["module"]["raw_source"].replace("4 minutes", "5 minutes")
+    part("tool/brew", source=source)
+    assert part("tool/brew", form={"description": "Time a tea."})["description"] == (
+        "Time a tea."
+    )
+    written = (studio.folder() / "tools/brew.py").read_bytes()
+    assert b"5 minutes" in written
+    assert written.count(b"\n") == written.count(b"\r\n")
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    assert tried["output"] == "oolong: 5 minutes, steeped"
+    # Code that Python cannot read is told with its line, as is one that fails in a call.
+    part("tool/brew", source=source.replace("class Brew", "clas Brew"))
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    line = source.splitlines()[tried["line"] - 1]
+    assert (tried["ok"], line.startswith("class Brew")) == (False, True), tried
+    part("tool/brew", source=source)
+    part("skill/pour", body="Pour fast.")
+    skill = (studio.folder() / "prompts/skills/pour/SKILL.md").read_text("utf-8")
+    assert "description: How to pour tea." in skill and "Pour fast." in skill
+    part("tool/write", 400, source="broken")
+
+    # The same creature without the plugin and with it.
+    compared = studio.ask("POST", f"{path}/compare", without="steep")["compared"]
+    assert compared["without"] == "steep"
+    studio.ask("POST", f"{path}/compare/say", messages=["Which tea?"])
+    studio.until(lambda: all(_answers(studio, side) for side in compared["sides"]))
+    prompts = [json.loads(one)[0]["content"] for one in _Model.read_by_trial[-2:]]
+    assert sorted("Everything is steeped." in one for one in prompts) == [False, True]
 
 
 def test_a_creature_gets_what_only_its_user_has(studio):
@@ -591,6 +843,23 @@ def test_two_generations_answer_side_by_side_and_one_is_kept(studio):
         ("keeper", "A bird", False),
     ]
     bird = found["generations"][1]["id"]
+
+    # What each made of the one before it, any two, and the present state.
+    fish = f"{path}/generations/{found['generations'][0]['id']}/changes"
+    own = "prompts/system.md"
+    step = studio.ask("GET", fish)
+    assert [step[side]["prompts"][own] for side in ("before", "now")] == [
+        "You are a bird.\n",
+        "You are a fish.\n",
+    ]
+    assert (step["before"]["id"], step["files"]) == (bird, {})
+    first = found["generations"][2]["id"]
+    wide = studio.ask("GET", f"{fish}?since={first}")
+    assert "description" not in wide["before"]["config"]
+    assert wide["now"]["config"]["description"] == "It sings."
+    now = studio.ask("GET", f"{path}/generations/now/changes")
+    assert now["files"] == {"extra.md": {"before": None, "now": "by hand"}}
+    assert studio.ask("GET", f"{path}/generations/now/changes?since=now")["files"] == {}
 
     compared = studio.ask("POST", f"{path}/compare", left=bird)["compared"]
     assert compared["copied"] and compared["works_in"] == str(works_in)

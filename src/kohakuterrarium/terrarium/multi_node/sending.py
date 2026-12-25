@@ -215,9 +215,12 @@ class MessagesToWorkers:
             found = self._held.waiting(target)
         return [message for message in found if not self._sent_elsewhere(message)]
 
-    def withdraw(self, message: Message) -> bool:
-        """Take back a message that waits; False when it is gone or on its way."""
-        return self._held.withdraw(message.target, message)
+    def withdraw(self, message: Message, *, also_later: bool = False) -> bool:
+        """Take back a message that waits; False when it is gone or on its way.
+
+        With ``also_later``, one on its way that does not arrive is taken back then.
+        """
+        return self._held.withdraw(message.target, message, also_later=also_later)
 
     def forget(self, session_ids: set[str]) -> None:
         """Take back what waits for sessions that were deleted."""

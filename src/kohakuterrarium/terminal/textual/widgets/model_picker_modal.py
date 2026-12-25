@@ -315,8 +315,7 @@ class ModelPickerModal(ModalScreen[bool]):
         self._selected_variations = applicable
 
         for group_name in sorted(groups):
-            options_dict = groups[group_name] or {}
-            options = sorted(options_dict.keys())
+            options = list(groups[group_name] or {})
             current = applicable.get(group_name) or ""
             row = Horizontal(classes="variation-row")
             label = Label(group_name, classes="variation-label")

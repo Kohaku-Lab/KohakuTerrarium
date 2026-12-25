@@ -8,7 +8,7 @@
       </div>
     </slot>
     <slot name="actions" />
-    <component :is="HeaderPill" v-if="HeaderPill && pill && !elsewhere" :except="pillExcept" />
+    <component :is="HeaderPill" v-if="HeaderPill && pill && !elsewhere" :except="pillExcept" :short="!!$slots.actions" />
   </header>
 </template>
 
@@ -16,15 +16,15 @@
 import { computed, inject } from "vue"
 
 import { HEADER_PILL } from "@/features/phone/headerPill"
-import { IN_LIST } from "@/features/phone/inList"
-import { useShellKind } from "@/platform/device/useShellKind"
+import { HAS_LIST, IN_LIST } from "@/features/phone/inList"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The one header of a touch page: Back (not on a `root` page), what the page
  * is, its actions, and the pill of the shell: how many decisions wait for the user anywhere.
- * `pillExcept` leaves out the ones the page itself already shows. With two
- * columns only the left one has that number.
+ * `pillExcept` leaves out the ones the page itself already shows. Beside
+ * a list only the header of the list has that number. Next to actions the pill is
+ * short, so that the title keeps its place.
  */
 defineProps({
   title: { type: String, default: "" },
@@ -37,8 +37,8 @@ defineProps({
 defineEmits(["back"])
 
 const { t } = useI18n()
-const { columns } = useShellKind()
 const HeaderPill = inject(HEADER_PILL, null)
 const inList = inject(IN_LIST, false)
-const elsewhere = computed(() => columns.value === 2 && !inList)
+const hasList = inject(HAS_LIST, () => false)
+const elsewhere = computed(() => hasList() && !inList)
 </script>

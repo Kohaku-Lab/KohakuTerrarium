@@ -33,6 +33,8 @@ function camera(getUserMedia) {
 
 it("looks until it sees a code, then lets go of the camera", async () => {
   const page = mount(QrCamera)
+  // The reader comes with a part of its own.
+  await vi.dynamicImportSettled()
   await flushPromises()
   expect(page.emitted("found")).toBeUndefined()
   codes = [{ rawValue: "ktconnect://a:1/?token=t" }]

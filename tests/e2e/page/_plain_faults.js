@@ -12,7 +12,8 @@
   const up = function* (e) {
     for (; e && e !== document.body; e = e.parentElement) yield e
   }
-  const hidden = (e) => [...up(e)].some((x) => style(x).visibility === "hidden" || style(x).clipPath.startsWith("inset(50%") || +style(x).opacity < 0.05)
+  // What a closed fold holds has its place in the page, but is not drawn.
+  const hidden = (e) => !e.checkVisibility() || [...up(e)].some((x) => style(x).visibility === "hidden" || style(x).clipPath.startsWith("inset(50%") || +style(x).opacity < 0.05)
   const isSign = (e) => /(^|\s)i-carbon-/.test(e.getAttribute("class") || "")
   // A sign is drawn as a filled box and covers nothing but its own lines.
   const solid = (e) => {

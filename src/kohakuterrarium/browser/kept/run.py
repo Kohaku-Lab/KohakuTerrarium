@@ -1,8 +1,7 @@
-"""One running browser on the kept logins, and the part a session has in it."""
+"""One running browser with the kept logins, and the part a session has in it."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import replace
 from typing import Any
 
@@ -19,25 +18,19 @@ logger = get_logger(__name__)
 STAGE_S = 5.0
 PAGE_CLOSE_S = 2.0
 PROBE_S = 1.0
-Around = Callable[[], AbstractAsyncContextManager[Any]]
+ENDED_POLL_S = 0.05
 
 
 class Run:
     """The browser of ``program``, its proxy, and who works in it.
 
-    Without a ``viewport`` it runs with windows, a new one only within ``around``.
+    Without a ``viewport`` it runs with windows, and no session has tabs in it.
     """
 
-    def __init__(
-        self,
-        program: str,
-        viewport: tuple[int, int] | None,
-        around: Around = nullcontext,
-    ) -> None:
+    def __init__(self, program: str, viewport: tuple[int, int] | None) -> None:
         self.program = program
         self.viewport = viewport
         self.proxy = FilteringProxy(BrowserOptions().network_policy(reach=self.reach))
-        self.around = around
         self.claim: ProfileClaim | None = None
         self.routing = Routing()
         self.leases: set[Lease] = set()
@@ -85,11 +78,13 @@ class Run:
         browser, cookies = self.browser, []
         if browser is not None:
             if self.alive():
-                cookies = await _within(browser.passing_cookies()) or []
+                cookies = await within(browser.passing_cookies()) or []
             stages = browser.close_context, browser.close_browser, browser.stop
-            if None in [await _within(_told(stage)) for stage in stages]:
-                await browser.kill()
-        await _within(self.proxy.close())
+            if None in [await within(_told(stage)) for stage in stages]:
+                # one whose last window was closed ends by itself, and writes its logins
+                if browser.is_connected() or not await within(_ended(browser)):
+                    await browser.kill()
+        await within(self.proxy.close())
         if self.claim is not None:
             if self.claim.browser is None:
                 self.claim.drop()
@@ -102,7 +97,13 @@ async def _told(stage: Callable[[], Awaitable[None]]) -> bool:
     return True
 
 
-async def _within(work: Awaitable[Any]) -> Any:
+async def _ended(browser: BrowserDriver) -> bool:
+    while not browser.exited():
+        await asyncio.sleep(ENDED_POLL_S)
+    return True
+
+
+async def within(work: Awaitable[Any]) -> Any:
     """What ``work`` gives, or ``None`` when it fails or takes too long."""
     try:
         return await asyncio.wait_for(work, STAGE_S)
@@ -159,19 +160,12 @@ class Lease:
         routing = self.run.routing
         routing.opening()
         try:
-            page = await self._new_page(timeout)
+            page = await self.run.browser.new_page(timeout)
             await self.fit(page)
             routing.give(page, self.sink)
             return page
         finally:
             routing.opened()
-
-    async def _new_page(self, timeout: float) -> PageDriver:
-        if not self.run.shown:
-            return await self.run.browser.new_page(timeout)
-        # beside the windows, and not as a tab in one of them
-        async with self.run.around():
-            return await self.run.browser.new_window(None, timeout)
 
     async def fit(self, page: PageDriver) -> None:
         """Give ``page`` the size this session asked for."""

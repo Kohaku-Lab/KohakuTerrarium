@@ -16,6 +16,7 @@ from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.store.records.channels import message_window
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.earlier import give_earlier
 from kohakuterrarium.terrarium.channels.pictures import with_files
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -176,7 +177,7 @@ class LocalChanges:
                 )
             if channel not in target.listen_channels:
                 target.listen_channels.append(channel)
-                _channels.tell_of_earlier(engine, target, channel)
+                give_earlier(engine, target, channel)
         else:
             _topo.set_send(engine._topology, creature_id, channel, sending=True)
             if channel not in target.send_channels:

@@ -1,9 +1,9 @@
 """Message actions, as the web's message toolbar: copy, edit and re-run, retry, versions.
 
 In full screen a message is picked with ctrl+↑ (then ↑↓) or a click; its keys are listed on
-the bottom row: ``c`` copy, ``e`` edit (the text goes to the composer; enter re-runs from that
-message, esc or an empty message cancels), ``r`` retry (a new reply to that message), and on a
-turn with several versions ``[`` / ``]`` to switch between them.
+the bottom row: ``c`` copy, ``a`` answer (the next message quotes it), ``e`` edit (the text
+goes to the composer; enter re-runs from that message, esc or an empty message cancels), ``r``
+retry (a new reply to that message), and on a turn with several versions ``[`` / ``]`` to switch between them.
 
 Edit and retry start a new branch of that turn, as the web does: the transcript is redrawn
 from the session's history up to that message, then the new reply streams in below it and
@@ -13,7 +13,13 @@ Switching versions redraws the whole transcript on the chosen branch.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.view.drawn import Recorded
+from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
+from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.pages.graph.budding import bud_of
 from kohakuterrarium.terminal.ktui.history.replay import draw, draw_above
+from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import MediaPlace
 from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.terminal.ktui.history.turns import (
     ALL_TURNS,
@@ -25,12 +31,9 @@ from kohakuterrarium.terminal.ktui.history.turns import (
     shown_branches,
     versions_at,
 )
-from kohakuterrarium.terminal.ktui.notices import EDIT, tell_about
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
-from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
-from kohakuterrarium.terminal.ktui.view.drawn import Recorded
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.answered import part_of_quote, quote_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
@@ -46,8 +49,36 @@ class MessageActions:
         self.shell = shell
         # the message being edited in the composer: (creature id, turn)
         self.editing: tuple[str, int] | None = None
+        # what that message answers
+        self._edited_quote: dict[str, Any] | None = None
         # creatures whose older turns are being loaded
         self._loading: set[str] = set()
+
+    @property
+    def answered(self) -> dict[str, Any] | None:
+        """What the text in the composer answers."""
+        if self.editing is not None:
+            return self._edited_quote
+        return self.shell.composing.quote
+
+    def _answer(self, entry: "Entry", msg: "Message") -> None:
+        """The next message to the creature answers ``msg``."""
+        shell, view = self.shell, entry.view
+        self.cancel_edit()
+        shell.focus(entry.creature.creature_id)
+        shell.composing.follow_conversation()
+        mine = [m for m in view.messages.values() if m is msg or m.kind == "user"]
+        before = mine[: mine.index(msg)][-1:]
+        quote = quote_of(
+            "user" if msg.kind == "user" else "creature",
+            msg.text,
+            msg.turn,
+            name=msg.by,
+            after=before[0].text if before else "",
+        )
+        shell.composing.answer(quote)
+        shell.composer.focus()
+        shell.refresh()
 
     def find(self, node_id: Any) -> "tuple[Entry, Message] | None":
         for entry in self.shell.entries.values():
@@ -70,11 +101,14 @@ class MessageActions:
                 self.shell.spawn(self.load_older(entry))
             case "copy":
                 shell.app.copy(msg.text)
+            case "answer":
+                self._answer(entry, msg)
             case "edit" if self._ready(entry, msg):
                 shell.focus(entry.creature.creature_id)
                 shell.composing.follow_conversation()
                 shell.composing.begin_edit()
                 self.editing = (entry.creature.creature_id, msg.turn)
+                self._edited_quote = msg.quote
                 shell.composer.update(value=msg.text)
                 shell.composer.focus()
                 tell_about(
@@ -115,6 +149,15 @@ class MessageActions:
             self._redraw(entry, turns=2 * more, running=is_open(entry.agent))
         finally:
             self._loading.discard(cid)
+
+    def begin_as_recorded(self, entry: "Entry") -> None:
+        """Show what a bud that joined while ktui runs knows, once it has its record."""
+        store, view = getattr(entry.agent, "session_store", None), entry.view
+        if view.saved or store is None or not bud_of(entry.creature):
+            return
+        view.saved = True
+        view.media = MediaPlace(session_path=store.path)
+        self._redraw(entry, running=is_open(entry.agent))
 
     def _there(self, entry: "Entry") -> bool:
         """Whether the creature's machine can be asked; says so when it is away."""
@@ -159,10 +202,12 @@ class MessageActions:
         if entry is None or not text.strip():
             tell_about(self.shell.app, EDIT, say("edit cancelled"))
             return True
-        self.shell.spawn(self._rerun_edited(entry, turn, text))
+        self.shell.spawn(self._rerun_edited(entry, turn, text, self._edited_quote))
         return True
 
-    def _edit_again(self, entry: "Entry", turn: int, text: str) -> None:
+    def _edit_again(
+        self, entry: "Entry", turn: int, text: str, quote: dict | None
+    ) -> None:
         """What was edited did not go out: it is in the input again, still being edited."""
         shell, cid = self.shell, entry.creature.creature_id
         if (
@@ -170,29 +215,34 @@ class MessageActions:
             or cid != shell.focus_id
             or shell.composing.has_draft
         ):
-            shell.back_to_input(text)
+            shell.back_to_input(text, quote)
             return
         shell.composing.begin_edit()
-        self.editing = (cid, turn)
+        self.editing, self._edited_quote = (cid, turn), quote
         shell.composing.set_text(text)
         tell_about(
             shell.app, EDIT, say("not sent: the server does not answer"), "warning"
         )
         shell.refresh()
 
-    async def _rerun_edited(self, entry: "Entry", turn: int, text: str) -> None:
+    async def _rerun_edited(
+        self, entry: "Entry", turn: int, text: str, quote: dict | None
+    ) -> None:
         agent = entry.agent
         reached = getattr(agent, "reached", None)
         if reached is not None and not await reached():
-            self._edit_again(entry, turn, text)
+            self._edit_again(entry, turn, text, quote)
             return
         await _fresh(agent)
         self._redraw(entry, until=(turn, False))
+        content: Any = text
+        if quote:
+            content = [part_of_quote(quote), {"type": "text", "text": text}]
         await self._run(
             entry,
             turn,
             agent.edit_and_rerun(
-                0, text, turn_index=turn, branch_view=shown_branches(agent) or None
+                0, content, turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
 
@@ -219,8 +269,8 @@ class MessageActions:
         recorded = Recorded(Usage())
         draw(recorded, current_part(agent, turns=1, until=until))
         said = [args for method, args in recorded.calls if method == "user_message"]
-        for text, *_ in said[-1:]:
-            entry.view.render("user_message", text, None, turn)
+        for text, _pending_id, _turn, *beside in said[-1:]:
+            entry.view.render("user_message", text, None, turn, *beside)
         self.shell.refresh()
 
     async def switch(self, entry: "Entry", turn: int, step: int) -> None:

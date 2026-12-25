@@ -269,6 +269,49 @@ describe("RailProjects: a project's sessions", () => {
     w.unmount()
   })
 
+  // A project in which a team of another computer works would be called empty.
+  it("says that a team of another project works in it, and opens that", async () => {
+    api.sessions.list.mockResolvedValue({ sessions: [], total: 0 })
+    const w = mountRail()
+    await flushPromises()
+    const far = projectRow(w, "far")
+    await far.find('[data-test="project-row"]').trigger("click")
+    await flushPromises()
+    expect(far.find('[data-test="project-sessions-empty"]').exists()).toBe(true)
+
+    const conversations = useConversationsStore()
+    const team = { id: "c1", saved_name: "team_s", is_live: true, runtime_id: "rt1" }
+    const row = { ...team, config_name: "Team", project: { id: "busy" }, also_in: ["far"] }
+    api.sessions.listOpen.mockResolvedValue([row])
+    await conversations.fetchAll({ force: true })
+    await flushPromises()
+    expect(far.find('[data-test="project-sessions-empty"]').exists()).toBe(false)
+    expect(far.find('[data-test="project-session-team_s"]').exists()).toBe(false)
+    const openSurface = vi.spyOn(conversations, "openSurface").mockResolvedValue("rt1")
+    await far.find('[data-test="team-here-team_s"]').trigger("click")
+    expect(openSurface).toHaveBeenCalledWith(expect.objectContaining({ id: "c1" }), "chat")
+    w.unmount()
+  })
+
+  it("does not name a team there whose session is in its list, by the name of any part", async () => {
+    const parts = [{ name: "home_s" }, { name: "team_s" }]
+    api.sessions.list.mockResolvedValue({ sessions: [{ name: "home_s", parts }], total: 1 })
+    const w = mountRail()
+    await flushPromises()
+    const team = { id: "c1", saved_name: "team_s", is_live: true, runtime_id: "rt1" }
+    api.sessions.listOpen.mockResolvedValue([
+      { ...team, project: { id: "busy" }, also_in: ["far"] },
+    ])
+    await useConversationsStore().fetchAll({ force: true })
+    const far = projectRow(w, "far")
+    await far.find('[data-test="project-row"]').trigger("click")
+    await flushPromises()
+    expect(far.find('[data-test="teams-here"]').exists()).toBe(false)
+    expect(far.find('[data-test="project-session-home_s"]').exists()).toBe(true)
+    expect(far.find('[data-test="project-session-team_s"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it("reloads the lists of rows left expanded, after a reload and after the cache is cleared", async () => {
     localStorage.setItem("kt.rail.projects.expanded", JSON.stringify(["busy"]))
     setActivePinia(createPinia())

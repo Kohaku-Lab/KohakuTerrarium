@@ -1,0 +1,37 @@
+{
+  "about": "What a text written in Markdown says where plain text is drawn. The page (state/message/plainText.js) and Python (utils/wording/plain.py) must both pass every case: 'one_line' with all white space as one space, 'lines' as it is, 'alone' stay as they are.",
+  "one_line": [
+    ["# Rate limiter design", "Rate limiter design"],
+    ["**Step 1.** The worker reads `batch_1`", "Step 1. The worker reads batch_1"],
+    ["> - [x] *Design* the ~~old~~ _new_ limiter", "Design the old new limiter"],
+    ["See [the docs](https://a.b/c) and ![a chart](x.png)", "See the docs and a chart"],
+    ["Plan ## Goals first", "Plan Goals first"],
+    ["```python print(1) ```", "print(1)"],
+    ["**Step 1 reads the whole file and…", "Step 1 reads the whole file and…"],
+    ["已完成**三項**，其中*一項*待查", "已完成三項，其中一項待查"],
+    ["Run `rm **/*.pyc` and `__main__`", "Run rm **/*.pyc and __main__"],
+    ["## Plan\n\n- one\n- two", "Plan one two"],
+    ["- [x] done\n- [ ] open", "done open"],
+    ["All: - [x] done - [ ] open", "All: done open"],
+    ["Plan: | Line | Stops | |---|:--:| | **North** | 6 |", "Plan: Line Stops North 6"],
+    ["Plan: | Line | Stops | |---|--", "Plan: Line Stops"],
+    ["Plan: | Line | Stops | |---|--…", "Plan: Line Stops …"],
+    ["| Line | Stops |\n|---|--…", "Line Stops"],
+    ["  ", ""]
+  ],
+  "lines": [
+    ["Try:\n```sh\n# not a title\nls *a* *b*\n```\n## Done", "Try:\n# not a title\nls *a* *b*\nDone"],
+    ["| Team | **Days** |\n|:---|---:|\n| North | 3 |\n| a \\| b | |\n\nThen a | b", "Team Days\nNorth 3\na | b\n\nThen a | b"],
+    ["```\n| a | b |\n|---|---|\n```", "| a | b |\n|---|---|"]
+  ],
+  "alone": [
+    "Fix __init__.py and my_var_name",
+    "Rename *.py and *.js files",
+    "What is 2*3*4 or 2 ** 10?",
+    "f(*args, **kwargs) in C:\\Users\\_me\\.kt",
+    "issue #12: a < b > c, array[0](x y)",
+    "a | b in #design, 3 > 2, yes: a || b || c",
+    "ls | grep x | --flag | wc",
+    "#"
+  ]
+}

@@ -3,7 +3,6 @@
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
 from kohakuterrarium.builtins.tools.ask.shown import shelf_of
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.events import create_creature_output_event
@@ -23,13 +22,16 @@ from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.terrarium.tools.permission import join_refusal
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+ask_from_outside = deferred(
+    "kohakuterrarium.builtins.tools.ask.outside:ask_from_outside"
+)
 guests = deferred_module("kohakuterrarium.external.guest")
 
 logger = get_logger(__name__)

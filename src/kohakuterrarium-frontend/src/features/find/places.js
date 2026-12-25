@@ -9,7 +9,6 @@ import { useGemsStore } from "@/state/gems/gems"
 import { openPlace } from "@/features/places/places"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n, wordsOf } from "@/platform/i18n/i18n"
 
@@ -18,7 +17,6 @@ export function usePlaces() {
   const tabs = useTabsStore()
   const gemStore = useGemsStore()
   const auth = useAuthStore()
-  const { hasStudio } = useShellKind()
 
   /** An entry with the words of `find.words.<id>` and, unless it says another, `find.about.<id>`. */
   const entry = (id, icon, label, run, description = t(`find.about.${id}`)) => ({
@@ -57,9 +55,7 @@ export function usePlaces() {
       () => openTab({ kind: "graph", id: "graph" }),
       t("lab.graphAll.hint"),
     ),
-    ...(hasStudio.value
-      ? [page("studio", "i-carbon-tool-box", t("lab.rail.studio"), ["studio"])]
-      : []),
+    page("studio", "i-carbon-tool-box", t("lab.rail.studio"), ["studio"]),
     page("settings", "i-carbon-settings", t("common.settings"), ["settings"], ""),
     entry("stats", "i-carbon-chart-bar", t("shell.stats.title"), () =>
       openTab({ kind: "stats", id: "stats" }),
@@ -102,8 +98,8 @@ export function usePlaces() {
     entry(
       "symbiont",
       "i-carbon-partnership",
-      t("symbionts.invite"),
-      () => openTab({ kind: "symbiont", id: "symbiont" }),
+      t("programs.title"),
+      () => openPlace(["connect"]),
       "",
     ),
   )

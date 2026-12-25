@@ -10,13 +10,13 @@ tags:
 # Terminal interface
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
-runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
+runs in a KT server. `kt` opens it; [Terminal commands](terminal-commands.md) has every way to
 start it, and how to install it; with `pip` it is the extra `ktui`:
 `pip install "kohakuterrarium[ktui]"`.
 
 ```sh
-kt-ui                                  # the launcher
-kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
+kt                                     # the launcher
+kt ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 
@@ -41,10 +41,16 @@ that server has, its [other machines](laboratory.md) included; each session name
 
 `alt+1` to `alt+5` go to a page, `esc` goes back.
 
+The first time you open Graph, Work or `ctrl+k`, a line above the input says what to press, a few steps, with the real
+keys. `alt+l` or leaving the page ends it, and it does not come back by itself. `/lesson` shows one again.
+
 **On a Mac**, `alt` is the Option key, and the terminal has to pass it on. As it comes, Terminal writes a
 sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Terminal tick **Settings > Profiles >
 Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
 **Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
+
+**In xterm**, `alt` with a key writes a letter such as `²` until the line `XTerm*metaSendsEscape: true` is in
+`~/.Xresources` (`xrdb -merge ~/.Xresources` reads it, for windows opened afterwards). `ctrl+k` works without it.
 
 | Page | What it is for |
 | --- | --- |
@@ -76,6 +82,7 @@ than 15 minutes.
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
 | `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
+| `ctrl+↑`, then `a` | In full screen: pick a message, yours or the creature's, and answer it. Your next message quotes how it begins; `esc` takes the quote off. `ctrl+f` finds the message it came from. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
@@ -85,6 +92,7 @@ than 15 minutes.
 | `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
+| `alt+n` | When all creatures of the server have not answered for more than a minute, or their process is stopped: [restart them](serving.md#creatures-in-a-process-of-their-own). |
 | `alt+m` | When a money limit ended the turn: go on with more. |
 | `alt+g` | Download what [opens every kind of sound and video](giving-files.md#sound-and-video), where the creature runs. |
 | `esc` | One step back: close, leave a page, clear the draft. |
@@ -93,6 +101,7 @@ than 15 minutes.
 | `ctrl+z` | On Linux and macOS: put KT aside; `fg` brings it back. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
 | `ctrl+d` | Leave, in an empty input. |
+| `alt+l` | End the short lesson above the input. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -120,7 +129,7 @@ These work in every session, also in one that runs in ktui itself:
 | `/gems` | Your [Gems](gems.md): set one up, talk to it, its diary and list, wake it or let it rest, its settings and chat apps. |
 | `/pearls` | The [pearls](canvas.md) of every session, found by name, text or creature: read one, its versions, copy, delete. |
 | `/studio` | [Creatures of your own](raising-creatures.md): raise one, change one by talking, try it, start it, give it a login or a key it needs, make one of the creature you talk with. |
-| `/invite` | Agents from outside KT, in a session or managing the whole KT ([Symbionts](symbionts.md)): what each did last; write to one, take one out, invite one. |
+| `/invite` | Connect [Claude Code, Codex, agy and others](connect-agents.md): in this team, in this session, or managing the whole KT. Also who came in from outside ([Symbionts](symbionts.md)) and what each did last; write to one, take one out. |
 | `/sessions` | The saved sessions: rename, pin, hide, delete one, or go on with it. |
 | `/usage` | What all sessions used and cost, by day, model and session, and what is left of subscriptions. |
 | `/space` | What sessions take on the disk, and the files that may go. |
@@ -161,7 +170,7 @@ Every creature has a conversation, a draft and a queue of its own.
 - `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
-  decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
+  decision or takes the mark away, `c` copies it, `n` has those who read it later read it now (`/now`: all that waits in the channel). `/find` shows what was decided and finds messages by their words or writer.
 - `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on. `esc` twice stops everybody who works there.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
@@ -172,9 +181,10 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
-| `e` | Change the channel, or how many creatures this one may spawn. |
+| `d`, `g` | The creature [becomes two](become-two.md); one that came out of another gives back what it learned and leaves. |
+| `e` | Change the channel and when its messages are read; on a crossing, when this creature reads them there; on a creature, how many it may spawn. |
 | `x` | Remove the creature or the channel. |
-| `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
+| `i` | Connect [Claude Code, Codex, agy and others](connect-agents.md): as a creature of this team, into the session, or to manage KT. |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
 ### On several machines
@@ -215,7 +225,8 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/setup`, `/login <provider>` | Connect a model, or install the packages KT recommends (`kt-biome`); sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/lesson [work\|graph\|palette]` | Show how the Work page, the Graph page or `ctrl+k` works, by doing it. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
 | `/look` | Another picture for this creature. The Graph page shows it; `p` there changes that of the selected creature. |
@@ -238,12 +249,12 @@ thing has the same name as on the web page.
 ## Colours and the terminal
 
 With the theme `auto`, which ktui starts with, it is dark in a dark terminal and light in a light one.
-On Windows it is dark. `/theme` chooses one that stays.
+`/theme` chooses one that stays.
 
 - **ssh and tmux** need no setting. Text you select goes to the clipboard of the computer you sit at, if
   its terminal takes it (OSC 52); in tmux it is also in the tmux buffer.
-- **GNU screen** with a Chinese, Japanese or Korean language counts lines and dots as two columns. Put
-  `cjkwidth off` into `~/.screenrc`. ktui says so when it starts there.
+- **A terminal that draws lines and dots two columns wide** (GNU screen with a Chinese, Japanese or
+  Korean language) gets plainer signs in their place, so everything stays where it belongs.
 
 ## Where it is kept
 

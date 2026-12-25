@@ -26,16 +26,14 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import forget_gra
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
-    from kohakuterrarium.terrarium.service.service import (
-        CreatureInfo,
-        TerrariumService,
-    )
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
 logger = get_logger(__name__)
 
@@ -52,10 +50,11 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     await delete_waiting_copies(service, node_id)
     await delete_waiting_pearls(service, node_id)
     while node_id in service.connected_nodes():
-        creatures = await service.list_creatures()
+        creatures = await service.list_creatures(nodes={node_id})
         if node_id not in service.unanswered_nodes():
             if await carry_out(service):
-                creatures = await service.list_creatures()
+                creatures = await service.list_creatures(nodes={node_id})
+            _leave_taken(service, node_id)
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             if service.team_names is not None:
@@ -81,27 +80,35 @@ async def stop_returned(
         forget_graphs(service, [session_id])
         return
     if session_id not in meta:
-        await _enter(service, node_id, await service.list_creatures())
+        there = await service.list_creatures(nodes={node_id})
+        await _enter(service, node_id, there)
     await stop_members(service, [session_id], **how)
 
 
 async def follow_sessions(
-    service: "TerrariumService", *, nodes: Collection[str] | None = None
+    service: "MultiNodeTerrariumService",
+    *,
+    nodes: Collection[str] | None = None,
+    wait: bool = False,
 ) -> None:
     """Take in what the workers run now, or those of ``nodes`` alone.
 
     Sessions that ended leave the registry, those that a merge or a split began come
     in, and the others get their present creatures and status. What a worker that
-    does not answer ran last stays.
+    does not answer ran last stays, as that of one that answers late does until then.
+    With ``wait`` the ``nodes`` are waited for.
     """
-    asked = {} if nodes is None else {"nodes": nodes}
+    late: set[str] = set()
     try:
-        creatures = await service.list_creatures(**asked)
+        if wait:
+            creatures = await service.list_creatures(nodes=nodes)
+        else:
+            creatures, late = await list_soon(service, nodes=nodes)
     except Exception as exc:  # noqa: BLE001 - what is known stays
         logger.debug("creatures of the workers not read", error=str(exc))
         return
     answered = set(getattr(service, "connected_nodes", tuple)())
-    answered -= set(getattr(service, "unanswered_nodes", dict)())
+    answered -= late | set(getattr(service, "unanswered_nodes", dict)())
     if nodes is not None:
         answered &= set(nodes)
     sessions: dict[str, dict[str, Any]] = {}
@@ -173,6 +180,19 @@ async def _facts_of(
     except Exception as exc:  # noqa: BLE001 - a worker without the operation
         logger.info("worker does not describe its sessions", error=str(exc))
         return {session_id: {} for session_id in session_ids}
+
+
+def _leave_taken(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Give up the sessions of a worker that somebody took while it was away without
+    asking this host, as ``kt resume --here`` in a terminal does."""
+    known, homes = meta_for(service), graph_homes(service)
+    for graph_id, meta in list(known.items()):
+        if meta.get("on_node") != node_id or homes.get(graph_id) != node_id:
+            continue
+        if is_being_resumed(service, graph_id):
+            continue
+        if retire_taken(service, node_id, graph_id):
+            del known[graph_id]
 
 
 async def _enter(

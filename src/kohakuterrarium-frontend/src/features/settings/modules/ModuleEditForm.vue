@@ -49,7 +49,7 @@
     </component>
 
     <!-- status indicator (auto-sync) ─────────────────────────── -->
-    <div v-if="entries.length && (!partOfDraft || status === 'error')" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
+    <div v-if="entries.length" class="flex items-center gap-1.5 pt-1" :class="layout.spacious ? 'kt-text-caption text-warm-500 min-h-4' : 'kt-text-micro text-warm-400 italic h-4'">
       <span v-if="status === 'saving'" class="flex items-center gap-1">
         <span class="i-carbon-renew animate-spin kt-text-micro" />
         {{ layout.saving || "saving…" }}
@@ -87,7 +87,6 @@ import FoldSummary from "@/design/FoldSummary.vue"
  */
 
 const SAVE_DEBOUNCE_MS = 500
-const DRAFT_DEBOUNCE_MS = 100
 const SAVED_FLASH_MS = 1500
 
 const props = defineProps({
@@ -101,8 +100,6 @@ const props = defineProps({
   submitFn: { type: Function, required: true },
   presentation: { type: Function, default: null },
   disabled: { type: Boolean, default: false },
-  /** The values belong to a draft that the parent saves, so nothing is said of saving here. */
-  partOfDraft: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(["applied"])
@@ -309,13 +306,10 @@ async function saveChanges() {
 
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(
-    () => {
-      saveTimer = null
-      flushSave()
-    },
-    props.partOfDraft ? DRAFT_DEBOUNCE_MS : SAVE_DEBOUNCE_MS,
-  )
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    flushSave()
+  }, SAVE_DEBOUNCE_MS)
 }
 
 watch(

@@ -1,9 +1,14 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.rejoined`."""
 
+import asyncio
+
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.studio.sessions import rejoined
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.multi_node import late
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
+from tests.unit.terrarium.multi_node.test_service import _make_service
 
 
 def _creature(creature_id: str, graph_id: str, *, privileged: bool = True, **fields):
@@ -103,6 +108,30 @@ async def test_a_team_is_entered_under_its_own_name_with_its_leader():
     ]
 
 
+async def test_a_session_that_a_terminal_took_meanwhile_is_left_to_it():
+    """The host would show the worker's side alone, and keep nothing of either."""
+    host = _Host(
+        [("desk", _creature("lead_1", "g1"))], {"g1": {"path": "", "meta": {}}}
+    )
+    host.asks, host._host, host._retiring = [], host, {}
+    host._home = {}
+
+    async def request(**ask):
+        host.asks.append((ask["to_node"], ask["type"], ask["body"]["known"]))
+        return {}
+
+    host.request = request
+    await rejoined.learn_sessions(host, "desk")
+    assert list(meta_for(host)) == ["g1"]
+    # What `kt resume --here` writes into the file while the machine is away.
+    host._record.saved_owner = lambda _graph: "_host"
+    host._record.saved_ends = lambda _graph, _node: {"lead": 7}
+    await rejoined.learn_sessions(host, "desk")
+    await asyncio.gather(*host._retiring.values())
+    assert host.asks == [("desk", "set_aside", {"lead": 7})]
+    assert not meta_for(host)
+
+
 def _bridge(peer, peer_graph, channel, *, hears):
     return {
         "graph_id": "g1",
@@ -113,30 +142,52 @@ def _bridge(peer, peer_graph, channel, *, hears):
     }
 
 
-async def test_a_session_follows_the_creatures_that_stay_in_it():
+async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
+    monkeypatch.setattr(late, "SOON_SECONDS", 0.01)
     team = [_creature("lead_1", "g1"), _creature("scout_2", "g1", privileged=False)]
-    host = _Host([("desk", c) for c in team], {"g1": {"meta": {"name": "crew"}}})
+    host = _make_service({"desk": team})
+    desk, asked = host._remotes["desk"], []
+
+    async def facts(name, *, node):
+        asked.append(name)
+        return {"g1": {}, "g2": {"meta": {"name": "crew · lead"}}}
+
+    host.node_call = facts
     known = meta_for(host)
     known["g1"] = {"on_node": "desk", "creature_id": "lead_1", "name": "crew"}
     known["g1"] |= {"creature_ids": ["lead_1", "scout_2"], "model": "of the lead"}
     known["old"] = {"on_node": "desk", "creature_id": "gone_0"}
     await rejoined.follow_sessions(host)
-    assert set(known) == {"g1"} and host.asked == []
+    assert set(known) == {"g1"} and asked == []
 
-    # The leader goes on elsewhere: a machine that is still greeted, or does not
-    # answer, changes nothing yet.
-    now = [("desk", _creature("lead_1", "g2")), ("desk", team[1])]
-    host = _Host(now, {"g1": {}, "g2": {"meta": {"name": "crew · lead"}}})
-    meta_for(host).update(known)
-    host.silent = 2
-    await rejoined.follow_sessions(host)
-    assert set(meta_for(host)) == {"g1"}
+    # The leader goes on elsewhere: a machine that does not answer, is late or still
+    # greeted, changes nothing yet.
+    desk._creatures = [_creature("lead_1", "g2"), team[1]]
+    lists, answers, told = desk.list_creatures, asyncio.Event(), asyncio.Event()
+    host.on_machines.append(told.set)
+
+    async def silent():
+        raise RequestTimeoutError("no answer")
+
+    async def list_late():
+        await answers.wait()
+        return await lists()
+
+    for answer in (silent, list_late):
+        desk.list_creatures = answer
+        await rejoined.follow_sessions(host)
+        assert known["g1"]["creature_ids"] == ["lead_1", "scout_2"]
+        assert set(known) == {"g1"}
+    told.clear()
+    answers.set()
+    await asyncio.wait_for(told.wait(), 2.0)
+    desk.list_creatures = lists
     host._record.joining = {"desk"}
     await rejoined.follow_sessions(host)
-    assert set(meta_for(host)) == {"g1"}
+    assert set(known) == {"g1"}
     host._record.joining = set()
-    await rejoined.follow_sessions(host, nodes={"desk"})
-    left, began = meta_for(host)["g1"], meta_for(host)["g2"]
+    await rejoined.follow_sessions(host, nodes={"desk"}, wait=True)
+    left, began = known["g1"], known["g2"]
     assert (left["name"], left["creature_id"], left["model"]) == ("crew", "scout_2", "")
     assert (began["name"], began["creature_ids"]) == ("crew · lead", ["lead_1"])
 

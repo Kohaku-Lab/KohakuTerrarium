@@ -58,20 +58,29 @@ def shares_of(messages: Sequence[Message], room: Room, sees: bool) -> list[Share
     return shares
 
 
+def split(left: int, files: int, pictures: int) -> tuple[int, int]:
+    """Of ``left`` tokens the part of each of ``files``, and how many ``pictures`` fit."""
+    of_pictures = left // 2 if files else left
+    shown = min(pictures, max(1, of_pictures // PICTURE_TOKENS))
+    of_files = max(left // 2, left - shown * PICTURE_TOKENS)
+    return max(1, of_files // max(1, files)), shown
+
+
+def left_beside(room: Room, words: int) -> int:
+    """The tokens of a small ``room`` for the files and pictures beside ``words``."""
+    # In steps, so that a word more or less in a result changes nothing.
+    step = room.tokens // 16
+    return max(room.attached, room.results - ceil(words / step) * step)
+
+
 def _shared(messages: Sequence[Message], room: Room, sees: bool) -> list[Share]:
     files = sum(len(files_of(one)) for one in messages)
     pictures = [len(pictures_of(one)) if sees else 0 for one in messages]
     if not files and not any(pictures):
         return [Share()] * len(messages)
-    # In steps, so that a word more or less in a result changes nothing.
-    step = room.tokens // 16
     words = sum(closer_tokens(one.get_text_content()) for one in messages)
-    left = max(room.attached, room.results - ceil(words / step) * step)
-    of_pictures = left // 2 if files else left
-    shown = min(sum(pictures), max(1, of_pictures // PICTURE_TOKENS))
-    of_files = max(left // 2, left - shown * PICTURE_TOKENS)
+    of_file, shown = split(left_beside(room, words), files, sum(pictures))
     shares = []
-    of_file = max(1, of_files // max(1, files))
     for count in pictures:
         taken = min(count, shown)
         shares.append(Share(of_file, taken if sees else None))
@@ -113,4 +122,12 @@ def cut_parts(
     return cut
 
 
-__all__ = ["Share", "cut_parts", "files_of", "pictures_of", "shares_of"]
+__all__ = [
+    "Share",
+    "cut_parts",
+    "files_of",
+    "left_beside",
+    "pictures_of",
+    "shares_of",
+    "split",
+]

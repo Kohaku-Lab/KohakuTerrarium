@@ -43,6 +43,7 @@ from kohakuterrarium.terminal.ktui.asked.card import (
 from kohakuterrarium.terminal.ktui.asked.pending import Pending, clip_rows
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
+from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -117,9 +118,10 @@ class Interactions:
         self._notice: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
-        # its dialog as it is drawn, and the title of that
+        # its dialog as it is drawn, the title of that, and whether it takes the keys
         self._dialog: Node | None = None
         self._head = ""
+        self._takes_keys = False
         # the one that opened by itself after an answer
         self._followed: Pending | None = None
         # when the last answer was given here, None once something was pressed after it, and
@@ -164,7 +166,6 @@ class Interactions:
         if pending.spec is not None:
             self._follow_up(pending, pending.spec)
         self._queue(pending)
-        pending.hold_call(True)
         if event.timeout_s:
             loop = asyncio.get_running_loop()
             self._timers[pending.id] = loop.call_later(
@@ -175,11 +176,14 @@ class Interactions:
         first = self.current is None or (
             pending.waits and not self.current.waits and self._open is None
         )
-        if first:
-            self._announce(pending)
-        else:
-            self.redraw()
-        self.shell.refresh()
+        # The question, its call and the live row are never seen without each other.
+        with self.app.batch():
+            pending.hold_call(True)
+            if first:
+                self._announce(pending)
+            else:
+                self.redraw()
+            self.shell.refresh()
         if pending.id == self.wanted:
             self.wanted = ""
             self.shell.spawn(self._open_first(pending))
@@ -406,7 +410,8 @@ class Interactions:
         if hidden:
             more = many(hidden, "… {n} more line", "… {n} more lines")
             lines.append(Text(more, tone="muted"))
-        lines.append(Text(self._hint(pending, opened), tone="muted"))
+        hint = self._hint(pending, opened and self._takes_keys)
+        lines.append(Text(hint, tone="muted"))
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
@@ -471,11 +476,7 @@ class Interactions:
         beside the side panels, the question and the hints."""
         columns, lines = shutil.get_terminal_size((100, 30))
         if self.shell.mode == "fullscreen":
-            width, rows = (
-                columns - self.shell.chrome.beside_chat(columns),
-                lines // 3 - 4,
-            )
-            width -= 4
+            width, rows = self.shell.chrome.columns(CHAT) - 4, lines // 3 - 4
         else:
             width, rows = columns - 6, lines // 2 - 4
         rows = max(2, rows)
@@ -559,6 +560,7 @@ class Interactions:
         if self._open is not None:
             _, task = self._open
             self._open = self._dialog = self._followed = None
+            self._takes_keys = False
             task.cancel()
 
     async def _ask(self, pending: Pending, unseen: float = 0.0) -> None:
@@ -579,12 +581,23 @@ class Interactions:
             self._dialog = node
             self._title()
             self.app.on("change", node)(typed)
+            if not self._takes_keys:
+                self._takes_keys = True
+                self.redraw()
+
+        def following(answer: Any) -> Component | None:
+            """The line for words, which stays while nothing stands in it."""
+            if answer == OWN_WORDS:
+                pending.in_words = True
+            elif str(answer).strip() or pending.spec is None or pending.remarks:
+                return None
+            return pending.dialog(self._clipped or more, self._head)
 
         try:
-            while answer in (SHOW_ALL, OWN_WORDS, REMARK, LEAVE_OUT):
+            while answer in (SHOW_ALL, REMARK, LEAVE_OUT):
                 self._head = pending.head(self._who(pending), self._place(pending))
                 shown = pending.dialog(self._clipped or more, self._head)
-                answer = await self.shell.dialog(shown, opened, unseen)
+                answer = await self.shell.dialog(shown, opened, unseen, following)
                 unseen = 0.0
                 if answer == SHOW_ALL:
                     if self.shell.mode == "fullscreen":
@@ -595,8 +608,6 @@ class Interactions:
                         await self._show_parts(pending, pending.spec)
                     else:
                         self._show_all(pending)
-                elif answer == OWN_WORDS:
-                    pending.in_words = True
                 elif answer == REMARK:
                     await self._remark(pending)
                 elif answer == LEAVE_OUT:
@@ -605,6 +616,7 @@ class Interactions:
             self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
                 self._open = self._dialog = self._followed = None
+                self._takes_keys = False
         if pending not in self.items:
             return
         if answer is None or answer == LATER:

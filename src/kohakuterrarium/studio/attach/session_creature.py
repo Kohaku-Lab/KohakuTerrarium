@@ -1,12 +1,13 @@
 """Find the creature a session-scoped client connection refers to."""
 
-from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Collection, Iterable
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import creatures_in
+from kohakuterrarium.terrarium.multi_node.routing import creatures_called, creatures_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -66,9 +67,10 @@ async def find_session_creature(
     matches. :data:`ANY_SESSION` searches every session.
     """
     if session_id == ANY_SESSION:
-        everywhere = await service.list_creatures()
+        everywhere = await creatures_called(service, name_or_id)
         return pick_creature(everywhere, name_or_id, one_session=False)
-    return pick_creature(await _of_session(service, session_id), name_or_id)
+    called = partial(pick_creature, name_or_id=name_or_id)
+    return called(await _of_session(service, session_id, called))
 
 
 async def find_spoken_to(
@@ -81,14 +83,17 @@ async def find_spoken_to(
 
 
 async def _of_session(
-    service: "TerrariumService", session_id: str
+    service: "TerrariumService",
+    session_id: str,
+    is_there: "Callable[[Collection[CreatureInfo]], Any]" = bool,
 ) -> "list[CreatureInfo]":
-    """The creatures of a session, in the order of its own list."""
+    """The creatures of a session, in the order of its own list; ``is_there`` is as
+    for :func:`creatures_in`."""
     scope = record_of(service).team_of(service, session_id)
     # the order of the session's own list: this computer first, then graph by graph
     here = {graph_id for graph_id in scope if is_here(service, graph_id=graph_id)}
     return sorted(
-        await creatures_in(service, scope),
+        await creatures_in(service, scope, is_there),
         key=lambda info: (info.graph_id not in here, info.graph_id),
     )
 

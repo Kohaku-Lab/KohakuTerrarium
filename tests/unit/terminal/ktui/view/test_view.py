@@ -105,6 +105,21 @@ def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, sub
     assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
 
 
+@pytest.mark.parametrize("kind", ["tool_start", "subagent_start"])
+def test_a_call_that_runs_is_no_longer_being_written(app, kind):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.set_focused(True)
+    view.render("status_on")
+    view.render("args_progress", "explore", 66)
+    app.sync()
+    assert "writing explore" in "\n".join(app.screen())
+    view.render(kind, "j1", "explore", "the tides", False)
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "explore" in shown and "writing" not in shown
+
+
 @pytest.mark.parametrize(
     "error, user, said",
     [
@@ -440,6 +455,29 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_done_until_then(app)
     assert "/late" in late and "Stopped by you" in after
 
 
+def test_a_limit_can_be_raised_until_the_creature_goes_on(app):
+    """A goal is given turns meanwhile, which the limit lets do nothing."""
+    parts = {"code": "cost_reached", "limit": "1.00", "used": "1.20", "more": "1.00"}
+    begins, ends = {"type": "processing_start"}, {"type": "processing_end"}
+    told = {"error_type": "Stopped", "error": "the money limit", "stop_parts": parts}
+    events = [
+        begins,
+        {"type": "text_chunk", "content": "Half the wall"},
+        {"type": "processing_error", **told},
+        ends,
+        begins,
+        ends,
+    ]
+    lines = Lines(app, inline=False)
+    replay(lines.view, events)
+    assert lines.view.may_allow_more
+    lines.view.processing = True
+    assert not lines.view.may_allow_more
+    lines.view.processing = False
+    replay(lines.view, [begins, {"type": "text_chunk", "content": "It stands"}, ends])
+    assert not lines.view.may_allow_more
+
+
 def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     view = CreatureView(app, "c", "coder")
     view.set_focused(True)
@@ -455,6 +493,71 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     app.sync()
     shown = "\n".join(app.screen())
     order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
+    assert order == sorted(order), shown
+
+
+REPLY = """First words.
+
+{block}
+
+Last words."""
+BLOCKS = [
+    "```python\ndef one(text):\n\n    return text\n```",
+    "| a | b |\n| --- | --- |\n| one | two |",
+    '<ui title="Cost">\n<stat label="Seats">8</stat>\n</ui>',
+]
+
+
+@pytest.mark.parametrize("block", BLOCKS)
+def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+
+    def shown() -> list[str]:
+        app.sync()
+        return [row.rstrip() for row in app.screen() if row.strip()]
+
+    def parts(told: list[str]) -> list[str]:
+        """Without the command; a reply that goes on below it has its mark again."""
+        return [row.lstrip(" ●") for row in told if "jobs" not in row.lower()]
+
+    reply = REPLY.format(block=block)
+    whole = CreatureView(app, "a", "whole", ui=ui)
+    whole.render("text", reply)
+    whole.render("status_off")
+    rows = shown()
+    for cut in range(len(reply)):
+        view = CreatureView(app, "c", "coder", ui=ui)
+        view.render("text", reply[:cut])
+        view.aside("user_message", "/jobs", None)
+        view.aside("markdown_notice", "/jobs", "No jobs run", False)
+        view.render("text", reply[cut:])
+        view.render("status_off")
+        assert parts(shown()) == parts(rows), cut
+        # and so it is when the session is read again
+        answer = {"command": "/jobs", "detail": "No jobs run"}
+        events = [
+            {"type": "text", "content": reply[:cut]},
+            {"type": "activity:command_result", **answer},
+            {"type": "text", "content": reply[cut:]},
+            {"type": "processing_end"},
+        ]
+        replay(CreatureView(app, "r", "read", ui=ui), events, dividers=False)
+        assert parts(shown()) == parts(rows), cut
+
+
+def test_an_older_reply_with_a_form_is_drawn_to_its_end(app):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+    view = CreatureView(app, "c", "coder", ui=ui)
+    view.render("older", 1)
+    view.render("text", "The newest reply")
+    above = view.above()
+    above.view.render("text", REPLY.format(block=BLOCKS[2]))
+    above.done(0, False)
+    app.sync()
+    shown = "\n".join(app.screen())
+    order = [shown.index(part) for part in ("First words", "Last words", "The newest")]
     assert order == sorted(order), shown
 
 

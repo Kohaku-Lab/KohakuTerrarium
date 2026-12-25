@@ -1,4 +1,8 @@
-"""Join a client's websocket with a stream that runs on a node."""
+"""Join a client's websocket with a stream that runs on a node.
+
+A client that takes groups gets the frames that are ready together in one message,
+``{"type": "frames", "frames": [...]}``, in their order; a single one comes as itself.
+"""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -9,6 +13,7 @@ from fastapi import WebSocket
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.json_text import json_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -19,6 +24,10 @@ operations.load()
 NODE_LOST_CLOSE_CODE = 1012
 # Why a connection ends whose session lost the machine of a part.
 NODE_LOST = "node lost"
+
+
+# So many frames at most are one message.
+FRAMES_PER_GROUP = 256
 
 
 # Turns a frame of the node into the one the client gets, as JSON or bytes, or drops it.
@@ -44,13 +53,14 @@ async def bridge_stream(
     *,
     show: ShowFrame | None = None,
     take: TakeFrame | None = None,
+    groups: bool = False,
 ) -> None:
     """Pass frames both ways until the client leaves or the stream ends.
 
     A stream that ends closes the websocket; with the node lost, the close code
-    says so.
+    says so. ``groups``: the client takes several frames in one message.
     """
-    outgoing = asyncio.create_task(_send_frames(websocket, stream, show))
+    outgoing = asyncio.create_task(_send_frames(websocket, stream, show, groups))
     incoming = asyncio.create_task(_receive_frames(websocket, take or stream.send))
     try:
         await asyncio.wait({outgoing, incoming}, return_when=asyncio.FIRST_COMPLETED)
@@ -93,18 +103,33 @@ async def _receive_frames(websocket: WebSocket, take: TakeFrame) -> None:
 
 
 async def _send_frames(
-    websocket: WebSocket, stream: NodeStream, show: ShowFrame | None
+    websocket: WebSocket, stream: NodeStream, show: ShowFrame | None, groups: bool
 ) -> None:
     async for frame in stream:
-        if show is not None and (frame := await show(frame)) is None:
-            continue
+        frames = [frame, *(stream.waiting(FRAMES_PER_GROUP - 1) if groups else ())]
+        if show is not None:
+            shown = [await show(one) for one in frames]
+            frames = [one for one in shown if one is not None]
+        await send_together(websocket, frames)
+
+
+async def send_together(
+    websocket: WebSocket, frames: list[dict[str, Any] | bytes]
+) -> None:
+    """Send ``frames`` as one message. One that is not JSON must not end the connection."""
+    if len(frames) > 1:
+        try:
+            await websocket.send_text(json_text({"type": "frames", "frames": frames}))
+            return
+        except (TypeError, ValueError):
+            pass
+    for frame in frames:
         try:
             if isinstance(frame, bytes):
                 await websocket.send_bytes(frame)
-                continue
-            await websocket.send_json(frame)
+            else:
+                await websocket.send_text(json_text(frame))
         except (TypeError, ValueError) as exc:
-            # A frame that is not JSON must not end the connection.
             logger.warning(
                 "frame not sent to the client",
                 frame_type=frame.get("type"),
@@ -114,9 +139,11 @@ async def _send_frames(
 
 
 __all__ = [
+    "FRAMES_PER_GROUP",
     "NODE_LOST",
     "NODE_LOST_CLOSE_CODE",
     "bridge_stream",
     "next_frame",
     "refuse_client",
+    "send_together",
 ]

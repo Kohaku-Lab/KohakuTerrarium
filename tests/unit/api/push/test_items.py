@@ -85,6 +85,10 @@ def test_what_one_restart_cut_off_is_one_notification_for_all_sessions():
     assert (about["id"], about["body"]) == ("cut_off:b1", "3 were cut off")
     body = told(rows[:1], words)["body"]
     assert "ann, bob" in body and body.endswith("was cut off")
+    crash = [_row(id=name, cut_off=[{**cut, "crashed": True}]) for name in "st"]
+    crashed = {**words, "crashedBody": "{target} ended", "crashedMany": "{n} ended"}
+    assert told(crash, crashed)["body"] == "2 ended"
+    assert told(crash[:1], crashed)["body"].endswith("bob ended")
     # A device that signed up before these words were there is told all the same.
     assert told(rows[:1], {"waitingBody": "{target} waits"})["body"].endswith("waits")
 
@@ -190,3 +194,12 @@ def test_a_copy_is_told_until_it_is_seen_and_leads_to_itself(more, place):
         message = json.loads(opening(item, _device(words)))
         assert (message["title"], message["body"]) == (title, "Shed")
         assert (message["place"], message["asks"]) == (place, "")
+
+
+def test_a_notification_says_the_words_of_an_answer_without_its_marks():
+    row = _row(title="", preview="Plan **the** line", turn=_turn("completed"))
+    (item,) = read_items([row], {"s": ASKED}).items.values()
+    words = {"completedTitle": "Done", "completedBodySummary": "{target}: {summary}"}
+    answer = "## Plan\n\n| Line | Stops |\n|---|---|\n| **North** | 6 |"
+    text = opening(item, _device(words, preview=True), answer).decode()
+    assert "Plan the line · ann: Plan Line Stops North 6" in text

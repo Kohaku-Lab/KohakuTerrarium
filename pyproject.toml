@@ -43,9 +43,13 @@ dependencies = [
     "pydantic-core>=2.41.0,<2.42",
     "rich>=14.0.0",
     "prompt_toolkit>=3.0.0",
+    # Finds the pictures a Markdown text shows (rich and textual have it too).
+    "markdown-it-py>=3.0.0",
     "pyyaml>=6.0.0",
     # Reads the python_dependencies of packages.
     "packaging>=24.0",
+    # Python 3.10 has no reader of TOML.
+    "tomli>=2; python_version < '3.11'",
     "ruamel.yaml>=0.18.0",
     "jinja2>=3.1.0",
     # Wide pin: PyPI 1.x on desktop, Chaquopy's 0.3.23 on Android; the cst.*
@@ -54,17 +58,25 @@ dependencies = [
     "aiofiles>=25.1.0",
     "pathspec>=1.1.1,<2",
     "python-dotenv>=1.0.0",
-    # >=1.3.0: use_pickle=False also refuses to read pickles. The floor here
-    # drives the Android wheel URL ref.
-    "kohakuvault>=1.3.0,<2",
+    # >=1.4.1: all tables of a session are written with one commit (Vault.batch), and
+    # a segment of a conversation holds bytes.
+    # The floor here drives the Android wheel URL ref.
+    "kohakuvault>=1.4.1,<2",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",
     # Pure-Python git fallback for `kt install <url>` where no `git` binary
     # exists (e.g. Android).
     "dulwich>=0.22",
+    # What dulwich connects through; KT gives it the proxy and the certificates.
+    "urllib3>=2.2.2",
     # API server
     "fastapi>=0.115.0",
+    # What FastAPI, httpx and MCP are made of, and KT imports itself: the versions
+    # follow theirs.
+    "starlette",
+    "anyio>=4.5",
+    "certifi",
     # FastAPI 0.165.1 calls get_logger with positional arguments removed in 1.46.
     "opentelemetry-api<1.46",
     # [standard] (uvloop/httptools/watchfiles) is stripped on Android by
@@ -81,6 +93,8 @@ dependencies = [
     "segno>=1.6.0",
     # Web tools
     "trafilatura>=2.0.0",
+    # Its version follows trafilatura; Chaquopy has 5.3.0.
+    "lxml",
     "ddgs>=9.0.0",
     # PDF reading; stripped on Android by postcreate.py (no Chaquopy wheel,
     # consumers lazy-import so absence degrades gracefully).
@@ -99,6 +113,8 @@ dependencies = [
     "primp>=1.3.0",
     # Lightweight embeddings (no pytorch)
     "model2vec>=0.8.0",
+    # The vectors of the search and the samples of a sound. Chaquopy has 1.26.2.
+    "numpy>=1.26",
     # Direct deps for the Android wheel URL refs (transitive via model2vec).
     # tokenizers capped <0.24 so the [full] extra's sentence-transformers
     # stays solvable.
@@ -118,10 +134,8 @@ Issues = "https://github.com/Kohaku-Lab/KohakuTerrarium/issues"
 
 [project.scripts]
 kt = "kohakuterrarium.__main__:main"
-# ktui: launcher, start, resume, attach to a session in a server.
+# `kt ui`, `kt cli` and `kt tui` in one word.
 kt-ui = "kohakuterrarium.doors:ui"
-# kt-ui opening inline / hybrid and full screen (the rich CLI / Textual TUI when kohakutui is
-# not installed).
 kt-cli = "kohakuterrarium.doors:cli"
 kt-tui = "kohakuterrarium.doors:tui"
 # What an agent outside KT (Claude Code, Codex, ...) uses inside a session.
@@ -183,10 +197,10 @@ keychain = [
     "keyring>=25.0.0",
 ]
 
-# ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
-# one-line installers include it.
+# ktui, the terminal front end that `kt` opens. Release trees and the one-line installers
+# include it.
 ktui = [
-    "kohakutui>=0.3.16",
+    "kohakutui>=0.4.0,<0.5",
 ]
 
 full = [
@@ -203,7 +217,6 @@ dev = [
     "keyring>=25.0.0",
     "python-xlib>=0.33",
     "av>=14.2.0",
-    "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",
     "black>=26.3.0",
@@ -227,6 +240,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.builtins.tool_words" = ["*.json"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.studio.raising.keeper" = ["creature/*"]
+"kohakuterrarium.studio.lessons" = ["lessons.json", "texts/*.json"]
 "kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
 "kohakuterrarium.computer.windows.seat" = ["*.ps1"]
@@ -234,6 +248,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.api.remote_access.agents.signin" = ["page.html"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
 "kohakuterrarium.launcher" = ["*.ps1"]
+"kohakuterrarium.utils.former" = ["places.json"]
 "kohakuterrarium.looks" = ["looks.json", "small/*.webp"]
 "kohakuterrarium.llm.sign_in" = ["page.html"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
@@ -315,12 +330,17 @@ requires = [
 
 # ── Android (Briefcase APK / AAB) ─────────────────────────────────────
 # Ships the framework wheel + deps (from [project] above, wheeled by
-# Chaquopy), the Vue web_dist, and a per-ABI busybox for the bash tool.
-# Custom Java (MainActivity + KohakuHostService) and the busybox are copied
-# in by packaging/android/postcreate.py after `briefcase create android`.
+# Chaquopy), the Vue web_dist, and bash and git with a loader for programs
+# (packaging/android/programs). They and our Java are copied in by
+# packaging/android/postcreate.py after `briefcase create android`.
 [tool.briefcase.app.kohakuterrarium.android]
-# No sources/requires overrides: deps come from [project], no Android-only extras.
-requires = []
+# What the app cannot install later, because it has no pip: the client library of the
+# package kt-claude-code (its Python code, not the program), and zstd, in which the
+# program arrives.
+requires = [
+    "claude-agent-sdk>=0.2.168,<0.3",
+    "zstandard>=0.22",
+]
 
 # Pinned to Briefcase's own defaults (it warns when unset). See
 # https://briefcase.readthedocs.io/en/stable/reference/platforms/android/gradle.html
@@ -331,6 +351,8 @@ build_gradle_dependencies = [
     "androidx.appcompat:appcompat:1.6.1",
     "androidx.constraintlayout:constraintlayout:2.1.4",
     "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
+    # Runs a script before those of a page: PageBridge.java.
+    "androidx.webkit:webkit:1.12.1",
 ]
 # minSdk 26 (Android 8.0): MainActivity uses APIs (Files.readAllBytes,
 # String.join, startForegroundService) that need 26 without desugaring.
@@ -342,6 +364,18 @@ target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
 version_code = "20207000"
+# Programs in jniLibs (packaging/android/programs) are started, not only loaded, so they
+# have to lie on the disk as files; stripping again would only touch them.
+build_gradle_extra_content = """
+android {
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ["**/libktmusl.so", "**/libbash.so", "**/libgit.so", "**/libgitremote.so"]
+        }
+    }
+}
+"""
 # arm64-v8a only — covers ~99% of physical devices; x86_64 also tripped a
 # Chaquopy cross-ABI URL-ref resolution quirk.
 android_abis = ["arm64-v8a"]
@@ -377,8 +411,9 @@ android_manifest_activity_extra_content = """
 android_manifest_activity_attrs_extra_content = """
 android:launchMode="singleTop"
 """
-# Cleartext for 127.0.0.1 (loopback has no TLS). allowBackup is flipped to
-# false by postcreate.py instead (the template already emits it).
+# Cleartext for 127.0.0.1 and for a KT in the home network, which have no TLS;
+# network_security_config.xml in packaging/android/template outweighs it and says the same.
+# allowBackup is flipped to false by postcreate.py instead (the template already emits it).
 android_manifest_application_attrs_extra_content = """
 android:usesCleartextTraffic="true"
 """

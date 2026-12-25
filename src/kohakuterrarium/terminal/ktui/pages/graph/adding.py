@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
@@ -30,18 +31,16 @@ class Wanted:
     # another machine than that of the session, and the folder there; empty for its own
     machine: str = ""
     folder: str = ""
+    # empty: that of its config
+    llm: str = ""
 
 
 async def ask(shell: "KtuiShell") -> Wanted | None:
     """What the user wants to add; None when they left a question."""
     adding = getattr(shell.engine, "adding", None)
-    home, machine = "", ""
-    if adding is not None:
-        home, others = await adding.machines()
-        if others:
-            machine = await _pick_machine(shell, home, others)
-            if machine is None:
-                return None
+    if (place := await ask_machine(shell, adding)) is None:
+        return None
+    home, machine = place
     config = await _pick_config(shell, adding, machine or home)
     if not config:
         return None
@@ -52,7 +51,7 @@ async def ask(shell: "KtuiShell") -> Wanted | None:
     name = str(name).strip() or None
     if machine in ("", home):
         return Wanted(config, name)
-    folder = await _ask_folder(shell, adding, machine)
+    folder = await ask_folder(shell, adding, machine)
     return Wanted(config, name, machine, folder) if folder else None
 
 
@@ -60,24 +59,39 @@ async def start(shell: "KtuiShell", wanted: Wanted, graph_id: str, channel: str)
     """Adds it; its name. ``channel`` is how one of another machine joins."""
     adding = getattr(shell.engine, "adding", None)
     if adding is None:
+        if wanted.llm:
+            choose_login_of(wanted.llm)
         creature = await shell.engine.add_creature(
             wanted.config,
             graph=graph_id,
             io="hosted",
             name=wanted.name,
+            llm=wanted.llm or None,
             settings=asking_first(),
         )
         await shell.engine.enroll_members(graph_id)
         return creature.name
     if not wanted.machine:
-        return await adding.add(wanted.config, wanted.name)
+        return await adding.add(wanted.config, wanted.name, wanted.llm)
     return await adding.add_there(
-        wanted.config, wanted.name, wanted.machine, wanted.folder, channel
+        wanted.config, wanted.name, wanted.machine, wanted.folder, channel, wanted.llm
     )
 
 
 def named(machine: str) -> str:
     return say("the server") if machine == HOST_NODE else machine
+
+
+async def ask_machine(shell: "KtuiShell", adding: Any) -> tuple[str, str] | None:
+    """The machine of the session and the one that was picked, empty where there is no
+    other; None when the user left. ``adding`` is None for a session of ktui itself."""
+    if adding is None:
+        return "", ""
+    home, others = await adding.machines()
+    if not others:
+        return home, ""
+    machine = await _pick_machine(shell, home, others)
+    return None if machine is None else (home, machine)
 
 
 async def _pick_machine(shell: "KtuiShell", home: str, others: list[str]) -> str | None:
@@ -86,7 +100,7 @@ async def _pick_machine(shell: "KtuiShell", home: str, others: list[str]) -> str
     return await shell.panel(Picker(items=items, title=say("Where it runs")))
 
 
-async def _ask_folder(shell: "KtuiShell", adding: Any, machine: str) -> str:
+async def ask_folder(shell: "KtuiShell", adding: Any, machine: str) -> str:
     """Where it works on ``machine``, asked until that is there; empty: left."""
     question = say("Its folder on {machine}", machine=named(machine))
     folder = await adding.folder(machine)

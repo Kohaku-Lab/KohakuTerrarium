@@ -268,3 +268,16 @@ class TestRecordedServer:
         add_serve_subparser(parser.add_subparsers(dest="command"))
         assert serve.serve_cli(parser.parse_args(["serve", "start"])) == 1
         assert process.poll() is None and serve.state_path().exists()
+
+    @pytest.mark.parametrize("ours", [True, False], ids=["its own", "of another"])
+    def test_a_server_that_stopped_itself_did_not_end_without_notice(
+        self, monkeypatch, capsys, process, ours
+    ):
+        monkeypatch.setattr(serve, "run_web_server", lambda **_: None)
+        process.record(pid=os.getpid() if ours else process.pid)
+        args = argparse.Namespace(host="", port=0, dev=False, log_level="INFO")
+        assert serve.run_server_internal(args) == 0
+        assert serve.state_path().exists() is not ours
+        if ours:
+            assert serve.serve_status_cli() == 0
+            assert "without notice" not in capsys.readouterr().out

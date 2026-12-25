@@ -51,6 +51,22 @@ async def test_a_waiting_listener_wakes_and_then_takes_the_whole_backlog():
     assert channel.subscriber_count == 0
 
 
+@pytest.mark.parametrize("ending", ["stop", "release"])
+async def test_a_listener_that_waits_ends_at_once_when_it_is_told_to(ending):
+    _, trigger = _room()
+    await trigger.start()
+    waiting = asyncio.create_task(trigger.wait_for_trigger())
+    await asyncio.sleep(0)
+    if ending == "stop":
+        await trigger.stop()
+    else:
+        assert trigger.release() == []
+    # Within a few steps of the loop, and not at its next look.
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert waiting.done() and waiting.result() is None
+
+
 async def test_every_listener_gets_every_message():
     channel, first = _room()
     second = ChannelTrigger("inbox", registry=first._registry)

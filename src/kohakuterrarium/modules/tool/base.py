@@ -342,7 +342,8 @@ class BaseTool(UIOwnerMixin):
     is_concurrency_safe: bool = True
 
     # A call only reads, talks to the user or the group, says who hears whom there, or
-    # keeps the agent's own notes; approvals may let it run without asking.
+    # keeps the agent's own notes; approvals may let it run without asking. ``only_reads``
+    # says it of single calls.
     changes_nothing: bool = False
 
     # A call is itself a question that the user answers: approvals ask nothing before it.
@@ -440,7 +441,7 @@ class BaseTool(UIOwnerMixin):
             return DefaultMaxOutput(self.printed_limit or limit).fitted()
         return limit
 
-    def only_reads(self, args: dict[str, Any]) -> bool:
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
         """Whether this call changes nothing, for a tool whose other calls do.
 
         A call that does several things only reads when each of them does.

@@ -45,6 +45,8 @@ function enterRegion(region) {
 
 /** What a key does may take its own control away, as an answer does with the question. */
 const ACTS = ["Enter", " ", "Delete", "Escape"]
+/** Of these the ones that only write in a text field. */
+const WRITES = [" ", "Delete"]
 let held = { el: null, regions: [] }
 let watching = false
 
@@ -73,7 +75,8 @@ function watchFocus() {
 }
 
 function onKeydown(event) {
-  if (ACTS.includes(event.key)) watchFocus()
+  const writes = WRITES.includes(event.key) && isTextField(event.target)
+  if (ACTS.includes(event.key) && !writes) watchFocus()
   if (event.key === "Tab" && catchFocus()) return event.preventDefault()
   if (event.key !== "F6" || event.ctrlKey || event.altKey || event.metaKey) return
   if (event.target.closest?.(TAKES_KEYS) || layerOpen()) return

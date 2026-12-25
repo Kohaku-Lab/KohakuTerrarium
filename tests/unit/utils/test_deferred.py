@@ -102,7 +102,8 @@ MODULES = {
     for target in re.findall(r"\bdeferred_module\(\s*\"([^\"]+)\"", text)
 }
 # Of an extra: KohakuTerrarium runs without them.
-OPTIONAL = {"av"}
+# Of the extra "media", and of the app on a phone.
+OPTIONAL = {"av", "zstandard"}
 LAZY_PACKAGES = [
     ".".join(("kohakuterrarium", *path.parent.relative_to(SOURCE).parts))
     for path, text in TEXTS.items()

@@ -9,17 +9,26 @@ Attached to a server, the sessions are those that the server lists, and it resum
 import asyncio
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terminal.ktui.remote import saved as saved_there
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
-from kohakuterrarium.terminal.ktui.format import age, one_line, reason_line, who_is_in
+from kohakuterrarium.terminal.ktui.format import (
+    age,
+    one_line,
+    reason_line,
+    said_line,
+    who_is_in,
+)
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.said_search import SaidSearch, SavedEntry, said_in
-from kohakuterrarium.terminal.ktui.remote.servers import running_everywhere
+from kohakuterrarium.terminal.ktui.remote.servers import (
+    running_everywhere,
+    to_decide_here,
+)
 from kohakuterrarium.terminal.ktui.start.starting import REASON_SECONDS
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
@@ -40,6 +49,7 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     saved_files,
 )
 from kohakuterrarium.studio.persistence.listed.marked import by_marks
+from kohakuterrarium.studio.persistence.listed.waiting import to_decide_in_files
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -71,17 +81,19 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
+def saved_sessions(
+    limit: int | None = None, waits: Mapping[str, int] | None = None
+) -> list[SavedEntry]:
     """The sessions, those the user pinned and then the newest first: what each is about, who
     and how far, on which other machine, when. One that was merged into another is found under
     that one. Those put away come last and ``apart``, those of Studio not at all. ``limit`` is for
-    each of the two. Blocking.
+    each of the two. ``waits`` is what a server says of how much waits in them. Blocking.
     """
     with one_look():
-        return _saved_sessions(limit)
+        return _saved_sessions(limit, waits or {})
 
 
-def _saved_sessions(limit: int | None) -> list[SavedEntry]:
+def _saved_sessions(limit: int | None, waits: Mapping[str, int]) -> list[SavedEntry]:
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
@@ -94,7 +106,7 @@ def _saved_sessions(limit: int | None) -> list[SavedEntry]:
             if str(row.path) in entries:
                 continue
             seconds = now - max(last_use(path, known.last_active) for path in row.parts)
-            entry = _entry(row, seconds, known)
+            entry = _entry(row, seconds, known, waits)
             inside = (*row.parts[1:], *row.joined)
             more = [_words(saved) for p in inside if (saved := known.of(p))]
             entry = replace(
@@ -114,7 +126,14 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
-def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
+def _called(saved: SessionIndexEntry) -> str:
+    """What the list calls a session: the title as it was given, else what it is about."""
+    return one_line(saved.title, 60) or said_line(saved.shown, 60)
+
+
+def _entry(
+    row: Row, seconds: float, known: CurrentEntries, waits: Mapping[str, int]
+) -> SavedEntry:
     path, where = row.path, ", ".join(row.machines)
     partly = row.here is not None
     on = "partly on {machine}" if partly else "on {machine}"
@@ -131,10 +150,15 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     turns = turns if about else say("nothing said yet")
     giver = saved.given.get("by")
     given = say("from {name}", name=giver) if giver else ""
+    opened = _open_in(row)
+    told = [waits[name] for name in row.names if name in waits]
+    if not told:
+        rows = [part.to_dict() for part in parts]
+        told = [to_decide_in_files(rows, elsewhere=bool(opened))]
     said = (
-        to_decide(parts),
-        one_line(saved.below, 60),
-        _open_in(row),
+        count_to_decide(sum(told)),
+        said_line(saved.below, 60),
+        opened,
         given,
         who,
         turns,
@@ -143,7 +167,7 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
-        name=one_line(about, 60) or normalize_session_stem(path),
+        name=_called(saved) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
         kind=age(seconds),
         action=str(path),
@@ -156,20 +180,16 @@ def _open_in(row: Row) -> str:
     return said_open_in(row.here) if row.here is not None else ""
 
 
-def to_decide(sessions: Iterable[SessionIndexEntry]) -> str:
-    """How many questions of ``sessions``, a team, wait for the user, in words; "" for none."""
-    return count_to_decide(sum(len(one.questions) for one in sessions))
-
-
 def count_to_decide(count: int) -> str:
+    """How much waits for the user in a session, in words; "" for nothing."""
     return (
         many(count, "{n} for you to decide", "{n} for you to decide") if count else ""
     )
 
 
-def recent_sessions() -> list[SavedEntry]:
+def recent_sessions(waits: Mapping[str, int] | None = None) -> list[SavedEntry]:
     """The newest of :func:`saved_sessions`, for the launcher. Blocking."""
-    return saved_sessions(RECENT)
+    return saved_sessions(RECENT, waits)
 
 
 def saved_name(session: str) -> str:
@@ -185,7 +205,7 @@ def saved_name(session: str) -> str:
     entries = CurrentEntries(root)
 
     def fits(saved: SessionIndexEntry | None) -> bool:
-        said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
+        said = (saved.shown, _called(saved)) if saved else ()
         return wanted in map(_plain, said)
 
     mine = entries.of_user(files)
@@ -294,7 +314,9 @@ class Sessions:
 
     async def _here(self) -> list[SavedEntry]:
         current = str(getattr(self._store(), "path", None) or "")
-        return await asyncio.to_thread(lambda: without(current, saved_sessions()))
+        waits = await to_decide_here()
+        saved = await asyncio.to_thread(saved_sessions, None, waits)
+        return await asyncio.to_thread(without, current, saved)
 
     async def _listed_there(self, there: Any) -> list[SavedEntry]:
         rows, own = await asyncio.gather(
@@ -375,9 +397,8 @@ class Sessions:
         if store is None:
             shell.app.notify(say("this session is not saved"), "warning")
             return
-        parts = args.split(None, 1)
-        fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
-        rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
+        first, _, after = args.strip().partition(" ")
+        fmt, rest = (first, after) if first in SUPPORTED_FORMATS else ("md", args)
         source = shell.focused.agent
         agent = source.config.name
         name = normalize_session_stem(Path(getattr(store, "path", "session")))

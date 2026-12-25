@@ -10,14 +10,17 @@ from kohakutui.ui import Node
 from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.terminal.ktui.words import say
 
-# keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
+# keys on a message in full-screen navigation (ctrl+↑ or a click): copy, answer, edit, retry, versions
+ANSWER = {"key": "a", "label": "answer", "value": "msg:answer"}
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
+    ANSWER,
     {"key": "e", "label": "edit", "value": "msg:edit"},
     {"key": "r", "label": "retry", "value": "msg:retry"},
 ]
 REPLY_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
+    ANSWER,
     {"key": "r", "label": "retry", "value": "msg:retry"},
 ]
 VERSION_ACTIONS = [
@@ -31,6 +34,20 @@ def named(actions: list[dict]) -> list[dict]:
     return [{**action, "label": say(action["label"])} for action in actions]
 
 
+class AtLimit:
+    """What a conversation knows of the limit its creature stopped at, live and in a replay."""
+
+    # a limit ended its last turn (True) or only the side conversation with this ID, and
+    # the user can allow more
+    more: bool | str = False
+
+    def went_on(self) -> None:
+        """The creature said or did something, so no limit holds its turns. A turn that a
+        limit let do nothing does not come here."""
+        if self.more is True:
+            self.more = False
+
+
 @dataclass
 class Message:
     """A user message or reply in the transcript: what copy / edit / retry act on."""
@@ -41,6 +58,8 @@ class Message:
     node: Node
     # Who was the user then, when that was somebody else.
     by: str | None = None
+    # The earlier message that this one answers.
+    quote: dict[str, Any] | None = None
 
 
 @dataclass

@@ -25,6 +25,8 @@ export const LABELS = {
   "notifications.badge_icon": "settings.prefs.faviconBadge",
   "notifications.window": "settings.prefs.desktopAttention",
   "models.default": "settings.changed.defaultModel",
+  "picture-model.model": "pictureModel.title",
+  "picture-model.last_pictures": "pictureModel.last",
   "compaction-model.model": "compactModel.title",
   "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",
@@ -33,6 +35,11 @@ export const LABELS = {
   "image-context.count": "settings.imageContext.title",
   "spawn.first": "settings.spawn.first",
   "spawn.ratio": "settings.spawn.ratio",
+  "attention.mode": "attention.mode",
+  "attention.quiet_seconds": "attention.quiet_seconds",
+  "attention.messages": "attention.messages",
+  "attention.pause_seconds": "attention.pause_seconds",
+  "attention.active_turns": "attention.active_turns",
   "approvals.ask": "behaviour.ask",
   "logs.keep_days": "settings.logs.keep",
   "open-file.tell": "settings.workspace.openFile",
@@ -108,6 +115,11 @@ const VALUES_OF = {
     branch: "gems.setup.ideas.branch",
     in_place: "gems.setup.ideas.in_place",
   },
+  "attention.mode": {
+    addressed: "attention.mode.addressed",
+    everyone: "attention.mode.everyone",
+    named: "attention.mode.named",
+  },
   "node.process": { same: "settings.node.same", separate: "settings.node.separate" },
   "updates.at_start": {
     manual: "software.mode.manual",
@@ -136,6 +148,7 @@ const VALUES_OF = {
 const TITLES = {
   logs: "settings.logs.title",
   spawn: "settings.spawn.title",
+  attention: "attention.title",
   "session-summary": "settings.sessionSummary.title",
   "computer-places": "computer.places.title",
 }

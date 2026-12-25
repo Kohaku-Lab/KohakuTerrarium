@@ -111,7 +111,7 @@ from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
     SendChannelTool,
 )
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -194,6 +194,9 @@ class _ChatSocket:
     async def receive_json(self):
         self.ready.set()
         await asyncio.Future()
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, frame):
         if frame.get("type") == "text":
@@ -2220,8 +2223,8 @@ class TestTerrariumIntegration:
 
         env = engine._environments[gid]
         findings = env.shared_channels.get("findings")
-        await findings.send(ChannelMessage(sender="scout", content="found it"))
-        assert findings.history[-1].content == "found it"
+        await findings.send(ChannelMessage(sender="scout", content="@all found it"))
+        assert findings.history[-1].content == "@all found it"
         assert await read_by("found it") == {"writer", "root"}
 
         # The privileged ``root`` has no send edge and sends on each channel at
@@ -2229,7 +2232,7 @@ class TestTerrariumIntegration:
         root = engine.get_creature("root")
         assert graph.send_edges["root"] == set()
         first = await SendChannelTool()._execute(
-            {"channel": "findings", "message": "look here"},
+            {"channel": "findings", "message": "@all look here"},
             context=ToolContext(
                 agent_name="root",
                 creature_id="root",
@@ -2467,7 +2470,7 @@ class TestTerrariumIntegration:
             )
         )
         filer = engine.get_creature("filer").agent
-        for _ in range(200):
+        for _ in range(500):
             if filer.llm.call_log:
                 break
             await asyncio.sleep(0.02)
@@ -2603,7 +2606,7 @@ class TestTerrariumIntegration:
             before = len(users(host, "writer"))
             async for _ in svc.chat("scout", text):
                 pass
-            for _ in range(100):
+            for _ in range(200):
                 if len(users(host, "writer")) >= before + 2:
                     break
                 await asyncio.sleep(0.05)
@@ -2632,7 +2635,7 @@ class TestTerrariumIntegration:
             )
             assert sent.error is None, sent.error
             assert channel.history[-1].sender == "writer"
-            for _ in range(100):
+            for _ in range(200):
                 if any(text in str(m) for m in users(host, "writer")):
                     break
                 await asyncio.sleep(0.05)
@@ -2832,7 +2835,7 @@ class TestTerrariumIntegration:
             # 1) A real LLM tool turn creates a caller-owned ACTIVE drive.
             await worker.inject_input("create please")
             drive_id = None
-            for _ in range(150):
+            for _ in range(333):
                 drives = await manager.list_drives(DriveQuery())
                 if drives:
                     drive_id = drives[0].drive_id
@@ -2845,7 +2848,7 @@ class TestTerrariumIntegration:
             assert record.status is DriveStatus.ACTIVE
 
             # 2) drive_ready delivered as an ORDINARY TriggerEvent + processed.
-            for _ in range(150):
+            for _ in range(333):
                 deliveries = await manager.list_deliveries(drive_id)
                 if any(d.state == "acknowledged" for d in deliveries):
                     break

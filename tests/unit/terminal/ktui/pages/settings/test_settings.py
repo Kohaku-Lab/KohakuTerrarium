@@ -18,7 +18,9 @@ from kohakuterrarium.terminal.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.terminal.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.studio.identity import node_settings as node
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.llm.codex.image.budget import global_image_count
+from kohakuterrarium.llm.pictures.choice import get_picture_model
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
@@ -203,6 +205,37 @@ async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
         assert [list(wrong) for wrong in shell.wrong] == [["tokens"]]
 
 
+async def test_the_model_that_draws_is_chosen_for_all_and_for_one(tmp_path):
+    save_api_key("gemini", SECRET)
+    nano, lite = "gemini/gemini-nano-banana-3", "gemini/gemini-3.1-flash-lite-image"
+    async with _shown(tmp_path, inside("models", "model:pictures")) as (shell, page):
+        shell.choices += [nano]
+        await _enter(shell, page)
+        assert get_picture_model() == nano and nano in page.row().detail
+        # Those without a key are not offered here.
+        assert not [one for one in shell.menus[0] if one.startswith("openai/")]
+
+        # A creature without the tool has no such row.
+        page.show(inside("model"))
+        await shell.settle()
+        assert "Model for pictures" not in [row.label for row in page._rows()]
+        agent = shell.entries["alice"].agent
+        agent.add_tool(get_builtin_tool("image_gen"))
+        shell.draws.forget()
+        page.refresh()
+        await shell.settle()
+        page.refresh()
+        [row] = [row for row in page._rows() if row.label == "Model for pictures"]
+        assert "as in Settings" in row.detail
+        shell.choices += [lite, "last", "2"]
+        for said in ("chosen in this conversation", "go along: 2"):
+            await _choose(shell, page, row)
+            [row] = [row for row in page._rows() if row.label == "Model for pictures"]
+            assert said in row.detail
+        assert agent.registry.get_tool("image_gen").model == lite
+        assert get_picture_model() == nano
+
+
 async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_path):
     async with _shown(tmp_path, inside("behaviour", "switch:asking")) as (shell, page):
         # space and enter do the same to a switch
@@ -277,6 +310,36 @@ async def test_a_folder_that_is_not_there_is_refused_in_the_form(tmp_path):
         assert "does not exist" in shell.wrong[0]["path"]
         assert str(shell.focused.agent.workspace.get()) == str(tmp_path)
         assert page.row().detail == str(tmp_path)
+
+
+async def test_a_creature_is_told_something_at_set_times_until_that_is_removed(
+    tmp_path,
+):
+    async with _shown(
+        tmp_path,
+        inside("triggers"),
+        answers=[
+            {"when": "soon", "prompt": ""},
+            {"when": "hourly 15", "prompt": "Read your rules."},
+            {"when": "daily 09:00 on mon"},
+        ],
+        choices=["edit", "delete"],
+    ) as (shell, page):
+        manager = shell.focused.agent.trigger_manager
+
+        def times():
+            return [
+                (one.daily_at, one.hourly_at, one.days, one.prompt)
+                for one in manager.sources()
+            ]
+
+        await _enter(shell, page)
+        assert set(shell.wrong[0]) == {"when", "prompt"}
+        assert times() == [(None, 15, None, "Read your rules.")]
+        for left in ([("09:00", None, ["mon"], "Read your rules.")], []):
+            page.show(inside("triggers", f"time:{manager.list()[0].trigger_id}"))
+            await _enter(shell, page)
+            assert times() == left
 
 
 async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(

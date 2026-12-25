@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -135,7 +135,7 @@ You can also declare a cheap static gate with `applies_to = {agent_names: [...],
 ### Settings of a plugin
 
 `options:` of a config entry arrive as arguments of `__init__`. To have them checked and
-shown in the session's **Settings** → **Tools & Plugins** and in the creature's **Habits** in
+shown in the session's **Settings** → **Tools & Plugins** and in the creature's **Plugins** in
 Studio, name them in `option_schema()`:
 
 ```python
@@ -194,7 +194,8 @@ class Forecast(BasePlugin):
   A plugin with `gone` or `replaced_by` there is not listed. The Library and `kt extension`
   leave out what the manifest does not list.
 - `standing()` returns one word for what the plugin does for its creature now. KT shows a text
-  for it where it has one.
+  for it where it has one. The same text stands above the tools that the plugin keeps from the
+  model with `get_tool_visibility()`; those of an unlisted plugin are not shown.
 
 Of KT's own plugins, `computer` and `browser` are one entry, and `sandbox` and `budget` have
 one each. `permgate`, `compact.auto`, `repeat_guard`, `goal`, `persistent`, `gems`, `ui.apps`,
@@ -405,7 +406,9 @@ The user reads the reason and the agent waits for the next input. See the
 [hook reference](../reference/plugin-hooks.md#tool-hooks).
 
 To hold back the next request itself, return it from `on_request`. `context.cost()` tells what the
-session has cost so far, sub-agents included. Options named in `kept_by_creature` stay with the creature:
+session has cost so far, sub-agents included, and `context.team_cost()` what the creatures it spawned have
+cost; `context.counted_apart` names the original and the buds, whose money is in neither. Options named in
+`kept_by_creature` stay with the creature:
 the copy of the plugin in a sub-agent does not get them.
 
 ## Example: token accounting
@@ -435,7 +438,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant: make it with [`self.ctx.build_agent()`](../reference/plugin-hooks.md#an-agent-beside-the-creature), and the session keeps what it did. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 

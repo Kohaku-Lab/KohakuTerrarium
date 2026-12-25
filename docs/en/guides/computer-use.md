@@ -23,7 +23,7 @@ and the window you are in are not used.
 | Choose where creatures work | Settings → **Computer and browser** | | |
 | Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
 | Switch it on or off for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Its own computer** | `/plugin` → **Computer and browser** | |
-| Give one creature its own place | **Studio** → the creature → **Habits** | | `computer` under `plugins:` in its config |
+| Give one creature its own place | **Studio** → the creature → **Plugins** | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
 | Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
@@ -128,10 +128,12 @@ What was tried:
 | Discord, Slack, Microsoft Office | not tested |
 
 **Websites** open in KohakuTerrarium's own browser when the creature has the
-[browser](browser.md). You sign in there yourself with **Sign in to websites** in
-**Settings > Computer and browser**. When the creature has no browser, or KohakuTerrarium's
+[browser](browser.md). You sign in there yourself under **Logins to websites** in
+**Settings > Computer and browser**, with **Sign in here** or **Sign in in a window**. When the creature has no browser, or KohakuTerrarium's
 own cannot open, your browser opens instead, with your logins; so does it when you ask for
-a window you have open.
+a window you have open. Pages the creature reads with its browser tools stay hidden
+meanwhile. A login in one counts in the other within seconds, unless a website keeps it
+elsewhere than in its cookies.
 
 If VS Code or Obsidian is already running, a file the creature opens lands there. When the
 session stops, VS Code closes and shows unsaved text again at its next start. When
@@ -163,9 +165,9 @@ KohakuTerrarium sends them clicks and keys directly, through
 are in stay yours.
 
 **Tried by a script, not by a person yet.** On GitHub's Macs with macOS 15, with an Apple and
-with an Intel processor, a creature's hand worked beside a user in TextEdit and Terminal and
-opened a page in Safari: it typed, chose from menus, scrolled and waited. What is marked † is made to
-work and was not seen on a real Mac yet, and nothing was seen on macOS 26.
+with an Intel processor, and with macOS 26, a creature's hand worked beside a user in TextEdit,
+Calculator, Terminal and Safari: it clicked, dragged, typed, chose from menus, scrolled and
+saved. What is marked † is made to work and was not seen on a real Mac yet.
 
 **Two switches in macOS.** macOS lets a program see and use other programs only when you
 allow it. **Set up** gets the driver, about 250 MB, and then opens **System Settings >
@@ -186,10 +188,10 @@ settings again.
 
 | Made to work | Does not work |
 | --- | --- |
-| Clicks, straight drags†, typing, shortcuts of a program such as Cmd+S | Shortcuts of macOS itself, such as Cmd+Space or Cmd+Tab |
-| Menus of the menu bar, by their name; menus of the right mouse button† | Clicks while a key such as Cmd is held |
-| The mouse wheel; Open and Save dialogs† | Curved drags in one stroke |
-| Signs such as `*` and `?` as keys†, for example in Calculator | Clicks in programs made with Tk, such as IDLE: they ask your own mouse where it is |
+| Clicks, straight drags, typing, shortcuts of a program such as Cmd+S | Shortcuts of macOS itself, such as Cmd+Space or Cmd+Tab |
+| Menus of the menu bar, by their name | Menus of the right mouse button, which would come up in front of you; clicks while a key such as Cmd is held |
+| The mouse wheel; Open and Save dialogs, where a click chooses a file† | Curved drags in one stroke |
+| Signs such as `*` and `?` as keys, for example in Calculator | Clicks in programs made with Tk, such as IDLE: they ask your own mouse where it is |
 | Text in every language, also while an input method such as Pinyin or Zhuyin is on | Programs that hear only the real keyboard, such as some games |
 | Reading words in Latin, Chinese and Japanese letters, on Apple silicon with macOS 14 or newer | Reading words on Macs with an Intel processor |
 
@@ -203,9 +205,9 @@ settings again.
 - **It never quits a program that holds a window of yours**, also not with Cmd+Q. It closes
   its own window instead.
 - **At the end.** When the session stops, its own windows and programs close. One with
-  unsaved work stays open and asks you†.
+  unsaved work stays open and asks you.
 - **Your files.** Programs there reach your files and your network, as in a terminal.
-- **The live picture**† moves less smoothly than on the other places.
+- **The live picture** moves less smoothly than on the other places.
 
 Also not tried: windows on another Space or in Stage Manager, programs built like a browser
 (VS Code, Slack) while they are covered, and several monitors.

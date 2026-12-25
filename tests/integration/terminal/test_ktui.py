@@ -47,7 +47,6 @@ from kohakuterrarium.terminal.ktui.view import view as ktui_view
 from kohakuterrarium.terminal.ktui.pages.work import output as output_page
 from kohakuterrarium.terminal.ktui.remote import session as ktui_remote
 from kohakuterrarium.terminal.ktui.settings import kept
-from kohakuterrarium.terminal.ktui.notices import KEYED
 from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.terminal.ktui.setup import lessons
 from kohakuterrarium.terminal.ktui.words import WORDS, say
@@ -106,6 +105,7 @@ from tests.helpers.packages.stickers import TIRED, packed
 KEPT_IN_SERVER = {
     kept.ASKING: {"ask": False},
     kept.SPAWNING: {"first": 5},
+    kept.ATTENTION: {"mode": "named", "messages": 4},
     kept.SUMMARIES: {"every_n_turns": 9},
     kept.PICTURES: {"count": 12},
     kept.PROCESS: {"process": "separate"},
@@ -618,8 +618,8 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
-    await _until(lambda: "○ helper" in screen(), "the rail")
-    y = next(i for i, line in enumerate(app.screen()) if "○ helper" in line)
+    await _until(lambda: "◯ helper" in screen(), "the rail")
+    y = next(i for i, line in enumerate(app.screen()) if "◯ helper" in line)
     app.inject({"click": (8, y)})
     await asyncio.sleep(0.1)
     await resize(90)
@@ -695,9 +695,62 @@ async def _one_area_has_the_keys(shell: KtuiShell, app: App) -> None:
             await _until(lambda: shell.chrome.page == "chat", "chat")
 
 
+# Its agent looks once, during the first turn of the creature.
+WATCH = """
+from kohakuterrarium import tool
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+@tool
+def jot(text: str) -> str:
+    '''Write a line down.'''
+    return f"JOTTED {text}"
+
+class Watch(BasePlugin):
+    name = "watch"
+    looked = False
+
+    async def on_load(self, context):
+        self.context = context
+
+    async def post_llm_call(self, messages, response, usage, **more):
+        if self.looked:
+            return
+        self.looked = True
+        agent = await self.context.build_agent(
+            AgentConfig(name="w", system_prompt="WATCH the shore.", tool_format="native"),
+            role="watcher",
+            llm=ScriptedLLM([ScriptEntry(calls=[("jot", {"text": "gulls"})]), "Noted."]),
+            tools=[jot],
+            io="headless",
+        )
+        async with agent:
+            await agent.run("A PELICAN landed")
+"""
+
+
+@contextlib.contextmanager
+def _records_held(session: RemoteSession) -> Iterator[None]:
+    """The server does not answer what is asked of its records until this ends."""
+    answered, viewed = asyncio.Event(), session.viewed
+
+    async def late(view: str, **params) -> dict:
+        await answered.wait()
+        return await viewed(view, **params)
+
+    session.viewed = late
+    try:
+        yield
+    finally:
+        session.viewed = viewed
+        answered.set()
+
+
 async def _read_records(shell: KtuiShell, app: App) -> None:
     """The Debug page: a call with its result among the events, as text and as JSON, only the
-    calls, then the log following its newest line. Ends in the conversation."""
+    calls, then the log following its newest line. A server that is slow with its records is
+    waited for, and loses nothing that was typed. Ends in the conversation."""
 
     async def says(*words: str) -> None:
         def there() -> bool:
@@ -742,6 +795,26 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
     assert shell.chrome.pages.debug.record() == held, "it stays on what is read"
+    # the agent that a plugin ran beside the creature has records of its own
+    app.inject({"key": "right"})
+    await says("you     print please")
+    app.inject({"key": "w"})
+    await says("whose records", "watch · watcher")
+    with _records_held(shell.engine.session):
+        app.inject({"text": "watcher"}, {"key": "enter"})
+        await says("watch · watcher", "reading the records…")
+    await says("you     A PELICAN landed", "jot  gulls")
+    app.inject({"key": "right"})
+    await says("WATCH the shore.")
+    app.inject({"key": "right"})
+    await says("JOTTED gulls")
+    with _records_held(shell.engine.session):
+        app.inject({"key": "w"})
+        await says("whose records")
+        app.inject({"text": "alice"}, {"key": "enter"})
+        await says("> alice", "reading the records…")
+        await _settled()
+    await says("command", "took")
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert "> zz" not in "\n".join(app.screen())
@@ -864,6 +937,10 @@ async def test_the_first_start_without_a_model(monkeypatch, tmp_path) -> None:
         with fake_model_server() as server, real_llm_providers():
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
+            await _until(lambda: "What would you like first?" in screen(), "the ways")
+            await _until(lambda: "A Gems that looks" in screen(), "both of them")
+            await _settled()
+            app.inject({"key": "enter"})
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
             await _until(lambda: "My own server or" in screen(), "the open list")
             app.inject({"key": "esc"})
@@ -1081,7 +1158,7 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     # letters without a meaning here never reach the hidden input
     app.inject({"text": "xyz"}, {"key": "enter"})
     app.inject({"key": "s"})
-    await _until(lambda: "› ○ bash" in "\n".join(app.screen()), "it stopped")
+    await _until(lambda: "› ◯ bash" in "\n".join(app.screen()), "it stopped")
     await _until(
         lambda: any(line.startswith("stopped ") for line in lines()), "said beside it"
     )
@@ -1230,6 +1307,8 @@ async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None
     """
     screen = lambda: "\n".join(app.screen())  # noqa: E731
     app.inject({"key": "i"})
+    await _until(lambda: "Come into this session" in screen(), "the ways to connect")
+    app.inject({"key": "down"}, {"key": "enter"})
     await _until(lambda: "Privileged" in screen(), "the two kinds")
     app.inject({"key": "down"}, {"key": "enter"})
     await _until(lambda: "kt-link join" in screen(), "the line to give away")
@@ -1502,9 +1581,9 @@ class TestKtuiWorkflow:
             app.inject({"text": "x"}, {"key": "backspace"}, {"key": "esc"})
             await asyncio.sleep(0.2)
             assert "esc again stops solo" in "\n".join(app.screen())
-            assert shell.is_busy(shell.focused) and "○ Stopped by you" not in _seen(app)
+            assert shell.is_busy(shell.focused) and "◯ Stopped by you" not in _seen(app)
             app.inject({"key": "esc"})
-            await _until(lambda: "○ Stopped by you" in _seen(app), "the interrupt")
+            await _until(lambda: "◯ Stopped by you" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
             # an approval is only announced: what is typed, pasted or repeated stays in the
@@ -1853,7 +1932,7 @@ class TestKtuiWorkflow:
 
             monkeypatch.setattr(ktui_kt, "ensure_server", no_server)
             app.inject({"key": "ctrl+k"})
-            await asyncio.sleep(0.2)
+            await _until(lambda: "a name, a command" in screen(), "the palette")
             app.inject({"text": "gem"})
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
@@ -2486,6 +2565,10 @@ class TestKtuiWorkflow:
             # ctrl+k on a page: esc gives the keys back to the control that had them
             await says("Your KT", "Plugins", "Providers")
             await asyncio.sleep(0.2)
+            # Many notices below it leave the list less room, until they go.
+            await _until(
+                lambda: "more · ctrl+end" not in _page_text(app), "the whole list"
+            )
             before = _page(app)
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "/new" in "\n".join(app.screen()), "the palette")
@@ -2569,7 +2652,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "other" in shell.entries, "another creature")
             graph = engine.get_graph(helper.graph_id)
             app.inject({"key": "alt+2"})
-            await says("Session", "x remove   enter open", "esc back", "○ other")
+            await says("Session", "x remove   enter open", "esc back", "◯ other")
             app.inject({"key": "down"})
             await says("helper is not on #review.")
             app.inject({"key": "s"})
@@ -2601,7 +2684,7 @@ class TestKtuiWorkflow:
             await says("t start", "● other", "stopped")
             assert not other.is_running
             app.inject({"key": "t"})
-            await says("t stop", "○ other")
+            await says("t stop", "◯ other")
             assert other.is_running
             # how far its team may grow, and a channel: changed in a form in the picture's place
             await says("created by", "you or the recipe", "below it")
@@ -2614,7 +2697,9 @@ class TestKtuiWorkflow:
             await says("x remove   e edit", "# review")
             app.inject({"key": "e"})
             await says("Channel #review", "Members")
-            app.inject(*({"key": k} for k in ("tab", "right", "tab", "enter")))
+            # after the members: when a message is read, in five fields
+            to_save = ["tab"] * 6
+            app.inject(*({"key": k} for k in ("tab", "right", *to_save, "enter")))
             await says("#review is changed")
             assert graph.channels["review"].closed
             app.inject({"key": "u"})
@@ -2646,7 +2731,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "y"})
             await _until(lambda: "other" not in shell.entries, "other removed")
             await _until(
-                lambda: "○ other" not in "\n".join(app.screen()), "its column gone"
+                lambda: "◯ other" not in "\n".join(app.screen()), "its column gone"
             )
             app.inject({"key": "esc"})
             await _until(lambda: shell.chrome.page == "chat", "back in the chat")
@@ -2729,7 +2814,7 @@ class TestKtuiWorkflow:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
                 await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
-                assert "○ root" in "\n".join(app.screen())
+                assert "◯ root" in "\n".join(app.screen())
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")
@@ -2906,9 +2991,12 @@ class TestKtuiWorkflow:
             "input:\n  type: none\noutput:\n  type: stdout\n"
             "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask\n    type: builtin\n"
-            "  - name: bash\n    type: builtin\n",
+            "  - name: bash\n    type: builtin\n"
+            "plugins:\n  - name: watch\n    type: custom\n"
+            "    module: ./watch.py\n    class: Watch\n",
             encoding="utf-8",
         )
+        (creature / "watch.py").write_text(WATCH, encoding="utf-8")
         skill = creature / "prompts" / "skills" / "greet" / "SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text(
@@ -3061,6 +3149,14 @@ class TestKtuiWorkflow:
         )
         app.inject({"key": "esc"})
         await _until(lambda: not shell.palette.covers, "the chat below it")
+        # a page opens by its name among the commands, and the input is empty again
+        app.inject({"text": "/graph"})
+        await _until(lambda: "/graph  " in screen(), "the Graph page in the list")
+        app.inject({"key": "enter"})
+        await _until(lambda: shell.chrome.page == "graph", "the Graph page")
+        app.inject({"key": "alt+1"})
+        await _until(lambda: shell.chrome.chatting, "the chat again")
+        assert "/graph" not in screen()
         await _type(app, "/greet bob")
         await _until(lambda: "bob is greeted" in screen(), "the skill at work")
         assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
@@ -3072,6 +3168,10 @@ class TestKtuiWorkflow:
         body = saved.read_text(encoding="utf-8")
         assert "served answer" in body and "you said blue" in body
         assert "served again" not in body
+        # without a path it goes into the folder ktui was started in
+        monkeypatch.chdir(tmp_path)
+        await _type(app, "/export jsonl")
+        await _until(lambda: list(tmp_path.glob("*.jsonl")), "the file beside it")
 
         # what another client says while the connection is gone is all that is drawn after it
         shown = shell.focused.view.doc
@@ -3135,7 +3235,7 @@ class TestKtuiWorkflow:
         bob.mkdir()
         alone = (tmp_path / "alice" / "config.yaml").read_text(encoding="utf-8")
         (bob / "config.yaml").write_text(
-            alone.replace("alice", "bob"), encoding="utf-8"
+            alone.partition("plugins:")[0].replace("alice", "bob"), encoding="utf-8"
         )
         await _type(app, "take long")
         await _until(lambda: "still at it" in screen(), "alice at work")
@@ -3420,6 +3520,28 @@ async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     await _until(lambda: again in "\n".join(app.screen()), again)
 
 
+# What the model reads of the message that is answered.
+TOLD = 'your message: "Back at the end.", written after "Are you there?"'
+
+
+async def _answer_the_last(app: App, shell: KtuiShell) -> None:
+    """The last reply is picked and answered; the answer keeps the quote when it is edited."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    for taken_off in (True, False):
+        app.inject({"key": "ctrl+up"}, {"key": "a"})
+        await _until(lambda: "solo ↳ Back at the end." in screen(), "what is answered")
+        if taken_off:
+            app.inject({"key": "esc"})
+            await _until(lambda: "↳" not in screen(), "nothing answered")
+    await _type(app, "Really?")
+    await _until(lambda: "Yes, really." in screen(), "the reply to the answer")
+    assert "↳ solo: Back at the end." in screen() and "solo ↳" not in screen()
+    await _edit(app, shell, "Really?", " Truly?")
+    await _until(lambda: "Truly so." in screen(), "the reply to the edited answer")
+    assert "↳ solo: Back at the end." in screen()
+
+
 async def _fill_channel(engine: Terrarium, graph_id: str) -> None:
     await engine.add_channel(graph_id, "news")
     for n in range(30):
@@ -3501,6 +3623,8 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         ScriptEntry("Through the gate."),
         ScriptEntry("Another way."),
         ScriptEntry("Back at the end."),
+        ScriptEntry("Yes, really.", match=TOLD),
+        ScriptEntry("Truly so.", match=TOLD),
     ]
     engine = await Terrarium.resume(path)
     (solo,) = engine.list_creatures()
@@ -3581,6 +3705,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         # what is sent from further up is shown, with its answer
         await _type(app, "Are you there?")
         await _until(lambda: "Back at the end." in screen(), "the end after sending")
+        await _answer_the_last(app, shell)
         await _read_channel_back(app, shell)
 
         # Inline the scrollback gets the last messages, and on /older all of them.
@@ -3690,6 +3815,7 @@ async def _what_all_sessions_have(app: App) -> None:
     await _until(lambda: "b open in the browser" not in screen(), "it closed")
     await _type(app, "/sessions")
     await _until(lambda: "enter: rename, pin, hide" in screen(), "the saved sessions")
+    await _until(lambda: "Question 0." in _picked_from(app), "the other session")
     assert "Is this brief?" not in _picked_from(app), "the one that is open is left out"
     app.inject({"key": "enter"})
     await _until(lambda: "‹ back" in screen(), "what can be done with it")
@@ -3753,7 +3879,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         assert first > 0
         await session.drop()
         await _until(lambda: "reconnected" in screen(), "that the link is back")
-        assert not KEYED or "connection lost" not in screen()
+        assert "connection lost" not in screen()
         await _until(lambda: len(drawn) == 2, "the link again")
         while "older turns not shown" in screen():
             await _load_older(app, shell)

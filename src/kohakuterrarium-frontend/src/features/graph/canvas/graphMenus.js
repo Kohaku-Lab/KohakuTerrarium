@@ -4,6 +4,7 @@
  * surface dispatches the chosen id.
  */
 
+import { canBecomeTwo } from "@/features/budding/asked"
 import { offeredAction } from "@/state/machines/absent"
 import { hasLook } from "@/features/looks/choose/asked"
 
@@ -34,6 +35,13 @@ function creatureItems(c, t) {
   if (!c.notBack) items.push(renaming(t))
   if (hasLook(c))
     items.push({ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" })
+  if (canBecomeTwo(c)) items.push({ id: "bud", label: t("budding.menu"), icon: "i-carbon-sprout" })
+  if (canBecomeTwo(c) && c.budOf)
+    items.push({
+      id: "give-back",
+      label: t("budding.giveBack", { of: c.budOf.name }),
+      icon: "i-carbon-reply",
+    })
   items.push(
     divider("d2"),
     { id: "new-channel-from", label: t("graph.menu.newChannelFrom"), icon: "i-carbon-flow-stream" },
@@ -134,7 +142,7 @@ function paneItems(session, view, t) {
       icon: "i-carbon-flow-stream",
       disabled,
     },
-    { id: "invite", label: t("guests.title"), icon: "i-carbon-partnership" },
+    { id: "invite", label: t("programs.title"), icon: "i-carbon-partnership" },
     divider("d1"),
     { id: "fit", label: t("graph.toolbar.fit"), icon: "i-carbon-fit-to-screen" },
     { id: "relayout", label: t("graph.toolbar.relayout"), icon: "i-carbon-renew" },

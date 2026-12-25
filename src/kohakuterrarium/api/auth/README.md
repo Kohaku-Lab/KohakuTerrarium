@@ -32,6 +32,8 @@ and notes in `users/carried_over.json` who has them and what went along.
 row, longer each time up to a minute. It counts by name, whether the account exists or
 not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 
+`accounts_mark.py` says what an account can see of accounts, for the kind `accounts` of `/ws/changes`.
+
 `logins.py` knows where an account is logged in: browsers (rows of `accounts/sessions.py`), programs
 (a login of the kind `api`, which has a token and a cookie session of its own) and the API
 tokens the user made. A new password ends the other browsers with their sockets and leaves
@@ -95,11 +97,3 @@ outside `src/kohakuterrarium/api/`: see
 `tests/unit/api/auth/test_auth_module_isolation.py`, whose allowlist
 names the files of `kt admin` and why each may; any future cross-boundary
 importer must be added to the allowlist with a written reason.
-
-## Design docs
-
-See `plans/1.5.0-roadmap/03-frontend-backend-connection/`:
-
-- `README.md`: index + phases at a glance
-- `design.md`: canonical design (capabilities, schema, deployment shapes)
-- `implementation-plan.md`: phase-by-phase work breakdown

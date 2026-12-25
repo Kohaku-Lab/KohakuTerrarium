@@ -217,29 +217,34 @@ async def test_a_new_member_reads_what_another_machine_recorded():
         await use(a, channel, action="wire", channel="plans", direction="both")
         for i in range(5):
             await say(a, "plans", f"plan {i}")
-        # The machine of the new member has none of them.
+        await say(a, "plans", "@b, which port?")
+        # The machine of the new member has none of them. One names it, and it reads all.
         await use(b, channel, action="wire", channel="plans", direction="both")
+        await wait_until(lambda: "which port?" in read_by(b), timeout=10)
+        assert [read_by(b).count(f"plan {i}") for i in range(5)] == [1] * 5
         await say(a, "plans", "plan 5")
-        await wait_until(lambda: "plan 5" in read_by(b), timeout=10)
-        assert "The channel may have earlier messages; read them with" in read_by(b)
-        text = await read(b, channel="plans", limit=4)
-        assert [line[-6:] for line in text.splitlines()[2:]] == [
-            f"plan {i}" for i in range(2, 6)
+        await say(a, "plans", "@b, and now?")
+        await wait_until(lambda: "and now?" in read_by(b), timeout=10)
+        text = await read(b, channel="plans", limit=5)
+        assert [line.partition("] ")[2] for line in text.splitlines()[2:]] == [
+            *("plan 3", "plan 4", "@b, which port?", "plan 5", "@b, and now?")
         ]
         [before] = re.findall(r"before=(\w+)\.", text)
         text = await read(b, channel="plans", before=before)
-        assert [line[-6:] for line in text.splitlines()[2:]] == ["plan 0", "plan 1"]
+        assert [line[-6:] for line in text.splitlines()[2:]] == [
+            f"plan {i}" for i in range(3)
+        ]
 
         # What cannot be read now is said.
         await service.list_creatures()
         await service.leave()
         text = await read(b, channel="plans")
         assert "Some messages may be missing: machine 'w1' is away" in text
-        assert text.endswith("plan 5")
+        assert text.endswith("and now?")
         service._host.unregister_app_extension(NAMESPACE)
         text = await read(b, channel="plans")
         assert "missing: The host does not answer now" in text
-        assert text.endswith("plan 5")
+        assert text.endswith("and now?")
 
 
 async def test_nothing_is_controlled_while_a_machine_is_away_or_the_host_is():

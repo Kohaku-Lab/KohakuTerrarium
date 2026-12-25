@@ -55,6 +55,14 @@
         </div>
       </div>
 
+      <div v-if="detail.beside.length" class="flex flex-col gap-0.5 ml-2">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.beside") }}</div>
+        <button v-for="run in detail.beside" :key="run.id" class="text-left kt-text-caption px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" :title="run.label" data-test="tree-beside" @click="detail.showTrace(run.id)">
+          <span class="i-carbon-flow-connection shrink-0 text-warm-500" />
+          <span class="break-words min-w-0">{{ run.label }}</span>
+        </button>
+      </div>
+
       <!-- Hint when truly standalone (no parent/forks/attached) so
            the user knows the empty space below isn't a load failure. -->
       <div v-if="!hasParent && !children.length && !attached.length && !merged && !team.length" class="kt-text-micro text-warm-400 leading-relaxed mt-1">{{ t("sessionViewer.tree.standalone") }}</div>
@@ -105,7 +113,7 @@ const team = computed(() => (detail.parts.length > 1 ? detail.parts : []))
 const attached = computed(() => {
   const tree = detail.tree
   if (!tree || !tree.nodes) return []
-  return tree.nodes.filter((n) => n.type === "attached")
+  return tree.nodes.filter((n) => n.type === "attached" && !n.plugin)
 })
 
 const titleOf = (node) => plainLine(node.title) || node.label || node.id

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from functools import partial
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
@@ -23,10 +24,19 @@ from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
-# ``kt ui|cli|tui``: the same front doors as ``kt-ui`` / ``kt-cli`` / ``kt-tui``
+# ``kt ui|cli|tui``: the front doors in a terminal, also ``kt-ui`` / ``kt-cli`` / ``kt-tui``
 TERMINAL_DOORS = ("ui", "cli", "tui")
 # ``kt link`` with any other word is the ``kt-link`` command.
-LINK_USER_COMMANDS = ("invite", "list", "remove", "-h", "--help")
+LINK_USER_COMMANDS = (
+    "add",
+    "invite",
+    "list",
+    "remove",
+    "--url",
+    "--home-dir",
+    "-h",
+    "--help",
+)
 # Names a command had before, which still work.
 FORMER_NAMES = {"gem": "gems"}
 # Commands whose questions may meet Ctrl-C or a closed standard input.
@@ -66,6 +76,7 @@ def _show_version(verbose: bool) -> int:
 def _start() -> int:
     """``kt`` alone."""
     trust_as_the_system_does()
+    note_first_use()
     mark_startup("dispatch_selected", surface="ktui", command="start")
     import_numpy()
     ready_libraries()
@@ -100,6 +111,8 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _run_ready(args: argparse.Namespace) -> int:
+    if args.command != "uninstall":
+        note_first_use()
     note_place()
     if args.command in RUNS_CREATURES:
         import_numpy()

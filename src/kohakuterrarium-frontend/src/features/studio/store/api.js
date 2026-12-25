@@ -8,7 +8,7 @@
  * depend on studio's surface.
  */
 
-import { openAgain } from "@/features/studio/store/lostFolder"
+import { folderHeader } from "@/features/studio/store/openFolder"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 import { createClient } from "@/platform/api/client"
@@ -31,7 +31,11 @@ http.interceptors.request.use((config) => {
   if (/^https?:\/\//.test(path)) return config
   const apiPath = path.startsWith("/") ? `/api/studio${path}` : `/api/studio/${path}`
   config.url = `${hosts?.activeHost?.url || ""}${apiPath}`
-  config.headers = Object.assign(config.headers || {}, hostHeaders(hosts?.loginHost))
+  config.headers = Object.assign(
+    config.headers || {},
+    folderHeader(),
+    hostHeaders(hosts?.loginHost),
+  )
   return config
 })
 
@@ -51,22 +55,12 @@ function unwrapError(err) {
   return err
 }
 
-async function ask(send) {
+async function run(send) {
   try {
     const { data } = await send()
     return data
   } catch (err) {
     throw unwrapError(err)
-  }
-}
-
-/** Ask the server, once more when it had lost the folder that is open here. */
-async function run(send) {
-  try {
-    return await ask(send)
-  } catch (err) {
-    if (err.code !== "no_workspace" || !(await openAgain())) throw err
-    return ask(send)
   }
 }
 
@@ -76,12 +70,12 @@ export const metaAPI = {
 }
 
 export const workspaceAPI = {
-  get: () => ask(() => http.get("/workspace")),
+  get: () => run(() => http.get("/workspace")),
   /** `path` is a folder or an `@pkg` ref; "@" opens (and creates) the local project.
    *  With `unlessOpen` the server keeps the folder it has open, and answers with that one. */
   open: (path, { unlessOpen = false } = {}) =>
-    ask(() => http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
-  close: () => ask(() => http.post("/workspace/close")),
+    run(() => http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
+  close: () => run(() => http.post("/workspace/close")),
   /** Make the package `name` in `folder` of `parts` (paths in the workspace) and link it:
    *  `{name, root, needs}`. */
   makePackage: (body) =>
@@ -115,40 +109,125 @@ export const creatureAPI = {
     run(() => http.put(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`, { content })),
 }
 
-const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)}${step}`
+/**
+ * What is raised: the folder of a creature as text, or `{ of: "teams", name, member }`, where
+ * `member` is the one a request is about, "" or absent for the whole team.
+ */
+const raised = (at, step = "") => {
+  const { of, name } = typeof at === "string" ? { of: "creatures", name: at } : at
+  return `/raise/${of}/${encodeURIComponent(name)}${step}`
+}
+/** The member of a team in the place `at`, for the servers that take one: undefined without one. */
+const memberOf = (at) => at?.member || undefined
+const theMember = (at, member) => raised(at, `/members/${encodeURIComponent(member)}`)
 
-/** The two conversations of a creature that is raised (`trial`, `keeper`), and what a session leaves. */
+/** The two conversations of a creature or team that is raised (`trial`, `keeper`), and what a session leaves. */
 export const raiseAPI = {
   /** Make an empty creature for the keeper to fill, known by its `wish` until it has a name: `{name}`. */
   begin: (wish = "") => run(() => http.post("/raise/creatures", { wish })),
-  /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
-  marks: () => run(() => http.get("/raise/creatures")),
-  /** `{files, needs, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
+  /** Which creatures, or `of` "teams", wait for the user or are at work: `{name: "asks" | "busy"}`. */
+  /** `{[folder]: look}` of every creature of the open folder. */
+  faces: () => run(() => http.get("/raise/faces")),
+  marks: (of = "creatures") => run(() => http.get(`/raise/${of}`)),
+  /** `{files, needs, trial, keeper, earlier, compared}`, of a team also `{members, grown_from,
+   *  fresh}`. After it got another name `{moved_to}`; a creature that grew into a `team` names
+   *  it, and a team that is one creature again says `{became}`. */
   look: (name) => run(() => http.get(raised(name))),
+  /** `grows` says that the page shows teams, so that the keeper may make one. */
   open: (name, kind) =>
-    run(() => http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
+    run(() =>
+      http.post(raised(name, "/open"), { kind, grows: true }, { timeout: SLOW_READ_TIMEOUT_MS }),
+    ),
   /** Have the trial work in another folder; its conversation goes on. */
   workIn: (name, folder) => run(() => http.post(raised(name, "/works-in"), { folder })),
   /** Keep what it needs from the user, `{[variable]: value}`; "" forgets one. */
   give: (name, values) => run(() => http.post(raised(name, "/values"), { values })),
+  /** Tell the keeper what of the creature the page has open, "" for all of it. */
+  show: (name, what) => run(() => http.post(raised(name, "/shown"), { what })),
   /** Send the trial what the timer or schedule `trigger` sends when it is due. */
-  wake: (name, trigger) =>
-    run(() => http.post(raised(name, "/wake"), { trigger }, { timeout: SLOW_READ_TIMEOUT_MS })),
+  wake: (name, trigger, creature = "") =>
+    run(() =>
+      http.post(raised(name, "/wake"), { trigger, creature }, { timeout: SLOW_READ_TIMEOUT_MS }),
+    ),
   startOver: (name, kind) => run(() => http.post(raised(name, "/start-over"), { kind })),
   rename: (name, to, description = "") =>
     run(() => http.post(raised(name, "/name"), { name: to, description })),
-  /** The creature as the keeper found it: `{id, config, prompts, files: {path: {before, now}}}`. */
-  before: (name) => run(() => http.get(raised(name, "/before"))),
-  restore: (name, files) => run(() => http.post(raised(name, "/restore"), { files })),
+  /** What a team is for, who is in it and how they talk: `{name, description, members: [{name,
+   *  description, parts}], channels: [{name, description, listens, sends}], wires: [{from, to}]}`. */
+  team: (at) => run(() => http.get(raised(at, "/team"))),
+  /** Give a member another name. */
+  renameMember: (at, member, to) =>
+    run(() => http.post(`${theMember(at, member)}/name`, { name: to })),
+  /** Take a member out; its files stay. `{of, name}` says what is raised then. */
+  removeMember: (at, member) => run(() => http.delete(theMember(at, member))),
+  /** Raise only the creature again that the team grew from, as it was then; the same answer. */
+  backToOne: (at) => run(() => http.post(raised(at, "/back-to-one"), { as_before: true })),
+  /** The creature as the keeper found it: `{id, generation, config, prompts, files: {path:
+   *  {before, now}}}`; of a whole team also `members: [{name, change}]`. */
+  before: (name) =>
+    run(() => http.get(raised(name, "/before"), { params: { member: memberOf(name) } })),
+  restore: (name, files) =>
+    run(() => http.post(raised(name, "/restore"), { files, member: memberOf(name) })),
+  /** Have the members of a team talk with each other as they did before the keeper. */
+  restoreTalk: (name) => run(() => http.post(raised(name, "/restore"), { talk: true })),
   /** `{generations: [{id, at, by, why, now}], said}`: the newest first, and what it was tried with, the newest last. */
   generations: (name) => run(() => http.get(raised(name, "/generations"))),
-  /** Make it what it was in `generation`; a comparison ends. */
-  goBack: (name, generation) =>
-    run(() => http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
-  /** Load two generations beside each other; "" is the present one. */
-  compare: (name, left, right) =>
+  /** What `generation` changed since another one, or since the one before it; "now" is the present state: `{before, now: {id, config, prompts}, files}`. */
+  changes: (name, generation, since) =>
     run(() =>
-      http.post(raised(name, "/compare"), { left, right }, { timeout: SLOW_READ_TIMEOUT_MS }),
+      http.get(raised(name, `/generations/${encodeURIComponent(generation)}/changes`), {
+        params: { since, member: memberOf(name) },
+      }),
+    ),
+  /** Its conversations with their last exchanges, and tokens and cost of all by part: `{trials, total, used, unread}`. */
+  trials: (name, count = 20) =>
+    run(() => http.get(raised(name, "/trials"), { params: { count }, timeout: 0 })),
+  /** Tokens of what the loaded trial reads each time: `{loaded, tokens, window, parts, plugins}`. */
+  sizes: (name) =>
+    run(() => http.get(raised(name, "/sizes"), { params: { creature: memberOf(name) } })),
+  /** Its skills with their text as `body`. */
+  skills: (name) =>
+    run(() => http.get(raised(name, "/skills"), { params: { creature: memberOf(name) } })),
+  /** One part, `kind` is tool, subagent, plugin or skill: `{description, origin, file, own, module, users, …}`. */
+  part: (name, kind, part) =>
+    run(() =>
+      http.get(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), {
+        params: { creature: memberOf(name) },
+      }),
+    ),
+  /** Write `{source}`, `{form}`, `{prompt}` or, of a skill, `{description, body}`; answers with the part. */
+  writePart: (name, kind, part, change) =>
+    run(() =>
+      http.put(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), {
+        ...change,
+        creature: memberOf(name),
+      }),
+    ),
+  /** Call a tool once as the creature on trial: `{ok, output, error, line, seconds}`. */
+  tryTool: (name, tool, args) =>
+    run(() =>
+      http.post(
+        raised(name, `/tools/${encodeURIComponent(tool)}/try`),
+        { args, creature: memberOf(name) },
+        { timeout: 0 },
+      ),
+    ),
+  /** Make it, or that one member, what it was in `generation`; a comparison ends. */
+  goBack: (name, generation) =>
+    run(() =>
+      http.post(raised(name, `/generations/${encodeURIComponent(generation)}`), undefined, {
+        params: { member: memberOf(name) },
+      }),
+    ),
+  /** Load two generations beside each other; "" is the present one. The left one goes
+   *  without the plugin `without`. */
+  compare: (name, left, right, without = "") =>
+    run(() =>
+      http.post(
+        raised(name, "/compare"),
+        { left, right, without },
+        { timeout: SLOW_READ_TIMEOUT_MS },
+      ),
     ),
   sayToBoth: (name, messages) => run(() => http.post(raised(name, "/compare/say"), { messages })),
   endComparison: (name) => run(() => http.delete(raised(name, "/compare"))),
@@ -206,7 +285,10 @@ export const catalogAPI = {
   subagents: () => run(() => http.get("/catalog/subagents")),
   subagentDoc: (name) => run(() => http.get(`/catalog/subagents/${encodeURIComponent(name)}/doc`)),
   triggers: () => run(() => http.get("/catalog/triggers")),
+  /** Each with the `hooks` it steps in at and what it `brings`. */
   plugins: () => run(() => http.get("/catalog/plugins")),
+  /** Tokens that each part adds to every request, by name: `{tools, subagents, triggers}`. */
+  sizes: () => run(() => http.get("/catalog/sizes", { timeout: SLOW_READ_TIMEOUT_MS })),
   inputs: () => run(() => http.get("/catalog/inputs")),
   outputs: () => run(() => http.get("/catalog/outputs")),
   models: () => run(() => http.get("/catalog/models")),

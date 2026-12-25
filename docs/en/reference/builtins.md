@@ -41,7 +41,7 @@ file that holds everything (`max_output` sets another size). Direct execution.
 - `run_in_background=true` starts a server or a long command: after about three
   seconds the turn goes on with what it printed so far, its output file and its
   job id. `python` does the same.
-- The `bash`, `write`, `edit`, `multi_edit` and `notebook_edit` calls of one answer
+- The `bash`, `write`, `edit`, `multi_edit`, `notebook_edit` and `browser_*` calls of one answer
   run in the order they are written; the wait takes nothing from a `timeout`, and
   the page and the terminal UI show "waiting for" with the job meanwhile. What runs
   in the background holds back no other call.
@@ -213,19 +213,22 @@ through the browser's proxy. To run the plugin without it, turn the tool off
 
 ### Provider-native media
 
-**`image_gen`**: Generate or edit an image with the Codex subscription's
-Images endpoints (`gpt-image-2.6-sunburst` by default, configurable via the `model` tool option; needs `kt login codex`). Auto-injected for
-Codex-backed creatures unless opted out with `disable_provider_tools:
-[image_gen]`, and usable on any model when listed under `tools:`. It is an
-ordinary tool: the result carries the image and the session store persists
-the generated file into the session artifacts dir.
+**`image_gen`**: Generate or edit an image with
+[the picture model the user chose](../guides/models-and-keys.md#the-model-that-draws):
+ChatGPT, Grok, OpenAI, Gemini, OpenRouter, or a model added to any provider. Creatures on a
+ChatGPT or Grok subscription have it unless they opt out with `disable_provider_tools:
+[image_gen]`; any other lists it under `tools:`. It is an ordinary tool: the result carries
+the image and the session store persists the generated file into the session artifacts dir.
+`grok_image_gen` is its former name for Grok and means `image_gen` with Grok's model.
 
 - Args: `prompt`; `title`, which also names the file; `pearl`, the image to
-  change, whose next version the result is; `transparent_background`; images to
-  work from (5 in all) as `referenced_image_paths` (local files or ids of images)
-  and `num_last_images_to_include` (recent conversation images); `gif`
+  change, whose next version the result is; `transparent_background`; `aspect_ratio`,
+  `resolution`, `quality`, `n`; images to work from as `referenced_image_paths` (local files
+  or ids of images) and `num_last_images_to_include` (recent conversation images); `gif`
   (`frame_count`, `frame_duration_ms`) when the tool option `gif: true` is set.
-- Size, quality and the still-image format are chosen by the backend.
+- Options: `model` (`provider/model`), `last_pictures` (0 to 16; -1: the creature decides), `gif`.
+- An aspect ratio, a resolution or a number of images the model does not have is refused
+  before anything is drawn. ChatGPT chooses size and quality itself.
 - A Codex backend with its own `base_url` / `api_key` (a private or enterprise
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
@@ -362,6 +365,9 @@ changed there.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
   `task`, `channels`, `spawn_limit`, `llm`, `pwd`, and `machine` where a host
   connects several: the child runs there, with its folder sent along.
+  With `bud_of` in place of `config_path` the child is a
+  [bud](../guides/become-two.md) of that creature and knows what it knows; pass
+  the folder of that creature as `pwd` to let both work in the same one.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then
@@ -487,6 +493,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/help` | `/h`, `/?` | List commands. |
 | `/status` | `/info` | Model, message count, tools, jobs, compact state. |
 | `/model [name]` | `/llm` | Show the current model or switch. Accepts `provider/name[@variations]`. |
+| `/model pictures [name \| default]` | | Show or switch the model that draws; `last 0-16`, `last creature` or `last default` sets how many of the last pictures go along. |
 | `/settings` | `/config` | Open the settings: keys, providers, models, MCP servers. |
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
@@ -496,7 +503,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
 | `/btw <question>` | | Ask a side question with the context of the conversation. Neither question nor answer enters it. |
-| `/btw --continue\|--open\|--stop <job_id>` | | Go on with a side question (`--continue <job_id> <question>`), show it again, or stop it. |
+| `/btw --continue <question>`, `/btw --more\|--open\|--stop` | | Go on with the newest side question, allow more after the money limit stopped it and take it up again (`--more`), show it again, or stop it. An ID after the word (`--open <id>`) means an older one; a plain `/btw` lists them. |
 | `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `here <name>` (a kept or team note for this session alone), `delete <name>`, `before <name>` (what it said before), `back <name> [number]` (save such a text, or a deleted note, again), `clear`, `from <project>` (the notes of a project whose folder was renamed). |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | List plugins or switch them. |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | Plugins and tools with their options: list, switch, change. |
@@ -504,7 +511,9 @@ and if that is none of the six, the language of the region; else it is English.
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | List procedural skills or switch them. |
 | `/<skill-name> [args]` | | Run an enabled procedural skill, when no command has the same name. |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | Show the system prompt as the model gets it. |
-| `/triggers` | `/trigger` | List the active triggers. |
+| `/triggers` | `/trigger` | List what wakes the creature, its times numbered. |
+| `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <text>` | | Tell the creature the text at these times ([timed checks](../guides/creatures.md#timed-checks)). |
+| `/triggers remove <number\|name>` | | Take one of its times away. |
 | `/workspace [path]` | `/pwd`, `/cwd` | Show the working directory or switch it. |
 | `/env [filter]` | `/environment` | List environment variables. Values that look like credentials are hidden. |
 | `/repair-images` | | List images of the history that are missing, and replace them after you confirm. |
@@ -512,6 +521,8 @@ and if that is none of the six, the language of the region; else it is English.
 | `/channels` | | List the channels the creature is on. |
 | `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | List [Drives](../guides/programmatic-drive.md) and change them. |
 | `/spawn <recipe>` | | Start another creature from a config. For privileged creatures. |
+| `/bud [--same] [--name NAME] [text]` | | Let the creature [become two](../guides/become-two.md). `text` is said to the new one; with `--same` it works in the same folder. |
+| `/give-back [name]` | `/give_back` | A creature that came out of another writes down what that one should know, and leaves. |
 | `/start [name]` | | Start a stopped creature. |
 | `/stop [name]` | | Stop the creature, or the named one. |
 | `/exit` | `/quit`, `/q` | Leave. |

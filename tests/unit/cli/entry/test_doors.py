@@ -1,5 +1,5 @@
-"""The commands that open a conversation: ``kt-ui``, ``kt-cli``, ``kt-tui`` and the same
-words after ``kt``. What they start, in which surface, and with which options."""
+"""The commands that open a conversation: ``kt ui``, ``kt cli``, ``kt tui`` and the same
+in one word. What they start, in which surface, and with which options."""
 
 import os
 import sys
@@ -96,6 +96,21 @@ def test_without_kohakutui_the_surface_before_it_opens(
     assert (options["llm"], options["pwd"], options["last"]) == ("m", "/w", False)
     DOORS[door](["resume"])
     assert opened.pop()[1] is None
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_the_usage_names_the_command_as_it_is_typed_after_kt(
+    monkeypatch, capsys, missing
+):
+    if missing:
+        monkeypatch.setitem(sys.modules, "kohakutui", None)
+    for door in ("ui", "cli", "tui"):
+        monkeypatch.setattr("sys.argv", ["kt", door, "x", "--no-such-option"])
+        with pytest.raises(SystemExit) as left:
+            kt.main()
+        assert left.value.code == 2
+        said = capsys.readouterr().err
+        assert f"kt {door} " in said and f"kt-{door}" not in said
 
 
 def test_kt_ui_says_what_is_missing(opened, without_kohakutui, capsys):

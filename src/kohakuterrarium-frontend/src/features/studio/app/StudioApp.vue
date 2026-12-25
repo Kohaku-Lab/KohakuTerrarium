@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap kt-v2 kt-v2-canvas h-full min-w-0 flex-1 flex flex-col overflow-hidden" data-test="studio-app">
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full min-w-0 flex-1 flex flex-col overflow-hidden" :class="UNFRAMED.includes(route.view) && 'pb-[env(safe-area-inset-bottom)]'" data-test="studio-app">
     <div v-if="!ws.isOpen" class="flex-1 flex flex-col items-center justify-center gap-3 kt-text-caption text-warm-500" data-test="studio-opening">
       <template v-if="failed">
         <span class="i-carbon-warning text-2xl text-coral" />
@@ -12,7 +12,7 @@
       </template>
     </div>
     <StudioStart v-else-if="route.view === 'overview'" />
-    <StudioCreaturePage v-else-if="route.view === 'creature'" :key="`c:${route.name}`" :creature-name-prop="route.name" />
+    <StudioCreaturePage v-else-if="route.view === 'creature' || route.view === 'team'" :key="page" :creature-name-prop="route.view === 'creature' ? route.name : ''" :team="route.view === 'team' ? route.name : ''" :member="route.member || ''" />
     <StudioModulePage v-else-if="route.view === 'module'" :key="`m:${route.kind}:${route.name}`" :module-kind-prop="route.kind" :module-name-prop="route.name" />
     <StudioCreate v-else-if="route.view === 'new'" :key="`n:${route.kind || ''}:${route.mode || ''}:${route.into || ''}`" :kind="route.kind || null" :starter="route.starter || null" :mode="route.mode || 'starter'" :into="route.into || ''" />
   </div>
@@ -23,7 +23,7 @@ import { onMounted, provide, ref } from "vue"
 
 import StudioCreate from "@/features/studio/app/create/StudioCreate.vue"
 import StudioStart from "@/features/studio/start/StudioStart.vue"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goOnStudio, goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
@@ -37,8 +37,10 @@ import "@/platform/i18n/studioTexts"
  * overview, an editor, or a create flow; the rail navigator moves it.
  */
 const { t } = useI18n()
-const { route } = useStudioRoute()
+const { route, page } = useStudioRoute()
 const { ws, openWorkspace, ensureWorkspace } = useStudioWorkspace()
+/** What is open and does not itself keep clear of the bar at the bottom of a phone. */
+const UNFRAMED = ["new", "module"]
 const failed = ref("")
 
 provide(STUDIO_NAV_INJECT_KEY, {
@@ -48,6 +50,9 @@ provide(STUDIO_NAV_INJECT_KEY, {
     else goStudio({ view: "overview" })
   },
   openCreature: (name) => goStudio({ view: "creature", name }),
+  /** A team, or a `member` of it; `goesOn` when the open page has become it. */
+  openTeam: (name, { member = "", goesOn = false } = {}) => (goesOn ? goOnStudio : goStudio)({ view: "team", name, member }),
+  goOnAsCreature: (name) => goOnStudio({ view: "creature", name }),
   openModule: (kind, name) => goStudio({ view: "module", kind, name }),
 })
 

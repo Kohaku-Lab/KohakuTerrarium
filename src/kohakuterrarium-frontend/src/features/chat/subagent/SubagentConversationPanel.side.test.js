@@ -186,3 +186,41 @@ it("emits polled titles only for the current target and not after disposal", asy
   await flushPromises()
   expect(onMetadata).toHaveBeenCalledTimes(events)
 })
+
+it("says why a question got no answer, until the next one is asked", async () => {
+  const ended = transcript("error")
+  const reached = { code: "cost_reached", limit: "2.00", cost: "2.00" }
+  Object.assign(ended.meta, { error: "Stopped: the limit is reached", stop_parts: reached })
+  terrariumAPI.getSubagentConversation.mockResolvedValue(ended)
+  const wrapper = show()
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe("Stopped: the limit is reached")
+  terrariumAPI.getSubagentConversation.mockResolvedValue(transcript("running"))
+  await wrapper.get("textarea").setValue("And now?")
+  await wrapper.get("textarea").trigger("keydown", { key: "Enter" })
+  await flushPromises()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})
+
+it("offers what can be done now: go on beyond the limit, then stop, then neither", async () => {
+  const more = '[data-test="side-more"]'
+  const stop = '[data-test="side-stop"]'
+  const offers = () => [more, stop].map((one) => wrapper.find(one).exists())
+  const ended = transcript("error")
+  Object.assign(ended.meta, { error: "limit", stop_parts: { more: "2.00" }, way_on: "more" })
+  terrariumAPI.getSubagentConversation.mockResolvedValue(ended)
+  const wrapper = show()
+  await flushPromises()
+  expect(offers()).toEqual([true, false])
+  terrariumAPI.getSubagentConversation.mockResolvedValue(transcript("running"))
+  await wrapper.get(more).trigger("click")
+  await flushPromises()
+  expect(terrariumAPI.executeCreatureCommand.mock.calls).toEqual([
+    ["session", "root", "btw", "--more job"],
+  ])
+  expect(offers()).toEqual([false, true])
+  terrariumAPI.getSubagentConversation.mockResolvedValue(transcript("done"))
+  await vi.advanceTimersByTimeAsync(1500)
+  await flushPromises()
+  expect(offers()).toEqual([false, false])
+})

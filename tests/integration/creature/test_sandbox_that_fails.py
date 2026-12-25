@@ -8,6 +8,7 @@ fails as before: the call goes on.
 import json
 from pathlib import Path
 
+from kohakuterrarium.cli.notes import tell_config_notes, tell_guards
 from kohakuterrarium.core.agent.notes.standing import standing_of
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -110,3 +111,31 @@ async def test_calls_are_refused_while_the_sandbox_itself_fails(tmp_path: Path):
         agent.plugins.disable("strict")
         await agent.run("Write d.")
         assert (work / "d.txt").exists() and _guards(agent) == []
+
+
+async def test_the_start_tells_a_sandbox_that_cannot_be_made_once(tmp_path, capsys):
+    bob = tmp_path / "bob"
+    bob.mkdir()
+    plugins = [
+        {"name": "sandbox", "options": {"fs_read": "nonsense"}},
+        {"name": "budget", "options": {"turn_bugdet": 3}},
+    ]
+    config = {"name": "bob", "system_prompt": "You read.", "plugins": plugins}
+    (bob / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+    async with Terrarium(session_dir=str(tmp_path / "s"), pwd=str(tmp_path)) as engine:
+        creature = await engine.add_creature(
+            str(bob), llm=ScriptedLLM(["ok"]), strict=False
+        )
+        tell_config_notes(engine.list_creatures())
+        tell_guards(engine.list_creatures())
+        # The page and ktui show these notes beside the guard, or after its switch.
+        shown = [creature.get_status()["config_notes"]]
+        assert "nonsense" in str(creature.get_status()["standing"])
+        creature.agent.plugins.disable("sandbox")
+        shown.append(creature.get_status()["config_notes"])
+        assert ["nonsense" in str(notes) for notes in shown] == [False, False]
+        assert all("turn_bugdet" in str(notes) for notes in shown)
+    said = capsys.readouterr().err
+    assert said.count("nonsense") == 1 and "/plugin disable sandbox" in said
+    # Another fault of the same config is still told.
+    assert "turn_bugdet" in said

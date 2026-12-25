@@ -14,20 +14,19 @@
             <button type="button" class="kt-tap-around block w-full h-1.5 rounded-full" :class="n - 1 <= step ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-700'" :aria-label="t(`gems.setup.step${n}`)" :aria-current="n - 1 === step ? 'step' : undefined" :data-test="`gem-step-${n}`" @click="step = n - 1" />
           </li>
         </ol>
-        <template v-if="ready">
-          <template v-if="step === 0">
-            <ModelPart v-if="!choices.standard" v-model:draft="draft" :models="choices.models" />
-            <WhoPart v-model:draft="draft" />
-          </template>
-          <template v-else-if="step === 1">
-            <CarePart v-model:draft="draft" :projects="choices.projects" />
-            <p class="m-0 -mt-2" :class="HINT">{{ t("gems.setup.ideasKept") }}</p>
-            <RhythmPart v-model:draft="draft" :slots="choices.slots" />
-            <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
-          </template>
-          <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
+        <template v-if="step === 0">
+          <ModelPart v-if="known.standard && !choices.standard" v-model:draft="draft" :models="choices.models" />
+          <WhoPart v-model:draft="draft" />
         </template>
-        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
+        <template v-else-if="step === 1">
+          <CarePart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
+          <p class="m-0 -mt-2" :class="HINT">{{ t("gems.setup.ideasKept") }}</p>
+          <LoadingLine v-if="!known.options" />
+          <RhythmPart v-else v-model:draft="draft" :slots="choices.slots" />
+          <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
+        </template>
+        <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
+        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="openConnect('manage')">{{ t("programs.title") }}</button>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
       </div>
     </div>
@@ -52,6 +51,7 @@ import { ElMessage } from "element-plus"
 
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/state/gems/api"
+import LoadingLine from "@/design/LoadingLine.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
 import CarePart from "@/features/gems/setup/CarePart.vue"
@@ -65,7 +65,7 @@ import { NEW_GEM, useGemsStore } from "@/state/gems/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useHostsStore } from "@/platform/hosts/hosts"
-import { useTabsStore } from "@/state/tabs/tabs"
+import { openConnect } from "@/state/connect/openConnect"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { setAutostart } from "@/platform/desktop/hostBridge"
 import { patchShellSetting } from "@/platform/desktop/useShellSettings"
@@ -82,7 +82,7 @@ const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 d
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
-const { choices, ready } = useChoices()
+const { choices, known } = useChoices()
 const gems = useGemsStore()
 const host = useHostsStore().activeHostId
 // Leaving the page, to connect a model for example, keeps what is filled in.
@@ -110,8 +110,11 @@ watch(
 )
 const starting = ref(false)
 const error = ref("")
-const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
-const about = computed(() => t(step.value === 1 ? reachText(choices.everywhere) : `gems.setup.step${step.value + 1}About`))
+const canStart = computed(() => !starting.value && canSend(draft.value))
+const about = computed(() => {
+  if (step.value !== 1) return t(`gems.setup.step${step.value + 1}About`)
+  return known.options ? t(reachText(choices.everywhere)) : ""
+})
 
 /** Have the server or the desktop app start at login; without that the Gem lives all the same. */
 async function startWithComputer() {

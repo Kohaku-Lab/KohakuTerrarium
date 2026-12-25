@@ -95,14 +95,14 @@ WORDS: Table = {
         "{path} ist geschrieben",
     ),
     "The commands start KT with its own Python (desktop app or terminal install).": (
-        "這些指令用 KT 自己的 Python 啟動（桌面應用程式或終端機安裝）。",
+        "這些指令用 KT 自己的 Python 啟動（桌面 app 或終端機安裝）。",
         "这些命令用 KT 自己的 Python 启动（桌面应用或终端安装）。",
         "これらのコマンドは KT 専用の Python で起動します（デスクトップアプリまたはターミナルからのインストール）。",
         "이 명령들은 KT 자체의 Python으로 시작합니다(데스크톱 앱 또는 터미널 설치).",
         "Die Befehle starten KT mit seinem eigenen Python (Desktop-App oder Installation im Terminal).",
     ),
     "The commands lead to the desktop app.": (
-        "這些指令會通往桌面應用程式。",
+        "這些指令會交給桌面 app。",
         "这些命令会通往桌面应用。",
         "これらのコマンドはデスクトップアプリにつながります。",
         "이 명령들은 데스크톱 앱으로 이어집니다.",

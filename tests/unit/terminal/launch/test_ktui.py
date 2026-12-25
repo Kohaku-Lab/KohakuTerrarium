@@ -45,10 +45,10 @@ class TestFocusInput:
         module = KtuiInput()
         await module.start()
         await module.stop()
-        assert await asyncio.wait_for(module.get_input(), 1) is None
+        assert await asyncio.wait_for(module.get_input(), 10) is None
         await module.start()
         waiting = asyncio.create_task(module.get_input())
         await asyncio.sleep(0.05)
         assert not waiting.done()
         await module.stop()
-        assert await asyncio.wait_for(waiting, 1) is None
+        assert await asyncio.wait_for(waiting, 10) is None

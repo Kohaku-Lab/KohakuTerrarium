@@ -44,6 +44,7 @@ from rich.console import Console, Group
 from rich.markup import escape
 from rich.text import Text
 
+from kohakuterrarium.builtins.command_words.turn_error import beside_title
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
@@ -52,7 +53,8 @@ from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.modules.user_command.offered import offered_to
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.rich.app.drive import AppDriveMixin
 from kohakuterrarium.terminal.rich.app.multi import AppMultiCreatureMixin
@@ -645,9 +647,10 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
     def _wire_command_registry(self) -> None:
         # The live registry includes package, constructor, and plugin commands.
         registry = self._agent_command_registry()
-        self.composer.set_command_registry(registry)
+        offered = offered_to(self.agent, registry)
+        self.composer.set_command_registry(offered)
         self.composer.set_command_context(agent=self.agent)
-        self.hint_bar.set_registry(registry)
+        self.hint_bar.set_registry(offered)
         self._command_registry = registry
         # Refresh command surfaces when plugins change the registry.
         self._command_registry_agents = [
@@ -692,8 +695,9 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         registry = dict(commands)
         self._command_registry = registry
         try:
-            self.composer.set_command_registry(registry)
-            self.hint_bar.set_registry(registry)
+            offered = offered_to(self.agent, registry)
+            self.composer.set_command_registry(offered)
+            self.hint_bar.set_registry(offered)
         except Exception:  # pragma: no cover - command refresh is best-effort UI wiring
             pass
         self._invalidate()
@@ -756,13 +760,14 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         keep_answer(target_agent, text, result)
         if result.error:
             self._commit_text(f"[red]{escape(str(result.error))}[/red]")
+        elif told_by_events(result):
+            pass
         elif result.output and result.consumed:
             data = getattr(result, "data", None) or {}
             if data.get("type") == "side_conversation":
-                job_id = data.get("job_id", "")
                 self.on_notification_event(
                     {
-                        "title": say("btw · side conversation {id}", id=job_id),
+                        "title": beside_title(data),
                         "text": str(result.output),
                         "level": "info",
                     }
@@ -820,7 +825,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                 total_out += completion
                 total_cached += cached
                 if prompt > 0:
-                    last_prompt = prompt
+                    last_prompt = int(data.get("context_tokens", 0) or prompt)
             elif etype == "session_info":
                 ctx = int(data.get("max_context", 0) or 0)
                 if ctx:

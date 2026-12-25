@@ -19,8 +19,8 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     workspace_manifest_entries,
 )
 from kohakuterrarium.studio.editors.codegen.module_class import (
-    class_description,
     class_of_module,
+    module_description,
 )
 from kohakuterrarium.studio.editors.starters.untouched import is_untouched
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
@@ -46,13 +46,20 @@ class Workspace(Protocol):
     def list_creatures(self) -> list[dict]: ...
     def load_creature(self, name: str) -> dict: ...
     def save_creature(self, name: str, data: dict) -> dict: ...
-    def scaffold_creature(self, name: str, base: str | None) -> dict: ...
+    def scaffold_creature(self, name: str, base: str | None, **seed: Any) -> dict: ...
     def delete_creature(self, name: str) -> None: ...
 
     def list_modules(self, kind: str) -> list[dict]: ...
     def load_module(self, kind: str, name: str) -> dict: ...
     def save_module(self, kind: str, name: str, data: dict) -> dict: ...
-    def scaffold_module(self, kind: str, name: str, template: str | None) -> dict: ...
+    def scaffold_module(
+        self,
+        kind: str,
+        name: str,
+        template: str | None,
+        plug_into: list[str] | None = None,
+        description: str = "",
+    ) -> dict: ...
     def delete_module(self, kind: str, name: str) -> None: ...
 
     def read_prompt(self, creature: str, rel: str) -> str: ...
@@ -98,15 +105,50 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
     }
 
 
-def _own_description(folder: Path, tool: Any) -> str:
-    """What the code of a tool in the folder of its creature says it does."""
-    file = (folder / (tool.module or "")).resolve()
-    if not file.is_relative_to(folder.resolve()):
+def _own_description(
+    folder: Path, kind: str, module: str | None, class_name: str | None
+) -> str:
+    """What the code of a part in the creature or in its workspace says it does."""
+    file = (folder / (module or "")).resolve()
+    workspace = folder.parent.parent if folder.parent.name == "creatures" else folder
+    if not file.is_relative_to(workspace.resolve()):
         return ""
+    return file_description(file, kind, class_name)
+
+
+def file_description(file: Path, kind: str, class_name: str | None = None) -> str:
+    """What the code in ``file``, a module of ``kind``, says it is for, else ""."""
     if file.suffix != ".py" or not file.is_file():
         return ""
     source = file.read_text(encoding="utf-8", errors="replace")
-    return class_description(source, tool.class_name or "")
+    return module_description(source, class_of_module(source, kind, class_name) or "")
+
+
+def _own_parts(folder: Path, cfg: Any) -> dict[str, list[dict[str, str]]]:
+    """The parts that were written for the creature, each with what it is for."""
+    tools = [(t.name, "", t.module, t.class_name) for t in cfg.tools if _is_own(t.type)]
+    subagents = [
+        (s.name, s.description, s.module, s.config_name)
+        for s in cfg.subagents
+        if _is_own(s.type) or s.description
+    ]
+    plugins = [
+        (str(p["name"]), "", p.get("module"), p.get("class") or p.get("class_name"))
+        for p in cfg.plugins
+        if p.get("name") and _is_own(p.get("type"))
+    ]
+    listed = {"tools": tools, "subagents": subagents, "plugins": plugins}
+    return {
+        f"own_{kind}": [
+            {"name": name, "description": said or _own_description(folder, kind, *code)}
+            for name, said, *code in rows
+        ]
+        for kind, rows in listed.items()
+    }
+
+
+def _is_own(kind: str | None) -> bool:
+    return kind == "custom"
 
 
 def _unwritten_prompt(folder: Path) -> str:
@@ -123,11 +165,7 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
     return {
         "reasoning_effort": cfg.reasoning_effort or "",
         "unwritten_prompt": _unwritten_prompt(cfg_path.parent),
-        "own_tools": [
-            {"name": t.name, "description": _own_description(cfg_path.parent, t)}
-            for t in cfg.tools
-            if t.type == "custom"
-        ],
+        **_own_parts(cfg_path.parent, cfg),
         "wakers": [t.name for t in cfg.tools if t.type == "trigger"],
         "triggers": [
             {
@@ -236,15 +274,18 @@ def _entry_of(seq: Any, kind: str, name: str) -> dict | None:
     return None
 
 
-def list_creature(root_path: Path, name: str, *, listed: bool = True) -> None:
+def list_creature(
+    root_path: Path, name: str, *, listed: bool = True, kind: str = "creatures"
+) -> None:
     """Keep the creature list of the manifest true after one is made or deleted.
 
     A manifest without such a list needs none: every folder below ``creatures/`` counts.
+    With ``kind`` "terrariums" it is the list of the recipes.
     """
     manifest_path = _manifest_path(root_path)
     try:
         doc = load_manifest(manifest_path)
-        entries = doc.get("creatures")
+        entries = doc.get(kind)
     except Exception as e:
         logger.warning(
             "Cannot read the manifest", path=str(manifest_path), error=str(e)
@@ -255,12 +296,12 @@ def list_creature(root_path: Path, name: str, *, listed: bool = True) -> None:
     here = [
         entry
         for entry in entries
-        if manifest_entry_rel_path(entry, "creatures") == f"creatures/{name}"
+        if manifest_entry_rel_path(entry, kind) == f"{kind}/{name}"
     ]
     if listed == bool(here):
         return
     if listed:
-        append_entry(ensure_list(doc, "creatures"), {"name": name})
+        append_entry(ensure_list(doc, kind), {"name": name})
     for entry in here:
         entries.remove(entry)
     save_manifest(manifest_path, doc)
@@ -358,6 +399,9 @@ def resolve_manifest_path(root_path: Path, module: str | None) -> Path | None:
     """
     if not module or not isinstance(module, str):
         return None
+    if "/" in module or "\\" in module or not all(module.split(".")):
+        # The path of a file, not a dotted module.
+        return None
     candidate = root_path / (module.replace(".", "/") + ".py")
     try:
         resolved = candidate.resolve()
@@ -423,11 +467,18 @@ def modules_summary(
     Workspace-owned records are marked editable before ordered deduplication.
     """
     merged: list[dict] = []
+    declared = workspace_manifest_entries(ws, kind)
+    words = {
+        one["name"]: {key: one[key] for key in ("description", "description_i18n")}
+        for one in declared
+        if one["description"]
+    }
     for item in workspace_files:
-        merged.append({**item, "source": "workspace", "editable": True})
+        said = words.get(item["name"], {})
+        merged.append({**item, **said, "source": "workspace", "editable": True})
 
     root_path = getattr(ws, "root_path", None)
-    for entry in workspace_manifest_entries(ws, kind):
+    for entry in declared:
         path = (
             resolve_manifest_path(root_path, entry.get("module")) if root_path else None
         )

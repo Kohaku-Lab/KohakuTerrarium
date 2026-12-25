@@ -39,11 +39,11 @@ const withParts = (who) => [
 
 let wrapper
 let pages
-async function read(targets, messages = (_, target) => said(target)) {
+async function read(targets, messages = (_, target) => said(target), meta = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useSessionDetailStore().name = "team"
-  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({ meta: {}, targets })
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({ meta, targets })
   pages = vi
     .spyOn(sessionAPI, "getHistoryPage")
     .mockImplementation(async (...args) => page(messages(...args)))
@@ -235,4 +235,19 @@ it("shows below each answer what its turn changed, also when a turn comes above 
   await flushPromises()
   expect(cards()).toHaveLength(2)
   expect(cards()[1]).toBe(second)
+})
+
+it.each([true, false])("shows the face each creature had (phone: %s)", async (phone) => {
+  compact.value = phone
+  const creatures = [
+    { name: "lead", creature_id: "lead_1", look: "onyx" },
+    { name: "coder", creature_id: "coder_1", look: "lapis" },
+  ]
+  await read(["lead", "coder", "ch:tasks"], undefined, { live_graph_manifest: { creatures } })
+  const faces = wrapper.findAll("[role='tab']").map((tab) => tab.find("[data-look]"))
+  expect(faces.map((one) => one.exists() && one.attributes("data-look"))).toEqual([
+    "onyx",
+    "lapis",
+    false,
+  ])
 })

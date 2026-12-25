@@ -60,6 +60,8 @@ class PersistentPlugin(BasePlugin):
         "as needed, until the task is done."
     )
     priority = 50
+    # A task goes on in one creature.
+    not_for_buds = frozenset({STATE_KEY})
 
     def __init__(
         self,

@@ -13,7 +13,12 @@ from kohakuterrarium.computer.macos.hand import writing
 from kohakuterrarium.computer.macos.hand.hand import Hand
 from kohakuterrarium.computer.macos.hand.opening import find as finding
 from kohakuterrarium.computer.macos.hand.opening import opener as opening
-from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, DIALOG, OTHER
+from kohakuterrarium.computer.macos.hand.sight import (
+    BACKGROUND,
+    DIALOG,
+    OTHER,
+    SHEET,
+)
 from kohakuterrarium.computer.sound.takes import Takes
 from tests.helpers.computer.fake_mac import (
     LOST,
@@ -207,6 +212,52 @@ async def test_escape_and_return_answer_a_panel_that_hears_no_keys(paint, mac, d
     assert "press_key" not in [tool for tool, *_ in driver.did]
 
 
+async def test_a_panel_that_misses_clicks_and_keys_is_used_through_its_parts(
+    paint, mac, driver
+):
+    """Fault: a click chose no file, and a document was saved as Untitled, unsaid."""
+    mac.open(704, 500, "Save", (320, 240, 300, 200), panel=True)
+    done = len(driver.did)
+    await step(paint, "click", x=330, y=230, count=2)
+    assert mac.clicked == [(330, 255, 2)]
+    await step(paint, "type", text="budget")
+    assert mac.name.text == "budget"
+    assert "click" not in [tool for tool, *_ in driver.did[done:]]
+    # nothing reaches the field: that is said, and nothing is saved under another name
+    mac.name.takes = frozenset()
+    with pytest.raises(HandError, match="still says 'budget'"):
+        await step(paint, "type", text="taxes")
+    mac.name.text = ""
+    with pytest.raises(HandError, match="cannot be pressed yet"):
+        await step(paint, "key", keys="enter")
+
+
+async def test_a_sheet_is_seen_as_large_as_it_is(paint, mac, driver):
+    """Fault: in place of a Save dialog the creature saw its whole window, made small."""
+    main = mac.there[mac.mains[500]].box
+    box = main[0] + 100, main[1] + 50, 300, 200
+    mac.open(705, 500, "", box, kind=SHEET)
+    picture = driver.picture
+
+    async def together(process, window, *, aside=False):
+        if window != 705:
+            return await picture(process, window, aside=aside)
+        small = min(300 / main[2], 200 / main[3])
+        shown = Image.new("RGB", (300, 200))
+        shown.paste("white", (0, 0, round(main[2] * small), round(main[3] * small)))
+        corner = round(100 * small), round(50 * small)
+        end = round(400 * small), round(250 * small)
+        shown.paste("green", (*corner, *end))
+        return shown
+
+    driver.picture = together
+    data = (await paint.answer({"op": "picture"}))["data"]
+    seen = Image.open(io.BytesIO(data)).convert("RGB")
+    left, top = box[0] - mac.area[0], box[1] - mac.area[1]
+    points = ((8, 8), (290, 8), (150, 100), (8, 190), (290, 190))
+    assert {seen.getpixel((left + x, top + y)) for x, y in points} == {(0, 128, 0)}
+
+
 async def test_a_refusal_names_nothing_a_step_does_not_have(paint, driver):
     said = (
         "Background pixel click is not available for pid 7: its tk toolkit derives click "
@@ -218,6 +269,15 @@ async def test_a_refusal_names_nothing_a_step_does_not_have(paint, driver):
         await step(paint, "click", x=310, y=195)
     assert "derives click locations from the pointer." in str(failed.value)
     assert "foreground" not in str(failed.value)
+    said = (
+        "Not changed: right-clicking opens a context menu above the user's window. "
+        "Use the same command from the app's menu bar (invoke_menu) instead. "
+        "If the user agrees, call bring_to_front for it first."
+    )
+    driver.says["click"] = [Answer(False, True, without_advice(said))]
+    with pytest.raises(HandError, match="`menu` step") as failed:
+        await step(paint, "click", x=310, y=195, button="right")
+    assert "bring_to_front" not in str(failed.value)
 
 
 async def test_what_came_of_a_step_is_told_as_it_is(paint, mac, driver):

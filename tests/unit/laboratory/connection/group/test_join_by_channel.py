@@ -9,9 +9,11 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import topology
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import TerrariumBroadcastAdapter
+from kohakuterrarium.machines.answers.terrarium import listeners
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
+from kohakuterrarium.terrarium.attention.hearers import listeners_of
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
@@ -140,6 +142,35 @@ async def test_what_cannot_be_joined_changes_neither_session(own):
         assert record_of(service).team_of(service, docs) == {docs}
         assert pal.graph_id == before
         assert await _on(service, "docs") == ([], [])
+
+
+@pytest.mark.parametrize("node", ["w1", "w2", "_host"])
+async def test_who_is_connected_from_elsewhere_is_told_of_what_was_said(node):
+    """Fault: only one that a creature let in heard of the messages from before it."""
+    async with _page() as (service, _http, add):
+        lead = await add("lead", "w1")
+        near = await add("near", "w1", lead.graph_id)
+        late = await add("late", node)
+        await service.connect(lead.creature_id, near.creature_id, channel="docs")
+        for number in range(3):
+            await say(lead, "docs", f"word {number}")
+        await service.connect(lead.creature_id, late.creature_id, channel="docs")
+        await say(lead, "docs", "@late and now this")
+        await wait_until(lambda: "and now this" in read_by(late), timeout=10)
+        said = read_by(late)
+        places = [said.find(f"word {number}") for number in range(3)]
+        assert -1 < places[0] < places[1] < places[2] < said.find("and now this")
+
+        # A second line between the two is no new member.
+        await service.connect(near.creature_id, late.creature_id, channel="docs")
+        await say(near, "docs", "@late one more")
+        await wait_until(lambda: "one more" in read_by(late), timeout=10)
+        assert read_by(late).count("word 0") == 1
+
+        # Once both lines are gone, so is the team.
+        for one in (lead, near):
+            await service.disconnect(one.creature_id, late.creature_id, channel="docs")
+        assert not cluster_groups(service)
 
 
 async def test_two_part_and_the_others_go_on_over_the_same_channel():
@@ -286,15 +317,29 @@ async def test_what_waits_follows_the_only_session_that_still_hears_it(
 
 
 @pytest.mark.parametrize("first", ["who speaks", "who hears"])
-async def test_all_hear_again_whichever_machine_a_new_host_meets_first(first):
-    """The host was started again, and the process of the machine that hears."""
+async def test_all_hear_again_whichever_machine_a_new_host_meets_first(
+    monkeypatch, first
+):
+    """The host was started again, and the process of the machine that hears.
+
+    Fault: the one that speaks knew of the first listener only, and the other read what
+    was for all much later.
+    """
     async with two_workers() as (service, engines, _w1, w2):
         tom = await service.add_creature(AgentConfig(name="tom"), on_node="w1")
+        w1 = engines["w1"]
+
+        def known():
+            return [one.name for one in listeners_of(w1, tom.graph_id, "plan")]
+
         hearers = []
         for name in ("lea", "out"):
             info = await service.add_creature(AgentConfig(name=name), on_node="w2")
             await service.connect(tom.creature_id, info.creature_id, channel="plan")
             hearers.append(engines["w2"].get_creature(info.creature_id))
+            await wait_until(lambda: "lea" in known(), timeout=10)
+            # From now on it is told later than all that follows.
+            monkeypatch.setattr(listeners, "TOGETHER_SECONDS", 2.0)
         if first == "who hears":
             await service.leave()
             await service.come_back()

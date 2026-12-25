@@ -9,7 +9,8 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.modules.user_command.offered import offered_to
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.around.looks import change_look
 from kohakuterrarium.terminal.ktui.around.machines import show_machines
 from kohakuterrarium.terminal.ktui.around.space import show_space
@@ -36,6 +37,7 @@ from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.launch.commands import _engine_command_context
 from kohakuterrarium.utils.deferred import deferred
 
+become_two = deferred("kohakuterrarium.terminal.ktui.pages.graph.budding:become_two")
 manage_sessions = deferred("kohakuterrarium.terminal.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
@@ -75,11 +77,17 @@ LOCAL_COMMANDS = [
     },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
+    {"name": "now", "desc": "have those read this channel now who would later"},
+    {
+        "name": "lesson",
+        "args": "[work|graph|palette]",
+        "desc": "how the Work page, the Graph page or ctrl+k works, by doing it",
+    },
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
+        "desc": "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here",
     },
     {
         "name": "gems",
@@ -144,6 +152,9 @@ SECTION_OF = {
     "mode": LOOK,
 }
 
+# in full screen the name of a page opens it, unless the creature has such a command
+PAGES = frozenset({"graph", "work", "debug"})
+
 
 def registry_of(entry: Any) -> dict:
     """The creature's user commands (name → command)."""
@@ -158,12 +169,12 @@ def command_list(
     """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
     other names of each. ``/stop``, ``/give`` and ``/logout`` are ktui's only for a session in a server
     (``remote``), one of the creature's that is also called like one of ktui's is not listed
-    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` for a
-    ``channel`` on screen, and ``/parts`` for a session that something was left out of.
+    again, ``/focus`` is for more than one creature (not ``alone``), ``/find`` and
+    ``/now`` for a ``channel`` on screen, and ``/parts`` for a session that something was left out of.
     """
     left_out = {"focus"} if alone else set()
     if not channel:
-        left_out.add("find")
+        left_out |= {"find", "now"}
     if not has_left_out(entry.agent):
         left_out.add("parts")
     if not remote:
@@ -174,7 +185,7 @@ def command_list(
         if c["name"] not in left_out
     ]
     known = {c["name"] for c in listed}
-    registry = registry_of(entry)
+    registry = offered_to(entry.agent, registry_of(entry))
     for name, cmd in sorted(registry.items()):
         if known.isdisjoint((name, *(getattr(cmd, "aliases", None) or ()))):
             listed.append(
@@ -211,6 +222,15 @@ def help_text(entry: Any, remote: bool = False) -> str:
         for c in command_list(entry, remote)
     ]
     return "\n".join([*lines, "", say("F1 lists every key.")])
+
+
+def opens_page(shell: Any, name: str) -> bool:
+    if name not in PAGES or shell.mode != "fullscreen":
+        return False
+    entry = shell.focused
+    return name not in registry_of(entry) and all(
+        s["name"].lower() != name for s in skill_list(entry)
+    )
 
 
 async def stop_remote(shell: Any) -> None:
@@ -262,14 +282,20 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if name == "find" and shell.chrome.channel is not None:
         await find_in_channel(shell)
         return
+    if name == "now" and shell.chrome.channel is not None:
+        await shell.chrome.rooms.read_now(shell.chrome.channel.name)
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
         shell.chrome.go(Place(page="settings", area=area, item=section))
         return
+    if opens_page(shell, name):
+        shell.chrome.go(Place(page=name))
+        return
     # A skill comes back as a message of its own, which shows the line.
     if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
-        view.render("user_message", text, None)
+        view.aside("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
     match name:
         case "exit" | "quit" | "q":
@@ -307,7 +333,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)
-            view.render("markdown_notice", "/help", shown, False)
+            view.aside("markdown_notice", "/help", shown, False)
             return
         case "keys":
             shell.spawn(shell.show_help())
@@ -320,6 +346,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "setup":
             await shell.setup.open()
+            return
+        case "lesson":
+            await shell.teaching.open(args.strip())
             return
         case "login":
             provider = args.strip()
@@ -345,6 +374,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "look":
             await change_look(shell)
+            return
+        case "bud" if not args.strip():
+            await become_two(shell, entry.creature.creature_id)
             return
         case "space":
             await show_space(shell)
@@ -408,15 +440,19 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if isinstance(data, dict) and await _command_data(shell, data):
         pass
     elif result is None:
-        view.render("error", say("unknown command: /{name}", name=name))
+        view.aside("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("error", said_reason(str(result.error)))
+            view.aside("error", said_reason(str(result.error)))
+    elif told_by_events(result):
+        pass
     elif result.output and result.consumed:
+        if name == "more":
+            view.more = False
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("markdown_notice", f"/{name}", str(result.output), False)
+            view.aside("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model

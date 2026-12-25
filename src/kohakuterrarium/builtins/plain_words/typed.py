@@ -2,8 +2,8 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "resumed session": (
-        "繼續的工作階段",
-        "继续的会话",
+        "接著做的對話",
+        "继续的对话",
         "再開したセッション",
         "이어서 연 세션",
         "fortgesetzte Sitzung",
@@ -17,13 +17,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "エラー: {error}",
         "오류: {error}",
         "Fehler: {error}",
-    ),
-    "side conversation": (
-        "旁支對話",
-        "旁支对话",
-        "脇の会話",
-        "곁가지 대화",
-        "Nebengespräch",
     ),
     "it goes on here": (
         "從這裡繼續",

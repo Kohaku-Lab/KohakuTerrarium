@@ -56,7 +56,7 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.file.atomic import replace_file
@@ -199,7 +199,7 @@ def _leave_out_later(copy: Path, taken: Mapping[str, int] | None) -> None:
     try:
         _forget_digests(store)
         for name, end in store.event_ends().items():
-            first = taken.get(name, 0)
+            first = max(taken.get(name, 0), store.own_start(name))
             if end <= first:
                 continue
             for key in scan_keys(store.events, f"{name}:e"):
@@ -230,7 +230,7 @@ def sound_older_file(path: Path) -> tuple[Path, int] | None:
 def _lay_over(rows: Path, target: Path) -> None:
     """Put the readable rows of ``rows`` in place of those of ``target``."""
     for table in TABLE_NAMES:
-        source, into = KVault(str(rows), table=table), KVault(str(target), table=table)
+        source, into = open_table(rows, table), open_table(target, table)
         try:
             source.enable_auto_pack()
             into.enable_auto_pack()

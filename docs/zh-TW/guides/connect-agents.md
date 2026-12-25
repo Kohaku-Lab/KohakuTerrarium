@@ -1,0 +1,83 @@
+---
+title: 連接 Claude Code、Codex、agy 等
+summary: 你在用的 agent 進 KT 的三種方式（由 KT 啟動、進一段對話、管理整個 KT），以及什麼時候用哪一種。
+tags:
+  - guides
+  - creature
+  - multi-agent
+---
+
+# 連接 Claude Code、Codex、agy 等
+
+入口只有一個：**連接 Claude Code、Codex、agy…**，它只問一件事：要它做什麼？你的回答決定它怎麼進來。
+
+| 要它做什麼 | 誰啟動 | 在哪裡工作 | 在其他文件裡叫什麼 |
+|---|---|---|---|
+| **在團隊裡工作** | KT | 在 KT 裡，跟每隻生物一樣 | 生物；agy 是[外部生物](external-creatures.md) |
+| **進一段對話** | 你，在它自己的視窗 | 它自己的視窗；在對話裡讀寫訊息 | [共生者](symbionts.md) |
+| **管理整個 KT** | 你，在它自己的視窗 | 它自己的視窗；開對話並照看它們 | [管理 KT 的共生者](symbionts.md#整個-kt) |
+
+## 什麼時候用哪一種
+
+- **在團隊裡工作**：要它跟其他生物分工、對話在它就在。KT 啟動它、隨對話一起接著做，並顯示它做的每件事。
+- **進一段對話**：你已經在它自己的視窗裡跟它一起工作，想讓它跟你的生物講話。它保留自己的對話、設定和工具。
+- **管理整個 KT**：只想跟一個 agent 講要做什麼，讓它開對話、分派工作、回報給你，像 [Gems](gems.md) 一樣。
+
+## 每個程式能做什麼
+
+| | 在團隊裡工作 | 進一段對話 | 管理整個 KT |
+|---|---|---|---|
+| Claude Code | 可以：用 Claude Code 思考的生物，透過套件 `kt-claude-code` | 可以 | 可以 |
+| Codex | 可以用它的模型：用你 ChatGPT 訂閱模型的生物。Codex 本身則走另外兩種 | 可以 | 可以 |
+| agy（Google Antigravity） | 可以：agy 自己就是那隻生物，透過套件 `kt-agy` | 可以 | 可以 |
+| 其他能跑指令的 agent | 不行 | 可以 | 可以 |
+
+## 在哪裡設定
+
+| 位置 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 隨時 | 設定 → **Claude Code、Codex、agy…**；或 `Ctrl+K` → **連接 Claude Code** | `/invite` 或 `/setup` | `kt link` |
+| 在對話裡 | agent 清單的 **+** → **Claude Code、Codex、agy…** | `/invite` | `kt link add`、`kt link invite` |
+| 在關係圖 | **新增** → **連接 Claude Code、Codex、agy…** | 在關係圖頁按 `i` | |
+| 管理 KT | 設定 [Gems](gems.md) 的第一步 | `/invite` → **管理整個 KT** | `kt link invite --kt` |
+| 第一次啟動 | 「用你的訂閱」的最後一列 | `/setup`，接好模型之後在同一個位置 | `kt link` |
+| KT 發現電腦上有的時候 | 實驗室頁的**連接** | 提到它的那一行：`/setup` | `kt link` |
+
+## 在團隊裡工作
+
+1. 挑一個程式。那一列寫它在不在這台電腦、登入了沒，沒有的話怎麼辦。有[多台電腦](laboratory.md)時，先選在哪台跑。
+2. **使用**會在缺套件時裝上，並檢查那個程式。這一步不會問任何模型。
+3. 挑模型和名稱，加入。沒有對話時選一個資料夾，就用它開新對話。
+
+在終端機：
+
+```
+kt link add                          # 會問是哪一個、用哪個模型
+kt link add claude-code --model claude-code/opus
+kt link add codex --session harbour
+```
+
+`kt link add` 需要 KT 伺服器（`kt serve` 或桌面應用程式）。沒有開著的對話時，它在目前資料夾開一段。
+
+Claude Code 和 agy 用它們自己在那台電腦上的登入。Codex 用 KT 的登入：按那一列的**登入 ChatGPT**，或 `kt login codex`。
+
+### 在 Android App 裡，不用電腦
+
+KT 的 Android App 不用電腦也能有 Claude Code 和 Antigravity。iPhone 不行：iOS 不讓 App 啟動別的程式。
+
+1. 打開那一列按**在這裡安裝**。KT 從原廠抓程式、檢查、啟動一次。Claude Code 下載約 126 MB、占手機 342 MB；Antigravity 是 89 MB 和 288 MB。**停止**中斷下載，之後從斷掉的地方接著抓。
+2. 按**登入**，程式在終端機裡打開要你登入。按**打開頁面**到那邊登入，複製頁面給的代碼，回來按**貼上代碼**。你登入的是那個程式，不是 KT：登入資料由它自己存，KT 什麼都不留。
+3. 接著按**使用**，跟電腦上一樣。
+
+那一列顯示版本和大小；原廠有新版時有**更新**，也有**移除**，移除會保留程式的登入和設定。那裡的生物也有 `bash` 和 `git`。
+
+只要 KT 的通知還在，App 不在前景、螢幕關著也繼續工作。Android 15 在背景六小時後會結束它；再打開 KT，對話還在。手機更早就結束它的話，關掉 KT 的省電限制。
+
+## 進一段對話，或管理整個 KT
+
+你會拿到一小段文字，貼進你和那個 agent 的對話。之後怎麼進行、它能做什麼、Codex 要哪些設定，都在[共生者](symbionts.md)。
+
+## 延伸閱讀
+
+- [模型與金鑰](models-and-keys.md)：各種訂閱，以及任何生物都能用的模型。
+- [生物](creatures.md)：改變一隻生物是什麼、做什麼。

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from kohakuterrarium.session.search.query import WORDS
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.keywords import KeywordTable
 from kohakuterrarium.session.search.tables.previous import (
@@ -76,6 +77,7 @@ class VectorsInside:
                 read_uri(self._session, self._still),
                 table=keyword_table.TABLE,
                 columns=list(keyword_table.COLUMNS),
+                words=WORDS,
             )
             self._texts = KeywordTable(texts)
         step = list(islice(self._unread, limit))

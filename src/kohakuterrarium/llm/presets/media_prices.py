@@ -22,6 +22,9 @@ class MediaPrice:
     second: float | None = None
     # Dollars per million tokens of the request's text, its pictures and the answer.
     tokens: tuple[float, float, float] | None = None
+    # Dollars per million tokens of the words in the answer, when they cost another
+    # amount than its pictures.
+    words: float | None = None
     source: str = ""
     read_on: str = READ_ON
 
@@ -39,8 +42,14 @@ class MediaPrice:
         parts = usage.get("input_tokens_details")
         shown = _count(parts, "image_tokens") if isinstance(parts, Mapping) else 0
         text = max(0, _count(usage, "input_tokens") - shown)
-        counts = (text, shown, answered)
-        return sum(n * rate for n, rate in zip(counts, self.tokens)) / _MILLION
+        said = 0
+        if self.words is not None:
+            made = usage.get("output_tokens_details")
+            drawn = _count(made, "image_tokens") if isinstance(made, Mapping) else 0
+            said = max(0, answered - drawn)
+        counts = (text, shown, answered - said, said)
+        rates = (*self.tokens, self.words or 0)
+        return sum(n * rate for n, rate in zip(counts, rates)) / _MILLION
 
 
 def _count(usage: Mapping[str, Any], name: str) -> int:
@@ -50,6 +59,10 @@ def _count(usage: Mapping[str, Any], name: str) -> int:
 
 def _made_by(source: str, models: dict[str, MediaPrice]) -> dict[str, MediaPrice]:
     return {name: replace(price, source=source) for name, price in models.items()}
+
+
+def _gemini(read: float, words: float, pictures: float) -> MediaPrice:
+    return MediaPrice(tokens=(read, read, pictures), words=words, read_on="2026-12-26")
 
 
 _GPT_IMAGE = MediaPrice(tokens=(5, 8, 30))
@@ -63,6 +76,17 @@ MEDIA_PRICES: dict[str, MediaPrice] = {
             "gpt-image-2.5-sunburst": _GPT_IMAGE,
             "gpt-image-2.6-flare": _GPT_IMAGE,
             "gpt-image-2.6-sunburst": _GPT_IMAGE,
+        },
+    ),
+    **_made_by(
+        "https://ai.google.dev/gemini-api/docs/pricing",
+        {
+            "gemini-nano-banana-3": _gemini(1.50, 7.50, 30),
+            "gemini-nano-banana-2.1": _gemini(1.50, 7.50, 30),
+            "gemini-3.1-flash-image": _gemini(0.50, 3, 60),
+            "gemini-3.1-flash-lite-image": _gemini(0.25, 1.50, 30),
+            "gemini-3-pro-image": _gemini(2, 12, 120),
+            "gemini-2.5-flash-image": _gemini(0.30, 2.50, 30),
         },
     ),
     **_made_by(

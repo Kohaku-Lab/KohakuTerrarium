@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt-ui` opens KT in the terminal and `kt web` in the browser. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+At the end it opens `kt setup`, which connects a model and starts your first session. Later `kt` opens KT in the terminal and `kt web` in the browser. If `kt` is not found afterwards, open a new terminal. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
@@ -47,7 +47,7 @@ Using KohakuTerrarium as a Python library, or already managing your own environm
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
-# optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
+# optional extras: pip install "kohakuterrarium[full]"; the terminal front end that kt opens: "kohakuterrarium[ktui]"
 ```
 
 This gives you the `kt` command. Verify:
@@ -79,11 +79,29 @@ Without the build step neither of them starts.
 kt setup
 ```
 
-It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or the address of your own model server or of another provider, with its key and its kind of API where it needs them. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity), then the subscriptions you can use (ChatGPT, Claude Code, Google Antigravity, Grok), then OpenRouter, pasting a key, or the address of your own model server or of another provider, with its key and its kind of API where it needs them. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: Settings → **Learn KT**, or `kt setup --tutorial`. The practice session ends by itself when you start a session of your own after the lessons; it stays in History.
 
-The web dashboard and the desktop app ask the same on their start page until a first session has answered. **Show me step by step** there, or **Connect a model** at the top of Settings → **Providers** (**Connect another model** once you have one), leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. To change the answers later: the model in Settings → **Providers**, asking first in Settings → **Behaviour**. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+The web dashboard, the desktop app and the terminal interface first ask what you want: a creature that works with you, or a [Gems](gems.md) that looks after things by itself. What that way needs is asked on the way: a model when there is none, and for a creature also the two questions above. The start page offers this until a first session has answered. **Show me step by step** there, or **Connect a model** at the top of Settings → **Providers** (**Connect another model** once you have one), leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. To change the answers later: the model in Settings → **Providers**, asking first in Settings → **Behaviour**. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+
+The packages KT recommends are offered beside this, with a model or without: `kt-biome` with its ready-made creatures and
+teams (the apps bring it along), and `kt-claude-code` or `kt-agy` when Claude Code or Google Antigravity is on the
+computer. One press installs `kt-biome`; a program is installed where you [connect it](connect-agents.md). Later the Lab page and one line in the terminal interface name those that are still
+missing, until you have them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
+
+The Android app asks one thing before all this: **Connect to my computer**, where KT runs on the computer and the phone
+is its screen, or **Run on this phone**, where KT and its creatures run in the app. Both can stay side by side; see
+[The Android app](use-from-outside.md#the-android-app). On a phone that runs KT by itself, Claude Code and Antigravity can
+be [installed on the phone](connect-agents.md#in-the-android-app-without-a-computer). Grok runs on a computer: **Connect to KT on a
+computer** opens the way to it.
+
+The pages explain themselves when you first need them. Studio asks whether it shall lead you through raising your
+first creature, or whether you look around yourself. The first time you open a session with its graph, a
+second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and
+computer use, a frame shows where to press, three to five steps, and you do the real thing. **Skip**, `Esc` or doing
+something else ends it, and it does not come back by itself, on no device of yours. The light bulb of the page shows
+it again; all of them are in Settings → **Learn KT**. Whoever already has sessions sees only the light bulb.
 
 An empty chat names the folder its creature works in, below "What should … work on?". Until your first message you can choose another there; creatures beside it that have not worked yet go along. Later, the session's settings change the folder of one creature under Workspace.
 
@@ -126,7 +144,7 @@ kt model default <name>
 ## 5. Run a creature
 
 ```bash
-kt-ui @kt-biome/creatures/swe
+kt ui @kt-biome/creatures/swe
 ```
 
 You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys. Plain `kt` opens the same interface with the creature you chose during setup.
@@ -140,7 +158,7 @@ kt run @kt-biome/creatures/swe --task "summarize the README"
 Override the model for one run:
 
 ```bash
-kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
+kt ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. Resume
@@ -194,7 +212,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
 - **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
-- **Claude Code or Antigravity needs you to sign in.** KT has no sign-in for them. Run the command that the message names (`claude auth login`, `agy acp --login`) in a terminal on the computer where the creature works, then go on in the chat.
+- **Claude Code or Antigravity needs you to sign in.** KT has no sign-in for them. Run the command that the message names (`claude auth login`, `agy acp --login`) in a terminal on the computer where the creature works, then go on in the chat. In the app on a phone: Settings → **Claude Code, Codex, agy …** → **Work in a team**, open its row and press **Sign in**.
 - **The limit of your plan is used up.** When it returns within 6 hours, the creature waits and goes on by itself. Otherwise the message says when; until then choose another model.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
 - **`kt app` says that it needs pywebview.** Run the command it names. On Linux the window also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and `kt app` opens the browser without one. `kt web` works without either.

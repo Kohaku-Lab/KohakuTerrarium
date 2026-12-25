@@ -124,7 +124,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
 WebSocket is not load-bearing on the design: the
 [transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
-QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
+QUIC or a Unix socket would mean writing a new `laboratory/_internal/transport_*.py`.
 
 ## The packet system
 
@@ -160,10 +160,10 @@ implementation.
 
 | Layer | Concern | Key files |
 |-------|---------|-----------|
-| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
-| **L2** Envelope | framing, routing metadata, signatures | `_internal/envelope.py` |
-| **L3** Connection | handshake, heartbeat, addressing, membership | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
+| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `laboratory/_internal/transport/ws.py`, `laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing, routing metadata, signatures | `laboratory/_internal/envelope.py` |
+| **L3** Connection | handshake, heartbeat, addressing, membership | `laboratory/_internal/host.py`, `laboratory/_internal/client.py`, `laboratory/_internal/protocol.py` |
+| **L4** Verbs | user-visible delivery primitives + APP namespacing | `laboratory/verbs.py` (`Channel`, `Topic`), `laboratory/_internal/app/` (`AppMessage`) |
 
 ### Envelope kinds
 
@@ -269,6 +269,13 @@ node carry out its part. It answers a node only for the creatures that node runs
 A graph on one node asks the host only before it starts a creature, because one
 may be starting on another node.
 
+`/fork` asks the host too (`studio.fork`), wherever it was typed. The host has a copy
+of every part, so it copies the whole team, and the new session is on its computer. A
+session that is all on the host is copied where it runs.
+
+The host also tells a plugin on any node what became of a session it remembers
+(`studio.sessions`), such as that the user deleted it, for the host has the list.
+
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
 - When a creature is removed while the node of one of its children is away, that
@@ -298,7 +305,7 @@ is exactly one writer per session file. All events the creature
 generates land in that file first.
 
 At the moment the worker attaches the store, it also installs a
-**`SessionEventTee`** (`session/sync.py`). The tee:
+**`SessionEventTee`** (`session/sync/send.py`). The tee:
 
 1. Synchronously snapshots the store's `meta` and enqueues it as the
    first wire message.
@@ -430,8 +437,8 @@ Resume runs the same `engine.adopt_session(path)` it always has,
 but in multi-node mode, the path lives on the host and the engine
 lives on a worker. The host bridges that gap:
 
-1. The user picks a session in the "Saved" tab and clicks **Resume on
-   worker-1**. The frontend sends
+1. On the History page the user picks worker-1 under **Resume on** and resumes a
+   saved session. The frontend sends
    `POST /api/sessions/{sid}/resume {"on_node": "worker-1"}`.
 2. The route opens the mirror file, checkpoints any in-memory writes
    (`mirror.checkpoint(sid)` flushes the SQLite WAL), reads the raw
@@ -570,7 +577,7 @@ In Settings → Providers, the user picks **Manage on:** to choose
 which node's credential store they're editing. Saving a key with a
 worker selected sends the write via Lab APP to that worker's
 `StudioIdentityAdapter`, which persists into the worker's local
-file. Codex login is the same: clicking **Codex login** while a
+file. Codex login is the same: clicking **Log in** for Codex while a
 worker is selected runs the OAuth flow *on that worker*, so the
 browser opens on the worker's machine and the resulting token lives
 on the worker's disk.

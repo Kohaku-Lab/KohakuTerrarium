@@ -1,12 +1,14 @@
 """Keep the live-session list in step with a hosting engine.
 
 :func:`track` subscribes to the engine's session stores (new sessions, merge
-and split children) and records each as live; :func:`untrack_store` is the
+and split children) and records each as live, and has new creatures wear the picture
+they have in Studio; :func:`untrack_store` is the
 user stop / end path, also taken when the last creature is removed, and
 :func:`forget` the delete path. Server shutdown and
 crashes never touch the list, so boot finds what was running.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -15,14 +17,19 @@ from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.persistence.session_index.entry import STUDIO
+from kohakuterrarium.studio.raising.record import WHOSE
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
 from kohakuterrarium.studio.sessions.registry import registry_for
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_face_of = deferred("kohakuterrarium.studio.raising.faces:face_of")
+_pick_face = deferred("kohakuterrarium.studio.raising.faces:pick_face")
 
 # In the mark of a session that Studio compares: which generation runs there.
 GENERATION = "generation"
@@ -57,12 +64,13 @@ def kept_by(
     with one of the user belongs to the user, whoever loads it.
     ``key`` is the :func:`session_key` of the file, when the caller has it. Studio
     keeps what its mark says, whether or not it has loaded the session, and says which
-    ``generation`` of a creature runs in one of a comparison.
+    ``creature`` it is, whatever that is called now, and which ``generation`` of it runs
+    in one of a comparison.
     """
     if isinstance(started_by, dict) and started_by.get("kind") == STUDIO:
         by = {"kind": STUDIO, "id": str(started_by.get("id") or "")}
-        compared = str(started_by.get(GENERATION) or "")
-        return {**by, GENERATION: compared} if compared else by
+        more = {key: started_by.get(key) for key in (WHOSE, GENERATION)}
+        return by | {key: str(value) for key, value in more.items() if value}
     if not _kept:
         return None
     _path, by = _kept.get(key or session_key(path), (None, None))
@@ -142,6 +150,8 @@ def track(engine: Any) -> None:
             hosted.difference_update([path for path in hosted - held if _settled(path)])
 
         setattr(engine, _LISTENER_ATTR, listener)
+        engine.look_kept = partial(_face_of, engine)
+        engine.keep_look = partial(_pick_face, engine)
         stores = observe_session_stores(
             engine, listener, opening=opening, saved=saved, emptied=emptied
         )

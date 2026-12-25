@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles.backends import (
     check_profiles_readable,
     profile_snapshot,
 )
+from kohakuterrarium.llm.profiles.efforts import in_order
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -54,13 +55,14 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "context_window": p.context_window,
             "background": presets[key].background if key in presets else None,
             "takes": p.takes,
+            "price": presets[key].price if key in presets else None,
             "max_output": p.max_output,
             "temperature": p.temperature,
             "reasoning_effort": p.reasoning_effort or "",
             "service_tier": p.service_tier or "",
             "extra_body": p.extra_body or {},
             "variation_groups": (
-                presets[key].variation_groups if key in presets else {}
+                in_order(presets[key].variation_groups) if key in presets else {}
             ),
             "selected_variations": p.selected_variations or {},
             **(
@@ -115,13 +117,15 @@ def save_profile_record(
     catalog_model_id: str | None = None,
     background: bool | None = None,
     takes: list[str] | None | _Unset = _Unset.VALUE,
+    price: dict[str, float] | None | _Unset = _Unset.VALUE,
 ) -> LLMPreset:
     """Validate and persist a preset, raising ``ValueError`` for bad input.
 
     An omitted ``context_window`` keeps the one the stored or built-in preset has;
     so do its context aliases and a legacy ``context`` group it was folded from.
     An omitted ``api_dialect`` preserves the override; ``None`` clears it. The same
-    holds for ``takes``, what the model gets beside text.
+    holds for ``takes``, what the model gets beside text, and ``price``, what the user
+    pays for it.
     An omitted ``background`` or ``provider_native_tools`` keeps what is saved.
     A create-only catalog save conflicts if another client saved a matching alias.
     """
@@ -143,6 +147,8 @@ def save_profile_record(
         provider_native_tools = stored.provider_native_tools
     if takes is _Unset.VALUE:
         takes = stored.takes if stored else None
+    if price is _Unset.VALUE:
+        price = stored.price if stored else None
     preset = LLMPreset(
         name=name,
         model=model,
@@ -160,6 +166,7 @@ def save_profile_record(
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
         background=background,
         takes=takes,
+        price=price,
     )
     preset.inherit_context_fold(stored)
     if stored is not None and preset.retry_policy is None:

@@ -7,12 +7,17 @@ from kohakuterrarium.terminal.rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.terrarium.drive.words import said_change
 from kohakuterrarium.terminal.ktui.format import clock, one_line, waited
 from kohakuterrarium.terminal.ktui.pages.work.memory import day_of, notes_in
+from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, absence_of
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
-from kohakuterrarium.terminal.ktui.view.signs import ASKS
+from kohakuterrarium.terminal.ktui.view.signs import ASKS, WORKS
 from kohakuterrarium.terminal.ktui.view.calls.trace import STATUS_ICON
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.standing import (
+    standing_text,
+    standing_word,
+    stop_text,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -87,17 +92,19 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
     for cid, entry in shell.entries.items():
         if of and cid != of:
             continue
+        away = absence_of(entry.creature) is not None
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.told or job.detail, 120),
-                kind=clock(job.so_far()),
+                about=one_line(job.detail if away else job.told or job.detail, 120),
+                # nobody knows how long it runs there, or whether it still does
+                kind=say("away") if away else clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
-                icon="◆" if agent else "⚙",
-                tone="running",
+                icon=AWAY if away else "◆" if agent else WORKS,
+                tone="muted" if away else "running",
             )
             found.append((job.started, made))
     return [made for _, made in sorted(found, key=lambda f: f[0])]
@@ -144,12 +151,15 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
     about = changed(change, names) if moved else ""
     if stopped := drive["stopped"]:
         about = " · ".join(filter(None, (stop_text(stopped, say), stopped["last"])))
+    stands, at_work = standing_text(drive, say), standing_word(drive) == "waits"
     return Entry(
         name=one_line(str(drive["title"]), 60),
-        about=about,
-        kind=say(standing_word(drive)),
+        # Names may be long, and only this part of a row is cut.
+        about=stands if at_work else about,
+        kind="" if at_work else stands,
         action=f"drive:{drive['drive_id']}",
-        icon="◇",
+        icon=WORKS if at_work else "◇",
+        tone="running" if at_work else None,
     )
 
 

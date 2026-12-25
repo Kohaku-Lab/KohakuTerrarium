@@ -336,6 +336,11 @@ class Scopes:
         with self._lock:
             return [node.service for node in self._nodes.values()]
 
+    def live_nodes(self) -> dict[int | None, HostNode]:
+        """The nodes that run now, by account."""
+        with self._lock:
+            return {self._account(key): node for key, node in self._nodes.items()}
+
     def live_user_ids(self) -> list[int | None]:
         """The accounts that have a node now."""
         return [self._account(key) for key in list(self._nodes)]

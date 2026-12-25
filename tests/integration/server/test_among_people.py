@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
@@ -26,6 +27,7 @@ from kohakuterrarium.api.auth.namespace import user_session_dir
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.packages.locations import project_dir
 from kohakuterrarium.session.files import newest_sessions
 from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -357,6 +359,31 @@ def test_a_project_of_ones_own_and_whom_to_ask(client, people):
     servers = mira.does(path, {"path": "@/"})
     assert not servers["is_project"]
     assert [row["name"] for row in mira.get("/api/studio/creatures")] == ["by-ada"]
+
+    # Jo may only read there: a face Jo picks is Jo's, and no file of it changes.
+    creature = project_dir() / "creatures" / "by-ada"
+    recipe = project_dir() / "terrariums" / "pair" / "terrarium.yaml"
+    recipe.parent.mkdir(parents=True)
+    ref = "../../creatures/by-ada"
+    twice = [{"name": name, "base_config": ref} for name in ("one", "two")]
+    body = {"terrarium": {"name": "pair", "creatures": twice}}
+    recipe.write_text(yaml.safe_dump(body), encoding="utf-8")
+    faces = "/api/studio/raise/faces"
+    [hers] = ada.get(faces).values()
+    jo.does(path, {"path": "@/"})
+    jo.get(faces), jo.get("/api/studio/raise/teams/pair")
+    before = [one.read_bytes() for one in (creature / "config.yaml", recipe)]
+    picked = "shell" if hers != "shell" else "onyx"
+    for kind, folder in (("creature", creature), ("terrarium", recipe.parent)):
+        made = jo.does(f"/api/sessions/active/{kind}", {"config_path": str(folder)})
+        last = made["creatures"][-1]["creature_id"]
+        at = f"/api/sessions/active/{made['session_id']}/creatures/{last}/look"
+        assert jo.does(at, {"look": picked})["look"] == picked
+        assert jo.get(faces) == {"by-ada": picked}
+    pair = jo.get("/api/studio/raise/teams/pair")["looks"]
+    assert pair[made["creatures"][-1]["name"]] == picked
+    assert [one.read_bytes() for one in (creature / "config.yaml", recipe)] == before
+    assert ada.get(faces) == {"by-ada": hers}
 
     body = {"contact": "Ann,\n ann@example.com "}
     asked = mira.asks("PUT", "/api/auth/contact", json=body)

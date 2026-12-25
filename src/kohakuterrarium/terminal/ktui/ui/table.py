@@ -6,7 +6,7 @@ from kohakutui.ui import Field, Stack, Table, Text, Tree
 
 from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import flag, is_number, items
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -14,7 +14,7 @@ NUMERIC = ("number", "percent", "currency")
 TREE_ROWS = 12
 
 
-def _table(parent: Slot, node: dict, scope: dict) -> None:
+def _table(parent: Box, node: dict, scope: dict) -> None:
     if "src" in node:
         parent.add(Text(node_text(node, scope)))
         return
@@ -38,7 +38,10 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         field = Field(control="text", value=query, placeholder=say("filter the rows"))
         drawn = box.add(field)
         ui.on_change(
-            drawn.node, lambda q: ui.remember(key, {**view, "q": q}, draw=True), "text"
+            drawn.spec,
+            key,
+            lambda q: ui.remember(key, {**view, "q": q}, draw=True),
+            "text",
         )
     table = box.add(
         Table(
@@ -66,7 +69,7 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         ui.remember(key, after, draw=True)
 
     if sortable:
-        ui.on_select(table.node, pick, "table")
+        ui.on_select(table.spec, key, pick, "table")
 
 
 def _rows(raw: list, columns: list[dict]) -> list[list]:
@@ -156,7 +159,7 @@ def _outline(nodes: list[dict], depth: int = 0) -> list[dict[str, Any]]:
     return runs
 
 
-def _tree(parent: Slot, node: dict, scope: dict) -> None:
+def _tree(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     nodes = _nodes(items(node.get("items"), scope), flag(node.get("open", True), scope))
     if not nodes:
@@ -170,7 +173,7 @@ def _tree(parent: Slot, node: dict, scope: dict) -> None:
     drawn = parent.add(
         Tree(items=nodes, height=TREE_ROWS if rows > TREE_ROWS else None)
     )
-    ui.takes_keys(drawn.node, "tree")
+    ui.takes_keys(drawn.spec, ui.key(node, scope), "tree")
 
 
 HANDLERS = {"table": _table, "tree": _tree}

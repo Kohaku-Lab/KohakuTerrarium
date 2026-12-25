@@ -31,6 +31,7 @@ from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 logger = get_logger(__name__)
 
@@ -51,7 +52,9 @@ def _get_version() -> str:
 
 
 def _install_kind() -> str:
-    """Who manages the installation: a package manager by its name, the launcher or the user."""
+    """What brings a newer KT: a package manager by its name, the launcher, a phone's app or the user."""
+    if is_mobile_profile():
+        return "phone"
     try:
         if package := package_install():
             return package.manager

@@ -39,6 +39,7 @@ from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
+    left_in_order,
     read_killed_jobs,
     read_last_words,
     read_restart,
@@ -46,6 +47,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_unread_mail,
     read_waiting_inputs,
 )
+from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
@@ -120,6 +122,16 @@ def _last_run(
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
         return {"classes": {}}
+
+
+def _closed_in_order(ran_in: Path | None) -> bool:
+    """Whether this program closed the session of the file ``ran_in`` as it ended; not
+    when that cannot be told. Requires blocking."""
+    try:
+        return ran_in is not None and left_in_order(current_file(ran_in))
+    except Exception as exc:  # noqa: BLE001 - its turns then wait for the user
+        logger.warning("the end of a session is not known", error=str(exc))
+        return False
 
 
 def _remove_staging(engine: Terrarium, path: Path) -> None:
@@ -306,13 +318,15 @@ class TerrariumSessionAdapter:
         graph_id = str(body.get("graph_id") or "")
         if not graph_id:
             raise ValueError("unload requires graph_id")
+        path = body.get("session_path")
         ended = await self._engine.arrivals.end_in(graph_id)
         if ended and graph_id not in self._engine._topology.graphs:
             # It had only begun to start or to resume.
             self._forget_graph_tokens(graph_id)
-            return {"ok": True, "removed": []}
+            if path:
+                await asyncio.to_thread(marks.note_stopped, [Path(path)])
+            return {"ok": True, "removed": [], "ran": False}
         store = self._engine._session_stores.get(graph_id)
-        path = body.get("session_path")
         if store is None and graph_id not in self._engine._topology.graphs:
             # A previous successful unload may have lost its reply. Only the
             # matching saved graph can establish that this retry is complete.
@@ -326,9 +340,11 @@ class TerrariumSessionAdapter:
             manifest = parse_manifest(read_session_meta(path).get(MANIFEST_KEY))
             if manifest.graph_id != graph_id:
                 raise ValueError("session_path does not match the saved graph")
+            await asyncio.to_thread(marks.note_stopped, [Path(path)])
             return {
                 "ok": True,
                 "removed": sorted(c.creature_id for c in manifest.creatures),
+                "ran": False,
             }
         if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")
@@ -347,8 +363,11 @@ class TerrariumSessionAdapter:
         beyond them becomes a saved session of its own, kept from ``label``. ``title``
         is what the user calls the session. A host that asks with ``as_part`` gets it as
         a part of the session instead, once it answers what it wants of an ended one.
+        One that does not run here any more is done with.
         """
         graph_id = str(body.get("graph_id") or "")
+        if graph_id not in self._engine._topology.graphs:
+            return {"ok": True, "saved_as": None}
         store = self._engine._session_stores.get(graph_id)
         logger.warning(
             "stopping session %s here: the user resumed it on machine %s",
@@ -638,7 +657,8 @@ class TerrariumSessionAdapter:
         """Run the session of ``local`` here, as ``body`` asks for it.
 
         Each creature is put back to what it was doing. What ended with this program goes
-        on by itself with ``goes_on``, else when the user says so.
+        on by itself with ``goes_on``, but not after a crash; else when the user says so.
+        What was typed and waited behind it is sent with ``goes_on`` in both cases.
         """
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
@@ -648,6 +668,7 @@ class TerrariumSessionAdapter:
         attacher, cut = self._session_attacher, body.get("cut")
         ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
         left = await asyncio.to_thread(_last_run, local, ran_in, cut)
+        in_order = await asyncio.to_thread(_closed_in_order, ran_in)
         ids = self._engine._recipe_identities
         try:
             with (
@@ -678,7 +699,7 @@ class TerrariumSessionAdapter:
             note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
         goes_on = bool(body.get("goes_on")) and "jobs" in left
         await apply_run_classes(
-            self._engine, sid, **left, nudge=goes_on, send_inputs=goes_on
+            self._engine, sid, **left, nudge=goes_on and in_order, send_inputs=goes_on
         )
         meta = store.load_meta() if store is not None else {}
         creatures = [

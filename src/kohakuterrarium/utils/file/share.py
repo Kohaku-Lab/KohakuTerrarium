@@ -32,19 +32,38 @@ def on_share(path: str | Path) -> bool:
     return kind == SHARE or _KINDS.fullmatch(kind) is not None
 
 
+def beside_program(path: str | Path) -> bool:
+    """Whether ``path``, which need not be there yet, is on the drive of this program.
+
+    When that drive goes away the program ends in any case.
+    """
+    path = coerce_fs_path(path)
+    device = _device(Path(os.path.abspath(path)))
+    return device is not None and device == _own_device() and not on_share(path)
+
+
+@lru_cache(maxsize=1)
+def _own_device() -> int | None:
+    return _device(Path(os.path.abspath(os.__file__)))
+
+
+def _device(path: Path) -> int | None:
+    """The device of ``path``, or of the nearest folder above it that is there."""
+    for place in (path, *path.parents):
+        try:
+            return os.stat(place).st_dev
+        except OSError:
+            continue
+    return None
+
+
 def file_system(path: Path) -> str:
     """The kind of file system of ``path`` as the system names it, or ``""``."""
     path = Path(os.path.abspath(path))
     if sys.platform == "win32":
         return _of_drive(path.anchor)
-    while True:
-        try:
-            device = os.stat(path).st_dev
-            break
-        except OSError:
-            if path == path.parent:
-                return ""
-            path = path.parent
+    if (device := _device(path)) is None:
+        return ""
     if sys.platform != "darwin":
         return _of_device(device)
     while not path.is_mount():
@@ -151,4 +170,11 @@ def _of_this_run() -> Path:
     return Path(tempfile.mkdtemp(prefix="kohakuterrarium-"))
 
 
-__all__ = ["can_lock", "file_system", "journal_mode", "on_share", "on_this_computer"]
+__all__ = [
+    "beside_program",
+    "can_lock",
+    "file_system",
+    "journal_mode",
+    "on_share",
+    "on_this_computer",
+]

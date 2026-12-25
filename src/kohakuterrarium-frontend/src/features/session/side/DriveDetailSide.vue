@@ -7,27 +7,28 @@
 </template>
 
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import DriveDetail from "@/features/drives/DriveDetail.vue"
 import DriveEditor from "@/features/drives/DriveEditor.vue"
 import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
+import { useShownDrive } from "@/features/session/model/useShownDrive"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useDriveActions } from "@/features/drives/store/useDriveActions"
-import { createChangePoller, oneDriveKind } from "@/platform/ws/serverChanges/poller"
-import { TERMINAL_STATUSES } from "@/features/drives/store/drives"
 
-/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the record live; its progress and deliveries are read again while it is shown. */
+/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the record live. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { store, ensureLoaded } = useSessionDrives(ctx)
+const drives = useSessionDrives(ctx)
+const { store } = drives
 const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 
 const driveId = computed(() => props.payload.driveId || null)
+useShownDrive(drives, driveId)
 const record = computed(() => (driveId.value ? store.records[driveId.value] || null : null))
 
 const names = computed(() => creatureNames(ctx.instance.value))
@@ -42,33 +43,4 @@ function edit() {
 async function save(change) {
   if (await actions.onSave(change)) editing.value = false
 }
-
-// The store's selection drives which record the actions act on; a fresh load clears it, also one after a new start of KT, so select after loading.
-watch(
-  [driveId, () => store.loaded && !store.selectedId],
-  async ([id]) => {
-    await ensureLoaded()
-    if (id && store.loaded && store.selectedId !== id) store.select(id)
-  },
-  { immediate: true },
-)
-
-const DETAIL_BEAT_MS = 8000
-const reload = () => (store.selectedId === driveId.value ? store.loadDetail(driveId.value) : undefined)
-watch(
-  () => record.value?.revision,
-  (now, before) => {
-    if (before !== undefined && now !== undefined) reload()
-  },
-)
-// Progress and deliveries change without a new revision; a drive that ended gets no more of either.
-const beat = createChangePoller(
-  () => oneDriveKind(store.sessionId, driveId.value),
-  () => (TERMINAL_STATUSES.includes(record.value?.status) ? undefined : reload()),
-  DETAIL_BEAT_MS,
-)
-onMounted(() => beat.start())
-onActivated(() => beat.start())
-onDeactivated(() => beat.stop())
-onBeforeUnmount(() => beat.stop())
 </script>

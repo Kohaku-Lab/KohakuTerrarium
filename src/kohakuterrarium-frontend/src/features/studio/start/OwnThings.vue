@@ -5,9 +5,9 @@
       <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
         <button v-for="c in creatures" :key="c.path" type="button" class="kt-v2-card p-4 text-left flex flex-col gap-1 hover:border-iolite/60 transition-colors" :data-test="`studio-creature-${c.name}`" @click="$emit('creature', c)">
           <span class="flex items-center gap-2 min-w-0">
-            <span :class="CREATURE_ICON" class="text-iolite dark:text-iolite-light shrink-0" />
+            <LookFace :id="faces[folderOf(c)]" :size="28" class="shrink-0"><span :class="CREATURE_ICON" class="text-iolite dark:text-iolite-light shrink-0" /></LookFace>
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate" :title="c.name">{{ c.name }}</span>
-            <SideMark :mark="marks[folderOf(c)]" class="shrink-0" />
+            <SideMark :mark="marks.creatures[folderOf(c)]" class="shrink-0" />
           </span>
           <span v-if="c.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(c, 'error')">{{ t("raise.start.unreadable") }}</span>
           <span v-else-if="c.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2" :title="describe(c)">{{ describe(c) }}</span>
@@ -24,6 +24,7 @@
           <span class="flex items-center gap-2 min-w-0">
             <span :class="TERRARIUM_ICON" class="text-taaffeite shrink-0" />
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate" :title="team.name">{{ team.name }}</span>
+            <SideMark :mark="marks.teams[teamFolderOf(team)]" class="shrink-0" />
           </span>
           <span v-if="team.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(team, 'error')">{{ t("raise.start.unreadable") }}</span>
           <span v-else-if="team.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2" :title="describe(team)">{{ describe(team) }}</span>
@@ -53,9 +54,11 @@
 </template>
 
 <script setup>
-import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta } from "@/features/studio/app/studioKinds"
-import { baseName } from "@/features/studio/raise/anatomy/describe"
-import SideMark from "@/features/studio/raise/frame/SideMark.vue"
+import { CREATURE_ICON, TERRARIUM_ICON, folderOf, kindMeta, teamFolderOf } from "@/features/studio/app/studioKinds"
+import { baseName } from "@/features/studio/raise/anatomy/baseName"
+import LookFace from "@/features/looks/figure/LookFace.vue"
+import SideMark from "@/features/studio/design/frame/SideMark.vue"
+import { useFaces } from "@/features/studio/raise/useFaces"
 import { useMarks } from "@/features/studio/raise/useMarks"
 import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -71,4 +74,5 @@ defineEmits(["creature", "team", "part"])
 const HEAD = "kt-text-micro uppercase tracking-wider text-warm-500 mb-2"
 const { t, describe } = useI18n()
 const marks = useMarks()
+const faces = useFaces()
 </script>

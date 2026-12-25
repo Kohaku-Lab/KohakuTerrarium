@@ -27,10 +27,13 @@ class ToolOptions:
         self._agent = agent
         self._values: dict[str, dict[str, Any]] = {}
         self._pending_values: dict[str, dict[str, Any]] = {}
+        # Saved for tools that are not here now, or do not take them.
+        self._absent: dict[str, dict[str, Any]] = {}
         self._baselines: dict[str, dict[str, Any]] = {}
 
     def get(self, tool_name: str) -> dict[str, Any]:
         """Return effective schema values, including defaults and config baseline."""
+        tool_name = self._current(tool_name)
         tool = self._tool(tool_name)
         schema = self._schema(tool)
         effective = {
@@ -52,6 +55,7 @@ class ToolOptions:
 
     def set(self, tool_name: str, values: dict[str, Any]) -> dict[str, Any]:
         """Patch runtime overrides, or reset them when ``values`` is empty."""
+        tool_name = self._current(tool_name)
         tool = self._tool(tool_name)
         schema = self._schema(tool)
         baseline = self._baseline_values(tool_name, tool, schema)
@@ -64,6 +68,7 @@ class ToolOptions:
         if not values:
             self._values.pop(tool_name, None)
             self._pending_values.pop(tool_name, None)
+            self._absent.pop(tool_name, None)
             self._refresh(tool_name, tool, {})
             self._persist()
             return self.get(tool_name)
@@ -86,16 +91,21 @@ class ToolOptions:
         else:
             self._values.pop(tool_name, None)
         self._pending_values.pop(tool_name, None)
+        self._absent.pop(tool_name, None)
         self._refresh(tool_name, tool, overrides)
         self._persist()
         return self.get(tool_name)
 
     def apply(self) -> None:
-        """Load persisted overrides and refresh every still-registered tool."""
+        """Load persisted overrides and refresh every still-registered tool.
+
+        Those that no tool takes now stay saved for the next time.
+        """
         data = self._load_private_state()
         previous_tools = set(self._values) | set(self._pending_values)
         self._values.clear()
         self._pending_values.clear()
+        self._absent.clear()
         for tool_name in previous_tools:
             try:
                 tool = self._tool(tool_name)
@@ -108,6 +118,11 @@ class ToolOptions:
         for tool_name, values in dict(data).items():
             if not isinstance(values, dict):
                 continue
+            if (now := self._current(str(tool_name))) != tool_name:
+                # Saved under a former name of the tool.
+                if now in data:
+                    continue
+                tool_name = now
             try:
                 self.set(str(tool_name), values)
             except (KeyError, ValueError) as exc:
@@ -117,6 +132,7 @@ class ToolOptions:
                     )
                 except (KeyError, ValueError):
                     pending = None
+                    self._absent[str(tool_name)] = dict(values)
                 if pending:
                     tool = self._tool(str(tool_name))
                     self._pending_values[str(tool_name)] = pending
@@ -167,6 +183,21 @@ class ToolOptions:
             for key, value in cleaned.items()
             if key not in base_effective or value != base_effective[key]
         }
+
+    def set_here(self, tool_name: str) -> dict[str, Any]:
+        """The options set in this session, not those of the config or the defaults."""
+        return dict(self._values.get(self._current(tool_name), {}))
+
+    def configured(self, tool_name: str) -> dict[str, Any]:
+        """The options the creature's config gives the tool."""
+        tool_name = self._current(tool_name)
+        tool = self._tool(tool_name)
+        return self._baseline_values(tool_name, tool, self._schema(tool))
+
+    def _current(self, tool_name: str) -> str:
+        registry = getattr(self._agent, "registry", None)
+        name = getattr(registry, "current_name", None)
+        return name(tool_name) if callable(name) else tool_name
 
     def _tool(self, tool_name: str) -> Any:
         registry = getattr(self._agent, "registry", None)
@@ -230,7 +261,7 @@ class ToolOptions:
         return raw if isinstance(raw, dict) else {}
 
     def _persist(self) -> None:
-        persisted = {**self._pending_values, **self._values}
+        persisted = {**self._absent, **self._pending_values, **self._values}
         store = getattr(self._agent, "session_store", None)
         if store is not None:
             keep_options(self._agent, store, self._state_key(), dict(persisted))

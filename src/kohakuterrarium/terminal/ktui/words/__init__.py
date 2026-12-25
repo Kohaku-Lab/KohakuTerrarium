@@ -7,11 +7,13 @@ a translation it stays in English.
 
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import away
 from kohakuterrarium.builtins.command_words import standing as standing_words
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.terminal.ktui.words import around
 from kohakuterrarium.terminal.ktui.words import asked
 from kohakuterrarium.terminal.ktui.words import blocks
+from kohakuterrarium.terminal.ktui.words import budding
 from kohakuterrarium.terminal.ktui.words import changed
 from kohakuterrarium.terminal.ktui.words import chat
 from kohakuterrarium.terminal.ktui.words import debug
@@ -25,6 +27,7 @@ from kohakuterrarium.terminal.ktui.words import saving
 from kohakuterrarium.terminal.ktui.words import server
 from kohakuterrarium.terminal.ktui.words import settings
 from kohakuterrarium.terminal.ktui.words import states
+from kohakuterrarium.terminal.ktui.words import teaching
 from kohakuterrarium.terminal.ktui.words import work
 from kohakuterrarium.terminal.ktui.words.older import drives
 from kohakuterrarium.terminal.ktui.words.older import talk
@@ -48,6 +51,7 @@ from kohakuterrarium.utils.wording.template import values_of
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
     around,
+    budding,
     gems,
     changed,
     usage_words,
@@ -60,6 +64,7 @@ TABLES = (
     providers,
     graph,
     work,
+    teaching,
     debug,
     settings,
     blocks,
@@ -73,6 +78,7 @@ TABLES = (
     damage_words,
     node_words,
     unanswered_words,
+    away,
     machine_words,
     newer_words,
     standing_words,
@@ -84,6 +90,7 @@ OF_THE_SERVER = (
     *damage_words.WORDS,
     *node_words.WORDS,
     *unanswered_words.WORDS,
+    *away.WORDS,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

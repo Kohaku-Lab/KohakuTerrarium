@@ -14,6 +14,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     allowed_part,
     folder_part,
     option_parts,
+    recipe_part,
     search_part,
     trigger_parts,
 )
@@ -22,7 +23,7 @@ from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.core.config.settings import OPTION_ROWS
 from kohakuterrarium.session.own.allowed import allowed_elsewhere, word_elsewhere
 from kohakuterrarium.session.own.parts import Known
-from kohakuterrarium.session.own.resuming import Asked, known_of
+from kohakuterrarium.session.own.resuming import Asked, known_of, unread_sources
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
@@ -64,6 +65,9 @@ def would_go_without(
 def _of_configs(meta: Mapping[str, Any], known: Known) -> Iterator[Part]:
     manifest = meta.get(MANIFEST_KEY)
     creatures = manifest.get("creatures") if isinstance(manifest, Mapping) else None
+    for source in unread_sources(meta):
+        if not known.has(recipe_part(source)):
+            yield recipe_part(source)
     for one in creatures or [meta]:
         config, folder = one.get("config_snapshot"), str(one.get("pwd") or "")
         if isinstance(config, Mapping):

@@ -22,6 +22,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.managers import keeper as managers_module
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.node_watch import NodeNews
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -215,9 +216,10 @@ def _until(check, seconds=30):
 
 
 def _read_until(ws, kind):
-    frames = [ws.receive_json()]
-    while frames[-1].get("type") != kind:
-        frames.append(ws.receive_json())
+    frames = []
+    while kind not in [frame.get("type") for frame in frames]:
+        frame = ws.receive_json()
+        frames += frame["frames"] if frame.get("type") == "frames" else [frame]
     return frames
 
 
@@ -325,6 +327,19 @@ def _keepers(client):
     return sorted((row["kept_by"] for row in rows), key=bool)
 
 
+@contextmanager
+def _held_up(keeper):
+    """The process of the creatures answers nothing until the end of the block."""
+    process = psutil.Process(keeper.status.pid)
+    process.suspend()
+    try:
+        _until(lambda: keeper.status.state == keeper_module.BUSY)
+        yield
+    finally:
+        process.resume()
+        _until(lambda: keeper.status.state == keeper_module.READY)
+
+
 def _state_of(client, gem):
     return client.get(f"/api/gems/{gem}").json().get("state")
 
@@ -358,15 +373,15 @@ def _cut_off_in(client, keeper, late, url, body):
     return told.json()
 
 
-def _shows_the_last_start(frames):
-    """Whether a log shows an end of the process and the start after it."""
-    told = [
-        word
-        for one in frames
-        for word in ("process ended", "node process starts")
-        if word in one["text"]
-    ]
-    return "process ended" in told and told[-1] == "node process starts"
+def _shows_the_start_after(frames, pid):
+    """Whether a log shows the end of the process ``pid`` and a start after it."""
+    texts = [one["text"] for one in frames]
+    ends = [i for i, one in enumerate(texts) if _is_end_of(one, pid)]
+    return bool(ends) and any("node process starts" in one for one in texts[ends[0] :])
+
+
+def _is_end_of(text, pid):
+    return "process ended" in text and f"pid={pid}," in text
 
 
 def _members(client, session_id, names):
@@ -492,7 +507,7 @@ class TestNodeProcessIntegration:
             sid = made.json()["session_id"]
             cid = made.json()["creatures"][0]["creature_id"]
             creature = f"/api/sessions/{sid}/creatures/{cid}"
-            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat?groups=1"
             with (
                 client.websocket_connect(f"/ws/sessions/{sid}/events") as events,
                 client.websocket_connect(chat) as ws,
@@ -642,6 +657,12 @@ class TestNodeProcessIntegration:
 
             # The process ends in the middle of an answer.
             world(SLOW)
+            told = []
+            news = NodeNews(lambda what, *_: told.append(what))
+
+            def look():
+                client.portal.call(news.look, deps.live_nodes(client.app.state))
+
             with ExitStack() as pages:
                 graph_page = pages.enter_context(
                     client.websocket_connect("/ws/runtime/graph")
@@ -675,6 +696,8 @@ class TestNodeProcessIntegration:
                     pages.close()
                     assert at_work()
                     world("back again")
+                    look()
+                    crashed = keeper.status.pid
                     psutil.Process(keeper.status.pid).kill()
                     with pytest.raises(WebSocketDisconnect) as closed:
                         while True:
@@ -684,6 +707,10 @@ class TestNodeProcessIntegration:
             assert sid in [row["session_id"] for row in get("/api/sessions/active")]
             # Nobody is shown at work by what the ended process said last.
             _until(lambda: get("/api/node")["crashes"] == 1)
+            _until(lambda: get("/api/node")["state"] == "ready")
+            # The terminal of the server says so, though it did not look meanwhile.
+            look()
+            assert told == ["restarting", "answers"]
             (rests,) = get(f"/api/sessions/active/{sid}")["creatures"]
             assert not rests["is_processing"], rests["turn"]
             history = get(f"{creature}/history?paged=true&limit=100")
@@ -694,7 +721,7 @@ class TestNodeProcessIntegration:
             # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
                 frames, shown = [], set()
-                while len(shown) < 4 or not _shows_the_last_start(frames):
+                while len(shown) < 4 or not _shows_the_start_after(frames, crashed):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
@@ -703,7 +730,7 @@ class TestNodeProcessIntegration:
             pids = {
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
-            assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            assert pids == {first_pid, crashed, keeper.status.pid}
             names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
             for pid in (first_pid, keeper.status.pid):
                 assert sum(f"_pid{pid}_" in name for name in names) == 1
@@ -715,8 +742,13 @@ class TestNodeProcessIntegration:
                 for i, one in enumerate(frames)
                 if "node process starts" in one["text"]
             ]
-            assert "why=again" in frames[starts[-2]]["text"]
-            assert "creatures" in {one["source"] for one in frames[: starts[-2]]}
+            # The page shows only the last lines of a file, its start may stand before them.
+            (log,) = (one for one in keeper.log_paths if f"_pid{crashed}_" in one.name)
+            written = log.read_text(encoding="utf-8").splitlines()
+            (start,) = (one for one in written if "node process starts" in one)
+            assert "why=again" in start
+            before = [one["text"] for one in frames[: starts[-1]] if one["text"]]
+            assert any(written[-1].endswith(one) for one in before)
             assert frames[ended[-1]]["source"] == "server"
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
@@ -728,6 +760,7 @@ class TestNodeProcessIntegration:
             (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
             (cut,), waits = row["cut_off"], row["to_decide"]
             assert cut["creatures"] == [row["turn"]["creature"]] and waits == 1
+            assert cut["crashed"]
             go_on = f"/api/sessions/{sid}/go-on"
             assert client.post(go_on, json={"id": "cut_off:other"}).json() == {
                 "going": []
@@ -740,6 +773,33 @@ class TestNodeProcessIntegration:
             assert client.post(f"{creature}/go-on").json() == {"going": False}
             (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
             assert (row["cut_off"], row["to_decide"]) == ([], 0)
+            # While one step holds it up, all that is saved can be read.
+            made = client.post(
+                f"/api/sessions/{sid}/drives",
+                json={"kind": "goal", "title": "Tides", "spec": {"objective": "x"}},
+            )
+            assert made.status_code == 200, made.text
+            # What only the process knows is what it said last.
+            assert "settings" in get(f"{creature}/asking") and get("/api/gems")
+            with _held_up(keeper):
+                saved_words = {
+                    f"{creature}/history": "back again",
+                    f"/api/sessions/{sid}/history/{one['name']}": "back again",
+                    f"/api/sessions/{sid}/search?q=again&mode=fts": "back again",
+                    f"/api/sessions/{sid}/summary?only=subagents": "left",
+                    f"/api/sessions/{sid}/drives": "Tides",
+                    f"{creature}/memory": "notes",
+                    f"{creature}/asking": "settings",
+                    "/api/gems": "ruby",
+                }
+                began = time.monotonic()
+                for url, words in saved_words.items():
+                    answer = client.get(url)
+                    assert answer.status_code == 200, (url, answer.text)
+                    assert words in answer.text, (url, answer.text[:300])
+                # The chat opens at once, and not when the process may be there again.
+                with client.websocket_connect(chat):
+                    assert time.monotonic() - began < 10
             # What was asked for as the process ended is told in words, not as a failure.
             asked = {
                 "/api/sessions/active/creature": {

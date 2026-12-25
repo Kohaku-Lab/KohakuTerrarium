@@ -15,6 +15,7 @@ from kohakuterrarium.errors import (
     ConfigNotFoundError,
     PackageNotInstalledError,
 )
+from kohakuterrarium.core.config.attention import by_name
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
 from kohakuterrarium.utils.wording.config_values import (
@@ -60,18 +61,13 @@ from kohakuterrarium.packages.resolve import (
     resolve_any_path,
     resolve_package_path,
 )
-
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python <3.11 fallback
-    import tomli as tomllib  # type: ignore
-
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
     named_env_vars,
     without_env_vars,
 )
+from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
@@ -118,9 +114,12 @@ def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
     return _interpolate_env_vars(data, value_of)
 
 
-def variables_of(folder: Path) -> list[str]:
-    """The ``${VAR}`` without a default that the config in ``folder`` names and gets."""
-    path = find_config_file(folder)
+def variables_of(folder: Path, path: Path | None = None) -> list[str]:
+    """The ``${VAR}`` without a default that the config in ``folder`` names and gets.
+
+    ``path`` is the file, for a folder with another one than the config of a creature.
+    """
+    path = path or find_config_file(folder)
     if path is None or not _sees_variables(folder):
         return []
     return named_env_vars(load_config_file(path))
@@ -570,6 +569,7 @@ def _construct_agent_config(
         subagent_models=_model_overrides(config_data, "subagent_models"),
         child_models=_model_overrides(config_data, "child_models"),
         spawn=_spawn_config(config_data),
+        attention=by_name(config_data.get("attention")),
         version=config_data.get("version", "1.0"),
         look=config_data.get("look") or "",
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the

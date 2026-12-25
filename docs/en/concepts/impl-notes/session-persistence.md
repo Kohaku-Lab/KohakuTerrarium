@@ -91,7 +91,9 @@ ends before that:
 
 What the user typed and no turn had taken waits as it was typed. After a server start a
 creature in the middle of a turn goes on by itself, with the text it had begun in its
-conversation; a creature that worked on a Drive gets the Drive again instead. A session
+conversation, if the process that ran it closed the session as it ended (`stop_reason:
+shutdown` in `meta["lifecycle"]`). After a crash that turn waits for the user, as its tools
+may have changed something already; a creature that worked on a Drive gets the Drive again instead. A session
 that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
 pauses and starts stopped creatures.
 
@@ -131,8 +133,8 @@ depends on the number of commits and the size of a page. Session files have
 pages of 1 KB, and what comes close together shares one commit:
 
 - A message from the user or another creature, an answer to a question, a
-  version of a pearl, a tool result, the end of a turn and the stop of a creature
-  are on disk when they are recorded, together with everything recorded before them.
+  version of a pearl, the result of a tool or a sub-agent, the end of a turn and the
+  stop of a creature are on disk when they are recorded, together with everything recorded before them.
 - Any other event follows within 0.1 seconds.
 - Text that is still streaming is kept every 0.8 seconds or 512 characters. A
   long text is kept in pieces, so only its end is written again.
@@ -213,9 +215,8 @@ a query accepts and touches no row. Text is stored once, in `history_blocks`.
 - Hybrid mode: reciprocal-rank fusion of both.
 - Auto mode: hybrid if vectors can be used, else FTS.
 
-Indexing runs in short steps. Each step commits its rows and then its progress;
-rows past the committed progress are not searched and are written again after an
-interruption. Vectors have their own progress, so keywords never wait for a model.
+Indexing runs in short steps. Each step commits its rows and its progress together,
+so after an interruption it goes on where it stopped. Vectors have their own progress, so keywords never wait for a model.
 
 A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
 The first search builds the index beside it from the events. The vectors in the file
@@ -285,13 +286,13 @@ search is a single FTS5 query.
 Three independent paths keep entries in sync with the files on
 disk; none of them is load-bearing on its own:
 
-1. **Push hook** (`session_index/hooks.py`). When the API server
+1. **Push hook** (`studio/persistence/session_index/hooks.py`). When the API server
    itself owns a `SessionStore`, a `SessionIndexHook` subscribes to
    its event stream and re-upserts the entry on a debounce
    (every 20 events or 5 seconds, whichever first). The same store
    instance both writes events and updates the index, so there is no lag.
 
-2. **Pull reconcile** (`session_index/reconcile.py`). Walks the
+2. **Pull reconcile** (`studio/persistence/session_index/reconcile.py`). Walks the
    session directory, fingerprints every file, opens only the ones
    whose `(mtime, size)` differs from the stored entry (or that have
    no entry yet), and re-reads their meta + preview. Files that
@@ -338,7 +339,7 @@ all that is in it.
   and safe binary writes.
 - `src/kohakuterrarium/session/resume/resume.py`: the rebuild path.
 - `src/kohakuterrarium/session/search/index.py`: FTS and vector queries.
-- `src/kohakuterrarium/session/search/embedding.py`: embedding providers.
+- `src/kohakuterrarium/session/search/models/embedding.py`: embedding providers.
 - `src/kohakuterrarium/studio/persistence/session_index/`: listing
   sidecar: `entry.py` (row schema), `store.py` (KVault + TextVault
   wrapper), `reconcile.py` (fingerprint diff + parallel re-read),
@@ -352,6 +353,6 @@ all that is in it.
 - [History and compaction](../modules/history-and-compaction.md): the
   conceptual picture.
 - [Graph and sessions](graph-and-sessions.md): how a session store
-  is rebuilt across terrarium merges and splits, and why the recipe
-  is the source of truth on resume.
+  is rebuilt across terrarium merges and splits, and why the saved manifest,
+  not the recipe, is the source of truth on resume.
 - [kt resume, kt search, kt embedding in reference/cli.md](../../reference/cli.md): user surfaces.

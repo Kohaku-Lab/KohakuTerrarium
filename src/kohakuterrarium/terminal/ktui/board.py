@@ -105,7 +105,7 @@ class Board:
                 )
         items += [
             {
-                "label": f"○ {name}",
+                "label": f"◯ {name}",
                 "detail": say("read what it said"),
                 "value": f"left:{name}",
                 "group": say("left"),

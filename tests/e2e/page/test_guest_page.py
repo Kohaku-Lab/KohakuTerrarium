@@ -61,18 +61,21 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
 
         page.keyboard.press("Control+k")
         page.keyboard.type("codex")
-        page.get_by_text("into this session").click(timeout=SHOWN)
+        page.get_by_text("Connect Claude Code").first.click(timeout=SHOWN)
+        part("connect-session").click()
         part("invite-create").click()
         part("invite-copy").wait_for(timeout=SHOWN)
-        dialog = part("add-dialog").bounding_box()
         button = part("invite-copy").bounding_box()
-        assert button["y"] + button["height"] < dialog["y"] + dialog["height"]
+        assert button["y"] + button["height"] < page.viewport_size["height"]
         text = part("invite-text").inner_text()
         code, address = re.search(r"kt-link join (\S+) --at (\S+)", text).groups()
         joined = link("join", code, "--at", address, "--name", "claude")
         assert joined.returncode == 0, joined.stderr
-        part("invite-talk").wait_for(timeout=SHOWN)
-        page.keyboard.press("Escape")
+        # The page to connect leads back to the session, where the agent is now.
+        part("invite-talk").click(timeout=SHOWN)
+        # It opens at the conversation with that agent.
+        part("guest-presence").wait_for(timeout=SHOWN)
+        part("switch-helper").click(timeout=SHOWN)
 
         # Only what is meant for the person counts as unread, and only until it is read.
         row = part("switch-claude")

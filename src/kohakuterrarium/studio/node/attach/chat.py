@@ -8,7 +8,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
-from typing import Any, Protocol
+from typing import Any
 
 from kohakuterrarium.core.incoming.pending import new_pending_id
 from kohakuterrarium.core.incoming.ways import KT, SIDES
@@ -20,6 +20,7 @@ from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
 )
+from kohakuterrarium.studio.node.attach.gathered_text import FrameSink, GatheredText
 from kohakuterrarium.studio.node.attach.input_ops import (
     CONFIRMS_INPUT,
     INPUT_TAKEN,
@@ -67,10 +68,6 @@ _RELOAD_SECONDS = 10.0
 
 # The confirmed inputs, each by its creature and the id its client gave it.
 _taken = SeenMessages()
-
-
-class FrameSink(Protocol):
-    def put_nowait(self, frame: dict[str, Any]) -> None: ...
 
 
 class HeldFrames:
@@ -210,7 +207,8 @@ class ChatConnection:
         self._taking: asyncio.Task[Any] | None = None
         self._name = addressed_name(creature, called)
         # Frames made while the client is introduced follow its introduction.
-        self._sink = HeldFrames(port)
+        self._texts = GatheredText(port)
+        self._sink = HeldFrames(self._texts)
         self._output = self._new_output(self._name, self._agent)
         self._siblings: dict[str, tuple[Any, StreamOutput]] = {}
         self._channels: list[Any] = []
@@ -220,7 +218,13 @@ class ChatConnection:
         self._replaced = asyncio.Event()
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
-        return StreamOutput(name, self._sink, agent=agent, own_inputs=self._own_inputs)
+        return StreamOutput(
+            name,
+            self._sink,
+            agent=agent,
+            own_inputs=self._own_inputs,
+            still_waits=self._texts.waits,
+        )
 
     def open(self) -> None:
         """Connect the outputs and send the client what it needs to begin."""
@@ -258,6 +262,7 @@ class ChatConnection:
             self._detach(creature_id)
         for channel in self._channels:
             channel.remove_on_send(self._deliver)
+        self._texts.flush()
         if self._watching is not None:
             await asyncio.wait({self._watching})
 

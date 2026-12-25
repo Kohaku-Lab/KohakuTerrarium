@@ -23,7 +23,7 @@ from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
-from kohakuterrarium.studio.node.sessions.here import ask_here
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.utils.deferred import deferred
 
 _open_workspace = deferred(
@@ -51,7 +51,8 @@ class ScaffoldBody(BaseModel):
 
 class SaveBody(BaseModel):
     config: dict = Field(default_factory=dict)
-    prompts: dict[str, str] = Field(default_factory=dict)
+    #: A text for each file, None for one that goes.
+    prompts: dict[str, str | None] = Field(default_factory=dict)
     #: The settings that go, each as the keys that lead to it.
     removed: list[list[str]] = Field(default_factory=list)
 
@@ -94,21 +95,32 @@ async def load_creature(name: str, ws: Workspace = Depends(get_workspace)) -> di
         )
 
 
+async def _same_face(service: Any, source: Path, copy: str) -> None:
+    """A copy of a creature is shown with the picture of the one it was made of."""
+    if runs_here(service):
+        place = str(source.expanduser().resolve())
+        await ask_here(service, "raising.copied", source=place, copy=copy)
+
+
 @router.post("", status_code=201)
 async def scaffold_creature(
     body: ScaffoldBody,
     ws: Workspace = Depends(get_workspace),
     paths: HostPaths = Depends(get_host_paths),
+    service: Callable[[], Any] = Depends(get_service_factory),
 ) -> dict:
     for source in (body.fork_from, body.base_config):
         _check_source(paths, ws, body.name, source)
     try:
         if body.fork_from:
-            return await asyncio.to_thread(
+            made = await asyncio.to_thread(
                 ws.fork_creature, body.name, body.fork_from  # type: ignore[attr-defined]
             )
+            source = await asyncio.to_thread(resolve_any_path, body.fork_from)
+            await _same_face(service(), source, made["path"])
+            return made
         return await asyncio.to_thread(
-            ws.scaffold_creature,  # type: ignore[attr-defined]
+            ws.scaffold_creature,
             body.name,
             body.base_config,
             starter=body.starter,
@@ -137,6 +149,7 @@ async def copy_creature(
     name: str,
     ws: Workspace = Depends(get_workspace_to_read),
     paths: HostPaths = Depends(get_host_paths),
+    service: Callable[[], Any] = Depends(get_service_factory),
 ) -> dict:
     """Copy a creature of the open workspace into the caller's own project.
 
@@ -148,7 +161,10 @@ async def copy_creature(
         return {**project.take_copy(ws, name), "root": project.root}
 
     try:
-        return await asyncio.to_thread(copy)
+        made = await asyncio.to_thread(copy)
+        source = Path(ws.root) / "creatures" / name
+        await _same_face(service(), source, made["path"])
+        return made
     except InvalidConfig as e:
         raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
     except ValueError as e:

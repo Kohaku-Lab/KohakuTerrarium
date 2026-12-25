@@ -1,5 +1,7 @@
 """The drives in the full-screen terminal, on the drives of a real engine."""
 
+import asyncio
+
 import pytest
 from textual.app import App
 from textual.widgets import Button
@@ -104,6 +106,23 @@ async def test_a_drive_is_paused_and_reported_on(panel):
     await panel.detail("did")
     assert await panel.graph.notes(drive) == ["did"]
     assert (await panel.graph.drive(drive)).record.status.value == "paused"
+
+
+@pytest.mark.parametrize("turns", range(4))
+async def test_the_panel_goes_on_when_one_drive_after_another_is_chosen(panel, turns):
+    """Fault: the buttons of a drive went while the next one was chosen, and the whole
+    terminal stood still."""
+    await panel.shows("drive-high", "drive-low")
+    await panel.press("pause")
+    await panel.pilot.press("n")
+    table = panel.screen.query_one("#drive-list")
+    for row in (1, 0, 1, 0):
+        table.move_cursor(row=row)
+        for _ in range(turns):
+            await asyncio.sleep(0)
+    await panel.pilot.press("f")
+    await panel.shows("drive-high", "drive-low", status="filter: active")
+    await wait_until(lambda: panel.actions() == {"pause", "cancel", "progress"})
 
 
 async def test_a_new_goal_is_for_the_creature_in_view(panel):

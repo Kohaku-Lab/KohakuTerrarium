@@ -14,7 +14,7 @@ tree, store design, WebSocket protocols, and how to add a view.
 ## Dev loop
 
 Source lives in `src/kohakuterrarium-frontend/`. Built output lands in
-`src/kohakuterrarium/web_dist/` (configured in `vite.config.js:48`),
+`src/kohakuterrarium/web_dist/` (configured in `vite.config.js`),
 where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
@@ -42,7 +42,7 @@ built bundle as part of the installed package.
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
   composition API for canvas/palette)
-- **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
+- **Vite** with UnoCSS, unplugin-auto-import,
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
@@ -105,9 +105,9 @@ drawn, loaded or scrolled is made there once.
 
 `features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
-`features/session/chat/ChatComposer.vue`.
+`features/chat/composer/ChatComposer.vue`.
 
-Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
 
@@ -115,31 +115,35 @@ What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on eve
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
-already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+already; until the log is read the page shows its own copy (`features/chat/store/commandResults.js`).
 
-When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+When a tool fails with a sentence that KT itself wrote, `features/chat/tools/saidErrors.js` finds its text, and
 the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
 package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
 What a program or a service says is never translated.
 
-A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
+A row keeps its message object when the log takes the place of the live stream (`features/chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 
 Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
 
 - `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
-  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`features/chat/transcript/places.js`), which
   tells the row only when the answer for its message changes.
 - What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
   and the keyboard.
 - What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
   changes.
 - One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
-  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+  far below leave as others come, on a slow computer in a frame of their own; once they rest, those far away on either side leave a few in each frame.
 - An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
   for the records and the branches it was made from: after a change, putting the page in replays it again.
 - A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
   whole page has to be named in that rule.
+
+A text field that grows with its text has `field-sizing: content`, and `platform/keyboard/fitToText.js` for browsers
+that do not know it. Never make the field small to measure it: the view above gets taller for that moment, the browser
+moves it, and the conversation takes that for a reader who scrolls up and stops following the answer.
 
 ## Where a file goes
 
@@ -150,6 +154,16 @@ All folders stand in one order, in `src/structure.json`. A folder imports its ow
 it, so no two features import each other. A feature that has to show a part of a later one gets it from its caller, or
 from the shell at the start. A folder holds at most 20 files without tests. `src/structure.test.js` checks both; its
 message says what to do with a wrong import.
+
+## Small endless animations
+
+A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as
+something works therefore goes in steps, 30 a second, and all of them step at the same moments:
+`platform/device/inStep.js` has each one begin on a beat of 1/30 s. A new one takes `steps()` with one step for each
+1/30 s of its duration (1 s: `steps(30)`). What is seen only for a moment, or goes a way of many px, stays smooth.
+
+A drawn loop keeps the times its pictures were drawn with: never round them to a beat, one would see it stumble
+(`features/looks/figure/clock.js`).
 
 ## Sizes of text
 
@@ -221,11 +235,19 @@ is chosen by `aria-pressed`.
 
 A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
 
+## One picture, large
+
+Every place that shows one picture large lets the user look into it in the same way: wheel, pinch, click,
+double tap, drag and keys are in `platform/links/pictureZoom.js`. A panel uses
+`features/pictures/PictureView.vue`; over the whole page it is `openImageLightbox()` of
+`platform/links/imageLightbox.js`. A field for an answer in words is `features/questions/AnswerField.vue`.
+
 ## WebSocket protocols
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
-start/done, token usage, session info, compaction events.
+start/done, token usage, session info, compaction events. The page opens it with `?groups=1`: frames that are ready together
+come as one message, `{type: "frames", frames: [...]}`, and are taken one after the other (`_takeFrame`).
 
 Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,
@@ -253,7 +275,7 @@ File system watcher (watchfiles). Messages:
 
 ## Adding a view to a session
 
-1. Create the component under `features/session/` (`dock/widgets/`, `side/`, or a folder for a page).
+1. Create the component under `features/session/` (`features/session/dock/widgets/`, `features/session/side/`, or a folder for a page).
 2. Name it in `WIDGETS`, `SIDES` or `TABS` of `features/session/model/registry.js`.
 3. Add its button in `features/session/model/sessionModel.js` (`MORE_ITEMS`, `dockItems` or `SESSION_TABS`).
 4. Add its texts (`widget.<id>.title`, `side.<id>.title` or `tab.<id>`) in `platform/i18n/locales/session/`, in every

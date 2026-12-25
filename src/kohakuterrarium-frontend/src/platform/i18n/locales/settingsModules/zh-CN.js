@@ -1,7 +1,7 @@
 export default {
   "settings.section.modules": "工具与插件",
-  "settings.desc.modules": "工具和插件在新的会话里怎么运作。生物自己有设置时，以它的为准。",
-  "settings.modules.sessionHint": "编辑所选生物在这个会话里的配置。修改会跟着会话保存。",
+  "settings.desc.modules": "新对话里工具和插件怎么工作。生物自己设了的，以它为准。",
+  "settings.modules.sessionHint": "编辑所选生物在这个对话里的配置，修改随对话一起保存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "插件",
   "settings.modules.filter": "筛选工具与插件…",
@@ -17,6 +17,7 @@ export default {
     "标为 builtin 的工具在这台机器上运行。有别的来源替换同名工具时，列表显示正在用的那个。关掉的工具，子代理也不能用。",
   "settings.modules.standing.on": "这只生物在 {machine} 上运行，以那台机器的开关为准。",
   "settings.modules.standing.open": "打开设置",
+  "settings.modules.held": "{n} 个工具，目前没有",
   "settings.modules.off": "已关闭",
   "settings.modules.toggleWarning": "{name} 已关闭。{warning}",
   "settings.modules.toggleMissing": "这只生物已经没有 {name}。列表已刷新。",

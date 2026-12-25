@@ -1,7 +1,8 @@
 """The key with which this KT seals what it ran, and the sessions older than the key.
 
 Both are in the file ``own_sessions.json`` of the KT home. It is made at the first
-start of a KT that seals: the session files that are there then are its own.
+start of a KT that seals: the session files that are there then are its own if an
+earlier KT was used with this home. In a new one they were brought there.
 
 A seal also says whose it is. The sessions of an account lie in its own folder,
 ``users/<number>`` of the KT home; every other session is of the owner of the KT, whose
@@ -23,20 +24,30 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import is_session_file_name, lasting_path
-from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.utils.config_dir import (
     MIRRORED_SESSIONS,
+    OWN_SESSIONS,
     config_dir,
     config_path,
     saved_sessions_dirs,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.identity import created_at
+
+archive_family = deferred(
+    "kohakuterrarium.session.store.lifecycle.version:archive_family"
+)
 
 logger = get_logger(__name__)
 
-FILE = "own_sessions.json"
+FILE = OWN_SESSIONS
+# In a home that no KT was used with: what an installer and the app put there before
+# KT itself starts, and the folders of the sessions.
+_NEW_HOME = {"app-settings.json", "app.log", "run", "runtime", "sessions", "users"}
+_LAUNCHER_LOG = "launcher.log"
 # Under what a seal of a creature with limits is made: it holds under limits only.
 _LIMITED = "limited"
 _NUMBER = re.compile(r"\d+")
@@ -217,8 +228,36 @@ def _put(made: str, file: Path) -> None:
         os.replace(made, file)
 
 
+def _was_used(home: Path) -> bool:
+    """Whether something in ``home`` tells of a KT that ran before this process.
+
+    Yes as well where the system does not say when this process began.
+    """
+    if (created := created_at(os.getpid())) is None:
+        return True
+    started = created.timestamp()
+
+    def is_before(entry: os.DirEntry) -> bool:
+        if entry.is_dir():
+            with os.scandir(entry.path) as inside:
+                return any(is_before(one) for one in inside if one.is_file())
+        is_ours = entry.name.startswith(_LAUNCHER_LOG)
+        return not is_ours and entry.stat().st_mtime < started
+
+    try:
+        with os.scandir(home) as found:
+            return any(is_before(one) for one in found if one.name not in _NEW_HOME)
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        logger.warning("Home of KT not looked through", error=str(exc))
+        return True
+
+
 def _there_now() -> dict[str, list[list[int]]]:
     found: dict[str, list[list[int]]] = {}
+    if not _was_used(config_path()):
+        return found
     for file in _files(saved_sessions_dirs()):
         if mark := _mark(file):
             found.setdefault(_name(file), []).append(mark)

@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="projection.nodes.length > 0" :elevate="false" :line-words="wordsOf" @fit="$emit('fit')" @pinch="pull.drop()" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :above="above" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="projection.nodes.length > 0" :elevate="false" :line-words="wordsOf" @fit="$emit('fit')" @pinch="pull.drop()" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <template #zoom>
       <svg v-if="pulled" class="kt-graph-pull" aria-hidden="true"><path class="vue-flow__connection-path" :d="pulled" fill="none" /></svg>
     </template>
@@ -30,11 +30,14 @@ import { useGraphLiveStore } from "@/features/graph/store/live"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { controlDock } from "@/features/graph/model/layout/place/dock"
 import { sizeOf } from "@/features/graph/model/layout/place/elk"
+import { creaturesOf, withFigures } from "@/features/graph/model/layout/place/figures"
 import { hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
 import { directionOf, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { joinOf, joinedSessions } from "@/features/graph/model/join"
 import { lineWords } from "@/features/graph/model/line"
 import { PORTS, portPoint } from "@/features/graph/model/ports"
+import { looksShown } from "@/features/looks/store/shown"
+import { did } from "@/features/pointing/pointing"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -71,7 +74,7 @@ const projection = computed(() => props.view.projection)
 // Nodes that come or go are laid out anew; a connection made or cut leaves all where they are.
 const placement = computed(() => {
   const p = projection.value
-  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${props.view.layoutNonce}`
+  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${props.view.layoutNonce}|${looksShown.value}`
 })
 const structure = computed(
   () =>
@@ -80,7 +83,7 @@ const structure = computed(
       .map((e) => e.id)
       .join(",")}`,
 )
-const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${projection.value.groupBy}|${props.view.layoutNonce}|${props.view.sample || ""}`)
+const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${projection.value.groupBy}|${props.view.layoutNonce}|${props.view.sample || ""}|${looksShown.value}`)
 
 const {
   boxes: closedBoxes,
@@ -88,6 +91,7 @@ const {
   chosen,
   layoutError,
   fitSignal,
+  above,
   layoutEnds,
   picture,
 } = useViewLayout({
@@ -97,7 +101,8 @@ const {
   placement,
   run: async (p, ctx) => {
     const placed = { ...p, dock: controlDock(p), ports: true }
-    return throughPorts(placed, await layoutGraph(placed, "network", ctx), ctx)
+    const laid = await layoutGraph(placed, "network", ctx)
+    return throughPorts(placed, looksShown.value ? withFigures(laid, placed, creaturesOf(p), props.view.viewportSize) : laid, ctx)
   },
   sizeOf,
   fitScope,
@@ -226,7 +231,9 @@ const pull = usePortPull({
     allowed: () => !props.view.isSample,
     line: (e) => host.value.takeLine(e),
     waits: props.actions.endWaits,
-    join: ({ intent, source, target }) => props.actions.connect(intent, source, target),
+    join: async ({ intent, source, target }) => {
+      if (await props.actions.connect(intent, source, target)) did("graph.port:")
+    },
     empty: ({ node, port }) => {
       if (NEW_AT[port]) emit("quick-add", { context: { creatureId: node.id, handle: NEW_AT[port] } })
     },

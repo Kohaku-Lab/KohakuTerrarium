@@ -6,6 +6,8 @@ import { nextTick, ref } from "vue"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { goStudio } from "@/features/studio/app/useOpenStudio"
 
 import TouchShell from "./TouchShell.vue"
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
@@ -18,12 +20,16 @@ vi.mock("@/platform/api/api", () => ({ sessionAPI: { listOpen: vi.fn(async () =>
 const stubs = { TabContent: true, StudioApp: true, StudioRailNav: true }
 let wrapper
 
+/** A finger is what a phone and a tablet are used with. */
+const byFinger = () => vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }))
+
 function start(width, height) {
   window.innerWidth = width
   window.innerHeight = height
   _resetShellKindForTests()
   wrapper = mount(TouchShell, { global: { stubs }, attachTo: document.body })
 }
+/** The screen is one for a finger. */
 const header = () => wrapper.find("[data-test=touch-header]")
 
 beforeEach(() => {
@@ -33,6 +39,8 @@ beforeEach(() => {
 })
 afterEach(async () => {
   wrapper.unmount()
+  vi.unstubAllGlobals()
+  setAppMode("terrarium")
   await new Promise((resolve) => setTimeout(resolve, 20))
   _resetTouchHistoryForTests()
   window.innerWidth = 1400
@@ -44,6 +52,7 @@ it.each([
   ["on its side", 844, 390, false],
   ["upright", 390, 844, true],
 ])("with the keyboard up, a phone %s shows the header: %s", async (_name, width, height, shown) => {
+  byFinger()
   useTabsStore().openTab({ kind: "settings", id: "settings" })
   start(width, height)
   expect(header().isVisible()).toBe(true)
@@ -95,7 +104,7 @@ it("goes to the Lab from the back button when no page lies behind", async () => 
 
 /** A tablet: a finger on a screen wide enough for two columns, with `sessions` open and the last one shown. */
 function startTablet(...sessions) {
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }))
+  byFinger()
   const tabs = useTabsStore()
   tabs.openTab({ kind: "dashboard", id: "dashboard" })
   for (const id of sessions) tabs.openTab({ kind: "attach", id: `attach:${id}`, target: id })
@@ -108,23 +117,26 @@ const marked = () =>
 const listTitle = () => wrapper.find("[data-test=touch-list-header]").text()
 
 describe("on a tablet", () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  it("has Studio in the bar, in front of the open session, until it becomes a phone", async () => {
+  it("has Studio in the bar, in front of the open session, and gives what is open there all of the screen", async () => {
     const tabs = startTablet("g1")
+    const bar = () => wrapper.find("[data-test=touch-nav]").exists()
     await tap("studio")
     expect([marked(), listTitle()]).toEqual(["touch-nav-studio", "Studio"])
     await tap("dashboard")
     expect([marked(), tabs.activeId]).toEqual(["touch-nav-dashboard", "attach:g1"])
     await tap("studio")
+    goStudio({ view: "creature", name: "tea" })
+    await nextTick()
+    expect([bar(), wrapper.find("[data-test=touch-list]").exists()]).toEqual([false, false])
     window.innerWidth = 390
     window.innerHeight = 844
     window.dispatchEvent(new Event("resize"))
     await nextTick()
-    expect(wrapper.findComponent({ name: "TabContent" }).exists()).toBe(true)
-    tabs.openTab({ kind: "settings", id: "settings" })
+    const shown = wrapper.find("[data-test=touch-main]").attributes("aria-label")
+    expect([bar(), shown]).toEqual([false, "Studio"])
+    goStudio({ view: "overview" })
     await nextTick()
-    expect(wrapper.find("[data-test=touch-nav-studio]").exists()).toBe(false)
+    expect(marked()).toBe("touch-nav-studio")
   })
 
   it("keeps the session open on the right while the list on the left changes", async () => {

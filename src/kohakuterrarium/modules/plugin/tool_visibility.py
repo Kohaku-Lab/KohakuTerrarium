@@ -1,5 +1,7 @@
 """Per-request tool catalog visibility contributions for PluginManager."""
 
+from collections.abc import Iterable, Iterator
+
 from kohakuterrarium.modules.plugin.base import PluginContext, ToolVisibility
 
 
@@ -42,10 +44,27 @@ class ToolVisibilityCollectorMixin:
         """
         context = context or self._load_context
         merged: ToolVisibility | None = None
+        for _, contributed in self._restrictions(context):
+            merged = merge_visibility(merged, contributed)
+        return merged
+
+    def tools_held_back(self, names: Iterable[str]) -> dict[str, str]:
+        """Those of ``names`` that a plugin keeps from the model now, each with the first
+        plugin that does."""
+        found = list(self._restrictions(self._load_context))
+        held = (
+            (name, next((by for by, one in found if not one.allows_tool(name)), ""))
+            for name in names
+        )
+        return {name: by for name, by in held if by}
+
+    def _restrictions(
+        self, context: PluginContext | None
+    ) -> Iterator[tuple[str, ToolVisibility]]:
+        """What each enabled plugin leaves out of the catalog, with its name."""
         for plugin in self._applicable_plugins(context):
             name = getattr(plugin, "name", "unnamed")
             own = (context or PluginContext()).scoped(name)
             contributed = self.ask(plugin, "get_tool_visibility", own)
             if contributed is not None:
-                merged = merge_visibility(merged, contributed)
-        return merged
+                yield name, contributed

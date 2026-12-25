@@ -13,7 +13,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_look",
         "description": (
-            "See what goes on in KT, how it works and how it is set. Use it before you "
+            "See what goes on in KT, how it works and is set. Use it before you "
             "answer about work or KT, start work or change a session."
         ),
         "parameters": {
@@ -28,7 +28,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "(what is open). Empty: what runs."
                 ),
                 "search": _text(
-                    "Words to find in all sessions, or in at='guide', "
+                    "Words to find in all sessions, or at 'guide', "
                     "'settings', 'log', 'page'."
                 ),
                 "last": {
@@ -41,8 +41,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_start",
         "description": (
-            "Start a session with one creature or a team and give it its task. Use it "
-            "when work should run on its own. Also continues a saved session."
+            "Start a session of one creature or a team with a task, or continue a saved "
+            "one. Use it when work should run on its own."
         ),
         "parameters": {
             "type": "object",
@@ -53,7 +53,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "Creature or team from kt_look at='catalog', or a saved session. "
                     "Empty: one with files and commands."
                 ),
-                "project": _text("Project, or full path of a folder."),
+                "project": _text("Project or full path."),
                 "machine": _text("One of kt_look at='machines'; 'project' is there."),
                 "model": _TEXT,
             },
@@ -63,8 +63,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_send",
         "description": (
-            "Send words to a creature or channel in any session, or to the user. Use "
-            "it to hand on, correct, answer a waiting question or report a result."
+            "Write to a creature or channel in any session, or to the user. Use it to "
+            "hand on, correct, answer a waiting question or report a result."
         ),
         "parameters": {
             "type": "object",
@@ -80,7 +80,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "files": {
                     "type": "array",
                     "items": _TEXT,
-                    "description": "Full paths, to 'user' or a chat place.",
+                    "description": "Full paths; to 'user' or a chat.",
                 },
                 "react": _text("Emoji on their last chat message."),
                 "act": {
@@ -135,7 +135,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "setting": _text("Name from kt_look at='settings'."),
                 "values": {
                     "type": "object",
-                    "description": "What kt_look at='settings/NAME' says it takes.",
+                    "description": "As kt_look at='settings/NAME' says.",
                 },
             },
             "required": ["setting", "values"],
@@ -144,8 +144,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_point",
         "description": (
-            "Frame controls of the page the user has open, in turn. Use it when they "
-            "ask how or where to do something."
+            "Frame controls in the user's open page, in turn, or begin a lesson of KT "
+            "there. Use it when they ask how something works or where to do it."
         ),
         "parameters": {
             "type": "object",
@@ -155,21 +155,21 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "items": {
                         "type": "object",
                         "properties": {
-                            "control": _text("A name from kt_look at='page'."),
+                            "control": _text("From kt_look at='page'."),
                             "text": _text("What to do there."),
                         },
                         "required": ["control", "text"],
                     },
                 },
+                "lesson": _text("Or a lesson from kt_look at='page'."),
             },
-            "required": ["steps"],
         },
     },
     {
         "name": "kt_work",
         "description": (
             "Keep the list the user sees and choose when you wake. Use it when you take "
-            "something on, change or finish it, or set your next time. Empty: shows it."
+            "on, change or finish something, or set your next time. Empty: shows it."
         ),
         "parameters": {
             "type": "object",
@@ -183,10 +183,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "note": _text("Where it stands or what came out."),
                 "session": _text("Session working on it; you hear from it."),
                 "wake": _text(
-                    "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
+                    "'in 40m', '2026-12-24 09:00', 'daily 08:30', "
                     "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
-                    "'none'. Without item and what: your own next time; note says "
-                    "what for."
+                    "'none'. Without item and what: your next time; note says why."
                 ),
                 "figure": _text("Act of your figure until you wake again, or 'none'."),
             },

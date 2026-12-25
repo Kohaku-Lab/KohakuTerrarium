@@ -75,7 +75,11 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
-from kohakuterrarium.terrarium.resume.lost_manifest import rebuild_lost_manifest
+from kohakuterrarium.terrarium.resume.later import left_for_later, wait_again
+from kohakuterrarium.terrarium.resume.lost_manifest import (
+    read_unread_recipe,
+    rebuild_lost_manifest,
+)
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
@@ -303,6 +307,8 @@ async def resume_into_engine(
     if meta.get(PENDING_KEY):
         await settle_stopped_path(path, settle_saved_move)
         meta = await asyncio.to_thread(read_session_meta, path)
+    # Before a creature runs: what one takes is kept as all that waits.
+    left = await asyncio.to_thread(left_for_later, path)
     # None is the checkpoint tombstone — legacy resume, not a manifest.
     dirty_state = meta.get("workspace_resume_state")
     if isinstance(dirty_state, dict) and dirty_state.get("status") == "partial_dirty":
@@ -313,6 +319,11 @@ async def resume_into_engine(
     known = await asyncio.to_thread(known_of, path, meta, asked)
     if raw_manifest is None and await rebuild_lost_manifest(path, meta, known):
         path = await asyncio.to_thread(resolve_resume_path, path)
+        meta = await asyncio.to_thread(read_session_meta, path)
+        raw_manifest = meta.get(_manifest.MANIFEST_KEY)
+    elif raw_manifest is not None and await read_unread_recipe(
+        path, meta, known, must=asked.everything
+    ):
         meta = await asyncio.to_thread(read_session_meta, path)
         raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is not None:
@@ -348,6 +359,7 @@ async def resume_into_engine(
             **media_kwargs,
         )
         if resumed is not None:
+            await wait_again(engine, resumed, left)
             return resumed
         # Tombstoned between the read-only probe and writer-lock revalidation.
     await asyncio.to_thread(preflight_legacy_workspace, path, pwd)
@@ -363,7 +375,7 @@ async def resume_into_engine(
     }
     if session_type in resumes:
         with building_known(known):
-            return await resumes[session_type](
+            resumed = await resumes[session_type](
                 engine,
                 path,
                 pwd=pwd,
@@ -373,6 +385,8 @@ async def resume_into_engine(
                 graph_id=graph_id,
                 **media_kwargs,
             )
+        await wait_again(engine, resumed, left)
+        return resumed
     raise SessionNotResumableError(f"Unknown saved-session type: {session_type!r}")
 
 

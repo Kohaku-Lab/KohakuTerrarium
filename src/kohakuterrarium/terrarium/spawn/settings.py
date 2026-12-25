@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.file.atomic import write_json
-from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.file.look import once, stat_of
 
 # Generations ``by_generation`` lists at most.
 MOST_SHOWN = 12
@@ -68,6 +68,10 @@ def settings_path() -> Path:
 
 def load_settings() -> SpawnSettings:
     """The stored settings; a missing or bad file reads as the defaults."""
+    return once((__name__,), _load)
+
+
+def _load() -> SpawnSettings:
     global _read
     path = settings_path()
     try:

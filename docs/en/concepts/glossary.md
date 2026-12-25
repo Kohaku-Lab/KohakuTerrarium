@@ -265,6 +265,12 @@ for removed pieces. Available imperatively
 (`Terrarium.add_creature`, `connect`, `disconnect`) and via
 [group tools](#group-tools) called by a creature.
 
+## Bud
+
+A creature that came out of another one in the same [graph](#graph). It has the
+other's conversation up to that moment, its settings and its notes, and goes on
+by itself. Full: [One creature becomes two](../guides/become-two.md).
+
 ## Auto-split / auto-merge
 
 The engine's response to topology changes that affect connectivity.
@@ -312,8 +318,8 @@ discovers their tools, and surfaces them to the LLM through meta-tools
 
 The background process that summarises old conversation turns when the
 context is getting full. Non-blocking: the controller keeps running
-while the summariser works, and the swap happens atomically between
-turns. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
+while the summariser works, and the swap happens atomically, without waiting
+for the turn to end. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
 
 ## Laboratory (Lab)
 

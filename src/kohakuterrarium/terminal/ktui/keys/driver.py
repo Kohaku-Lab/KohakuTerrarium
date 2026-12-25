@@ -5,19 +5,19 @@ import time
 from typing import TYPE_CHECKING
 
 from kohakutui import Event
-from kohakutui.ui import Footer, Node, Picker, Text
+from kohakutui.ui import Hints, Node, Picker, Text
 
 from kohakuterrarium.terminal.ktui.frame.data import works_in
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
 from kohakuterrarium.terminal.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
-from kohakuterrarium.terminal.ktui.keys.line import key_line
 from kohakuterrarium.terminal.ktui.keys.stack import BASE, CHAT
 from kohakuterrarium.terminal.ktui.keys.state import KeyState
 from kohakuterrarium.terminal.ktui.keys.table import (
-    PICKING,
-    bindings,
+    RIGHT,
+    STAYS,
+    commands,
+    flags,
     grouped,
-    page_bindings,
 )
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -37,15 +37,15 @@ class Keys:
         self.line: Node | None = None
         # what a second press would do, in place of the line
         self.warning: Node | None = None
-        self._shown: tuple[str, str, str] | None = None
-        # chords bound for what is open now
-        self._passing: dict[str, str] = {}
+        self._warned = ""
 
     def build(self) -> None:
         app = self.shell.app
-        for chord, action in bindings().items():
-            app.bind(chord, action)
-        self.line = app.bottom.add(Footer(background=FRAME))
+        # ktui has a help page and a palette of its own
+        app.commands.help = app.commands.palette = app.commands.changeable = False
+        self._tell(KeyState())
+        spec = Hints(right=RIGHT, keep=STAYS, look="plain", background=FRAME)
+        self.line = app.bottom.add(spec)
         self.warning = app.bottom.add(Text("", tone="attention", bold=True))
         self.warning.update(hidden=True)
 
@@ -58,6 +58,9 @@ class Keys:
         working = not on_channel and shell.is_busy(entry)
         team_works = on_channel and works_in(shell, chrome.channel.name)
         command = None if on_channel else shell.last_command(entry)
+        answering = (
+            chrome.channel.answering if on_channel else shell.composing.quote
+        ) is not None
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
             page=chrome.page,
@@ -71,12 +74,13 @@ class Keys:
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
-            answering=on_channel and chrome.channel.answering is not None,
+            answering=answering,
             working=entry.view.name if working else "",
             team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
-            more=not on_channel and entry.view.more,
+            more=not on_channel and entry.view.may_allow_more,
+            node=shell.node_row.stands,
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,
@@ -90,46 +94,19 @@ class Keys:
     def refresh(self) -> None:
         if self.line is None or not self.shell.app.running:
             return
-        state = self.state()
-        self._bind_passing(state)
-        warning = self.arm.text(time.monotonic())
-        shown = (*key_line(state, self.width()), warning)
-        if shown == self._shown:
-            return
-        left, right, _ = self._shown = shown
         with self.shell.app.batch():
-            self.line.update(left=left, right=right, hidden=bool(warning))
-            self.warning.update(value=warning, hidden=not warning)
+            self._tell(self.state())
+            warning = self.arm.text(time.monotonic())
+            if warning != self._warned:
+                self._warned = warning
+                self.line.update(hidden=bool(warning))
+                self.warning.update(value=warning, hidden=not warning)
 
-    def _bind_passing(self, state: KeyState) -> None:
-        """The palette's keys while it is open, a page's own while it has the keys. On a page,
-        a form or the palette also esc, so it goes back whichever control has the keys
-        (KohakuTUI would first only take them away from the control)."""
-        wanted = dict(PICKING) if state.picking and not state.dialog else {}
-        taken = state.paging or state.form or state.picking or state.writing
-        if not state.dialog and taken:
-            wanted["esc"] = "escape"
-        if state.paging:
-            wanted.update(page_bindings(state.page))
-        # with a draft the input box sends that one itself
-        if state.empty and state.queued and state.working:
-            wanted["ctrl+s"] = "send_queued"
+    def _tell(self, state: KeyState) -> None:
+        """What is so now, and the table in the language of now."""
         app = self.shell.app
-        bound = self._passing
-        for chord in [c for c, action in bound.items() if wanted.get(c) != action]:
-            app.unbind(chord)
-        for chord in [c for c, action in wanted.items() if bound.get(c) != action]:
-            app.bind(chord, wanted[chord])
-        self._passing = wanted
-
-    def width(self) -> int:
-        """The cells of the last line: the column of the chat or of a page's detail."""
-        shell = self.shell
-        columns = shell.size[0]
-        chrome = shell.chrome
-        if shell.mode == "fullscreen" and chrome.page != CHAT:
-            return columns - chrome.pages.beside(columns)
-        return shell.chat_columns()
+        app.flags.update(flags(state))
+        app.commands.set(*commands(state))
 
     async def help(self) -> None:
         """The whole table in a list; choosing a key bound to one thing does that thing."""
@@ -188,7 +165,7 @@ class Keys:
             case "cancel_edit":
                 shell.messages.cancel_edit()
             case "drop_answer":
-                shell.chrome.channel.drop_answer()
+                (shell.chrome.channel or shell.composing).drop_answer()
             case "clear":
                 shell.composing.clear()
             case "stop" if (channel := shell.chrome.channel) is not None:

@@ -6,6 +6,7 @@ from typing import Any
 
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.names import file_meta
@@ -16,10 +17,13 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
 )
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.creature.looks import give_look
+from kohakuterrarium.terrarium.creature.looks import give_look, wear_look
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.shown_name import shown_name
+from kohakuterrarium.utils.deferred import deferred
+
+_made_of = deferred("kohakuterrarium.studio.raising.faces:made_of")
 
 
 async def add_creature(
@@ -27,15 +31,19 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
 ) -> str:
-    """Add a creature to a session and return its id; a failure removes it again."""
+    """Add a creature to a session and return its id; a failure removes it again.
+
+    ``llm`` is its model instead of the config's.
+    """
     if not has_session(service.engine, session_id):
         raise NotFoundError(f"session {session_id!r} not found")
     return await service.engine.arrivals.run(
-        _add_creature(service, session_id, config, is_privileged, start, watched)
+        _add_creature(service, session_id, config, llm, is_privileged, start, watched)
     )
 
 
@@ -43,14 +51,18 @@ async def _add_creature(
     service: Any,
     session_id: str,
     config: CreatureConfig,
+    llm: str | None,
     is_privileged: bool | None,
     start: bool,
     watched: bool,
 ) -> str:
     engine = service.engine
+    if engine.host_resources:
+        choose_login_of(llm)
     creature = await engine.add_creature(
         config,
         graph=session_id,
+        llm=llm,
         is_privileged=is_privileged,
         start=False,
         pwd=session_pwd(service, session_id),
@@ -130,6 +142,7 @@ async def add_creature_op(
     *,
     session_id: str,
     config: CreatureConfig | dict[str, Any],
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
@@ -141,6 +154,7 @@ async def add_creature_op(
         service,
         session_id,
         config,
+        llm=llm,
         is_privileged=is_privileged,
         start=start,
         watched=watched,
@@ -173,12 +187,18 @@ async def rename_creature_op(
 
 
 @node_op("sessions.set_look")
-async def set_look_op(service: Any, *, creature_id: str, look: str) -> dict[str, str]:
-    """Show a creature with another look; ``look`` is the id of one there is."""
+async def set_look_op(
+    service: Any, *, creature_id: str, look: str, chosen: bool = True
+) -> dict[str, str]:
+    """Show a creature with another look; ``look`` is the id of one there is, and
+    ``chosen`` says that the user did that. ``made_of`` is for the host, which may keep the
+    picture for that too."""
     creature = service.engine.get_creature(creature_id)
-    await give_look(service.engine, creature, look)
+    await (give_look if chosen else wear_look)(service.engine, creature, look)
     return {
         "creature_id": creature.creature_id,
         "graph_id": creature.graph_id,
         "look": creature.look,
+        "name": creature.name,
+        "made_of": await asyncio.to_thread(_made_of, creature),
     }

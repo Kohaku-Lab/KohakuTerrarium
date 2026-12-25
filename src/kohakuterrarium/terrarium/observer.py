@@ -141,13 +141,10 @@ class ChannelObserver:
         """Background loop receiving from a broadcast subscription."""
         try:
             while True:
-                try:
-                    msg = await subscription.receive(timeout=1.0)
-                except asyncio.TimeoutError:
-                    continue
-
-                observed = _to_observed(channel_name, msg)
-                self._append(observed)
+                msg = await subscription.receive()
+                if msg is None:
+                    return
+                self._append(_to_observed(channel_name, msg))
         except asyncio.CancelledError:
             return
 

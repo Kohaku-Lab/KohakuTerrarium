@@ -16,33 +16,28 @@ from kohakuterrarium.llm.discovery.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
-from kohakuterrarium.studio.identity.llm.backends import (
-    get_backend,
-    list_backend_types,
-    list_backends,
-    remove_backend,
-    save_backend_record,
-)
-from kohakuterrarium.studio.identity.llm.catalog import provider_models
-from kohakuterrarium.studio.identity.llm.default import (
-    choose_compact_model,
-    list_all_models_combined,
-    read_default,
-    resolve_and_set_default,
-    set_default,
-)
-from kohakuterrarium.studio.identity.llm.native_tools import list_native_tools
 from kohakuterrarium.studio.identity.settings import config_paths
-from kohakuterrarium.studio.identity.llm.prices import model_price
-from kohakuterrarium.studio.identity.llm.profiles import (
-    list_profiles_payload,
-    remove_profile,
-    save_profile_record,
-)
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 config_words = deferred_module("kohakuterrarium.core.config.words")
 look = deferred("kohakuterrarium.studio.setup.connect.look:look")
+_LLM = "kohakuterrarium.studio.identity.llm"
+choose_compact_model = deferred(f"{_LLM}.default:choose_compact_model")
+get_backend = deferred(f"{_LLM}.backends:get_backend")
+list_all_models_combined = deferred(f"{_LLM}.default:list_all_models_combined")
+list_backend_types = deferred(f"{_LLM}.backends:list_backend_types")
+list_backends = deferred(f"{_LLM}.backends:list_backends")
+list_native_tools = deferred(f"{_LLM}.native_tools:list_native_tools")
+list_profiles_payload = deferred(f"{_LLM}.profiles:list_profiles_payload")
+model_price = deferred(f"{_LLM}.prices:model_price")
+provider_models = deferred(f"{_LLM}.catalog:provider_models")
+read_default = deferred(f"{_LLM}.default:read_default")
+remove_backend = deferred(f"{_LLM}.backends:remove_backend")
+remove_profile = deferred(f"{_LLM}.profiles:remove_profile")
+resolve_and_set_default = deferred(f"{_LLM}.default:resolve_and_set_default")
+save_backend_record = deferred(f"{_LLM}.backends:save_backend_record")
+save_profile_record = deferred(f"{_LLM}.profiles:save_profile_record")
+set_default = deferred(f"{_LLM}.default:set_default")
 
 router = Router()
 
@@ -102,6 +97,14 @@ class ProfileRequest(BaseModel):
         default=None,
         description="What the model takes beside text; null: KT finds out. Left out, it "
         "keeps what is saved.",
+    )
+
+    price: dict[Literal["input", "output", "cached", "cache_write"], float] | None = (
+        Field(
+            default=None,
+            description="US dollars for a million tokens; null: the price that KT knows. "
+            "Left out, it keeps what is saved.",
+        )
     )
 
 
@@ -264,7 +267,9 @@ async def create_profile(req: ProfileRequest):
             variation_groups=req.variation_groups or {},
             context_aliases=req.context_aliases,
             background=req.background,
-            **req.model_dump(include={"api_dialect", "takes"}, exclude_unset=True),
+            **req.model_dump(
+                include={"api_dialect", "takes", "price"}, exclude_unset=True
+            ),
         )
     except PresetAlreadyExists as exc:
         raise HTTPException(409, str(exc)) from exc

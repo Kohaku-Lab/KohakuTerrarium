@@ -25,11 +25,10 @@ store/
 │   ├── handle.py        StoreHandleMixin        path, tables, artifacts, flush, close
 │   ├── affinity.py      StoreAffinityMixin      one worker thread per store
 │   ├── resources.py     StoreResourceMixin      occupancy + writer-lock enrollment
-│   ├── lock.py          writer lock, table disposal helpers
+│   ├── lock.py          writer lock, closing of the file
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
-│   ├── tables.py        open_store_tables       native table open order
+│   ├── tables.py        open_store_tables       the file, opened once, and its tables
 │   ├── marker.py        the format a file says it has
-│   ├── table_policy.py  per-table cache and reader-pool sizing
 │   └── version.py       format detection and fail-closed writable admission
 ├── events/              the event log
 │   ├── append.py        EventAppendMixin        ids, watermark, buffering, subscribers
@@ -52,6 +51,10 @@ store/
 │   ├── chains.py        which names continue one another
 │   ├── names.py         JoinedNames             key, name and manifest views
 │   └── state.py         newest per-creature state under the first name
+├── inherited/           a bud's history begins with rows of its original, stored once
+│   ├── begin.py         begin_bud               the first rows of a bud, and the settings it takes along
+│   ├── begun.py         Beginning               which rows are shared, and the views that show them
+│   └── store.py         InheritedHistoryMixin   where a bud's own rows start; applied on open and by `budded`
 ├── team/                the team as it was at an earlier moment, for a fork
 │   ├── steps.py         note_step               a row for each change of the team: how it was before
 │   ├── then.py          team_then               the graph record of then; who cannot be told
@@ -61,6 +64,8 @@ store/
     ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
+    ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
+    ├── limit_told.py                            the limit a creature last told the user of; a fork forgets it
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
@@ -105,8 +110,9 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` → open
-tables → restore counters → join record names (restores the event counters again if it joined any).
+`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` →
+`_init_inherited` → open tables → restore counters → join record names (restores the event
+counters again if it joined any) → show the beginnings that buds share.
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
@@ -149,13 +155,14 @@ whole ones.
 
 ## A file that cannot be written
 
-A write that fails for its file (full disk, locked by another program) makes every
-table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
-for SQLite's five seconds. Reads through the store see these rows; a second handle on
-the file does not. `HeldWrites` tries again every second and writes the tables in one
-order: branch paths, events, conversations, then the rest, so that a checkpoint is never
-ahead of its events, nor its marks ahead of the conversation. Rows put together with `put_many` are committed together. One table keeps at
-most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
+After a write that fails for its file (full disk, locked by another program) the rows
+stay in memory (`vault/held/`), so nothing else waits for SQLite's five seconds.
+Reads through the store see these rows; a second handle on the file does not.
+`HeldWrites` tries again every second. One commit takes the rows of all tables, or none:
+a checkpoint is never ahead of its events, nor its marks ahead of the conversation.
+A table that cannot be written because of a damaged page is left out of it, and with
+branch paths, events or conversations also every table that may refer to them, so that
+events are saved as long as their own table takes them. One table keeps at most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
 and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). A store that is closed before that writes what waits to a
 file of its own (`vault/aside.py`), in `unsaved/` of KT's folder or in the user's folder
@@ -167,29 +174,54 @@ killed, or a computer where no folder takes a file, loses them.
 A file that is not there (its drive was pulled out, its folder renamed) is held in the
 same way, and reads of what is not in memory fail at once with the sentence of
 `utils/file/computer.py`. Open handles on a drive that went away stay dead when it is
-back: SQLite then says "disk I/O error" or "locking protocol" for ever. So when an
-attempt fails at a file that is there again, `HeldWrites` takes the rows that wait out
-of the old tables, lets all of them go and opens them anew (`_open_anew`), with the
+back: SQLite takes such a file for a busy one, waits ten seconds at every read and write,
+and then says "disk I/O error" or "locking protocol" for ever. So the store keeps a plain
+handle of its own on the file (`FileHold.reaches`, about 2 µs) and asks that first. When it
+is dead, or an attempt fails, at a file that is there again, `HeldWrites` takes the rows
+that wait out of the old opening, lets it go and opens the file anew (`_open_anew`), with the
 writer lock and what `register_companion_closer(..., in_file=True)` named. Meanwhile
-`vault/unopened.py` stands for each table. All of them must go first: connections of one
-process share SQLite's shared memory, and a dead one keeps the new ones out.
+`vault/unopened.py` stands for each table. All that is open on the file must go first:
+connections of one process share SQLite's shared memory, and a dead one keeps the new
+ones out. The file is looked for again right before it is opened: one that is gone would
+be made as an empty session.
+Before and after each commit `HeldWrites` looks which file is at the path (device and
+number, `OpenedAnew.found`): a drive that is mounted anew, or a copy in the place of the
+file, is another one, and what is written through the old opening nobody finds. Then
+everything the old opening has is copied to `unsaved/` (`keep_whole`), and
+`vault/states.py` compares. A file that is an earlier state of the same session is
+opened and gets, in one commit, all that it lacks and what waits; the copy goes. Another
+session, or one with an event that this process does not know, is left as it is: the
+rows wait, the chat says so, and at the closing they stay in `unsaved/`, for the case
+that the session's own file comes back. When the old opening cannot be read any more
+(its drive was pulled out), the commits of the last minute and the last event before them
+(`Recent`) take the place of the copy; a file without that event is not taken for the
+session. The two looks and the kept rows cost about 5 microseconds of a commit's 45. A
+file that is overwritten in place keeps its number and is not noticed, nor is an exchange
+after the last commit of a process that is killed.
+
 The databases beside a session (Drives, session index, waiting messages) let go of a
-dead connection themselves and open the file that is there at the next use.
+dead connection themselves, or of one whose file was exchanged (`FileHold.is_current`),
+and open the file that is there at the next use.
 
 ## What a commit costs
 
-Every table is a SQLite connection of its own, and a commit writes each page it
-touches as a whole into the write-ahead log. Session files are created with pages of
+All tables share one opening of the file (`Vault` of KohakuVault) with one connection
+that writes, and a commit writes each page it touches as a whole into the write-ahead
+log. Session files are created with pages of
 1 KB (`session/vault/pages.py`): nearly every commit adds a few hundred bytes, and
 reading a long session takes as long as with larger pages.
 
-Every write goes to memory first, where the store's own reads see it, and is committed
-at once. A thread that says so has it wait (`vault/held.py`):
+Every write goes to memory first, into the cache of KohakuVault, where the store's own
+reads see it. That cache stays locked, so the library never commits these rows by itself:
+`HeldWrites` does, in a batch, and knows which of them belong to a block that has not
+ended. A write is committed at once. A thread that says so has it wait (`vault/held/`):
 
 - `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
   everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`
   (`events/append.py`) are committed when they are appended, with everything that waits.
-- `store.as_one()`: until the block ends, for the rows of one checkpoint.
+- `store.as_one()`: until the block ends, for rows that belong together. No commit of
+  another thread takes a part of them, and nobody waits for the block.
+  A row of others that such a block writes again is committed first.
 - `store.at_once()`: not at all, inside one of the others.
 
 `flush_or_hold()` does nothing inside either, and a read never commits. Running text
@@ -227,7 +259,7 @@ provider fields of a message go back to the provider, whose prompt cache applies
 only to the same bytes, so `records/conversation/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
 places in the sorted keys, 0 when they are sorted. Segments and events are
-written with it and read without it, and `session/sync.py` sends it to a mirror.
+written with it and read without it, and `session/sync/` sends it to a mirror.
 A reader that does not know the field finds the values unchanged.
 
 Formats 2 and 3 keep whole conversations: one per checkpoint in the state

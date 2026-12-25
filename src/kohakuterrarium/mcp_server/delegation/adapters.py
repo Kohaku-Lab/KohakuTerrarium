@@ -8,9 +8,12 @@ from typing import Any
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.jobs.job import JobState, JobStore, JobType
 from kohakuterrarium.mcp_server.subagent_host import SubagentHost
-from kohakuterrarium.studio.studio import Studio
-from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import load
+
+# Only a creature needs these, and they take long to import.
+_STUDIO = "kohakuterrarium.studio.studio:Studio"
+_ENGINE = "kohakuterrarium.terrarium.engine.engine:Terrarium"
 
 
 @dataclass
@@ -51,7 +54,9 @@ class DelegationAdapters:
     async def engine(self):
         async with self._lock:
             if self.studio is None:
-                studio = Studio(engine=Terrarium())
+                make_studio = await asyncio.to_thread(load, _STUDIO)
+                make_engine = await asyncio.to_thread(load, _ENGINE)
+                studio = make_studio(engine=make_engine())
                 await studio.__aenter__()
                 self.studio = studio
         return self.studio.engine

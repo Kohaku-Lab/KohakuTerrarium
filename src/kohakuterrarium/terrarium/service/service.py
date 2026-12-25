@@ -35,7 +35,7 @@ from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
-from kohakuterrarium.core.jobs.job import running_jobs
+from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -126,6 +126,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.wording.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
@@ -252,6 +253,7 @@ class TerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo: ...
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta: ...
@@ -770,9 +772,14 @@ class LocalTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         return await self._engine.update_channel(
-            graph_id, name, description=description, closed=closed
+            graph_id,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
@@ -907,7 +914,10 @@ class LocalTerrariumService(
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
-        return [job.to_dict() for job in running_jobs(agent)]
+        return [
+            {**job.to_dict(), "background": in_background(agent, job.job_id)}
+            for job in running_jobs(agent)
+        ]
 
     async def stop_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
@@ -1218,8 +1228,11 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        async with status_read(self._engine.list_creatures()):
-            snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
+        with one_look():
+            async with status_read(self._engine.list_creatures()):
+                snap = _build_runtime_graph_snapshot_for(
+                    self._engine, meta_lookup=meta_fn
+                )
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)
         return snap

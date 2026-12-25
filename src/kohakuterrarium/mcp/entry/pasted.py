@@ -24,11 +24,7 @@ from kohakuterrarium.core.config.mcp_shapes import (
 )
 from kohakuterrarium.core.config.secrets.fields import names_secret
 from kohakuterrarium.errors import MCPConfigError
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    tomllib = None
+from kohakuterrarium.utils.file.text.toml import tomllib
 
 _FIELDS = "name transport command args env url headers cwd connect_timeout".split()
 _FENCE = re.compile(r"```[\w-]*\n(.*?)```", re.DOTALL)
@@ -172,8 +168,6 @@ def _json(text: str) -> Any:
 
 
 def _toml(text: str) -> Any:
-    if tomllib is None:
-        raise MCPConfigError("TOML can only be read with Python 3.11 or newer")
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:

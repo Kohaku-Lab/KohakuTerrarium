@@ -145,6 +145,10 @@ class BaseUserCommand:
     # Whether an account that is limited to some folders cannot run the command.
     closed_to_limited: ClassVar[bool] = False
 
+    def is_offered(self, agent: Any) -> bool:
+        """Whether the lists of commands for ``agent`` have it; it runs in any case."""
+        return True
+
     async def execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:

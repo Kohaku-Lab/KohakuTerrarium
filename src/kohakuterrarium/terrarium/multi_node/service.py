@@ -57,6 +57,7 @@ from kohakuterrarium.terrarium.multi_node.channel_rename import (
 )
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
     channel_history as _cluster_channel_history,
+    ask_members,
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
     part_there,
@@ -70,8 +71,8 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import (
     cross_node_connect,
     cross_node_disconnect,
     ensure_channel_replicated,
+    wire_in_team,
 )
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.limits import spread_limits
@@ -99,12 +100,10 @@ from kohakuterrarium.terrarium.multi_node.runtime_options import (
 )
 from kohakuterrarium.terrarium.multi_node.routing import (
     GraphHomeIntegrityError,
-    bind_home,
     creature_graph_id,
     graph_homes,
     holder_of_graph,
     is_here,
-    list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
     resolve_graph_home,
@@ -113,6 +112,8 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     runtime_graph_snapshot_fanout,
     stream_subscribe,
 )
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon, list_soon
+from kohakuterrarium.terrarium.multi_node.taking import bind_home, list_creatures_of
 from kohakuterrarium.terrarium.multi_node.sending import (
     Message,
     MessagesToWorkers,
@@ -128,7 +129,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     TerrariumService,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
@@ -378,18 +379,19 @@ class MultiNodeTerrariumService(
     async def list_creatures(
         self, *, nodes: Collection[str] | None = None
     ) -> tuple[CreatureInfo, ...]:
-        """The creatures of every node, or of ``nodes`` alone.
+        """The creatures of every node, those of a late one as it told them last.
 
-        Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
+        With ``nodes`` those of these nodes, each of which is waited for.
         """
-        listed = await list_creatures_fanout(self, nodes)
-        teams_changed(self)
-        return listed
+        if nodes is not None:
+            return await list_creatures_of(self, nodes)
+        found, _late = await list_soon(self)
+        return found
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
-        for node_id, answer in await ask_each(
-            (node_id, svc.list_graphs()) for node_id, svc in self._remotes.items()
+        for node_id, answer in await ask_soon(
+            self, [(n, "graphs", svc.list_graphs) for n, svc in self._remotes.items()]
         ):
             if isinstance(answer, BaseException):
                 logger.warning("list_graphs failed on %s", node_id, exc_info=answer)
@@ -399,8 +401,9 @@ class MultiNodeTerrariumService(
 
     async def status_snapshot(self) -> dict[str, Any]:
         snap: dict[str, Any] = {}
-        for node_id, answer in await ask_each(
-            (node_id, svc.status_snapshot()) for node_id, svc in self._remotes.items()
+        for node_id, answer in await ask_soon(
+            self,
+            [(n, "status", svc.status_snapshot) for n, svc in self._remotes.items()],
         ):
             if isinstance(answer, BaseException):
                 logger.warning("status_snapshot failed on %s", node_id, exc_info=answer)
@@ -572,6 +575,7 @@ class MultiNodeTerrariumService(
         is stopped by its owner.
         """
         self.messages.close()
+        self._record.late.close()
         await self.group.kin.close()
         await self.team_sync.close()
         if (teams := getattr(self, "saved_teams", None)) is not None:
@@ -592,6 +596,7 @@ class MultiNodeTerrariumService(
     ) -> ChannelInfo:
         graph_id = part_there(self, graph_id)
         node_id = await self._resolve_graph_home(graph_id)
+        self._record.deleted_channels.is_back(graph_id, name)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
     async def rename_channel(
@@ -609,10 +614,16 @@ class MultiNodeTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_update_channel(
-            self, graph_id, name, description=description, closed=closed
+            self,
+            graph_id,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
@@ -718,7 +729,8 @@ class MultiNodeTerrariumService(
                     # Others of the team may be on the same channel.
                     team = self._record.team_of(self, connected.graph_id)
                     if len(team) > 2:
-                        await join_channels(self, team)
+                        ends = {sender_home, receiver_home}
+                        await join_channels(self, team, needed=ends)
                     return connected
                 here = self.service_for(sender_home)
                 return await change_and_settle(
@@ -1029,9 +1041,9 @@ class MultiNodeTerrariumService(
         target_home = await self._resolve_home(creature_id)
         target_graph = await self._creature_graph_id(creature_id) or graph_id
         if target_home is not None:
-            await self._ensure_channel_replicated(
-                target_home, target_graph, channel, direction=direction
-            )
+            place = (target_home, target_graph)
+            await wire_in_team(self, place, creature_id, channel, direction)
+            return
         await self._route_per_creature(
             creature_id,
             lambda svc: svc.wire_creature(
@@ -1094,14 +1106,13 @@ class MultiNodeTerrariumService(
         members = self._cluster_members_for(session_id)
         if members:
             seen: list[str] = []
-            for node_id, member_sid in members:
-                try:
-                    svc = self.service_for(node_id)
-                except KeyError:
-                    continue
-                try:
-                    member_policies = await svc.session_attach_policies(member_sid)
-                except Exception:
+            for _member, member_policies in await ask_members(
+                self,
+                members,
+                "attach policies",
+                lambda svc, sid: svc.session_attach_policies(sid),
+            ):
+                if isinstance(member_policies, BaseException):
                     continue
                 for p in member_policies:
                     if p not in seen:

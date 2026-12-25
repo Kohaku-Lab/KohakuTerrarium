@@ -92,8 +92,8 @@ describe("UIEventBlock — production widget behavior", () => {
       payload: { prompt: "Name?", default: "Preset" },
     })
 
-    expect(wrapper.get("input").element.value).toBe("Preset")
-    await wrapper.get("input").setValue("Terrarium")
+    expect(wrapper.get("textarea").element.value).toBe("Preset")
+    await wrapper.get("textarea").setValue("Terrarium")
     await wrapper
       .findAll("button")
       .find((button) => button.text() === "Send")
@@ -111,8 +111,14 @@ describe("UIEventBlock — production widget behavior", () => {
       payload: { prompt: "Name?" },
     })
 
-    await wrapper.get("input").setValue("Keyboard")
-    await wrapper.get("input").trigger("keydown", { key: "Enter" })
+    const field = wrapper.get("textarea")
+    await field.setValue("Keyboard")
+    // Shift+Enter begins a line, and Enter that ends the writing of a word is not the answer.
+    await field.trigger("keydown", { key: "Enter", shiftKey: true })
+    await field.trigger("keydown", { key: "Enter", isComposing: true })
+    await field.trigger("keydown", { key: "Enter", keyCode: 229 })
+    expect(wrapper.emitted("reply")).toBeUndefined()
+    await field.trigger("keydown", { key: "Enter" })
 
     expect(wrapper.emitted("reply")).toEqual([
       [{ actionId: "submit", values: { text: "Keyboard" } }],

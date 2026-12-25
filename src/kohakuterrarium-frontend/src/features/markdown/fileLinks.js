@@ -45,12 +45,15 @@ function fileLinkAttrs(target) {
   return attrs
 }
 
-/** The local file a Markdown link target names (`docs/a%20b.md#L3`), or null. */
+// file:///C:/a.md names C:/a.md, file:///home/a.md names /home/a.md.
+const FILE_ADDRESS = /^file:\/\/(?:localhost)?\/(?=([a-z]:|[a-z]%3A)?)/i
+
+/** The local file a Markdown link target names (`docs/a%20b.md#L3`, `file:///C:/a.md`), or null. */
 export function linkTargetPath(href) {
   if (!href || href.startsWith("#") || href.includes("?")) return null
-  let text = href
+  let text = href.replace(FILE_ADDRESS, (_, drive) => (drive ? "" : "/"))
   try {
-    text = decodeURIComponent(href)
+    text = decodeURIComponent(text)
   } catch {
     // A stray "%" stays literal.
   }
@@ -79,6 +82,9 @@ export function applyFileNameRule(md) {
 
 /** Teach a markdown-it instance to render file paths as links for `fileLinkTarget`. */
 export function applyFileLinkRule(md) {
+  const isAllowed = md.validateLink
+  md.validateLink = (href) =>
+    isAllowed(href) || (/^file:/i.test(href) && linkTargetPath(href) !== null)
   md.core.ruler.before("linkify", "kt_file_links", (state) => {
     for (const block of state.tokens) {
       if (block.type === "inline" && block.children)

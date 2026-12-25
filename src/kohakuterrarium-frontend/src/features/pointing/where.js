@@ -11,8 +11,10 @@ const px = (n) => `${Math.round(n)}px`
 /**
  * Where the frame around `rect` and its note stand in a window of this size. `field` puts
  * the note above: what belongs to a field follows it, and so does the keyboard of a phone.
+ * `beside` puts it at the side where there is room: a line is pulled from the control to
+ * something above or below.
  */
-export function around(rect, note, { width, height, field = false }) {
+export function around(rect, note, { width, height, field = false, beside = false }) {
   // A control at the side of the page keeps the line of the frame in the page.
   const from = Math.max(rect.left - RING, Math.min(rect.left, LINE))
   const to = Math.min(rect.left + rect.width + RING, Math.max(rect.left + rect.width, width - LINE))
@@ -23,6 +25,13 @@ export function around(rect, note, { width, height, field = false }) {
     height: px(rect.height + 2 * RING),
   }
   const [w, h] = [note?.width || 0, note?.height || 0]
+  const right = rect.left + rect.width + RING + GAP
+  const leftOf = rect.left - RING - GAP - w
+  const side = right + w + EDGE <= width ? right : leftOf >= EDGE ? leftOf : null
+  if (beside && side !== null) {
+    const top = Math.max(EDGE, Math.min(rect.top - RING, height - h - EDGE))
+    return { frame, note: { left: px(side), top: px(top) } }
+  }
   const below = rect.bottom + RING + GAP
   const above = rect.top - RING - GAP - h
   const ways = [

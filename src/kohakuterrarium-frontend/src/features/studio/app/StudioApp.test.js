@@ -42,7 +42,12 @@ vi.mock("@/features/studio/app/create/StudioCreate.vue", () => ({
 }))
 
 import StudioApp from "./StudioApp.vue"
-import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "./useStudioRoute"
+import {
+  _resetStudioRouteForTests,
+  goOnStudio,
+  goStudio,
+  useStudioRoute,
+} from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "./useStudioWorkspace"
 
 const SUMMARY = (root, extra = {}) => ({
@@ -185,6 +190,26 @@ describe("StudioApp", () => {
       kind: "creatures",
       mode: "fork",
     })
+  })
+
+  it("keeps the page while what is open goes on under another name", async () => {
+    api.workspaceAPI.open.mockResolvedValue(SUMMARY("/work"))
+    const w = mount(StudioApp)
+    await flushPromises()
+    const page = () => w.find("[data-test='creature-page']")
+    goStudio({ view: "creature", name: "new-creature" })
+    await flushPromises()
+    const first = page().element
+    goOnStudio({ view: "creature", name: "tea" })
+    await flushPromises()
+    expect(page().attributes("data-name")).toBe("tea")
+    goStudio({ view: "creature", name: "tea" })
+    await flushPromises()
+    expect(page().element).toBe(first)
+    // The next one that is new has the name the first one had.
+    goStudio({ view: "creature", name: "new-creature" })
+    await flushPromises()
+    expect(page().element).not.toBe(first)
   })
 
   it("normalizes routes that name nothing back to the overview", () => {

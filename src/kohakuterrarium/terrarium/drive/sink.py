@@ -12,6 +12,8 @@ from enum import Enum
 from typing import Any, Protocol
 
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.modules.plugin.calls import StopTurn
+from kohakuterrarium.terrarium.spawn.given import GivenWork
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -66,6 +68,18 @@ class DriveDeliverySink(Protocol):
 
     def takes_deliveries(self, creature_id: str) -> bool:
         """Whether the creature would take one now. A sink may leave this out."""
+        ...
+
+    async def work_given(self, creature_id: str) -> GivenWork:
+        """What the creature waits for itself. A sink may leave this out."""
+        ...
+
+    def waited_for(self, creature_id: str) -> list[dict[str, Any]]:
+        """What of that goes on, each with its kind and name. Goes with ``work_given``."""
+        ...
+
+    def held_by(self, creature_id: str) -> StopTurn | None:
+        """The limit that lets it make no request. A sink may leave this out."""
         ...
 
     def has_queued_foreign_work(self, creature_id: str) -> bool: ...

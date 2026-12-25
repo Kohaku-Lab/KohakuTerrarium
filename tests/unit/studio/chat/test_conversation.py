@@ -222,6 +222,22 @@ def test_pictures_without_a_word_and_in_an_own_wake():
     assert [(s.text, s.files) for s in said] == [("hi", ()), ("Yes", ())]
 
 
+def test_the_answer_after_a_money_limit_goes_to_who_asked():
+    parts = {"code": "cost_reached_team", "limit": "1.50", "more": "2.00", "used": "2"}
+    stop = ("processing_error", {"error": "limit", "stop_parts": parts})
+    notice = {"activity": "trigger_fired", "trigger_id": "more_allowed"}
+    more = ("inbound_message", {"event_type": "timer", "notice": notice})
+    reader = Conversation()
+    events = _events(_user("hi", "k"), START, stop, END, WAKE, START, stop, END)
+    ends = [one for one in reader.read(events) if isinstance(one, TurnOver)]
+    assert ends[0] == TurnOver(4, failed=True, money={"limit": "1.50", "more": "2.00"})
+    found = reader.read(_events(more, START, *_round("Here."), END))
+    assert _texts(found) == ["Here."] and found[-1].with_user
+    # The next allowance is for the creature's own work.
+    own = reader.read(_events(WAKE, START, stop, END, more, *_round("Mine."), END))
+    assert _texts(own) == []
+
+
 def test_pictures_in_a_text():
     text = '![a](C:/my pics/a.png "t") ![](<b.png>) ![web](https://x.y/c.png) [d](e)'
     left, files = pictures_of(text)

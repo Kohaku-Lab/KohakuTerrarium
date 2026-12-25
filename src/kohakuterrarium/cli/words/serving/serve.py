@@ -14,8 +14,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # Names of facts
     "address": ("位址", "地址", "アドレス", "주소", "Adresse"),
-    "process": ("程序", "进程", "プロセス", "프로세스", "Prozess"),
-    "log": ("日誌", "日志", "ログ", "로그", "Protokoll"),
+    "process": ("process", "进程", "プロセス", "프로세스", "Prozess"),
+    "log": ("log", "日志", "ログ", "로그", "Protokoll"),
     "since": ("開始時間", "开始时间", "開始", "시작", "seit"),
     "version": ("版本", "版本", "バージョン", "버전", "Version"),
     "source code": (
@@ -55,7 +55,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er wurde für einen Befehl gestartet und endet von selbst, wenn ihn niemand nutzt. Damit er bleibt: {command}",
     ),
     "The KT server did not start; its log says why.": (
-        "KT 伺服器沒有啟動成功；原因在日誌裡。",
+        "KT 伺服器沒有啟動成功；原因在 log 裡。",
         "KT 服务器没有启动成功；原因在日志里。",
         "KT サーバーを起動できませんでした。理由はログにあります。",
         "KT 서버가 시작되지 않았습니다. 이유는 로그에 있습니다.",
@@ -118,15 +118,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ACHTUNG: Konten sind eingeschaltet, aber es gibt noch keinen Administrator. Öffne die Seite auf diesem Computer, um einen anzulegen, oder führe aus: {command}",
     ),
     "workers join with: {command}": (
-        "其他機器用這個加入：{command}",
+        "其他電腦用這個加入：{command}",
         "其他机器用这个加入：{command}",
         "ほかのマシンの参加方法: {command}",
         "워커가 참여하려면: {command}",
         "andere Maschinen kommen dazu mit: {command}",
     ),
     "the token is kept in {path}": (
-        "權杖存在 {path}",
-        "令牌保存在 {path}",
+        "token 存在 {path}",
+        "Token 保存在 {path}",
         "トークンの保存先: {path}",
         "토큰이 저장된 곳: {path}",
         "das Token liegt in {path}",
@@ -139,6 +139,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT를 열었습니다: {url}",
         "KT ist geöffnet: {url}",
     ),
+    "Restart them on the page: {url}": (
+        "可以在頁面上重新啟動它們：{url}",
+        "可以在页面上重新启动它们：{url}",
+        "ページで再起動できます: {url}",
+        "페이지에서 다시 시작할 수 있습니다: {url}",
+        "Auf der Seite startest du sie neu: {url}",
+    ),
+    "The creatures answer again.": (
+        "生物又有回應了。",
+        "生物又有响应了。",
+        "クリーチャーが再び応答しています。",
+        "크리처가 다시 응답합니다.",
+        "Die Kreaturen antworten wieder.",
+    ),
     "Ctrl+C ends it.": (
         "按 Ctrl+C 結束。",
         "按 Ctrl+C 结束。",
@@ -147,8 +161,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Strg+C beendet es.",
     ),
     "KT saves the sessions and ends…": (
-        "KT 正在儲存工作階段，然後結束…",
-        "KT 正在保存会话，然后结束…",
+        "KT 正在存檔，然後結束…",
+        "KT 正在保存对话记录，然后结束…",
         "KT はセッションを保存して終了します…",
         "KT가 세션을 저장하고 끝냅니다…",
         "KT speichert die Sitzungen und endet…",
@@ -183,14 +197,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er ist nicht innerhalb von {seconds} Sekunden fertig geworden und wird jetzt beendet.",
     ),
     "The KT server (process {pid}) did not end.": (
-        "KT 伺服器（程序 {pid}）沒有結束。",
+        "KT 伺服器（process {pid}）沒有結束。",
         "KT 服务器（进程 {pid}）没有结束。",
         "KT サーバー（プロセス {pid}）は終了しませんでした。",
         "KT 서버(프로세스 {pid})가 종료되지 않았습니다.",
         "Der KT-Server (Prozess {pid}) ist nicht beendet.",
     ),
     "The KT server has stopped (process {pid}).": (
-        "KT 伺服器已停止（程序 {pid}）。",
+        "KT 伺服器已停止（process {pid}）。",
         "KT 服务器已停止（进程 {pid}）。",
         "KT サーバーを停止しました（プロセス {pid}）。",
         "KT 서버를 중지했습니다(프로세스 {pid}).",
@@ -233,14 +247,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Es ist nicht klar, ob der KT-Server läuft.",
     ),
     "The server that was recorded has ended; its process id {pid} now belongs to another process{since}, which is left alone.": (
-        "記錄裡的伺服器已經結束；它的程序編號 {pid} 現在屬於另一個程式{since}，不會動它。",
+        "記下的伺服器已經結束；它的 PID {pid} 現在屬於另一個 process{since}，不會動它。",
         "记录里的服务器已经结束；它的进程号 {pid} 现在属于另一个程序{since}，不会动它。",
         "記録にあるサーバーは終了しています。プロセス番号 {pid} は別のプログラムのもの{since}で、何もしません。",
         "기록된 서버는 끝났습니다. 프로세스 번호 {pid}은(는) 지금 다른 프로그램의 것{since}이라 건드리지 않습니다.",
         "Der vermerkte Server ist beendet; seine Prozessnummer {pid} gehört jetzt einem anderen Programm{since}, das in Ruhe gelassen wird.",
     ),
     "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it is left alone. If it is, end it with: {command}": (
-        "無法確定程序 {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
+        "無法確定 process {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
         "无法确定进程 {pid}{since} 是不是 KohakuTerrarium 服务器，所以不会动它。如果是，用这个结束：{command}",
         "プロセス {pid}{since} が KohakuTerrarium サーバーかどうかわからないため、何もしません。サーバーであれば終了するには: {command}",
         "프로세스 {pid}{since}이(가) KohakuTerrarium 서버인지 알 수 없어 건드리지 않습니다. 서버가 맞다면 이렇게 종료하세요: {command}",
@@ -261,7 +275,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         " (gestartet {time})",
     ),
     "There is no log yet: {path}": (
-        "還沒有日誌：{path}",
+        "還沒有 log：{path}",
         "还没有日志：{path}",
         "ログはまだありません: {path}",
         "아직 로그가 없습니다: {path}",

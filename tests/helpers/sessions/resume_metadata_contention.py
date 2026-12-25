@@ -17,7 +17,7 @@ def resume_with_metadata_contention(client, path, url, monkeypatch):
     """Resume through HTTP while loop progress releases a real competing source read."""
     entered, release, closed = (threading.Event() for _ in range(3))
     finished, timed_out = threading.Event(), threading.Event()
-    real_vault = store_tables_module.KVault
+    real_vault = store_tables_module.Vault
     real_dispose = readonly_module.dispose
     readers, errors, outcomes, ticks = [], [], [], []
 
@@ -76,7 +76,7 @@ def resume_with_metadata_contention(client, path, url, monkeypatch):
     timer = threading.Timer(10, watchdog)
     with monkeypatch.context() as scoped:
         scoped.setattr(readonly_module, "dispose", gated_dispose)
-        scoped.setattr(store_tables_module, "KVault", guarded_vault)
+        scoped.setattr(store_tables_module, "Vault", guarded_vault)
         for module in (resume, resume_manifest, resume_async):
             scoped.setattr(
                 module,

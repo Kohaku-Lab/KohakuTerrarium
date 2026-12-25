@@ -435,7 +435,6 @@ export default {
   "chat.inlineUi.rate": "{max}점 중 {n}점",
   "chat.inlineUi.pros": "장점",
   "chat.inlineUi.cons": "단점",
-  "chat.inlineUi.closeImage": "닫기",
   "chat.subagent.conversation": "대화",
   "chat.subagent.empty": "(메시지 없음)",
   "chat.subagent.readOnly": "읽기 전용 — 이 하위 에이전트 실행은 끝났습니다.",
@@ -539,6 +538,11 @@ export default {
   "chat.given.sound": "{name}: 이 모델은 소리를 들을 수 없어 이름, 위치, 길이, 음량을 받습니다.",
   "chat.given.frames": "{name}: 이 모델은 동영상을 볼 수 없어 그 안에서 뽑은 그림을 받습니다.",
   "chat.given.video": "{name}: 이 모델은 동영상을 볼 수 없어 이름, 위치, 길이를 받습니다.",
+  "chat.given.heard": "{name}: 크리처는 처음 {time}을 듣고, 필요하면 이어서 재생합니다.",
+  "chat.given.watched": "{name}: 크리처는 처음 {time}을 보고, 필요하면 이어서 재생합니다.",
+  "chat.given.crowded": "{name}: 이 모델에는 이미지가 더 들어가지 않아 크리처가 직접 엽니다.",
+  "chat.given.few":
+    "{name}: 이 모델에는 PDF가 한 번에 {count}쪽까지 들어가며, 크리처는 필요하면 이어서 읽습니다.",
   "chat.given.pages": "{name}: 긴 PDF는 크리처가 필요한 쪽만 읽습니다.",
   "chat.given.rest": "{name}: 크리처는 앞부분을 받고, 필요하면 이어서 읽습니다.",
   "chat.given.content": "{name}: 크리처는 이름과 위치를 받고, 필요한 것을 직접 엽니다.",
@@ -879,22 +883,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name}을(를) kohaku.yaml에 추가했습니다`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name}은(는) 이미 kohaku.yaml에 있습니다`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "제공자",
-  "studio.historySearch.providerHint":
-    "(상속)으로 두면 런타임 기본값을 사용합니다. `auto`는 사용 가능한 가장 가벼운 백엔드를 선택합니다.",
-  "studio.historySearch.providerInherit": "(기본값 상속)",
-  "studio.historySearch.model": "모델",
-  "studio.historySearch.modelHintPreset": "@preset 축약형이나 전체 HuggingFace 경로를 사용하세요.",
-  "studio.historySearch.modelHintApi":
-    "원격 임베딩 엔드포인트 식별자입니다(예: text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "장치",
-  "studio.historySearch.dimensions": "차원",
-  "studio.historySearch.dimensionsHint":
-    "Matryoshka 절단입니다. 이를 지원하는 모델에서만 효과가 있습니다.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "이름",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -908,36 +896,12 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "MCP 서버 추가",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "옵션 (JSON)",
-  "studio.plugin.optionsHint":
-    "이 플러그인은 자유 형식의 options 딕셔너리를 받습니다. JSON으로 편집하세요.",
-  "studio.plugin.optionsMustBeObject": "옵션은 JSON 객체여야 합니다.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "압축",
-  "studio.compact.enableHint": "대화 기록이 너무 커지면 오래된 턴을 요약합니다.",
-  "studio.compact.maxTokens": "최대 토큰",
-  "studio.compact.maxTokensHint":
-    "대화가 이 값을 넘으면 압축을 시작합니다. 자동은 모델에서 값을 추정합니다.",
-  "studio.compact.threshold": "임계값",
-  "studio.compact.thresholdHint": "압축을 시작할 최대 토큰 대비 비율입니다(0-1).",
-  "studio.compact.atMost": "시작 토큰 수",
-  "studio.compact.atMostHint": "이 수에 먼저 도달해도 압축합니다. 비우면 임계값만 봅니다.",
-  "studio.compact.target": "목표",
-  "studio.compact.targetHint": "압축한 뒤 남길 크기입니다. 최대 토큰에 대한 비율(0-1)로 적습니다.",
-  "studio.compact.keepRecentTurns": "최근 턴 유지",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(기본값 상속)",
   "studio.creature.identity.reasoningHint":
     "모델 추론 깊이입니다. 상속하면 모델 기본값을 사용합니다.",
-  "studio.creature.identity.toolFormatHint":
-    "도구 호출을 쓰는 형식입니다. 요즘 모델은 native에 맞춰져 있습니다.",
   "studio.creature.identity.temperatureHint": "비워 두면 모델 기본값을 사용합니다.",
   "studio.creature.identity.temperatureDefault": "기본값(모델 정의)",
-  "studio.creature.identity.maxMessages": "최대 메시지",
-  "studio.creature.identity.maxMessagesPlaceholder": "0(무제한)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "새로고침",
@@ -976,14 +940,7 @@ export default {
   "studio.creature.pool.noTriggers": "카탈로그에 트리거가 없습니다.",
   "studio.creature.pool.noPlugins": "카탈로그에 플러그인이 없습니다.",
 
-  "studio.creature.identity.name": "이름",
-  "studio.creature.identity.version": "버전",
-  "studio.creature.identity.baseConfig": "바탕이 되는 크리처",
-  "studio.creature.identity.noBase": "(없음, 독립 크리처)",
-  "studio.creature.identity.description": "설명",
-  "studio.creature.identity.noDescription": "(설명 없음)",
   "studio.creature.identity.reasoning": "추론 강도",
-  "studio.creature.identity.toolFormat": "도구 형식",
   "studio.creature.identity.temperature": "온도",
 
   "studio.creature.systemPrompt.title": "시스템 프롬프트",
@@ -998,9 +955,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "바탕이 된 크리처에서 물려받음",
   "studio.creature.modules.expand": "옵션 펼치기",
   "studio.creature.modules.collapse": "접기",
-
-  "studio.schema.optional": "선택 사항",
-  "studio.schema.noOptions": "(이 모듈에는 설정할 수 있는 옵션이 없습니다)",
 
   "studio.creature.advanced.historySearch": "기록 검색 / 임베딩",
   "studio.creature.advanced.mcp": "MCP 서버",
@@ -1179,6 +1133,7 @@ export default {
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · 컴퓨터 ${n}대`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n}대 연결 끊김`,
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
@@ -1282,12 +1237,18 @@ export default {
   "software.updateFailed": "업데이트를 시작하지 못했습니다.",
   "software.rollbackFailed": "되돌리지 못했습니다.",
   "software.rolledBack": "{version}(으)로 되돌렸습니다. 앱을 다시 시작하면 적용됩니다.",
+  "software.progress.resolve": "새 버전을 확인하는 중",
+  "software.progress.download": "다운로드 중",
+  "software.progress.extract": "압축을 푸는 중",
+  "software.progress.smoke": "새 버전을 시험하는 중",
+  "software.progress.done": "업데이트 완료",
+  "software.progress.failed": "업데이트 실패",
   "software.progress.starting": "시작 중…",
   "software.progress.background": "백그라운드에서 계속",
   "software.progress.line": "KT 업데이트 중, {percent}%",
   "software.progress.lost":
     "연결이 끊겨 진행 상황을 더 표시할 수 없습니다. 페이지를 새로고침해 설치된 버전을 확인하세요.",
-  "software.restart": "새 버전을 사용하려면 앱을 종료했다가 다시 실행하세요.",
+  "software.restart": "KT를 종료했다가 다시 시작하면 새 버전을 사용합니다.",
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
@@ -1307,6 +1268,10 @@ export default {
   "software.action.update": "{version}(으)로 업데이트",
   "software.action.install": "{version} 설치",
   "software.action.rollback": "{version}(으)로 되돌리기",
+  "software.rollback.older":
+    "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version}에는 폴더를 제한하는 기능이 없습니다. 되돌리면 계정 ${count}개가 모든 폴더를 쓰고 명령을 실행할 수 있게 됩니다.`,
   "software.updates.title": "업데이트",
   "software.mode.title": "자동 업데이트",
   "software.mode.manual": "자동으로 확인하지 않음",
@@ -1391,17 +1356,12 @@ export default {
   "shell.stats.searchIndexes": "검색 색인",
   "shell.stats.generatedMedia": "생성한 미디어",
   "shell.stats.totalOnDisk": "디스크 전체 사용량",
-  "shell.stats.oldest": "가장 오래됨",
-  "shell.stats.newest": "가장 최근",
-  "shell.stats.sessionsOverview": "세션 개요",
-  "shell.stats.liveActivity": "실시간 활동",
-  "shell.stats.workspace": "작업 공간",
+  "shell.stats.sessionsOverview": "세션",
+  "shell.stats.liveActivity": "지금 실행 중",
   "shell.stats.providers": "제공자",
-  "shell.stats.mcpServers": "MCP 서버",
   "shell.stats.system": "시스템",
   "shell.stats.loading": "불러오는 중…",
   "chat.tool.savedArtifacts": "저장된 파일",
-  "shell.stats.liveThroughput": "실시간 처리량",
   "shell.stats.liveThroughputCaveat": "최근 5분 · 분당",
   "shell.stats.llmCalls": "LLM 호출",
   "shell.stats.toolCalls": "도구 호출",
@@ -1571,6 +1531,7 @@ export default {
   "lab.rail.projects.forget": "목록에서 지우기",
   "lab.rail.projects.more": "프로젝트 작업",
   "lab.rail.projects.noSessions": "아직 세션이 없습니다.",
+  "lab.rail.projects.teamHere": "팀 “{name}”이(가) 여기서도 일하고 있습니다",
   "lab.rail.projects.loadFailed": "세션을 불러오지 못했습니다.",
   "lab.rail.projects.missing": "폴더를 찾을 수 없음",
   "lab.rail.projects.onNode": "{node}에 있음",
@@ -1578,7 +1539,7 @@ export default {
   "lab.rail.projects.running": "{n}개 실행 중",
   "lab.rail.projects.sessions": "세션 {n}개",
   "lab.new.title": "새 세션",
-  "lab.new.run": "{name} 실행",
+  "lab.new.run": "{name}와(과) 대화 시작",
   "lab.studio.open": "Studio에서 {name} 열기",
   "lab.studio.edit": "Studio에서 수정",
   "lab.new.mode.creature": "크리처 한 마리",
@@ -1616,6 +1577,9 @@ export default {
   "lab.history.status.running": "실행 중",
   "lab.history.status.crashed": "도중에 끊김",
   "lab.history.status.shutdown": "서버 중지됨",
+  "lab.history.status.ofPort": "포트 {port}에서 실행됨",
+  "lab.history.status.ofPortHint":
+    "포트 {port}의 KT에서 실행되고 있었습니다. 그 포트로 KT를 시작하면 저절로 돌아오고, 여기서 이어 갈 수도 있습니다",
   "lab.history.status.crashedHint": "이 세션이 실행되는 동안 서버가 꺼졌습니다",
   "lab.history.status.shutdownHint": "이 세션이 실행되는 동안 서버를 중지했습니다",
   "lab.history.status.elsewhereHint":
@@ -1647,7 +1611,7 @@ export default {
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
   "lab.restore.failed": "세션 {n}개를 복원하지 못했습니다",
-  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알렸습니다",
+  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알려 줍니다",
   "lab.restore.retry": "다시 시도",
   "lab.restore.dismiss": "닫기",
   "lab.restore.retried": "세션을 복원했습니다",
@@ -1684,7 +1648,5 @@ export default {
   "studioApp.nav.overview": "개요",
   "studioApp.nav.new": "새로 만들기",
   "studioApp.nav.creatures": "크리처",
-  "studioApp.nav.modules": "모듈",
   "studioApp.nav.noCreatures": "아직 크리처가 없습니다.",
-  "studioApp.nav.terrariums": "테라리움",
 }

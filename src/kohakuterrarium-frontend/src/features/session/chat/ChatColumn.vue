@@ -7,12 +7,12 @@
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
     <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-quiet="silent" :processing-asks="processingLabel === it('chat.processingAsk')" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
-      <template v-if="room.channel.value" #over>
-        <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
+      <template v-if="room.channel.value || room.pill.value" #over>
+        <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
         <JumpToLatest v-else :show="!viewport.isNearBottom.value" @jump="conversation.jumpToLatest" />
       </template>
-      <template v-else #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
+      <template v-if="!room.channel.value" #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
     </ChatTranscript>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
@@ -21,7 +21,7 @@
       <div :class="$slots.above ? 'px-4 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <ConversationError :conversation="conversation" class="mb-1.5" />
-          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
+          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" :unsaved="unsaved" :machine="chat.machineOfTab?.(tabKey) || ''" :silent="!!silentMachine && !streaming && !chat.machineMissing" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
@@ -63,6 +63,7 @@ import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import RoomScreens from "@/features/session/room/RoomScreens.vue"
 import StoppedDrives from "@/features/session/drives/StoppedDrives.vue"
 import { provideSessionScreens } from "@/features/chat/tools/screen/sessionScreens"
+import { useClusterStore } from "@/state/machines/cluster"
 import { recoveryLabel } from "@/features/chat/store/sending/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/composer/ChatComposerBar.vue"
@@ -74,11 +75,13 @@ import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
 import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError"
+import { useSpeaker } from "@/features/chat/message/speaker"
 import { AFTER_REFUSAL } from "@/features/chat/message/refused/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { addReference } from "@/features/files/reference/fileReference"
+import { isSavingNote } from "@/features/chat/message/refused/fileNote"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
@@ -96,6 +99,7 @@ import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/canvas/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { creatureOfTab, creatureState, creatureStatus } from "@/state/sessions/members/creatures"
+import { did } from "@/features/pointing/pointing"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { baseName } from "@/state/sessions/saved/historyRows"
@@ -145,6 +149,7 @@ const props = defineProps({
 })
 
 const ctx = useSessionV2()
+const cluster = useClusterStore()
 const slots = useSlots()
 const chat = ctx.chat
 const { t: it } = useI18n()
@@ -176,9 +181,11 @@ const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, 
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
 const { viewport, empty } = conversation
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
+const speaker = useSpeaker()
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), writeTo: () => speaker?.value.writeTo || "", toldAs: () => speaker?.value.toldAs ?? "session.say", onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
+watch([viewport.processing, tabKey], ([works, tab], [worked, before]) => worked && !works && tab === before && did(speaker?.value.answeredAs || ""))
 
 const columnEl = ref(null)
 const composerColumnEl = ref(null)
@@ -202,6 +209,11 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
+const silentMachine = computed(() => {
+  const machine = chat.machineOfTab?.(tabKey.value) || ""
+  return cluster.isSilent(machine) ? machine : ""
+})
+const unsaved = computed(() => (chat.unsavedByTab?.[tabKey.value] && (viewport.messages.value || []).findLast(isSavingNote)?.note) || null)
 const silence = useSilence(tabKey, () => chat)
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
@@ -216,6 +228,7 @@ const processingLabel = computed(() => {
   const n = runningJobs.value
   if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
+  if (silentMachine.value) return it("machine.silent", { machine: silentMachine.value })
   if (silence.line.value) return silence.line.value
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
