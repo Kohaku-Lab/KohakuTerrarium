@@ -21,7 +21,8 @@ from kohakuterrarium.builtins.ktui.remote_outbox import (
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
+from kohakuterrarium.session.file_note import AWAY, FILE_NOTE, NOT_SAVED
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.node.attach.input_ops import INPUT_TAKEN
 from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -43,6 +44,14 @@ def _waits_for_turn(frame: dict) -> bool:
     content = frame.get("content", "")
     command = isinstance(content, str) and content.startswith("/")
     return bool(frame.get("pending_id")) and not command
+
+
+def with_its_machine(note: dict, home: str) -> dict:
+    """What is told of the file of a session, with ``home`` as the ``machine`` that keeps
+    it when that is not the server itself."""
+    if note.get("kind") != NOT_SAVED or home == HOST_NODE:
+        return note
+    return note | {"machine": home}
 
 
 class FrameDispatch:
@@ -358,6 +367,8 @@ class FrameDispatch:
             self.on_state("warning", file_note_line(md["note"]))
             self.read_again()
             return
+        if kind == FILE_NOTE and (note := md.get("note")):
+            md["note"] = with_its_machine(note, creature.home)
         out.on_activity_with_metadata(kind, detail, md)
         if kind == "session_info":
             agent = creature.agent

@@ -31,6 +31,11 @@ export function sessionLabel(session) {
   return calledBy(session)[1]
 }
 
+/** What a project says of a team that has creatures at work in it and stands under another. */
+export function teamHere(t, row) {
+  return t("lab.rail.projects.teamHere", { name: sessionLabel(row) || row.config_name })
+}
+
 /** User-facing labels never replace the storage key used for session operations. */
 export function savedSessionLabel(session) {
   const candidates = [

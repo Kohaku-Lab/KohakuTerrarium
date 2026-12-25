@@ -1602,6 +1602,7 @@ export default {
   "lab.rail.projects.forget": "一覧から外す",
   "lab.rail.projects.more": "プロジェクトの操作",
   "lab.rail.projects.noSessions": "セッションはまだありません。",
+  "lab.rail.projects.teamHere": "チーム「{name}」がここでも作業しています",
   "lab.rail.projects.loadFailed": "セッションを読み込めませんでした。",
   "lab.rail.projects.missing": "フォルダーが見つかりません",
   "lab.rail.projects.onNode": "{node} 上",

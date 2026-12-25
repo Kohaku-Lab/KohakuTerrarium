@@ -57,6 +57,7 @@ from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
+    annotate_teams,
     build_view,
     live_locations,
 )
@@ -76,6 +77,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import (
+    absent_members,
     cluster_groups,
     home_member,
     naming_member,
@@ -523,13 +525,23 @@ def _look_again(session_dir: Path, running: Collection[str] = ()) -> SessionInde
     return index
 
 
+def _places_of(service: TerrariumService, row: dict[str, Any]) -> list[tuple[str, str]]:
+    """Raw ``(node_id, pwd)`` of every part of a session, on every machine."""
+    if not row["is_live"]:
+        parts, key = row["parts"], "node_id"
+    else:
+        absent = absent_members(service, row["runtime_id"])
+        parts, key = [*row["creatures"], *absent], "home_node"
+    return [(str(one.get(key) or ""), str(one.get("pwd") or "")) for one in parts]
+
+
 def build_open_rows_with_projects(
     service: TerrariumService,
     folders: SessionFolders,
     facts: dict[str, dict[str, Any]],
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
+    """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``) and ``also_in``."""
     with one_look():
         rows = build_open_session_rows(service, folders.own, facts)
         call_by_creature(folders.own, rows)
@@ -540,6 +552,7 @@ def build_open_rows_with_projects(
             strict=False,
         )
         annotate_rows(view, rows)
+        annotate_teams(view, [(row, _places_of(service, row)) for row in rows])
     return rows
 
 
@@ -561,6 +574,7 @@ def build_running_rows(
             strict=False,
         )
         annotate_rows(view, rows)
+        annotate_teams(view, [(row, _places_of(service, row)) for row in rows])
     return rows
 
 

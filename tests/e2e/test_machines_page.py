@@ -230,6 +230,9 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
         [row] = rows()
         assert (row["node_id"], row["pwd"]) == ("_host", str(kt.work))
         assert all(one["look"] for one in row["creatures"]), "each has its picture"
+        assert row["also_in"] == []
+        far = server.post("/api/projects", {"path": str(other.work), "node": "desk"})
+        assert rows()[0]["also_in"] == [far["id"]]
 
         for name, size in (("wide", (1280, 860)), ("phone", (390, 844))):
             page = browser.new_page(
@@ -242,7 +245,7 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
             assert line.count() == 1
             _looks(page, f"team-{name}-history")
             walk = _team_on_a_phone if name == "phone" else _team_in_a_window
-            walk(page, str(other.work))
+            walk(page, str(other.work), far["id"])
             page.close()
 
         def calls() -> int:
@@ -276,7 +279,8 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
                 process.resume()
         page.get_by_text("It is tidy.").first.wait_for(timeout=60_000)
         assert page.locator("[data-test=answer-awaits]:visible").count() == 0
-        wait_until_sync(lambda: calls() == 4, what="the call there to count")
+        # One more of bay there, and one of river, which hears that bay is done.
+        wait_until_sync(lambda: calls() == 5, what="the call there to count")
         _looks(page, "away-back")
     assert errors == []
 
@@ -327,7 +331,9 @@ def _answers_while_it_is_away(page, small, server) -> None:
 
 
 def _open_helper(page) -> None:
-    page.locator("[data-test=project-row]:visible").click(timeout=SHOWN)
+    page.locator("[data-test=project-row]:visible", has_not_text="desk").click(
+        timeout=SHOWN
+    )
     inside = page.locator("[data-test=project-sessions]:visible")
     inside.locator("div[data-test^='project-session-']").click(timeout=SHOWN)
     helper = page.locator("[data-test='switch-bay']:visible").first
@@ -335,13 +341,18 @@ def _open_helper(page) -> None:
     helper.click()
 
 
-def _team_in_a_window(page, there: str) -> None:
+def _team_in_a_window(page, there: str, far: str) -> None:
     """Read the helper's question and a picture, and look for a folder on its machine."""
 
     def part(name: str):
         return page.locator(f"[data-test='{name}']:visible").first
 
     _open_helper(page)
+    part(f"project-{far}").locator("[data-test=project-name]").click()
+    team = part(f"project-{far}").locator("[data-test=teams-here] button")
+    team.wait_for(timeout=SHOWN)
+    assert page.locator("[data-test=project-sessions-empty]").count() == 0
+    _looks(page, "team-wide-project")
     part("confirm-machine").get_by_text("desk").wait_for(timeout=SHOWN)
     assert part("conversation-rail").locator("[data-look]").count() == 2
     _looks(page, "team-wide-chat")
@@ -372,7 +383,7 @@ def _team_in_a_window(page, there: str) -> None:
     _looks(page, "team-wide-folders")
 
 
-def _team_on_a_phone(page, there: str) -> None:
+def _team_on_a_phone(page, there: str, far: str) -> None:
     """Read the question and look for a folder on that machine with a finger."""
 
     def part(name: str):
@@ -384,6 +395,11 @@ def _team_on_a_phone(page, there: str) -> None:
     page.clock.install()
     page.reload()
     part("touch-back").click(timeout=SHOWN)
+    part("touch-nav-dashboard").click(timeout=SHOWN)
+    part(f"lab-project-{far}").locator("[data-test=lab-project-open]").click()
+    part("teams-here").wait_for(timeout=SHOWN)
+    assert page.locator("[data-test=history-empty]").count() == 0
+    _looks(page, "team-phone-project")
     part("touch-nav-dashboard").click(timeout=SHOWN)
     part("lab-new").click(timeout=SHOWN)
     part("new-session-sheet").locator("select").select_option("desk")

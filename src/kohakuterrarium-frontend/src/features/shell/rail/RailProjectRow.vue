@@ -22,12 +22,13 @@
         <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
+      <div v-else-if="!sessionRows.length && (hiddenHere || !conversations.teamsIn(project.id).length)" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
         <RailItem v-if="row.live" :instance="row.open" :session="row.session" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
         <RailProjectSession v-else :session="row.session" :conversation="row.open" deletable @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
       </div>
+      <TeamsHere :project-id="project.id" />
     </div>
 
     <Teleport to="body">
@@ -50,6 +51,7 @@ import { ElMessageBox } from "element-plus"
 
 import InlineName from "@/design/InlineName.vue"
 import RailItem from "@/features/shell/rail/RailItem.vue"
+import TeamsHere from "@/features/shell/rail/TeamsHere.vue"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import RailProjectSession from "@/features/shell/rail/RailProjectSession.vue"
 import { projectMenuItems } from "@/features/shell/rail/projectMenu"
@@ -69,7 +71,7 @@ import { nativeMenuSupported, showNativeMenu } from "@/platform/desktop/nativeMe
 
 /**
  * One project in the sidebar: its folder, running and session counts, and,
- * when open, all its sessions. Its menu
+ * when open, all its sessions and the teams of others that work in it. Its menu
  * (right click or the hover button) starts a session there, renames, pins,
  * hides or forgets it. `new-session` asks the section for the dialog.
  */

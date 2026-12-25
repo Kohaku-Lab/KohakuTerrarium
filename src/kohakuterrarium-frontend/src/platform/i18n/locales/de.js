@@ -1633,6 +1633,7 @@ export default {
   "lab.rail.projects.forget": "Vergessen",
   "lab.rail.projects.more": "Projektaktionen",
   "lab.rail.projects.noSessions": "Noch keine Sitzungen.",
+  "lab.rail.projects.teamHere": "Das Team „{name}“ arbeitet auch hier",
   "lab.rail.projects.loadFailed": "Die Sitzungen konnten nicht geladen werden.",
   "lab.rail.projects.missing": "Ordner nicht gefunden",
   "lab.rail.projects.onNode": "auf {node}",

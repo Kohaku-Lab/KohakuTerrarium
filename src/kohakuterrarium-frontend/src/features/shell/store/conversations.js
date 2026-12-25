@@ -52,6 +52,9 @@ export const useConversationsStore = defineStore("conversations", {
     liveRows: (state) => state.rows.filter((row) => row.is_live),
     /** Without the sessions a Gem lives in, whose own row stands for those. */
     ownRows: (state) => state.rows.filter((row) => !row.kept_by),
+    /** The teams that have creatures at work in a project other than their own. */
+    teamsIn: (state) => (projectId) =>
+      state.rows.filter((row) => !row.kept_by && row.also_in?.includes(projectId)),
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
       new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
@@ -450,6 +453,7 @@ function mapConversation(data, hostScope) {
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,
+    also_in: data.also_in || [],
     kept_by: data.kept_by || null,
     called: data.called || {},
     generation: data.generation || null,

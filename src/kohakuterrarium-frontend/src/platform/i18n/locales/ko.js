@@ -1577,6 +1577,7 @@ export default {
   "lab.rail.projects.forget": "목록에서 지우기",
   "lab.rail.projects.more": "프로젝트 작업",
   "lab.rail.projects.noSessions": "아직 세션이 없습니다.",
+  "lab.rail.projects.teamHere": "팀 “{name}”이(가) 여기서도 일하고 있습니다",
   "lab.rail.projects.loadFailed": "세션을 불러오지 못했습니다.",
   "lab.rail.projects.missing": "폴더를 찾을 수 없음",
   "lab.rail.projects.onNode": "{node}에 있음",

@@ -398,7 +398,8 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name", "above"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`kept_by` as there. `also_in` has the ids of the other projects in which creatures of its team
+on other machines work: such a project counts and lists the session no second time. A list calls the session by the first of `title`, `summary` and
 `preview` (what was said first) that has text, as in `GET /api/sessions`, else by
 `config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,

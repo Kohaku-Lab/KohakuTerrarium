@@ -40,7 +40,10 @@ from kohakuterrarium.builtins.ktui.remote_errors import (
     RemoteError,
     Unanswered,
 )
-from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
+from kohakuterrarium.builtins.ktui.remote_frames import (
+    FrameDispatch,
+    with_its_machine,
+)
 from kohakuterrarium.builtins.ktui.remote_line import (
     ASK_AFTER,
     GIVE_UP_AFTER,
@@ -556,6 +559,7 @@ class RemoteSession(FrameDispatch):
                 )
                 if isinstance(data.get("output"), list):
                     data["output"] = await self.inline_parts(data["output"])
+                data.update(with_its_machine(data, creature.home))
             return body
 
         try:

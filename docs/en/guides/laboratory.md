@@ -362,8 +362,8 @@ one of the session or a new one, `team`.
 
 A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
 rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
-new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer; it cannot be
-moved to another project or continued from its middle.
+new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer. A project in which
+another part works says so and opens the team. A team cannot be moved to another project or continued from its middle.
 
 ### From the HTTP API
 

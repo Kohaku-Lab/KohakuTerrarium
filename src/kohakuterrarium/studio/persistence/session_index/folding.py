@@ -19,7 +19,15 @@ SCORE = "_fts_score"
 # Where in the session the words of a search were said, a ``SaidHit`` for each word.
 SAID = "_said"
 
-_PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
+_PART_KEYS = (
+    "name",
+    "node_id",
+    "pwd",
+    "agents",
+    "status",
+    "lifecycle",
+    "merged_into",
+)
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
