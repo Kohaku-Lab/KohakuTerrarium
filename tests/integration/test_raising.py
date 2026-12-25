@@ -390,18 +390,6 @@ def test_the_keeper_builds_a_creature(studio):
     studio.name = "tea-friend"
     assert studio.raising()["trial"] == first["trial"]
 
-    # A keeper that has to ask before a change is shown as waiting for the user.
-    approvals.choose(True)
-    studio.raising("/start-over", kind="keeper")
-    _Model.keeper += [ScriptEntry(calls=[("write", {"path": brew, "content": "x"})])]
-    keeper = studio.raising("/open", kind="keeper")["keeper"]
-    assert not keeper["asks"]
-    base = f"/ws/sessions/{keeper['session_id']}/creatures/{keeper['creature_id']}"
-    with studio.client.websocket_connect(f"{base}/chat") as ws:
-        ws.send_json({"type": "input", "content": "Write it anew"})
-        studio.until(lambda: studio.raising()["keeper"]["asks"])
-        studio.raising("/start-over", kind="keeper")
-
 
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     parent = studio.root / "creatures" / "watcher"
@@ -498,6 +486,8 @@ def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(stu
     studio.name = made["name"]
     before = studio.folder() / "config.yaml"
     assert "effort" not in before.read_text(encoding="utf-8")
+    path = f"/studio/creatures/{studio.name}"
+    assert studio.ask("GET", path)["effective"]["unwritten_prompt"]
     trial = Path(studio.raising("/open", kind="trial")["trial"]["works_in"])
     config = {
         "name": "tea-friend",
@@ -529,6 +519,8 @@ def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(stu
         ScriptEntry(calls=[("edit", changed)]),
         ScriptEntry(calls=[("read", {"path": f"{home}/config.yaml"})]),
         write(f"{home}/config.yaml", yaml.safe_dump(config)),
+        ScriptEntry(calls=[("read", {"path": f"{home}/prompts/system.md"})]),
+        write(f"{home}/prompts/system.md", "You know tea."),
         ScriptEntry(calls=[("try_tool", {"tool": "brew", "args": {"tea": "oolong"}})]),
         write(trial / "teas.csv", "green"),
         ScriptEntry(calls=[("try_creature", {"message": "How long for green?"})]),
@@ -543,6 +535,8 @@ def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(stu
     ]
     assert studio.say("keeper", "幫我泡茶") == "Built."
     assert studio.name == "tea-friend"
+    path = f"/studio/creatures/{studio.name}"
+    assert not studio.ask("GET", path)["effective"]["unwritten_prompt"]
     assert "oolong: 5 minutes" in _Model.read_by_keeper[-1]
     assert "Five minutes." in _Model.read_by_keeper[-1]
     assert (trial / "teas.csv").exists() and (trial / "list.txt").exists()
