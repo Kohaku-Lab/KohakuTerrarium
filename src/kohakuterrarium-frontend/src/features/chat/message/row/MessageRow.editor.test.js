@@ -241,7 +241,7 @@ describe("MessageRow history-edit capability gating", () => {
     const message = {
       id: "a1",
       role: "assistant",
-      parts: [{ type: "text", text: "answer" }],
+      parts: [{ type: "text", content: "answer" }],
       turnIndex: 1,
       branchId: 1,
     }

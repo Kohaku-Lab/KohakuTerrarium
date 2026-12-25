@@ -587,7 +587,7 @@ WORDS = {
         "停止画面上的：生物、频道的团队，或你最后执行的 ! 命令",
         "表示中のものを停止：クリーチャー、チャンネルのチーム、または最後に実行した ! コマンド",
         "화면에 보이는 것을 중지: 크리처, 채널의 팀 또는 마지막에 실행한 ! 명령",
-        "anhalten, was du siehst: die Kreatur, das Team eines Kanals oder dein !-Befehl, der zuletzt läuft",
+        "anhalten, was du siehst: die Kreatur, das Team eines Kanals oder deinen zuletzt gestarteten !-Befehl",
     ),
     "go to anything: a creature, channel, command, model, setting": (
         "前往任何地方：生物、頻道、指令、模型、設定",

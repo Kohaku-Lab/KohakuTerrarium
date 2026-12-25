@@ -149,7 +149,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 包的代码一直不把循环交回来时，KT 会结束它，让其他会话继续：一直在运行的，60 秒后；停在同一个调用里的（例如 `time.sleep`），10 分钟后。那次调用会失败，错误里写着是哪一行；生物会继续工作。永远不返回的系统调用无法结束，只能在这里指出来。`KT_LOOP_END_SECONDS` 设置那 60 秒（等待中的调用是它的十倍），`0` 则什么都不结束。`kt run` 与 `kt resume` 也一样。
 
-`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两笔之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.1%。
+`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两条之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.1%。
 
 ## 让生物在自己的进程里运行
 
