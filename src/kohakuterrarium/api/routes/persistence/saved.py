@@ -65,7 +65,8 @@ from kohakuterrarium.studio.persistence.old_files import (
     delete_old_files,
     find_old_files,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_deletion
+from kohakuterrarium.studio.persistence.given_names import show_given
+from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -369,6 +370,7 @@ async def saved_rows(
     )
     rows = found.get("sessions", [])
     judge_worker_rows(rows, service, getattr(service, "mirror", None))
+    show_given(rows, "name")
     await run_in_persistence_executor(say_coming, app, folders, rows)
     await run_in_persistence_executor(say_gems_coming, app, folders, rows)
     return found
@@ -512,7 +514,7 @@ async def delete_named(
     ``shared`` says that another session may show their files, when that is known.
     """
     files = await run_in_persistence_executor(_files_of, names, session_dir)
-    async with one_deletion(*files):
+    async with one_end(*files, how="deleted"):
         return await _delete(
             session_name, names, session_dir, files, service, artifacts, shared
         )

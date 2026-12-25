@@ -11,6 +11,7 @@ machine writes is changed there too.
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,10 @@ from pydantic import BaseModel
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.given_names import give_name
 from kohakuterrarium.studio.persistence.live import (
     Elsewhere,
     SessionNotLiveError,
@@ -28,6 +32,7 @@ from kohakuterrarium.studio.persistence.live import (
     written_elsewhere,
 )
 from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.naming import show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (
     regenerate,
@@ -39,6 +44,9 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How long to wait before a file that KT itself is opening is tried again.
+RETRY_SECONDS = 0.25
 
 router = Router()
 
@@ -61,17 +69,32 @@ async def change_session(
 ) -> Any:
     """Change a session through its open store, or its file when it does not run.
 
-    One that is just being resumed is changed once it runs. One that another machine
-    writes is changed in its copy here and, by ``elsewhere``, at that machine.
+    One that is just being resumed is changed as soon as somebody can write it. One that
+    another machine writes is changed in its copy here and, by ``elsewhere``, at that
+    machine.
     """
+    with suppress(SessionNotLiveError):
+        return await live()
     path = await asyncio.to_thread(folders.exact, session_name)
     async with one_resume(*(() if path is None else (path,))):
-        try:
-            return await live()
-        except SessionNotLiveError:
-            if elsewhere is not None and path is not None:
-                await _edit_elsewhere(service, path, elsewhere)
-            return await _edit_saved(folders, session_name, saved)
+        while True:
+            try:
+                return await live()
+            except SessionNotLiveError:
+                if elsewhere is not None and path is not None:
+                    await _edit_elsewhere(service, path, elsewhere)
+            try:
+                return await _edit_saved(folders, session_name, saved)
+            except SessionLockedError:
+                if path is None or not await asyncio.to_thread(_is_coming, path):
+                    raise
+            await asyncio.sleep(RETRY_SECONDS)
+
+
+def _is_coming(path: Path) -> bool:
+    """Whether the session is being brought back after a restart (requires blocking)."""
+    row = live_sessions().get(path) or {}
+    return run_state.is_this_boot(row.get("coming"))
 
 
 async def _edit_elsewhere(
@@ -129,7 +152,10 @@ async def put_title(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """Name a session; a running one is renamed live, empty text clears the name."""
+    """Name a session; a running one is renamed live, empty text clears the name.
+
+    One that nobody can write yet, for it is being resumed, gets the name soon after.
+    """
     title = " ".join(body.title.split())
 
     async def saved(store: Any) -> dict:
@@ -138,7 +164,7 @@ async def put_title(
             show_remote_session_as(service, session_name, title)
         return answer
 
-    return await change_session(
+    change = change_session(
         service,
         folders,
         session_name,
@@ -146,6 +172,7 @@ async def put_title(
         saved,
         lambda there: there.ask(service, "sessions.set_title", title=title),
     )
+    return await give_name(session_name, title, change, {"title": title})
 
 
 @router.post("/{session_name}/summary/refresh")

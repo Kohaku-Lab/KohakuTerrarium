@@ -14,6 +14,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.started_elsewhere import started_as
 from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
@@ -127,6 +128,7 @@ async def start_remote_terrarium(
                         for creature in creatures:
                             await service.start_creature(creature.creature_id)
         created_at = datetime.now(timezone.utc).isoformat()
+    session_name = started_as(service, graph.graph_id, session_name)
     await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,

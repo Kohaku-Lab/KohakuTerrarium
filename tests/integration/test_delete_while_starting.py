@@ -1,20 +1,26 @@
-"""Integration test for a user who presses Delete before a session has started.
+"""Integration tests for a user who does not wait until a session has started.
 
 Its creature takes long to start, as one whose server of tools does not answer. All goes
-over HTTP as the page does it, with the creatures in this process and in their own.
+over HTTP as the page does it, with the creatures in this process, in their own and on
+another machine.
 """
 
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
+from weakref import WeakValueDictionary
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.session import run_state
+from kohakuterrarium.studio.persistence import one_resume
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.slow_start import SlowCreature
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import wait_until, wait_until_sync
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -123,3 +129,198 @@ def test_delete_ends_a_start(server, tmp_path):
         assert saved() == [name] and client.get("/api/sessions/active").json() == []
         delete(f"sessions/{name}")
         assert nothing_is_left()
+
+
+def next_program(monkeypatch, name: str) -> None:
+    """What this process knows is gone, as after KT was closed."""
+    monkeypatch.setattr(run_state, "BOOT_ID", name)
+    monkeypatch.setattr(one_resume, "_files", WeakValueDictionary())
+
+
+def test_what_is_wanted_of_a_start_happens_at_once(server, tmp_path, monkeypatch):
+    """stop of a first start → a new name → the same for one that is opened again → end
+    → a creature that is just joining goes → a team → one that comes back after a
+    restart of KT is ended, and stays so."""
+    snail = SlowCreature(tmp_path / "snail", "snail")
+    hare = SlowCreature(tmp_path / "hare", "hare")
+    hare.let_go()
+    recipe = tmp_path / "terrarium.yaml"
+    recipe.write_text(
+        "terrarium:\n  name: race\n  creatures:\n"
+        f"    - {{name: hare, base_config: '{hare.folder.as_posix()}'}}\n"
+        f"    - {{name: snail, base_config: '{snail.folder.as_posix()}'}}\n",
+        encoding="utf-8",
+    )
+    others = ThreadPoolExecutor()
+
+    def ask(method: str, what: str, body=None):
+        return client.request(method, f"/api/sessions{what}", json=body)
+
+    def done(method: str, what: str, body=None):
+        answer = ask(method, what, body)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    def halfway(method: str, what: str, body=None):
+        snail.hold()
+        going = others.submit(ask, method, what, body)
+        wait_until_sync(snail.is_halfway, what="the start of the creature")
+        return going
+
+    def gave_way(answer, how: str) -> bool:
+        said = answer.result(30)
+        return said.status_code == 409 and f"was {how}" in said.text
+
+    def saved() -> dict[str, str]:
+        rows = done("GET", "?refresh=true")["sessions"]
+        return {row["name"]: row["title"] for row in rows}
+
+    def running() -> list[str]:
+        return [one["session_id"] for one in done("GET", "/active")]
+
+    def conversations() -> dict[str, str]:
+        return {row["saved_name"]: row["id"] for row in done("GET", "/open")}
+
+    one = {"config_path": str(snail.folder), "pwd": str(tmp_path)}
+    with others, server() as client:
+        starting = halfway("POST", "/active/creature", one)
+        (session,) = running()
+        done("DELETE", f"/active/{session}")
+        assert gave_way(starting, "stopped")
+        assert (saved(), running(), conversations()) == ({}, [], {})
+
+        starting = halfway("POST", "/active/creature", one)
+        (name,) = saved()
+        assert done("PUT", f"/{name}/title", {"title": "Slow"})["title"] == "Slow"
+        snail.let_go()
+        session = starting.result(30).json()["session_id"]
+        assert saved() == {name: "Slow"}
+        done("DELETE", f"/active/{session}")
+
+        coming = halfway("POST", f"/{name}/resume")
+        assert done("PUT", f"/{name}/title", {"title": "Slower"})["title"] == "Slower"
+        assert saved() == {name: "Slower"}
+        done("DELETE", f"/active/{session}")
+        assert gave_way(coming, "stopped")
+        assert (saved(), running(), [*conversations()]) == (
+            {name: "Slower"},
+            [],
+            [name],
+        )
+
+        coming = halfway("POST", f"/{name}/resume")
+        done("POST", f"/open/{conversations()[name]}/end")
+        assert gave_way(coming, "ended")
+        assert (running(), conversations()) == ([], {})
+
+        quick = {"config_path": str(hare.folder), "pwd": str(tmp_path)}
+        session = done("POST", "/active/creature", quick)["session_id"]
+        members = f"/active/{session}/creatures"
+        joining = halfway(
+            "POST", members, {"name": "snail", "config_path": str(snail.folder)}
+        )
+        wait_until_sync(lambda: len(done("GET", members)) == 2, what="the new member")
+        (joiner,) = [c for c in done("GET", members) if c["name"] == "snail"]
+        done("DELETE", f"{members}/{joiner['creature_id']}")
+        assert gave_way(joining, "stopped")
+        assert [c["name"] for c in done("GET", members)] == ["hare"]
+        done("DELETE", f"/active/{session}")
+        before = saved()
+
+        race = {"config_path": str(recipe), "pwd": str(tmp_path)}
+        starting = halfway("POST", "/active/terrarium", race)
+        (session,) = running()
+        done("DELETE", f"/active/{session}")
+        assert gave_way(starting, "stopped")
+        assert (saved(), running()) == (before, [])
+
+        snail.let_go()
+        done("POST", f"/{name}/resume")
+
+    next_program(monkeypatch, "the next boot")
+    others = ThreadPoolExecutor()
+    snail.hold()
+    with others, server() as client:
+        wait_until_sync(snail.is_halfway, what="the return of the session")
+        done("PUT", f"/{name}/title", {"title": "Slowest"})
+        done("POST", f"/open/{conversations()[name]}/end")
+        assert running() == [] and name not in conversations()
+        assert saved()[name] == "Slowest"
+
+    snail.let_go()
+    next_program(monkeypatch, "the one after")
+    with server() as client:
+        wait_until_sync(
+            lambda: client.app.state.restore_task.done(), what="the end of the restore"
+        )
+        assert running() == [] and name not in conversations()
+
+
+async def test_a_start_on_another_machine_gives_way(tmp_path, monkeypatch):
+    """stop of a first start there → a new name while it starts → deleted while it is
+    opened again: nothing runs or stays on either machine."""
+    snail = SlowCreature(tmp_path / "snail", "snail")
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def done(method: str, what: str, body=None):
+            answer = await one.http.request(method, f"/sessions{what}", json=body)
+            assert answer.status_code == 200, answer.text
+            return answer.json()
+
+        async def halfway(method: str, what: str, body=None):
+            snail.hold()
+            going = asyncio.create_task(
+                one.http.request(method, f"/sessions{what}", json=body)
+            )
+            await wait_until(snail.is_halfway, what="the start of the creature")
+            return going
+
+        async def nothing_is_left() -> bool:
+            files = [
+                *one.there.rglob("*.kohakutr"),
+                *one.sessions.rglob("*.kohakutr"),
+            ]
+            return (
+                not files and not len(one.engine) and not await done("GET", "/active")
+            )
+
+        async def gave_way(answer, how: str) -> bool:
+            said = await answer
+            return said.status_code == 409 and f"was {how}" in said.text
+
+        there = {
+            "config_path": str(snail.folder),
+            "pwd": str(tmp_path),
+            "on_node": "w1",
+        }
+        starting = await halfway("POST", "/active/creature", there)
+        (session,) = one.engine._topology.graphs
+        await done("DELETE", f"/active/{session}")
+        assert await gave_way(starting, "stopped") and await nothing_is_left()
+
+        starting = await halfway("POST", "/active/creature", there)
+        (session,) = one.engine._topology.graphs
+        await done("POST", f"/active/terrariums/{session}/rename", {"name": "Slow"})
+        snail.let_go()
+        assert (await starting).status_code == 200
+        (row,) = await done("GET", "/active")
+        assert row["name"] == "Slow"
+        await done("DELETE", f"/active/{session}")
+
+        again = f"/{session}/resume", {"on_node": "w1"}
+        coming = await halfway("POST", *again)
+        renamed = await done("PUT", f"/{session}/title", {"title": "Slower"})
+        assert renamed["title"] == "Slower"
+        (row,) = (await done("GET", ""))["sessions"]
+        assert row["title"] == "Slower"
+        await done("DELETE", f"/active/{session}")
+        assert await gave_way(coming, "stopped")
+        assert not len(one.engine) and await done("GET", "/active") == []
+        coming = await halfway("POST", *again)
+        await done("DELETE", f"/{session}")
+        assert await gave_way(coming, "deleted") and await nothing_is_left()
+
+        starting = await halfway("POST", "/active/creature", there)
+        (session,) = one.engine._topology.graphs
+        await done("DELETE", f"/{session}")
+        assert await gave_way(starting, "deleted") and await nothing_is_left()

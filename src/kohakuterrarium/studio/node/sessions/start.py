@@ -68,6 +68,7 @@ async def start_creature(
     """
     _live.track(service.engine)
     return await _live.as_start(
+        service.engine,
         _start_creature(
             service,
             config_path=config_path,
@@ -129,7 +130,8 @@ async def _start_creature(
         raise
     sid = creature.graph_id
     meta_for(service)[sid] = {
-        "name": creature.name,
+        # The user may have renamed it meanwhile.
+        "name": (meta_for(service).get(sid) or {}).get("name") or creature.name,
         "config_path": config_path or "",
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),
@@ -152,6 +154,7 @@ async def start_terrarium(
     """Apply a recipe into a fresh graph and start every creature."""
     _live.track(service.engine)
     return await _live.as_start(
+        service.engine,
         _start_terrarium(
             service,
             config_path=config_path,
@@ -235,14 +238,13 @@ async def _start_terrarium(
         await _undo_start(service, engine, members, created)
         raise
     try:
-        for creature in members:
-            await engine.start(creature)
+        await engine.start_all(members)
     except BaseException:
         await _undo_start(service, engine, members, created)
         raise
 
     meta_for(service)[sid] = {
-        "name": name or cfg.name,
+        "name": (meta_for(service).get(sid) or {}).get("name") or name or cfg.name,
         "config_path": config_path or "",
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),

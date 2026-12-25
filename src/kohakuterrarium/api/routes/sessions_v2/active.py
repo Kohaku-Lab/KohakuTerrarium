@@ -110,6 +110,7 @@ async def _run_lifecycle_action(
             key,
             lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):

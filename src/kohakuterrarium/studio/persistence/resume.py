@@ -10,7 +10,7 @@ from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import ConflictError, SessionNotFoundError
+from kohakuterrarium.errors import EndedMeanwhileError, SessionNotFoundError
 from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
@@ -77,8 +77,8 @@ async def resume_session(
     before belongs to this computer from then on, under the same id. One that runs
     already, here or on a worker, stays as it is and is the answer. Who asks for a
     file while it is being resumed hears how far that is and gets its session. A file
-    that somebody else is just opening is waited for. Raises :class:`ConflictError`
-    when the session is deleted meanwhile.
+    that somebody else is just opening is waited for. Raises
+    :class:`EndedMeanwhileError` when the session is deleted or stopped meanwhile.
     """
     path = Path(path)
     # Reject missing paths before the resume layer can create an empty SQLite
@@ -111,7 +111,7 @@ async def _resume_from(
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     connected = getattr(service, "connected_nodes", tuple)()
     cut = await asyncio.to_thread(cut_short, path, HOST_NODE, connected)
-    resumed = await _unless_deleted(
+    resumed = await _unless_ended(
         job_here(
             service,
             "sessions.resume",
@@ -130,12 +130,12 @@ async def _resume_from(
     return session
 
 
-async def _unless_deleted(work: Coroutine[Any, Any, Any]) -> Any:
-    """Do ``work``, a step of a resume that a deletion of the session ends."""
+async def _unless_ended(work: Coroutine[Any, Any, Any]) -> Any:
+    """Do ``work``, a step of a resume that a deletion or a stop of the session ends."""
     try:
         return await giving_way(work)
     except GaveWayError as exc:
-        raise ConflictError(str(exc)) from exc
+        raise EndedMeanwhileError(exc.how) from exc
 
 
 @node_op("sessions.resume", job=True)
@@ -157,7 +157,7 @@ async def resume_on_node(
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()
-            return await _unless_deleted(once_open(lambda: _resume(service, **request)))
+            return await _unless_ended(once_open(lambda: _resume(service, **request)))
 
 
 async def _resume(

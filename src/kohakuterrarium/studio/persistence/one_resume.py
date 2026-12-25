@@ -2,7 +2,7 @@
 
 The page, a program, an agent that manages KT and the return after a restart all take
 their turn here. Who comes second hears how far the first is and then finds the
-session running. A deletion comes before them all: a resume gives way to it, and a
+session running. A deletion or a stop comes before them all: a resume gives way to it, and a
 return by itself also to a user who does not want that one back.
 """
 
@@ -22,19 +22,20 @@ from kohakuterrarium.utils.progress import progress_sink, reporter
 logger = get_logger(__name__)
 T = TypeVar("T")
 
-# So long a deletion waits for a resume that clears up after itself.
+# So long a deletion or a stop waits for a resume that clears up after itself.
 CLEAR_UP_SECONDS = 60.0
 
 
 class GaveWayError(RuntimeError):
-    """A resume ended because the session files of ``keys`` are being deleted.
+    """A resume ended because the sessions of ``keys`` are deleted or stopped (``how``).
 
     One by itself also because they are to stay as they are.
     """
 
-    def __init__(self, keys: frozenset[str]) -> None:
-        super().__init__("The session was deleted meanwhile")
+    def __init__(self, keys: frozenset[str], how: str) -> None:
+        super().__init__(f"The session was {how} meanwhile")
         self.keys = keys
+        self.how = how
 
 
 class FileResumes:
@@ -44,8 +45,9 @@ class FileResumes:
         self._turn = asyncio.Lock()
         self._listeners: list[Callable[..., None]] = []
         self._last: dict[str, Any] | None = None
-        # How many deletions want it, and whether it is not to come back by itself.
-        self.deletions = 0
+        # What becomes of the session, for each who waits to do that; and whether it is
+        # not to come back by itself.
+        self.ends: list[str] = []
         self.stays = False
         # What the resume that holds it does now, and whether that goes by itself.
         self.steps: dict[asyncio.Task, bool] = {}
@@ -92,10 +94,10 @@ class FileResumes:
 
 @dataclass
 class _Turn:
-    """The session files that one resume, or a deletion, holds."""
+    """The session files that one resume, a deletion or a stop holds."""
 
+    # Empty once it is over: whatever runs on from it keeps the turn.
     files: dict[str, FileResumes] = field(default_factory=dict)
-    over: bool = False
 
     def unwanted(self) -> frozenset[str]:
         """The files of it that this resume is not to bring back any more."""
@@ -103,8 +105,13 @@ class _Turn:
         return frozenset(
             key
             for key, one in self.files.items()
-            if one.deletions or (by_itself and one.stays)
+            if one.ends or (by_itself and one.stays)
         )
+
+    def how(self) -> str:
+        """What becomes of the first of the files that is not wanted."""
+        ends = (one.ends for one in self.files.values())
+        return next((found[0] for found in ends if found), "stopped")
 
 
 # By session file, for as long as one resumes it or waits for that.
@@ -145,7 +152,7 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
 
 def _held_already() -> set[str]:
     """The files of the turns that the running code is a part of."""
-    return {key for turn in _mine.get() if not turn.over for key in turn.files}
+    return {key for turn in _mine.get() for key in turn.files}
 
 
 @contextmanager
@@ -155,7 +162,7 @@ def _as_mine(files: dict[str, FileResumes]) -> Iterator[None]:
     try:
         yield
     finally:
-        turn.over = True
+        turn.files = {}
         _mine.reset(before)
 
 
@@ -184,15 +191,18 @@ async def giving_way(work: Coroutine[Any, Any, T]) -> T:
     ``work`` is cancelled then and clears up after itself; raises
     :class:`GaveWayError`.
     """
-    turns = [turn for turn in _mine.get() if not turn.over]
+    turns = _mine.get()
     files = [one for turn in turns for one in turn.files.values()]
 
     def unwanted() -> frozenset[str]:
         return frozenset().union(*(turn.unwanted() for turn in turns))
 
+    def gave_way(gone: frozenset[str]) -> GaveWayError:
+        return GaveWayError(gone, next(one.how() for one in turns if one.unwanted()))
+
     if gone := unwanted():
         work.close()
-        raise GaveWayError(gone)
+        raise gave_way(gone)
     step = asyncio.ensure_future(work)
     for one in files:
         one.steps[step] = _by_itself.get()
@@ -200,7 +210,7 @@ async def giving_way(work: Coroutine[Any, Any, T]) -> T:
         return await step
     except asyncio.CancelledError:
         if step.cancelled() and (gone := unwanted()):
-            raise GaveWayError(gone) from None
+            raise gave_way(gone) from None
         raise
     finally:
         for one in files:
@@ -208,8 +218,10 @@ async def giving_way(work: Coroutine[Any, Any, T]) -> T:
 
 
 @asynccontextmanager
-async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
-    """Hold the sessions of ``paths`` to delete them; their resumes give way.
+async def one_end(*paths: str | Path, how: str) -> AsyncIterator[None]:
+    """Hold the sessions of ``paths`` to delete or stop them; their resumes give way.
+
+    ``how`` is what becomes of them: "deleted", "stopped" or "ended".
 
     One that does not end within :data:`CLEAR_UP_SECONDS` is waited for no longer. A
     step inside of a turn may ask for the same files again.
@@ -217,7 +229,7 @@ async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
     keys = sorted({session_key(path) for path in paths} - _held_already())
     files = {key: _files.setdefault(key, FileResumes()) for key in keys}
     for one in files.values():
-        one.deletions += 1
+        one.ends.append(how)
         for step in tuple(one.steps):
             step.cancel()
     until = asyncio.get_running_loop().time() + CLEAR_UP_SECONDS
@@ -228,7 +240,7 @@ async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
             try:
                 await asyncio.wait_for(one.take(), max(left, 0))
             except asyncio.TimeoutError:
-                logger.warning("a resume does not end for a deletion", file=key)
+                logger.warning("a resume does not end", file=key, wanted=how)
                 continue
             held[key] = one
         with _as_mine(held):
@@ -237,7 +249,7 @@ async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
         for one in held.values():
             one.give_back()
         for one in files.values():
-            one.deletions -= 1
+            one.ends.remove(how)
 
 
 __all__ = [
@@ -246,6 +258,6 @@ __all__ = [
     "by_itself",
     "giving_way",
     "leave_as_it_is",
-    "one_deletion",
+    "one_end",
     "one_resume",
 ]

@@ -1,56 +1,39 @@
 """The starts of sessions that are under way in this process.
 
-Each runs in a task of its own, so that a deletion of its session can end it. A
+A stop or a deletion of its session ends one, see ``terrarium.engine.arrivals``. A
 session is on the live list from the moment its file is made. Until its start is
 over, its row has ``starting`` = {boot, comes_back}, by which ``live.unfinished``
 clears up a file in which the start did not even get to the creatures.
 """
 
-import asyncio
 from collections.abc import Awaitable, Callable, Collection, Coroutine, Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.files import session_key
-from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.terrarium.engine.arrivals import Arrival, part_of
 
-logger = get_logger(__name__)
 T = TypeVar("T")
-
-# So long a deletion waits for a start that clears up after itself.
-CLEAR_UP_SECONDS = 60.0
 
 
 @dataclass(eq=False)
-class _Start:
-    """One start, and the files it made: whether each of them was opened."""
+class _Start(Arrival):
+    """The start of a session, and the files it made: whether each of them was opened."""
 
-    comes_back: bool
+    comes_back: bool = True
     made: dict[str, bool] = field(default_factory=dict)
-    over: bool = False
-    task: asyncio.Task[Any] | None = None
-    # Whether somebody deletes its session.
-    unwanted: bool = False
-
-
-_under_way: set[_Start] = set()
-_start: ContextVar[_Start | None] = ContextVar("session_start", default=None)
 
 
 def _current() -> _Start | None:
-    # Tasks of a creature keep the context they were made in.
-    start = _start.get()
-    return None if start is None or start.over else start
+    return next((one for one in part_of() if isinstance(one, _Start)), None)
 
 
 async def as_start(
+    engine: Any,
     work: Coroutine[Any, Any, T],
     undo: Callable[[T], Awaitable[None]],
     *,
@@ -60,52 +43,34 @@ async def as_start(
 
     Without ``comes_back`` whoever starts it does so again by itself, and what is left
     of a cut one is not opened. ``undo`` takes back a session that nobody waits for any
-    more. Raises :class:`ConflictError` when the session is deleted meanwhile.
+    more. Raises :class:`~kohakuterrarium.errors.EndedMeanwhileError` when the session is
+    stopped or deleted meanwhile.
     """
-    start = _Start(comes_back)
+    start = _Start(comes_back=comes_back)
     with _files_of(start):
-        task = start.task = asyncio.ensure_future(work)
-        try:
-            return await task
-        except asyncio.CancelledError:
-            if task.done() and not task.cancelled() and task.exception() is None:
-                await finish_owned(undo(task.result()))
-            if start.unwanted and task.cancelled():
-                raise ConflictError(
-                    "The session was deleted while it started"
-                ) from None
-            raise
+        return await engine.arrivals.run(work, undo, arrival=start)
 
 
-async def end_starts(paths: Collection[str | Path]) -> None:
-    """End the starts that made one of these session files; they clear up first."""
+async def end_starts(engine: Any, paths: Collection[str | Path], how: str) -> bool:
+    """End the starts that made one of these session files; whether there was one.
+
+    They clear up first. ``how`` tells who started them what became of the session.
+    """
     keys = {session_key(path) for path in paths}
-    found = [
-        one for one in _under_way if not keys.isdisjoint(map(session_key, one.made))
-    ]
-    for one in found:
-        if not one.unwanted:
-            one.unwanted = True
-            one.task.cancel()
-    if not found:
-        return
-    tasks = {one.task for one in found}
-    _done, left = await asyncio.wait(tasks, timeout=CLEAR_UP_SECONDS)
-    if left:
-        logger.warning("a start does not end for a deletion", files=sorted(keys))
+
+    def made_one(start: Arrival) -> bool:
+        made = start.made if isinstance(start, _Start) else ()
+        return not keys.isdisjoint(map(session_key, made))
+
+    return await engine.arrivals.end(made_one, how)
 
 
 @contextmanager
 def _files_of(start: _Start) -> Iterator[None]:
-    """The files made in here belong to ``start``, which is over when this ends."""
-    token = _start.set(start)
-    _under_way.add(start)
+    """The files that ``start`` makes are on the live list as such until it is over."""
     try:
         yield
     finally:
-        start.over = True
-        _under_way.discard(start)
-        _start.reset(token)
         for path, opened in start.made.items():
             if opened and Path(path).exists():
                 live_sessions().update(path, starting=None)
@@ -119,6 +84,7 @@ def file_made(session_id: str, path: str | Path, session_dir: str | Path) -> Non
     if start is None:
         return
     start.made[str(path)] = False
+    start.graphs.add(session_id)
     live_sessions().add(
         path,
         session_id=session_id,

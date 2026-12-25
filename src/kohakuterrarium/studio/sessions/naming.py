@@ -49,6 +49,8 @@ def persist_session_name(
     store = getattr(engine, "_session_stores", {}).get(session_id)
     if store is None:
         store = stores_for(service).get(session_id)
+    if store is None:
+        store = getattr(engine, "_restoring_stores", {}).get(session_id)
     if store is None or getattr(store, "_readonly", False):
         return
     try:

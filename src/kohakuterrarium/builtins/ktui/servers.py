@@ -287,7 +287,8 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     its machine is back (empty when all of it stopped)."""
     try:
         async with client_of(url) as http:
-            response = await http.delete(f"/api/sessions/active/{session_id}")
+            path = f"/api/sessions/active/{session_id}"
+            response = await http.delete(path, timeout=120)
             response.raise_for_status()
             waiting = response.json().get("waiting") or []
     except (httpx.HTTPError, ValueError) as exc:

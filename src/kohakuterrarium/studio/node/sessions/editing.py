@@ -8,7 +8,10 @@ from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.members import rename_session
-from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.node.sessions.open_store import (
+    require_open_store,
+    restoring_store_entry,
+)
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
@@ -33,12 +36,15 @@ async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
 
 @node_op("sessions.set_title")
 async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
-    """Name a running session; empty text clears the stored name."""
-    graph_id, store = require_open_store(service.engine, name)
+    """Name a session that runs or is being resumed; empty text clears the name."""
+    coming = restoring_store_entry(service.engine, name)
+    graph_id, store = coming or require_open_store(service.engine, name)
     if title:
         rename_session(service, graph_id, title)
     else:
         await _edit.set_title(store, title)
+    if coming:
+        await _edit.reindex(store)
     await show_in_lists(graph_id)
     return {"title": title}
 
