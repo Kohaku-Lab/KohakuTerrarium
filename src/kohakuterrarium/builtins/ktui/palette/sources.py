@@ -14,10 +14,13 @@ from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     BEHAVIOUR,
     KT_ITSELF,
+    LOOK,
     MODELS,
     SECTIONS,
+    look_key,
 )
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
+from kohakuterrarium.builtins.ktui.settings import shown_item
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.utils.language import system_language
@@ -280,20 +283,23 @@ def settings(shell: "KtuiShell") -> list[Entry]:
         for s in SECTIONS
         if full or s.listed
     ]
-    rows = [
-        Entry(
-            name=row["label"],
-            about=row["detail"] or "",
-            kind=say("settings"),
-            action=(
-                f"settings:{s.id}/{row['value']}" if full else f"settings:{s.listed}"
-            ),
-            icon="≡",
-        )
-        for s in SECTIONS
-        if s.id in (MODELS, BEHAVIOUR, KT_ITSELF)
-        for row in shell.settings.items_of(s.listed)
-    ]
+    rows = []
+    for s in SECTIONS:
+        if s.id not in (MODELS, BEHAVIOUR, LOOK, KT_ITSELF):
+            continue
+        for item in shell.settings.items_of(s.listed):
+            at = item["value"]
+            if full and s.id == LOOK:
+                at = look_key(at.partition(":")[2])
+            rows.append(
+                Entry(
+                    name=item["label"],
+                    about=shown_item(item)["detail"] or "",
+                    kind=say("settings"),
+                    action=f"settings:{s.id if full else s.listed}/{at}",
+                    icon="≡",
+                )
+            )
     return sections + rows
 
 

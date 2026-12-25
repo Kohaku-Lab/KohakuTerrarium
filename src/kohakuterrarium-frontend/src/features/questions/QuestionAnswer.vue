@@ -13,12 +13,12 @@
       </div>
     </div>
     <div v-if="spec.takes_yes || spec.options?.length" class="flex flex-wrap gap-2">
-      <el-button v-if="spec.takes_yes" type="primary" data-test="question-yes" @click="guard(() => send('yes'))">{{ t("question.yes") }}</el-button>
+      <el-button v-if="spec.takes_yes" type="primary" data-test="question-yes" @click="guard(() => send('yes'))">{{ remarks.length ? t("question.yesWith", { n: remarks.length }) : t("question.yes") }}</el-button>
       <el-button class="!ml-0" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
     <div class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <el-input :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 10 }" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,12rem)]" data-test="question-words" @keydown="onKey" />
+      <el-input :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 10 }" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @keydown="onKey" />
       <el-button :type="spec.takes_yes || spec.options?.length ? '' : 'primary'" :disabled="!text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>
   </div>
@@ -31,7 +31,7 @@ import { ElButton, ElInput } from "element-plus"
 import { keepTypedAnswer, typedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import { allShown } from "@/features/questions/model"
 import ShownList from "@/features/questions/shown/ShownList.vue"
-import { keepRemarks, remarksOf } from "@/features/questions/remarks"
+import { remarksOf } from "@/features/questions/remarks"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -63,7 +63,6 @@ watch(
 function send(action, values = {}) {
   const said = text.value.trim()
   emit("answer", action, { ...values, ...(said && { text: said }), ...(remarks.value.length && { remarks: remarks.value }) })
-  keepRemarks(props.id, [])
 }
 
 function submit() {

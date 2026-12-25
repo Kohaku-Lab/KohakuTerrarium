@@ -21,6 +21,7 @@ from kohakuterrarium.core.given.played.recording import (
 from kohakuterrarium.core.given.played.sound import (
     SOUND_SECONDS,
     loudness_of,
+    picture_of,
     playable_sound,
 )
 from kohakuterrarium.core.given.played.video import (
@@ -41,7 +42,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-FRAME = "video_frame"
+FRAME, SPECTROGRAM = "video_frame", "spectrogram"
+_MEASURED_FROM_S = 0.4
 _CHANNELS = {1: "mono", 2: "stereo"}
 
 Part = dict[str, Any]
@@ -68,7 +70,9 @@ def described(path: Path, start: float = 0, seconds: float = 0) -> list[Part]:
     made_from = [stat.st_size, stat.st_mtime_ns]
     sound = _part(SOUND, path, about, made_from, start, heard)
     if not about.is_video:
-        sound["meta"]["asked"] = asked
+        # its spectrogram, for a model that sees and does not hear
+        is_silent = loud is not None and loud.peak is None
+        sound["meta"] |= {"asked": asked, "frames": [] if is_silent else None}
         return [_text(said), sound]
     video = _part(VIDEO, path, about, made_from, start, min(seconds, VIDEO_SECONDS))
     video["meta"] |= {"looked_at": seconds, "frames": None, "times": []}
@@ -113,7 +117,8 @@ def waits(parts: list[Part]) -> bool:
 
 
 def _wanted(part: Part, senses: Senses) -> list[tuple[Part, str]]:
-    """Each part of ``part`` that is still to be made, and what: a kind or ``FRAME``."""
+    """Each part of ``part`` that is still to be made, and what: a kind, ``FRAME`` or
+    ``SPECTROGRAM``."""
     kind = kind_of(part)
     if not kind:
         return []
@@ -124,7 +129,8 @@ def _wanted(part: Part, senses: Senses) -> list[tuple[Part, str]]:
         made = part[part["type"]]["url"] and is_taken(part, senses.played)
         return [] if made else [(part, kind)]
     if kind == SOUND:
-        return []
+        drawn = senses.pictures and meta.get("frames", ()) is None
+        return [(part, SPECTROGRAM)] * drawn
     frames = senses.pictures and meta["frames"] is None
     inside = _wanted(meta["sound"], senses) if "sound" in meta else []
     return [(part, FRAME)] * frames + inside
@@ -156,7 +162,7 @@ def filled(path: Path, parts: list[Part], senses: Senses) -> None:
                 meta["needs"] = _mark(senses)
             except (NotPlayable, OSError, ValueError, MemoryError) as error:
                 logger.warning("A recording is not played", error=str(error))
-                if kind == FRAME:
+                if kind in (FRAME, SPECTROGRAM):
                     meta["frames"] = []
                 else:
                     meta["failed"] = True
@@ -219,10 +225,21 @@ def _make_frames(path: Path, _about: Recording, part: Part, _senses: Senses) -> 
     ]
 
 
+def _make_spectrogram(
+    path: Path, _about: Recording, part: Part, _senses: Senses
+) -> None:
+    meta = part["meta"]
+    jpeg, meta["shows"] = picture_of(path, meta["start"], meta["seconds"])
+    drawn = {"source_type": SPECTROGRAM, "source_name": f"{path.stem} spectrogram"}
+    url = {"url": _inline(jpeg, "image/jpeg"), "detail": "high"}
+    meta["frames"] = [{"type": "image_url", "image_url": url, "meta": drawn}]
+
+
 _MAKERS: dict[str, Callable[[Path, Recording, Part, Senses], None]] = {
     SOUND: _make_sound,
     VIDEO: _make_video,
     FRAME: _make_frames,
+    SPECTROGRAM: _make_spectrogram,
 }
 
 
@@ -264,7 +281,9 @@ def _loudness(loud: Loudness, start: float, seconds: float, whole: float) -> str
     if loud.peak is None:
         said = "silent"
     else:
-        lufs = "too short to measure" if loud.lufs is None else f"{loud.lufs:.1f} LUFS"
+        lufs = f"{loud.lufs:.1f} LUFS" if loud.lufs is not None else "below -70 LUFS"
+        if loud.lufs is None and seconds < _MEASURED_FROM_S:
+            lufs = "too short to measure"
         said = f"{lufs}, true peak {loud.peak:.1f} dBFS"
     part = ""
     if start or start + seconds < whole - 0.5:

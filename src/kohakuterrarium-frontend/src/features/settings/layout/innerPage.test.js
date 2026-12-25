@@ -61,6 +61,16 @@ it("names the open page in the bar, and Back leads out of it before it leaves th
   expect(page.find("[data-settings-nav]").exists()).toBe(true)
 })
 
+it("starts with the list on a phone, also when another section stands in for one that loads", async () => {
+  page = mount(SettingsLayout, {
+    props: { groups, modelValue: "later" },
+    global: { plugins: [ElementPlus] },
+  })
+  await nextTick()
+  await page.setProps({ modelValue: "a" })
+  expect(page.find("[data-settings-nav]").exists()).toBe(true)
+})
+
 it("keeps the section's name for a page without one, and the browser's Back closes it", async () => {
   page = show({ title: () => "" })
   open.value = "my-model"

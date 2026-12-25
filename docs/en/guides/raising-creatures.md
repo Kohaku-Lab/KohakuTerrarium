@@ -22,6 +22,7 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Talk with the creature | The creature → **Try** |
 | See what it is made of, change it by hand | The parts on the right; a click opens one |
 | Give it another name | Click its name at the top |
+| See whether a change made it better | **Try** → **Try both** |
 | Start a session of it | **Run** at the top right |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
@@ -61,6 +62,21 @@ what it was and leaves the others.
 
 When its files cannot be read or it does not start after a change, the page says why. **Let the
 keeper mend it** beside it has that repaired.
+
+## Compare two generations
+
+Every change makes a new generation, and the earlier ones are kept. **Try both** loads the
+creature as it was before the last change beside the one you have now. What you write in the
+box below goes to both; it stands once, with both answers beside each other below it. How an
+answer came about, its thinking and its tools, is one line that opens. The messages you tried
+last stand above the box: press one to ask it again, or **Ask all again**.
+
+At the top of each side you choose which generation it is. **Keep this one** makes the creature
+what that side is; what it was until then stays in the list, so you can go back again.
+**Leave** changes nothing.
+
+Each side works in a copy of the trial folder. A folder with more than 5,000 files or 200 MB is
+not copied: then both work in it, and the page says so.
 
 ## Run it
 

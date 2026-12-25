@@ -1,0 +1,22 @@
+name: Review
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt config llm default anthropic/claude-sonnet-5.6
+      - run: bash ci/review.sh "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - if: always()
+        run: cat review.md >> "$GITHUB_STEP_SUMMARY"

@@ -27,6 +27,7 @@ in the list under its name, and its creatures ask and are set up as before.
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import httpx
 import pytest
@@ -272,7 +273,8 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             lambda: server.get("/api/lab/status")["clients"], what="bay", timeout=60
         )
         mika = add(server, host, "mika", "_host")
-        connect(server, mika, add(server, host, "otto", "_host"))
+        otto = add(server, host, "otto", "_host")
+        connect(server, mika, otto)
         ren = add(server, bay, "ren", "bay", typed="ren")
         ours, called = room(server)[0], "ren"
         # Whichever is listed first, they are called as a person called one of them, or
@@ -286,8 +288,10 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         connect(server, ren, (ours, mika[1]))
         assert titles(server) == [called]
         # Apart again, each has its own name.
-        ends = {"sender": ren[1], "receiver": mika[1], "channel": "plan"}
-        server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
+        # Otto hears the channel too.
+        for listener in (mika, otto):
+            ends = {"sender": ren[1], "receiver": listener[1], "channel": "plan"}
+            server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
         wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
         connect(server, ren, (ours, mika[1]))
         connect(server, mika, ren)
@@ -669,10 +673,22 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
     def heard(server: Server, place: tuple[str, str]) -> int:
         return str(read(server, place, "user")).count("tom speaks")
 
+    def saved(name: str) -> int:
+        """How often ``name`` heard tom by the file that has it most often."""
+        most = 0
+        for path in (*desk.sessions(".kohakutr"), *host.sessions(".kohakutr")):
+            if places[name][0] in path.name:
+                with closing(SessionStore.open_readonly(path)) as store:
+                    rows = store.get_events(name)
+                heard = [one for one in rows if one["type"] == "inbound_message"]
+                most = max(most, str(heard).count("tom speaks"))
+        return most
+
     times = {"lea": 0, "out": 0}
 
     def hear(server: Server, *names: str) -> None:
-        """The team is tom and these; each of them hears once what tom says now."""
+        """The team is tom and these; each of them hears once what tom says now, and a
+        machine that ends then still knows it."""
         team = {"tom", *names}
         wait_until_sync(
             lambda: there(server) == team, what=str(team), timeout=60, interval=0.2
@@ -684,6 +700,12 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         wait_until_sync(
             lambda: {n: heard(server, at) for n, at in places.items()} == times,
             what=f"{names} to hear tom",
+            timeout=30,
+            interval=0.2,
+        )
+        wait_until_sync(
+            lambda: all(saved(name) >= times[name] for name in names),
+            what=f"what {names} heard on disk",
             timeout=30,
             interval=0.2,
         )

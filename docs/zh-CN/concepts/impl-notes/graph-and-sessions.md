@@ -216,7 +216,7 @@ store 自己的线程上复制：
   听触发器都对着存活的 environment 拆掉重注入。
 - **拓扑形状以会话为准。** 恢复时的拓扑与配置来自它的清单，不是 recipe。
 
-## 它住在程式码哪里
+## 它在代码的哪里
 
 - `src/kohakuterrarium/terrarium/graph/topology.py`：`TopologyState`、
   `GraphTopology`、`TopologyDelta`、纯 mutation 函数、

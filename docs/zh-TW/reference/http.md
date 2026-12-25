@@ -132,7 +132,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {topology}/channels` | 工作階段的頻道。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一個。內容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description` 或 `closed`；移除。移除或切斷可能把工作階段分成兩個。 |
-| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改。有機器離線時回傳 409 `machine_away`；名字已被其他頻道或生物使用時回傳 `name_taken`。 |
+| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
@@ -329,7 +329,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -504,6 +504,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/rooms` | 每個執行中的工作階段與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 決定了事情的訊息，新的在前。對 `…/decisions/{message_id}` 用 `PUT` 加上標記，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
@@ -663,6 +664,7 @@ job 不存在時回傳 404。
 | `GET /api/gems` | 帳號的所有 Gems：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
 | `POST /api/gems` | 新增一個：`name`、`purpose`、`looks_after`、`creature`、`model`、`look`、`settings`。它立刻醒來。 |
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
+| `GET /api/gems/options/month?model=&gem=` | 每種節奏用 `model` 一個月大約用多少：`rhythms` 有 `tokens` 與 `usd`（用訂閱或不知道價格時為 null）。`measured`：照 `gem` 這隻 Gems 最近幾天實際用的算，否則是估計。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
 | `POST /api/gems/{gem_id}/open` | 載入它的工作階段；回傳可對話的 `session_id` 與 `creature_id`。 |
 | `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 與費用：它自己的工作階段和它開的工作階段。 |
@@ -1099,7 +1101,7 @@ KT 幾天後刪除[自己的日誌](configuration.md#記錄檔-logsjson)：`{"ke
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外面的 agent 為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1283,7 +1285,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/page`
 
-打開著的頁面告訴該帳號的管理者（Gems、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+打開著的頁面告訴該帳號的管理者（Gems、外面的 agent）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
 - 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步

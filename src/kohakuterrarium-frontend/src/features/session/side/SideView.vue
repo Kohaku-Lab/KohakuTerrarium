@@ -27,6 +27,7 @@ import HelperMark from "@/features/looks/helpers/HelperMark.vue"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import { SIDES, WIDGETS } from "@/features/session/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
+import { findQuestion } from "@/features/session/model/questions"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/session/model/workspace/languageOf"
@@ -62,6 +63,7 @@ const showsMembers = computed(() => membersWanted.value && isPinnedWidget.value 
 const title = computed(() => {
   const { kind, payload } = props.side
   if (isPinnedWidget.value) return dockPanelTitle(payload.id, () => t(`widget.${payload.id}.title`))
+  if (kind === "question") return findQuestion(ctx.chat, payload.id)?.message.payload.title || t("side.question.title")
   return (kind === "file" && baseName(payload.path)) || t(`side.${kind}.title`)
 })
 

@@ -12,6 +12,8 @@ a turn: that it began, asks the user, goes on or ended.
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
+            with "quiet": true, from a page nobody sees, they are read at news of
+            sessions and turns, and else only every QUIET_BEATS
     server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}}
                                        changes of these are seen from here on;
                                        sent again when a slow kind joins
@@ -48,7 +50,7 @@ from kohakuterrarium.api.routes.own_node import shown_state
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
-from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
+from kohakuterrarium.api.routes.persistence.pearls import pearls_mark
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
 from kohakuterrarium.api.routes.sessions_v2.active import (
@@ -86,6 +88,8 @@ router = APIRouter()
 
 BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
+# Of so many beats the kinds of a page nobody sees are read on one.
+QUIET_BEATS = 8
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
 # At least this long between two readings for news of sessions and turns.
@@ -211,7 +215,7 @@ async def _saved_sessions(caller: Caller, _: str) -> Any:
 
 
 async def _pearls(caller: Caller, _: str) -> Any:
-    return await pearls_shown(caller.folders)
+    return await pearls_mark(caller.folders, caller.service())
 
 
 async def _session_marks(caller: Caller, _: str) -> Any:
@@ -342,7 +346,7 @@ KINDS: dict[str, Kind] = {
     "nodes": Kind(_nodes, beats=4),
     "gems": Kind(_gems, beats=2, news=True, turns=True),
     "gem": Kind(_gem, of_one=True, turns=True),
-    "symbionts": Kind(_symbionts, beats=2),
+    "symbionts": Kind(_symbionts, beats=2, turns=True),
     "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining),
@@ -419,6 +423,7 @@ class Watch:
         self._due: set[str] = set()
         self._awaited: set[str] = set()
         self._names: list[str] = []
+        self._quiet = False
         self._seen: dict[str, str] = {}
         self._reading: dict[str, asyncio.Task[str]] = {}
 
@@ -431,8 +436,12 @@ class Watch:
         """``kinds`` with their stamps, for a message."""
         return {"kinds": kinds, "stamps": {name: self._seen[name] for name in kinds}}
 
-    def choose(self, names: list[str]) -> None:
-        """Watch exactly ``names``; a kind that stays keeps its last reading."""
+    def choose(self, names: list[str], *, quiet: bool = False) -> None:
+        """Watch exactly ``names``; a kind that stays keeps its last reading.
+
+        ``quiet``: they are read for news, and seldom without.
+        """
+        self._quiet = quiet
         for name in self._reading.keys() - set(names):
             self._reading.pop(name).cancel()
         self._names = names
@@ -445,6 +454,8 @@ class Watch:
     def beat(self, count: int) -> None:
         """Read the kinds due on beat ``count``."""
         self._follow()
+        if self._quiet and count % QUIET_BEATS:
+            return
         due = (name for name in self._names if not count % _split(name)[0].beats)
         self._read(due, within=SHARED_SECONDS)
 
@@ -589,7 +600,9 @@ async def _run(
             if isinstance(message, _WhereAreYou):
                 await send("here", ask=message.number)
                 continue
-            watch.choose(_wanted(_parse(message)))
+            asked = _parse(message)
+            quiet = isinstance(asked, dict) and asked.get("quiet") is True
+            watch.choose(_wanted(asked), quiet=quiet)
             _, changed = await watch.settle()
             joined = True
         if joined:

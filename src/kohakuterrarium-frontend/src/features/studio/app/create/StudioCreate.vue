@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden" data-test="studio-create">
-    <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4">
+    <header class="kt-v2-line border-b shrink-0 h-12 [@media(pointer:coarse)]:h-14 flex items-center gap-2 px-4">
       <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
       <span class="text-warm-400">/</span>
       <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>

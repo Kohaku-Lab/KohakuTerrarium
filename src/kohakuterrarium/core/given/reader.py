@@ -4,12 +4,18 @@ import asyncio
 import re
 import shutil
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.files import PICTURES, keep_given, own_copy
+from kohakuterrarium.core.given.long_text import (
+    FILE_NAME,
+    fit,
+    longest_message,
+    may_be_long,
+)
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
 from kohakuterrarium.core.given.played.parts import (
     described,
@@ -112,11 +118,13 @@ class GivenFiles:
         self._allowed: set[str] = set()
         # Where each given picture is, by its address and the place told before.
         self._pictures: dict[tuple[str, str | None], str] = {}
+        # Called with the tokens of a new message that the model does not get whole.
+        self.tell_long: Callable[[int], None] | None = None
         # The names of recordings that wait for a converter, until they are told.
         self._waiting: list[str] = []
 
-    async def settle(self, messages: Iterable[Message]) -> None:
-        """Keep with each file and given picture what the model gets of it from now on."""
+    async def settle(self, messages: Sequence[Message]) -> None:
+        """Keep with each file, picture and long text what the model gets of it from now on."""
         for message in messages:
             if isinstance(message.content, list):
                 for part in message.content:
@@ -126,6 +134,33 @@ class GivenFiles:
                         part.url or ""
                     ):
                         part.place = await self._find(part) or None
+        await self.fit_texts(messages)
+
+    async def fit_texts(self, messages: Sequence[Message]) -> bool:
+        """Cut the texts that the context of the present model has no room for.
+
+        Returns whether one is cut that was not before.
+        """
+        llm = self._controller.llm
+        most, is_new, is_cut = longest_message(llm), True, False
+        for message in reversed(messages):
+            is_new = is_new and message.role != "assistant"
+            if not may_be_long(message, most):
+                message.fitted = None
+                continue
+            before = message.fitted
+            size = await asyncio.to_thread(fit, message, llm, self._keep_text)
+            is_cut = is_cut or size > 0
+            if size and is_new and before is None and self.tell_long is not None:
+                self.tell_long(size)
+        return is_cut
+
+    def _keep_text(self, text: str) -> str:
+        """Write a text into a file that the creature may open; its path (blocking)."""
+        shelf = self._controller.session_store or self._own_shelf()
+        path = str(keep_file(text.encode("utf-8", "replace"), FILE_NAME, shelf)[1])
+        self._allow(path)
+        return path
 
     async def resolved(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``messages`` with what the model gets in the place of each file part, and the
@@ -252,9 +287,12 @@ class GivenFiles:
             return part.path
         if (raw := inline_bytes(part)) is None:
             return None
-        if store is None and self._shelf is None:
+        return str(keep_file(raw, called(part), store or self._own_shelf())[1])
+
+    def _own_shelf(self) -> _Shelf:
+        if self._shelf is None:
             self._shelf = _Shelf()
-        return str(keep_file(raw, called(part), store or self._shelf)[1])
+        return self._shelf
 
     async def _read(self, path: str, part: FilePart) -> Parts:
         """The content of a file as the ``read`` tool gives it, or why it is not here."""

@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.computer import HELD
-from tests.helpers.drive_away import drive_away
+from tests.helpers.drive_away import drive_away, errors_as_text
 from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
 
@@ -65,6 +65,12 @@ for name in names:
     db.execute(f'DROP TRIGGER "full_{name}"')
 db.close()
 """
+
+
+@pytest.fixture(autouse=True)
+def _nothing_held_by_the_log():
+    with errors_as_text():
+        yield
 
 
 @contextmanager

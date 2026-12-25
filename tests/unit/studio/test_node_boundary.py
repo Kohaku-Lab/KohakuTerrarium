@@ -35,6 +35,7 @@ EXCEPTIONS = {
     "studio/attach/policies.py": "synchronous hints of the facade",
     "studio/persistence/resume.py": "adopts a saved session; run by the node",
     "studio/persistence/workspace_move.py": "moves a workspace; run by the node",
+    "studio/raising/compare.py": "two generations side by side; run by the node",
     "studio/raising/from_session.py": "keeps a team or a creature; run by the node",
     "studio/raising/keeper/desk.py": "shows the keeper its trial; run by the node",
     "studio/raising/sessions.py": "the trial and the keeper; run by the node",

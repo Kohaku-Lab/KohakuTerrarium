@@ -26,7 +26,7 @@ tags:
 
 KohakuTerrarium 把这些层收起：你可以直接 `import kohakuterrarium`、加载配置、启动生物、调用它，并且任意处理它吐出的事件。Agent 是一个 value；value 可以放进其他 value 里。
 
-## 关键介面长什么样子
+## 关键接口长什么样子
 
 应用代码优先从引擎层的 `Creature` 句柄开始。它有图成员身份，也有 streaming chat：
 

@@ -172,7 +172,7 @@ class ShowBoardTool(BaseTool):
 
 ### 工具結果裡的媒體
 
-`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和從中擷取的圖片。`start` 與 `seconds` 可以只選一段。
+`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和圖片：聲音是頻譜圖，影片是從中擷取的幾張。`start` 與 `seconds` 可以只選一段。
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
@@ -667,6 +667,25 @@ python_dependencies:
 建一隻真的 agent，模型換成一份腳本，把你的模組交給它，就像上面[工具的測試](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 與 `input_module=`；觸發器單獨測，用 `await trigger.wait_for_trigger()`。
 
 `ScriptedLLM`、`OutputRecorder` 與其他工具見[測試](../dev/testing.md)。
+
+## 讓別人也有機會執行
+
+同一個程序裡的生物共用一個事件迴圈。耗時的工作要放在 `await` 後面；會卡住的函式放進執行緒：
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+模組或外掛拖累別人時，KT 會照常繼續，並指出是誰、來自哪個套件：
+
+| 程式碼做了什麼 | 會怎樣 |
+|---|---|
+| 一直執行或睡眠，沒有 `await` | 一分鐘內超過 3 秒，對話會說是誰讓大家等。60 秒後那次呼叫會被[結束](serving.md#伺服器停止回應時)；停在同一個呼叫裡的則是 10 分鐘後。 |
+| 輸入每次都馬上返回 | 會問得慢一點，下一個事件也會等前一個做完。日誌會指出它。 |
+| 輸出丟出錯誤 | 對話會說一次；其他輸出照樣收到全部內容。 |
+| `pre_llm_call` 每次請求都加上同一段文字 | 對話會說一次。模型應該一直有的文字，請用 [`get_prompt_content`](plugins.md)。 |
 
 ## 疑難排解
 

@@ -292,19 +292,22 @@ class Settings:
         items.append({**add, "tone": "info"})
         return [{**item, "group": "providers"} for item in items]
 
-    async def open(self, group: str | None = None) -> None:
-        """``/config``: every setting in one list, opened on ``group``. After a display setting
-        or a switch changed the list is back, on that setting."""
-        shell, changed = self.shell, ""
+    async def open(self, group: str | None = None, at: str = "") -> None:
+        """``/config``: every setting in one list, opened on ``group`` or on the setting
+        ``at``. After a display setting or a switch changed the list is back, on that setting.
+        """
+        shell = self.shell
         await shell.kept.load()
         while True:
             items = {item["value"]: item for item in self.items()}
             spec = Picker(
-                items=[_shown(item, changed) for item in items.values()],
+                items=[shown_item(item, at) for item in items.values()],
                 title=say("Settings"),
                 placeholder=say("type to filter settings"),
                 sidebar=True,
-                section=say(GROUP_NAMES.get(group, group)) if group else None,
+                section=(
+                    say(GROUP_NAMES.get(group, group)) if group and not at else None
+                ),
                 max_visible=10,
             )
             value = str(await shell.panel(spec) or "")
@@ -317,7 +320,7 @@ class Settings:
                 await self.apply(name, option)
                 if name == "renderer":
                     return
-            changed, group = value, None
+            at, group = value, None
         if value:
             await self.act(value)
 
@@ -718,12 +721,12 @@ def _summaries(told: dict) -> str:
     return " · ".join(filter(None, (writer, model, again)))
 
 
-def _shown(item: dict, changed: str) -> dict:
+def shown_item(item: dict, at: str = "") -> dict:
     """The item as the picker shows it: its group by name, and its value where it has
-    options, with what there is to know about a switch. ``changed``: the one it opens on.
+    options, with what there is to know about a switch. ``at``: the one the list opens on.
     """
     shown = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
-    shown["current"] = item["value"] == changed
+    shown["current"] = item["value"] == at
     if options := shown.pop("choices", None):
         [[name, offered]] = options
         value = option_name(name, shown.pop("chosen")[name])

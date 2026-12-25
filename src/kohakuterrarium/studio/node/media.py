@@ -5,7 +5,6 @@ from dataclasses import asdict
 from typing import Any
 
 from kohakuterrarium.core.given.played.converter.here import CONVERTER
-from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
@@ -58,17 +57,8 @@ async def _fetch(service: Any) -> None:
 def _tell_creatures(service: Any) -> None:
     """Every open view of a creature of this node learns what it gets of files now."""
     for creature in service.engine.list_creatures():
-        agent = creature.agent
         try:
-            told = {
-                "model": getattr(agent.llm, "model", ""),
-                "llm_name": agent.llm_identifier(),
-                **context_figures(agent),
-            }
-            # ``logged``: what changed is the machine, so the session does not keep it.
-            agent.output_router.notify_activity(
-                "session_info", "", metadata={**told, "logged": True}
-            )
+            creature.agent.tell_what_it_gets()
         except Exception as exc:
             logger.warning("A creature was not told", error=str(exc))
 

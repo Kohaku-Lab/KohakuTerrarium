@@ -211,12 +211,19 @@ WORDS = {
         "{model}은(는) 컨텍스트를 {most} 토큰까지 가질 수 있지만 {program}이(가) 주는 것은 {room}뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
         "{program} gibt {model} nur {room} der {most} Tokens Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     ),
-    "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts.": (
-        "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。長的文字放進檔案比較好，生物會分段讀。",
-        "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。长的文字放进文件比较好，生物会分段读。",
-        "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。長い文章はファイルに入れておくと、クリーチャーが分けて読みます。",
-        "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다. 긴 글은 파일에 두는 편이 좋습니다. 크리처가 나누어 읽습니다.",
-        "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen. Ein langer Text gehört besser in eine Datei, die die Kreatur in Teilen liest.",
+    "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything.": (
+        "剛才的請求大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。",
+        "刚才的请求大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。",
+        "今回のリクエストは約 {size} トークンですが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。",
+        "방금 보낸 요청은 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다.",
+        "Die letzte Anfrage hatte etwa {size} Tokens, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen.",
+    ),
+    "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts.": (
+        "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
+        "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
+        "このメッセージは約 {size} トークンあり、{model} の {room} トークンのコンテキストには一度に多すぎます。クリーチャーには冒頭と末尾、そして全文を収めたファイルの場所が渡され、分けて読めます。",
+        "이 메시지는 약 {size} 토큰으로, {model}의 컨텍스트 {room} 토큰에는 한 번에 너무 많습니다. 크리처는 앞부분과 끝부분, 그리고 전체가 담긴 파일의 위치를 받아 나누어 읽을 수 있습니다.",
+        "Diese Nachricht hat etwa {size} Tokens, zu viel auf einmal für die {room} Tokens Kontext von {model}. Die Kreatur bekommt ihren Anfang, ihr Ende und den Ort einer Datei mit dem ganzen Text, die sie in Teilen lesen kann.",
     ),
     "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.": (
         "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
@@ -252,6 +259,27 @@ WORDS = {
         "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
         "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
         "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    ),
+    "“{part}” held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.": (
+        "「{part}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
+        "“{part}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
+        "「{part}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
+        "‘{part}’이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
+        "„{part}“ hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
+    ),
+    "The output “{part}” failed, so something is missing there.": (
+        "輸出「{part}」出錯，所以那裡會少一些內容。",
+        "输出“{part}”出错，所以那里会少一些内容。",
+        "出力「{part}」が失敗したため、そこには一部が届いていません。",
+        "출력 ‘{part}’이(가) 실패해 그곳에는 일부가 빠져 있습니다.",
+        "Die Ausgabe „{part}“ ist gescheitert, daher fehlt dort etwas.",
+    ),
+    "The plugin “{part}” gives the model the same text again with every request, which costs more each time.": (
+        "外掛「{part}」每次請求都再給模型同一段文字，所以一次比一次貴。",
+        "插件“{part}”每次请求都再给模型同一段文字，所以一次比一次贵。",
+        "プラグイン「{part}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
+        "플러그인 ‘{part}’이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
+        "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
     "The plugin “{plugin}” failed, so this call of {tool} went on without its check.": (
         "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
@@ -341,7 +369,7 @@ WORDS = {
         "子代理 {agent} 沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
         "子代理 {agent} 没有听到或看到 {names}：它所在的电脑上没有能打开它的组件。",
         "サブエージェント {agent} は {names} を聞くことも見ることもできませんでした。動いているコンピューターに、それを開くものがありません。",
-        "서브 에이전트 {agent}이(가) {names}을(를) 듣거나 보지 못했습니다. 실행 중인 컴퓨터에 이를 여는 구성 요소가 없습니다.",
+        "하위 에이전트 {agent}이(가) {names}을(를) 듣거나 보지 못했습니다. 실행 중인 컴퓨터에 이를 여는 구성 요소가 없습니다.",
         "Der Sub-Agent {agent} hat {names} nicht gehört oder gesehen: Auf seinem Computer ist nichts, was es öffnet.",
     ),
     "alt+g downloads it ({size} MB).": (

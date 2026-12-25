@@ -77,14 +77,8 @@ class OutputRouterWidgetsMixin:
                     await handler(widget)
                 else:
                     await target.emit(legacy)
-            except Exception as e:  # pragma: no cover - defensive
-                logger.warning(
-                    "output emit failed",
-                    output=type(target).__name__,
-                    event_type=legacy.type,
-                    error=str(e),
-                    exc_info=True,
-                )
+            except Exception as e:
+                self.output_failed(target, "emit", e)
 
     async def emit_widget(self, event: OutputEvent, *, exclude: Any = None) -> None:
         """Deliver a widget-family event to every output except ``exclude``.
@@ -105,11 +99,5 @@ class OutputRouterWidgetsMixin:
                     and event.payload.get("fallback")
                 ):
                     target.on_activity("widget", str(event.payload["fallback"]))
-            except Exception as e:  # pragma: no cover - defensive
-                logger.warning(
-                    "widget delivery failed",
-                    output=type(target).__name__,
-                    event_type=event.type,
-                    error=str(e),
-                    exc_info=True,
-                )
+            except Exception as e:
+                self.output_failed(target, "on_widget", e)

@@ -243,6 +243,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 '{name}'이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다: {why}",
         "Das Plugin '{name}' ist in {hook} gescheitert und hat dort nichts getan: {why}",
     ),
+    "{name} held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.": (
+        "「{name}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
+        "“{name}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
+        "「{name}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
+        "'{name}'이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
+        "'{name}' hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
+    ),
+    "The output {name} failed, so something is missing there: {why}": (
+        "輸出「{name}」出錯，所以那裡會少一些內容：{why}",
+        "输出“{name}”出错，所以那里会少一些内容：{why}",
+        "出力「{name}」が失敗したため、そこには一部が届いていません：{why}",
+        "출력 '{name}'이(가) 실패해 그곳에는 일부가 빠져 있습니다: {why}",
+        "Die Ausgabe '{name}' ist gescheitert, daher fehlt dort etwas: {why}",
+    ),
+    "The plugin {name} gives the model the same text again with every request, which costs more each time.": (
+        "外掛「{name}」每次請求都再給模型同一段文字，所以一次比一次貴。",
+        "插件“{name}”每次请求都再给模型同一段文字，所以一次比一次贵。",
+        "プラグイン「{name}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
+        "플러그인 '{name}'이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
+        "Das Plugin '{name}' gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
+    ),
     "The plugin '{name}' has a method {method}, which is not a hook of KT": (
         "外掛「{name}」有個方法 {method}，但 KT 沒有這個掛鉤，所以不會呼叫它",
         "插件“{name}”有个方法 {method}，但 KT 没有这个钩子，所以不会调用它",

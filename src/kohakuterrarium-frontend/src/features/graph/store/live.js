@@ -12,6 +12,9 @@ import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { waiterKey } from "@/features/shell/waiting/model"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
 import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { openSocket } from "@/platform/ws/wsUrl"
@@ -51,7 +54,17 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   const lastMessages = reactive({})
   const pulses = reactive({})
 
-  const model = computed(() => buildGraphModel(snapshot.value || { graphs: [] }))
+  // Who waits for the user is known in one place; as text, for most changes there keep it.
+  const waiting = useWaiting()
+  const conversations = useConversationsStore()
+  const waiters = computed(() =>
+    JSON.stringify(waiting.items.value.map((item) => waiterKey(item.sessionId, item.who)).sort()),
+  )
+  const model = computed(() => {
+    const keys = new Set(JSON.parse(waiters.value))
+    const asks = (raw, ids) => ids.some((id) => keys.has(waiterKey(id, raw.name)))
+    return buildGraphModel(snapshot.value || { graphs: [] }, asks)
+  })
 
   let refs = 0
   let refreshTimer = null
@@ -180,6 +193,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     refs += 1
     if (refs !== 1) return
     loading.value = !snapshot.value
+    conversations.startPolling()
     line.open()
     poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS, {
       spacing: TOGETHER_MS,
@@ -194,6 +208,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     poll = null
     if (refreshTimer) clearTimeout(refreshTimer)
     refreshTimer = null
+    conversations.stopPolling()
     line.close()
   }
 

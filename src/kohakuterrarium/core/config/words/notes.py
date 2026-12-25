@@ -202,6 +202,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{name}` 已经不存在，所以不加载；生物要问用户的话，请加上 `ask`",
         "`{name}` はもうないため、読み込みません。クリーチャーがユーザーに質問するなら `ask` を足してください",
         "`{name}`은(는) 더 이상 없어서 불러오지 않습니다. 크리처가 사용자에게 물어야 하면 `ask`를 추가하세요",
-        "`{name}` gibt es nicht mehr und wird weggelassen; ergänze `ask`, wenn die Kreatur den Benutzer fragen soll",
+        "`{name}` gibt es nicht mehr und wird weggelassen; ergänze `ask`, wenn die Kreatur den Nutzer fragen soll",
     ),
 }

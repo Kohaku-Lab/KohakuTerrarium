@@ -32,7 +32,7 @@ Text you paste stays text, however long it is.
 | A PDF of up to 20 pages | The text of its pages, with the rows and columns of tables kept, and a picture of each page for a model that sees pictures |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |
 | A sound, to a model that hears | The sound: up to 20 minutes, and the creature plays on from there with `read` |
-| A sound, to any other model | Its length, loudness (LUFS) and true peak, measured on your computer, with its name and place |
+| A sound, to any other model | Its length, loudness (LUFS) and true peak, measured on your computer, with its name and place, and a spectrogram if the model sees pictures |
 | A video, to a model that watches | The video, made small: up to 3 minutes, and `read` goes on |
 | A video, to any other model | Up to 12 pictures from it, its length and loudness, and its sound if the model hears |
 | An archive, a program, any other file over 10 MB | Its name, place and size |
@@ -64,8 +64,8 @@ then gets more pictures of that part.
 
 **What KT needs for it.** A sound or video goes as it is where the model takes its format: WAV and MP3
 to every model that hears, more formats to a Gemini on OpenRouter, MP4, MOV and WebM to one that watches.
-Other formats, a long recording that has to be cut, its loudness, and pictures from a video need a
-converter on the machine where the creature works. KT takes the first of these:
+For a WAV of 16 bit in mono or stereo KT also needs nothing more. Other formats, cutting them, their
+loudness and spectrogram, and pictures from a video need a converter on the machine where the creature works. KT takes the first of these:
 
 1. The Python package PyAV, with `pip install "kohakuterrarium[media]"`.
 2. PyAV as KT downloads it, 18 to 37 MB. The chat offers that with one button when a file needs it, ktui
@@ -95,6 +95,7 @@ message with its files in the box.
 - A message you take back before its turn takes its files along.
 - The creature works on its own copy, in `given_copies` beside them, and may change it. The file in
   the chat stays what you gave.
-- A fork of the session goes on with the same copy, as long as it is there.
+- A fork of the session has a copy of its own, as the file was at the fork. What either changes, the
+  other does not see.
 - Files saved in the creature's folder, and files given by path in ktui, belong to you: KT never
   deletes them.

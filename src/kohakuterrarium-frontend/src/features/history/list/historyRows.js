@@ -61,12 +61,12 @@ function repeats(line, label) {
 /**
  * Whether a saved session runs now: `running`, `crashed` (the server went
  * down under it), `shutdown` (the server was stopped), `coming` (the server is
- * bringing it back), `away` (its machine is not connected), or "" (stopped by the user, or a session too old to say).
+ * bringing it back), `away` (its machine is not connected), `elsewhere` (another KT has it open), or "" (stopped by the user, or a session too old to say).
  */
 export function sessionStatus(session) {
   const reason = session?.stop_reason
   if (reason === "crash") return "crashed"
-  if (["shutdown", "coming", "away"].includes(reason)) return reason
+  if (["shutdown", "coming", "away", "elsewhere"].includes(reason)) return reason
   if (!reason && session?.lifecycle?.live) return "running"
   return ""
 }
@@ -125,7 +125,7 @@ function notBackIn(session) {
  * label says it. All read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
- * the Gem that lives in it or who started it for the user, turn count, the
+ * the Gem that lives in it, the creature Studio raises in it (`studio`) or who started it for the user, turn count, the
  * latest exchange, whether the last turn `failed`, and the `damage` of its file:
  * `unreadable`, `repairable` (by resuming it), or "".
  */
@@ -138,6 +138,7 @@ export function historyRow(session) {
   const summary = plainLine(summaryText)
   const preview = extractTextPreview(session?.preview, 200)
   const first = firstSaid(session)
+  const studio = session?.studio || null
   const [from, name] = calledBy(session)
   const labelFrom = from || "recipe"
   const label = name || recipe
@@ -156,14 +157,16 @@ export function historyRow(session) {
     summary,
     summaryText,
     summaryFrom: (summary && session?.summary_source) || "",
-    config,
-    chip: recipe !== label && recipe !== config ? recipe : "",
+    // The files of one that Studio made have names of its own, which say nothing.
+    config: studio ? "" : config,
+    chip: !studio && recipe !== label && recipe !== config ? recipe : "",
+    studio,
     failed: Boolean(session?.last_turn_failed),
     damage: session?.damage || "",
     agents: present.length,
     agentNames: present,
     pwd: session?.pwd || "",
-    pwdName: baseName(session?.pwd),
+    pwdName: studio ? "" : baseName(session?.pwd),
     projectId: session?.project?.id || "",
     projectName: projectLabel(session?.project),
     preview,

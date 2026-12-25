@@ -1,8 +1,9 @@
 <template>
   <div class="kt-v2-line border-t" :data-test="`lab-recent-${row.key}`">
-    <div class="group flex items-start gap-1.5 pl-2 pr-3.5 py-2 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" role="button" tabindex="0" :aria-expanded="open" data-test="lab-recent-toggle" @click="$emit('toggle', row.key)" @keydown.enter="$emit('toggle', row.key)">
+    <div class="group relative flex items-start gap-1.5 pl-2 pr-3.5 py-2 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" @click="$emit('toggle', row.key)">
+      <RowButton :aria-expanded="open" :aria-labelledby="wordsId" data-test="lab-recent-toggle" />
       <span class="shrink-0 w-4 h-[1.125rem] flex items-center justify-center text-warm-400" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
-      <div class="min-w-0 flex-1">
+      <div :id="wordsId" class="min-w-0 flex-1">
         <p class="m-0 kt-text-body leading-[1.125rem] text-warm-800 dark:text-warm-100 break-words" :class="open ? 'whitespace-pre-wrap' : 'line-clamp-2'" :title="open ? '' : headline" data-test="lab-recent-headline">
           {{ headline }}<span v-if="open && row.summary && row.summaryFrom" class="kt-text-caption text-warm-400"> · {{ t(`lab.history.summary.${row.summaryFrom}`) }}</span>
         </p>
@@ -31,8 +32,9 @@
 
 <script setup>
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
-import { computed } from "vue"
+import { computed, useId } from "vue"
 
+import RowButton from "@/design/RowButton.vue"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
@@ -57,8 +59,10 @@ const STATUS_CHIP = {
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
+  elsewhere: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const { t } = useI18n()
+const wordsId = useId()
 const machine = computed(() => machineText(props.row, t))
 
 const headline = computed(() => recentHeadline(props.row))

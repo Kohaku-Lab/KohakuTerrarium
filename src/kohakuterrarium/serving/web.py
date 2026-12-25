@@ -32,6 +32,7 @@ from kohakuterrarium.serving.interpreter import (
     tune_server_interpreter,
 )
 from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -108,7 +109,7 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         sock.bind((host, port))
 
 
-class _SavingServer(uvicorn.Server):
+class _SavingServer(QuietServer):
     """A server that says when the app has closed and everything is saved."""
 
     def __init__(self, config: uvicorn.Config) -> None:

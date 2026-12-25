@@ -209,7 +209,7 @@ the guidance is left out while none of the listed renderers is attached.
 
 An `ImagePart` shows the model a picture. A `FilePart` with the `path` of a sound or a video, or with its bytes in
 `data_base64` and its `mime`, plays it to a model that takes it, and gives others its length, loudness and
-pictures from it. `start` and `seconds` choose a part.
+pictures: a spectrogram of the sound, or some from the video. `start` and `seconds` choose a part.
 
 A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three
@@ -746,6 +746,27 @@ See [Packages](packages.md).
 Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
 [Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
+
+## Leave the others their turn
+
+All creatures of a process share one event loop. Long work belongs behind an `await`; a function
+that blocks goes into a thread:
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+When a module or plugin does something that costs the others, KT goes on without it and names it
+with its package:
+
+| What the code does | What happens |
+|---|---|
+| Runs or sleeps without an `await` | After 3 seconds within a minute the conversation says who holds everything up. After 60 seconds the call is [ended](serving.md#when-the-server-stops-responding), after 10 minutes if it waits in one call. |
+| An input that returns at once every time | It is asked more slowly, and the next event waits for the one before. The log names it. |
+| An output that raises | The conversation says so once; the other outputs get everything. |
+| `pre_llm_call` that adds the same text with every request | The conversation says so once. For text the model should always have, use [`get_prompt_content`](plugins.md#prompt-contributions). |
 
 ## Troubleshooting
 

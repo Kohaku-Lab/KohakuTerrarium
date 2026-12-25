@@ -128,6 +128,14 @@ function mountActions({
   return { wrapper, api, show }
 }
 
+it.each([
+  [[{ type: "text", content: "Done." }], true],
+  [[{ type: "tool", name: "bash" }], false],
+])("offers to copy an answer only when it has words", (parts, offered) => {
+  const { api } = mountActions({ message: { id: "a1", role: "assistant", parts } })
+  expect(api.hasAnswerText.value).toBe(offered)
+})
+
 describe("useMessageRowActions clipboard ownership", () => {
   it.each(["instance", "message", "ABA"])(
     "ignores a late clipboard failure after %s identity changed without a host probe",

@@ -247,7 +247,9 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
-    assert "lamp.diff is gone" in screen()
+    # A long path pushes the words onto the next line of the card.
+    card = " ".join(row.partition("│")[2].strip() for row in app.screen())
+    assert "is gone" in card, screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -402,6 +404,10 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(0, "message alice"), "alice's chat")
         apps[0].inject({"key": "ctrl+k"})
         await _until(lambda: shows(0, "a name, a command"), "the palette")
+        # what the server keeps is found by name before the Settings page was ever open
+        apps[0].inject({"text": "log files"})
+        await _until(lambda: shows(0, "≡ Log files"), "a setting of the server")
+        apps[0].inject({"key": "ctrl+u"})
         await _type(apps[0], "start team")
         await _until(lambda: shows(0, "▦ pair"), "what there is to start")
         await _type(apps[0], "pair")
@@ -859,7 +865,10 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
-            assert "waits here" in _seen(app) or "waits here" in screen()
+            await _until(
+                lambda: "waits here" in _seen(app) or "waits here" in screen(),
+                "the reason it is held",
+            )
             assert server.requests == []
 
             await _settled()
@@ -1094,8 +1103,8 @@ else:
 
 
 class _Lines:
-    """The user's ``!`` lines: each leaves a helper and a program that has a window. Neither
-    has a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """The user's ``!`` lines in a server: each leaves a helper and a program that has a
+    window. The server is no part of their process group, so that a stop does not reach it.
     """
 
     def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
@@ -1113,7 +1122,7 @@ class _Lines:
         self.app.inject({"text": line}, {"key": "enter"})
         await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
         helper, shown, group = note.read_text(encoding="utf-8").split()
-        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        assert not hasattr(os, "getpgrp") or int(group) != os.getpgrp()
         self.open.add(int(shown))
         await _until(
             lambda: "noted by" in self._screen(), f"what the line to {how} says"
@@ -1318,7 +1327,7 @@ class TestKtuiWorkflow:
             for nth in (1, 2):
                 again = f"({nth} of 20)"
                 await _until(lambda: again in "\n".join(app.screen()), again)
-                assert "alt+t try now" in _key_line(app), _key_line(app)
+                await _until(lambda: "alt+t try now" in _key_line(app), "its key")
                 app.inject({"key": "alt+t"})
             await _until(lambda: "awake now" in _seen(app), "the answer at last")
             await _until(
@@ -1836,6 +1845,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
             await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
+            assert "17M tokens" in screen(), "and what it uses in a month"
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
             # the former name of the command leads there too
@@ -2034,6 +2044,20 @@ class TestKtuiWorkflow:
             app.inject({"key": "backspace"}, {"text": "0"}, {"key": "enter"})
             await _until(lambda: log_files.load_settings().keep_days == 20, "saved")
             await _until(lambda: "message solo" in _page_text(app), "the input back")
+
+            # ctrl+k finds one by its name and opens the list on it
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: "esc close" in _page_text(app), "the palette")
+            app.inject({"text": "window title"})
+            await _until(lambda: "≡ Window title" in _page_text(app), "the setting")
+            app.inject({"key": "enter"})
+            await _until(lambda: "type to filter" in _page_text(app), "the list")
+            app.inject({"key": "enter"})
+            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            app.inject({"key": "enter"})
+            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            app.inject({"key": "esc"})
+            await _until(lambda: "message solo" in _page_text(app), "the input again")
 
             await _type(app, "/config")
             await _until(

@@ -18,6 +18,7 @@ from kohakuterrarium.commands.read import (
     WaitCommand,
 )
 from kohakuterrarium.core.compact.window import (
+    answer_room,
     note_request,
     record_prompt_usage,
     sent_tokens,
@@ -721,8 +722,12 @@ class Controller:
         )
 
     async def request_messages(self) -> list[dict[str, Any]]:
-        """The conversation as the present model gets it: with its pins, and each given
-        file, picture and recording as that or as what stands for it."""
+        """The conversation as the present model gets it: with its pins, texts that fit
+        its context, and each given file, picture and recording as that or as what stands
+        for it. The results of its answer get the room that this leaves."""
+        await self.given.fit_texts(self.conversation.get_messages())
+        if self.executor is not None:
+            self.executor.answer_room = answer_room(self)
         messages = self.pinned.apply(
             self.conversation.to_messages(
                 slips=True, known_names=self.registry.known_names()

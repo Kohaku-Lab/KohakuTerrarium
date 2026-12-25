@@ -243,14 +243,14 @@ kt setup --check [--json]
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
 - `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
 - `--tutorial`：在練習資料夾（設定資料夾裡的 `practice`）上五堂短課：生物、改東西前的詢問、頻道、背景工作，以及關掉再回來的工作階段。沒有模型時是示範，回答事先寫好，工具、檔案和詢問都是真的。
-- `--check`：只說明是否已連接模型。已連接時結束代碼為 `0`。
+- `--check`：只說明是否已連接模型。已連接時結束碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
-儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
+儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
 
 ### `kt doctor`
 
@@ -1015,7 +1015,7 @@ kt self-uninstall [--purge] [-y|--yes]
 - `--purge`：連同工作階段、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
 - `-y`、`--yes`：不詢問。
 
-什麼都沒有移除時，結束代碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
+什麼都沒有移除時，結束碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
 
 ---
 
@@ -1135,6 +1135,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個供應商的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器程序：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器程序：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_LOOP_END_SECONDS` | 伺服器程序、`kt run`、`kt resume`：套件的程式碼執行這麼多秒都沒有 `await` 就結束它；等待中的呼叫是十倍。預設 `60`；設為 `0` 則不結束。 |
 | `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
 | `KT_NODE_PROCESS` | 伺服器程序：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |

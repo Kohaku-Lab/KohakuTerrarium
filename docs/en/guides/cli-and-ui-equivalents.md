@@ -42,7 +42,7 @@ Legend:
 | `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
 | `kt config show / path` | Settings → **Files** → file table | ✅ |
 | `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
-| `kt setup` | Settings → **Learn KT** | ✅ |
+| `kt setup` | Settings → **Providers** → **Connect a model**; the lessons under Settings → **Learn KT** | ✅ |
 | `kt config drive` | Settings → Behaviour → **Advanced** → **Drives** | ✅ |
 
 ## Sessions
@@ -114,7 +114,7 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt admin users/invitations` | **Admin** → **Users**, **Invitations** | ✅ |
+| `kt admin users/invitations` | **Admin** → **Accounts**, **Invitations** | ✅ |
 | `kt admin set-host-token/set-admin-token` | Admin → **Security** | ✅ |
 | `kt admin migrate` | None: KT must not run meanwhile | 🔧 |
 | `kt service install/uninstall/status/edit` | Settings → **Machines**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |

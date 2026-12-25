@@ -37,6 +37,9 @@ def test_the_hand_imports_only_what_the_desktop_has():
         for node in ast.walk(ast.parse(data)):
             if isinstance(node, ast.ImportFrom):
                 imported = [node.module]
+                if f"{node.module}.__init__" in own:
+                    # a name of an empty package is one of its files
+                    imported += [f"{node.module}.{one.name}" for one in node.names]
             elif isinstance(node, ast.Import):
                 imported = [alias.name for alias in node.names]
             else:

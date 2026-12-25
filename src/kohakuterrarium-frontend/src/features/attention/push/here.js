@@ -55,9 +55,9 @@ function tidy() {
 /** Say every change from now on, as long as the page lives. */
 function follow() {
   const tabs = useTabsStore()
-  const { appMode } = useAppMode()
+  const { inStudio } = useAppMode()
   sessions = computed(() => {
-    if (appMode.value === "studio") return []
+    if (inStudio.value) return []
     const shown = [tabs.activeId, ...Object.values(tabs.tabGroups).map((group) => group.activeId)]
     return [...new Set(shown.map((id) => shownBy(tabs.byId[id])).filter(Boolean))]
   })

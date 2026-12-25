@@ -71,6 +71,10 @@ export const useRoomsStore = defineStore("rooms", {
       await roomsAPI.decide(session, room, messageId, decided)
       await this.loadDecisions(session, room)
     },
+    /** Stop all members at once; they stay quiet until something new wakes them. */
+    async stopTeam(session, room) {
+      await roomsAPI.stop(session, room)
+    },
     /** Keep the rooms fresh until the returned function is called. */
     watch() {
       watchers += 1

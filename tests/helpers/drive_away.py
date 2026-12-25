@@ -1,6 +1,7 @@
 """A drive that is pulled out and comes back: open files on it are dead for good."""
 
 import ctypes
+import logging
 import os
 import sys
 from collections.abc import Iterator
@@ -65,6 +66,28 @@ def _kill_posix(folder: str) -> int:
     os.close(read)
     os.close(write)
     return killed
+
+
+@contextmanager
+def errors_as_text() -> Iterator[None]:
+    """Records of the log keep an error as text, and with it nothing that it had open.
+
+    A dead file that somebody still holds spoils its next opening on Linux.
+    """
+    make = logging.getLogRecordFactory()
+
+    def record(*args, **kwargs) -> logging.LogRecord:
+        made = make(*args, **kwargs)
+        if made.exc_info:
+            made.exc_text = logging.Formatter().formatException(made.exc_info)
+            made.exc_info = None
+        return made
+
+    logging.setLogRecordFactory(record)
+    try:
+        yield
+    finally:
+        logging.setLogRecordFactory(make)
 
 
 @contextmanager
