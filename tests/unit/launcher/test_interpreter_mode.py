@@ -198,7 +198,8 @@ def test_package_deps_reach_child_processes_that_import_the_release(
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
-    expected = [release, *deps, "boot"] if release_exported else ["boot"]
+    of_release = [release, os.path.join(release, "extra-dependencies")]
+    expected = [*of_release, *deps, "boot"] if release_exported else ["boot"]
     assert json.loads(result.stdout) == expected
 
 

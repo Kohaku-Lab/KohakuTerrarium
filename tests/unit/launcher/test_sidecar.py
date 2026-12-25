@@ -117,7 +117,8 @@ def test_first_launch_installs_reports_progress_and_serves_from_the_release(
     assert published["status"] == "ready" and published["port"] == 8123
     assert published["parent_pid"] == 77
     assert published["module_file"].startswith(str(site))
-    expected_prefix = [str(site), *(str(d) for d in deps_dirs)]
+    named = str(site / "extra-dependencies")
+    expected_prefix = [str(site), named, *(str(d) for d in deps_dirs)]
     assert (
         published["pythonpath"].split(os.pathsep)[: len(expected_prefix)]
         == expected_prefix
