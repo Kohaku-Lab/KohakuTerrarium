@@ -197,6 +197,7 @@ class RemoteAgent:
         self.llm_name = str(info.get("llm_name", "") or "")
         self.access: dict[str, Any] = _access(info)
         self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
@@ -234,6 +235,7 @@ class RemoteAgent:
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
         self.config_notes = _config_notes(info)
+        self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
