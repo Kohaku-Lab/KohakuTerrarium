@@ -1,7 +1,7 @@
 /**
  * API client for KohakuTerrarium backend.
  *
- * The ``baseURL`` is resolved dynamically per request:
+ * The address is resolved dynamically per request:
  *
  *   - **same-origin mode** (default, ``kt serve`` / web build): the
  *     hosts store has no active host; we send relative ``/api/...``
@@ -33,7 +33,7 @@
  * the LoginPane, ``admin`` opens the admin-token modal, then the original
  * request is retried.
  *
- * Resolution happens in an axios request interceptor so the SAME
+ * Resolution happens in a request interceptor so the SAME
  * ``api`` instance works for every consumer — no plumbing through
  * route components.  Components that need to react to host changes
  * subscribe to ``useHostsStore()`` directly.
@@ -44,8 +44,6 @@
  * app), and also keeps SSR / test bootstraps happy.
  */
 
-import axios from "axios"
-
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import {
@@ -55,8 +53,10 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/platform/api/apiDeadlines"
+import { createClient, sendByFetch } from "@/platform/api/client"
 import { askingAgain } from "@/platform/api/deadReads"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { requestBegins } from "@/platform/api/lineUse"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -178,23 +178,21 @@ async function followResume(sessionName, body, onProgress) {
   }
 }
 
-// ``baseURL`` stays empty so the interceptor controls every URL.
-const api = axios.create({
-  baseURL: "",
-  timeout: 30000,
-  adapter: askingAgain((config) => axios.getAdapter(axios.defaults.adapter, config)(config)),
-})
+const api = createClient({ timeout: 30000, adapter: askingAgain(sendByFetch) })
 
 /** A request without an answer after this lets the page look whether the server is there. */
 const LATE_MS = 6000
 const LATE_KEY = "__kt_late"
+const ENDED_KEY = "__kt_ended"
 
 api.interceptors.request.use((config) => {
   config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  config[ENDED_KEY] = requestBegins()
   return config
 })
 const settled = (config, answer) => {
   clearTimeout(config?.[LATE_KEY])
+  config?.[ENDED_KEY]?.()
   if (answer) heardServer()
 }
 api.interceptors.response.use(
@@ -317,6 +315,12 @@ export const configAPI = {
     return data
   },
 
+  /** Of the creature or recipe at `path`: `{description, wakes_at}`, seconds since 1970 or null. */
+  async beforeStart(path) {
+    const { data } = await api.get("/configs/creatures/before-start", { params: { path } })
+    return data
+  },
+
   /** @returns {Promise<ConfigItem[]>} */
   async listTerrariums() {
     const { data } = await api.get("/configs/terrariums")
@@ -330,7 +334,7 @@ export const configAPI = {
    * host's cwd (B5). Standalone mode keeps the original behavior.
    *
    * @param {{ onNode?: string }} [opts]
-   * @returns {Promise<{cwd: string, platform: string}>}
+   * @returns {Promise<{cwd: string, workdir: string, last_workdir: string, platform: string}>}
    */
   async getServerInfo(opts = {}) {
     const params = {}
@@ -662,7 +666,14 @@ export const terrariumAPI = {
     return data
   },
 
-  /** The inputs that wait until the creature's machine is back. */
+  /** Answer questions of a creature without its chat; `waiting` has the answers held for its machine. */
+  async sendAnswers(id, name, answers) {
+    const path = `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers`
+    const { data } = await api.post(path, { answers })
+    return data
+  },
+
+  /** The `inputs` and the `answers` that wait until the creature's machine is back. */
   async waitingInput(id, name) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
     return data
@@ -678,6 +689,14 @@ export const terrariumAPI = {
   async withdrawInput(id, name, eventId) {
     const { data } = await api.delete(
       `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
+  /** Take back the answer to a question that waits for a machine. */
+  async withdrawAnswer(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -1101,6 +1120,18 @@ export const sessionAPI = {
     return data
   },
 
+  /** The names of the sessions the user `pinned`, and of those put away (`hidden`). */
+  async getMarks() {
+    const { data } = await api.get("/sessions/marks")
+    return data
+  },
+
+  /** Set `pinned` or `hidden` of the sessions `names`; answers with all marks. */
+  async setMarks(names, changes) {
+    const { data } = await api.put("/sessions/marks", { names, ...changes })
+    return data
+  },
+
   /** How far the server's first look at its session files is, or null. */
   async indexReading() {
     const { data } = await api.get("/sessions/reading")
@@ -1205,8 +1236,12 @@ export const sessionAPI = {
     creature = "",
     gems = true,
     read = false,
+    hidden = true,
+    pinnedFirst = false,
   } = {}) {
     const params = { limit, offset }
+    if (!hidden) params.hidden = false
+    if (pinnedFirst) params.pinned_first = true
     if (after) params.after = after
     if (before) params.before = before
     if (creature) params.creature = creature
@@ -1821,6 +1856,15 @@ export const settingsAPI = {
   /** An empty name means the creature's own model. */
   async setCompactModel(name) {
     const { data } = await api.post("/settings/compact-model", { name })
+    return data
+  },
+  /** From how many tokens on an idle conversation is compacted: `{tokens, default}`, 0 for never. */
+  async getCompactIdle() {
+    const { data } = await api.get("/settings/compact-idle")
+    return data
+  },
+  async saveCompactIdle(tokens) {
+    const { data } = await api.put("/settings/compact-idle", { tokens })
     return data
   },
   // Raw config files (Settings → Advanced)

@@ -18,6 +18,8 @@ import { backToAsker, connecting } from "@/features/setup/state"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
@@ -50,7 +52,29 @@ beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(gems, fakeGemsAPI())
 })
-afterEach(() => wrapper.unmount())
+afterEach(() => {
+  wrapper.unmount()
+  _resetWaitingForTests()
+})
+
+it("says that it lives in another KT, and shows it once it came here", async () => {
+  const here = gems.get
+  gems.list = vi.fn(async () => [gemRow({ id: "ruby", state: "elsewhere", next_wake: null })])
+  gems.get = vi.fn(async () => {
+    throw Object.assign(new Error("409"), { response: { status: 409, data: { detail: "No." } } })
+  })
+  await open()
+  expect(part("gem-view").text()).toBe(
+    "This Gems lives in another KT that runs on this computer. Look there.",
+  )
+  expect(part("gem-wake").exists()).toBe(false)
+  gems.list = vi.fn(async () => [gemRow({ id: "ruby" })])
+  gems.get = here
+  await useGemsStore().load()
+  await flushPromises()
+  await flushPromises()
+  expect(part("gem-wake").exists()).toBe(true)
+})
 
 it("says what it used in the last days", async () => {
   gems.used = vi.fn(async () => ({
@@ -108,6 +132,33 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   const openTab = vi.spyOn(useTabsStore(), "openTab")
   await part("diary-session-s1").trigger("click")
   expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:s1" }))
+})
+
+it("shows what waits for the user above the diary, and opens it", async () => {
+  const row = { ...gemRow(), session_id: "graph_1" }
+  gems.get.mockResolvedValue(row)
+  const asked = { creature: "Ruby", id: "q_aaaaaa-1", text: "Merge it?", asked_at: 5, wait: false }
+  const session = {
+    runtime_id: "graph_1",
+    is_live: true,
+    title: "Ruby",
+    creatures: [],
+    questions: [asked],
+  }
+  useConversationsStore().rows = [
+    session,
+    {
+      ...session,
+      runtime_id: "graph_2",
+      questions: [{ ...asked, id: "q_bbbbbb-1", text: "Not hers" }],
+    },
+  ]
+  await open()
+  expect(part("gem-asks").text()).toContain("Merge it?")
+  expect(part("gem-asks").text()).not.toContain("Not hers")
+  const opened = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
+  await part("gem-ask-q_aaaaaa-1").trigger("click")
+  expect(opened).toHaveBeenCalledWith("graph_1", "chat")
 })
 
 it("shows what it did in a conversation without a click, and no cost of a wake", async () => {
@@ -313,10 +364,10 @@ it("opens each of its views at the top", async () => {
   await open()
   await part("gem-view-settings").trigger("click")
   await flushPromises()
-  wrapper.get("main").element.scrollTop = 300
+  wrapper.get("[data-test=gem-view]").element.scrollTop = 300
   await part("gem-view-diary").trigger("click")
   await flushPromises()
-  expect(wrapper.get("main").element.scrollTop).toBe(0)
+  expect(wrapper.get("[data-test=gem-view]").element.scrollTop).toBe(0)
 })
 
 it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {

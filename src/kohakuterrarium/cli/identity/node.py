@@ -1,5 +1,6 @@
 """``kt config node``: where the creatures of a server run."""
 
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.laboratory.node.settings import (
     VARIABLE,
@@ -15,7 +16,8 @@ def show_cli() -> int:
     print(f"process: {settings.process}")
     print(f"idle_minutes: {settings.idle_minutes:g}")
     if (chosen := process_from_environment()) is not None:
-        print(f"{VARIABLE}={chosen} goes before it")
+        first = "The variable {name} goes before it: {value}"
+        print(say(first, name=VARIABLE, value=chosen))
     return 0
 
 
@@ -33,7 +35,7 @@ def set_cli(field: str, value: str) -> int:
     try:
         save_settings({field: _read(field, value)})
     except ConfigError as exc:
-        print(exc)
+        print(reason(exc))
         return 1
-    print("A server reads it when it starts")
+    print(say("A server takes this at its next start."))
     return show_cli()

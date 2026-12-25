@@ -13,7 +13,7 @@ from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.builtins.user_commands import list_builtin_user_commands
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.laboratory.node.apart.process import VENV_LAUNCHER
-from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.serving.interpreter import (
     end_loading,
     tune_server_interpreter,
@@ -101,13 +101,14 @@ def main() -> int:
     run_state.SERVER_KEY = order.server_key
     speaks_from("server")
     set_process_name(order.process_name)
-    configure_utf8_stdio(log=True)
+    # Before the first line of the log, which begins a file of its own otherwise.
     enable_file_logging(order.log_name)
+    configure_utf8_stdio(log=True)
     set_level(order.log_level)
     if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)
     raise_fd_limit(log=True)
-    trust_as_windows_does()
+    trust_as_the_system_does()
     tune_server_interpreter()
     logger.info("node process starts", why=order.why, session_dir=order.session_dir)
     try:

@@ -2,7 +2,7 @@
 
 import inspect
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -46,9 +46,13 @@ class DefaultMaxOutput(int):
         room = room or current_room()
         limit = room.of(self)
         if room.round is not None:
-            share = room.round.share * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS
-            limit = min(limit, share)
+            limit = min(limit, self.of_tokens(room.round.share))
         return DefaultMaxOutput(limit)
+
+    @classmethod
+    def of_tokens(cls, tokens: int) -> "DefaultMaxOutput":
+        """The limit that holds for ``tokens``."""
+        return cls(tokens * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS)
 
 
 # The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.
@@ -341,6 +345,9 @@ class BaseTool(UIOwnerMixin):
     # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
 
+    # A call is itself a question that the user answers: approvals ask nothing before it.
+    asks_the_user: ClassVar[bool] = False
+
     # Clients show what :meth:`draft` finds in a call the model still writes.
     shows_draft: ClassVar[bool] = False
 
@@ -372,6 +379,18 @@ class BaseTool(UIOwnerMixin):
     # The tool picks hosts at run time: network=deny refuses the call, an allowlist
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
+
+    def touches(
+        self, args: dict[str, Any], context: "ToolContext | None" = None
+    ) -> Iterable[tuple[str, Any]]:
+        """What a call reaches that the declared arguments do not say, for the sandbox.
+
+        Pairs of a kind and what it is about: ``("read", path)``, ``("write", path)``,
+        ``("url", address)``, ``("command", argv)`` for a program that the tool starts
+        on this computer by itself, and ``("program", argv)`` for one in a container or
+        on another computer. ``args`` are as the model wrote them, maybe wrong.
+        """
+        return ()
 
     # False for work that has nothing to do with the working directory, as on a screen;
     # an approval then does not name the directory.

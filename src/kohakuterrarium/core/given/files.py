@@ -1,7 +1,6 @@
 """Pictures and files a creature is given become files of its session, once each."""
 
 import base64
-import hashlib
 import re
 from collections.abc import Iterable
 from itertools import count
@@ -10,60 +9,68 @@ from typing import Any
 
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.shelf import FILES, keep_file, numbered
 from kohakuterrarium.core.pointing import is_pointing
 from kohakuterrarium.core.tools.output import (
     artifact_served_url,
+    materialize_file_part,
     materialize_image_part,
 )
-from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.llm.media.played import VIDEO, kind_of
+from kohakuterrarium.llm.media.reference import (
+    artifact_reference,
+    session_media_path,
+)
 from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
-from kohakuterrarium.session.store.records.artifacts import DELETED_SUFFIX
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    write_artifact_bytes,
+)
 from kohakuterrarium.session.store.records.mentions import mentioned
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-PICTURES, FILES = FOLDERS = ("given_images", "given_files")
+PICTURES = "given_images"
+FOLDERS = (PICTURES, FILES)
+# The copies a creature opens and may change; the given ones stay what they were.
+COPIES = "given_copies"
+_COPY_DIGITS = 16
 # What every client shows and every provider takes; anything else stays inline.
 _INLINE = re.compile(r"^data:image/(png|jpe?g|gif|webp);base64,", re.IGNORECASE)
-_STEM_CHARS, _SUFFIX_CHARS = 60, 20
-# The fields of a file part that hold its content.
-_HELD = ("content", "data_base64", "encoding", "is_inline")
 
 
-def file_name(given: str) -> str:
-    """``given`` as the name of a file on any system."""
-    name = given.replace("\\", "/").rpartition("/")[2]
-    name = re.sub(r"[^\w.\- ()]", "_", name).strip(". ") or "file"
-    suffix = Path(name).suffix[:_SUFFIX_CHARS]
-    stem = name[: -len(suffix)] if suffix else name
-    return f"{stem[:_STEM_CHARS].rstrip('. ') or 'file'}{suffix}"
+def _given_as(address: str) -> tuple[str, str, str] | None:
+    """The folder, digest and name of the given file at ``address``; None for others."""
+    reference = artifact_reference(address or "")
+    place = PurePosixPath(reference[1]).parts if reference else ()
+    return place if len(place) == 3 and place[0] in FOLDERS else None
 
 
-def inline_bytes(part: FilePart) -> bytes | None:
-    """The bytes a file part carries itself; None when it names a file."""
-    if part.path or is_pointing(part):
-        return None
-    if part.data_base64 is not None:
-        return base64.b64decode(part.data_base64)
-    return None if part.content is None else part.content.encode("utf-8")
+def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Path:
+    """The creature's own copy of the given file at ``address`` (blocking).
 
-
-def keep_file(raw: bytes, name: str, shelf: Any) -> tuple[str, Path]:
-    """Write a given file into ``shelf`` once; its name there and its path (blocking).
-
-    A copy that somebody changed there stays as it is.
+    It is in the session that has the given file, so a fork beside it opens the same.
+    With ``unchanged`` it is one that nobody has changed. A file that was not kept
+    here as a given one is its own copy. Raises as :func:`session_media_path` does.
     """
-    name = file_name(name)
-    folder = f"{FILES}/{hashlib.sha256(raw).hexdigest()}"
+    path = session_media_path(address, session_path=session_path)
+    if path is None or (given := _given_as(address)) is None:
+        return path
+    _, digest, name = given
+    folder = f"{COPIES}/{digest[:_COPY_DIGITS]}"
+    artifacts = path.parents[2]
+    raw = None
     for number in count(1):
-        suffix = Path(name).suffix
-        called = name if number == 1 else f"{Path(name).stem} ({number}){suffix}"
-        path = shelf.artifacts_dir / folder / called
-        if not path.exists():
-            return f"{folder}/{called}", shelf.write_artifact(f"{folder}/{called}", raw)
-        if path.is_file() and path.read_bytes() == raw:
-            return f"{folder}/{called}", path
+        called = f"{folder}/{numbered(name, number)}"
+        copy = artifacts / called
+        if copy.exists() and not unchanged:
+            return copy
+        raw = path.read_bytes() if raw is None else raw
+        if not copy.exists():
+            return write_artifact_bytes(artifacts, called, raw)
+        if copy.is_file() and copy.read_bytes() == raw:
+            return copy
 
 
 def _typed(item: Any) -> Any:
@@ -71,6 +78,11 @@ def _typed(item: Any) -> Any:
 
 
 def _is_inline(item: Any) -> bool:
+    if kind_of(item):
+        meta = item.get("meta") or {}
+        inside = [*(meta.get("frames") or ()), meta.get("sound")]
+        own = (item.get(item["type"]) or {}).get("url") or ""
+        return own.startswith("data:") or any(map(_is_inline, filter(None, inside)))
     part = _typed(item)
     if isinstance(part, ImagePart):
         return bool(_INLINE.match(part.url or ""))
@@ -85,19 +97,32 @@ def _has_inline(content: Any) -> bool:
 def _kept(item: Any, store: Any) -> Any:
     if not _is_inline(item):
         return item
+    if kind_of(item):
+        return _kept_recording(item, store)
     part = _typed(item)
     if isinstance(part, ImagePart):
         # The name does not tell the time, so the same picture is one file.
         stem = Path(part.source_name or "").stem or "image"
         kept = materialize_image_part(part, store, subdir=PICTURES, stem_hint=stem)
     else:
-        raw = inline_bytes(part)
-        name, path = keep_file(raw, part.name or "", store)
-        said = part.to_dict()
-        file = {key: said["file"][key] for key in said["file"] if key not in _HELD}
-        file |= {"path": artifact_served_url(store, name, path), "size": len(raw)}
-        kept = content_part_from_dict({**said, "file": file})
+        kept = materialize_file_part(part, store)
     return kept.to_dict() if isinstance(item, dict) else kept
+
+
+def _kept_recording(part: dict[str, Any], store: Any) -> dict[str, Any]:
+    """A sound or a video whose bytes, pictures and sound are files."""
+    held, meta = part[part["type"]], dict(part.get("meta") or {})
+    if held["url"].startswith("data:"):
+        raw = base64.b64decode(held["url"].partition(",")[2])
+        ending = "mp4" if kind_of(part) == VIDEO else held["format"]
+        stem = Path(meta.get("source_name") or "recording").stem
+        name, path = keep_file(raw, f"{stem}.{ending}", store)
+        held = {**held, "url": artifact_served_url(store, name, path)}
+    if meta.get("frames"):
+        meta["frames"] = [_kept(one, store) for one in meta["frames"]]
+    if meta.get("sound"):
+        meta["sound"] = _kept_recording(meta["sound"], store)
+    return {**part, part["type"]: held, "meta": meta}
 
 
 def as_session_files(content: Any, store: Any) -> Any:
@@ -123,10 +148,8 @@ def _digests(content: Any) -> set[tuple[str, str]]:
     found = set()
     for part in map(_typed, content if isinstance(content, list) else ()):
         address = part.url if isinstance(part, ImagePart) else getattr(part, "path", "")
-        reference = artifact_reference(address or "")
-        place = PurePosixPath(reference[1]).parts if reference else ()
-        if len(place) == 3 and place[0] in FOLDERS:
-            found.add((place[0], place[1]))
+        if given := _given_as(address):
+            found.add(given[:2])
     return found
 
 

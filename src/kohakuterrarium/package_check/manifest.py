@@ -36,12 +36,14 @@ from kohakuterrarium.modules.tool.base import BaseTool, not_a_tool
 from kohakuterrarium.modules.user_command.base import BaseUserCommand
 from kohakuterrarium.package_check.fault import Faults
 from kohakuterrarium.package_check.places import Lines, place_in_code
+from kohakuterrarium.package_check.words import WordsCheck
 from kohakuterrarium.packages.installed.needed import notes_on_use, without_comments
 from kohakuterrarium.packages.manifest import manifest_notes
 from kohakuterrarium.packages.marketplace.marketplace import untried_note
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.ui import parse_ui_slot
 from kohakuterrarium.packages.walk import manifest_entry_rel_path
+from kohakuterrarium.packages.words import LISTED
 from kohakuterrarium.skills.discovery import load_skill_from_path, skill_file
 from kohakuterrarium.stickers.pack import read_pack
 from kohakuterrarium.terrarium.drive.registration.registration import (
@@ -82,6 +84,8 @@ class ManifestCheck:
         )
         self.lines = Lines(self.file)
         self.loader = ModuleLoader(root)
+        # The options of each tool and plugin whose code could be read.
+        self.options: dict[tuple[str, str], dict[str, Any]] = {}
         ensure_package_importable(name)
 
     def tell(self, text: str, *steps: str | int, minor: bool = False) -> None:
@@ -120,6 +124,26 @@ class ManifestCheck:
                     self._one(check, kind, i, entry)
         if (slot := parse_ui_slot(self.record)) is not None and slot.error:
             self.tell(f"`ui`: {slot.error}", "ui")
+        self._words(manifest)
+
+    def _words(self, manifest: dict[str, Any]) -> None:
+        """What the package says of its modules in other languages."""
+        words = WordsCheck(self.root, self.faults)
+        for module_type, kind in LISTED.items():
+            entries = manifest.get(kind)
+            for entry in entries if isinstance(entries, list) else ():
+                name = entry.get("name") if isinstance(entry, dict) else None
+                if not name or self._is_other(module_type, name):
+                    continue
+                known = {} if kind == "subagents" else None
+                options = self.options.get((module_type, name), known)
+                words.module(module_type, name, options)
+        words.run()
+
+    def _is_other(self, module_type: str, name: str) -> bool:
+        """Whether a tool is known to be one of the other kind of tools."""
+        other = {"tool": "native_tool", "native_tool": "tool"}.get(module_type)
+        return (other, name) in self.options
 
     def _one(self, check: Callable[..., None], kind: str, i: int, entry: dict) -> None:
         """Check one entry; what its code raises is told where that happened."""
@@ -164,7 +188,7 @@ class ManifestCheck:
                 SpecifierSet(constraint)
             except InvalidSpecifier:
                 self.tell(
-                    f"`framework` is no range of versions: {constraint}; write for "
+                    f"`framework` is not a range of versions: {constraint}; write for "
                     "example `>=3.0,<4.0`",
                     "framework",
                 )
@@ -214,11 +238,27 @@ class ManifestCheck:
         try:
             made = self.loader.load_instance(module, name, "package", part=part)
         except OptionsError:
+            self._note_options(entry["name"], found)
             return  # A creature that uses it gives them.
         if isinstance(made, BaseTool) and (why := not_a_tool(made)):
             raise ModuleLoadError(why)
+        self._note_options(entry["name"], made)
         for note in misnamed_hooks(made) if isinstance(made, BasePlugin) else ():
             self.tell(note, kind, i, minor=True)
+
+    def _note_options(self, name: str, part: Any) -> None:
+        """Remember which options ``part``, a tool or a plugin or its class, declares."""
+        if getattr(part, "is_provider_native", False):
+            module_type, declared = "native_tool", "provider_native_option_schema"
+        elif hasattr(part, "runtime_option_schema"):
+            module_type, declared = "tool", "runtime_option_schema"
+        else:
+            module_type, declared = "plugin", "option_schema"
+        try:
+            schema = getattr(part, declared)()
+        except Exception:
+            return  # Not known: a class alone may not be able to say it.
+        self.options[(module_type, name)] = schema or {}
 
     def _chat_app(self, kind: str, i: int, entry: dict) -> None:
         if unfinished := unfinished_entry(self.name, _CHAT_APP.kind, entry):

@@ -31,6 +31,31 @@ function mountMessage(store, pinia) {
   })
 }
 
+it("names who wrote it in a copy that somebody gave, and the reader where they went on", () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const typed = (turn, content, more = {}) => ({
+    type: "user_message",
+    content,
+    event_id: turn,
+    turn_index: turn,
+    branch_id: 1,
+    ...more,
+  })
+  const injected = { type: "user_input_injected", written_by: "mira" }
+  const { messages } = _replayEvents(
+    [],
+    [typed(1, "hello", { written_by: "mira" }), typed(2, "wait", injected), typed(3, "mine")],
+  )
+  const said = messages
+    .filter((one) => one.role === "user")
+    .map((message, messageIdx) => {
+      const props = { message, messageIdx, tabId: "main" }
+      return mount(ChatMessage, { props, global: { plugins: [pinia] } }).text()
+    })
+  expect(said.map((text) => text.includes("mira"))).toEqual([true, true, false])
+})
+
 function goodErrorGoodEvents({ partial = false } = {}) {
   let id = 0
   const next = () => ++id
@@ -329,9 +354,9 @@ describe("ChatMessage branch operations", () => {
     } finally {
       vi.unstubAllGlobals()
     }
-    await toolbar.get('[aria-label="Previous regen"]').trigger("click")
+    await toolbar.get('[aria-label="Previous version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 1, "main")
-    await wrapper.get('[aria-label="Next regen"]').trigger("click")
+    await wrapper.get('[aria-label="Next version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 3, "main")
   })
 
@@ -425,12 +450,12 @@ describe("ChatMessage branch operations", () => {
 
     expect(assistant.parts.map((part) => part.content).join("")).toBe("partial")
     const assistantWrapper = mountTranscriptMessage(pinia, assistant)
-    expect(assistantWrapper.findAll('[aria-label="Previous regen"]')).toHaveLength(1)
-    expect(assistantWrapper.findAll('[aria-label="Next regen"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Previous version of the reply"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Next version of the reply"]')).toHaveLength(1)
     const errorWrapper = mountTranscriptMessage(pinia, error, 1)
     expect(errorWrapper.text()).toContain("APIError")
     expect(errorWrapper.find(".chat-msg-actions").exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Previous regen"]').exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Next regen"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Previous version of the reply"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Next version of the reply"]').exists()).toBe(false)
   })
 })

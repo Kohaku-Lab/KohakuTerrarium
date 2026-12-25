@@ -40,7 +40,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** The session's drives: how each stands and who has it; a row opens it, and a button creates one when this machine runs any kind. */
 const ctx = useSessionV2()
 const { t } = useI18n()
-const { standing, change } = useDriveText()
+const { standing, change, kind } = useDriveText()
 const now = useNow(30000)
 const { store } = useSessionDrives(ctx)
 // An empty list may only mean that the machine with the drives is not here.
@@ -51,7 +51,7 @@ onMounted(async () => (kinds.value = await creatableKinds(ctx.instance.value?.ho
 
 function line(record) {
   const who = assigneeName(record, names.value)
-  return [standing(record), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
+  return [standing(record), who || t("touch.drive.nobody"), kind(record.kind)].filter(Boolean).join(" · ")
 }
 
 const names = computed(() => creatureNames(ctx.instance.value))

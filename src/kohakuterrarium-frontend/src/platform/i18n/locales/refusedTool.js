@@ -5,10 +5,17 @@ export default {
     "chat.refusedTool.key": "Enter it again in the settings.",
     "chat.refusedTool.no_sign_in": "Sign in there in the settings.",
     "chat.refusedTool.sign_in": "Sign in again in the settings.",
-    "chat.refusedTool.credit": "Pay for it there.",
-    "chat.refusedTool.limit": "It comes back later, or you raise it in your account.",
+    "chat.refusedTool.credit": "Add credit there.",
+    "chat.refusedTool.limit": "It resets later, or you can raise it in your account.",
     "chat.refusedTool.wait": "Try again a little later.",
-    "chat.refusedTool.unreached": "Check the connection of this computer.",
+    "chat.refusedTool.unreached":
+      "Check the connection of this computer. If its network needs a proxy, set HTTPS_PROXY to the address of the proxy and start KT again.",
+    "chat.refusedTool.untrusted":
+      "The network may put its own certificate in place of the real one. Ask whoever runs it for the certificate file, add it to the certificates of the system or set SSL_CERT_FILE to its path, and start KT again.",
+    "chat.refusedTool.proxy":
+      "Check the address of the proxy, or ask whoever runs the network to allow the connection.",
+    "chat.refusedTool.proxy_sign_in":
+      "Put them into its address, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, and start KT again.",
     "chat.refusedTool.model": "Choose another model.",
     "chat.refusedTool.content": "Ask for something else.",
     "chat.refusedTool.size": "Give it less at once.",
@@ -34,7 +41,13 @@ export default {
     "chat.refusedTool.credit": "到那裡儲值。",
     "chat.refusedTool.limit": "之後會恢復，你也可以在帳號裡提高上限。",
     "chat.refusedTool.wait": "過一會兒再試。",
-    "chat.refusedTool.unreached": "檢查這台電腦的網路連線。",
+    "chat.refusedTool.unreached":
+      "檢查這台電腦的網路連線。如果這個網路要經過代理，把 HTTPS_PROXY 設成代理的位址，再重新啟動 KT。",
+    "chat.refusedTool.untrusted":
+      "這個網路可能把憑證換成了自己的。向管理網路的人要憑證檔案，加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，再重新啟動 KT。",
+    "chat.refusedTool.proxy": "檢查代理的位址，或請管理網路的人放行這個連線。",
+    "chat.refusedTool.proxy_sign_in":
+      "把它們寫進代理的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
     "chat.refusedTool.model": "換一個模型。",
     "chat.refusedTool.content": "換一個要求。",
     "chat.refusedTool.size": "一次少給一點。",
@@ -50,7 +63,7 @@ export default {
     "chat.refusedTool.mcpSignIn": "到 MCP 設定填入有效的權杖。",
     "chat.refusedTool.reason": "原因：{said}",
     "chat.refusedTool.askHost": "這只有管理這個 KT 的人能改。",
-    "chat.refusedTool.openMcp": "打開 MCP 設定",
+    "chat.refusedTool.openMcp": "開啟 MCP 設定",
   },
   "zh-CN": {
     "chat.refusedTool.no_key": "到设置里输入。",
@@ -60,7 +73,13 @@ export default {
     "chat.refusedTool.credit": "到那里充值。",
     "chat.refusedTool.limit": "之后会恢复，你也可以在账号里提高上限。",
     "chat.refusedTool.wait": "过一会儿再试。",
-    "chat.refusedTool.unreached": "检查这台电脑的网络连接。",
+    "chat.refusedTool.unreached":
+      "检查这台电脑的网络连接。如果这个网络要经过代理，把 HTTPS_PROXY 设成代理的地址，再重新启动 KT。",
+    "chat.refusedTool.untrusted":
+      "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
+    "chat.refusedTool.proxy": "检查代理的地址，或请管理网络的人放行这个连接。",
+    "chat.refusedTool.proxy_sign_in":
+      "把它们写进代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
     "chat.refusedTool.model": "换一个模型。",
     "chat.refusedTool.content": "换一个要求。",
     "chat.refusedTool.size": "一次少给一点。",
@@ -81,27 +100,34 @@ export default {
   ja: {
     "chat.refusedTool.no_key": "設定で入力してください。",
     "chat.refusedTool.key": "設定でもう一度入力してください。",
-    "chat.refusedTool.no_sign_in": "設定でサインインしてください。",
-    "chat.refusedTool.sign_in": "設定でもう一度サインインしてください。",
+    "chat.refusedTool.no_sign_in": "設定でログインしてください。",
+    "chat.refusedTool.sign_in": "設定でもう一度ログインしてください。",
     "chat.refusedTool.credit": "そこで支払ってください。",
-    "chat.refusedTool.limit": "あとで戻ります。アカウントで上限を上げることもできます。",
+    "chat.refusedTool.limit": "時間がたつとまた使えます。アカウントで上限を上げることもできます。",
     "chat.refusedTool.wait": "少し待ってからもう一度試してください。",
-    "chat.refusedTool.unreached": "このコンピューターの接続を確かめてください。",
+    "chat.refusedTool.unreached":
+      "このコンピューターの接続を確かめてください。プロキシが必要なネットワークなら、HTTPS_PROXY にそのアドレスを設定し、KT を起動し直してください。",
+    "chat.refusedTool.untrusted":
+      "ネットワークが証明書を独自のものに置き換えているのかもしれません。管理者に証明書ファイルをもらい、システムの証明書に加えるか SSL_CERT_FILE にそのパスを設定して、KT を起動し直してください。",
+    "chat.refusedTool.proxy":
+      "プロキシのアドレスを確かめるか、ネットワークの管理者に接続の許可を頼んでください。",
+    "chat.refusedTool.proxy_sign_in":
+      "プロキシのアドレスに入れて (HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、KT を起動し直してください。",
     "chat.refusedTool.model": "別のモデルを選んでください。",
     "chat.refusedTool.content": "別の内容を頼んでください。",
     "chat.refusedTool.size": "一度に渡す量を減らしてください。",
     "chat.refusedTool.gone": "アドレスを確かめてください。",
     "chat.refusedTool.blocked": "ページを自分で開いて、必要な部分をここに貼ってください。",
     "chat.refusedTool.repository":
-      "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にサインインします。たとえば gh auth login です。",
+      "アドレスを確かめてください。非公開のリポジトリなら、先にこのコンピューターで Git へのログインが必要です（例：gh auth login）。",
     "chat.refusedTool.choose": "{tool} のオプションで別のサービスも選べます。",
     "chat.refusedTool.mcpCommand": "MCP の設定でコマンドを確かめてください。",
     "chat.refusedTool.mcpStarting":
       "初回の起動ではまだダウンロード中かもしれません。少し待ってもう一度試すか、MCP 設定で秒数を増やしてください。",
     "chat.refusedTool.mcpAddress": "動いていることと、MCP の設定にあるアドレスを確かめてください。",
-    "chat.refusedTool.mcpSignIn": "MCP の設定で有効なトークンを入れてください。",
+    "chat.refusedTool.mcpSignIn": "MCP の設定で有効なトークンを入力してください。",
     "chat.refusedTool.reason": "原因：{said}",
-    "chat.refusedTool.askHost": "これを変えられるのは、この KT を動かしている人だけです。",
+    "chat.refusedTool.askHost": "これを変えられるのは、この KT の管理者だけです。",
     "chat.refusedTool.openMcp": "MCP の設定を開く",
   },
   ko: {
@@ -110,9 +136,16 @@ export default {
     "chat.refusedTool.no_sign_in": "설정에서 로그인하세요.",
     "chat.refusedTool.sign_in": "설정에서 다시 로그인하세요.",
     "chat.refusedTool.credit": "그곳에서 결제하세요.",
-    "chat.refusedTool.limit": "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다.",
+    "chat.refusedTool.limit": "시간이 지나면 다시 쓸 수 있고, 계정에서 한도를 올릴 수도 있습니다.",
     "chat.refusedTool.wait": "잠시 뒤에 다시 해 보세요.",
-    "chat.refusedTool.unreached": "이 컴퓨터의 인터넷 연결을 확인하세요.",
+    "chat.refusedTool.unreached":
+      "이 컴퓨터의 인터넷 연결을 확인하세요. 프록시가 필요한 네트워크라면 HTTPS_PROXY에 프록시 주소를 설정하고 KT를 다시 시작하세요.",
+    "chat.refusedTool.untrusted":
+      "네트워크가 인증서를 자체 인증서로 바꾸었을 수 있습니다. 관리자에게 인증서 파일을 받아 시스템 인증서에 추가하거나 SSL_CERT_FILE에 그 경로를 설정하고 KT를 다시 시작하세요.",
+    "chat.refusedTool.proxy":
+      "프록시 주소를 확인하거나 네트워크 관리자에게 연결을 허용해 달라고 하세요.",
+    "chat.refusedTool.proxy_sign_in":
+      "프록시 주소에 넣고(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) KT를 다시 시작하세요.",
     "chat.refusedTool.model": "다른 모델을 고르세요.",
     "chat.refusedTool.content": "다른 내용을 부탁하세요.",
     "chat.refusedTool.size": "한 번에 주는 양을 줄이세요.",
@@ -138,18 +171,25 @@ export default {
     "chat.refusedTool.credit": "Lade es dort auf.",
     "chat.refusedTool.limit": "Es kommt später wieder, oder du erhöhst es in deinem Konto.",
     "chat.refusedTool.wait": "Versuche es etwas später noch einmal.",
-    "chat.refusedTool.unreached": "Prüfe die Verbindung dieses Computers.",
+    "chat.refusedTool.unreached":
+      "Prüfe die Verbindung dieses Computers. Braucht sein Netz einen Proxy, setze HTTPS_PROXY auf dessen Adresse und starte KT neu.",
+    "chat.refusedTool.untrusted":
+      "Vielleicht ersetzt das Netz das Zertifikat durch ein eigenes. Lass dir von der Verwaltung die Zertifikatsdatei geben, füge sie den Zertifikaten des Systems hinzu oder setze SSL_CERT_FILE auf ihren Pfad, und starte KT neu.",
+    "chat.refusedTool.proxy":
+      "Prüfe die Adresse des Proxys, oder bitte die Verwaltung des Netzes, die Verbindung zu erlauben.",
+    "chat.refusedTool.proxy_sign_in":
+      "Schreibe sie in seine Adresse, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und starte KT neu.",
     "chat.refusedTool.model": "Wähle ein anderes Modell.",
     "chat.refusedTool.content": "Bitte um etwas anderes.",
     "chat.refusedTool.size": "Gib ihm weniger auf einmal.",
     "chat.refusedTool.gone": "Prüfe die Adresse.",
     "chat.refusedTool.blocked": "Öffne die Seite selbst und füge hier ein, was wichtig ist.",
     "chat.refusedTool.repository":
-      "Prüfe die Adresse. Für ein privates melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
+      "Prüfe die Adresse. Bei einem privaten Repository melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
     "chat.refusedTool.choose": "In den Optionen von {tool} lässt sich ein anderer Dienst wählen.",
     "chat.refusedTool.mcpCommand": "Prüfe den Befehl in den MCP-Einstellungen.",
     "chat.refusedTool.mcpStarting":
-      "Beim ersten Start wird es vielleicht noch heruntergeladen. Versuche es gleich noch einmal, oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
+      "Beim ersten Start wird er vielleicht noch heruntergeladen. Versuche es gleich noch einmal oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
     "chat.refusedTool.mcpAddress":
       "Prüfe, ob er läuft, und seine Adresse in den MCP-Einstellungen.",
     "chat.refusedTool.mcpSignIn": "Gib ihm in den MCP-Einstellungen ein gültiges Token.",

@@ -42,21 +42,25 @@ export default {
       `${count} account${Number(count) === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
+    "audit.accounts.unsaved_logins.title": ({ count }) =>
+      `The disk is full: ${count} login${Number(count) === 1 ? " is" : "s are"} not saved`,
+    "audit.accounts.unsaved_logins.meaning":
+      "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.",
     "audit.level.note": "Only for your information",
     "audit.level.chosen": "Follows from your settings",
-    "audit.reach.page_refused.title": "Refused: requests of the website {page} ({count})",
+    "audit.reach.page_refused.title": "Refused: requests from the website {page} ({count})",
     "audit.reach.page_refused.meaning":
       "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.",
     "audit.reach.public_allowed.title":
-      "Requests from the internet and of websites are answered without a login",
+      "Requests from the internet and from websites are answered without a login",
     "audit.reach.public_allowed.meaning":
       "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and a website open in a browser on this computer, can run commands here.",
     "audit.reach.token_local.title": "This computer is not asked for the server token",
     "audit.reach.token_local.meaning":
-      "Requests from this computer are answered without it, also those of a website open in a browser here. Other computers need the token.",
+      "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.",
     "audit.settings.unread.title": "Settings with a value that KohakuTerrarium does not know",
     "audit.settings.unread.meaning":
-      "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
+      "They are ignored. After each one you see the values it accepts: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
@@ -67,9 +71,9 @@ export default {
     "audit.lab.unencrypted.meaning":
       "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.",
     "audit.approvals.off.title": "New sessions do not ask before creatures change something",
-    "audit.approvals.off.meaning": "Files are changed and commands run without a question to you.",
+    "audit.approvals.off.meaning": "Files are changed and commands run without asking you.",
     "audit.creatures.free.title": "Running creatures that change things without asking",
-    "audit.creatures.free.meaning": "They change files and run commands without a question to you.",
+    "audit.creatures.free.meaning": "They change files and run commands without asking you.",
     "audit.approvals.remembered.title": "Tools you always allow",
     "audit.approvals.remembered.meaning": "In these sessions the tool is no longer asked about.",
     "audit.packages.full_access.title": "Installed packages can do everything KohakuTerrarium can",
@@ -87,25 +91,25 @@ export default {
   },
   "zh-TW": {
     "audit.section": "安全檢查",
-    "audit.desc": "這台 KohakuTerrarium 現在開放的事。它只告訴你，不會擋任何事。",
+    "audit.desc": "這個 KohakuTerrarium 現在開放了什麼。這裡只告訴你，不會擋下任何東西。",
     "audit.noneForOthers": "沒有開放給別人。",
-    "audit.level.others": "別人碰得到",
+    "audit.level.others": "別人能使用",
     "audit.level.owner": "只和你自己有關",
     "audit.more": "還有 {n} 個",
     "audit.brought": "隨 KohakuTerrarium 附上",
     "audit.silent": "{node} 沒有回應，不知道它開放了什麼。",
     "audit.failed": "讀不到清單。",
-    "audit.fix.remote": "打開設定",
+    "audit.fix.remote": "開啟設定",
     "audit.fix.login": "設定登入",
     "audit.fix.machines_off": "關掉",
-    "audit.fix.machines": "打開「機器」",
+    "audit.fix.machines": "開啟「機器」頁",
     "audit.fix.lab_guide": "設定加密",
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
     "audit.fix.library": "看清單",
-    "audit.fix.session": "打開工作階段",
+    "audit.fix.session": "開啟工作階段",
     "audit.fix.forget": "再次詢問",
-    "audit.fix.accounts": "打開帳號",
+    "audit.fix.accounts": "查看帳號",
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "沒有登入，別的電腦也能打開 KohakuTerrarium",
     "audit.reach.no_login.meaning":
@@ -125,6 +129,9 @@ export default {
     "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
+    "audit.accounts.unsaved_logins.title": "磁碟滿了：{count} 個登入沒有存下來",
+    "audit.accounts.unsaved_logins.meaning":
+      "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
     "audit.level.note": "只是讓你知道",
     "audit.level.chosen": "依照你的設定",
     "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
@@ -132,13 +139,13 @@ export default {
       "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
     "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
-      "你選了「我自己有擋」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
+      "你選了「我已自行保護」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
     "audit.reach.token_local.title": "這台電腦不用伺服器權杖",
     "audit.reach.token_local.meaning":
       "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
-    "audit.settings.unread.title": "有設定的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.title": "有些設定的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
-      "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
+      "這些設定會被當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.reach.machines.title": "別台機器可以從你網路上的一個位址加入",
@@ -156,7 +163,7 @@ export default {
     "audit.packages.full_access.title": "安裝的套件能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它們的程式碼沒有限制，也用得到你的金鑰和檔案。只留下你信任的。",
-    "audit.packages.untried.title": "沒試過這個版本的套件",
+    "audit.packages.untried.title": "還沒用這個版本試過的套件",
     "audit.packages.untried.meaning":
       "作者還沒有用這個版本的 KohakuTerrarium 試過，可能照樣能用；用起來怪怪的話，先更新它。",
     "audit.sandbox.commands.title": "沙盒在這台電腦上管不住指令",
@@ -168,14 +175,14 @@ export default {
   },
   "zh-CN": {
     "audit.section": "安全检查",
-    "audit.desc": "这台 KohakuTerrarium 现在开放的内容。它只告诉你，不会拦截任何事。",
+    "audit.desc": "这个 KohakuTerrarium 现在开放了什么。这里只告诉你，不会拦截任何东西。",
     "audit.noneForOthers": "没有开放给别人。",
-    "audit.level.others": "别人能接触到",
+    "audit.level.others": "别人能使用",
     "audit.level.owner": "只和你自己有关",
     "audit.more": "还有 {n} 个",
     "audit.brought": "随 KohakuTerrarium 附带",
     "audit.silent": "{node} 没有回应，不知道它开放了什么。",
-    "audit.failed": "无法读取清单。",
+    "audit.failed": "无法读取列表。",
     "audit.fix.remote": "打开设置",
     "audit.fix.login": "设置登录",
     "audit.fix.machines_off": "关掉",
@@ -183,10 +190,10 @@ export default {
     "audit.fix.lab_guide": "设置加密",
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
-    "audit.fix.library": "查看清单",
+    "audit.fix.library": "查看列表",
     "audit.fix.session": "打开会话",
     "audit.fix.forget": "再次询问",
-    "audit.fix.accounts": "打开账号",
+    "audit.fix.accounts": "查看账号",
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
@@ -206,6 +213,9 @@ export default {
     "audit.accounts.full.title": "除了管理员，还有 {count} 个账号能在这里做所有事",
     "audit.accounts.full.meaning":
       "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
+    "audit.accounts.unsaved_logins.title": "磁盘满了：{count} 个登录没有保存",
+    "audit.accounts.unsaved_logins.meaning":
+      "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
     "audit.level.note": "只是让你知道",
     "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
@@ -213,13 +223,13 @@ export default {
       "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
     "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到回应",
     "audit.reach.public_allowed.meaning":
-      "你选了“我自己有保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+      "你选了“我已自行保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
     "audit.reach.token_local.title": "这台电脑不用服务器令牌",
     "audit.reach.token_local.meaning":
       "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
-    "audit.settings.unread.title": "有设置的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
-      "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+      "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.reach.machines.title": "别的机器可以从你网络上的一个地址加入",
@@ -228,16 +238,16 @@ export default {
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
-    "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
+    "audit.approvals.off.title": "新的会话里，生物改动东西前不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
-    "audit.creatures.free.title": "这些正在运行的生物不问就改动",
+    "audit.creatures.free.title": "这些正在运行的生物不问就改东西",
     "audit.creatures.free.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.approvals.remembered.title": "你设为始终允许的工具",
     "audit.approvals.remembered.meaning": "在这些会话里，使用这个工具时不会再问你。",
     "audit.packages.full_access.title": "安装的包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
-    "audit.packages.untried.title": "没试过这个版本的包",
+    "audit.packages.untried.title": "还没用这个版本试过的包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
     "audit.sandbox.commands.title": "沙盒在这台电脑上管不住命令",
@@ -250,10 +260,10 @@ export default {
   ja: {
     "audit.section": "セキュリティチェック",
     "audit.desc":
-      "この KohakuTerrarium が今開放しているものです。お知らせするだけで、何も止めません。",
+      "この KohakuTerrarium で開放されている項目の一覧です。お知らせするだけで、何もブロックしません。",
     "audit.noneForOthers": "ほかの人に開放されているものはありません。",
     "audit.level.others": "ほかの人が使えます",
-    "audit.level.owner": "あなただけに関係します",
+    "audit.level.owner": "自分だけに関係します",
     "audit.more": "ほか {n} 件",
     "audit.brought": "KohakuTerrarium に同梱",
     "audit.silent": "{node} から応答がないため、状態がわかりません。",
@@ -273,40 +283,44 @@ export default {
     "audit.reach.no_login.title":
       "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
     "audit.reach.no_login.meaning":
-      "{address} で待ち受けています。このアドレスに届く人は誰でも、このコンピューターでコマンドを実行できます。",
+      "{address} で待ち受けています。このアドレスにアクセスできる人は誰でも、このコンピューターでコマンドを実行できます。",
     "audit.reach.tunnel.title":
-      "トンネルが開いています：インターネットからこのコンピューターに届きます",
+      "トンネルが開いています：インターネットからこのコンピューターにアクセスできます",
     "audit.reach.tunnel.meaning":
-      "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+      "{address} に入れるのはペアリングしたデバイスだけです（現在 {devices} 台）。どのデバイスも、ターミナルを含めてここでできることをすべて行えます。",
     "audit.reach.agents.title": "外部のエージェントがこのコンピューターを使えます",
     "audit.reach.agents.meaning":
       "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
     "audit.reach.home.title":
-      "自分のネットワーク内のペアリングした端末が、このコンピューターを使えます",
+      "自分のネットワーク内のペアリングしたデバイスが、このコンピューターを使えます",
     "audit.reach.home.meaning":
-      "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
-    "audit.devices.unused.title": "{days} 日間使われていないペアリング済みの端末",
+      "{address} に入れるのはペアリングしたデバイスだけです（現在 {devices} 台）。どのデバイスも、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.devices.unused.title": "{days} 日間使われていないペアリング済みのデバイス",
     "audit.devices.unused.meaning":
-      "今でも入れます。日付は最後に使った日です。もう手元にない端末は削除してください。",
+      "今でも入れます。日付は最後に使った日です。もう手元にないデバイスは削除してください。",
     "audit.accounts.full.title":
-      "管理者のほかに {count} 個のアカウントが、ここですべてのことを行えます",
+      "管理者以外の {count} 件のアカウントが、ここですべての操作を行えます",
     "audit.accounts.full.meaning":
       "コマンドを実行でき、実質的にこのコンピューターのすべての内容を読めます。制限付きアカウントが使えるのは、指定したフォルダーだけです。",
-    "audit.level.note": "お知らせだけです",
+    "audit.accounts.unsaved_logins.title":
+      "ディスクがいっぱいです：{count} 件のログインを保存できていません",
+    "audit.accounts.unsaved_logins.meaning":
+      "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
+    "audit.level.note": "参考情報です",
     "audit.level.chosen": "設定どおりの状態です",
-    "audit.reach.page_refused.title": "拒否しました: サイト {page} のリクエスト（{count} 件）",
+    "audit.reach.page_refused.title": "拒否しました：サイト {page} からのリクエスト（{count} 件）",
     "audit.reach.page_refused.meaning":
       "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
     "audit.reach.public_allowed.title":
       "インターネットやほかのサイトからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
-      "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザで開いているサイトは、ここでコマンドを実行できます。",
+      "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザーで開いているサイトは、ここでコマンドを実行できます。",
     "audit.reach.token_local.title": "このコンピューターではサーバートークンを求めません",
     "audit.reach.token_local.meaning":
-      "このコンピューターからのリクエストには、ここのブラウザで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
+      "このコンピューターからのリクエストには、ここのブラウザーで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
     "audit.settings.unread.title": "KohakuTerrarium が理解できない値の設定があります",
     "audit.settings.unread.meaning":
-      "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
+      "設定されていないものとして扱います。それぞれの後ろに、使える値を表示しています。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
@@ -329,7 +343,7 @@ export default {
       "コードは制限なしで動き、キーやファイルも使えます。信頼できるものだけを残してください。",
     "audit.packages.untried.title": "このバージョンで試されていないパッケージ",
     "audit.packages.untried.meaning":
-      "作者がこの KohakuTerrarium でまだ試していません。そのまま動くこともあります。おかしいときは、まず更新してください。",
+      "作者がこの KohakuTerrarium でまだ試していません。そのまま動くこともあります。おかしいときは、更新がないか確認してください。",
     "audit.sandbox.commands.title":
       "このコンピューターでは、サンドボックスがコマンドを制限できません",
     "audit.sandbox.commands.meaning":
@@ -379,6 +393,10 @@ export default {
     "audit.accounts.full.title": "관리자 외에 계정 {count}개가 여기서 모든 일을 할 수 있습니다",
     "audit.accounts.full.meaning":
       "명령을 실행할 수 있고 사실상 이 컴퓨터의 모든 내용을 읽을 수 있습니다. 제한된 계정은 지정한 폴더만 사용합니다.",
+    "audit.accounts.unsaved_logins.title":
+      "디스크가 가득 찼습니다: 로그인 {count}건이 저장되지 않았습니다",
+    "audit.accounts.unsaved_logins.meaning":
+      "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
     "audit.level.note": "참고용",
     "audit.level.chosen": "설정에 따른 상태",
     "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
@@ -398,15 +416,15 @@ export default {
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
       "가입이 열려 있습니다. 초대 링크를 쓰면 누가 들어올지 직접 정할 수 있습니다.",
-    "audit.reach.machines.title": "다른 컴퓨터가 네트워크의 주소로 참여할 수 있습니다",
+    "audit.reach.machines.title": "내 네트워크의 주소로 다른 컴퓨터가 참여할 수 있습니다",
     "audit.reach.machines.meaning":
       "{address}에는 통행 코드가 있는 컴퓨터만 들어올 수 있습니다. 그러면 크리처가 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 다른 컴퓨터에 있는 크리처: {creatures}. 꺼도 그곳에서 계속 실행됩니다.",
-    "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
+    "audit.lab.unencrypted.title": "암호화 없이 연결된 컴퓨터",
     "audit.lab.unencrypted.meaning":
       "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
-    "audit.approvals.off.title": "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
+    "audit.approvals.off.title": "새 세션에서는 크리처가 무언가를 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
-    "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
+    "audit.creatures.free.title": "실행 중이며 묻지 않고 변경하는 크리처",
     "audit.creatures.free.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.approvals.remembered.title": "항상 허용한 도구",
     "audit.approvals.remembered.meaning": "이 세션들에서는 이 도구에 대해 더 이상 묻지 않습니다.",
@@ -416,13 +434,13 @@ export default {
       "코드가 제한 없이 실행되며 키와 파일도 쓸 수 있습니다. 믿을 수 있는 것만 남겨 두세요.",
     "audit.packages.untried.title": "이 버전에서 시험하지 않은 패키지",
     "audit.packages.untried.meaning":
-      "만든 사람이 이 KohakuTerrarium에서 아직 시험하지 않았습니다. 그대로 잘 될 수도 있습니다. 이상하면 먼저 업데이트하세요.",
+      "제작자가 이 KohakuTerrarium에서 아직 시험하지 않았습니다. 그래도 잘 작동할 수 있습니다. 문제가 있으면 업데이트가 있는지 확인하세요.",
     "audit.sandbox.commands.title": "이 컴퓨터에서는 샌드박스가 명령을 제한하지 못합니다",
     "audit.sandbox.commands.meaning":
       "명령을 가둘 수 있는 것은 macOS와 최신 Linux뿐입니다. 여기서는 파일과 웹 도구는 확인하지만 셸 명령이 하는 일은 확인하지 못합니다.",
     "audit.browser.own_servers.title": "KohakuTerrarium 자체를 열 수 있는 브라우저",
     "audit.browser.own_servers.meaning":
-      "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
+      "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끄세요.",
   },
   de: {
     "audit.section": "Sicherheitscheck",
@@ -468,11 +486,15 @@ export default {
       `${Number(count) === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
+    "audit.accounts.unsaved_logins.title": ({ count }) =>
+      `Der Datenträger ist voll: ${Number(count) === 1 ? "1 Anmeldung ist" : `${count} Anmeldungen sind`} nicht gespeichert`,
+    "audit.accounts.unsaved_logins.meaning":
+      "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",
     "audit.level.note": "Nur zur Information",
     "audit.level.chosen": "Folgt aus deinen Einstellungen",
     "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",
     "audit.reach.page_refused.meaning":
-      "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy und Fernzugriff“ mit einem Code.",
+      "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy & Fernzugriff“ mit einem Code.",
     "audit.reach.public_allowed.title":
       "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":
@@ -496,12 +518,12 @@ export default {
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",
-    "audit.creatures.free.title": "Laufende Kreaturen, die ohne Rückfrage ändern",
+    "audit.creatures.free.title": "Laufende Kreaturen, die ohne Rückfrage etwas ändern",
     "audit.creatures.free.meaning":
       "Sie ändern Dateien und führen Befehle aus, ohne dich zu fragen.",
     "audit.approvals.remembered.title": "Werkzeuge, die du immer erlaubst",
     "audit.approvals.remembered.meaning":
-      "In diesen Sitzungen wird zu dem Werkzeug nicht mehr gefragt.",
+      "In diesen Sitzungen wird bei diesem Werkzeug nicht mehr nachgefragt.",
     "audit.packages.full_access.title":
       "Installierte Pakete können alles, was KohakuTerrarium kann",
     "audit.packages.full_access.meaning":

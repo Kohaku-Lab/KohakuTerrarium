@@ -14,29 +14,29 @@ time, newest first.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| pattern | string | yes | Glob such as `**/*.py`; may begin with a whole path |
+| pattern | string | yes | Glob such as `**/*.py` or `*.{md,txt}`; may begin with a whole path |
 | path | string | no | Directory to search from; defaults to the working directory |
 | limit | integer | no | Maximum paths to return, default 100 |
 | gitignore | boolean | no | Follow scoped `.gitignore` rules; default true. Set false to disable this filtering |
 
 ## Behavior
 
-- Recursive and non-recursive patterns respect directory-scoped `.gitignore`
-  rules, including anchored paths, nested overrides and `!` re-inclusion.
-  Excluded parents must be re-included before their children can be searched.
-- Ancestor rules are loaded up to the nearest repository root. Outside a
-  repository, rules start at the requested search directory.
 - Paths start in the working directory, or are absolute outside it: use them as
   they stand.
 - `gitignore=false` disables only `.gitignore` filtering. Recursive traversal
   still skips dot-prefixed entries and built-in dependency/cache directories.
-- Git's index, global excludes and `.git/info/exclude` are not consulted.
 
 ## Limits
 
 - Matches paths only. Finding text inside files is `grep`.
 
 ## Reference
+
+`.gitignore` rules count for each folder, with anchored paths, nested overrides and `!`
+re-inclusion; an excluded parent must be re-included before its children can be found.
+Ancestor rules are read up to the nearest repository root; outside a repository, rules
+start at the folder of the search. Git's index, global excludes and
+`.git/info/exclude` are not consulted.
 
 ### Output format
 

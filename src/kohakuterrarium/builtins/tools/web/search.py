@@ -58,6 +58,7 @@ from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -161,7 +162,7 @@ class DeepSeekSearchBackend:
         }
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with async_client(timeout=60.0) as client:
                 response = await client.post(
                     DEEPSEEK_RESPONSES_URL, headers=headers, json=payload
                 )
@@ -243,6 +244,20 @@ class WebSearchTool(BaseTool):
     @property
     def execution_mode(self) -> ExecutionMode:
         return ExecutionMode.DIRECT
+
+    def shape_parameters(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Offer what only DeepSeek's own search takes while it is the backend."""
+        properties = dict(params["properties"])
+        if self.backend == "deepseek_api":
+            properties["query"] = {
+                "type": "string",
+                "description": "1-128 characters; site:, -site:, lang:, after:, "
+                "before: and quoted phrases work",
+            }
+        else:
+            for name in ("need_content", "ori_question"):
+                properties.pop(name, None)
+        return {**params, "properties": properties}
 
     def prompt_contribution(self) -> str | None:
         """Search guidance for the backends that charge per search."""

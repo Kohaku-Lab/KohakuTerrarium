@@ -70,6 +70,12 @@ vi.mock("@/features/setup/lessons/SetupBar.vue", () => ({
   default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
 }))
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
@@ -169,6 +175,19 @@ describe("AttachTab", () => {
   })
 })
 
+it("says so when another window deletes the stopped session it shows", async () => {
+  pending.load = null
+  useConversationsStore().rows = [{ id: "c", saved_name: "sid", is_live: false }]
+  sessionAPI.describeDeletion.mockResolvedValue({ files: 0 })
+  const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+  await flushPromises()
+  sessionAPI.describeDeletion.mockRejectedValue({ response: { status: 404 } })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(w.text()).toBe(t("touch.session.unsaved"))
+  w.unmount()
+})
+
 describe("AttachTab while the session's machine is away", () => {
   const AWAY = [{ nodeId: "desk", since: 1, sessions: ["sid"] }]
   let cluster
@@ -262,13 +281,15 @@ describe("AttachTab while the session's machine is away", () => {
   it("offers to start a stopped session again", async () => {
     pending.load = null
     const conversations = useConversationsStore()
-    conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
+    conversations.rows = [{ id: "c", saved_name: "kept", node_id: "lab-pc", is_live: false }]
     const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
-    const w = await open()
+    const tab = { id: "attach:sid", target: "sid", saved_name: "kept" }
+    const w = mount(AttachTab, { props: { tab } })
+    await flushPromises()
     pending.load = INSTANCE
     await w.find("[data-test='attach-resume']").trigger("click")
     await flushPromises()
-    expect(resume.mock.calls[0][0].saved_name).toBe("sid")
+    expect(resume.mock.calls[0][0].saved_name).toBe("kept")
     expect(w.find("[data-test='shell-v2']").exists()).toBe(true)
     w.unmount()
   })

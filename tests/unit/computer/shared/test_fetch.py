@@ -30,7 +30,7 @@ def answer(monkeypatch):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **more: client(transport=httpx.MockTransport(serve), **more),
+        lambda **more: client(**more | {"transport": httpx.MockTransport(serve)}),
     )
     return said
 
@@ -54,7 +54,7 @@ async def test_a_damaged_or_missing_file_leaves_nothing(answer, tmp_path):
     with pytest.raises(PlaceUnavailableError, match="no route"):
         await fetch.fetch_text("https://x/list")
     answer["status"] = 1
-    with pytest.raises(PlaceUnavailableError, match="ReadTimeout"):
+    with pytest.raises(PlaceUnavailableError, match="no answer in time"):
         await fetch.fetch_file("https://x/f", tmp_path / "file", "0" * 40)
     assert not os.listdir(tmp_path)
 

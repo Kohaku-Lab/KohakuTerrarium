@@ -65,6 +65,7 @@ class ChannelRecordsMixin:
             seq = self._next_channel_seq(channel)
             key = f"{channel}:m{seq:06d}"
             self.channels[key] = data
+        self.note_room_message(channel, seq, data)
         self._tell_channels()
         return key
 

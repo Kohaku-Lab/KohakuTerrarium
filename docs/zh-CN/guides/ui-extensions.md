@@ -130,7 +130,7 @@ export default defineExtension((kt) => {
 | `kt.t(key, params)` | 包 i18n 文件里的消息（`{name}` 插值） |
 | `kt.assetUrl(path)` | UI 根目录下某个文件的 URL，带当前有效的令牌（令牌在过期前更新） |
 | `await kt.freshAssetUrl(path)` | 取得新的资源令牌并返回 URL；用于 iframe 导航，或长时间闲置后加载资源。更新失败或扩展／主机改变时会 reject。导航时不要重用 iframe 旧的、带令牌的 URL。 |
-| `kt.api.get/post/put/patch/delete/request` | 原始路由的备用方式，当前主机上的 `/api/ext/<pkg>/<path>` |
+| `kt.api.get/post/put/patch/delete/request` | 原始路由的备用方式，当前主机上的 `/api/ext/<pkg>/<path>`。得到 `{data, status, headers}`；被拒绝时抛出错误，`error.response` 的格式相同。最后一个参数可以带 `params`、`headers`、`timeout`（毫秒）、`signal`、`responseType`（`text`、`blob`、`arraybuffer`）和 `onUploadProgress({loaded, total, progress})`；其他选项不起作用，控制台会提示 |
 | `kt.ws(path)` | 连到 `/api/ext/<pkg>/<path>` 的 WebSocket（原始路由的备用方式） |
 | `kt.openTab(id)` | 用字符串 id 打开包自己的标签页贡献；设置这类核心标签页请用 SDK 具名导出的 `openTab` |
 | `kt.registerCommand(id, handler, options?)`、`kt.storage` | 提供[命令](#命令与快捷键)的处理函数；每个包自己的[存储](#主机服务) |

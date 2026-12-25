@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.presets.prices import price_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
+from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
@@ -96,6 +97,12 @@ def _models(here: Here) -> str:
 
 
 def _compactions(here: Here) -> str:
+    tokens = get_compact_when_idle()
+    idle = f"from {tokens} tokens on" if tokens else "off"
+    return f"{_compaction_model()}; while a creature is idle: {idle}"
+
+
+def _compaction_model() -> str:
     model = get_compact_model()
     if not model:
         return "the creature's own model"
@@ -239,13 +246,15 @@ ENTRIES = (
     setting(
         "models",
         "compaction-model",
-        "The model that summarizes older messages when a conversation gets long. A "
-        "creature may name another one.",
+        "The model that summarizes older messages when a conversation gets long, and "
+        "whether an idle conversation is summarized before the provider's cache of it "
+        "runs out. A creature may say otherwise.",
         _compactions,
         "cost",
-        words=("compact", "summary", "cheap", "context"),
+        words=("compact", "summary", "cheap", "context", "idle", "cache"),
         matters_in=("cost",),
         write=running.COMPACTIONS,
+        cards=("compact-idle",),
     ),
     setting(
         "mcp",

@@ -17,6 +17,7 @@ from kohakuterrarium.external.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
+from kohakuterrarium.session.file_note import is_of_a_turn
 
 MAX_CLIENT_RENDERERS = 256
 # Frames that have no place in the session log.
@@ -228,9 +229,9 @@ class StreamOutput(OutputModule):
         msg["ts"] = time.time()
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
         # rendering cannot attach output to the branch currently being viewed.
-        ti, bi = self._current_turn_branch(
-            msg.get("activity_type") or "", msg.get("job_id") or ""
-        )
+        activity, ti, bi = msg.get("activity_type") or "", None, None
+        if is_of_a_turn(activity, msg.get("note")):
+            ti, bi = self._current_turn_branch(activity, msg.get("job_id") or "")
         if ti is not None and "turn_index" not in msg:
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:
@@ -503,6 +504,8 @@ _STREAM_METADATA_KEYS = (
     "messages_compacted",
     "notes_chars",
     "failed_model",
+    # What made KT compact by itself in an idle time.
+    "because",
     "session_id",
     "llm_name",
     "model",
@@ -511,6 +514,8 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "context_limit",
+    # What the model gets of the files of a message.
+    "given",
     "error_type",
     "command",
     "stopped",

@@ -1,6 +1,6 @@
 <template>
   <RoomMessage v-if="message.role === 'channel'" :message="message" :prev-message="prevMessage" :site="homeNode" />
-  <MessageRow v-else :role="writer ? 'article' : null" :aria-label="writer" :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :ends-answer="endsAnswer" :tab-id="tabId" />
+  <MessageRow v-else :role="writer ? 'article' : 'none'" :aria-label="writer" :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :ends-answer="endsAnswer" :tab-id="tabId" />
 </template>
 
 <script setup>
@@ -39,7 +39,7 @@ provideMessageActions({
 
 // Who wrote it, so that a screen reader can go from message to message.
 const writer = computed(() => {
-  if (props.message.role === "user") return t("chat.you")
+  if (props.message.role === "user") return props.message.writtenBy || t("chat.you")
   return props.message.role === "assistant" ? creatureNameFor(props.tabId, chat._rootSourceName) : null
 })
 

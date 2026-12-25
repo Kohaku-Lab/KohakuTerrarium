@@ -6,13 +6,16 @@ privileged creature in the resumed graph.  ``io_mode`` selects the
 surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
 ``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
 a terminal, no mode and ``plain`` read the lines of standard input instead (see
-``piped_input``). A session that another machine has goes on there (``resume_there``).
+``piped_input``). A session that another machine has goes on there, and one that a KT of
+this computer runs already is shown from there, or does the work of a script there
+(``resume_there``).
 """
 
 import asyncio
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -56,6 +59,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+watched = deferred("kohakuterrarium.serving.loop_watchdog:watched")
 run_state = deferred_module("kohakuterrarium.session.run_state")
 _engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
 _images = deferred_module("kohakuterrarium.session.resume.images")
@@ -65,11 +69,13 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
+join_running = deferred("kohakuterrarium.cli.resume_there:join_running")
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
+seat_who_asks = deferred("kohakuterrarium.terrarium.guest.seat:seat_who_asks")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
@@ -141,7 +147,7 @@ def resume_cli(
     path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            none = "No session fits '{query}'. All of them: {command}"
+            none = "No session matches '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
             print(say(text, query=query, command="kt resume"), file=sys.stderr)
@@ -151,15 +157,20 @@ def resume_cli(
         return 1
 
     import_numpy()
+    stopped = StoppedRun(by_script=by_script)
     row = None if here else row_of(path)
     if row is not None and row.machines:
-        code = resume_there(
-            row,
-            pwd=pwd_override,
-            llm=llm,
-            io_mode=io_mode,
-            missing_images=missing_images,
-            by_script=by_script,
+        code = _in_server(
+            stopped,
+            lambda: resume_there(
+                row,
+                pwd=pwd_override,
+                llm=llm,
+                io_mode=io_mode,
+                missing_images=missing_images,
+                by_script=by_script,
+                task=task,
+            ),
         )
         if code is not None:
             return code
@@ -172,6 +183,15 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
+    if pwd_override is None:
+        code = _in_server(
+            stopped,
+            lambda: join_running(
+                path, llm=llm, io_mode=io_mode, by_script=by_script, task=task
+            ),
+        )
+        if code is not None:
+            return code
     if io_mode is None and not by_script:
         io_mode = "ktui"
         if missing := ktui_unavailable():
@@ -186,13 +206,11 @@ def resume_cli(
         return 0
 
     since = time.time()
-    stopped = StoppedRun(by_script=by_script)
     try:
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
-            result = asyncio.run(
-                _run(path, resolved_pwd, llm, io_mode, missing_images, task)
-            )
+            run = _run(path, resolved_pwd, llm, io_mode, missing_images, task)
+            result = asyncio.run(watched(stopped.ends_with(run)))
     except KeyboardInterrupt:
         result = stopped.told()
         if not by_script:
@@ -220,6 +238,17 @@ def resume_cli(
             missing_images=missing_images,
         )
     return result
+
+
+def _in_server(stopped: StoppedRun, work: Callable[[], int | None]) -> int | None:
+    """``work``, which a running KT does; a script that is stopped takes it back."""
+    if not stopped.by_script:
+        return work()
+    try:
+        with stopped.watched():
+            return work()
+    except KeyboardInterrupt:
+        return stopped.told()
 
 
 def _title(path) -> str:
@@ -301,6 +330,8 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
+        for creature in engine.list_creatures():
+            creature.resume()
         await _run_classes.apply_run_classes(
             engine, graph_id, **last_run, nudge=False, send_inputs=False
         )
@@ -324,6 +355,7 @@ async def _run(
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()
+        await seat_who_asks(engine, graph_id)
         if io_mode == "ktui":
             await run_engine_with_ktui(engine, focus, store)
         elif io_mode in ("cli", "plain"):

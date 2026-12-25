@@ -1,9 +1,11 @@
-"""The tools of an agent as a list, and turning one of them off or on."""
+"""The tools and sub-agents of an agent as lists, and turning one off or on."""
 
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
+from kohakuterrarium.packages.words import Said, said_by_package
+from kohakuterrarium.utils.language import with_words
 
 FRAMEWORK_TOOL_EFFECTS: dict[str, str] = {
     "info": "the agent can no longer read tool and skill documentation",
@@ -52,6 +54,48 @@ def switch_tool(
     }
 
 
+def switch_subagent(agent: Any, name: str, enabled: bool | None) -> dict[str, Any]:
+    """Turn a sub-agent on, off, or flip it (``enabled=None``), as :func:`switch_tool`."""
+    registry = getattr(agent, "registry", None)
+    if registry is None or registry.get_subagent(name) is None:
+        raise NotFoundError(f"Unknown sub-agent: {name!r}")
+    target = (not agent.is_tool_enabled(name)) if enabled is None else bool(enabled)
+    agent.set_tool_enabled(name, target)
+    return {"name": name, "enabled": target, "warning": ""}
+
+
+def subagent_inventory(agent: Any) -> list[dict[str, Any]]:
+    """Every sub-agent of ``agent`` as a module: its origin, and whether it is on."""
+    registry = getattr(agent, "registry", None)
+    if registry is None:
+        return []
+    return [
+        {
+            "type": "subagent",
+            "name": name,
+            "description": registry.get_subagent(name).description,
+            "schema": {},
+            "options": {},
+            "enabled": agent.is_tool_enabled(name),
+            "origin": registry.get_subagent_origin(name).to_dict(),
+            "description_i18n": _said(
+                "subagent", name, {}, registry.get_subagent_origin(name).to_dict()
+            ).about,
+            "priority": None,
+        }
+        for name in sorted(registry.list_subagents())
+    ]
+
+
+def _said(
+    module_type: str, name: str, schema: dict[str, Any], origin: dict[str, str]
+) -> Said:
+    """What the package it comes from says of it in other languages."""
+    if origin["kind"] != "package":
+        return Said()
+    return said_by_package(module_type, name, schema, origin["name"])
+
+
 def framework_tool_warning(name: str) -> str:
     """Warning text for turning off a framework tool; empty for other tools."""
     effect = FRAMEWORK_TOOL_EFFECTS.get(name)
@@ -65,27 +109,41 @@ def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
 
     Tools without runtime options carry an empty ``option_schema``.
     """
+    return _tools_of(agent, native=False)
+
+
+def native_tool_inventory(agent: Any) -> list[dict[str, Any]]:
+    """Return every tool that the model service runs, as :func:`agent_tool_inventory`."""
+    return _tools_of(agent, native=True)
+
+
+def _tools_of(agent: Any, *, native: bool) -> list[dict[str, Any]]:
     registry = getattr(agent, "registry", None)
     if registry is None:
         return []
-    helper = getattr(agent, "tool_options", None)
+    helper = getattr(agent, "native_tool_options" if native else "tool_options", None)
+    declared = "provider_native_option_schema" if native else "runtime_option_schema"
+    module_type = "native_tool" if native else "tool"
     out: list[dict[str, Any]] = []
     for name in registry.list_tools():
         tool = registry.get_tool(name)
-        if tool is None or getattr(tool, "is_provider_native", False):
+        if tool is None or bool(getattr(tool, "is_provider_native", False)) != native:
             continue
-        schema_fn = getattr(tool, "runtime_option_schema", None)
+        schema_fn = getattr(tool, declared, None)
         try:
-            schema = schema_fn() if callable(schema_fn) else {}
+            schema = (schema_fn() if callable(schema_fn) else {}) or {}
         except Exception:
             schema = {}
+        state = tool_switch_state(agent, name)
+        said = _said(module_type, name, schema, state["origin"])
         out.append(
             {
                 "name": name,
                 "description": getattr(tool, "description", "") or "",
-                "option_schema": schema or {},
+                "description_i18n": said.about,
+                "option_schema": with_words(schema, said.options),
                 "values": helper.get(name) if helper and schema else {},
-                **tool_switch_state(agent, name),
+                **state,
             }
         )
     out.sort(key=lambda entry: entry["name"])
@@ -95,6 +153,9 @@ def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
 __all__ = [
     "agent_tool_inventory",
     "framework_tool_warning",
+    "native_tool_inventory",
+    "subagent_inventory",
+    "switch_subagent",
     "switch_tool",
     "tool_switch_state",
 ]

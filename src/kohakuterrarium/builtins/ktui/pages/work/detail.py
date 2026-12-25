@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.asked.elsewhere import Asked
     from kohakuterrarium.builtins.ktui.pending import Pending
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -56,6 +57,20 @@ class Gone(Detail):
         self.doc.add(Text(say(text), tone="muted"))
 
 
+class FarQuestion(Detail):
+    """What waits in another session: answering it goes there."""
+
+    def __init__(self, shell: "KtuiShell", there: "Asked"):
+        super().__init__(shell)
+        self._there = there
+        self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
+        said = say("asked in {session} · answering goes there", session=there.session)
+        self.doc.add(Text(said, tone="muted"))
+
+    def facts(self) -> str:
+        return self._there.creature
+
+
 class Question(Detail):
     """An approval or a question with everything it says."""
 
@@ -64,9 +79,6 @@ class Question(Detail):
         self.pending = pending
         # How many remarks of managers it shows; None until all else is there.
         self._said: int | None = None
-        # The line that names its answers, and whether they can be given.
-        self._answers: Node | None = None
-        self._open = True
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -84,15 +96,9 @@ class Question(Detail):
 
     def _name_answers(self, labels: list[str]) -> None:
         said = say("answers: {answers}", answers=" · ".join(labels))
-        self._open = not away_at(self.pending)
-        self._answers = self.doc.add(Text(said, tone="muted"))
-        self._answers.update(hidden=not self._open)
+        self.doc.add(Text(said, tone="muted"))
 
     def refresh(self) -> None:
-        can = not away_at(self.pending)
-        if self._answers is not None and can != self._open:
-            self._open = can
-            self._answers.update(hidden=not can)
         if self._said is None:
             return
         for line in said_lines(self.pending.spec or {}, self._said):
@@ -108,7 +114,9 @@ class Question(Detail):
         said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
         parts = [said] + ([name] if name else [])
         if machine := away_at(pending):
-            parts.append(say("answer once {machine} is back", machine=machine))
+            parts.append(
+                say("{machine} gets the answer once it is back", machine=machine)
+            )
         if not pending.waits:
             parts.append(say("it goes on without the answer"))
         if spec := pending.spec:
@@ -133,6 +141,8 @@ class Question(Detail):
         self.refresh()
         labels = [label for _, label in answers(spec, clipped=False)]
         self._name_answers(labels)
+        if self.shell.chrome.reads(f"ask:{self.pending.id}"):
+            self.shell.app.scroll_to(top=True)
 
 
 class Media(Detail):

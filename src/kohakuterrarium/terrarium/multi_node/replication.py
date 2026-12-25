@@ -364,9 +364,11 @@ async def cross_node_disconnect(
     sender_home: str,
     receiver_home: str,
     channel: str | None,
+    heard_by_others: Collection[str],
 ) -> DisconnectionResult:
     """Cross-node disconnect — undo wire on each side and unsubscribe
-    the cross-forward."""
+    the cross-forward, as far as nobody else uses them. The sender goes on with
+    the channels ``heard_by_others`` of its team."""
     info_send = await service.service_for(sender_home).get_creature_info(sender_id)
     info_recv = await service.service_for(receiver_home).get_creature_info(receiver_id)
     if info_send is None:
@@ -380,36 +382,32 @@ async def cross_node_disconnect(
         # since the API caller is expected to pass the channel name.
         # Surface as an explicit error.
         raise ValueError("cross-node disconnect requires an explicit channel name")
-    await service.wire_creature(
-        info_send.graph_id, sender_id, chan_name, "send", enabled=False
-    )
+    if chan_name not in heard_by_others:
+        await service.wire_creature(
+            info_send.graph_id, sender_id, chan_name, "send", enabled=False
+        )
     await service.wire_creature(
         info_recv.graph_id, receiver_id, chan_name, "listen", enabled=False
     )
-    if await _still_used(
-        service,
-        (sender_home, info_send.graph_id),
-        (receiver_home, info_recv.graph_id),
-        chan_name,
-    ):
+    sender = (sender_home, info_send.graph_id)
+    hearer = (receiver_home, info_recv.graph_id)
+    if await _still_used(service, sender, hearer, chan_name):
         # Others of the two graphs go on sending and hearing over it.
         return DisconnectionResult(channels=[chan_name], delta_kind="cross_node")
-    await unsubscribe(
-        service,
-        (receiver_home, sender_home, info_send.graph_id, chan_name),
-        info_recv.graph_id,
-    )
+    await unsubscribe(service, (hearer[0], *sender, chan_name), hearer[1])
+    # Two graphs of a team hear each other both ways, whoever of them speaks.
+    back, link = (sender[0], *hearer, chan_name), frozenset({sender, hearer})
+    is_answered = False
+    if sender[1] in hearing(service, back):
+        is_answered = await _still_used(service, hearer, sender, chan_name)
+        if not is_answered:
+            await unsubscribe(service, back, sender[1])
     # Cluster-graph linkage cleanup: the matching frozenset recorded
     # in ``connect`` (or by ``ensure_channel_replicated``) must be
     # removed so ``runtime_graph_snapshot`` stops folding the two
     # engine graphs into one cluster after the bridge is gone.
-    link_key = frozenset(
-        {
-            (sender_home, info_send.graph_id),
-            (receiver_home, info_recv.graph_id),
-        }
-    )
-    drop_cluster_link(service, link_key)
+    if not is_answered or service._cluster_link_refs.get(link, 1) > 1:
+        drop_cluster_link(service, link)
     return DisconnectionResult(
         channels=[chan_name],
         delta_kind="cross_node",

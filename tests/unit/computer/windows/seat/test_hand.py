@@ -11,8 +11,20 @@ if sys.platform != "win32":
     pytest.skip("the hand in the seat of Windows", allow_module_level=True)
 
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand, split
-from tests.helpers.fake_windows import USERS, FakeApi
+from tests.helpers.fake_windows import USERS, FakeApi, Silence
+
+
+class Key(tuple):
+    """A key by its character, with Shift for a capital."""
+
+    def __new__(cls, char):
+        return super().__new__(cls, ("key", char))
+
+    @property
+    def held(self):
+        return (1,) if self[1].isupper() else ()
 
 
 class FakeKeyboard:
@@ -20,6 +32,7 @@ class FakeKeyboard:
 
     def __init__(self, devices) -> None:
         self._devices, self.takes_keys = devices, True
+        self.is_slow = False
 
     def __enter__(self):
         self._devices.said.append("letters")
@@ -35,7 +48,7 @@ class FakeKeyboard:
         pass
 
     def stroke(self, char):
-        return ("key", char) if self.takes_keys and char.isascii() else None
+        return Key(char) if self.takes_keys and char.isascii() else None
 
 
 class FakeDevices:
@@ -61,6 +74,7 @@ class FakeDevices:
 
     def key(self, code, down):
         self.said.append((code, down))
+        self.arrives((code, down))
 
     def stroke(self, one):
         self.said.append(one)
@@ -87,7 +101,7 @@ def seat():
         return Image.new("RGB", box[2:], colours[box[:2]])
 
     eyes = Eyes(devices, lambda image, left, top: [], grab)
-    hand = SeatHand(api, devices, eyes, None, None, stop)
+    hand = SeatHand(api, devices, eyes, None, None, stop, Takes(Silence))
     hand.screen = colours
     hand.shows = lambda image: setattr(
         eyes, "_grab", lambda box: image.crop((0, 0, *box[2:]))
@@ -198,24 +212,9 @@ def test_text_that_had_no_effect_is_told(seat):
     # nothing listens: a caret that blinks is not text
     devices.arrives = lambda what: program.paste("black", (0, 0, 2, 20))
     note = hand.do(do="type", text="abc", ms=0)["note"]["text"]
-    assert "nothing in the window" in note and "clipboard" not in note
+    assert note.startswith("typed, but nothing") and "clipboard" not in note
     # spaces alone show nothing in most fields
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
-
-
-def test_a_key_that_had_no_effect_is_told(seat):
-    hand, _, devices, _ = seat
-    program = Image.new("RGB", (600, 500), "white")
-    hand.shows(program)
-    assert "ctrl+s" in hand.do(do="key", keys="ctrl+s")["note"]["text"]
-    press = devices.key
-
-    def a_menu_drops(code, down):
-        press(code, down)
-        program.paste("black", (0, 0, 80, 200))
-
-    devices.key = a_menu_drops
-    assert hand.do(do="key", keys="ctrl+s")["note"] is None
 
 
 def test_a_key_for_a_letter_goes_past_the_input_method(seat):
@@ -259,3 +258,30 @@ def test_keys_that_are_drawn_late_do_not_pass_for_the_text_after_them(seat):
     devices.arrives = lambda what: isinstance(what, tuple) and waiting.append(what)
     note = hand.do(do="type", text="ab琥珀", ms=0)["note"]
     assert note is not None and "'琥珀'" in note["text"]
+
+
+def test_a_shift_that_may_be_late_is_told(seat):
+    hand, _, devices, _ = seat
+    program = Image.new("RGB", (600, 500), "white")
+    hand._eyes = Eyes(devices, None, lambda box: program.crop((0, 0, *box[2:])))
+    devices.arrives = lambda what: program.paste("black", (len(devices.said), 0, 90, 9))
+
+    def note(text, is_slow):
+        devices.letters.is_slow = is_slow
+        program.paste("white", (0, 0, 600, 500))
+        return hand.do(do="type", text=text, ms=0)["note"]
+
+    assert "Shift" in note("aB", True)["text"]
+    assert note("ab", True) is None
+    assert note("aB", False) is None
+
+
+def test_a_key_that_had_no_effect_is_told(seat):
+    hand, _, devices, _ = seat
+    desk = Image.new("RGB", (1200, 800), "white")
+    hand._eyes = Eyes(devices, None, lambda box: desk.crop((0, 0, *box[2:])))
+    note = hand.do(do="key", keys="ctrl+s")["note"]["text"]
+    assert "ctrl+s" in note and "nothing" in note
+    # what opens beside the window in front, such as the start menu, counts too
+    devices.arrives = lambda what: desk.paste("black", (0, 700, 300, 800))
+    assert hand.do(do="key", keys="ctrl+s")["note"] is None

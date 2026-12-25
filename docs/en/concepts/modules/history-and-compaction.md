@@ -85,6 +85,13 @@ lets it start earlier than this share of the window. When a compaction leaves
 more than two thirds of `at_most`, the context first grows by half again before
 the next one.
 
+`when_idle`, a number of tokens and off by default, compacts a conversation once
+while its creature is idle, shortly before the provider's cache of it runs out.
+This one is asked as a next message of the same conversation, so the provider reads
+nearly all of the request from its cache, and it only begins when it costs less than
+coming back to the whole. See
+[Compact while idle](../../guides/sessions.md#compact-while-idle).
+
 Before each request the manager also checks that the context fits
 `max_tokens`. A history rebuilt by an edit, a rerun, a branch switch, a
 resume or a switch to a smaller model can be larger than the last measured
@@ -119,6 +126,25 @@ Every change is an event of the log, stamped with its turn and branch:
 going back to an earlier branch goes back to its notes. `memory: false` in
 a creature's config leaves the tool out.
 
+A note goes wrong when one is corrected and another is not. After every change
+the notes that still say what it replaced (a name, a number with its word, a
+path) are named: to the creature when it made the change, to you when you did.
+A note that the creature reads says how old it is.
+
+A plan goes wrong when nobody ticks it. A step such as `- [ ] parser in src/parser.py`
+counts as left behind when the creature, or a sub-agent of it, changed that file and the
+work then went on in other files for three turns; a step that names no file, three turns
+after a later step was ticked. The creature is reminded of it once, beside the newest
+message. You are not told.
+
+What a note said before stays within reach. The Memory panel shows it under
+"earlier", with the lines that are gone marked, and lists the notes that were
+deleted; `ktui` has it in the note's menu, and `/memory before <name>` and
+`/memory back <name>` do the same. Texts of the session and of the team come
+from the event log. A kept note has its last 20 texts in the hidden folder
+`.earlier` beside the files, except one that may contain a key; delete that
+folder to forget them.
+
 A note belongs to its session unless it is **kept**: then later sessions
 have it too, for what stays true once the work at hand is done. The
 creature keeps one with `where: kept`, you with the
@@ -129,6 +155,9 @@ default one folder per project the creatures work in
 `memory: {folder: creature}` makes them follow the creature through all
 projects instead, and a path names a folder of your own. The Memory panel
 shows where the folder is. You may open, edit, copy or delete the files by hand.
+A kept note goes back into one session alone with the speech bubble in the panel, the
+note's menu in `ktui`, or `/memory here <name>`; a team note as well. The others are told
+that it is gone, and its texts stay within reach.
 
 - Kept notes come at the start of a session and after a summary, behind the
   session's own, and take half of the space at most. What you wrote comes
@@ -136,8 +165,7 @@ shows where the folder is. You may open, edit, copy or delete the files by hand.
   listed with their first line and the day of their last change, and
   `read` with `find` looks for words in all of them.
 - After the creature writes a kept note, it is told which others speak of the
-  same, or still have a name it has just replaced, and corrects or deletes what
-  is out of date.
+  same, and corrects or deletes what is out of date.
 - When a project's folder is renamed, its notes stay under the former name. While
   the new one has none, the Memory panel and `/memory` offer them, and
   `/memory from <project>` takes them over.

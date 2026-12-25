@@ -22,7 +22,7 @@ and the window you are in are not used.
 |---|---|---|---|
 | Choose where creatures work | Settings → **Computer and browser** | | |
 | Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
-| Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
+| Give one creature its own place | **Studio** → the creature → **Habits** | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
 | Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
@@ -49,7 +49,7 @@ can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards. Programs there can play sound: you do
-not hear it, but the creature can record it into a file.
+not hear it, the creature does ([more](#sound-and-video)).
 
 With several places on, a creature works in the one you turned on first unless it, or you in
 the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
@@ -73,9 +73,10 @@ On a desktop or phone of its own the creature may do everything, `sudo` on Linux
 Only what holds up the place itself stays closed: it is not root on the phone, and a
 Docker or WSL desktop cannot mount drives or create devices.
 
-The `sandbox` plugin limits the creature's other tools, not what it does on a screen or in
-a script there. To keep it apart from your computer, give it a desktop or phone of its
-own and leave the places that use your own programs off.
+Where the [sandbox](../reference/builtin-plugins.md#sandbox) is on, its rules hold for
+desktops too: the network, what the project folder shows and whether it can be written, and
+the `run` and `open` steps. A desktop starts again when these rules change. What clicks and keys
+do inside a program, no rule holds.
 
 ### Android phones
 
@@ -86,6 +87,8 @@ the programs are downloaded after you accept it.
 - **Speed:** the emulator needs the virtualization of the processor. On Windows that is
   the feature *Windows Hypervisor Platform*, which works beside Hyper-V, WSL and Docker;
   on Linux it is `/dev/kvm`. The page says what is missing.
+- **Without an effect:** when nothing on the phone has changed after it typed or pressed a
+  key, the creature is told so, as on a desktop.
 - **Your own phone** is not used, also when it is connected to the computer. The phones
   have an ADB server of their own.
 - **Files:** the project folder is not in the phone. A creature that has a terminal gets
@@ -227,10 +230,15 @@ Know this before you open it:
 - **Programs that start with Windows** start there once more and need memory.
 - **Questions of Windows for an administrator** cannot be answered there.
 
-Text is typed there with the keys of the keyboard, as programs such as games read nothing
-else, and an input method is set to plain letters meanwhile. Characters without a key, such
-as Chinese, are sent as text. When the window does not change, the creature is told so, and
-can paste from the clipboard instead.
+Fields for text get what the creature types as text. Programs that do not say they have
+one, such as games and Blender, get the keys of the keyboard, and an input method makes way
+meanwhile. With Chinese, Japanese or Korean as the only keyboards of your Windows the input
+method cannot make way: the text then goes as text, or, with the input method on plain
+letters, with keys, and the creature is told that capitals and signs may be wrong. Add an
+English keyboard in the language settings of Windows to avoid it. Characters without a key,
+such as Chinese, always go as text, which some of these programs, such as Blender, ignore.
+When the window does not change, the creature is told so, and can paste from the clipboard
+instead.
 
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
 reset` leaves the seat as it is. On its row in the settings:
@@ -253,6 +261,21 @@ well.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
+
+### Sound and video
+
+A creature hears what plays on its desktop for as long as it wants to: it starts a recording, presses
+play, and gets the sound with the answer. A model that hears gets the sound itself, any other its length,
+its loudness and a spectrogram: a picture of which tones sound when, and how strongly. The recording is
+in the chat, where you can play it too. What it has saved as a file, into `/work` on a Linux desktop, it
+opens with `read` in the same way. See [Give a creature files](giving-files.md#sound-and-video).
+
+| Where | What it hears |
+| --- | --- |
+| Linux desktop in Docker or WSL, second Windows seat | Everything that plays there |
+| Android phone | What its apps play; an app may forbid it, as some that stream films do |
+| Windows programs in the background | The programs it opened itself, not those from the Microsoft Store. Never yours, nor anything else you hear |
+| Second screen on Linux, Mac | Nothing yet; it can save a file |
 
 ### For one creature only
 

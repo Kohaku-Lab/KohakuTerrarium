@@ -25,6 +25,8 @@
  *     started again there.
  *   - ``newer`` names the ones that cannot join until this server is updated.
  *   - ``silent`` names the ones that are connected and do not answer.
+ *   - ``clocks`` has by how many seconds the clock of a connected one is ahead of the
+ *     server's, negative for behind.
  *
  * Polling:
  *   - 15 s by default.  Each poll fans out N RPCs on the backend
@@ -96,6 +98,7 @@ export const useClusterStore = defineStore("cluster", () => {
   const connected = ref(null)
   const newer = ref([])
   const silent = ref([])
+  const clocks = ref({})
 
   let interval = null
   let stopWatching = null
@@ -142,6 +145,28 @@ export const useClusterStore = defineStore("cluster", () => {
     return away.value.find((machine) => machine.nodeId === home) || { nodeId: home, since: null }
   }
 
+  /** Whether a machine can be asked now, as far as the lab status says. */
+  function isThere(nodeId) {
+    if (!nodeId || nodeId === HOST_SITE_ID || !connected.value) return true
+    return connected.value.includes(nodeId)
+  }
+
+  /** The one machine all of `nodeIds` name, when it is there; "" for several or one away. */
+  function oneThere(nodeIds) {
+    const [first, ...others] = new Set(nodeIds.map((node) => node || HOST_SITE_ID))
+    return !others.length && first && isThere(first) ? first : ""
+  }
+
+  /** What an open conversation that does not run waits for, as `awayOf` tells it, or null. */
+  function waitsFor(row) {
+    if (row.is_live) return null
+    const machine = awayOf(row.saved_name)
+    if (machine || isRemoved(row.saved_name)) return machine
+    const waiting = { nodeId: row.node_id || HOST_SITE_ID, since: null }
+    if (row.stop_reason === "coming") return { ...waiting, returning: true }
+    return row.stop_reason === "away" ? awayOf(row.saved_name, row.node_id) || waiting : null
+  }
+
   /** Whether every creature of the session was removed while its machine is away. */
   function isRemoved(sessionId) {
     return away.value.some((machine) => machine.removed?.includes(sessionId))
@@ -177,6 +202,9 @@ export const useClusterStore = defineStore("cluster", () => {
     }
     if (status?.mode) mode.value = status.mode
     connected.value = here
+    clocks.value = Object.fromEntries(
+      (status?.clients || []).map((client) => [client.node_id, client.clock_ahead || 0]),
+    )
     newer.value = (status?.newer || [])
       .map((machine) => machine.node_id)
       .filter((nodeId) => !connected.value.includes(nodeId))
@@ -205,6 +233,7 @@ export const useClusterStore = defineStore("cluster", () => {
     connected.value = null
     newer.value = []
     silent.value = []
+    clocks.value = {}
   }
 
   function colorFor(nodeId) {
@@ -344,6 +373,7 @@ export const useClusterStore = defineStore("cluster", () => {
     connected,
     newer,
     silent,
+    clocks,
     // getters
     isCluster,
     siteCount,
@@ -354,6 +384,9 @@ export const useClusterStore = defineStore("cluster", () => {
     awayKey,
     // actions
     awayOf,
+    isThere,
+    oneThere,
+    waitsFor,
     isRemoved,
     stoppingOf,
     isSilent,

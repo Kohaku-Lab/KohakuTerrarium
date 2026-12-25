@@ -1,0 +1,234 @@
+"""What a notification can be about, read from the list of open sessions.
+
+The list is the one the pages show, so a question has the same id here, on every page
+and in its notification. Pure functions.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from kohakuterrarium.modules.output.widgets.question import summarize_question
+
+WAITS, ENDED, TOLD = "waits", "ended", "told"
+# Begins the row of an agent outside KT, and of a Gems.
+OUTSIDE, GEMS = "symbiont:", "gem:"
+# How a turn ends that its user stopped, which is no news to them.
+STOPPED_BY_USER = "interrupted"
+_GOES_ON = ("running", "waiting")
+
+
+@dataclass(frozen=True)
+class Item:
+    """A question (``waits``), the end of a turn that a person asked for (``ended``), or
+    the newest result of a Gems that nobody opened (``told``).
+
+    ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
+    ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
+    how many other results wait beside this one, ``since`` the time from which a result
+    may be told; 0 where the list does not say it. ``here``: whether its session runs in
+    this server, and is not only read from its file.
+    """
+
+    id: str
+    kind: str
+    row: str
+    scope: str
+    names: tuple[str, ...]
+    session: str
+    who: str
+    tool: str = ""
+    text: str = ""
+    how: str = ""
+    more: int = 0
+    since: float = 0.0
+    here: bool = True
+    saved: str = ""
+
+
+@dataclass(frozen=True)
+class Read:
+    """One reading of the list: what waits and which turns ended, and the ids of the
+    sessions. ``unclear`` ones may have questions that were not read, as on a machine that is
+    away; ``asked`` is when a
+    person last asked each for something, and of a Gems its result that rang last."""
+
+    items: dict[str, Item]
+    rows: frozenset[str]
+    unclear: frozenset[str]
+    asked: dict[str, str]
+
+
+def _name_of(row: dict[str, Any]) -> str:
+    named = (row.get(key) for key in ("title", "summary", "preview", "config_name"))
+    return next((" ".join(str(name).split()) for name in named if name), "")
+
+
+def _names(row: dict[str, Any]) -> tuple[str, ...]:
+    names = [str(row[key]) for key in ("runtime_id", "saved_name") if row.get(key)]
+    kept = row.get("kept_by") or {}
+    if names and kept.get("kind") == "gem":
+        # The page of a Gems shows its session.
+        names.append(GEMS + kept["id"])
+    return tuple(names)
+
+
+def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """What the page counts as waiting in a session, each once."""
+    held = row.get("waiting") or ()
+    yield from (ask for ask in row.get("asks") or () if ask.get("id"))
+    for one in row.get("questions") or ():
+        if not (one.get("wait") and one.get("creature") in held):
+            yield one
+    for drive in row.get("stopped_drives") or ():
+        id = f"drive:{drive['drive_id']}@{drive['at']}"
+        yield {"id": id, "creature": drive["creature"], "text": drive.get("title")}
+
+
+def end_id(row: str, asked: str) -> str:
+    """The id for the end of the turn that was asked for at that time."""
+    return f"{ENDED}:{row}:{asked}"
+
+
+def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
+    """When a person last asked a running session for something, "" for never, and how the
+    turn for it ended, once the session rests.
+
+    ``before`` is what was known of it: a creature that comes back after a restart of KT
+    does not know who asked for the turn it goes on with.
+    """
+    turn, asked = row["turn"], row.get("asked_at") or before
+    state = turn["state"]
+    if not asked or state == "idle":
+        return "", None
+    goes_on = state in _GOES_ON or (state == STOPPED_BY_USER and turn.get("cut_off"))
+    if goes_on or (turn.get("ended_at") or "") < asked:
+        return asked, None
+    names = _names(row)
+    return asked, Item(
+        id=end_id(str(row["id"]), asked),
+        kind=ENDED,
+        row=str(row["id"]),
+        scope=names[-1] if names[-1].startswith(GEMS) else names[0],
+        names=names,
+        session=_name_of(row),
+        who=str(turn.get("creature") or ""),
+        how=state,
+        saved=str(row.get("saved_name") or ""),
+    )
+
+
+def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
+    """Read the list; ``asked`` is that of the reading before."""
+    items: dict[str, Item] = {}
+    unclear, now = set(), {}
+    for row in rows:
+        row_id, names = str(row["id"]), _names(row)
+        if not names:
+            continue
+        for one in _questions(row):
+            items[one["id"]] = Item(
+                id=one["id"],
+                kind=WAITS,
+                row=row_id,
+                scope=names[0],
+                names=names,
+                session=_name_of(row),
+                who=str(one.get("creature") or ""),
+                tool=str(one.get("tool") or ""),
+                text=str(one.get("text") or ""),
+                here=bool(row.get("is_live")),
+                saved=str(row.get("saved_name") or ""),
+            )
+        if not row.get("is_live") or row.get("turn") is None:
+            if row.get("is_live") or row.get("is_away"):
+                unclear.add(row_id)
+            if row_id in asked:
+                now[row_id] = asked[row_id]
+            continue
+        since, ended = _asked_turn(row, asked.get(row_id, ""))
+        if since:
+            now[row_id] = since
+        if ended is not None:
+            items[ended.id] = ended
+    ids = frozenset(str(row["id"]) for row in rows)
+    return Read(items, ids, frozenset(unclear), now)
+
+
+def outside_items(symbionts: list[dict[str, Any]]) -> dict[str, Item]:
+    """What agents outside KT that manage it ask the user."""
+    found = {}
+    for one in symbionts:
+        scope = OUTSIDE + one["id"]
+        for entry in one.get("questions") or ():
+            asked = summarize_question(entry["id"], entry.get("spec"))
+            found[entry["id"]] = Item(
+                id=entry["id"],
+                kind=WAITS,
+                row=scope,
+                scope=scope,
+                names=(scope,),
+                session=str(one.get("name") or ""),
+                who=str(one.get("name") or ""),
+                tool=asked["tool"],
+                text=asked["text"],
+            )
+    return found
+
+
+def is_elsewhere(gem: dict[str, Any]) -> bool:
+    """Whether another server has this Gems, so that its row does not tell its results."""
+    return gem["state"] == "elsewhere"
+
+
+def told_items(
+    gems: list[dict[str, Any]], asked: dict[str, str]
+) -> tuple[dict[str, Item], dict[str, str]]:
+    """The unopened result of each Gems that rang last, and which one that is.
+
+    One that rang before the one of ``asked`` is no news: the later one was opened.
+    """
+    found, times = {}, {}
+    for one in gems:
+        scope = GEMS + one["id"]
+        if before := asked.get(scope):
+            times[scope] = before
+        if not (ringing := one.get("ringing")):
+            continue
+        newest = max(ringing, key=lambda result: result["ring_at"])
+        since = newest["ring_at"]
+        this = f"{since}:{newest['id']}"
+        if before and this != before and since <= float(before.partition(":")[0]):
+            continue
+        times[scope] = this
+        id = f"{TOLD}:{one['id']}:{newest['id']}:{newest['at']}"
+        found[id] = Item(
+            id=id,
+            kind=TOLD,
+            row=scope,
+            scope=scope,
+            names=(scope,),
+            session=one["name"],
+            who=one["name"],
+            text=newest["text"],
+            more=len(ringing) - 1,
+            since=since,
+        )
+    return found, times
+
+
+__all__ = [
+    "ENDED",
+    "GEMS",
+    "OUTSIDE",
+    "STOPPED_BY_USER",
+    "TOLD",
+    "WAITS",
+    "Item",
+    "Read",
+    "end_id",
+    "is_elsewhere",
+    "outside_items",
+    "read_items",
+    "told_items",
+]

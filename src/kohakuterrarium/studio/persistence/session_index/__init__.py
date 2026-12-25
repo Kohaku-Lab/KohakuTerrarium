@@ -40,6 +40,7 @@ from kohakuterrarium.studio.persistence.session_index.store import (
     SessionIndexPage,
 )
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -60,12 +61,13 @@ __all__ = [
     "open_session_index",
     "push_index_update",
     "read_entry_from_disk",
+    "ready_indexes",
     "sidecar_path_for",
 ]
 
 
 # Keeping the derived sidecar beside sessions makes directory moves
-# self-contained.
+# self-contained; for sessions on a share it is on this computer.
 _SIDECAR_NAME = ".kt-index.kvault"
 
 # Completed bootstraps use incremental reconciliation on later starts.
@@ -74,7 +76,7 @@ _BOOTSTRAP_FLAG = "bootstrap_completed"
 
 def sidecar_path_for(session_dir: Path) -> Path:
     """Return the canonical sidecar path for a session directory."""
-    return session_dir / _SIDECAR_NAME
+    return on_this_computer(session_dir) / _SIDECAR_NAME
 
 
 _singletons: dict[str, SessionIndex] = {}
@@ -113,7 +115,7 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
             raise RuntimeError("Session index is closed")
         if instance._startup_reconciled:
             return instance
-        normalized_dir = Path(instance.path).parent
+        normalized_dir = instance.session_dir
         is_first_bootstrap = instance.meta_get(_BOOTSTRAP_FLAG) != "1"
 
         def on_read(done: int, total: int) -> None:
@@ -155,10 +157,16 @@ def open_session_index(session_dir: Path | None = None) -> SessionIndex:
         if cached is not None:
             cached.ready()
             return cached
-        sidecar = sidecar_path_for(folder.expanduser().resolve(strict=False))
-        instance = SessionIndex(sidecar)
+        folder = folder.expanduser().resolve(strict=False)
+        instance = SessionIndex(sidecar_path_for(folder), folder)
         _singletons[cache_key] = instance
         return instance
+
+
+def ready_indexes() -> list[SessionIndex]:
+    """The open indexes whose first look at the session files is over."""
+    with _singleton_lock:
+        return [one for one in _singletons.values() if one._startup_reconciled]
 
 
 def close_session_index() -> None:

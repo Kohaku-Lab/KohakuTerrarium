@@ -25,6 +25,16 @@ tags:
 | `--version` | 印出版本、安裝來源、套件路徑、Python 版本、executable、git commit（在 checkout 裡也有 branch）。 |
 | `--verbose` | 配 `--version` 使用；加印完整的 commit、系統、處理器、目前資料夾、`$VIRTUAL_ENV`。 |
 
+## 語言
+
+`kt`、它的說明和提問都用這台電腦的語言：繁體中文、簡體中文、英文、日文、韓文或德文，[判斷方式和斜線指令一樣](builtins.md#使用者命令)。只讓一個指令換成別的語言，就設定 `LC_ALL`：
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+在 PowerShell 裡是 `$env:LC_ALL = "en_US.UTF-8"`，之後的指令都會用它。結束碼、`--json` 的欄位和日誌，在每種語言裡都一樣。
+
 ---
 
 ## 核心指令
@@ -142,8 +152,10 @@ Positional：
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
-  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不接任務，也不讀標準輸入。`--pwd` 是 worker 上的資料夾。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
   worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
+- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
+  工作階段會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`
 
@@ -233,14 +245,14 @@ kt setup --check [--json]
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
 - `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
 - `--tutorial`：在練習資料夾（設定資料夾裡的 `practice`）上五堂短課：生物、改東西前的詢問、頻道、背景工作，以及關掉再回來的工作階段。沒有模型時是示範，回答事先寫好，工具、檔案和詢問都是真的。
-- `--check`：只說明是否已連接模型。已連接時結束代碼為 `0`。
+- `--check`：只說明是否已連接模型。已連接時結束碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
-儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
+儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
 
 ### `kt doctor`
 
@@ -565,6 +577,14 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
 ```
 
+### `kt config compaction`
+
+顯示或設定由誰摘要長對話，以及閒置的對話從多少 token 起在供應商的快取到期前摘要（[壓縮](../guides/sessions.md#壓縮)）。`on` 是 100,000 token。
+
+```
+kt config compaction {show | set model <供應商/名稱|default> | set when_idle <token 數|on|off>}
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[日誌](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
@@ -754,7 +774,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在終端機裡執行網頁伺服器，直到你按 Ctrl+C。
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，在終端機裡不加 `--host`、`--port`、`--dev` 的
+`kt web` 會說出它在哪裡、打開它的頁面，然後結束。
 
 ```
 kt web [flags]
@@ -763,9 +784,9 @@ kt web [flags]
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 在哪個位址上等連線。 |
-| `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
+| `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。指定後，會在執行中的 KT 旁邊再開一個。 |
 | `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
-| `--log-level` | 同 `kt run` | | |
+| `--log-level` | 同 `kt run` | `INFO`，寫進日誌檔 | 指定後，日誌也會顯示在終端機裡。 |
 
 ### `kt app`
 
@@ -1003,7 +1024,7 @@ kt self-uninstall [--purge] [-y|--yes]
 - `--purge`：連同工作階段、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
 - `-y`、`--yes`：不詢問。
 
-什麼都沒有移除時，結束代碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
+什麼都沒有移除時，結束碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
 
 ---
 
@@ -1123,6 +1144,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個供應商的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器程序：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器程序：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_LOOP_END_SECONDS` | 伺服器程序、`kt run`、`kt resume`：套件的程式碼執行這麼多秒都沒有 `await` 就結束它；等待中的呼叫是十倍。預設 `60`；設為 `0` 則不結束。 |
 | `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
 | `KT_NODE_PROCESS` | 伺服器程序：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |

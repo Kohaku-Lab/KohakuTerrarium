@@ -5,15 +5,15 @@ The native desktop window lives in ``serving/desktop/``.
 
 import asyncio
 import json
+import logging
 import os
 import socket
 import sys
 import threading
 import time
 from collections.abc import Awaitable, Callable
-from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import uvicorn
@@ -25,13 +25,14 @@ from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
 from kohakuterrarium.api.started import probe_url as _probe_url
 from kohakuterrarium.api.started import server_address_lines
-from kohakuterrarium.serving.ending import REQUESTS_SECONDS
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS, end_process_soon
 from kohakuterrarium.serving.interpreter import (
     begin_loading,
     end_loading,
     tune_server_interpreter,
 )
 from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -46,6 +47,7 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 if sys.platform == "win32":
@@ -57,6 +59,8 @@ names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
 
 # At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
+# Leaves uvicorn's loggers to KT, whose log file gets no line for every request.
+_LOG_TO_FILE = {"log_config": None, "access_log": False}
 
 
 def create_app(**kwargs):
@@ -105,6 +109,18 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         sock.bind((host, port))
 
 
+class _SavingServer(QuietServer):
+    """A server that says when the app has closed and everything is saved."""
+
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self.saved = threading.Event()
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().shutdown(sockets=sockets)
+        self.saved.set()
+
+
 def _serve_announced(server: "uvicorn.Server") -> None:
     """Run ``server`` and withdraw its host-API announcement when it stops."""
     try:
@@ -144,7 +160,7 @@ def start_uvicorn_with_port_fallback(
             ws=PageSocket,
             timeout_graceful_shutdown=requests_seconds,
         )
-        server = uvicorn.Server(config)
+        server = _SavingServer(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
         server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
@@ -224,9 +240,37 @@ def _publish_actual_port(
     _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
 
 
-class _ListeningServer(uvicorn.Server):
-    """A server that calls ``listening`` once it accepts connections, and awaits
-    ``ending`` before it closes them."""
+class Terminal(Protocol):
+    """The terminal of a person who started the server and waits for its address."""
+
+    def listening(self, url: str, notes: list[str]) -> None:
+        """The server answers at ``url``; ``notes`` say who can reach it."""
+
+    def ending(self) -> None:
+        """The server closes its sessions, which may take some seconds."""
+
+
+class _PagesGone(logging.Filter):
+    """Makes no error of a browser that went away, nor of an end that does not wait for
+    the pages still open in one."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        said = str(record.msg)
+        kind = record.exc_info[0] if record.exc_info else None
+        gone = kind in (ConnectionResetError, ConnectionAbortedError)
+        if said.startswith("Cancel %s running task") or (
+            gone and "_call_connection_lost" in said
+        ):
+            record.levelno, record.levelname = logging.INFO, "INFO"
+        return True
+
+
+class _ListeningServer(_SavingServer):
+    """The server of a process of its own, which ends with it.
+
+    It calls ``listening`` once it accepts connections, and awaits ``ending`` before it
+    closes them.
+    """
 
     def __init__(
         self,
@@ -246,6 +290,7 @@ class _ListeningServer(uvicorn.Server):
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         await self._ending()
         await super().shutdown(sockets=sockets)
+        end_process_soon()
 
 
 async def _tell_who_works(app: Any, state_path: str | None) -> None:
@@ -284,6 +329,17 @@ def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
         )
 
 
+def _moved_line(asked: int, port: int) -> str:
+    """Why the server is at ``port`` and not at ``asked``."""
+    if asked in host_api_ports():
+        there = _probe_url("127.0.0.1", asked)
+        return (
+            f"Port {asked} is used by another KT, at {there}, so this one took "
+            f"port {port}."
+        )
+    return f"Port {asked} is used by another program, so KT took port {port}."
+
+
 def worker_join_lines(app) -> list[str]:
     """How workers join a host that made its own token; empty when it was given one."""
     if not getattr(app.state, "lab_token_made", False):
@@ -309,6 +365,7 @@ def run_web_server(
     lab_bind: str | None = None,
     lab_token: str | None = None,
     idle_exit: float | None = None,
+    terminal: Terminal | None = None,
 ) -> None:
     """Run the FastAPI service in standalone or authenticated lab-host mode.
 
@@ -317,7 +374,8 @@ def run_web_server(
 
     Development mode starts without a built page and serves one that is there. ``kt serve`` provides
     ``state_path`` to receive the selected port, and ``in_terminal`` when a person
-    reads the output and not a log. Lab-host mode also starts the
+    reads the output and not a log. With ``terminal`` only errors are printed, the rest
+    of the log goes to its file. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
     without one, the token the host makes and shows.
     """
@@ -327,7 +385,7 @@ def run_web_server(
     set_level(log_level)
     # Daemon stderr is the user-facing service log, so mirror framework logs
     # there alongside uvicorn output. Reconfiguration is idempotent.
-    enable_stderr_logging(log_level)
+    enable_stderr_logging(log_level if terminal is None else "ERROR")
     tune_server_interpreter()
 
     if not dev and not WEB_DIST_DIR.is_dir():
@@ -384,9 +442,7 @@ def run_web_server(
 
     url, *notes = server_address_lines(app, host, port)
     if port != asked:
-        notes.append(
-            f"Port {asked} is used by another program, so KT took port {port}."
-        )
+        notes.append(_moved_line(asked, port))
 
     if dev:
         print(f"API-only mode on {url}")
@@ -394,17 +450,31 @@ def run_web_server(
             "Start vite dev server separately: "
             "npm run dev --prefix src/kohakuterrarium-frontend"
         )
-    else:
+    elif terminal is None:
         print(f"KohakuTerrarium web UI: {url}", flush=True)
 
     join_lines = worker_join_lines(app)
     # The output of a background server is a log, which holds no secrets.
-    for note in notes + join_lines if in_terminal or not state_path else notes:
+    shown = notes + join_lines if in_terminal or not state_path else notes
+    for note in shown if terminal is None else ():
         print(f"  {note}", flush=True)
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
     _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
+
+    def listening() -> None:
+        _publish_actual_port(
+            state_path, host, port, notes + join_lines, stop_event=stop_event
+        )
+        if terminal is not None:
+            terminal.listening(url, shown)
+
+    async def ending() -> None:
+        if terminal is not None:
+            terminal.ending()
+        await _tell_who_works(app, state_path)
+
     try:
         activity = _Activity(app) if idle_exit else None
         server = _ListeningServer(
@@ -414,12 +484,15 @@ def run_web_server(
                 port=port,
                 ws=PageSocket,
                 timeout_graceful_shutdown=REQUESTS_SECONDS,
+                **({} if terminal is None else _LOG_TO_FILE),
             ),
-            lambda: _publish_actual_port(
-                state_path, host, port, notes + join_lines, stop_event=stop_event
-            ),
-            partial(_tell_who_works, app, state_path),
+            listening,
+            ending,
         )
+        for name in ("uvicorn.error", "asyncio"):
+            logging.getLogger(name).addFilter(_PagesGone())
+            if terminal is not None:
+                get_logger(name.partition(".")[0])
         stop_event = _ends_when_asked(server) if state_path else None
         if idle_exit:
             threading.Thread(

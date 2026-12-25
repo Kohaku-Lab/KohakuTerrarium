@@ -23,6 +23,7 @@ from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
+from kohakuterrarium.llm.profiles.compact_idle import set_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     LLMPreset,
@@ -31,6 +32,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
+from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -366,17 +368,39 @@ async def test_the_host_manages_the_logins_of_a_worker():
         assert get_existing_key("openai") == "from-the-host"
 
 
-async def test_a_worker_gets_the_login_of_the_model_for_compactions():
+async def test_a_worker_compacts_idle_conversations_as_its_host_does():
+    """Its creatures wait on their own machine, by the setting of the host."""
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        assert await IdentityCache(worker).get_compact_when_idle() == 0
+        set_compact_when_idle(150_000)
+        assert await IdentityCache(worker).get_compact_when_idle() == 150_000
+
+
+@pytest.mark.parametrize("what", ["compactions", "summaries"])
+async def test_a_worker_gets_the_login_of_the_model_for(what):
     """Once the host has it run something, also when the model is chosen later."""
     async with laboratory("worker") as (host, worker):
         StudioIdentityAdapter(host)
         cache = IdentityCache(worker)
-        set_compact_model("deepseek/mine")
-        assert await cache.get_compact_model() == "deepseek/mine"
+
+        def choose(model: str) -> None:
+            if what == "compactions":
+                set_compact_model(model)
+            else:
+                save_settings({"source": "llm", "model": model})
+
+        async def chosen() -> str:
+            if what == "compactions":
+                return await cache.get_compact_model()
+            return (await cache.get_session_summary())["model"]
+
+        choose("deepseek/mine")
+        assert await chosen() == "deepseek/mine"
         assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
 
         async def build(_message):
-            return {"model": await cache.get_compact_model()}
+            return {"model": await chosen()}
 
         worker.register_app_extension("terrarium.runtime", build)
         await host.request(
@@ -385,7 +409,7 @@ async def test_a_worker_gets_the_login_of_the_model_for_compactions():
             type="add_creature",
             body={"config": {}},
         )
-        set_compact_model("openai/gpt-6")
+        choose("openai/gpt-6")
         for provider, answer in (
             ("openai", KEYS["openai"]),
             ("anthropic", "refused"),
@@ -472,6 +496,7 @@ async def test_a_lent_codex_login_is_renewed_by_the_host(monkeypatch, tmp_path):
             body={"model": "codex/gpt-6-sol"},
         )
         assert lent["answer"].pop("expires_at") == held[0].expires_at
+        assert lent["answer"].pop("expires_in") == pytest.approx(3600, abs=60)
         assert lent["answer"] == {"access_token": "first", "account_id": "account"}
         used = cache.sync_codex_tokens()
         assert (used.access_token, used.refresh_token) == ("first", "")

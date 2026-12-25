@@ -7,6 +7,7 @@ starts again, since a panel of the user may show it.
 """
 
 import asyncio
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -22,7 +23,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.core.tools.gate import all_put_aside
-from kohakuterrarium.llm.model_registry import sees_pictures
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -33,6 +34,7 @@ from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
@@ -98,7 +100,7 @@ class ComputerPlugin(BasePlugin):
     def sees(self) -> bool:
         """Whether the model takes pictures; one KohakuTerrarium does not know does."""
         context = self._context
-        return sees_pictures(context.model_identity.model if context else None)
+        return senses_of(getattr(context and context.host_agent, "llm", None)).pictures
 
     def places(self) -> tuple[str, ...]:
         if self._context is None or not host_resources_allowed(self._context):
@@ -110,7 +112,7 @@ class ComputerPlugin(BasePlugin):
     def _steps(self) -> frozenset[str]:
         return steps_of(self.known(), self.places())
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(
@@ -124,11 +126,15 @@ class ComputerPlugin(BasePlugin):
         key = (place, self._desk_key())
         session = self._sessions.get(key)
         if session is None:
-            session = open_session(self.known()[place], self._desk())
+            session = open_session(self.known()[place], self._desk(programs))
             session.round = self._answers
             self._sessions[key] = session
-        elif not session.running:
-            session.desk = self._desk()
+        else:
+            desk = self._desk(programs)
+            session.limits = desk.limits
+            if not session.running:
+                desk = replace(desk, limits=session.desk.limits)
+                session.desk = desk
         self._follow()
         return session
 
@@ -248,16 +254,29 @@ class ComputerPlugin(BasePlugin):
         """The name the creature's records have, which no rename changes."""
         return self._context.agent_name if self._context is not None else ""
 
-    def _desk(self) -> Desk:
+    def _rules(self) -> Any:
+        """The sandbox of the creature, which holds the programs that it starts."""
+        agent = self._context.host_agent if self._context else None
+        plugins = getattr(agent, "plugins", None)
+        collect = getattr(plugins, "collect_runtime_services", None)
+        return collect(None).get("subprocess_runner") if callable(collect) else None
+
+    def _desk(self, programs: Any = None) -> Desk:
         settings = load_settings()
         folder = self._context.creature.working_dir if self._context else None
+        folder = folder if settings.project_folder else None
+        programs = programs or self._rules()
+        if not isinstance(programs, ProgramPolicy):
+            programs = None
         return Desk(
             session=self._session_id(),
             creature=self._context.creature.called if self._context else "",
-            folder=folder if settings.project_folder else None,
+            folder=folder,
             network=settings.network,
             key=self._desk_key(),
             browser=partial(browser_of, self._context) if self._context else None,
+            limits=programs.limits_for(folder) if programs else FolderLimits(),
+            programs=programs,
         )
 
     async def _stop(self) -> None:

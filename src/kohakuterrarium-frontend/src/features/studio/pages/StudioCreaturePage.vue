@@ -4,12 +4,13 @@
       <template #actions>
         <KButton variant="secondary" icon="i-carbon-play" :disabled="creature.saving || !creature.saved" :title="creature.dirty ? t('studioApp.run.saveFirst') : t('studioApp.run.hint')" data-test="creature-run" @click="onRun">{{ t("studioApp.run.label") }}</KButton>
       </template>
+      <template v-if="raised.state.value?.compared" #whole><CompareView :name="creatureNameProp" :raised="raised" /></template>
       <template #build><TalkBody kind="keeper" :raised="raised" /></template>
       <template #build-tools><TalkTools kind="keeper" :raised="raised" /></template>
       <template #try><TalkBody kind="trial" :raised="raised" /></template>
       <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
       <template #parts>
-        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })" />
+        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })"><NeedsPart :needs="raised.state.value?.needs" :give="raised.give" /></PartsAside>
       </template>
     </RaiseFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
@@ -28,7 +29,9 @@ import { folderOf } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
 import PartsAside from "@/features/studio/raise/anatomy/PartsAside.vue"
+import CompareView from "@/features/studio/raise/compare/CompareView.vue"
 import RaiseFrame from "@/features/studio/raise/frame/RaiseFrame.vue"
+import NeedsPart from "@/features/studio/raise/needs/NeedsPart.vue"
 import { leavePart, takePart } from "@/features/studio/raise/openPart"
 import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"
 import TalkTools from "@/features/studio/raise/talk/TalkTools.vue"
@@ -78,6 +81,8 @@ async function rename(to) {
     ElMessage.error(err?.message || String(err))
     return false
   }
+  // Also when the page was left meanwhile.
+  void ws.refresh().catch(() => {})
   await raised.look()
 }
 

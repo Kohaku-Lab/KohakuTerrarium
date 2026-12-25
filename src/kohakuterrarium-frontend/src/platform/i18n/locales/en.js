@@ -91,6 +91,7 @@ export default {
   "common.resume": "Resume",
   "common.retry": "Retry",
   "common.rootAgent": "Root creature",
+  "common.fact": "{label}: {value}",
   "common.save": "Save",
   "common.settings": "Settings",
   "common.status": "Status",
@@ -170,7 +171,8 @@ export default {
   "about.labBind": "Lab bind",
   "about.copy": "Copy diagnostic info",
   "about.copied": "Diagnostic info copied to clipboard",
-  "about.copyFailed": "Clipboard copy not available — selecting + Ctrl-C the panel works too.",
+  "about.copyFailed":
+    "The clipboard is not available. Select the text in the panel and press Ctrl-C instead.",
   "about.viewLogs": "Show the log",
 
   "serverLogs.title": "Server logs",
@@ -414,7 +416,8 @@ export default {
   "settings.mcp.addFailed": "Failed to add MCP server",
   "settings.mcp.removed": 'MCP server "{name}" removed',
   "settings.mcp.editTitle": ({ name }) => `Edit MCP server: ${name}`,
-  "settings.mcp.nameImmutable": "Name is the resource identity — delete and re-add to rename.",
+  "settings.mcp.nameImmutable":
+    "KT knows a server by its name. To rename it, delete it and add it again.",
   "settings.mcp.argsHint": "Whitespace-separated args, same as on a shell.",
   "settings.mcp.env": "Environment variables",
   "settings.mcp.envHint": "One KEY=value per line.",
@@ -557,6 +560,9 @@ export default {
   "chat.processingStreamingBg": "KohakUwUing... (streaming + background jobs: {n})",
   "chat.writingCanvas": "Writing for the canvas… {size}",
   "chat.writingTool": "Writing {tool} arguments… {size}",
+  "chat.writingFile": "Writing {file}…",
+  "chat.writingFileLine": "Writing {file}… line {n}",
+  "chat.processingStreamingFor": "KohakUwUing... (streaming, {n} s so far)",
   "app.reload": "Reload",
   "app.source": "View source",
   "app.sourceTitle": "Source of {title}",
@@ -631,7 +637,10 @@ export default {
     `${name} is ${size}, over the ${limit} attachment limit.`,
   "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
   "chat.given.sound":
-    "{name}: the creature gets its name and place; it does not see or hear it by itself.",
+    "{name}: this model does not hear; it gets the name, place, length and loudness.",
+  "chat.given.frames": "{name}: this model does not watch videos; it gets pictures from it.",
+  "chat.given.video":
+    "{name}: this model does not watch videos; it gets the name, place and length.",
   "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
   "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
   "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
@@ -852,7 +861,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "Takes the place of the prompt it is built on",
 
   "studio.creature.modules.title": "What it uses",
-  "studio.creature.modules.empty": "Nothing yet. Click something on the left to add it.",
+  "studio.creature.modules.empty": "Nothing yet. What you click under “{add}” comes here.",
   "studio.creature.modules.remove": "Remove",
   "studio.creature.modules.convertOverride": "Set it for this creature",
   "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
@@ -903,7 +912,7 @@ export default {
   "studio.module.warnings": ({ n }) => `${n} warning${n === 1 ? "" : "s"}`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
-    `A form-based editor for ${kind} isn't wired up yet.`,
+    `A form-based editor for ${kind} is not available yet.`,
   "studio.module.simpleNotAvailableHint": "Switch to the whole file above to edit it.",
 
   "studio.module.guard.notEditable": ({ kind, name }) => `${kind}/${name} is not editable here.`,
@@ -1009,7 +1018,7 @@ export default {
   "studio.module.form.pluginNameHint": "Snake-case. The creature lists this under plugins:.",
   "studio.module.form.priority": "Priority",
   "studio.module.form.priorityHint":
-    "0-100. Lower priorities run first in pre-hooks, last in post-hooks.",
+    "0-100. The lower number runs first, before and after a call alike.",
   "studio.module.form.optionsSchema": "Option schema",
   "studio.module.form.optionsSchemaHint":
     "Keys a creature may pass under `options:`. Saved as <name>.schema.json next to the .py — the creature editor renders a real form for each key.",
@@ -1069,7 +1078,7 @@ export default {
   "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
   "shell.rail.themeToDark": "Switch to dark mode",
-  "shell.rail.cycleLocale": "Cycle locale",
+  "shell.rail.cycleLocale": "Next language",
   "shell.rail.collapse": "Collapse sidebar",
   "shell.rail.expand": "Expand sidebar",
 
@@ -1082,7 +1091,7 @@ export default {
 
   // Tab strip context menu + tooltips
   "shell.tab.refresh": "Refresh content",
-  "shell.tab.refreshTip": "Refresh tab content (no close)",
+  "shell.tab.refreshTip": "Load this tab again",
   "shell.tab.close": "Close",
   "shell.tab.closeTab": "Close tab",
   "shell.tab.closeAll": "Close all tabs",
@@ -1095,7 +1104,7 @@ export default {
   "desktop.chip.notSet": "not set",
   "desktop.firstRun.title": "Set up the desktop app",
   "desktop.firstRun.intro":
-    "These work only in the desktop app. You can change them later under Settings, Desktop app.",
+    "These work only in the desktop app. You can change them later under Settings, Desktop.",
   "desktop.firstRun.openSettings": "All desktop settings",
   "desktop.firstRun.done": "Done",
   "settings.desktop.sectionWindow": "Window",
@@ -1179,7 +1188,7 @@ export default {
   // Stats tab
   "shell.stats.title": "Stats",
   "shell.stats.subtitle":
-    "Process-wide state at a glance. Live numbers refresh while this tab is open.",
+    "The state of KT at a glance, its machines included. Live numbers refresh while this tab is open.",
   "shell.stats.refresh": "Refresh",
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",
@@ -1207,7 +1216,7 @@ export default {
   "shell.stats.errors": "Errors",
   "shell.stats.latency": "Latency",
   "shell.stats.latencyWindow": "last 5 min",
-  "shell.stats.latencyEmpty": "No samples yet — fire a turn and refresh.",
+  "shell.stats.latencyEmpty": "No samples yet. Run a turn, then refresh.",
   "shell.stats.tokens": "Tokens",
   "shell.stats.tokensSinceUptime": ({ uptime }) => `since startup · uptime ${uptime}`,
   "shell.stats.tokensEmpty": "No token usage observed yet.",
@@ -1266,7 +1275,6 @@ export default {
   "auth.account.newPassword": "New password",
   "auth.account.confirmPassword": "Confirm new password",
   "auth.account.passwordMismatch": "New passwords do not match.",
-  "auth.account.passwordChanged": "Password changed.",
   "auth.account.passwordWrong": "Current password is incorrect.",
   "auth.account.passwordFailed": ({ error }) => `Could not change password: ${error}`,
   "auth.account.tokens": "API tokens",

@@ -25,11 +25,15 @@ from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
+from kohakuterrarium.session.store.records.conversation_rows import (
+    ConversationRowsMixin,
+)
 from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
-from kohakuterrarium.session.store.records.pearls import PearlDeletionsMixin
+from kohakuterrarium.session.store.records.pearls import PearlChangesMixin
 from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
+from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
@@ -46,13 +50,15 @@ class SessionStore(
     EventReadMixin,
     EventDigestMixin,
     ConversationRecordsMixin,
+    ConversationRowsMixin,
     ChannelRecordsMixin,
+    RoomRecordsMixin,
     SubagentRecordsMixin,
     StateRowsMixin,
     JobRecordsMixin,
     QuestionRecordsMixin,
     GuestRecordsMixin,
-    PearlDeletionsMixin,
+    PearlChangesMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
     StoreDerivedMixin,
@@ -87,7 +93,9 @@ class SessionStore(
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
         self._init_conversation()
+        self._init_conversation_rows()
         self._init_channels()
+        self._init_rooms()
         self._init_subagents()
         self._init_state_rows()
         self._init_joined()
@@ -108,7 +116,7 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
-        self._begin_pearls_deleted()
+        self._begin_pearls_by_others()
         self._restore_channel_counters()
         self._restore_subagent_counters()
 

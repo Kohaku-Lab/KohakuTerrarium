@@ -10,13 +10,19 @@ from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, 
 
 from kohakuterrarium.builtins.ktui.asked.lines import (
     is_patch,
+    files_of,
     lines_of,
     new_in_patch,
 )
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
+from kohakuterrarium.modules.output.questions.model import (
+    NO,
+    YES,
+    ran_lines,
+    without_orders,
+)
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.studio.sessions.questions import since_asked_in
 from kohakuterrarium.utils.logging import get_logger
@@ -36,6 +42,7 @@ LATER = "__later"
 SHOW_ALL = "__show_all"
 REMARK = "__remark"
 REMARKS = "__remarks"
+LEAVE_OUT = "__leave_out"
 REPLACED = "replaced by a newer version"
 _OPTION = "option:"
 # more answers than keys 1 to 9 stand in a list instead
@@ -47,6 +54,10 @@ _MARKS = re.compile(r"\*\*(.+?)\*\*|`([^`\n]+)`")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
+
+
+# What was pressed stands first in an answer, on a line of its own.
+_PRESSED = re.compile(r'(?:(yes)|(no, or not now)|picked "([^\n]*)")(?=\n|$)')
 
 
 @dataclass
@@ -66,7 +77,7 @@ def brief(spec: dict[str, Any]) -> str:
     """The card at the input: everything but its title, with the options by number."""
     parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
     if shown := spec.get("show"):
-        parts.append("\n".join(f"↗ {name_of(item)}" for item in shown))
+        parts.append("\n".join(f"↗ {name_of(item)}{_size(item)}" for item in shown))
     parts.append(
         "\n".join(
             f"{option['id']}  {option['label']}"
@@ -77,12 +88,21 @@ def brief(spec: dict[str, Any]) -> str:
     if spec.get("yes"):
         parts.append(say("Yes: {what}", what=spec["yes"]))
     if then := spec.get("then"):
-        lines = "\n".join(f"  {entry['shown']}" for entry in then)
-        parts.append(f"{say('After a yes, without asking again:')}\n{lines}")
+        between = " " if len(then) == 1 else "\n  "
+        parts.append(
+            between.join([_after_a_yes(spec), *(one["shown"] for one in then)])
+        )
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def _after_a_yes(spec: dict[str, Any]) -> str:
+    """What stands above the commands of ``then``."""
+    if spec.get("outside"):
+        return say("After a yes, in its own program:")
+    return say("After a yes, without asking again:")
 
 
 def said_lines(spec: dict[str, Any], start: int = 0) -> list[str]:
@@ -102,27 +122,43 @@ def name_of(item: dict[str, Any]) -> str:
     return str(item.get("name") or item.get("path") or "")
 
 
+def _size(item: dict[str, Any]) -> str:
+    """How many files a shown patch changes."""
+    count = item.get("files") or 0
+    return f"  {many(count, '{n} file', '{n} files')}" if count else ""
+
+
+def _has_parts(spec: dict[str, Any]) -> bool:
+    """Whether a yes can take one thing of it and leave another."""
+    parts = sum(one.get("files") or 1 for one in spec.get("show") or ())
+    return bool(spec.get("takes_yes")) and parts > 1
+
+
 def answers(
     spec: dict[str, Any], clipped: bool, remarks: int = 0
 ) -> list[tuple[str, str]]:
-    """What one can answer, ``(id, label)``, the likely ones first. ``remarks``: how many
-    are kept, which go with any answer."""
-    found = []
-    if remarks:
-        label = many(remarks, "Send the {n} remark", "Send the {n} remarks")
-        found.append((REMARKS, label))
-    found += [
+    """What one can answer, ``(id, label)``. ``remarks``: how many are kept, which go with
+    any answer; the first one moves no other answer to another key."""
+    found = [
         (f"{_OPTION}{one['id']}", str(one["label"]))
         for one in spec.get("options") or ()
     ]
     if spec.get("takes_yes"):
-        found.append((YES, say("Yes")))
+        with_them = many(
+            remarks, "Yes, with the {n} remark", "Yes, with the {n} remarks"
+        )
+        found.append((YES, with_them if remarks else say("Yes")))
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
+    if _has_parts(spec):
+        found.append((LEAVE_OUT, say("Leave a part out")))
     if any(map(_is_text, _all_shown(spec))):
-        found.append((REMARK, say("Say something to a line")))
+        found.append((REMARK, say("Comment on a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
+    if remarks:
+        label = many(remarks, "Send the {n} remark", "Send the {n} remarks")
+        found.append((REMARKS, label))
     return found
 
 
@@ -134,15 +170,20 @@ def only_words(spec: dict[str, Any]) -> bool:
 def dialog(
     spec: dict[str, Any], title: str, clipped: bool, remarks: int = 0
 ) -> Card | Picker:
-    """The answers by key: 1 to 9, or a list when there are more."""
+    """The answers by key: 1 to 9, or a list when there are more. Enter sends the
+    ``remarks`` there are, and not a yes."""
     offered = answers(spec, clipped, remarks)
+    first = REMARKS if remarks else None
     if len(offered) <= MOST_KEYS:
         actions = [
             {"id": one, "label": f"{number} {label}"}
             for number, (one, label) in enumerate(offered, 1)
         ]
-        return Card(dock="input", title=title, actions=actions)
-    items = [{"label": label, "value": one} for one, label in offered]
+        return Card(dock="input", title=title, actions=actions, default=first)
+    items = [
+        {"label": label, "value": one, "current": one == first}
+        for one, label in offered
+    ]
     return Picker(dock="input", items=items, title=title, esc=say("later"))
 
 
@@ -197,7 +238,12 @@ def shown_message(text: str) -> str:
     if found is None:
         return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
-    return f"{found['title']}{by}\n→ {text[found.end():]}"
+    answer = without_orders(text[found.end() :])
+    if pressed := _PRESSED.match(answer):
+        yes, no, picked = pressed.groups()
+        word = (yes and say("yes")) or (no and say("not now")) or picked
+        answer = word + answer[pressed.end() :]
+    return f"{found['title']}{by}\n→ {answer}"
 
 
 async def since_asked(
@@ -260,7 +306,7 @@ async def whole(
     if spec.get("yes"):
         parts.append(Text(say("Yes: {what}", what=spec["yes"])))
     if then := spec.get("then"):
-        parts.append(Text(say("After a yes, without asking again:")))
+        parts.append(Text(_after_a_yes(spec)))
         done = spec.get("done") or ()
         parts += [
             Code(value=("✓ " if index in done else "") + entry["shown"])
@@ -317,6 +363,20 @@ async def places(
             }
             for line in lines_of(name, text)
         ]
+    return rows
+
+
+async def parts(
+    spec: dict[str, Any], view: "CreatureView", shell: "KtuiShell"
+) -> list[dict[str, Any]]:
+    """What can be left out, as rows of a list: each shown thing, of a patch its files."""
+    rows = []
+    for item in spec.get("show") or ():
+        name = name_of(item)
+        patch = is_patch(name) and _is_text(item)
+        text = await _text(str(item["url"]), view, shell) if patch else None
+        places = [f"{name} {file}" for file in files_of(text or "")] or [name]
+        rows += [{"label": place, "value": place} for place in places]
     return rows
 
 

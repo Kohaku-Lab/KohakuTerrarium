@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.core.conversation.slips import still_holds
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -334,7 +335,7 @@ class QuestionDesk:
             return True
         return False
 
-    def hear(self, content: Any) -> bool:
+    def hear(self, content: Any, input_id: str = "") -> bool:
         """Take a typed message for the answer a call waits for, if one does.
 
         It is not when something else, like a permission, waits too.
@@ -346,19 +347,22 @@ class QuestionDesk:
             return False
         if any(split_version_id(event_id) is None for event_id in waiting):
             return False
-        said = UIReply(waiting[0], SUBMIT, {"text": text})
+        said = UIReply(waiting[0], SUBMIT, {"text": text}, input_id=input_id)
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
-        """Beside a message of the user, name the one question it may answer."""
+        """Beside a message of the user, name the open questions it may answer.
+
+        A creature reads it once, as long as its context still has it.
+        """
         found = self.open()
-        if len(found) == 1:
-            question = found[0]
-            self._agent.add_slip(
-                may_answer_hint(named(question.id, question.spec), self.closes_with),
-                source=SOURCE,
-                key=_OPEN,
-            )
+        if not found:
+            return
+        asked = [named(one.id, one.spec) for one in found]
+        text = may_answer_hint(asked, self.closes_with)
+        messages = self._agent.controller.conversation.get_messages()
+        if self.outside or not still_holds(messages, SOURCE, text):
+            self._agent.add_slip(text, source=SOURCE, key=_OPEN)
 
     def reminders(self, held: Callable[[str], bool]) -> list[Slip]:
         """A slip about the open questions the creature's context does not hold."""

@@ -4,6 +4,7 @@ import asyncio
 from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
@@ -16,7 +17,12 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
+from kohakuterrarium.core.compact.window import (
+    answer_room,
+    note_request,
+    record_prompt_usage,
+    sent_tokens,
+)
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -35,6 +41,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.controller.beside import message_marks
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
@@ -43,9 +50,15 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.given.reader import GivenFiles
-from kohakuterrarium.core.given.unseen import llm_sees, without_pictures
+from kohakuterrarium.core.given.unseen import without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
+from kohakuterrarium.core.jobs.job import (
+    JobResult,
+    JobStatus,
+    JobStore,
+    not_named,
+    still_running,
+)
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
@@ -55,12 +68,14 @@ from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.media.played import as_taken, within_request
 from kohakuterrarium.llm.message import (
     ContentPart,
     ImagePart,
     Message,
     TextPart,
 )
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.llm.stream.tool_progress import (
     ToolCallProgress,
     observe_tool_call_progress,
@@ -228,6 +243,14 @@ class Controller:
         self.fit_context: Callable[[], Awaitable[None]] | None = None
         # The tool list of the request that is under way.
         self._sent_tools: list[ToolSchema] = []
+        # Makes that request anew, for a model that refused a recording in it.
+        self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
+        # The estimated size of the last request to a model whose server told its context.
+        self.sent_tokens = 0
+        # The marks of the messages that request had, see ``message_marks``.
+        self.sent_marks: list[int] = []
+        # The tools in it that run at the provider.
+        self.sent_native: list[Any] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -394,17 +417,12 @@ class Controller:
             events.append(self._events.popleft())
         return events
 
-    def _format_events_for_context(
-        self, events: list[TriggerEvent]
-    ) -> "str | list[ContentPart]":
-        return format_events_for_context(events)
-
     def _build_turn_context(
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
         """Build user content; combined_text is only for empty-input detection."""
         job = self._job_list(events) if self.config.include_job_status else ""
-        content = self._format_events_for_context(events)
+        content = format_events_for_context(events)
         if isinstance(content, str):
             combined = "\n\n".join([job, content] if job else [content])
             return combined, combined
@@ -415,9 +433,11 @@ class Controller:
     def _job_list(self, events: list[TriggerEvent]) -> str:
         """The running jobs, where the conversation does not name each of them yet.
 
-        Whoever says something new gets the list as it is then.
+        Whoever says something new gets the list as it is then, without those that
+        a result behind the newest answer names.
         """
-        running = {job.job_id for job in self.job_store.get_running_jobs()}
+        jobs = self.job_store.under_way()
+        running = {job.job_id for job in jobs}
         messages = self.conversation.get_messages()
         kept = any(message is self._jobs_told_after for message in reversed(messages))
         if (
@@ -428,7 +448,7 @@ class Controller:
             return ""
         self._jobs_told = running
         self._jobs_told_after = messages[-1] if messages else None
-        return self.job_store.format_context()
+        return still_running(not_named(jobs, messages))
 
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
@@ -439,6 +459,7 @@ class Controller:
             self.session_store, "path", None
         )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
+        kwargs["remake"] = self._remake
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _note_fault(self, content: str, exc: Exception) -> None:
@@ -465,7 +486,7 @@ class Controller:
         """
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -592,7 +613,7 @@ class Controller:
         progress, calls = ToolCallProgress(), 0
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -691,6 +712,40 @@ class Controller:
                 total_tokens=usage.get("total_tokens", 0),
             )
 
+    async def _request(
+        self, injected: list[Any], tool_schemas: "list[ToolSchema]"
+    ) -> list[dict[str, Any]]:
+        """The messages to send, with what plugins and others add to this request."""
+        messages = beside_newest(await self.request_messages(), injected)
+        if not self.plugins:
+            return messages
+        return await self.plugins.run_pre_hooks(
+            "pre_llm_call",
+            messages,
+            model=getattr(self.llm, "model", ""),
+            tools=tool_schemas if self._is_native_mode else None,
+        )
+
+    async def request_messages(self) -> list[dict[str, Any]]:
+        """The conversation as the present model gets it: with its pins, texts that fit
+        its context, and each given file, picture and recording as that or as what stands
+        for it. The results of its answer get the room that this leaves."""
+        await self.given.fit_texts(self.conversation.get_messages())
+        if self.executor is not None:
+            self.executor.answer_room = answer_room(self)
+        messages = self.pinned.apply(
+            self.conversation.to_messages(
+                slips=True, known_names=self.registry.known_names()
+            )
+        )
+        messages = await self.given.resolved(messages)
+        senses = senses_of(self.llm)
+        messages = as_taken(messages, senses.played, pictures=senses.pictures)
+        messages = within_request(messages)
+        if senses.pictures:
+            return messages
+        return await asyncio.to_thread(without_pictures, messages, self.session_store)
+
     async def run_once(self) -> AsyncIterator[ParseEvent]:
         """
         Run one controller turn.
@@ -713,31 +768,14 @@ class Controller:
         if self.before_send is not None:
             self.before_send()
         note_request(self)
-        messages = self.pinned.apply(
-            self.conversation.to_messages(
-                slips=True, known_names=self.registry.known_names()
-            )
-        )
-        messages = await self.given.resolved(messages)
-        if not llm_sees(self.llm):
-            messages = await asyncio.to_thread(
-                without_pictures, messages, self.session_store
-            )
-
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []
-        messages = beside_newest(messages, injected)
         tool_schemas = self._sent_tools = list(self._request_schemas())
+        self._remake = partial(self._request, injected, tool_schemas)
+        messages = await self._remake()
+        self.sent_marks = message_marks(messages)
 
-        # Plugin pre-hook: transform messages before LLM call
-        if self.plugins:
-            messages = await self.plugins.run_pre_hooks(
-                "pre_llm_call",
-                messages,
-                model=getattr(self.llm, "model", ""),
-                tools=tool_schemas if self._is_native_mode else None,
-            )
-
+        self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")
         self._last_usage = {}
 
@@ -783,11 +821,6 @@ class Controller:
             await run_post_llm_call_chain(self, messages)
         await end_assistant(self)
 
-    async def take_pending_events(self) -> None:
-        """Put events that wait for the next round into the conversation now."""
-        if self.has_pending_events():
-            await self._take_events()
-
     async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
         """Put all events that no request took into the conversation.
 
@@ -808,7 +841,7 @@ class Controller:
         origin = message_origin_metadata(self)
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
-        said = self._format_events_for_context(others) if results and others else ""
+        said = format_events_for_context(others) if results and others else ""
         apart = not _is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events

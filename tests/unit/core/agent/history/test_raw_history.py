@@ -9,7 +9,6 @@ from kohakuterrarium.core.agent.history.raw_history import (
     _accepted_native_prefix,
     prepare_held_prefix,
     prepare_raw_prefix_for_target,
-    reload_raw_prefix_for_target,
     shown_message,
 )
 from kohakuterrarium.core.conversation.conversation import (
@@ -104,10 +103,10 @@ def test_reload_restores_missing_system_prompt_and_canonical_user_metadata():
     ]
     agent = _agent(events)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=3, turn_index=2, branch_id=1),
-    )
+    ).adopt(agent)
 
     messages = agent.controller.conversation.get_messages()
     assert [(message.role, message.content) for message in messages] == [
@@ -160,10 +159,10 @@ def test_reload_restores_native_tool_announcement_before_result():
     ]
     agent = _agent(events)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=4, turn_index=2, branch_id=1),
-    )
+    ).adopt(agent)
 
     messages = agent.controller.conversation.get_messages()
     tool_index = next(i for i, message in enumerate(messages) if message.role == "tool")
@@ -180,10 +179,10 @@ def test_reload_uses_the_runtime_prompt_over_a_persisted_one():
     ]
     agent = _agent(events)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=2, turn_index=1, branch_id=1),
-    )
+    ).adopt(agent)
 
     messages = agent.controller.conversation.get_messages()
     assert [(message.role, message.content) for message in messages] == [
@@ -203,10 +202,10 @@ def test_reload_preserves_the_runtime_conversation_config():
     )
     agent = _agent(events, conversation_config=config)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=1, turn_index=1, branch_id=1),
-    )
+    ).adopt(agent)
 
     assert agent.controller.conversation.config is config
 
@@ -236,10 +235,10 @@ def test_reload_discards_summary_covering_the_edited_target():
     ]
     agent = _agent(events)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=3, turn_index=2, branch_id=1),
-    )
+    ).adopt(agent)
 
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
@@ -268,10 +267,10 @@ def test_reload_keeps_compact_baseline_for_later_target():
     ]
     agent = _agent(events)
 
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=5, turn_index=3, branch_id=1),
-    )
+    ).adopt(agent)
 
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
@@ -292,10 +291,10 @@ def test_reload_compact_starting_at_target_not_kept():
         _compact_event(4, 2, 4),
     ]
     agent = _agent(events)
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=2, turn_index=2, branch_id=1),
-    )
+    ).adopt(agent)
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
         ("system", "current runtime prompt"),
@@ -344,10 +343,10 @@ def test_reload_ignores_sibling_branch_compact():
         },
     ]
     agent = _agent(events)
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=3, turn_index=2, branch_id=2),
-    )
+    ).adopt(agent)
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
         ("system", "current runtime prompt"),
@@ -406,10 +405,10 @@ def test_reload_ignores_sibling_compact_sharing_ancestor():
         },
     ]
     agent = _agent(events)
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=8, turn_index=3, branch_id=2),
-    )
+    ).adopt(agent)
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
         ("system", "current runtime prompt"),
@@ -445,10 +444,10 @@ def test_reload_discards_v2_summary_covering_the_edited_target():
         _compact_complete_event(6, 1, 4),
     ]
     agent = _agent(events)
-    reload_raw_prefix_for_target(
+    prepare_raw_prefix_for_target(
         agent,
         UserMessageSelector(event_id=3, turn_index=2, branch_id=1),
-    )
+    ).adopt(agent)
     messages = agent.controller.conversation.get_messages()
     assert [(m.role, m.content) for m in messages] == [
         ("system", "current runtime prompt"),
@@ -503,18 +502,19 @@ def test_reload_preserves_detached_unknown_summary_idempotently(retained_event_i
     expected = deepcopy(original.to_messages(include_metadata=True)[:3])
     saved_events = deepcopy(events)
     for _ in range(2):
-        reload_raw_prefix_for_target(agent, selector, branch_view={1: 1, 2: 1})
-        assert (
-            agent.controller.conversation.to_messages(include_metadata=True) == expected
+        prepared = prepare_raw_prefix_for_target(
+            agent, selector, branch_view={1: 1, 2: 1}
         )
-        assert agent.controller.conversation is not original
-        assert agent.controller.conversation.config is original.config
-        assert agent._context_cutoff_event_id == 1
-        assert agent.compact_manager._compact_count == 1
-        assert agent.compact_manager._last_compact_time == 42.0
-    agent.controller.conversation.get_messages()[1].metadata[
-        "compact_result_event_ids"
-    ].append(99)
+        assert prepared.conversation.to_messages(include_metadata=True) == expected
+        assert prepared.conversation.config is original.config
+        assert prepared.cutoff == 1
+        assert prepared.compact_state == {
+            "compact_count": 1,
+            "last_compact_time": 42.0,
+        }
+    prepared.conversation.get_messages()[1].metadata["compact_result_event_ids"].append(
+        99
+    )
     assert original.get_messages()[1].metadata["compact_result_event_ids"] == [2]
     assert len(original.get_messages()) == 4
     assert events == saved_events

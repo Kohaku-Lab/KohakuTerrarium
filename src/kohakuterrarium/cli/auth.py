@@ -35,8 +35,7 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
     if descriptor is not None and descriptor.manages_own_credentials:
         print(
             say(
-                "{name} is signed in to through its package {package}; "
-                "KT keeps no key for it.",
+                "You sign in to {name} through its package {package}; KT keeps no key for it.",
                 name=provider,
                 package=descriptor.package,
             )

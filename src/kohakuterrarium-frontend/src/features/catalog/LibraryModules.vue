@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 flex flex-col gap-2" data-test="library-modules">
-    <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" test-id="module-kind" />
+    <Segments v-if="kinds.length > 1" v-model="kind" :options="[{ id: '', label: t('library.allKinds') }, ...kinds.map((k) => ({ id: k, label: kindLabel(k) }))]" :label="t('library.allKinds')" test-id="module-kind" />
 
     <div v-if="loading && !modules.length" class="py-8 text-center kt-text-caption text-warm-500">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral" role="alert">{{ error }}</div>

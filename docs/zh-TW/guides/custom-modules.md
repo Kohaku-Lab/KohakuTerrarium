@@ -38,7 +38,7 @@ tags:
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記 agent 自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`
 - 選用：參數只有模型看得懂時，覆寫 `explained(args, context)`，呼叫前的詢問會顯示它的回傳值（`browser_act` 會在 ref 後面加上控制項的名稱）。工作與工作資料夾無關時，設 `runs_in_folder = False`
-- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「Always allow」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
+- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「這個工作階段都允許」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
 - 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
 最小工具：
@@ -133,6 +133,18 @@ class MirrorTool(BaseTool):
 函式以同名關鍵字參數宣告：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取決於參數的情形，由 `touches` 對每次呼叫說明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在容器裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
+
 ### 受限帳戶的使用
 
 啟用帳號的伺服器可以有[受限帳號](authentication.md)，其生物不能執行指令。來自套件的工具、
@@ -160,11 +172,13 @@ class ShowBoardTool(BaseTool):
 
 ### 工具結果裡的媒體
 
+`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和圖片：聲音是頻譜圖，影片是從中擷取的幾張。`start` 與 `seconds` 可以只選一段。
+
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 宣告三個獨立開關：
 
-- `persist` (預設 `True`)：內嵌的 `data:` 圖片會複製進工作階段的 artifact
+- `persist` (預設 `True`)：內嵌的 `data:` 圖片，以及聲音和影片的內容會複製進工作階段的 artifact
   store，並列在「已儲存的 artifacts」裡。`persist=False` 則什麼都不寫，part 原樣傳遞。
 - `pinned` (預設 `True`)：預覽常駐在工具區塊下方。`pinned=False` 則把預覽摺進
   區塊的展開內容裡。
@@ -474,7 +488,8 @@ class MyChat(ChatApp):
   訊息時拋出 `MessageRefused(message)`；應用暫時不收訊息時拋出 `NotNow(again_in=...)`，不給
   時間的話，那個地點下次有訊息時 KT 再試。其他錯誤都表示訊息可能已經送達：KT 會先用
   `history()` 尋找，再決定是否重送。同一則訊息的 `key` 不變。
-- `history()` 可以不寫。這樣的話，不確定是否送達的訊息會再送一次。
+- `history()` 可以不寫。這樣的話，不確定是否送達的訊息會再送一次；如果也沒有 `confirms`，使用者會看到
+  KT 關著時寫的話會遺失。
 - `confirms = True` 用於機器人確認之前會一直保留訊息的應用：KT 存好上一個事件之後，才向
   `receive()` 要下一個，所以請在 `yield` 之後繼續執行時確認。
 - 應用不告訴機器人屬於誰時，`owner_id` 留空。第一個把 KT 顯示的代碼傳給機器人的人就是
@@ -485,7 +500,8 @@ class MyChat(ChatApp):
 - `ids_differ = True` 用在同一個人在每個群組裡編號都不同的應用。擁有者在群組裡把 KT 的短代碼寫給
   機器人，就連上那個群組。
 - `message.last` 和 `message.last_at` 是那裡會被聽到的人的最後一則訊息和它的時間，給只在一段時間內
-  接受回覆的應用使用。
+  接受回覆的應用使用。有些應用在那之後還收一則：`message.interim` 表示真正的回答還沒來，
+  `message.if_last` 是 KT 裡還有東西在等時，要加在文字下面的話。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
 - `private_place(owner_id)` 開啟只有擁有者的聊天，用於機器人可以先開口的應用。機器人連上時
@@ -544,6 +560,10 @@ class MyChat(ChatApp):
 - `can` 放的是每個應用都用同一個名字的能力：`FILES`（沒有它時只寫出檔名）、`REACT` 對應
   `react()`、`REPLY` 是回覆某一則訊息：在 `send()` 裡，那則訊息的 id 是 `message.reply_to`。
   那則訊息已經不在時，請照樣送出文字。
+- `STREAM` 給能在回答還在寫時就顯示的應用：KT 大約每半秒用目前的文字呼叫一次
+  `write(place, message, draft)`。請回傳它的 id，下一次呼叫時就是 `draft`；那個地點做不到時回傳
+  `""`。每一次的文字都以上一次的開頭。帶有 `message.draft` 的 `send()` 表示回答完成；回答中斷時
+  KT 也會呼叫它。
 - `actions` 是你的應用自己的動作。第二段文字用半句話說什麼時候用；參數等生物查閱這個動作時才會
   讀到。`optional` 列出可以省略的參數。KT 會先檢查名字和參數再呼叫 `act()`，生物會讀到它的
   回傳值。
@@ -647,6 +667,25 @@ python_dependencies:
 建一隻真的 agent，模型換成一份腳本，把你的模組交給它，就像上面[工具的測試](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 與 `input_module=`；觸發器單獨測，用 `await trigger.wait_for_trigger()`。
 
 `ScriptedLLM`、`OutputRecorder` 與其他工具見[測試](../dev/testing.md)。
+
+## 讓別人也有機會執行
+
+同一個程序裡的生物共用一個事件迴圈。耗時的工作要放在 `await` 後面；會卡住的函式放進執行緒：
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+模組或外掛拖累別人時，KT 會照常繼續，並指出是誰、來自哪個套件：
+
+| 程式碼做了什麼 | 會怎樣 |
+|---|---|
+| 一直執行或睡眠，沒有 `await` | 一分鐘內超過 3 秒，對話會說是誰讓大家等。60 秒後那次呼叫會被[結束](serving.md#伺服器停止回應時)；停在同一個呼叫裡的則是 10 分鐘後。 |
+| 輸入每次都馬上返回 | 會問得慢一點，下一個事件也會等前一個做完。日誌會指出它。 |
+| 輸出丟出錯誤 | 對話會說一次；其他輸出照樣收到全部內容。 |
+| `pre_llm_call` 每次請求都加上同一段文字 | 對話會說一次。模型應該一直有的文字，請用 [`get_prompt_content`](plugins.md)。 |
 
 ## 疑難排解
 

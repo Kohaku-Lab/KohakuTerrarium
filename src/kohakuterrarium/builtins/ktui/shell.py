@@ -25,11 +25,14 @@ from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
+from kohakuterrarium.builtins.ktui.channels import follow_names
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.converter import ConverterOffer
 from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
@@ -46,6 +49,7 @@ from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.updates import watch_packages
+from kohakuterrarium.builtins.ktui.room.lines import called
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
@@ -54,13 +58,15 @@ from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.ktui.words_of_the_engine import tell
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
@@ -90,12 +96,10 @@ def wide_lines(env: Mapping[str, str]) -> str:
     """What to do about a terminal that draws lines two columns wide."""
     if env.get("STY") and not env.get("TMUX"):
         return say(
-            "GNU screen counts lines and dots as two columns, so nothing stands in its "
-            "place. Put `cjkwidth off` into ~/.screenrc and start screen again."
+            "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again."
         )
     return say(
-        "This terminal draws lines and dots two columns wide, so nothing stands in its "
-        "place. Set its characters of ambiguous width to narrow."
+        "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow."
     )
 
 
@@ -134,6 +138,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.converter = ConverterOffer(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -150,9 +155,10 @@ class KtuiShell(ShellInput):
         self.next_in_server: str | None = None
         # said once the screen is there
         self.opening_note = ""
-        # the session of the same server to attach to after this one, the creature to show
-        # and what stands in the input box there
-        self.next_attach: tuple[str, str, str] | None = None
+        # the session of the same server to attach to after this one
+        self.next_attach: Next | None = None
+        # what waits in the other sessions of that server
+        self.elsewhere = Elsewhere(self)
         # the creature or team setup or /new chose: the launcher starts it after this session
         self.next_creature: str | None = None
         # where that creature works; empty: where ktui was started
@@ -281,6 +287,11 @@ class KtuiShell(ShellInput):
         except Exception:
             return
         focus = alive.get(self.focus_id)
+        for cid, entry in self.entries.items():
+            if cid in alive:
+                entry.view.name = alive[cid].name
+        if focus is not None:
+            follow_names(self.chrome.channels, self.engine.get_graph(focus.graph_id))
         for cid, creature in alive.items():
             joined = focus is not None and creature.graph_id == focus.graph_id
             if joined and cid not in self.entries:
@@ -376,6 +387,11 @@ class KtuiShell(ShellInput):
         self.attention.turn_done(view.name)
         if entry is not None:
             self.setup.turn_finished(entry.agent)
+        channel = self.chrome.channel
+        if channel is not None and channel.on_screen:
+            if view.creature_id in data.members(self, channel.name):
+                # the row above the input says who works there
+                return
         if not view.focused:
             where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
             told = "{name} finished · {where} to switch to it"
@@ -386,6 +402,11 @@ class KtuiShell(ShellInput):
             self.app.notify(say("{name} finished", name=view.name), "info")
 
     # -- lifecycle ------------------------------------------------------
+
+    def leave_for(self, there: Next) -> None:
+        """Go on in another session of the server; this one goes on there."""
+        self.next_attach = there
+        self.exit()
 
     async def run(
         self, resume_events: list[dict] | None = None, saved: Part | None = None
@@ -561,6 +582,7 @@ class KtuiShell(ShellInput):
                 self.refresh()
             case "focus":
                 self.attention.focus(bool(ev.data.get("gained", True)))
+                self.chrome.rooms.again()
             case "error":
                 logger.debug("ktui engine error", error=ev.data.get("message"))
 
@@ -596,6 +618,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "get_converter":
+                self.spawn(self.converter.for_shown())
             case "unqueue":
                 self._unqueue()
             case "send_queued":
@@ -606,8 +630,8 @@ class KtuiShell(ShellInput):
                 self.spawn(self.show_help())
             case "toggle_mode":
                 self.set_mode("inline" if self.mode == "fullscreen" else "fullscreen")
-            case "channel:older" if self.chrome.channel is not None:
-                self.spawn(self.chrome.channel.load_older())
+            case _ if name.startswith("channel:") and self.chrome.channel is not None:
+                self.chrome.channel.act(name.removeprefix("channel:"), focus)
             case "toggle_rail" | "toggle_side" | "next_chat" | "prev_chat":
                 self.chrome.action(name)
             case _ if name.startswith("page_"):
@@ -717,6 +741,8 @@ class KtuiShell(ShellInput):
             # the tabs above the input name it
             name = ""
         if channel is not None:
+            if channel.answering is not None:
+                name = f"{name} ↳ {called(channel.answering)}".strip()
             return name, say("you send as human")
         pct = view.usage.context_pct()
         model = self.models.called(view.usage.model)
@@ -748,7 +774,7 @@ class KtuiShell(ShellInput):
         }
         if away != self._away:
             self._away = away
-            self.interactions.machines_changed()
+            self.interactions.redraw()
             for entry in self.entries.values():
                 entry.output.follow_machine()
         for entry in self.entries.values():

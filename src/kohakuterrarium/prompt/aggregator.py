@@ -19,6 +19,8 @@ from kohakuterrarium.core.tools.gate import (
     visible_subagent_names,
     visible_tool_names,
 )
+from kohakuterrarium.llm.tools.build import tool_parameters
+from kohakuterrarium.llm.tools.description import fitting, names_in
 from kohakuterrarium.parsing.format import (
     BRACKET_FORMAT,
     XML_FORMAT,
@@ -48,6 +50,7 @@ from kohakuterrarium.prompt.presentation import build_presentation_section
 from kohakuterrarium.prompt.sections import BASE, PLUGIN, Section, compose
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.prompt.tool_contributions import tool_guidance_sections
+from kohakuterrarium.prompt.tool_usage import below_heading, beside_schema
 from kohakuterrarium.skills.index import (
     DEFAULT_SKILL_INDEX_BUDGET_BYTES,
     build_skill_index,
@@ -336,7 +339,9 @@ def prompt_sections(
         if not is_native:
             parts += _build_tools_list(registry, visibility)
 
-        parts += _build_inline_tool_docs(registry, tool_doc_mode, visibility)
+        parts += _build_inline_tool_docs(
+            registry, tool_doc_mode, visibility, native=is_native
+        )
 
     # Tool guidance follows inventory and obeys the same inclusion gate.
     if registry and include_tools:
@@ -443,10 +448,11 @@ def _build_tools_list(
         return []
 
     heading = "## Available Functions\n\n"
+    there = names_in(registry.list_tools(), registry.list_subagents())
     parts: list[Section] = []
     for name in tool_names:
         info = registry.get_tool_info(name)
-        description = info.description if info else "No description"
+        description = fitting(info.description, there) if info else "No description"
         line = f"- `{name}`: {description}"
         group = f"{heading}**Tools:**\n"
         parts.append(Section(f"function:{name}", line, group=group, joint="\n"))
@@ -456,7 +462,7 @@ def _build_tools_list(
         desc = (
             getattr(subagent, "description", "Sub-agent") if subagent else "Sub-agent"
         )
-        line = f"- `{name}`: {desc}"
+        line = f"- `{name}`: {fitting(desc, there)}"
         group = f"{'' if tool_names else heading}**Sub-agents:**\n"
         parts.append(Section(f"function:{name}", line, group=group, joint="\n"))
 
@@ -468,11 +474,14 @@ def _build_inline_tool_docs(
     registry: Registry,
     default_mode: str,
     visibility: ToolVisibility | None = None,
+    *,
+    native: bool = False,
 ) -> list[Section]:
     """Inline the usage tier for every function resolved to ``full``.
 
     Only the usage tier is inlined; reference material stays behind ``info`` in
-    every mode, so ``full`` costs a bounded amount per tool.
+    every mode, so ``full`` costs a bounded amount per tool. A ``native`` model has
+    the schemas, so what they say is left out.
     """
     tool_names = [
         name
@@ -492,31 +501,25 @@ def _build_inline_tool_docs(
         info = registry.get_tool_info(name)
         if doc := tool_docs.get(name):
             docs[name] = doc
-        elif info:
+        elif info and not native:
             docs[name] = f"### {name}\n{info.description}"
 
     subagent_docs = get_all_subagent_docs(subagent_names, tier="usage")
     for name in subagent_names:
         subagent = registry.get_subagent(name)
         desc = getattr(subagent, "description", "Sub-agent") if subagent else ""
-        docs[name] = subagent_docs.get(name) or f"### {name}\n{desc or 'Sub-agent'}"
+        if doc := subagent_docs.get(name):
+            docs[name] = doc
+        elif not native:
+            docs[name] = f"### {name}\n{desc or 'Sub-agent'}"
+    if native:
+        for name in tool_docs.keys() & docs.keys():
+            # The provider translates such a tool; its schema is not sent.
+            if not getattr(registry.get_tool(name), "is_provider_native", False):
+                docs[name] = beside_schema(docs[name], tool_parameters(registry, name))
 
     heading = "## Function Documentation\n\n"
     return [
-        Section(f"doc:{name}", doc.strip(), group=heading) for name, doc in docs.items()
+        Section(f"doc:{name}", below_heading(doc).strip(), group=heading)
+        for name, doc in docs.items()
     ]
-
-
-def build_context_message(
-    events_content: str,
-    job_status: str | None = None,
-) -> str:
-    """Combine event content with optional running-job status."""
-    parts = []
-
-    if job_status:
-        parts.append(f"## Running Jobs\n{job_status}")
-
-    parts.append(events_content)
-
-    return "\n\n".join(parts)

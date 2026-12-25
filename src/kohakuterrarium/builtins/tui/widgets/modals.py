@@ -3,6 +3,8 @@ from textual.screen import ModalScreen
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
+from kohakuterrarium.builtins.ktui.words import say
+
 
 class SelectionModal(ModalScreen[str | None]):
     """Collect one option through keyboard navigation."""
@@ -31,7 +33,7 @@ class SelectionModal(ModalScreen[str | None]):
     }
     """
 
-    BINDINGS = [("escape", "cancel", "Cancel")]
+    BINDINGS = [("escape", "cancel", say("Cancel"))]
 
     def __init__(
         self,
@@ -59,7 +61,7 @@ class SelectionModal(ModalScreen[str | None]):
                 self._highlight_idx = i
         yield Vertical(
             OptionList(*items, id="select-list"),
-            Static("\u2191\u2193 navigate  Enter select  Esc cancel", classes="hint"),
+            Static(say("enter select · esc cancel"), classes="hint"),
             id="select-container",
         )
 
@@ -101,9 +103,9 @@ class ConfirmModal(ModalScreen[bool]):
     """
 
     BINDINGS = [
-        ("y", "confirm", "Yes"),
-        ("n", "cancel", "No"),
-        ("escape", "cancel", "Cancel"),
+        ("y", "confirm", say("Yes")),
+        ("n", "cancel", say("No")),
+        ("escape", "cancel", say("Cancel")),
     ]
 
     def __init__(self, message: str):
@@ -113,12 +115,12 @@ class ConfirmModal(ModalScreen[bool]):
     def compose(self):
         yield Vertical(
             Static(self._message),
-            Static("y confirm  n/Esc cancel", classes="hint"),
+            Static(f"y {say('Yes')}  n/Esc {say('No')}", classes="hint"),
             id="confirm-container",
         )
 
     def on_mount(self) -> None:
-        self.query_one("#confirm-container", Vertical).border_title = "Confirm"
+        self.query_one("#confirm-container", Vertical).border_title = say("Confirm")
 
     def action_confirm(self):
         self.dismiss(True)

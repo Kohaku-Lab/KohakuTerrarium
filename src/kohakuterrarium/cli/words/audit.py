@@ -25,7 +25,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.": (
         "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
         "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
-        "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+        "{address} に入れるのはペアリングしたデバイスだけです（現在 {devices} 台）。どのデバイスも、ターミナルを含めてここでできることをすべて行えます。",
         "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
         "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
     ),
@@ -46,14 +46,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Paired devices on your own network can use this computer": (
         "你自己網路裡配對過的裝置能使用這台電腦",
         "你自己网络里配对过的设备能使用这台电脑",
-        "自分のネットワーク内のペアリングした端末が、このコンピューターを使えます",
+        "自分のネットワーク内のペアリングしたデバイスが、このコンピューターを使えます",
         "내 네트워크에서 페어링한 기기가 이 컴퓨터를 사용할 수 있습니다",
         "Gekoppelte Geräte in deinem eigenen Netzwerk können diesen Computer benutzen",
     ),
     "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.": (
         "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
         "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
-        "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+        "{address} に入れるのはペアリングしたデバイスだけです（現在 {devices} 台）。どのデバイスも、ターミナルを含めてここでできることをすべて行えます。",
         "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
         "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
     ),
@@ -74,18 +74,18 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Paired devices not used for {days} days": (
         "{days} 天沒有用過的配對裝置",
         "{days} 天没有用过的配对设备",
-        "{days} 日間使われていないペアリング済みの端末",
+        "{days} 日間使われていないペアリング済みのデバイス",
         "{days}일 동안 사용하지 않은 페어링 기기",
         "Gekoppelte Geräte, die seit {days} Tagen niemand benutzt hat",
     ),
     "They can still get in. The date is the last use; remove a device you no longer have.": (
         "它們仍然進得來。日期是上次使用的時間；已經不在你手上的裝置，請移除。",
         "它们仍然进得来。日期是上次使用的时间；已经不在你手上的设备，请移除。",
-        "今でも入れます。日付は最後に使った日です。もう手元にない端末は削除してください。",
+        "今でも入れます。日付は最後に使った日です。もう手元にないデバイスは削除してください。",
         "아직 들어올 수 있습니다. 날짜는 마지막으로 사용한 날입니다. 더 이상 갖고 있지 않은 기기는 제거하세요.",
         "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
     ),
-    "Requests from the internet and of websites are answered without a login": (
+    "Requests from the internet and from websites are answered without a login": (
         "來自網際網路和其他網站的請求不用登入就會得到回應",
         "来自互联网和其他网站的请求不用登录就会得到回应",
         "インターネットやほかのサイトからのリクエストにログインなしで応答します",
@@ -93,11 +93,11 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
     ),
     "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and a website open in a browser on this computer, can run commands here.": (
-        "你選了「我自己有擋」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
-        "你选了“我自己有保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
-        "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザで開いているサイトは、ここでコマンドを実行できます。",
+        "你選了「我已自行保護」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
+        "你选了“我已自行保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+        "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザーで開いているサイトは、ここでコマンドを実行できます。",
         "‘내가 직접 보호함’이 선택되어 있습니다. 터널이나 프록시가 들여보낸 사람과 이 컴퓨터의 브라우저에 열린 웹사이트는 여기에서 명령을 실행할 수 있습니다.",
-        "„Ich schütze es selbst“ ist gewählt. Wen dein Tunnel oder Proxy durchlässt, und eine Website, die in einem Browser auf diesem Computer offen ist, kann hier Befehle ausführen.",
+        "„Ich schütze es selbst“ ist gewählt. Jeder, den dein Tunnel oder Proxy durchlässt, und jede Website, die in einem Browser auf diesem Computer offen ist, kann hier Befehle ausführen.",
     ),
     "This computer is not asked for the server token": (
         "這台電腦不用伺服器權杖",
@@ -106,18 +106,18 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 컴퓨터에는 서버 토큰을 요구하지 않습니다",
         "Dieser Computer wird nicht nach dem Server-Token gefragt",
     ),
-    "Requests from this computer are answered without it, also those of a website open in a browser here. Other computers need the token.": (
+    "Requests from this computer are answered without it, also those from a website open in a browser here. Other computers need the token.": (
         "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
         "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
-        "このコンピューターからのリクエストには、ここのブラウザで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
+        "このコンピューターからのリクエストには、ここのブラウザーで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
         "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
         "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
     ),
-    "Refused: requests of the website {page} ({count})": (
+    "Refused: requests from the website {page} ({count})": (
         "已拒絕：網站 {page} 的請求（{count} 個）",
         "已拒绝：网站 {page} 的请求（{count} 个）",
-        "拒否しました: サイト {page} のリクエスト（{count} 件）",
-        "거부함: {page} 사이트의 요청 ({count}건)",
+        "拒否しました：サイト {page} のリクエスト（{count} 件）",
+        "거부함: {page} 사이트의 요청({count}건)",
         "Abgelehnt: Anfragen der Website {page} ({count})",
     ),
     "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.": (
@@ -125,7 +125,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
         "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
         "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
-        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy und Fernzugriff“ mit einem Code.",
+        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy & Fernzugriff“ mit einem Code.",
     ),
     "Anyone who can open the page can make an account": (
         "能打開頁面的人都能自己註冊帳號",
@@ -159,24 +159,24 @@ WORDS: dict[str, tuple[str, ...]] = {
         "沒有加密就連上的機器",
         "没有加密就连上的机器",
         "暗号化なしで接続しているマシン",
-        "암호화 없이 연결된 기기",
+        "암호화 없이 연결된 컴퓨터",
         "Ohne Verschlüsselung verbundene Maschinen",
     ),
     "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.": (
         "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
         "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
         "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
-        "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
-        "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
+        "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
+        "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Laboratory-Token, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     ),
     "New sessions do not ask before creatures change something": (
-        "新的工作階段裡，生物要改東西時不會先問",
-        "新的会话里，生物要改动时不会先问",
+        "新的工作階段裡，生物改東西之前不會先問",
+        "新的会话里，生物改动东西之前不会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認しません",
         "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
         "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     ),
-    "Files are changed and commands run without a question to you.": (
+    "Files are changed and commands run without asking you.": (
         "它們會直接改檔案、執行指令，不會先問你。",
         "它们会直接修改文件、执行命令，不会先问你。",
         "確認なしでファイルを変更し、コマンドを実行します。",
@@ -184,13 +184,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",
     ),
     "Running creatures that change things without asking": (
-        "這些正在跑的生物不問就改東西",
-        "这些正在运行的生物不问就改动",
+        "正在執行的這些生物不先問就會改東西",
+        "正在运行的这些生物不先问就会改动东西",
         "実行中のクリーチャーのうち、確認せずに変更するもの",
         "묻지 않고 바꾸는 실행 중인 크리처",
         "Laufende Kreaturen, die ohne Rückfrage ändern",
     ),
-    "They change files and run commands without a question to you.": (
+    "They change files and run commands without asking you.": (
         "它們會直接改檔案、執行指令，不會先問你。",
         "它们会直接修改文件、执行命令，不会先问你。",
         "確認なしでファイルを変更し、コマンドを実行します。",
@@ -213,7 +213,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Installed packages can do everything KohakuTerrarium can": (
         "安裝的套件能做 KohakuTerrarium 能做的所有事",
-        "安装的包能做 KohakuTerrarium 能做的所有事",
+        "已安装的包能做 KohakuTerrarium 能做的所有事",
         "インストール済みパッケージは KohakuTerrarium と同じことがすべてできます",
         "설치된 패키지는 KohakuTerrarium이 할 수 있는 모든 일을 할 수 있습니다",
         "Installierte Pakete können alles, was KohakuTerrarium kann",
@@ -233,8 +233,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Pakete, die mit dieser Version nicht erprobt sind",
     ),
     "Their authors have not tried them with this KohakuTerrarium. They may work all the same; look for an update when something is wrong.": (
-        "作者還沒有用這個版本的 KohakuTerrarium 試過，可能照樣能用；用起來怪怪的話，先更新它。",
-        "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
+        "作者還沒有用這個版本的 KohakuTerrarium 試過，可能照樣能用；用起來有問題時，先看看有沒有更新。",
+        "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来有问题时，先看看有没有更新。",
         "作者がこの KohakuTerrarium でまだ試していません。そのまま動くこともあります。おかしいときは、まず更新してください。",
         "만든 사람이 이 KohakuTerrarium에서 아직 시험하지 않았습니다. 그대로 잘 될 수도 있습니다. 이상하면 먼저 업데이트하세요.",
         "Ihre Autoren haben sie mit diesem KohakuTerrarium noch nicht erprobt. Vielleicht laufen sie trotzdem; wenn etwas nicht stimmt, suche zuerst nach einem Update.",
@@ -249,7 +249,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Only macOS and newer Linux can confine a command. Here the sandbox checks the file and web tools, but not what a shell command does.": (
         "只有 macOS 和較新的 Linux 能限制一個指令。在這裡，沙盒會檢查檔案和網頁工具，但管不到 shell 指令做的事。",
         "只有 macOS 和较新的 Linux 能限制一个命令。在这里，沙盒会检查文件和网页工具，但管不到 shell 命令做的事。",
-        "コマンドを閉じ込められるのは macOS と新しい Linux だけです。ここではファイルと Web のツールは確認しますが、シェルコマンドの動作までは確認しません。",
+        "コマンドを閉じ込められるのは macOS と新しい Linux だけです。ここではファイルとウェブのツールは確認しますが、シェルコマンドの動作までは確認しません。",
         "명령을 가둘 수 있는 것은 macOS와 최신 Linux뿐입니다. 여기서는 파일과 웹 도구는 확인하지만 셸 명령이 하는 일은 확인하지 못합니다.",
         "Nur macOS und neuere Linux-Versionen können einen Befehl einsperren. Hier prüft die Sandbox die Datei- und Webwerkzeuge, aber nicht, was ein Shell-Befehl tut.",
     ),
@@ -263,22 +263,36 @@ WORDS: dict[str, tuple[str, ...]] = {
     "A web page the creature visits could then control KohakuTerrarium. Turn allow_host_api off in the options of the browser plugin.": (
         "生物看的網頁可能因此控制 KohakuTerrarium。可以在瀏覽器外掛的選項裡關掉 allow_host_api。",
         "生物浏览的网页可能因此控制 KohakuTerrarium。可以在浏览器插件的选项里关掉 allow_host_api。",
-        "クリーチャーが見る Web ページから KohakuTerrarium を操作されるおそれがあります。ブラウザープラグインのオプションで allow_host_api をオフにできます。",
+        "クリーチャーが見るウェブページから KohakuTerrarium を操作されるおそれがあります。ブラウザープラグインのオプションで allow_host_api をオフにできます。",
         "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
         "Eine Webseite, die die Kreatur besucht, könnte dann KohakuTerrarium steuern. Schalte allow_host_api in den Optionen des Browser-Plugins aus.",
     ),
     "Settings with a value that KohakuTerrarium does not know": (
-        "有設定的值 KohakuTerrarium 看不懂",
-        "有设置的值 KohakuTerrarium 看不懂",
+        "有些設定的值 KohakuTerrarium 看不懂",
+        "有些设置的值 KohakuTerrarium 看不懂",
         "KohakuTerrarium が理解できない値の設定があります",
-        "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
+        "KohakuTerrarium이 알지 못하는 값이 든 설정",
         "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
     ),
     "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.": (
-        "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
-        "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
+        "這些設定會當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
+        "这些设置会当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
         "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
         "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
         "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
+    ),
+    "The disk is full: {count} logins are not saved": (
+        "磁碟滿了：{count} 個登入沒有存下來",
+        "磁盘满了：{count} 个登录没有保存",
+        "ディスクがいっぱいです：{count} 件のログインを保存できていません",
+        "디스크가 가득 찼습니다: 로그인 {count}건이 저장되지 않았습니다",
+        "Der Datenträger ist voll: Anmeldungen, die nicht gespeichert sind: {count}",
+    ),
+    "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.": (
+        "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
+        "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
+        "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
+        "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
+        "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",
     ),
 }

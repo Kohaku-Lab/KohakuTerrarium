@@ -83,7 +83,11 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
     match kind:
         case "user":
             if asked := entry.get("may_answer"):
+                # A kept message may name the only one by itself.
+                asked = asked if isinstance(asked, list) else [asked]
                 text = f"{text}\n{may_answer_hint(asked, CLOSES_WITH)}"
+            if seen := entry.get("looked_at"):
+                text = f"{text}\n({seen})"
             return USER, name, text
         case "answered":
             return USER, name, text

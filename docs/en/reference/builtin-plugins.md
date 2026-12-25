@@ -48,9 +48,9 @@ prompt texts and the other hooks of the parent's plugins do not reach it.
 An option that a plugin does not have changes nothing, and the start says so with the name
 that was meant.
 
-`computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
-by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
-is turned on in the settings. `persistent` adds its prompt text
+`browser`, `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
+by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `browser` and `computer` add nothing until the browser
+or a place is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a
@@ -178,13 +178,10 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   the plugin again hands out the same objects. Consumers can type against
   the interfaces `NetworkPolicy` and `WritePolicy` from
   `kohakuterrarium.modules.sandbox`.
-- **Which tool calls see them**: a tool call gets the services of the
-  plugin manager that built its tool context. A context-fork sub-agent's
-  calls get the parent's objects, and the parent's sandbox also checks them.
-  A regular sub-agent's tool context is built by the parent, so its calls
-  carry the parent's services, while its hooks run only through its own
-  plugins; a sandbox configured on the sub-agent itself gates those hooks
-  but publishes no services to its tools.
+- **Which tool calls see them**: every tool call of the creature and of its
+  sub-agents. Each call of a sub-agent is also checked by the creature's
+  sandbox. A sandbox configured on the sub-agent itself adds its own rules:
+  the services its tools get then follow the tighter of the two on every axis.
 - **Subprocess gating**: the plugin publishes a `subprocess_runner`
   service via `runtime_services()`. Tools that need to spawn
   subprocesses (`bash`, etc.) consume it from
@@ -200,8 +197,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   they do. A script that calls `shutil.rmtree(os.environ["HOME"])` fails
   with `Operation not permitted` (macOS) or `Permission denied` (Linux).
   `workspace` allows writes under the creature's working directory, the system temp
-  directories, the user caches (`~/.cache`, `~/Library/Caches`, `~/.npm`)
-  and `/dev`; `deny` allows only `/dev`; `broad` allows everything.
+  directories, the user caches (`~/.cache`, `~/Library/Caches`, `~/.npm`), what
+  the package runners download (see [below](#where-each-rule-holds)) and `/dev`; `deny` allows only `/dev`; `broad` allows everything.
   `fs_deny` paths are then unwritable, and so are the directory entries
   above them, so a denied path cannot be moved away by renaming a parent.
   `fs_write_allow` entries are writable again, so a narrow exception such as
@@ -253,6 +250,64 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 - **Hot reconfigure**: calling the plugin's `refresh_options()`
   rebuilds the internal capability struct; subsequent
   `pre_tool_execute` calls see the new policy without restart.
+
+### Where each rule holds
+
+Every way by which a creature touches files, hosts or programs, and what decides about it.
+"Commands" are the rules about programs: `syscall`, `fs_write=deny` together with
+`syscall=fs`, and `network=deny` for a command with a URL or a known network program.
+
+| Way | Files | Network | Programs |
+|---|---|---|---|
+| File and notebook tools, `grep`, `glob`, `tree` | path | – | – |
+| `bash`, `python` | what they write, where the kernel can hold it | commands; `host_api` on macOS | commands |
+| `web_fetch`, `web_search`, `browser_*`, image and video tools | files they send or save | each host | – |
+| `ask` (files it shows), `group_add_node` (a folder as config), files a Gems sends | path | – | – |
+| Computers with a desktop of their own (Docker, WSL, Android) | the project folder on Docker and WSL: `fs_read`, `fs_write` and `fs_deny` | `network`; addresses in `open` steps | `run` and `open`: commands |
+| Computers that use this machine (Windows, Mac, second seat, second Linux screen) | files in `open` steps; what `run` writes on a Mac and everything on Linux, where the kernel can hold it | `network=deny` closes the place; addresses in steps | `run` and `open`: commands |
+| MCP servers | what the program writes, where the kernel can hold it (the caches of `uvx`, `npx` and other package runners are open); a `file://` resource | address, redirects and sign-in | commands |
+| Tools of packages | what they declare: `path_arguments`, `touches` | `url_arguments`, `network_hosts`, `network_access`, `touches` | `subprocess_runner`, `touches` |
+| Sub-agents | all of the above, by the rules of the creature and by a sandbox of their own: the tighter of the two | the same | the same |
+| Spawned creatures | all of the above, see "Spawned creatures" | the same | the same |
+| Agents from outside (Claude Code, Codex, …) | paths of their own tools | addresses of their own tools; commands | commands, before they run |
+
+A desktop is started again when what it may reach has changed; the programs in it end then
+and the creature is told. A program of an MCP server keeps the rules it was started under,
+but each call to it is judged anew; it starts again when the working folder changes and the
+kernel holds it. With `os_enforce=require` a place that cannot hold what programs write
+(Windows, Mac, the second seat) does not open.
+
+**Package runners.** Most MCP servers are started with `npx` or `uvx`, which download them
+first. `fs_write=workspace` leaves these folders writable, and KT makes the missing ones for
+the programs that are installed, since Landlock cannot allow a folder that is not there:
+
+| Program | Folders |
+|---|---|
+| `uv`, `uvx` | `~/.cache/uv`, `~/.local/share/uv/python`, the file `~/.local/share/uv/tools/.lock`; or `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, `UV_TOOL_DIR` |
+| `npm`, `npx` | `~/.npm`, or `npm_config_cache` |
+| `pip` | `~/.cache/pip`, or `PIP_CACHE_DIR` |
+| `pnpm` | `~/.cache/pnpm`, `~/.local/share/pnpm/store`, `~/Library/pnpm/store` |
+| `yarn`, `bun`, `deno` | `~/.cache/yarn`, `~/.bun/install/cache`, `~/.cache/deno`; or `YARN_CACHE_FOLDER`, `BUN_INSTALL_CACHE_DIR`, `DENO_DIR` |
+
+Tools you installed yourself with `uv tool install` stay closed. With `fs_write=deny` the
+caches are closed too, and a server that must be downloaded does not start.
+
+**What no rule reaches.** The settings show it below the switch while the sandbox is on: openly
+what commands can do and whether every file can be read and every host reached, the rest in a
+fold. For a creature it has the names of its own tools, plugins and servers:
+
+- which files a command reads, and which hosts it reaches beyond an address written in it;
+- on Windows, and with `os_enforce=off`, what a command writes;
+- tools of packages that declare nothing, and all plugins of packages: their code runs
+  inside KohakuTerrarium;
+- what an MCP server reads or connects to by itself, and paths in the arguments of its tools;
+- what clicks and keys do in a program on a screen; an allowlist and `host_api` inside a
+  desktop, where only `network=deny` closes it;
+- tools that the model provider runs on its own computers;
+- the commands an agent from outside runs are judged before, but no kernel rule holds them;
+- links and pictures in an answer, which your browser loads when you look at it.
+
+A path that does not exist yet when a desktop starts is not covered in it.
 
 ### Example configurations
 
@@ -500,7 +555,7 @@ New installs turn it on for sessions a person watches; see
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
+| `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. `ask`, which is a question to the user already, is only gated when it is named. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
 | `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |

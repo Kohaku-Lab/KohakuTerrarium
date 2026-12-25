@@ -1,9 +1,11 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.identity_cache`."""
 
 import asyncio
+import time
 
 import pytest
 
+from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.presets.store import set_remote_preset, clear_remote_presets
 from kohakuterrarium.laboratory.identity_cache import (
@@ -307,6 +309,21 @@ class TestCodexTokens:
         assert tokens.access_token == "at-warm"
         assert tokens.account_id == "acc-warm"
 
+    @pytest.mark.parametrize("ahead", [2 * 86400, -2 * 86400])
+    @pytest.mark.parametrize(("left", "ended"), [(3600, False), (-3600, True)])
+    async def test_a_login_ends_in_time_when_the_clocks_differ(
+        self, ahead, left, ended
+    ):
+        on_the_host = time.time() - ahead
+        sent = {
+            "access_token": "at",
+            "expires_at": on_the_host + left,
+            "expires_in": left,
+        }
+        c = IdentityCache(_FakeSender(responses={"get_codex_token": {"tokens": sent}}))
+        await c.get_codex_token()
+        assert c.sync_codex_tokens().is_expired() is ended
+
     async def test_invalidate_codex_clears(self):
         sender = _FakeSender(
             responses={
@@ -353,3 +370,18 @@ class TestCodexTokens:
 class TestConstants:
     def test_default_ttls_present(self):
         assert DEFAULT_KEY_TTL_SECONDS > 0
+
+
+async def test_a_host_that_refuses_the_summary_settings_is_not_asked_every_turn():
+    asked = []
+
+    class OldHost:
+        async def request(self, **message):
+            asked.append(message["type"])
+            raise RequestRefusedError("not for workers")
+
+    cache = IdentityCache(OldHost())
+    for _turn in range(3):
+        with pytest.raises(RequestRefusedError):
+            await cache.get_session_summary()
+    assert asked == ["get_session_summary"]

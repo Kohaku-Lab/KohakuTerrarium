@@ -1,6 +1,7 @@
 """List, enable, disable, or toggle runtime plugins."""
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -23,7 +24,7 @@ class PluginCommand(BaseUserCommand):
     ) -> UserCommandResult:
         say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         mgr = context.agent.plugins
         if not mgr:
@@ -74,7 +75,8 @@ class PluginCommand(BaseUserCommand):
         options = []
         for p in plugins:
             status = "enabled" if p["enabled"] else "disabled"
-            description = p.get("description") or say("No description")
+            words = ModuleWords({**p, "type": "plugin"}, say.language)
+            description = words.about or say("No description")
             lines.append(
                 f"{say.enabled(p['enabled'])}  {p['name']:<24} p{p['priority']}  {description}"
             )
@@ -94,7 +96,7 @@ class PluginCommand(BaseUserCommand):
             say("Select a plugin to toggle it, or use /plugin enable|disable <name>")
         )
         lines.append(
-            say("Tip: /module covers plugins + provider-native tools in one surface.")
+            say("Tip: /module covers plugins + provider-native tools in one place.")
         )
 
         return UserCommandResult(

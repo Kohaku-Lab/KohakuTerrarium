@@ -10,6 +10,13 @@
 
 import { GemTab } from "@/features/gems/lazy"
 import { drawConversationsWith } from "@/features/graph/canvas/opened/nodeConversation"
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
+import {
+  StudioLink,
+  openCreatureInStudio,
+  openWorkspace,
+  useLeaving,
+} from "@/features/shell/rail/useOpenStudio"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
@@ -17,14 +24,17 @@ import HomeTab from "@/features/shell/tabs/kinds/HomeTab.vue"
 import { loadSessionShell } from "@/features/session/loadShell"
 import { SymbiontTab } from "@/features/symbionts/lazy"
 
-const AttachTab = lazyView(async () => {
-  // The tab always draws the session shell: ask for both at once.
-  const [tab] = await Promise.all([
-    import("@/features/shell/tabs/kinds/AttachTab.vue"),
-    loadSessionShell(),
-  ])
-  return tab
-})
+const AttachTab = lazyView(
+  async () => {
+    // The tab always draws the session shell: ask for both at once.
+    const [tab] = await Promise.all([
+      import("@/features/shell/tabs/kinds/AttachTab.vue"),
+      loadSessionShell(),
+    ])
+    return tab
+  },
+  { next: true },
+)
 const GraphTab = lazyView(() => import("@/features/graph/GraphTab.vue"))
 const NodeChat = lazyView(() => import("@/features/graph/canvas/opened/NodeChat.vue"))
 const SavedSessionsTab = lazyView(() => import("@/features/shell/tabs/kinds/SavedSessionsTab.vue"))
@@ -85,5 +95,11 @@ export function registerBuiltinTabKinds() {
   registerTabKind({ kind: "graph", component: GraphTab })
   registerTabKind({ kind: "graph-editor", component: GraphTab })
   drawConversationsWith(NodeChat)
+  openStudioWith({
+    link: StudioLink,
+    openWorkspace,
+    openCreature: openCreatureInStudio,
+    ...useLeaving(),
+  })
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

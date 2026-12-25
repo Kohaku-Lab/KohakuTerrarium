@@ -12,12 +12,17 @@ a turn: that it began, asks the user, goes on or ended.
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
+            with "quiet": true, from a page nobody sees, they are read at news of
+            sessions and turns, and else only every QUIET_BEATS
     server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}}
                                        changes of these are seen from here on;
                                        sent again when a slow kind joins
     server: {"type": "changed", "kinds": [...], "stamps": {kind: "..."}}
                                        at most once per beat, and at news of sessions
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
+    client: {"here": {"device", "front", "sessions", "idle"}}
+                                       where the user is, when that changed (api/push)
+    server: {"type": "here", "ask": n}             asks for it; the answer has "answer": n
 """
 
 import asyncio
@@ -37,12 +42,15 @@ from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.errors import kt_error_status
+from kohakuterrarium.api.push.pages import OpenPage
 from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.own_node import node_state
-from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
-from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
+    refreshed_open_list,
+)
+from kohakuterrarium.api.routes.persistence.pearls import pearls_mark
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
 from kohakuterrarium.api.routes.sessions_v2.active import (
@@ -65,6 +73,8 @@ from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
+from kohakuterrarium.studio.persistence.projects import session_marks
+from kohakuterrarium.studio.sessions.rooms import rooms_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
@@ -78,6 +88,8 @@ router = APIRouter()
 
 BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
+# Of so many beats the kinds of a page nobody sees are read on one.
+QUIET_BEATS = 8
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
 # At least this long between two readings for news of sessions and turns.
@@ -88,6 +100,15 @@ MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
 # Among what the client sends: the node process has news.
 _NEWS = object()
+
+
+@dataclass(frozen=True)
+class _WhereAreYou:
+    """Among what the client sends: the page is to say whether the user is at it."""
+
+    number: int
+
+
 # What only counts up says nothing about another run of the server.
 _THIS_RUN = uuid.uuid4().hex
 # So much of a page of a manager is watched, as it asks for.
@@ -125,7 +146,11 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
     kept = await refreshed_open_list(
-        caller.service(), caller.folders, caller.user_id, within=caller.within
+        caller.service(),
+        caller.folders,
+        caller.user_id,
+        app=caller.websocket.app,
+        within=caller.within,
     )
     return kept.mark
 
@@ -135,6 +160,10 @@ async def _session(caller: Caller, session_id: str) -> Any:
         return await active_session_row(caller.service(), session_id)
     except KeyError:
         return None
+
+
+async def _rooms(caller: Caller, _: str) -> Any:
+    return await rooms_of(caller.service())
 
 
 async def _drives(caller: Caller, session_id: str) -> Any:
@@ -186,7 +215,12 @@ async def _saved_sessions(caller: Caller, _: str) -> Any:
 
 
 async def _pearls(caller: Caller, _: str) -> Any:
-    return await pearls_shown(caller.folders)
+    return await pearls_mark(caller.folders, caller.service())
+
+
+async def _session_marks(caller: Caller, _: str) -> Any:
+    marks = await run_in_io_executor(session_marks, caller.user_id)
+    return marks.to_public()
 
 
 async def _node(caller: Caller, _: str) -> Any:
@@ -295,6 +329,8 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_one=True, news=True, turns=True),
+    # The last message, and what is new and decided, of every room of a running session.
+    "rooms": Kind(_rooms, news=True, turns=True),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
     "pearl": Kind(_pearl, of_one=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_one=True),
@@ -304,12 +340,13 @@ KINDS: dict[str, Kind] = {
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, news=True),
     "saved_sessions": Kind(_saved_sessions, news=True),
+    "session_marks": Kind(_session_marks),
     # The newest version of every pearl of all saved sessions.
     "pearls": Kind(_pearls),
     "nodes": Kind(_nodes, beats=4),
     "gems": Kind(_gems, beats=2, news=True, turns=True),
     "gem": Kind(_gem, of_one=True, turns=True),
-    "symbionts": Kind(_symbionts, beats=2),
+    "symbionts": Kind(_symbionts, beats=2, turns=True),
     "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining),
@@ -386,6 +423,7 @@ class Watch:
         self._due: set[str] = set()
         self._awaited: set[str] = set()
         self._names: list[str] = []
+        self._quiet = False
         self._seen: dict[str, str] = {}
         self._reading: dict[str, asyncio.Task[str]] = {}
 
@@ -398,8 +436,12 @@ class Watch:
         """``kinds`` with their stamps, for a message."""
         return {"kinds": kinds, "stamps": {name: self._seen[name] for name in kinds}}
 
-    def choose(self, names: list[str]) -> None:
-        """Watch exactly ``names``; a kind that stays keeps its last reading."""
+    def choose(self, names: list[str], *, quiet: bool = False) -> None:
+        """Watch exactly ``names``; a kind that stays keeps its last reading.
+
+        ``quiet``: they are read for news, and seldom without.
+        """
+        self._quiet = quiet
         for name in self._reading.keys() - set(names):
             self._reading.pop(name).cancel()
         self._names = names
@@ -412,6 +454,8 @@ class Watch:
     def beat(self, count: int) -> None:
         """Read the kinds due on beat ``count``."""
         self._follow()
+        if self._quiet and count % QUIET_BEATS:
+            return
         due = (name for name in self._names if not count % _split(name)[0].beats)
         self._read(due, within=SHARED_SECONDS)
 
@@ -487,7 +531,10 @@ async def changes(
     await accept_with_auth_echo(websocket)
     caller = Caller(websocket, user, folders, principal)
     messages: asyncio.Queue[Any] = asyncio.Queue()
-    reader = asyncio.create_task(_read(websocket, messages))
+    page = websocket.app.state.push.pages.join(
+        caller.user_id, lambda number: messages.put_nowait(_WhereAreYou(number))
+    )
+    reader = asyncio.create_task(_read(websocket, messages, page))
     watch = Watch(caller, lambda: messages.put_nowait(_NEWS))
     try:
         await _run(websocket, watch, messages)
@@ -496,14 +543,19 @@ async def changes(
         pass
     finally:
         reader.cancel()
+        page.leave()
         watch.choose([])
 
 
-async def _read(websocket: WebSocket, messages: asyncio.Queue[Any]) -> None:
-    """Queue what the client sends; ``None`` once it is gone."""
+async def _read(
+    websocket: WebSocket, messages: asyncio.Queue[Any], page: OpenPage
+) -> None:
+    """Queue what the client wants to watch; ``None`` once it is gone."""
     try:
         while True:
-            messages.put_nowait(await websocket.receive_text())
+            text = await websocket.receive_text()
+            if not page.takes(text):
+                messages.put_nowait(text)
     except (WebSocketDisconnect, RuntimeError, KeyError):
         # ``KeyError``: a binary frame, which this socket does not take.
         messages.put_nowait(None)
@@ -545,7 +597,12 @@ async def _run(
                 continue
             if message is None:
                 return
-            watch.choose(_wanted(_parse(message)))
+            if isinstance(message, _WhereAreYou):
+                await send("here", ask=message.number)
+                continue
+            asked = _parse(message)
+            quiet = isinstance(asked, dict) and asked.get("quiet") is True
+            watch.choose(_wanted(asked), quiet=quiet)
             _, changed = await watch.settle()
             joined = True
         if joined:

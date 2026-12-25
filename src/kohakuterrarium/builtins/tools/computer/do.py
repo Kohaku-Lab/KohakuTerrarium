@@ -4,9 +4,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError, text_arg
-from kohakuterrarium.builtins.tools.computer.common import ComputerTool
+from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG, ComputerTool
 from kohakuterrarium.builtins.tools.computer.pictures import Reader
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.computer.access import computer_access
 from kohakuterrarium.computer.steps.kinds import (
     BUTTONS,
     CONDITION,
@@ -22,7 +23,9 @@ from kohakuterrarium.computer.steps.kinds import (
     STOP,
     WHOLE,
 )
+from kohakuterrarium.computer.steps.reach import reach_of
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext, ToolResult
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.steps.words import COMPUTER, own_list
 
 if TYPE_CHECKING:
@@ -56,7 +59,11 @@ _NOTES = {
     "keys": "e.g. ctrl+s, or a row of them: ctrl+a delete 7 shift+g",
     "text": "To type, to open, or to click on instead of x and y",
     "arguments": "For the program an open step starts",
+    "seconds": "How long listen records what plays, beside the steps after it",
 }
+
+
+known_places = deferred("kohakuterrarium.computer.places.known:known_places")
 
 
 @register_builtin("computer_do")
@@ -90,7 +97,8 @@ class ComputerDoTool(ComputerTool):
         )
 
     def properties(self) -> dict[str, Any]:
-        there = self._kinds() if self._kinds is not None else KINDS
+        there = self._kinds() if self._kinds is not None else frozenset(KINDS)
+        fields = {name for kind in there for name in KINDS[kind].fields}
         return {
             "steps": {
                 "type": "array",
@@ -103,7 +111,7 @@ class ComputerDoTool(ComputerTool):
                             "type": "string",
                             "enum": [kind for kind in KINDS if kind in there],
                         },
-                        **{name: _field(name) for name in FIELDS},
+                        **{name: _field(name) for name in FIELDS if name in fields},
                     },
                     "required": ["do"],
                 },
@@ -117,6 +125,17 @@ class ComputerDoTool(ComputerTool):
 
     def get_parameters_schema(self) -> dict[str, Any]:
         return {**super().get_parameters_schema(), "required": ["steps"]}
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        access = computer_access(context)
+        places = access.places() if access is not None else ()
+        name = str(args.get(PLACE_ARG) or "") or next(iter(places), "")
+        place = known_places().get(name)
+        given = own_list(args, COMPUTER)
+        steps = given.get("steps") or given.get("content")
+        return list(reach_of(steps, place is None or place.features.walled))
 
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None, **kwargs: Any
@@ -148,6 +167,7 @@ class ComputerDoTool(ComputerTool):
             done.look,
             reader,
             extra=report.pictures,
+            sounds=report.sounds,
         )
 
 

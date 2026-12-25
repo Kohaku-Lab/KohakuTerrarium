@@ -61,7 +61,7 @@ SETTLE_S = 5.0
 ABOUT = (
     f"an Android phone of your own, {WIDTH}x{HEIGHT}. A click is a tap, a right click "
     "a long press; `key` also takes `back`, `home` and `recents`; `run` runs in the "
-    "shell of the phone. The project folder is not in it: `computer_look` names the "
+    "shell of the phone, `listen` records what the apps play. The project folder is not in it: `computer_look` names the "
     "`adb` command that installs apps and copies files"
 )
 
@@ -70,7 +70,7 @@ class AndroidPlace:
     """Phones in Google's emulator; the first one is prepared, the others are copies."""
 
     id = "android"
-    features = Features(steps=OF_A_DESKTOP, about=ABOUT)
+    features = Features(steps=OF_A_DESKTOP | {"listen"}, about=ABOUT)
 
     def __init__(
         self,
@@ -204,7 +204,7 @@ class AndroidPlace:
             running = await starter.start(name, files.about(name).drawing)
         self._running[name] = running
         await put_program(running.phone, self.folder)
-        await set_network(running.phone, desk.network)
+        await set_network(running.phone, desk.online)
         return running
 
     async def _copy(self, name: str, desk: Desk) -> None:

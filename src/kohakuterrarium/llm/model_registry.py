@@ -27,8 +27,10 @@ import time
 from dataclasses import dataclass
 
 from kohakuterrarium import __version__
-from kohakuterrarium.utils.config_dir import config_subdir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.file.look import stat_of
 
 httpx = deferred_module("httpx")
 
@@ -251,6 +253,8 @@ class _RegistryCache:
         self._check_task: asyncio.Task | None = None
         self._check_task_loop: asyncio.AbstractEventLoop | None = None
         self.index: dict[str, VendorModel] | None = None
+        # Time and size of a disk copy that held no index; None: there is no file.
+        self.useless: tuple[int, int] | None = None
         # Wall-clock epoch seconds of the last successful body download.
         self.fetched_at: float | None = None
         # Wall-clock epoch seconds of the last check (200 or 304).
@@ -277,6 +281,7 @@ class _RegistryCache:
         self._check_task = None
         self._check_task_loop = None
         self.index = None
+        self.useless = None
         self.fetched_at = None
         self.checked_at = None
         self.etag = None
@@ -319,7 +324,7 @@ def _due_for_check(now: float, *, refresh: bool) -> bool:
 
 def disk_cache_path():
     """The disk copy of the parsed first-party subset, under KT's cache dir."""
-    return config_subdir(_DISK_SUBDIR) / _DISK_FILENAME
+    return config_path() / _DISK_SUBDIR / _DISK_FILENAME
 
 
 def _model_to_row(entry: VendorModel) -> dict:
@@ -588,7 +593,7 @@ async def _check(transport: "httpx.AsyncBaseTransport | None") -> None:
         headers = {}
         if _cache.etag:
             headers["If-None-Match"] = _cache.etag
-        async with httpx.AsyncClient(
+        async with async_client(
             timeout=httpx.Timeout(20.0, connect=5.0),
             follow_redirects=False,
             headers={"User-Agent": f"KohakuTerrarium/{__version__}"},
@@ -657,12 +662,8 @@ def lookup(index: dict[str, VendorModel], model_id: str) -> VendorModel | None:
 def known_model(model_id: str) -> VendorModel | None:
     """What the saved catalog says about ``model_id``; never asks the network."""
     if _cache.index is None:
-        _read_disk()
+        stat = stat_of(disk_cache_path())
+        stamp = stat and (stat.st_mtime_ns, stat.st_size)
+        if stamp != _cache.useless and not _read_disk():
+            _cache.useless = stamp
     return lookup(_cached_or_empty(), model_id)
-
-
-def sees_pictures(model_id: str | None) -> bool:
-    """Whether a model takes pictures; one KohakuTerrarium does not know does."""
-    facts = known_model(model_id) if model_id else None
-    kinds = facts.input_modalities if facts is not None else ()
-    return not kinds or "image" in kinds

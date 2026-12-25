@@ -143,6 +143,11 @@ class Work:
             db.execute("VACUUM")
             return True
 
+    def leave_wal(self, path: str) -> None:
+        """Have a file that nobody has open work without a write-ahead log."""
+        with closing(sqlite3.connect(path, timeout=0, isolation_level=None)) as db:
+            db.execute("PRAGMA journal_mode = DELETE")
+
     def compact(self, path: str, word_tables: Sequence[str]) -> None:
         """Give back the space of deleted search rows; merge the word lists of these tables."""
         with closing(sqlite3.connect(path, timeout=self._busy)) as db:

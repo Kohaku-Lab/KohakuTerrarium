@@ -46,10 +46,7 @@ from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResul
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.prompt.presentation import CLOSING as PRESENTING_CLOSING
 from kohakuterrarium.prompt.presentation import HEADING as PRESENTING
-from kohakuterrarium.prompt.aggregator import (
-    aggregate_system_prompt,
-    build_context_message,
-)
+from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
 from kohakuterrarium.prompt.framework_hints import (
     HINT_EXECUTION_MODEL,
     HINT_OUTPUT_MODEL,
@@ -278,15 +275,15 @@ class TestPromptIntegration:
             # exactly one line each, sourced from the tool classes.
             assert "## Available Functions" in system_prompt
             assert (
-                "- `read`: Read a file: text with line numbers, images or PDF pages. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read."
+                "- `read`: Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write or multi_edit.\n"
                 in system_prompt
             )
             assert (
-                "- `write`: Create a file or replace its contents; read an existing file first. Use it for new files and full rewrites. Not for changing part of a file - use multi_edit."
+                "- `write`: Create a file or replace its contents; read an existing file first. Use it for new files and full rewrites.\n"
                 in system_prompt
             )
             assert (
-                "- `bash`: Run a shell command. Use it for builds, tests, git, installs and process control. Not for reading or editing files - use read, glob, grep, multi_edit."
+                "- `bash`: Run a shell command. Use it for builds, tests, git, installs and process control. Not for reading or editing files - use read."
                 in system_prompt
             )
 
@@ -352,16 +349,7 @@ class TestPromptIntegration:
             # The model reads the document in the same turn and goes on.
             assert llm.call_count == 2
 
-            # 4. ``build_context_message`` — the helper the controller uses
-            # to wrap event content (+ optional running-job status) into a
-            # single context turn. Exact formatting is the contract.
-            ctx_msg = build_context_message(
-                "the event body", job_status="job_x running"
-            )
-            assert ctx_msg == ("## Running Jobs\njob_x running\n\nthe event body")
-            assert build_context_message("just events") == "just events"
-
-            # 5. A plugin-contributed tool that needs a renderer: registered
+            # 4. A plugin-contributed tool that needs a renderer: registered
             # with the plugin, but absent from every prompt section until an
             # attached output reports ``kt.app``, and gone again on detach or
             # when the plugin is disabled.
@@ -608,7 +596,7 @@ class TestPromptIntegration:
             assert "Agent loopagent has:" in system_prompt
             # The loop iterated over the registry-injected ``tools`` list.
             assert (
-                "* read: Read a file: text with line numbers, images or PDF pages. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read."
+                "* read: Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read."
                 in system_prompt
             )
             # A base prompt that placed ``{{ tools }}`` itself suppresses

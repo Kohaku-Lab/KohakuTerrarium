@@ -44,7 +44,7 @@ kt mcp-serve start
 
 它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋。已經安裝的 `cloudflared` 會直接使用。
 
-URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<密鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
+URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<金鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
 
 這些都不會儲存。已經設定了其他入口時，也可以另外開啟臨時網址，原本的設定不變：
 
@@ -80,7 +80,7 @@ OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https:/
    kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
    ```
 
-   如果回答是 `ngrok executable not found`，加上 `--ngrok-bin` 並寫出這個程式的完整路徑。
+   如果回答是 `找不到程式 ngrok`，加上 `--ngrok-bin` 並寫出這個程式的完整路徑。
 
 4. 到要讓 ChatGPT 工作的目錄，註冊它、啟動，並顯示連線 URL：
 
@@ -91,7 +91,7 @@ OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https:/
    kt mcp-serve url
    ```
 
-   `start` 顯示 `public=True` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<密鑰>`。
+   `start` 顯示 `從外面連得到：是` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<金鑰>`。
 
 接著照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟加入。
 
@@ -189,7 +189,7 @@ kt mcp-serve url
 
 服務就緒後，供人閱讀的啟動輸出會顯示完整連線 URL，也可透過 `kt mcp-serve url` 再次取得。在支援 Streamable HTTP 的外部用戶端中新增 MCP 伺服器，貼上這個**完整 URL**，不要只填入公開 origin。
 
-完整 URL 的形式為 `https://your-domain.example/mcp/<密鑰>`，其中密鑰是首次執行 `setup` 時產生的 43 個字元的隨機字串。一個設定環境只有一個 URL，它涵蓋該端點上註冊的所有工作區。
+完整 URL 的形式為 `https://your-domain.example/mcp/<金鑰>`，其中密鑰是首次執行 `setup` 時產生的 43 個字元的隨機字串。一個設定環境只有一個 URL，它涵蓋該端點上註冊的所有工作區。
 
 完整 URL 含存取密鑰，不要放入版本控制、一般日誌或公開截圖。用戶端要求的工具呼叫確認仍由用戶端處理，KT 不會繞過確認。
 
@@ -306,7 +306,7 @@ kt mcp-serve workspace remove myproject
 
 對執行中的端點執行 `remove` 時，如果該工作區還有執行中的呼叫、未完成的任務或未關閉的委派工作階段，指令會拒絕執行，並提示先完成任務、關閉工作階段，或使用 `--force`。`--force` 會取消這些呼叫並關閉執行環境，然後刪除註冊。移除後，該工作區的所有 `job_id` 與 `session_id` 都失效。
 
-如果指令回報結果**未確認**（`Workspace command outcome is unconfirmed`），表示指令可能已經執行，也可能沒有。此時先執行 `workspace list` 查看實際狀態，再決定是否重試，不要直接重複執行。管理通道持續異常時，`status` 中的 `state` 會顯示為 `degraded`，需要停止並重新啟動端點；這不會影響已在執行的工具呼叫與 HTTP 服務。
+如果指令回報結果**未確認**（`不知道有沒有做成。再試之前，請先看 kt mcp-serve workspace list`），表示指令可能已經執行，也可能沒有。此時先執行 `workspace list` 查看實際狀態，再決定是否重試，不要直接重複執行。管理通道持續異常時，`status` 中的 `state` 會顯示為 `degraded`，需要停止並重新啟動端點；這不會影響已在執行的工具呼叫與 HTTP 服務。
 
 ## 呼叫工具與管理任務
 
@@ -581,12 +581,12 @@ kt mcp-serve url
 | `start` 回傳非零，但本機服務似乎已經執行 | 查看 `state`、`local_ready`、`public_ready`、`tunnel_state` 與最近公開檢查時間；區分公開端點尚未連通、管理通道異常與本機啟動失敗。若監督程序尚未接管就逾時，可增加 `--wait` 後重試 |
 | `setup` 成功，但無法從用戶端連線 | `setup` 不驗證公開連通性。確認入口轉送至所選回送連接埠、服務公開就緒，並確認用戶端填入的是完整連線 URL 而不是 origin |
 | 本機連接埠被占用 | 檢查占用情況，或用 `setup --port` 儲存其他連接埠；`external` 入口的轉送目標也需相應調整，再啟動服務。多個設定環境需要使用不同連接埠 |
-| 回報錯誤 `Global MCP configuration must be an object without workspace` | 工具設定檔現在是全域的，刪除其中的 `workspace` 欄位，改用 `workspace add` 註冊目錄 |
+| 回報錯誤 `工具設定檔對所有工作區都有效，裡面不能有 workspace。把它刪掉，再用 kt mcp-serve workspace add 加入資料夾。` | 工具設定檔現在是全域的，刪除其中的 `workspace` 欄位，改用 `workspace add` 註冊目錄 |
 | 工具呼叫回報錯誤 `Unknown workspace` | 名稱拼寫錯誤或尚未註冊；呼叫 `workspaces` 查看已註冊的名稱 |
 | `workspaces` 中某個工作區為 `unavailable` | 查看其 `error`：常見原因是目錄已被刪除或移動、外掛載入失敗。修正後下一次呼叫會重新載入；目錄已移動時，移除舊註冊並重新 `workspace add` |
-| `workspace remove` 回報錯誤 `Workspace is busy` | 該工作區仍有執行中的呼叫、任務或未關閉的工作階段；先完成或關閉它們，或使用 `--force` |
-| 回報錯誤 `Workspace command outcome is unconfirmed` | 指令可能已經執行；先執行 `workspace list` 確認，再決定是否重試，不要直接重複執行 |
-| 狀態顯示 `degraded`，或回報錯誤 `Management unavailable` | 本機管理通道異常；既有工具呼叫不受影響，但需要停止並重新啟動端點後才能執行 `workspace` 指令 |
+| `workspace remove` 回報錯誤 `工作區正在使用：請先完成工作並關閉工作階段，或用 --force` | 該工作區仍有執行中的呼叫、任務或未關閉的工作階段；先完成或關閉它們，或使用 `--force` |
+| 回報錯誤 `不知道有沒有做成。再試之前，請先看 kt mcp-serve workspace list` | 指令可能已經執行；先執行 `workspace list` 確認，再決定是否重試，不要直接重複執行 |
+| 狀態顯示 `degraded`，或回報錯誤 `執行中的 MCP 伺服器不接受指令。請先停止再啟動它。` | 本機管理通道異常；既有工具呼叫不受影響，但需要停止並重新啟動端點後才能執行 `workspace` 指令 |
 | 修改設定後沒有生效 | 查看 `pending_changes`、`restart_required`，停止後再啟動；重複 `start` 不會重新啟動。若修改的是委派目標定義或 ngrok 設定檔的內容，狀態差異不會偵測到 |
 | 新增了委派目標，但用戶端找不到工具 | 修改目標清單後需要重新啟動伺服器，並重新整理用戶端工具清單 |
 | 背景工作完成後沒有收到回覆 | 背景完成不會自動喚醒用戶端對話；主動呼叫 `job_status` 或 `job_wait` |

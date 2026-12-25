@@ -21,7 +21,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-LOOKS_EVERY = 5.0
+# How often the lists are read without the server saying that they changed, and with.
+LOOKS_EVERY, SELDOM = 5.0, 60.0
 SYMBIONTS, GEMS = "/api/symbionts", "/api/gems"
 
 
@@ -74,21 +75,43 @@ class Managers:
 
     async def follow(self) -> None:
         """Look for questions and messages until it is cancelled."""
+        looks = {
+            "symbionts": self._look_outside,
+            "gems": self._look_at_gems,
+            "open_sessions": lambda: self.shell.elsewhere.look(self.session),
+        }
         await self.shell.mounted.wait()
+        changed = set(looks)
         while True:
-            symbionts, gems = await asyncio.gather(
-                self._read(SYMBIONTS), self._read(GEMS)
-            )
-            if symbionts is not None:
-                rows = [one for one in symbionts["symbionts"] if not one["left"]]
-                self._show(SYMBIONTS, rows)
-                for one in rows:
-                    self._tell(one)
-            if gems is not None:
-                # One whose session is on screen asks there.
-                here = self.session.session_id
-                self._show(GEMS, [g for g in gems if g["session_id"] != here])
-            await asyncio.sleep(LOOKS_EVERY)
+            await asyncio.gather(*(looks[kind]() for kind in changed))
+            changed = await self._changed() or set(looks)
+
+    async def _changed(self) -> set[str]:
+        """The lists the server has news of; none when it is time to read all again."""
+        session = self.session
+        try:
+            wait = SELDOM if session.hears else LOOKS_EVERY
+            await asyncio.wait_for(session.asked_news.wait(), wait)
+        except asyncio.TimeoutError:
+            return set()
+        session.asked_news.clear()
+        changed, session.asked = session.asked, set()
+        return changed
+
+    async def _look_outside(self) -> None:
+        if (listed := await self._read(SYMBIONTS)) is None:
+            return
+        rows = [one for one in listed["symbionts"] if not one["left"]]
+        self._show(SYMBIONTS, rows)
+        for one in rows:
+            self._tell(one)
+
+    async def _look_at_gems(self) -> None:
+        if (gems := await self._read(GEMS)) is None:
+            return
+        # One whose session is on screen asks there.
+        here = self.session.session_id
+        self._show(GEMS, [g for g in gems if g["session_id"] != here])
 
     async def _read(self, path: str) -> Any:
         """None when the server does not give it, as one that others may not manage."""

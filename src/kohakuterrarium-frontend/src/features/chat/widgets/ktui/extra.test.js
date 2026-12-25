@@ -71,11 +71,12 @@ describe("kt.ui html", () => {
 })
 
 describe("kt.ui math, link, icon, copy", () => {
-  it("renders LaTeX with KaTeX and never runs it as a template", () => {
+  it("renders LaTeX with KaTeX and never runs it as a template", async () => {
     const { w } = mountSpec({ type: "math", value: "\\frac{a}{b}", display: true })
     const math = w.find('[data-test="ktui-math"]')
     expect(math.classes()).toContain("ktui-math-display")
-    expect(math.find(".katex").exists()).toBe(true)
+    expect(math.text()).toBe("\\frac{a}{b}")
+    await vi.waitFor(() => expect(math.find(".katex").exists()).toBe(true), 10000)
   })
 
   it("opens an outward link, and refuses other schemes", async () => {

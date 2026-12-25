@@ -1,21 +1,27 @@
 /** The questions of one session: where they stand, and all of one beside its chat. */
 
-import { onMounted, watch } from "vue"
+import { nextTick, onMounted, watch } from "vue"
 
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { pearlKey } from "@/features/canvas/store/pearls"
-import { allShown, versionsOf } from "@/features/questions/model"
-import { holdsTurn } from "@/features/questions/open"
+import { allShown, isAsked, versionsOf } from "@/features/questions/model"
+import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { wantedQuestions as wanted } from "@/features/questions/wanted"
 
+const tabsOf = (chat) =>
+  new Set([...Object.keys(chat.messagesByTab), ...Object.keys(chat.questionsBesideByTab)])
+
+/** The questions of `ask` in the session that wait and can be answered now, the oldest first. */
+export const openQuestions = (chat) =>
+  [...tabsOf(chat)]
+    .filter((tab) => !chat.machineAwayAt(tab))
+    .flatMap((tab) => withQuestionsBeside(chat, tab))
+    .filter((one) => isAsked(one) && isOpenPrompt(one))
+
 /** `{tab, message, versions}` of the question version `id`, or null. */
 export function findQuestion(chat, id) {
-  const tabs = new Set([
-    ...Object.keys(chat.messagesByTab),
-    ...Object.keys(chat.questionsBesideByTab),
-  ])
-  for (const tab of tabs) {
+  for (const tab of tabsOf(chat)) {
     const messages = withQuestionsBeside(chat, tab)
     const message = messages.find((one) => one.eventId === id && one.payload?.question_id)
     if (message)
@@ -30,7 +36,7 @@ export const isWholeInChat = (message) =>
 
 /**
  * Let the questions of `ctx` open in its side view, and their pearls on its `canvas`.
- * One chosen in a list on a phone stays in the conversation when that shows all of it.
+ * One chosen in a list or by a notification stays in the conversation when that shows all of it.
  */
 export function provideSessionQuestions(ctx, canvas) {
   const open = (id, show = "") => ctx.openSide("question", { id, show })
@@ -47,7 +53,20 @@ export function provideSessionQuestions(ctx, canvas) {
     if (!key) return
     const { id, show } = wanted[key]
     delete wanted[key]
-    if (!ctx.phone.value || !isWholeInChat(findQuestion(ctx.chat, id).message)) open(id, show)
+    if (isWholeInChat(findQuestion(ctx.chat, id).message)) showEnd()
+    else open(id, show)
+  }
+  /** Bring the end of the conversation into view, once its column is there. */
+  function showEnd() {
+    const stop = watch(
+      ctx.column.actions,
+      (actions) => {
+        if (!actions) return
+        nextTick(actions.toEnd)
+        queueMicrotask(() => stop())
+      },
+      { immediate: true, flush: "post" },
+    )
   }
   // The way there shows the chat first, which on a phone leaves every page over it.
   watch(wantedHere, showWanted, { flush: "post" })

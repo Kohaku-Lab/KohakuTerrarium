@@ -18,7 +18,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.looks import get_looks
-from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
+from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -41,10 +41,15 @@ from kohakuterrarium.api.start_errors import start_errors_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
-from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
+from kohakuterrarium.studio.node.sessions.here import (
+    ask_here,
+    ask_what_runs_here,
+    runs_here,
+)
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
+from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
@@ -110,6 +115,7 @@ async def _run_lifecycle_action(
             key,
             lambda: end(service, session_id),
             intent=f"{verb}:{conversation_id}",
+            ends=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):
@@ -465,19 +471,36 @@ async def get_active_session(
 ):
     """Return one unified session by graph or creature identifier.
 
-    While the sessions of the last run come back, one that is not there yet is waited
-    for, up to ``COMING_SECONDS``.
+    One that comes back is waited for, up to ``COMING_SECONDS``.
+    """
+    return (await _once_it_is_back(request, service, session_id)).to_dict()
+
+
+async def _once_it_is_back(
+    request: Request, service: TerrariumService, session_id: str
+) -> Session:
+    """A session with all of its creatures; 404 when there is none.
+
+    One that is being resumed is waited for, and one that is not there yet while the
+    sessions of the last run come back, both up to ``COMING_SECONDS``.
     """
     ends = asyncio.get_running_loop().time() + COMING_SECONDS
+    asked = False
     while True:
+        waits = asyncio.get_running_loop().time() < ends
         # Asked first: it may have come back between the two.
-        coming = is_restoring(request.app)
+        restoring = is_restoring(request.app)
         try:
-            return await active_session_row(service, session_id)
+            session = await _resolve_session(service, session_id)
+            if not waits or not lifecycle.is_coming(service, session.session_id):
+                return session
         except KeyError as e:
-            if not coming or asyncio.get_running_loop().time() > ends:
+            # One that begins just now is not in the last report.
+            if not asked and (asked := await ask_what_runs_here(service)):
+                continue
+            if not waits or not restoring:
                 raise HTTPException(404, error_text(e))
-        await asyncio.wait({request.app.state.restore_task}, timeout=0.1)
+        await asyncio.sleep(0.1)
 
 
 @router.get("/{session_id}/away")
@@ -542,13 +565,15 @@ async def keep_active_session(
 
 @router.get("/{session_id}/creatures")
 async def list_session_creatures(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
 ):
-    """The creatures of a session, those of its team on other machines included."""
-    try:
-        return (await lifecycle.get_session_async(service, session_id)).creatures
-    except KeyError as e:
-        raise HTTPException(404, error_text(e))
+    """The creatures of a session, those of its team on other machines included.
+
+    A session that comes back is waited for, up to ``COMING_SECONDS``.
+    """
+    return (await _once_it_is_back(request, service, session_id)).creatures
 
 
 @router.post("/{session_id}/creatures")

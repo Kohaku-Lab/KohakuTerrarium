@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.config.mcp_shapes import known_entry, line_of, words_of
 from kohakuterrarium.mcp.entry.pasted import Blank, read_pasted
-from kohakuterrarium.mcp.entry.shapes import known_entry, line_of, words_of
 from kohakuterrarium.mcp.transports import choice_for_transport
 from kohakuterrarium.studio.identity.mcp.servers import (
     read_global_mcp_servers,

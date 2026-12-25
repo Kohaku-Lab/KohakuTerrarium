@@ -15,7 +15,8 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.sessions import create_session, delete_user_sessions
+from kohakuterrarium.api.auth.logins import begin_login
+from kohakuterrarium.api.auth.sessions import delete_user_sessions
 from kohakuterrarium.api.auth.users import (
     create_user,
     get_user_by_username,
@@ -110,7 +111,7 @@ def test_accounts_come_change_and_go(home, monkeypatch, capsys):
     assert kt("users", "add", "has space") == 1
     with connection() as conn:
         alice = verify_user_password(conn, "alice", "secret")
-        create_session(conn, alice.id, expire_hours=24)
+        begin_login(conn, alice.id, expire_hours=24)
 
     account("root", role="admin")
     # The last administrator cannot lock everybody out.
@@ -136,13 +137,13 @@ def test_after_a_reset_only_the_new_password_opens_the_account(
 ):
     alice = account("alice", "old")
     with connection() as conn:
-        create_session(conn, alice.id, expire_hours=1)
+        begin_login(conn, alice.id, expire_hours=1)
     types(monkeypatch, "one", "two", "new", "new")
     assert kt("users", "reset-password", "alice") == 1
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old")
     assert kt("users", "reset-password", "alice") == 0
-    assert "1 active session" in capsys.readouterr().out
+    assert "on one device" in capsys.readouterr().out
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old") is None
         assert verify_user_password(conn, "alice", "new").id == alice.id

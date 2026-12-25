@@ -3,14 +3,20 @@
 A session of a worker is found by the copy that its host keeps in ``mirror``.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
+from heapq import heappop, heappush
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
-from kohakuterrarium.session.machines import (
+from kohakuterrarium.session.files import (
+    changed_at,
+    newest_sessions,
+    normalize_session_stem,
+)
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
+from kohakuterrarium.session.machines.holder import (
     MACHINE_KEYS,
     MIRROR_FOLDER,
     TEAM_KEY,
@@ -22,10 +28,11 @@ from kohakuterrarium.session.resume.joined import home_of
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.studio.persistence.teams import Named, named_by, team_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
-_KEYS = (SUCCESSOR_KEY, TEAM_KEY, *MACHINE_KEYS)
+_KEYS = (SUCCESSOR_KEY, TEAM_KEY, GIVEN_KEY, *MACHINE_KEYS)
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,9 @@ class _Files:
         path = self._by_name.get(name)
         return None if path is None else named_by(self._meta(path))
 
+    def is_only_a_pearl(self, path: Path) -> bool:
+        return is_only_a_pearl(self._meta(path))
+
     def row_of(self, path: Path) -> Row:
         """The row in which a list shows the session at ``path``."""
         home = home_of(path, self._following)
@@ -101,8 +111,43 @@ def saved_files(folder: Path) -> list[Path]:
             for file in newest_sessions(copies)
             if normalize_session_stem(file) not in own
         ]
-        files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+        files.sort(key=changed_at, reverse=True)
     return files
+
+
+def _last_active(path: Path) -> float | None:
+    try:
+        return moment(read_session_meta(path, keys=("last_active",)).get("last_active"))
+    except Exception as error:  # noqa: BLE001 - who opens the file says what is wrong
+        logger.warning("Session not read", path=str(path), error=str(error))
+        return None
+
+
+def last_use(
+    path: Path, active: Callable[[Path], float | None] = _last_active
+) -> float:
+    """When the session at ``path`` was last talked to: what it says of itself, as
+    ``active`` reads it, and else when its file was changed."""
+    changed, said = changed_at(path), active(path)
+    return changed if said is None else min(said, changed)
+
+
+def by_last_use(
+    files: Iterable[Path], active: Callable[[Path], float | None] = _last_active
+) -> Iterator[Path]:
+    """``files`` with the session that was last talked to first.
+
+    A server that ends writes to every file it has open, so the time of the file does
+    not tell. Only those are read that can come before the next one.
+    """
+    changed = sorted(((changed_at(file), file) for file in files), reverse=True)
+    waiting: list[tuple[float, int, Path]] = []
+    for number, (at, file) in enumerate(changed):
+        while waiting and -waiting[0][0] >= at:
+            yield heappop(waiting)[2]
+        heappush(waiting, (-last_use(file, active), number, file))
+    while waiting:
+        yield heappop(waiting)[2]
 
 
 def files_here(folder: Path) -> list[Path]:
@@ -122,12 +167,16 @@ def listed(
 ) -> list[Row]:
     """``files`` as a list shows them: each team once, with those merged into it.
 
+    The file of a pearl that somebody gave is no session and is left out.
+
     ``every`` has the file in use of all sessions. Files are read only until there
     are ``limit`` rows, and only those that are not known to be ``alone``, with no
     team, no worker and nothing they went into.
     """
     known, rows = _Files(every), {}
     for path in files:
+        if not alone(path) and known.is_only_a_pearl(path):
+            continue
         found = Row((path,), [], (), path) if alone(path) else known.row_of(path)
         if found.path not in rows and len(rows) == limit:
             break
@@ -145,4 +194,12 @@ def row_in(folder: Path, path: Path) -> Row | None:
     return _Files(saved_files(folder)).row_of(path)
 
 
-__all__ = ["Row", "files_here", "listed", "row_in", "saved_files"]
+__all__ = [
+    "Row",
+    "by_last_use",
+    "files_here",
+    "last_use",
+    "listed",
+    "row_in",
+    "saved_files",
+]

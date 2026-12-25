@@ -48,6 +48,7 @@ from kohakuterrarium.laboratory._internal.backpressure import (
     BoundedSendBuffer,
 )
 from kohakuterrarium.laboratory._internal.blocked import BlockedMachines
+from kohakuterrarium.laboratory._internal.clocks import ClockOf
 from kohakuterrarium.laboratory._internal.control import (
     ControlError,
     parse_control,
@@ -70,6 +71,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     HelloPayload,
     WelcomePayload,
     build_welcome,
+    heartbeat_time,
     host_can_serve,
     is_node_name,
     may_answer,
@@ -121,6 +123,7 @@ class ConnectedClient:
     kt_version: str = ""
     # Whether nobody on the network between can read what is sent.
     is_private: bool = True
+    clock: ClockOf = field(default_factory=ClockOf)
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
     # Requests to it that are sent again when it is silent, with who asked, and the
@@ -300,6 +303,12 @@ class HostEngine:
         """The laboratory and KohakuTerrarium version of a client, empty when unknown."""
         client = self._clients.get(node_id)
         return (client.lab_version, client.kt_version) if client else ("", "")
+
+    def clock_ahead(self, node_id: str) -> float:
+        """Seconds that the clock of a client is ahead of the one here, negative when it
+        is behind; 0 when it is right or not known."""
+        client = self._clients.get(node_id)
+        return client.clock.ahead if client else 0.0
 
     def newer_machines(self) -> dict[str, str]:
         """The machines that cannot join until this one is updated, with their version."""
@@ -698,6 +707,7 @@ class HostEngine:
         )
         if hello.instance:
             client.instance = hello.instance
+        client.clock.said(hello.now)
         self._clients[client.client_id] = client
         self._newer.pop(client_id, None)
         if client_id == HOST_NODE_ID:
@@ -855,6 +865,7 @@ class HostEngine:
         match env.kind:
             case EnvelopeKind.HEARTBEAT:
                 self._membership.heartbeat(sender.client_id, now=awake())
+                sender.clock.said(heartbeat_time(env.payload))
             case EnvelopeKind.HELLO | EnvelopeKind.WELCOME:
                 _log.warning(
                     "client %s sent unexpected %s after handshake",

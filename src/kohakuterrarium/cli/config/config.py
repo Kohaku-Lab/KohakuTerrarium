@@ -1,5 +1,6 @@
 """``kt config`` dispatcher — argparse wiring for identity sub-commands."""
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.deferred import deferred
 
 login_cli = deferred("kohakuterrarium.cli.auth:login_cli")
@@ -24,6 +25,8 @@ _mcp_test_cli = deferred("kohakuterrarium.cli.identity.mcp:test_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
+_compaction_set_cli = deferred("kohakuterrarium.cli.identity.compaction:set_cli")
+_compaction_show_cli = deferred("kohakuterrarium.cli.identity.compaction:show_cli")
 _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
@@ -35,6 +38,16 @@ _settings_path_cli = deferred("kohakuterrarium.cli.identity.settings:path_cli")
 _settings_show_cli = deferred("kohakuterrarium.cli.identity.settings:show_cli")
 _spawn_set_cli = deferred("kohakuterrarium.cli.identity.spawn:set_cli")
 _spawn_show_cli = deferred("kohakuterrarium.cli.identity.spawn:show_cli")
+
+
+def _usage(command: str) -> int:
+    print(say("Usage: {usage}", usage=command))
+    return 1
+
+
+def _lacks(name: str) -> int:
+    print(say("Missing: {what}", what=name))
+    return 1
 
 
 def _dispatch_provider(args):
@@ -52,8 +65,7 @@ def _dispatch_provider(args):
             return _backend_delete_cli(name, getattr(args, "presets", None))
         case "outage":
             return _outage_cli(name, args.state, args.tries, args.first_wait)
-    print("Usage: kt config provider")
-    return 1
+    return _usage("kt config provider")
 
 
 def _dispatch_llm(args):
@@ -66,15 +78,14 @@ def _dispatch_llm(args):
                 include_builtins=getattr(args, "include_builtins", False)
             )
         case "show":
-            return _llm_show_cli(name) if name else (print("name required") or 1)
+            return _llm_show_cli(name) if name else _lacks("NAME")
         case "add" | "edit":
             return _llm_add_cli(name)
         case "delete":
-            return _llm_delete_cli(name) if name else (print("name required") or 1)
+            return _llm_delete_cli(name) if name else _lacks("NAME")
         case "default":
             return _llm_default_cli(name)
-    print("Usage: kt config llm")
-    return 1
+    return _usage("kt config llm")
 
 
 def _dispatch_key(args):
@@ -86,16 +97,13 @@ def _dispatch_key(args):
             return _keys_list_cli()
         case "set":
             if not provider:
-                print("provider required")
-                return 1
+                return _lacks("PROVIDER")
             return _keys_set_cli(provider, getattr(args, "value", None))
         case "delete":
             if not provider:
-                print("provider required")
-                return 1
+                return _lacks("PROVIDER")
             return _keys_delete_cli(provider)
-    print("Usage: kt config key")
-    return 1
+    return _usage("kt config key")
 
 
 def _dispatch_mcp(args):
@@ -112,9 +120,8 @@ def _dispatch_mcp(args):
         case "test":
             return _mcp_test_cli(name)
         case "delete":
-            return _mcp_delete_cli(name) if name else (print("name required") or 1)
-    print("Usage: kt config mcp")
-    return 1
+            return _mcp_delete_cli(name) if name else _lacks("NAME")
+    return _usage("kt config mcp")
 
 
 def _dispatch_drive(args):
@@ -131,8 +138,7 @@ def _dispatch_drive(args):
             )
         case "apply":
             return _drive_apply_cli()
-    print("Usage: kt config drive {show|registrations|set|apply}")
-    return 1
+    return _usage("kt config drive {show|registrations|set|apply}")
 
 
 def config_cli(args):
@@ -163,6 +169,10 @@ def config_cli(args):
             return _spawn_set_cli(args.field, args.value)
         case "spawn":
             return _spawn_show_cli()
+        case "compaction" if getattr(args, "config_compaction_command", None) == "set":
+            return _compaction_set_cli(args.field, args.value)
+        case "compaction":
+            return _compaction_show_cli()
         case "node" if getattr(args, "config_node_command", None) == "set":
             return _node_set_cli(args.field, args.value)
         case "node":
@@ -173,5 +183,4 @@ def config_cli(args):
             return _logs_show_cli()
         case "moved":
             return _moved_cli(args.old, args.new)
-    print("Usage: kt config")
-    return 1
+    return _usage("kt config")

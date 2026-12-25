@@ -1,8 +1,8 @@
 """E2E journey: a person uses KT with the keys alone, and hears what a screen reader says.
 
 ``kt serve`` runs a team of three. Without the mouse the person goes from the first page
-past the rail, looks into a dialog and out of it, opens a conversation, hears an answer once
-and as a whole, answers a question, and on the graph goes from node to node, connects two
+past the rail, looks into a dialog and out of it, opens a conversation, hears an answer
+paragraph by paragraph while it is written, answers a question, and on the graph goes from node to node, connects two
 and opens the conversation in one. A pane is made wider by its grip and stays so. On the
 phone what lies behind a sheet is out of reach, and closing it leads back to where it was.
 
@@ -16,11 +16,18 @@ import pytest
 from tests.e2e._kt import Kt
 from tests.e2e.test_graph_page import TEAM, WRITER
 from tests.e2e.test_page import SCREENS
+from tests.helpers.ears import unheard
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
 ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+
+ANSWER = [
+    "One page is enough for it.",
+    "The jars of the left shelf come first.",
+    "Then the ones of the right shelf.",
+]
 
 # Keeps every text a screen reader is given to say, with how urgent it is.
 HEAR = """() => {
@@ -47,13 +54,13 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         [
             {
                 "match": "How long",
-                "response": "One page is enough for it.",
+                "response": "\n\n".join(ANSWER),
                 "chunk_size": 3,
                 "delay_per_chunk": 0.05,
             },
             {
                 "match": "Which colour",
-                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
+                "response": '[/ask]\n@@title=Red or blue?\n@@wait=true\n@@options=["Red", "Blue"]\n[ask/]',
             },
             {"response": "Blue it is."},
         ],
@@ -146,20 +153,25 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         # Past the rail to the page, a look inside the session and back, and into it.
         go_to("[data-test=skip]", "Shift+Tab")
         page.keyboard.press("Enter")
-        go_to(".kt-lab-tile")
+        go_to("[data-test=lab-tile-look]")
         page.keyboard.press("Enter")
         comes_to("[data-test=lab-back]")
         page.wait_for_timeout(300)
         assert has_focus("[data-test=lab-back]")
         page.keyboard.press("Escape")
-        comes_to(".kt-lab-tile")
+        comes_to("[data-test=lab-tile-look]")
         go_to("[data-test=lab-tile-open]")
         page.keyboard.press("Enter")
         comes_to("textarea")
         page.keyboard.type("How long?")
         page.keyboard.press("Enter")
-        assert len(hears("status", "One page is enough for it.")) == 1
-        assert not [t for _, t in page.evaluate("() => heard") if t.endswith("One")]
+        # The first paragraph is said while the rest is still written, and each one once.
+        hears("status", ANSWER[0])
+        assert page.get_by_role("button", name="Stop").count()
+        hears("status", ANSWER[-1])
+        said = " ".join(text for _, text in page.evaluate("() => heard"))
+        assert [said.count(part) for part in ANSWER] == [1] * len(ANSWER)
+        assert unheard(page) == []
 
         chosen = page.locator("[data-test^=switch-][aria-current]")
         first = chosen.get_attribute("data-test").removeprefix("switch-")
@@ -167,7 +179,8 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         # A question is said at once; answered, it leaves the focus in the message.
         page.keyboard.type("Which colour?")
         page.keyboard.press("Enter")
-        hears("alert", "Red or blue?")
+        (asked,) = hears("alert", f"{first} asks: Red or blue?")
+        assert "Red" in asked.split("?")[1] and "Blue" in asked.split("?")[1]
         go_to("[data-test=question-words]", "Shift+Tab")
         page.keyboard.type("Blue")
         page.keyboard.press("Enter")
@@ -195,6 +208,11 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
             lambda: "plan" in creature("Mika")["listen_channels"],
             what="Mika to hear the channel",
         )
+        # A node says what it is connected to.
+        walk_to("Mika")
+        told = "() => document.activeElement.getAttribute('aria-label')"
+        assert "plan" in page.evaluate(told)
+        assert unheard(page) == []
         walk_to("Otto")
         page.keyboard.press("Enter")
         comes_to(".kt-graph-opened textarea")
@@ -203,6 +221,18 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         assert (
             on_node().endswith("Otto") or creature("Otto")["creature_id"] in on_node()
         )
+
+        # The bus and the log: rows that hold buttons, and lines that say the same.
+        page.get_by_role("radio", name="Bus").press("Space")
+        page.get_by_role("button", name="plan", exact=True).press("Enter")
+        comes_to(".kt-graph-opened textarea")
+        page.keyboard.press("Escape")
+        comes_to("[aria-label=plan]")
+        assert unheard(page) == []
+        page.locator("[data-test=v2-tab-debug]").press("Enter")
+        page.get_by_role("tab", name="Logs").press("Enter")
+        page.locator("[data-index]").first.wait_for(timeout=30_000)
+        assert unheard(page) == []
 
         # The phone: a page over a sheet over the conversation, and the way back.
         page = browser.new_page(locale="en-US", **SCREENS[1][2])

@@ -48,7 +48,7 @@ const detail = computed(() => {
   const change = version.value?.change || props.change
   const changed = changeText(change, t)
   if (!version.value) return changed
-  const by = version.value.made_by === "user" ? t("pearl.byYou") : version.value.by
+  const by = version.value.by || (version.value.made_by === "user" ? t("pearl.byYou") : "")
   // "First version" says its number already.
   const number = version.value.number === 1 && change?.kind === "made" ? "" : t("pearl.version", { n: version.value.number })
   return [changed, by, number].filter(Boolean).join(" · ")

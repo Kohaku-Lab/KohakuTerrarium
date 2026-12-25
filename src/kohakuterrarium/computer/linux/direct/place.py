@@ -52,6 +52,8 @@ END_S = 5.0
 SAID_CHARS = 400
 # A desk may use every processor and gives way to the programs of the user.
 GIVING_WAY = ("nice", "-n", "10")
+# Where a screen puts its socket and its lock.
+SOCKETS = "/tmp"
 
 
 class DirectPlace:
@@ -124,7 +126,7 @@ class DirectPlace:
             await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> LinuxScreen:
-        if not desk.network:
+        if not desk.online:
             raise PlaceUnavailableError(
                 f"{self.id} cannot keep a desktop from the network; another place can"
             )
@@ -132,12 +134,11 @@ class DirectPlace:
         async with self._starting:
             if not _is_running(home):
                 await asyncio.to_thread(_prepare, home, desk)
-                await self._start(home)
+                await self._start(home, desk)
         variables = _assigned(self._environment(home))
+        hand = [*GIVING_WAY, "env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
         try:
-            return await LinuxScreen.connect(
-                [*GIVING_WAY, "env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
-            )
+            return await LinuxScreen.connect(desk.held(hand, str(home), SOCKETS))
         except ScreenLostError as exc:
             if _is_running(home):
                 raise
@@ -167,12 +168,14 @@ class DirectPlace:
             lambda: [self._info(home, sizes) for home in _homes(self.folder)]
         )
 
-    async def _start(self, home: Path) -> None:
+    async def _start(self, home: Path, desk: Desk) -> None:
         run = home / "run"
+        screen = [*GIVING_WAY, "sh", str(SYSTEM / "desktop.sh")]
+        argv = desk.held(screen, str(home), SOCKETS)
         (run / "display").write_text(str(_free_display()), encoding="utf-8")
         with open(run / "log", "wb") as log:
             process = await asyncio.create_subprocess_exec(
-                *(*GIVING_WAY, "sh", str(SYSTEM / "desktop.sh")),
+                *argv,
                 env=self._environment(home),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,

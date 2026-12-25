@@ -11,7 +11,7 @@
       <div v-if="mode === 'create'" class="flex flex-col gap-1">
         <label class="kt-text-body text-warm-500">{{ t("field.kind") }}</label>
         <el-select :aria-label="t('field.kind')" v-model="form.kind" size="small" :placeholder="t('edit.pickKind')" class="w-full">
-          <el-option v-for="k in kinds" :key="k" :value="k" :label="k" />
+          <el-option v-for="k in kinds" :key="k" :value="k" :label="words.kind(k)" />
         </el-select>
         <p v-if="!kinds.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noKinds") }}</p>
       </div>
@@ -33,9 +33,9 @@
           <div class="flex flex-col gap-1">
             <label class="kt-text-body text-warm-500">{{ t("edit.completion") }}</label>
             <el-select :aria-label="t('edit.completion')" v-model="goal.completion_policy" size="small" class="w-full" data-testid="goal-policy">
-              <el-option value="self_propose" label="self_propose" />
-              <el-option value="user_confirm" label="user_confirm" />
-              <el-option value="verifier" label="verifier" />
+              <el-option value="self_propose" :label="t('edit.policy.self_propose')" />
+              <el-option value="user_confirm" :label="t('edit.policy.user_confirm')" />
+              <el-option value="verifier" :label="t('edit.policy.verifier')" />
             </el-select>
           </div>
         </div>
@@ -132,7 +132,8 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "create", "save", "load-server"])
 
-const { t } = useDriveText()
+const words = useDriveText()
+const { t } = words
 
 const form = reactive({
   kind: "",

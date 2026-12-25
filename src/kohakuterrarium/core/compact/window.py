@@ -10,8 +10,12 @@ from kohakuterrarium.core.conversation.elide import (
 )
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.cost import cached_in
+from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.llm.room import PICTURE_TOKENS, room_of
+from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
+from kohakuterrarium.llm.senses import Senses, senses_of
 
 
 class PromptMeasure(NamedTuple):
@@ -20,6 +24,9 @@ class PromptMeasure(NamedTuple):
     head: Any
     reply: Any
     prompt_tokens: int
+    # Of these, how many the provider read from its cache and how many it wrote there.
+    read: int = 0
+    written: int = 0
 
 
 def _head(conversation: Any) -> Any:
@@ -44,20 +51,39 @@ def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
     """Keep the size a provider reported for the request that ``reply`` answered."""
     tokens = int((usage or {}).get("prompt_tokens") or 0)
     if tokens > 0 and reply is not None:
-        host._measured_prompt = PromptMeasure(host._sent_head, reply, tokens)
+        host._measured_prompt = PromptMeasure(
+            host._sent_head, reply, tokens, *cached_in(usage)
+        )
 
 
 def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
-    """What the text of ``messages`` does not tell: pictures, and the tool list.
+    """What the text of ``messages`` does not tell: recordings, pictures, the tool list.
 
-    0 for a large context, where neither decides whether a request fits.
+    For a large context only recordings count; the others do not decide whether a
+    request fits there.
     """
-    if not room_of(getattr(host, "llm", None)).small:
-        return 0
-    size = PICTURE_TOKENS * sum(map(_pictures, messages))
+    llm = getattr(host, "llm", None)
+    size = _recorded(messages, senses_of(llm))
+    if not room_of(llm).small:
+        return size
+    size += PICTURE_TOKENS * sum(map(_pictures, messages))
     schemas = getattr(host, "_sent_tools", None) if tools else None
     for schema in schemas or ():
         size += int(closer_tokens(json.dumps(schema.to_api_format())))
+    return size
+
+
+def _recorded(messages: list[Any], senses: Senses) -> int:
+    """About what the sounds and videos given in ``messages`` take."""
+    size = 0
+    for message in messages:
+        for given in message.content if isinstance(message.content, list) else ():
+            parts = (getattr(given, "shown", None) or {}).get("parts") or ()
+            size += played_tokens(parts, senses.played)
+            shown = [one for one in parts if kind_of(one) not in senses.played]
+            if senses.pictures:
+                frames = (part.get("meta", {}).get("frames") or () for part in shown)
+                size += PICTURE_TOKENS * sum(map(len, frames))
     return size
 
 
@@ -83,6 +109,11 @@ def counted_tokens(host: Any) -> int:
             size = measured.prompt_tokens + estimate_messages_tokens(newer)
             return size + _unestimated(host, newer, tools=False)
     return 0
+
+
+def measured_prompt(host: Any) -> PromptMeasure | None:
+    """What the provider told of the last request, while the history is that of it."""
+    return host._measured_prompt if counted_tokens(host) else None
 
 
 def never_counted(host: Any) -> bool:
@@ -111,18 +142,56 @@ def mandatory_tokens(host: Any) -> int:
     newest = latest_user_index(messages)
     if newest is not None:
         kept.append(messages[newest])
-    return estimate_messages_tokens(kept) + _pinned_tokens(host)
+    size = estimate_messages_tokens(kept) + _pinned_tokens(host)
+    return size + _unestimated(host, kept, tools=False)
 
 
-def request_again(host: Any) -> list[dict[str, Any]]:
+def answer_room(host: Any) -> Room:
+    """The room of ``host``'s model, with what the results of one answer may take.
+
+    They fit behind what no compaction removes, so that the model reads them itself
+    before a summary takes their place.
+    """
+    room = room_of(getattr(host, "llm", None))
+    if not room.small:
+        return room
+    fixed = mandatory_tokens(host) + _unestimated(host, [], tools=True)
+    return room.shared(room.request - fixed - summary_tokens(room.tokens))
+
+
+def summary_tokens(window: int) -> int:
+    """The most tokens of a summary; it grows with the window it has to fit."""
+    return max(512, min(16_384, window // 16))
+
+
+def sent_tokens(
+    llm: Any, messages: list[dict[str, Any]], tools: list[ToolSchema]
+) -> int:
+    """About how large the request with ``messages`` and ``tools`` is.
+
+    0 when the service of ``llm`` never told how much context the model has.
+    """
+    if not getattr(llm, "told_window", 0):
+        return 0
+    size = sum(closer_tokens(json.dumps(tool.to_api_format())) for tool in tools)
+    for message in messages:
+        content = message.get("content") or ""
+        for part in [content] if isinstance(content, str) else content:
+            words = part if isinstance(part, str) else part.get("text")
+            if words is None:
+                size += played_tokens([part], PLAYED) or PICTURE_TOKENS
+            else:
+                size += closer_tokens(words)
+        if calls := message.get("tool_calls"):
+            size += closer_tokens(json.dumps(calls, default=str))
+    return int(size)
+
+
+async def request_again(host: Any) -> list[dict[str, Any]]:
     """The request of ``host`` made anew from its present history."""
     before_send = getattr(host, "before_send", None)
     if callable(before_send):
         before_send()
         host.renew_request_tools()
     note_request(host)
-    messages = host.conversation.to_messages(
-        slips=True, known_names=host.registry.known_names()
-    )
-    pins = getattr(host, "pinned", None)
-    return pins.apply(messages) if pins is not None else messages
+    return await host.request_messages()

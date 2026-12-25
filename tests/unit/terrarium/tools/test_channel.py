@@ -169,7 +169,10 @@ async def test_bad_calls_name_what_is_wrong(engine):
         ({"action": "delete", "channel": "nope"}, "not in your graph"),
         ({"action": "update", "channel": "nope", "closed": True}, "not in your graph"),
         ({"action": "update", "channel": "shared"}, "needs description or closed"),
-        ({"action": "wire", "channel": "shared"}, "direction must be"),
+        (
+            {"action": "wire", "channel": "shared", "direction": "in"},
+            "direction must be",
+        ),
         (
             {"action": "unwire", "channel": "nope", "direction": "listen"},
             "does not exist",
@@ -181,7 +184,7 @@ async def test_bad_calls_name_what_is_wrong(engine):
                 "creature_id": "ghost",
                 "direction": "send",
             },
-            "not a creature in caller",
+            "there is no creature",
         ),
     ):
         _, error = await call(engine, "root", GroupChannelTool, **args)

@@ -28,17 +28,19 @@ class LineWriter:
 
     def flush(self, seconds: float = 5.0) -> None:
         """Wait until everything put so far is written, for ``seconds`` at most."""
-        if self._thread is not None and self._thread.is_alive():
+        if not self._ended and self._thread is not None and self._thread.is_alive():
             written = threading.Event()
             self._lines.put(written)
             written.wait(seconds)
 
-    def end(self) -> None:
-        """Write what waits; later lines are written as they are put."""
+    def end(self, seconds: float = 5.0) -> None:
+        """Write what waits, for ``seconds`` at most; later lines are written as they are put."""
+        if self._ended:
+            return
         self._ended = True
-        self.flush()
         if self._thread is not None:
             self._lines.put(None)
+            self._thread.join(seconds)
 
     def _runs(self) -> bool:
         if self._thread is None:

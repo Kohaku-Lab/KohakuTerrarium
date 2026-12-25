@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
+from kohakuterrarium.core.given.reader import GivenFiles
 from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
@@ -24,7 +25,7 @@ from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import ToolCallEvent
@@ -33,12 +34,16 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _host_result(ending: Ending, call_id: str) -> ExternalToolResult:
-    """How a call ended, as the harness takes it."""
+def _host_result(ending: Ending, call_id: str, given: GivenFiles) -> ExternalToolResult:
+    """How a call ended, as the harness takes it: a file by its place (blocking)."""
     told = ending.told()
     images: tuple[ImagePart, ...] = ()
     if isinstance(told, list):
         images = tuple(part for part in told if isinstance(part, ImagePart))
+        told = [
+            TextPart(text=given.named(part)) if isinstance(part, FilePart) else part
+            for part in told
+        ]
     return ExternalToolResult(
         text=render_content_text(told),
         images=images,
@@ -137,7 +142,6 @@ class HostToolsMixin:
             "kind": kind,
             "name": name,
             "background": False,
-            "interruptible": False,
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
@@ -212,7 +216,7 @@ class HostToolsMixin:
         task = creature.executor.get_task(job_id)
         self._track(job_id, "tool", event.name, task)
         creature._notify_tool_start(event, job_id, True)
-        return _host_result(await self._settle(job_id, task), call_id)
+        return await self._told(await self._settle(job_id, task), call_id)
 
     async def run_subagent(
         self, name: str, task: str, call_id: str = ""
@@ -268,7 +272,11 @@ class HostToolsMixin:
                 "model": getattr(provider, "model", "") or "",
             },
         )
-        return _host_result(await self._settle(job_id, job_task), call_id)
+        return await self._told(await self._settle(job_id, job_task), call_id)
+
+    async def _told(self, ending: Ending, call_id: str) -> ExternalToolResult:
+        given = self.creature.controller.given
+        return await asyncio.to_thread(_host_result, ending, call_id, given)
 
     def _cancel_jobs(self) -> None:
         """Cancel every KT tool / sub-agent job the harness is awaiting."""

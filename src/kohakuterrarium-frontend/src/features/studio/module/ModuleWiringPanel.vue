@@ -4,7 +4,7 @@
     <p v-else-if="!creatures.length" class="kt-text-caption text-warm-500 italic">{{ t("studioApp.wiring.noCreatures") }}</p>
     <div v-else class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
       <div v-for="c in creatures" :key="c.name" class="px-2.5 py-1.5 flex items-center gap-2">
-        <input type="checkbox" class="shrink-0" :checked="users.includes(c.name)" :disabled="busy === c.name || !info" :aria-label="c.name" :data-test="`wiring-toggle-${c.name}`" @change="toggle(c.name, $event.target.checked)" />
+        <label class="shrink-0 flex items-center justify-center"><input type="checkbox" :checked="users.includes(c.name)" :disabled="busy === c.name || !info" :aria-label="c.name" :data-test="`wiring-toggle-${c.name}`" @change="toggle(c.name, $event.target.checked)" /></label>
         <span class="i-carbon-bee text-iolite shrink-0" />
         <button type="button" class="kt-text-body font-mono text-warm-700 dark:text-warm-200 hover:text-iolite truncate text-left" :data-test="`wiring-open-${c.name}`" @click="$emit('open', c.name)">{{ c.name }}</button>
         <span v-if="busy === c.name" class="i-carbon-circle-dash animate-spin text-warm-400 kt-text-body ml-auto" />

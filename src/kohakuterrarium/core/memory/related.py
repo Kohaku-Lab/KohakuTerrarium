@@ -14,9 +14,20 @@ _EAST = re.compile(r"[\u3040-\u9fff\uac00-\ud7af]{2,}")
 _NAME = re.compile(
     r"(?<![.!?:\n] )(?<!^)\b(?:[A-Z][^\W\d_]{2,}|[A-Za-z]+\d\w*)\b", re.M
 )
+# A number with its word, such as "40 boats", "May 18" or "3月18日", and a path or address.
+_FACT = re.compile(
+    r"(?<![\w.])(?:\d+\s?[\u3040-\u9fff\uac00-\ud7af])+"
+    r"|(?<![\w.])\d+(?:[.,:]\d+)*\s?[A-Za-z\u00c0-\u024f]{2,}"
+    r"|(?<![\w./:@\\-])(?=[\d./:@\\-]*[A-Za-z_])[\w-]+(?:[./:@\\]+[\w-]+)+",
+    re.ASCII,
+)
+_NUMBERED = re.compile(r"\b[A-Za-z\u00c0-\u024f]{3,}\s\d+(?:[.,:]\d+)*", re.ASCII)
+_EAST_OR_SIGN = r"[^\W_\u3040-\u9fff\uac00-\ud7af]"
 # How much of a note is looked at.
 _CHARS = 20_000
 _MIN_SHARED = 3
+# Of how many replaced names it is told where they still stand.
+MAX_REPLACED = 3
 _MIN_LETTERS = 4
 _COMMON_FROM = 3
 _COMMON_PART = 0.1
@@ -51,13 +62,52 @@ def related(note: NoteChange, others: Iterable[NoteChange]) -> list[NoteChange]:
     return [known[name] for name in sorted(scores, key=scores.get, reverse=True)]
 
 
+def _names(text: str) -> list[str]:
+    text = text[:_CHARS]
+    found = (look.findall(text) for look in (_NAME, _FACT, _NUMBERED))
+    return list(dict.fromkeys(name for names in found for name in names))
+
+
 def replaced_names(before: str, now: str) -> list[str]:
-    """Names that stood in the text ``before`` and stand nowhere in ``now``."""
-    names = dict.fromkeys(_NAME.findall(before[:_CHARS]))
-    return [name for name in names if name not in now]
+    """What ``now`` no longer says of ``before``: names, numbers with their word, paths.
+
+    A name that another one took the place of counts too, though ``now`` may still
+    tell of it: SQLite in "with SQLite" and "with Postgres, SQLite was slow".
+    """
+    old = _names(before)
+    new = [name for name in _names(now) if name not in before]
+    return [n for n in old if n not in now or _displaced(n, before, now, new)]
+
+
+def _displaced(name: str, before: str, now: str, new: list[str]) -> bool:
+    """Whether one of the ``new`` names stands behind the word ``name`` stood behind."""
+    for left, gap in re.findall(rf"(\S*\w\S*)(\s?){re.escape(name)}", before):
+        if any(f"{left}{gap}{one}" in now for one in new):
+            return f"{left}{gap}{name}" not in now
+    return False
 
 
 def naming(name: str, others: Iterable[NoteChange]) -> list[NoteChange]:
     """The ``others`` in which ``name`` stands, in small letters too."""
-    look = re.compile(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", re.IGNORECASE)
+    look = re.compile(
+        rf"(?<!{_EAST_OR_SIGN}){re.escape(name)}(?!{_EAST_OR_SIGN})", re.IGNORECASE
+    )
     return [other for other in others if look.search(other.text or "")]
+
+
+def out_of_date(
+    before: str, now: NoteChange, notes: Iterable[NoteChange]
+) -> list[tuple[str, list[NoteChange]]]:
+    """What ``now`` replaced and other ``notes`` still say, with those notes."""
+    others = [note for note in notes if (note.name, note.where) != _place(now)]
+    names = replaced_names(before, now.text or "")
+    left = [name for name in names if name not in (now.text or "")]
+    found = [
+        (name, naming(name, [now, *others] if name in left else others))
+        for name in names
+    ]
+    return [(name, still) for name, still in found if still][:MAX_REPLACED]
+
+
+def _place(note: NoteChange) -> tuple[str, str]:
+    return note.name, note.where

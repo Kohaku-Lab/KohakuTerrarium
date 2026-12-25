@@ -13,6 +13,7 @@ import { useCodePin } from "./codePin.js"
 import { resolvePlatformLink } from "../../../platform/links/externalLinks.js"
 import { openDrawing, openImageLightbox } from "../../../platform/links/imageLightbox.js"
 import { fileLinkTarget, useFileLinks } from "./fileLinks.js"
+import { hasFormula, mathParts } from "./math.js"
 import { markdownEngine } from "./markdownEngine.js"
 import { createBlockRenderer } from "./markdownBlocks.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
@@ -293,9 +294,15 @@ watch(
   (content) => scheduleRender(content),
 )
 
-// Code blocks get the colors of a language that has just loaded, and new labels;
-// names get their pictures.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
+const FENCE = /^[ \t>*+\d.-]*(?:```|~~~)/m
+const drawnWith = [
+  // What came after the text that needs it: the colors of a language, and formulas.
+  () => FENCE.test(props.content) && codeLanguages.value,
+  () => !!mathParts.value && hasFormula(preprocessLatex(props.content)),
+]
+
+// Code blocks get new labels, and names their pictures.
+watch([...drawnWith, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
   renderer.reset()
   doRender(props.content)
 })
@@ -317,8 +324,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-@import "katex/dist/katex.min.css";
-
 .md-content {
   line-height: 1.65;
   word-wrap: break-word;
@@ -631,6 +636,9 @@ html.dark .md-content code {
 }
 .md-content .md-cell-long {
   min-width: 9em;
+}
+.md-content .md-cell-short {
+  white-space: nowrap;
 }
 .md-content th {
   background: rgba(0, 0, 0, 0.04);

@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.account_mode import AccountMode
+from kohakuterrarium.api.asked import Asked, AskedMiddleware
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -27,6 +28,8 @@ from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddlew
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
 from kohakuterrarium.api.auth.program_pass import ProgramPasses
+from kohakuterrarium.api.auth.contact_routes import router as contact_router
+from kohakuterrarium.api.auth.login_routes import router as login_router
 from kohakuterrarium.api.auth.public_requests import (
     PublicRequestMiddleware,
     PublicRequests,
@@ -47,6 +50,8 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.machines.routes import router as joining_router
+from kohakuterrarium.api.push.push import Push
+from kohakuterrarium.api.push.routes import router as push_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
@@ -109,10 +114,12 @@ from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
 from kohakuterrarium.api.routes.identity import browser as identity_browser
+from kohakuterrarium.api.routes.identity import compact_idle as identity_compact_idle
 from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
 from kohakuterrarium.api.routes.identity import mcp as identity_mcp
+from kohakuterrarium.api.routes.identity import media as identity_media
 from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
@@ -126,12 +133,15 @@ from kohakuterrarium.api.routes.identity import (
 from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
+from kohakuterrarium.api.routes.persistence import giving as persistence_giving
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
-from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
+from kohakuterrarium.api.routes.persistence.lists import (
+    open_sessions as persistence_open,
+)
 from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
@@ -139,8 +149,11 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
+from kohakuterrarium.api.routes.persistence import (
+    session_marks as persistence_session_marks,
+)
 from kohakuterrarium.api.routes.persistence import several as persistence_several
-from kohakuterrarium.api.routes.persistence import sidebar as persistence_sidebar
+from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
     questions as persistence_questions,
@@ -156,6 +169,8 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     drives as sessions_drives,
     guests as sessions_guests,
     search as sessions_search,
+    rooms as sessions_rooms,
+    task as sessions_task,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -325,6 +340,7 @@ def create_app(
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
     app.state.account_mode = AccountMode(app)
+    app.state.push = Push(app, config_path() / "push")
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -369,6 +385,8 @@ def create_app(
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
+    app.state.asked = Asked()
+    app.add_middleware(AskedMiddleware, asked=app.state.asked)
     app.add_middleware(CutRequestMiddleware)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -384,10 +402,14 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(login_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(contact_router, prefix="/api/auth", tags=["auth"])
     app.include_router(switch_router, prefix="/api/auth/accounts", tags=["auth"])
     app.include_router(
         remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
     )
+
+    app.include_router(push_router, prefix="/api/push", tags=["notifications"])
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
     app.include_router(link_router, prefix="/api/link", tags=["link"])
@@ -399,6 +421,9 @@ def create_app(
     )
     app.include_router(
         persistence_open.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_session_marks.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_saved.router, prefix="/api/sessions", tags=["sessions"]
@@ -414,6 +439,9 @@ def create_app(
     )
     app.include_router(
         persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_giving.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]
@@ -657,6 +685,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_node.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_logs.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(
+        identity_compact_idle.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
     app.include_router(
         identity_browser.router, prefix="/api/settings", tags=["identity"]
@@ -664,6 +695,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_computer.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(identity_media.router, prefix="/api/settings", tags=["identity"])
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )
@@ -676,6 +708,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # ``/api/sessions/{sid}/creatures/{cid}/...`` URL hierarchy.
     app.include_router(
         sessions_active.router, prefix="/api/sessions/active", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_rooms.router, prefix="/api/sessions/rooms", tags=["sessions"]
     )
     app.include_router(
         sessions_topology.router,
@@ -691,6 +726,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
     )
+    app.include_router(sessions_task.router, prefix="/api/sessions", tags=["sessions"])
     app.include_router(
         sessions_creatures_waiting.router, prefix="/api/sessions", tags=["sessions"]
     )

@@ -28,12 +28,13 @@
  * "what does the host want from us right now."
  */
 
-import axios from "axios"
 import { defineStore } from "pinia"
 
 import { useHostsStore } from "@/platform/hosts/hosts"
+import http from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { probeHost } from "@/platform/hosts/probe"
+import { forgetUnsentWork } from "@/platform/prefs/unsentWork"
 
 /** Default capabilities snapshot — used when no probe has run yet, or
  *  when the probe failed (e.g. host unreachable).  Conservative
@@ -114,6 +115,11 @@ export const useAuthStore = defineStore("auth", {
     /** ``open`` | ``invite_only`` | ``admin_only``. */
     registrationMode() {
       return this.capabilities.multi_user?.registration || "admin_only"
+    },
+
+    /** Whom to ask, in the words of an administrator, or ``""``. */
+    contact() {
+      return this.capabilities.contact || ""
     },
 
     /** ``"make"`` or ``"ask"`` while accounts are on and nobody manages them, else ``""``. */
@@ -276,14 +282,7 @@ export const useAuthStore = defineStore("auth", {
       // ungated, but ``/login`` is not.
       const headers = _hostTokenHeader(target)
       const config = { headers, timeout: 30000 }
-      // Same-origin: ensure the cookie the response sets is actually
-      // attached to the response so subsequent axios calls carry it.
-      if (!remote) config.withCredentials = true
-      const { data } = await axios.post(
-        url,
-        { username, password, client_kind: clientKind },
-        config,
-      )
+      const { data } = await http.post(url, { username, password, client_kind: clientKind }, config)
       this._keepLogin(target, data)
       if (target.id === hosts.activeHostId) this._loggedIn()
       return data
@@ -313,8 +312,7 @@ export const useAuthStore = defineStore("auth", {
       }
       const body = { ...account, client_kind: clientKind }
       const config = { headers, timeout: 30000 }
-      if (!remote) config.withCredentials = true
-      const { data } = await axios.post(url, body, config)
+      const { data } = await http.post(url, body, config)
       this._keepLogin(target, data)
       this.invitation = ""
       if (target.id === hosts.activeHostId) this._loggedIn()
@@ -363,7 +361,8 @@ export const useAuthStore = defineStore("auth", {
      *  server invalidates its session row (the cookie path), then
      *  clears the locally stored bearer + user record so subsequent
      *  requests go anonymous.  Errors are swallowed — local state
-     *  always clears. ``host`` logs out of another host than the active one. */
+     *  always clears. ``host`` logs out of another host than the active one.
+     *  After a logout of the active host the page has to be loaded again. */
     async logout(host = null) {
       const hosts = useHostsStore()
       const target = _addressed(host || hosts.loginHost)
@@ -374,16 +373,17 @@ export const useAuthStore = defineStore("auth", {
         const headers = _hostTokenHeader(target)
         if (target.userToken) headers.Authorization = `Bearer ${target.userToken}`
         const config = { headers, timeout: 10000 }
-        if (!remote) config.withCredentials = true
         try {
-          await axios.post(`${target.url}/api/auth/logout`, {}, config)
+          await http.post(`${target.url}/api/auth/logout`, {}, config)
         } catch (_err) {
           // Best-effort — local clear below always happens.
         }
       }
       if (remote) hosts.clearUserSession(target.id)
       else this.sameOriginUser = null
-      if (target.id === hosts.activeHostId && this.multiUserMode === "required")
+      if (target.id !== hosts.activeHostId) return
+      forgetUnsentWork(target.id)
+      if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }
     },
 

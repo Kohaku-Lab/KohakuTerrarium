@@ -205,6 +205,9 @@ pub async fn check_shell_update(app: AppHandle) -> Value {
             "current": update.current_version,
         }),
         Ok(None) => json!({ "available": false }),
+        Err(error) if crate::updater::not_for_this_system_yet(&error) => {
+            json!({ "available": false })
+        }
         Err(error) => json!({ "available": false, "error": error.to_string() }),
     }
 }
@@ -230,7 +233,7 @@ pub async fn apply_update(
         .map_err(|error| error.to_string())?;
     app.state::<Backend>().stop();
     update.install(bytes).map_err(|error| error.to_string())?;
-    app.restart()
+    crate::leave::restart(app)
 }
 
 /// Download and install the newer shell build, then restart into it.

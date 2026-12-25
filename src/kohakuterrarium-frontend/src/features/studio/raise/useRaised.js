@@ -3,20 +3,29 @@
  * saved here, or written into the files by anybody, acts in the trial.
  */
 
-import { onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 
+import { raiseAPI } from "@/features/studio/api/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
+import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 import { takeForKeeper } from "./begun"
 import { useRaising } from "./useRaising"
 
-const sides = new Map()
+const KEPT = "kt.studio.sides"
+const sides = new Map(Object.entries(readLocalJsonPref(KEPT, null) || {}))
+
+function keepSide(name, side) {
+  sides.set(name, side)
+  writeLocalJsonPref(KEPT, Object.fromEntries(sides))
+}
 
 /**
  * `name()` is the folder of the creature. `moved(name)` runs when it got another name;
- * the page goes there. `side` ("build" or "try") stays while the user is elsewhere.
+ * the page goes there. `side` ("build" or "try") is where something waits for the user or
+ * runs when the page opens, else where they were last.
  */
 export function useRaised(name, { moved }) {
   const ws = useStudioWorkspaceStore()
@@ -28,16 +37,25 @@ export function useRaised(name, { moved }) {
   const saves = ref(0)
   const busy = ref(false)
   const errors = reactive({ trial: "", keeper: "" })
-  const isNew = !sides.has(name())
+  let chosen = false
   const raising = useRaising(name, { onMoved, onFiles, onFirst })
 
   function show(which) {
+    chosen = true
     side.value = which
-    sides.set(name(), which)
+    keepSide(name(), which)
   }
 
   function onFirst({ trial, keeper }) {
-    if (isNew && keeper.exists && !trial.exists) show("build")
+    if (chosen) return
+    const at =
+      (keeper.asks && "build") ||
+      (trial.asks && "try") ||
+      (keeper.busy && "build") ||
+      (trial.busy && "try") ||
+      sides.get(name()) ||
+      (keeper.exists && "build")
+    if (at) side.value = at
   }
 
   async function onFiles() {
@@ -54,8 +72,8 @@ export function useRaised(name, { moved }) {
   function onMoved(to) {
     const { dirty, draft, saved } = creature
     if (dirty) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
-    sides.set(to, side.value)
     sides.delete(name())
+    keepSide(to, side.value)
     void ws.refresh().catch(() => {})
     moved(to)
   }
@@ -111,6 +129,26 @@ export function useRaised(name, { moved }) {
   const startOver = (kind) => during(kind, () => raising.startOver(kind))
   const workIn = (folder) => during("trial", () => raising.workIn(folder))
 
+  /** Load two generations beside each other: the present one, and the one before unless `left` and `right` say others. */
+  const compare = (left = "", right = "") =>
+    during("trial", async () => {
+      if (!(await save())) return
+      const before = async () =>
+        (await raiseAPI.generations(name())).generations.find((one) => !one.now)?.id || ""
+      const first = left || (await before())
+      try {
+        await raising.change((asked) => raiseAPI.compare(asked, first, right))
+      } catch (err) {
+        await raising.look()
+        throw err
+      }
+    })
+  const sayToBoth = (messages) =>
+    during("trial", () => raising.change((asked) => raiseAPI.sayToBoth(asked, messages)))
+  const endComparison = () => during("trial", () => raising.change(raiseAPI.endComparison))
+  const goBack = (generation) =>
+    during("trial", () => raising.change((asked) => raiseAPI.goBack(asked, generation)))
+
   /** Say `text` to the keeper, in front of the user. */
   function askKeeper(text) {
     show("build")
@@ -123,6 +161,8 @@ export function useRaised(name, { moved }) {
   })
 
   return {
+    /** What it is called, also while its config cannot be read. */
+    title: computed(() => creature.config.name || name()),
     state: raising.state,
     look: raising.look,
     side,
@@ -142,6 +182,12 @@ export function useRaised(name, { moved }) {
     open,
     startOver,
     workIn,
+    /** Keep what the creature needs from the user: `{[variable]: value}`. */
+    give: raising.give,
+    compare,
+    sayToBoth,
+    endComparison,
+    goBack,
     askKeeper,
   }
 }

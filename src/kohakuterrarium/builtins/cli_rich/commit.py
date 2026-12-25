@@ -25,10 +25,11 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -262,7 +263,7 @@ class SessionReplay:
             soft_wrap=False,
             emoji=False,
         )
-        scroll.print(Text("--- resumed session history ---", style="dim"))
+        scroll.print(Text(f"--- {say('resumed session')} ---", style="dim"))
         scroll.print()
 
         events = dedupe_adjacent_duplicate_events(events)
@@ -283,7 +284,7 @@ class SessionReplay:
         self._pending_tool_blocks.clear()
         self._committer.flush_block_close()
 
-        scroll.print(Text("--- resume complete ---", style="dim"))
+        scroll.print(Text(f"--- {say('it goes on here')} ---", style="dim"))
         scroll.print()
 
     def _handle_event(self, event: dict) -> None:
@@ -429,7 +430,7 @@ class SessionReplay:
 
         if etype == "file_note":
             self._flush_text_buffer()
-            line = escape(file_note_text(data))
+            line = escape(file_note_line(data))
             self._committer.text(f"[dim]{line}[/dim]")
             return
 

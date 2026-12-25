@@ -247,13 +247,13 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
 
         # The list of creatures: filter, look into one, answer it from there.
         terminal.press("\x01")
-        await terminal.shows("Filter: (none)")
+        await terminal.shows("filter: -")
         terminal.press("cox")
-        await terminal.shows("No creatures match the filter.")
+        await terminal.shows("No creature fits the filter.")
         terminal.press("\x7f")
         terminal.turn_page()
         terminal.press(" ")
-        await terminal.shows("counter (peek)", "Counted three.")
+        await terminal.shows("What you type below goes to this", "Counted three.")
         await terminal.type("five pears")
         await terminal.shows("Counted five.")
         terminal.turn_page()

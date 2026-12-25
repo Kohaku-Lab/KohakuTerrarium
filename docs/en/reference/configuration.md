@@ -13,8 +13,10 @@ MCP servers, and package manifests. File formats: YAML (preferred),
 JSON, TOML; a terrarium recipe is YAML.
 
 `${VAR}` and `${VAR:default}` are replaced by environment variables when a
-creature config or a recipe is loaded. A variable that is not set and has no
-default becomes empty text. In an MCP server this holds for `command`, `args`,
+creature config or a recipe is loaded. A value given in Studio
+([What only you have](../guides/raising-creatures.md#what-only-you-have)) comes
+first; it is kept in `api_keys.yaml` as `variable:<name>`. A variable that is not
+set and has no default becomes empty text. In an MCP server this holds for `command`, `args`,
 `env`, `url` and `headers`; in `mcp_servers.yaml` a variable that is not set and
 has no default is an error, and that server is not connected. In
 `llm_profiles.yaml` it holds for `base_url`, in `api_keys.yaml` for the keys.
@@ -72,6 +74,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tools` | list | `[]` | no | Tool entries. See [Tools](#tools). |
 | `subagents` | list | `[]` | no | Explicit sub-agent entries; an entry named `fork` overrides the implicit preset. See [Sub-agents](#sub-agents). |
 | `fork_enabled` | bool | `true` | no | Register the builtin context `fork` by default. `false` disables it and rejects `/btw`; does not change the `/fork` session-copy command. |
+| `project_subagents` | bool | `true` | no | Take in the [sub-agents of the project](../guides/sub-agents.md#sub-agents-of-a-project) the creature works in (`.kt/subagents/*.md`). |
 | `triggers` | list | `[]` | no | Trigger entries. See [Triggers](#triggers). |
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict \| str | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`, or the text alone. |
@@ -658,7 +661,10 @@ Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
 - `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
-  and `every_minutes` (`1` to `1440`, counted from midnight).
+  and `every_minutes` (`1` to `1440`, counted from midnight). `days` (optional) with any of
+  them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
+  fires on each day that is in the list, without `days` on every day. A day that a month does
+  not have is its last day.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -677,6 +683,7 @@ A creature that shall set its own times gets the setup tool: a `tools` entry wit
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
+| `when_idle` | int | the setting | From how many tokens on the conversation is compacted once while the creature is idle, shortly before the provider's cache of it runs out and only if that is cheaper ([Compact while idle](../guides/sessions.md#compact-while-idle)). `0` is never. Without it the setting for all creatures (`compact_when_idle:` in `llm_profiles.yaml`), which is off at first. |
 
 ### Output wiring
 
@@ -1255,6 +1262,7 @@ version: 3
 default_model: <preset name>
 
 compact_model: <preset name>   # optional: model for compaction
+compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
@@ -1295,6 +1303,7 @@ presets:
     api_dialect: str           # optional; the backend's without it
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
+    takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int
@@ -1403,7 +1412,7 @@ recipes, or direct Python API calls. An explicit `llm` argument wins. A named
 `@pkg/...` entry overrides a concrete config model, while table `default` does not;
 it applies only to an absent model or `parent`, `inherit`, or `default`. The result
 reports `requested_llm`, `llm`, `llm_source`, `matched_key`, `llm_fallback_from`,
-and `fallback_reason`. The table matches normalized
+and `fallback_reason`, without those that are empty. The table matches normalized
 `@pkg/...` refs from the creature through its `base_config` ancestors, nearest
 first. It does not match `config.name`, the spawn `name`, or a local filesystem
 path. The table key `default` is the global child fallback. An unavailable table

@@ -4,7 +4,9 @@ import base64
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.given.unseen import agent_sees
+from kohakuterrarium.core.given.played.converter.here import CONVERTER, converts
+from kohakuterrarium.core.given.played.sound import SOUND_BYTES
+from kohakuterrarium.core.given.unseen import agent_senses
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.modules.tool.base import (
@@ -18,6 +20,12 @@ from kohakuterrarium.utils.media_types import media_type
 
 # What every provider takes as a picture.
 PICTURE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
+# Sounds that need nothing to open them.
+PLAIN_SOUNDS = ("audio/mpeg", "audio/wav")
+# What goes to a model without a converter: videos to one that watches, sounds to one that
+# takes their format.
+_PLAIN_VIDEOS = ("video/mp4", "video/quicktime", "video/webm")
+_FORMATS = {"audio/mp4": "m4a", "audio/opus": "ogg"}
 # A larger picture goes by its path, and is made smaller where it is read.
 PICTURE_BYTES = 5 * 1024 * 1024
 # A larger file is named with its place, not read into the message.
@@ -64,11 +72,24 @@ def smaller_picture(path: Path) -> ImagePart | None:
 def given_rules(agent: Any) -> dict[str, Any]:
     """What a client needs to say before sending what the model will get of a file.
 
-    ``pictures``: whether it gets them. ``whole_text``: up to how many bytes it gets all
-    of a text, of at most ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it gets only the place of a file.
+    ``pictures``, ``sound`` and ``video``: whether it gets them; ``frames``: whether it
+    gets pictures from a video. ``converts``: whether every kind of them can be opened;
+    else ``formats`` are the sounds it gets as they are beside WAV and MP3, up to
+    ``played_bytes``, and ``converter_mb`` what to download for the others, 0 where that is
+    not possible. ``whole_text``: up to how many bytes it gets all of a text, of at most
+    ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it
+    gets only the place of a file.
     """
+    senses = agent_senses(agent)
     return {
-        "pictures": agent_sees(agent),
+        "pictures": senses.pictures,
+        "sound": senses.sound,
+        "video": senses.video,
+        "frames": senses.pictures and not callable(getattr(agent, "supports", None)),
+        "converts": converts(),
+        "converter_mb": CONVERTER.fetchable_mb,
+        "formats": sorted(senses.formats),
+        "played_bytes": SOUND_BYTES,
         "whole_text": int(DEFAULT_MAX_OUTPUT),
         "lines": MAX_DEFAULT_LINES,
         "line_chars": MAX_LINE_CHARS,
@@ -85,11 +106,34 @@ def _is_whole(path: Path, rules: dict[str, Any]) -> bool:
     )
 
 
+def _not_played(kind: str, size: int, rules: dict[str, Any]) -> str:
+    if "converts" not in rules:
+        return "content"
+    is_sound = kind.startswith("audio/")
+    if not rules["converts"]:
+        wanted = rules.get("sound") if is_sound else rules.get("video")
+        if not wanted and (is_sound or not rules.get("frames")):
+            return "sound" if is_sound else "video"
+        name = _FORMATS.get(kind) or kind.partition("/")[2]
+        plain = kind in PLAIN_SOUNDS or name in rules.get("formats", ())
+        plain = plain if is_sound else wanted and kind in _PLAIN_VIDEOS
+        if plain and size <= rules.get("played_bytes", SOUND_BYTES):
+            return ""
+        return "converter" if rules.get("converter_mb") else "content"
+    if is_sound:
+        return "" if rules.get("sound") else "sound"
+    if rules.get("video"):
+        return ""
+    return "frames" if rules.get("frames") else "video"
+
+
 def not_given(path: Path, rules: dict[str, Any]) -> str:
     """What of a file the model does not get; empty when it gets all (blocking).
 
-    ``picture``, ``sound``, ``pages``, ``rest`` (only the beginning is shown) or
-    ``content`` (only its place is told). The web page has the same in ``whatIsGiven``.
+    ``picture``, ``sound`` (told how long and loud it is), ``frames`` (pictures from a
+    video), ``video``, ``converter`` (all of it once there is one), ``pages``, ``rest``
+    (only the beginning is shown) or ``content`` (only its place is told). The web page has
+    the same in ``whatIsGiven``.
     """
     kind = media_type(path)
     if path.is_dir():
@@ -97,7 +141,7 @@ def not_given(path: Path, rules: dict[str, Any]) -> str:
     if is_picture(path):
         return "" if rules.get("pictures", True) else "picture"
     if kind.startswith(("video/", "audio/")):
-        return "sound"
+        return _not_played(kind, path.stat().st_size, rules)
     if path.stat().st_size > rules.get("read_bytes", READ_BYTES):
         return "content"
     if kind == "application/pdf":

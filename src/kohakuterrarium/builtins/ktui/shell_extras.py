@@ -1,6 +1,7 @@
-"""Attention: the terminal title while working, a notification and a bell when a turn ends
-or an approval waits while the terminal is in the background."""
+"""Attention: the terminal title with what waits, a bell for a question, and a notification
+when a turn ends or something is asked while the terminal is in the background."""
 
+import time
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.format import one_line
@@ -9,16 +10,21 @@ from kohakuterrarium.builtins.ktui.words import say
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
+# questions that come together ring once
+RINGS_ONCE_SECONDS = 1.0
+
 
 class Attention:
-    """The terminal title says what is going on; a turn that ends or an approval that waits
-    while the window is in the background raises a notification (OSC 9 / 777) and a bell.
+    """The terminal title says how much waits for the user, in this session and the others of
+    the server, else what is going on. A question rings; one that comes while the window is in
+    the background, and a turn that ends then, raise a notification (OSC 9 / 777).
     """
 
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.away = False
         self._title = ""
+        self._rang = float("-inf")
 
     def focus(self, gained: bool) -> None:
         self.away = not gained
@@ -38,9 +44,11 @@ class Attention:
         if force:
             self._title = ""
         busy = any(shell.is_busy(e) for e in shell.entries.values())
-        waiting = shell.interactions.answerable
+        elsewhere = shell.elsewhere
+        waiting = shell.interactions.count + len(elsewhere.stopped())
+        waiting += elsewhere.count
         name = shell.focused.view.name
-        mark = "⚠ " if waiting else ("⟳ " if busy else "")
+        mark = f"⚠ {waiting} " if waiting else ("⟳ " if busy else "")
         title = f"{mark}{name} · kt"
         if title != self._title:
             self._title = title
@@ -52,14 +60,17 @@ class Attention:
             if self._on("bell"):
                 self.shell.app.bell()
 
-    def approval(self, text: str) -> None:
-        if self.away and self._on("notify_waiting"):
-            self.shell.app.alert(
-                say("approval needed · {text}", text=one_line(text, 80)),
-                "KohakuTerrarium",
-            )
-            if self._on("bell"):
-                self.shell.app.bell()
+    def asked(self, text: str) -> None:
+        """Something waits that did not a moment ago, here or in another session."""
+        if not self._on("notify_waiting"):
+            return
+        if self.away:
+            told = say("waiting for you · {text}", text=one_line(text, 80))
+            self.shell.app.alert(told, "KohakuTerrarium")
+        now = time.monotonic()
+        if self._on("bell") and now - self._rang > RINGS_ONCE_SECONDS:
+            self._rang = now
+            self.shell.app.bell()
 
     def close(self) -> None:
         self.shell.app.set_title("")

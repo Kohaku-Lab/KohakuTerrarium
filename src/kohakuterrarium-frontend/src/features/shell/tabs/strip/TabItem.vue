@@ -8,10 +8,10 @@
       <span v-else class="truncate max-w-32">{{ label }}</span>
       <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
       <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
-      <span v-if="badge" class="kt-text-body font-bold" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
+      <span v-if="badge" class="kt-text-body font-bold" role="img" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
     </div>
-    <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" @click.stop="onRefresh" />
-    <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="close" />
+    <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" :aria-label="`${t('shell.tab.refreshTip')}: ${heardAs}`" @click.stop="onRefresh" />
+    <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" :aria-label="`${t('shell.tab.closeTab')}: ${heardAs}`" @click.stop="close" />
   </div>
 
   <TabContextMenu v-if="menuOpen" :tab="tab" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
@@ -137,8 +137,7 @@ const badge = computed(() => {
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
   // The page follows a session once it was opened; of the others the server says who waits.
-  const pending = summary.pending || asksOf(waiting.items.value, props.tab.target, props.tab.target).length
-  if (pending && prefs.state.inputRequiredBadge) return "!"
+  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
   if (summary.completed && prefs.state.completionBadge) return "●"
   return ""
 })
@@ -244,4 +243,5 @@ const iconClass = computed(
 
 const sessionLabel = computed(() => sessionTitle.name.value || "session")
 const label = computed(() => tabTitle(props.tab, t))
+const heardAs = computed(() => (isSession.value ? sessionLabel.value : label.value))
 </script>

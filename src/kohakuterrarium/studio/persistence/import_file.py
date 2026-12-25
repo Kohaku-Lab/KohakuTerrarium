@@ -21,6 +21,7 @@ from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.session.vault.apart.process import connect_private
 from kohakuterrarium.session.vault.apart.program import is_corruption
@@ -71,7 +72,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     with ExitStack() as cleanup:
         cleanup.callback(discard, building)
         _copy_whole(source, building)
-        _leave_search_model(building)
+        _leave_behind(building)
         fold_in(building)
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         place(building, target)
@@ -122,11 +123,18 @@ def _unpack(archive: ZipFile, folder: Path) -> Path | None:
     return source
 
 
-def _leave_search_model(building: Path) -> None:
-    """Forget with which model, address and key its former place searched the session."""
+def _leave_behind(building: Path) -> None:
+    """Forget what belongs to the place the session came from.
+
+    That is the model, address and key it was searched with, and the agents outside
+    KT that have a place in the original.
+    """
     with closing(connect_private(building)) as db, db:
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'state'").fetchone():
-            db.execute("DELETE FROM state WHERE key = ?", (EMBEDDING_KEY.encode(),))
+        for table, key in (("state", EMBEDDING_KEY), ("meta", GUESTS)):
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = ?", (table,)
+            ).fetchone():
+                db.execute(f"DELETE FROM {table} WHERE key = ?", (key.encode(),))
 
 
 def _copy_whole(source: Path, building: Path) -> None:

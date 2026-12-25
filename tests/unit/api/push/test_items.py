@@ -1,0 +1,113 @@
+"""What of a session is worth a notification: one table over the states of its turn."""
+
+import pytest
+
+from kohakuterrarium.api.push.devices import PushDevice
+from kohakuterrarium.api.push.items import read_items, told_items
+from kohakuterrarium.api.push.notices import opening
+
+ASKED, LATER = "2026-01-01T10:00:00+00:00", "2026-01-01T10:05:00+00:00"
+BEFORE = "2026-01-01T09:00:00+00:00"
+
+
+def _row(**given) -> dict:
+    row = {"id": "s", "runtime_id": "g", "saved_name": "saved", "is_live": True}
+    return {**row, "title": "Shed", "turn": None, **given}
+
+
+def _turn(state: str, ended: str = LATER, **more) -> dict:
+    return {"state": state, "ended_at": ended, "creature": "ann", **more}
+
+
+@pytest.mark.parametrize(
+    "turn, asked, before, how",
+    [
+        (_turn("completed"), ASKED, "", "completed"),
+        (_turn("failed"), ASKED, "", "failed"),
+        # It goes on, or was never asked for by a person.
+        (_turn("running", ""), ASKED, "", None),
+        (_turn("waiting", ""), ASKED, "", None),
+        (_turn("completed"), None, "", None),
+        # The end is that of an older turn; the new one has only just begun.
+        (_turn("completed", BEFORE), ASKED, "", None),
+        # A restart of KT cut it off: it goes on, and who asked is known from before.
+        (_turn("interrupted", cut_off=True), None, ASKED, None),
+        (_turn("completed"), None, ASKED, "completed"),
+    ],
+)
+def test_the_end_of_a_turn_that_a_person_asked_for(turn, asked, before, how):
+    read = read_items(
+        [_row(turn=turn, asked_at=asked)], {"s": before} if before else {}
+    )
+    assert [item.how for item in read.items.values()] == ([how] if how else [])
+    # What a person asked for stays known until that turn has ended.
+    assert read.asked == ({"s": asked or before} if asked or before else {})
+
+
+def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_unclear():
+    held = {"id": "q1", "creature": "ann", "wait": True, "text": "Which?"}
+    waiting = _row(
+        turn=_turn("waiting", ""),
+        waiting=["ann"],
+        asks=[{"id": "q1", "creature": "ann", "text": "Which?", "tool": "bash"}],
+        questions=[held, {"id": "q2", "creature": "ann", "wait": False}],
+        stopped_drives=[
+            {"creature": "ann", "drive_id": "d", "at": LATER, "title": "Go"}
+        ],
+    )
+    dormant = _row(id="t", is_live=False, questions=[{"id": "q3", "creature": "bo"}])
+    away = _row(id="a", is_live=False, is_away=True)
+    read = read_items([waiting, dormant, away, _row(id="u")], {"t": ASKED})
+    assert set(read.items) == {"q1", "q2", f"drive:d@{LATER}", "q3"}
+    assert read.unclear == {"u", "a"} and read.asked == {"t": ASKED}
+
+
+def _gem(*results: tuple[str, float]) -> list[dict]:
+    ringing = [{"id": id, "at": 1.0, "ring_at": at, "text": id} for id, at in results]
+    return [{"id": "g", "name": "Ruby", "ringing": ringing}]
+
+
+@pytest.mark.parametrize(
+    "later, told, more",
+    [
+        # Nobody opened it, or somebody opened the later one of the two.
+        ([("r2", 20.0), ("r1", 20.0)], "r2", 1),
+        ([("r1", 20.0)], None, 0),
+        # An older result that waited for the evening rings now.
+        ([("r2", 20.0), ("r1", 30.0)], "r1", 1),
+        ([("r3", 40.0)], "r3", 0),
+        ([], None, 0),
+    ],
+)
+def test_a_gems_tells_its_result_that_rang_last_once(later, told, more):
+    _, asked = told_items(_gem(("r2", 20.0), ("r1", 20.0)), {})
+    items, asked = told_items(_gem(*later), asked)
+    assert [(item.text, item.more) for item in items.values()] == (
+        [(told, more)] if told else []
+    )
+    # What rang once is remembered, also after everything was opened.
+    assert asked
+
+
+@pytest.mark.parametrize("preview", [True, False])
+def test_an_approval_names_the_tool_and_words_are_no_place_holders(preview):
+    row = _row(
+        title="{tool} Shed",
+        turn=_turn("waiting", ""),
+        waiting=["ann"],
+        asks=[{"id": "q", "creature": "ann", "tool": "bash", "text": "rm -rf secret"}],
+    )
+    (item,) = read_items([row], {}).items.values()
+    words = {
+        "waitingTitle": "Waits",
+        "waitingBody": "{target}",
+        "waitingBodySummary": "{target}: {summary}",
+        "allowTool": "Allow {tool}?",
+    }
+    device = PushDevice(
+        id="d", name="", endpoint="https://push.example/d", p256dh="", auth="", key="",
+        user=None, proof={}, words=words, wants={"preview": preview}, since=0, renewed=0,
+    )  # fmt: skip
+    text = opening(item, device).decode()
+    assert "secret" not in text and "{tool} Shed · ann" in text
+    assert ("Allow bash?" in text) is preview

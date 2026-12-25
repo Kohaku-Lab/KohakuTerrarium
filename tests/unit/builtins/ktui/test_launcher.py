@@ -16,6 +16,7 @@ from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
+from kohakuterrarium.studio.persistence.projects import mark_sessions, session_marks
 from kohakuterrarium.studio.persistence.session_index.said import finding
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
@@ -154,7 +155,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
     app = App(backend="test", size=(100, 24), interrupt="event")
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
-    await wait_until(lambda: "swe" in "\n".join(app.screen()))
+    await wait_until(lambda: "kt-biome" in "\n".join(app.screen()))
     shown = "\n".join(app.screen())
     groups = [row for row in shown.splitlines() if "│ start something new" in row]
     assert len(groups) == 1 and "kt-biome · " in shown
@@ -162,7 +163,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     assert await asyncio.wait_for(task, 5) is None
 
 
-KEYS = {"enter", "right", "esc", "ctrl+c", "down", "backspace"}
+KEYS = {"enter", "left", "right", "esc", "ctrl+c", "down", "backspace"}
 
 
 @pytest.fixture
@@ -199,6 +200,35 @@ async def test_enter_goes_on_with_a_session_and_right_shows_what_else(choose, tm
     assert path.exists()
 
 
+async def test_a_session_is_pinned_put_away_and_brought_back(choose, tmp_path):
+    _saved(tmp_path, "cat")
+
+    def entry(place: int) -> tuple[str, ...]:
+        return ("Session hello", *["down"] * place, "enter")
+
+    answer = await choose(
+        ("type to search", "right"),
+        entry(2),
+        ("pinned ·", "right"),
+        entry(3),
+        ("hidden sessions", "right"),
+        entry(3),
+        ("recent", "esc"),
+    )
+    assert answer is None
+    marks = session_marks()
+    assert (marks.pinned, marks.hidden) == ({"cat"}, set())
+
+    _saved(tmp_path, "dog")
+    mark_sessions(["dog"], {"hidden": True})
+    answer = await choose(
+        ("type to search", "left", "down", "right", "right"),
+        entry(2),
+        ("pinned · hidden ·", "esc"),
+    )
+    assert answer is None, "the list opens again among those put away"
+
+
 async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp_path):
     store = SessionStore(str(_saved(tmp_path, "cat")), writer_lock=True)
     try:
@@ -211,13 +241,15 @@ async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp
 async def test_words_said_in_the_middle_find_a_session_and_the_place_is_shown(
     choose, tmp_path, monkeypatch
 ):
-    """Sessions that no search has read yet are read, one after the other."""
+    """Sessions that no search has read yet are read, one after the other. The pin of the
+    one that is found stays on it."""
     monkeypatch.setattr(finding, "_ROUND_SECONDS", 1e-6)
     trace = "Traceback\n" + "  File x\n" * 900 + "TimeoutError: the walrus is late"
     path = _saved(tmp_path, "s-long", said=["start", trace, *["go on"] * 9])
     for n in range(5):
         _saved(tmp_path, f"s-{n}", said=["start", f"a lamp {n}"])
-    found = ("the walrus is late", "enter")
+    mark_sessions(["s-long"], {"pinned": True})
+    found = ("pinned · TimeoutError: the walrus is late", "enter")
     assert await choose(("start", "late walrus"), found) == ("resume", str(path))
     # Nothing is typed any more: every session is there again, as it was.
     steps = ("start", "zebra"), ("no matches", *["backspace"] * 5)

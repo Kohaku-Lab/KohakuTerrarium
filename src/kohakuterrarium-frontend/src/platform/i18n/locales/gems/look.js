@@ -3,7 +3,8 @@ export default {
   en: {
     "gems.look.own": "Your own",
     "gems.look.title": "Your own picture",
-    "gems.look.intro": "Choose all pictures at once in a zip file, or one after the other below.",
+    "gems.look.intro":
+      "One picture is enough to begin. Choose all of them at once in a zip file, or one after the other below.",
     "gems.look.zip": "Choose a zip file",
     "gems.look.reading": "Reading…",
     "gems.look.example": "Download an example",
@@ -11,9 +12,10 @@ export default {
     "gems.look.format":
       "PNG, WebP or GIF. The moving ones are animated WebP, GIF or APNG; two or three seconds are enough.",
     "gems.look.canvas":
-      "Leave the ground transparent, and draw every picture on a canvas of the same size: then the figure keeps its place and size.",
+      "Leave the background transparent, and draw every picture on a canvas of the same size, so that the figure keeps its place and size.",
     "gems.look.limits": "Each up to {mb} MB, {side} pixels wide and high, and {frames} frames.",
-    "gems.look.names": "The names in a zip file:",
+    "gems.look.names":
+      "These names in a zip file have a meaning; any other picture becomes an act:",
     "gems.look.preview": "How it looks",
     "gems.look.name": "Its name",
     "gems.look.needed": "needed",
@@ -25,6 +27,10 @@ export default {
     "gems.look.remove": "Delete “{name}”",
     "gems.look.removeQuestion":
       "Delete the picture “{name}”? Whoever has it gets one of KT's pictures instead.",
+    "gems.look.acts": "Acts",
+    "gems.look.acts.about":
+      "Any picture more: named after its file, shown now and then when there is nothing to do. One called glad is shown after work is done, one called sorry after a failure. A Gems chooses among them itself.",
+    "gems.look.acts.add": "Add pictures",
     "gems.look.part.still": "Still",
     "gems.look.part.work": "Working",
     "gems.look.part.wait": "Waiting",
@@ -37,15 +43,15 @@ export default {
     "gems.look.about.idle": "Moves now and then while it has nothing to do.",
     "gems.look.about.sleep": "After three minutes without anything.",
     "gems.look.about.face": "For small places. Without one, KT cuts it out of the still picture.",
-    "gems.look.note.opaque": "The ground is not transparent, so it stands there as a rectangle.",
-    "gems.look.note.stands_still": "It has only one frame, so it does not move.",
+    "gems.look.note.opaque": "The background is not transparent, so it shows as a rectangle.",
+    "gems.look.note.stands_still": "It has only one frame, so KT moves it a little as a whole.",
     "gems.look.fault.zip_broken": "This zip file cannot be read. Make a new one and try again.",
     "gems.look.fault.zip_locked": "This zip file has a password. Make one without.",
     "gems.look.fault.zip_files":
       "This zip file holds too many files (more than {most}). Put only the pictures in it.",
     "gems.look.fault.zip_heavy": "This zip file is larger than {most} MB.",
     "gems.look.fault.live2d": "This is a Live2D model. KT cannot show those yet.",
-    "gems.look.fault.nothing_known": "None of the names below is in this zip file.",
+    "gems.look.fault.nothing_known": "There is no PNG, WebP or GIF picture in this zip file.",
     "gems.look.fault.heavy": "it is larger than {most} MB.",
     "gems.look.fault.not_picture": "it is not a PNG, WebP or GIF picture.",
     "gems.look.fault.broken": "it is damaged and cannot be read to its end.",
@@ -57,7 +63,8 @@ export default {
   "zh-TW": {
     "gems.look.own": "自己的",
     "gems.look.title": "自己的圖",
-    "gems.look.intro": "可以選一個 zip 檔一次放好全部的圖，也可以在下面一張一張選。",
+    "gems.look.intro":
+      "一張圖就可以開始。全部的圖可以用一個 zip 檔一次選好，也可以在下面一張一張選。",
     "gems.look.zip": "選擇 zip 檔",
     "gems.look.reading": "讀取中…",
     "gems.look.example": "下載範例",
@@ -65,7 +72,7 @@ export default {
     "gems.look.format": "PNG、WebP 或 GIF。會動的圖用動態 WebP、GIF 或 APNG，兩三秒就夠了。",
     "gems.look.canvas": "背景要透明，每張圖都畫在一樣大的畫布上，這樣人物的位置和大小才不會跳。",
     "gems.look.limits": "每張最大 {mb} MB，長寬最多 {side} 像素，最多 {frames} 格。",
-    "gems.look.names": "zip 檔裡的檔名：",
+    "gems.look.names": "zip 檔裡這些檔名有固定用途，其他名字的圖都會變成動作：",
     "gems.look.preview": "看起來的樣子",
     "gems.look.name": "名字",
     "gems.look.needed": "必要",
@@ -77,6 +84,10 @@ export default {
     "gems.look.remove": "刪除「{name}」",
     "gems.look.removeQuestion":
       "要刪除「{name}」這張圖嗎？正在用它的生物和 Gems 會換成 KT 內建的圖。",
+    "gems.look.acts": "動作",
+    "gems.look.acts.about":
+      "想加幾張就加幾張，名字就是檔名，沒事做的時候偶爾會出現。叫 glad 的在工作做完時出現，叫 sorry 的在失敗時出現。Gems 會自己挑著用。",
+    "gems.look.acts.add": "加圖片",
     "gems.look.part.still": "靜止",
     "gems.look.part.work": "工作中",
     "gems.look.part.wait": "等待",
@@ -90,13 +101,13 @@ export default {
     "gems.look.about.sleep": "三分鐘沒有任何事情之後。",
     "gems.look.about.face": "用在小地方。沒有的話，KT 會從靜止的圖裁一張。",
     "gems.look.note.opaque": "背景不是透明的，所以會看到一個方塊。",
-    "gems.look.note.stands_still": "只有一格，所以不會動。",
+    "gems.look.note.stands_still": "只有一張畫面，KT 會讓整張圖輕輕動。",
     "gems.look.fault.zip_broken": "這個 zip 檔讀不出來，請重新做一個再試。",
     "gems.look.fault.zip_locked": "這個 zip 檔有密碼，請做一個沒有密碼的。",
     "gems.look.fault.zip_files": "這個 zip 檔裡超過 {most} 個檔案，只放圖就好。",
     "gems.look.fault.zip_heavy": "這個 zip 檔超過 {most} MB。",
     "gems.look.fault.live2d": "這是 Live2D 模型，KT 目前還不能顯示。",
-    "gems.look.fault.nothing_known": "這個 zip 檔裡沒有下面列出的任何一個檔名。",
+    "gems.look.fault.nothing_known": "這個 zip 檔裡沒有 PNG、WebP 或 GIF 圖片。",
     "gems.look.fault.heavy": "超過 {most} MB。",
     "gems.look.fault.not_picture": "不是 PNG、WebP 或 GIF 圖片。",
     "gems.look.fault.broken": "檔案壞了，沒辦法完整讀完。",
@@ -108,7 +119,8 @@ export default {
   "zh-CN": {
     "gems.look.own": "自己的",
     "gems.look.title": "自己的图",
-    "gems.look.intro": "可以选一个 zip 文件一次放好全部的图，也可以在下面一张一张选。",
+    "gems.look.intro":
+      "一张图就可以开始。全部的图可以用一个 zip 文件一次选好，也可以在下面一张一张选。",
     "gems.look.zip": "选择 zip 文件",
     "gems.look.reading": "读取中…",
     "gems.look.example": "下载示例",
@@ -116,7 +128,7 @@ export default {
     "gems.look.format": "PNG、WebP 或 GIF。会动的图用动态 WebP、GIF 或 APNG，两三秒就够了。",
     "gems.look.canvas": "背景要透明，每张图都画在一样大的画布上，这样人物的位置和大小才不会跳。",
     "gems.look.limits": "每张最大 {mb} MB，长宽最多 {side} 像素，最多 {frames} 帧。",
-    "gems.look.names": "zip 文件里的文件名：",
+    "gems.look.names": "zip 文件里这些文件名有固定用途，其他名字的图都会变成动作：",
     "gems.look.preview": "看起来的样子",
     "gems.look.name": "名字",
     "gems.look.needed": "必需",
@@ -128,6 +140,10 @@ export default {
     "gems.look.remove": "删除“{name}”",
     "gems.look.removeQuestion":
       "要删除“{name}”这张图吗？正在用它的生物和 Gems 会换成 KT 内置的图。",
+    "gems.look.acts": "动作",
+    "gems.look.acts.about":
+      "想加几张就加几张，名字就是文件名，没事做的时候偶尔会出现。叫 glad 的在工作做完时出现，叫 sorry 的在失败时出现。Gems 会自己挑着用。",
+    "gems.look.acts.add": "添加图片",
     "gems.look.part.still": "静止",
     "gems.look.part.work": "工作中",
     "gems.look.part.wait": "等待",
@@ -141,13 +157,13 @@ export default {
     "gems.look.about.sleep": "三分钟没有任何事情之后。",
     "gems.look.about.face": "用在小地方。没有的话，KT 会从静止的图裁一张。",
     "gems.look.note.opaque": "背景不是透明的，所以会看到一个方块。",
-    "gems.look.note.stands_still": "只有一帧，所以不会动。",
+    "gems.look.note.stands_still": "只有一帧画面，KT 会让整张图轻轻动。",
     "gems.look.fault.zip_broken": "这个 zip 文件读不出来，请重新做一个再试。",
     "gems.look.fault.zip_locked": "这个 zip 文件有密码，请做一个没有密码的。",
     "gems.look.fault.zip_files": "这个 zip 文件里超过 {most} 个文件，只放图就好。",
     "gems.look.fault.zip_heavy": "这个 zip 文件超过 {most} MB。",
     "gems.look.fault.live2d": "这是 Live2D 模型，KT 目前还不能显示。",
-    "gems.look.fault.nothing_known": "这个 zip 文件里没有下面列出的任何一个文件名。",
+    "gems.look.fault.nothing_known": "这个 zip 文件里没有 PNG、WebP 或 GIF 图片。",
     "gems.look.fault.heavy": "超过 {most} MB。",
     "gems.look.fault.not_picture": "不是 PNG、WebP 或 GIF 图片。",
     "gems.look.fault.broken": "文件坏了，没办法完整读完。",
@@ -159,17 +175,19 @@ export default {
   ja: {
     "gems.look.own": "自分の絵",
     "gems.look.title": "自分の絵を使う",
-    "gems.look.intro": "zip ファイルでまとめて選ぶか、下で 1 枚ずつ選んでください。",
+    "gems.look.intro":
+      "絵が 1 枚あれば始められます。zip ファイルでまとめて選ぶか、下で 1 枚ずつ選んでください。",
     "gems.look.zip": "zip ファイルを選ぶ",
     "gems.look.reading": "読み込み中…",
     "gems.look.example": "見本をダウンロード",
     "gems.look.unused": "使わなかったファイル：{names}",
     "gems.look.format":
-      "PNG、WebP、GIF が使えます。動く絵はアニメーション WebP、GIF、APNG で、2〜3 秒あれば十分です。",
+      "PNG、WebP、GIF が使えます。動く絵はアニメーション WebP、GIF、APNG で、2～3 秒あれば十分です。",
     "gems.look.canvas":
       "背景は透明にして、どの絵も同じ大きさのキャンバスに描いてください。キャラクターの位置と大きさがそろいます。",
     "gems.look.limits": "1 枚につき {mb} MB、縦横 {side} ピクセル、{frames} コマまでです。",
-    "gems.look.names": "zip ファイルの中の名前：",
+    "gems.look.names":
+      "zip ファイルではこれらの名前に役割があります。ほかの名前の絵はしぐさになります。",
     "gems.look.preview": "見え方",
     "gems.look.name": "名前",
     "gems.look.needed": "必須",
@@ -181,6 +199,10 @@ export default {
     "gems.look.remove": "「{name}」を削除",
     "gems.look.removeQuestion":
       "「{name}」の絵を削除しますか？使っているクリーチャーや Gems には KT の絵が代わりに付きます。",
+    "gems.look.acts": "しぐさ",
+    "gems.look.acts.about":
+      "好きなだけ追加できます。名前はファイル名で、することがないときに時々現れます。glad は仕事が終わったとき、sorry は失敗したときに現れます。Gems は自分で選んで使います。",
+    "gems.look.acts.add": "絵を追加",
     "gems.look.part.still": "静止",
     "gems.look.part.work": "作業中",
     "gems.look.part.wait": "待っている",
@@ -194,7 +216,7 @@ export default {
     "gems.look.about.sleep": "3 分間何もなかったあとの絵です。",
     "gems.look.about.face": "小さい場所に使います。ないときは KT が静止の絵から切り取ります。",
     "gems.look.note.opaque": "背景が透明ではないので、四角く見えます。",
-    "gems.look.note.stands_still": "1 コマしかないので動きません。",
+    "gems.look.note.stands_still": "1 コマだけなので、KT が絵全体を少し動かします。",
     "gems.look.fault.zip_broken":
       "この zip ファイルは読めません。作り直してもう一度試してください。",
     "gems.look.fault.zip_locked":
@@ -203,7 +225,7 @@ export default {
       "この zip ファイルには {most} 個を超えるファイルが入っています。絵だけを入れてください。",
     "gems.look.fault.zip_heavy": "この zip ファイルは {most} MB を超えています。",
     "gems.look.fault.live2d": "これは Live2D モデルです。KT ではまだ表示できません。",
-    "gems.look.fault.nothing_known": "この zip ファイルには、下にある名前のファイルがありません。",
+    "gems.look.fault.nothing_known": "この zip ファイルには PNG、WebP、GIF の絵がありません。",
     "gems.look.fault.heavy": "{most} MB を超えています。",
     "gems.look.fault.not_picture": "PNG、WebP、GIF の画像ではありません。",
     "gems.look.fault.broken": "壊れていて、最後まで読めません。",
@@ -215,7 +237,8 @@ export default {
   ko: {
     "gems.look.own": "내 그림",
     "gems.look.title": "내 그림 쓰기",
-    "gems.look.intro": "zip 파일로 한꺼번에 고르거나, 아래에서 하나씩 고르세요.",
+    "gems.look.intro":
+      "그림 한 장이면 시작할 수 있습니다. zip 파일로 한꺼번에 고르거나 아래에서 하나씩 고르세요.",
     "gems.look.zip": "zip 파일 고르기",
     "gems.look.reading": "읽는 중…",
     "gems.look.example": "예시 내려받기",
@@ -225,7 +248,8 @@ export default {
     "gems.look.canvas":
       "배경은 투명하게 두고, 모든 그림을 같은 크기의 캔버스에 그리세요. 그래야 캐릭터의 위치와 크기가 그대로입니다.",
     "gems.look.limits": "그림마다 {mb}MB, 가로세로 {side}픽셀, {frames}프레임까지입니다.",
-    "gems.look.names": "zip 파일 안의 이름:",
+    "gems.look.names":
+      "zip 파일에서 이 이름들은 정해진 쓰임이 있고, 다른 이름의 그림은 모두 동작이 됩니다:",
     "gems.look.preview": "보이는 모습",
     "gems.look.name": "이름",
     "gems.look.needed": "필수",
@@ -237,6 +261,10 @@ export default {
     "gems.look.remove": "“{name}” 삭제",
     "gems.look.removeQuestion":
       "“{name}” 그림을 삭제할까요? 이 그림을 쓰던 크리처와 Gems는 KT의 그림으로 바뀝니다.",
+    "gems.look.acts": "동작",
+    "gems.look.acts.about":
+      "원하는 만큼 더할 수 있습니다. 이름은 파일 이름이고, 할 일이 없을 때 가끔 나옵니다. glad는 일을 마쳤을 때, sorry는 실패했을 때 나옵니다. Gems는 스스로 골라 씁니다.",
+    "gems.look.acts.add": "그림 추가",
     "gems.look.part.still": "정지",
     "gems.look.part.work": "작업 중",
     "gems.look.part.wait": "기다림",
@@ -250,14 +278,14 @@ export default {
     "gems.look.about.sleep": "3분 동안 아무 일도 없으면 나옵니다.",
     "gems.look.about.face": "작은 자리에 씁니다. 없으면 KT가 정지 그림에서 잘라 냅니다.",
     "gems.look.note.opaque": "배경이 투명하지 않아 네모로 보입니다.",
-    "gems.look.note.stands_still": "프레임이 하나뿐이라 움직이지 않습니다.",
+    "gems.look.note.stands_still": "프레임이 하나뿐이라 KT가 그림 전체를 조금씩 움직입니다.",
     "gems.look.fault.zip_broken": "이 zip 파일은 읽을 수 없습니다. 새로 만들어 다시 해 보세요.",
     "gems.look.fault.zip_locked":
       "이 zip 파일에는 비밀번호가 있습니다. 비밀번호 없이 만들어 주세요.",
     "gems.look.fault.zip_files": "이 zip 파일에 파일이 {most}개 넘게 있습니다. 그림만 넣어 주세요.",
     "gems.look.fault.zip_heavy": "이 zip 파일은 {most}MB를 넘습니다.",
     "gems.look.fault.live2d": "Live2D 모델입니다. KT는 아직 표시할 수 없습니다.",
-    "gems.look.fault.nothing_known": "이 zip 파일에는 아래에 적힌 이름의 파일이 없습니다.",
+    "gems.look.fault.nothing_known": "이 zip 파일에는 PNG, WebP, GIF 그림이 없습니다.",
     "gems.look.fault.heavy": "{most}MB를 넘습니다.",
     "gems.look.fault.not_picture": "PNG, WebP, GIF 그림이 아닙니다.",
     "gems.look.fault.broken": "손상되어 끝까지 읽을 수 없습니다.",
@@ -270,7 +298,7 @@ export default {
     "gems.look.own": "Eigenes Bild",
     "gems.look.title": "Dein eigenes Bild",
     "gems.look.intro":
-      "Wähle alle Bilder auf einmal in einer Zip-Datei oder unten eins nach dem anderen.",
+      "Ein Bild reicht für den Anfang. Wähle alle auf einmal in einer Zip-Datei oder unten eins nach dem anderen.",
     "gems.look.zip": "Zip-Datei wählen",
     "gems.look.reading": "Wird gelesen…",
     "gems.look.example": "Beispiel herunterladen",
@@ -281,7 +309,8 @@ export default {
       "Lass den Hintergrund durchsichtig und zeichne jedes Bild auf eine gleich große Fläche: Dann behält die Figur ihren Platz und ihre Größe.",
     "gems.look.limits":
       "Je Bild bis zu {mb} MB, {side} Pixel in Breite und Höhe und {frames} Einzelbilder.",
-    "gems.look.names": "Die Namen in einer Zip-Datei:",
+    "gems.look.names":
+      "Diese Namen haben in einer Zip-Datei eine Bedeutung; jedes andere Bild wird eine Geste:",
     "gems.look.preview": "So sieht es aus",
     "gems.look.name": "Name",
     "gems.look.needed": "nötig",
@@ -293,6 +322,10 @@ export default {
     "gems.look.remove": "„{name}“ löschen",
     "gems.look.removeQuestion":
       "Das Bild „{name}“ löschen? Wer es hat, bekommt stattdessen eins von KT.",
+    "gems.look.acts": "Gesten",
+    "gems.look.acts.about":
+      "Beliebig viele weitere Bilder. Sie heißen wie ihre Datei und erscheinen ab und zu, wenn nichts zu tun ist; glad nach getaner Arbeit, sorry nach einem Fehler. Ein Gems wählt selbst unter ihnen.",
+    "gems.look.acts.add": "Bilder hinzufügen",
     "gems.look.part.still": "Ruhig",
     "gems.look.part.work": "Arbeitet",
     "gems.look.part.wait": "Wartet",
@@ -308,7 +341,7 @@ export default {
       "Für kleine Stellen. Fehlt es, schneidet KT es aus dem ruhigen Bild aus.",
     "gems.look.note.opaque":
       "Der Hintergrund ist nicht durchsichtig, deshalb steht es als Rechteck da.",
-    "gems.look.note.stands_still": "Es hat nur ein Einzelbild und bewegt sich deshalb nicht.",
+    "gems.look.note.stands_still": "Es hat nur ein Einzelbild; KT bewegt es als Ganzes ein wenig.",
     "gems.look.fault.zip_broken":
       "Diese Zip-Datei lässt sich nicht lesen. Erstelle sie neu und versuche es noch einmal.",
     "gems.look.fault.zip_locked": "Diese Zip-Datei hat ein Passwort. Erstelle eine ohne.",
@@ -316,7 +349,7 @@ export default {
       "Diese Zip-Datei enthält zu viele Dateien (mehr als {most}). Leg nur die Bilder hinein.",
     "gems.look.fault.zip_heavy": "Diese Zip-Datei ist größer als {most} MB.",
     "gems.look.fault.live2d": "Das ist ein Live2D-Modell. KT kann solche noch nicht zeigen.",
-    "gems.look.fault.nothing_known": "Keiner der Namen unten kommt in dieser Zip-Datei vor.",
+    "gems.look.fault.nothing_known": "In dieser Zip-Datei ist kein PNG-, WebP- oder GIF-Bild.",
     "gems.look.fault.heavy": "größer als {most} MB.",
     "gems.look.fault.not_picture": "kein PNG-, WebP- oder GIF-Bild.",
     "gems.look.fault.broken": "beschädigt und nicht bis zum Ende lesbar.",

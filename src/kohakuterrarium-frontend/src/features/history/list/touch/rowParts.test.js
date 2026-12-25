@@ -96,6 +96,10 @@ it("says where a session stands, and nothing of one the user ended", () => {
   expect(standingOf({ status: "running" }).id).toBe("running")
   expect(standingOf({ status: "crashed" }).text).toBe("history.interrupted")
   expect(standingOf({ status: "coming", failed: true }).text).toBe("lab.history.status.coming")
+  expect(standingOf({ status: "elsewhere", openIn: { text: "open in kt run" } })).toMatchObject({
+    id: "elsewhere",
+    dot: "bg-aquamarine",
+  })
   expect(standingOf({ status: "shutdown" }).text).toBe("history.interrupted")
   expect(standingOf({ status: "away" }).icon).toBe("i-carbon-cloud-offline")
   expect(standingOf({ status: "" })).toBeNull()

@@ -6,6 +6,7 @@
  * or the creature itself when only that did not come back.
  * A waiting message is a row of the queue with `waitsFor`, the machine, and
  * `waitsSince`; `undelivered` says that the machine is back and did not take it.
+ * An answer to a question waits there too (`answers.js`).
  *
  * These actions are mixed into the chat store.
  */
@@ -57,6 +58,7 @@ export const awayActions = {
     if (left.length) this._restTabs(left)
     const back = Object.keys(before).filter((tab) => !away[tab])
     if (left.length || back.length) void this._reviewWaiting()
+    if (back.length) this._sendStatesAgain()
     for (const tab of back) if (present[tab]) this._readAgain(tab)
   },
 
@@ -131,7 +133,11 @@ export const awayActions = {
 
   /** Send `message` to the creature of `tab` without its chat connection. */
   async _sendWithoutChat(tab, message, frame) {
+    const mine = [...(this._answers?.values() || [])].filter((entry) => entry.tab === tab)
+    await Promise.all(mine.map((entry) => entry.handing))
+    const answers = this._answersBefore(tab)
     const { waiting } = await terrariumAPI.sendInput(this._instanceGraphId, tab, {
+      ...(answers.length ? { answers } : {}),
       content: frame.content,
       event_id: message.eventId,
       ...(frame.branch_view ? { branch_view: frame.branch_view } : {}),
@@ -175,23 +181,34 @@ export const awayActions = {
     this.queuedMessagesByTab[tab] = rows.filter((row) => row.eventId !== eventId)
   },
 
-  /** Ask which messages wait, show those the page lacks, and settle those that wait no more. */
+  /** Ask which messages and answers wait, show those the page lacks, and settle those that wait no more. */
   async _reviewWaiting() {
     const here = (this.sessionInfo?.homeNode || "_host") === "_host"
     const waits = (rows) => rows.some((row) => row.waitsFor)
     const known = Object.values(this.queuedMessagesByTab).some(waits)
-    if (here && !known && !Object.keys(this.awayByTab).length) return
+    const given = () => [...(this._answers || [])].filter(([, one]) => !one.answer.ended)
+    const holds = (tab) => given().some(([, one]) => one.tab === tab && one.held)
+    if (here && !known && !Object.keys(this.awayByTab).length && !given().length) return
     const generation = this._instanceGeneration
     const creatures = this.tabs.filter((tab) => !tab.startsWith("ch:"))
-    for (const tab of new Set([...Object.keys(this.queuedMessagesByTab), ...creatures])) {
-      if (!this.machineAwayAt(tab) && !this.queuedMessagesByTab[tab]?.length) continue
-      let inputs
+    const answered = given().map(([, one]) => one.tab)
+    const tabs = [...Object.keys(this.queuedMessagesByTab), ...creatures, ...answered]
+    for (const tab of new Set(tabs)) {
+      if (!this.machineAwayAt(tab) && !this.queuedMessagesByTab[tab]?.length && !holds(tab))
+        continue
+      const before = given().filter(([, one]) => one.tab === tab && one.held)
+      let inputs, answers
       try {
-        ;({ inputs } = await terrariumAPI.waitingInput(this._instanceGraphId, tab))
+        ;({ inputs, answers = [] } = await terrariumAPI.waitingInput(this._instanceGraphId, tab))
       } catch (err) {
         console.debug("Waiting messages not read:", err)
         continue
       }
+      if (generation !== this._instanceGeneration) return
+      this._adoptHeld(tab, answers)
+      const waiting = new Set(answers.map((one) => one.event_id))
+      const over = before.map(([eventId]) => eventId).filter((eventId) => !waiting.has(eventId))
+      if (over.length) await this._settleHeld(tab, over, generation)
       if (generation !== this._instanceGeneration) return
       const held = new Map(inputs.map((one) => [one.event_id, one]))
       const gone = []
@@ -210,6 +227,9 @@ export const awayActions = {
       if (gone.length) await this._settleGone(tab, gone, generation)
       if (generation !== this._instanceGeneration) return
     }
+    // The server takes an answer for a machine that is away without a connection to it.
+    const away = this.awayMachine || Object.keys(this.awayByTab).length
+    if (this._historyLoaded || away) this._sendAnswersAgain()
     this._planReview()
   },
 
@@ -227,15 +247,18 @@ export const awayActions = {
     }
   },
 
-  /** Look again while a machine that is back has not taken every message. */
+  /** Look again while a machine that is back has not taken everything, or the server has not. */
   _planReview() {
     clearTimeout(this._reviewTimer)
     this._reviewTimer = null
-    if (this.awayMachine) return
-    const due = Object.entries(this.queuedMessagesByTab).some(
-      ([tab, rows]) => !this.awayByTab[tab] && rows.some((row) => row.waitsFor && !row.undelivered),
+    const rests = Object.entries(this.queuedMessagesByTab).some(
+      ([tab, rows]) =>
+        !this.machineAwayAt(tab) && rows.some((row) => row.waitsFor && !row.undelivered),
     )
-    if (!due) return
+    const due = [...(this._answers?.values() || [])].some(
+      ({ tab, held, answer }) => !answer.ended && !!held !== !!this.machineAwayAt(tab),
+    )
+    if (!rests && !due) return
     this._reviewTimer = setTimeout(() => void this._reviewWaiting(), ASK_AGAIN_MS)
   },
 }

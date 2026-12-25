@@ -16,12 +16,13 @@ from kohakuterrarium.cli._config_layers import (
     load_layered_config,
 )
 from kohakuterrarium.cli.kept_aside import tell_unsaved
-from kohakuterrarium.cli.words import say, serve as sentences, told
+from kohakuterrarium.cli.words import reason, say, told
+from kohakuterrarium.cli.words.serving import serve as sentences
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.computer import computer_refusal
+from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
@@ -501,6 +502,17 @@ def _check_home() -> None:
         raise computer_refusal(exc, home) or exc from exc
 
 
+@contextmanager
+def _told_of_the_share() -> Iterator[None]:
+    """A server that could not start says so when the share of its folder is why."""
+    try:
+        yield
+    except SystemExit:
+        if refusal := cannot_lock(config_path()):
+            raise refusal from None
+        raise
+
+
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
     given = _given_options(args)
@@ -514,7 +526,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         # Logging may already be initialized, so install stderr output directly.
         os.environ.setdefault("KT_LOG_STDERR", "1")
         enable_stderr_logging(args.log_level)
-        with _recorded_here(args) as recorded:
+        with _recorded_here(args) as recorded, _told_of_the_share():
             return run_server_internal(
                 argparse.Namespace(
                     host=args.host,
@@ -589,6 +601,8 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     status = _wait_until_bound(pid)
     if status == "dead":
         print(say("The KT server did not start; its log says why."))
+        if refusal := cannot_lock(config_path()):
+            print(reason(refusal))
         _print_facts(("log", log_path()))
         for line in install_lines():
             print(line)

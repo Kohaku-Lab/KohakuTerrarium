@@ -129,7 +129,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {topology}/channels` | 会话的频道。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一个。内容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description` 或 `closed`；删除。删除或切断可能把会话分成两个。 |
-| `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`。 |
+| `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`，团队的每台机器上都会改，离线的机器回来后再改。名字已被其他频道或生物使用时返回 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 发送消息。内容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是当前离线、回来后会收到的机器，`not_delivered_to` 是没有送达的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听频道，或在频道上发言。内容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
@@ -148,9 +148,12 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/chat` | 发送消息并等待完整的回答。内容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
-| `POST {creature}/input` | 交出消息，不等回答：`{content, event_id, branch_view?}`。生物的机器离线时，回答里会有 `waiting`。 |
-| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的消息，一只生物的或整个会话的。 |
+| `POST /api/sessions/{session_id}/task` | 交付一件任务给用户会对话的那只生物，等它和它的团队做完。逐行返回 JSON：`news`、`ping`，最后是带有 `answer` 与 `status` 的 `done`。关闭连接就收回任务。 |
+| `POST {creature}/input` | 交出消息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在这条消息之前给的回答，也就是 `ui_reply` 与 `widget_msg` 帧，会先于消息生效。生物的机器离线时，回答里会有 `waiting`。 |
+| `POST {creature}/input/answers` | 只交出对问题的回答，不带消息，生物的机器离线时也可以：`{answers}`，帧与上面相同。`waiting` 列出正在等机器的回答：`{event_id, action_id, values, machine, ...}`。 |
+| `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等机器回来的内容，一只生物的或整个会话的：`inputs` 是消息，`answers` 是对问题的回答。 |
 | `DELETE {creature}/input/{event_id}` | 收回一条。已经发送时 `withdrawn` 是 false。 |
+| `DELETE {creature}/input/answers/{event_id}` | 收回正在等待的、对问题 `event_id` 的回答。 |
 | `POST {creature}/command` | 运行 [slash 命令](builtins.md#用户命令)。内容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 这只生物有的命令与 skill，描述也有其他语言（`description_i18n`）。 |
 | `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断；把 `true` 换成一条排队消息的 `event_id`，只发送那一条，其他继续排队。返回 `{"status": "interrupted"}`。 |
@@ -258,6 +261,8 @@ Query 参数：
 | `creature` | str |（无）| 只列有这个名字的生物的会话。 |
 | `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
+| `hidden` | bool | `true` | `false` 会略过用户隐藏、而且没有在运行也没有在提问的会话。 |
+| `pinned_first` | bool | `false` | 置顶的会话排在前面，其中的顺序照要求的排序。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
 Response：
@@ -287,6 +292,14 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
 
+`hidden=false` 时，响应带有 `hidden`：因此略过了几个会话。
+
+### `GET`、`PUT /api/sessions/marks`
+
+当前用户置顶与隐藏的会话，以名称表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。两者都返回它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只会改变有送出的字段。分布在多台机器上的会话，要给出所有部分的名称。
+
 ### `GET /api/sessions/choices`
 
 列表可以缩小到哪些范围：`{"oldest": "<ISO 时间>" 或 null, "creatures": [{"name", "count"}]}`，出现在最多会话的生物排在前面。
@@ -307,8 +320,8 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 把会话到某一处为止的内容复制成新的会话。
 
 - Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name"}`；用 `name` 打开新的会话。
-- 状态码：`200`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
+- 状态码：`201`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
 
 ### `GET /api/sessions/open`
 
@@ -316,7 +329,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -472,9 +485,9 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留时为 `null`。`unread` 是读不了的文件名，`former`（`[{"name", "folder", "notes"}]`）是旁边文件夹已经不在的项目（只在这个项目没有保留的笔记时），`POST .../memory/take-over` 带 `{"folder"}` 就接过它的笔记；`team` 为 true 表示图里有其他生物会看到团队笔记。
+生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web", "earlier"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留时为 `null`。`unread` 是读不了的文件名，`former`（`[{"name", "folder", "notes"}]`）是旁边文件夹已经不在的项目（只在这个项目没有保留的笔记时），`POST .../memory/take-over` 带 `{"folder"}` 就接过它的笔记；`team` 为 true 表示图里有其他生物会看到团队笔记。`earlier` 为 true 表示笔记以前写过别的内容，`gone`（`[{"name", "where", "by", "at"}]`）是已删除的笔记；`GET .../memory/earlier?name=&where=` 取得两者以前的内容，新的在前：`{"texts": [...]}`。`PUT` 的回答里，`stale`（`[{"words", "name", "where"}]`）是还写着被换掉内容的其他笔记。
 
-`PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
+`PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；这两种笔记以 `"where": "session"` 保存、`base` 带自己的 `change_id`，就会移进这个会话；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由谁建立，以及生成上限
 
@@ -489,6 +502,11 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
+| `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | 用户读到了 `message_id`；不给就是全部已读。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成员。它们在那之前互相说的话，会等到下一条不是队友写的消息才读。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 决定了事情的消息，新的在前。对 `…/decisions/{message_id}` 用 `PUT` 加上标记，用 `DELETE` 取消。 |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 内容或写的人含有 `q` 每个词的最新消息，最多 `limit` 条。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
 
 ### 运行中生物的 job
@@ -646,6 +664,7 @@ job 不存在时返回 404。
 | `GET /api/gems` | 账号的所有 Gems：状态、下次醒来、未完成项目、新结果，以及 `ringing`（`id`、`at`、`text`）：已经到通知时间的未读结果。 |
 | `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`look`、`settings`。它立刻醒来。 |
 | `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
+| `GET /api/gems/options/month?model=&gem=` | 每种节奏用 `model` 一个月大约用多少：`rhythms` 有 `tokens` 与 `usd`（用订阅或不知道价格时为 null）。`measured`：按 `gem` 这只 Gems 最近几天实际用的算，否则是估计。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
 | `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
 | `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 与费用：它自己的会话和它开的会话。 |
@@ -998,7 +1017,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，写模型除了文字还收什么；`null` 表示由 KT 判断，省略则维持原样。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1022,6 +1041,16 @@ Response：`{"status": "deleted", "name"}`。
 
 - Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
 - Response：`{"status": "set", "compact_model"}`。
+
+#### `GET /api/settings/compact-idle`
+
+`{"tokens", "default"}`：闲置的对话从多少 token 起压缩，`0` 表示从不；以及网页上的开关会设置的数字。
+
+#### `PUT /api/settings/compact-idle`
+
+- Body：`{"tokens": 150000}`；`0` 表示关闭。
+- Response：与 `GET` 相同。
+- 不是 0 以上的整数时返回 400。
 
 #### `GET /api/settings/models`
 
@@ -1204,6 +1233,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
   大小、Token、`capabilities`、正在等待的内容，以及 `given`：模型会收到文件的哪些部分，即 `pictures`（看不看得到图片）、
+  `sound`、`video`（收不收得到声音、视频本身）、`frames`（收不收得到视频截取的图片）、`converts`（能不能打开各种录音与视频；不能时，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原样发送的声音格式与大小上限，`converter_mb` 是为其余格式要下载多少，没有可下载的就是 0）、
   `whole_text`、`lines`、`line_chars`（文字在这么多字节、行数、每行字符以内给全文）和 `read_bytes`（超过就只告诉它位置）。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
@@ -1561,7 +1591,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`because`（`idle` 表示在生物闲置时压缩）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
   - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账号充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。

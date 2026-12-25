@@ -30,7 +30,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.parts import COMPLETE_KEY, PART_KEY
+from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service import history as live_history
@@ -157,6 +157,15 @@ class _Journey:
             == list(texts),
             timeout=10,
         )
+        await wait_until(
+            lambda: texts[-1]
+            in [
+                m["content"]
+                for m in store(self.session_id).load_conversation("bay") or ()
+            ],
+            timeout=10,
+            what="the conversation in the copy",
+        )
 
 
 @asynccontextmanager
@@ -167,7 +176,12 @@ async def _journey(tmp_path, monkeypatch):
         )
         creature_id = session.creatures[0]["creature_id"]
         it = _Journey(one, http, session.session_id, creature_id)
-        await it.say(one.engine, "together")
+        [creature] = one.engine.list_creatures()
+        # What only this machine says to its creatures.
+        creature.agent.set_system_prompt_section("tides", "## Tides\n\nHigh at noon.")
+        creature.agent.refresh_system_prompt()
+        it.sent = (await it.say(one.engine, "together")).llm.call_log[-1]
+        assert "High at noon." in it.sent[0]["content"]
         await it.mirrored("together")
         yield it
 
@@ -184,7 +198,18 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
             _work(away.session_store, job)
         await it.resume("_host")
         here = one.node.engine
-        store = (await it.say(here, "here 1")).session_store
+        goes_on = await it.say(here, "here 1")
+        store = goes_on.session_store
+        # The model reads the same beginning, which its service has in the cache.
+        import difflib
+
+        a, b = it.sent[0]["content"], goes_on.llm.call_log[-1][0]["content"]
+        assert not list(
+            difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=0)
+        ), chr(10).join(
+            difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=0)
+        )
+        assert goes_on.llm.call_log[-1][: len(it.sent)] == it.sent
         _work(store, "here a")
         # A page asks before the machine is back, and is answered after its records.
         read, asked, go_on = (

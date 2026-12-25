@@ -469,6 +469,12 @@ class TestNodeProcessIntegration:
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
 
+                # What a script says through the API is shown in an open chat as well.
+                sent = client.post(f"{creature}/chat", json={"message": "by a script"})
+                assert sent.status_code == 200, sent.text
+                heard = _read_until(ws, "processing_end")
+                assert "by a script" in [f.get("content") for f in heard]
+
                 # The lists show where a turn stands: at work, with a question, ended.
                 with _open_sessions_page(client) as shows:
                     ws.send_json({"type": "input", "content": "which colour?"})
@@ -483,12 +489,16 @@ class TestNodeProcessIntegration:
             assert "You help." in get(f"{creature}/system-prompt")["text"]
             assert get("/api/sessions/active")[0]["session_id"] == sid
             url = f"/api/sessions/active/terrariums/{sid}/rename"
-            assert client.post(url, json={"name": "Walk"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.post(url, json={"name": "Walk"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Walk")
             assert get("/api/sessions/active")[0]["name"] == "Walk"
             # The process of the creatures writes the list of saved sessions too.
             assert get("/api/sessions")["sessions"][0]["title"] == "Walk"
             title = f"/api/sessions/{row_of(sid)['saved_name']}/title"
-            assert client.put(title, json={"title": "Stroll"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.put(title, json={"title": "Stroll"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Stroll")
             assert get("/api/sessions")["sessions"][0]["title"] == "Stroll"
             assert client.put(title, json={"title": "Walk"}).status_code == 200
 
@@ -660,6 +670,9 @@ class TestNodeProcessIntegration:
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
             assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
+            for pid in (first_pid, keeper.status.pid):
+                assert sum(f"_pid{pid}_" in name for name in names) == 1
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]
@@ -958,6 +971,10 @@ class TestNodeProcessIntegration:
             psutil.Process(hers.keeper.status.pid).kill()
             stopped = _until(lambda: _stopped(ann))
             assert stopped["next_try"] == int(clock.now() + 3600)
+            # What ended it may be a session: that one can be deleted meanwhile.
+            rows = ann.get("/api/sessions", params={"creature": "alice"}).json()
+            (name,) = [row["name"] for row in rows["sessions"]]
+            assert ann.delete(f"/api/sessions/{name}").status_code == 200
             assert ann.post("/api/node/start").json()["next_try"] is None
             _until(lambda: hers.keeper.status.state == "ready")
 

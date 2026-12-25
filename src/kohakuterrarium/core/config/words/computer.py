@@ -13,7 +13,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
         "ディスクがいっぱいのため、{path} に書き込めませんでした。空きを作ってください。",
         "디스크가 가득 차서 {path}에 쓰지 못했습니다. 공간을 비워 주세요.",
-        "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Bitte Platz schaffen.",
+        "Der Datenträger ist voll, darum konnte {path} nicht geschrieben werden. Schaffe etwas Platz.",
+    ),
+    "The disk is full, so nothing can be saved. Free some space.": (
+        "磁碟滿了，所以什麼都沒辦法儲存。請清出一些空間。",
+        "磁盘满了，所以什么都没办法保存。请清出一些空间。",
+        "ディスクがいっぱいのため、何も保存できません。空きを作ってください。",
+        "디스크가 가득 차서 아무것도 저장할 수 없습니다. 공간을 비워 주세요.",
+        "Der Datenträger ist voll, darum kann nichts gespeichert werden. Bitte Platz schaffen.",
     ),
     "This computer does not let KT use {path}. It may be read-only, belong to another account, or be held by another program such as an antivirus or OneDrive.": (
         "這台電腦不讓 KT 使用 {path}。它可能是唯讀、屬於另一個帳號，或正被別的程式佔用，例如防毒軟體或 OneDrive。",
@@ -26,8 +33,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "別的程式正在使用 {path}，例如防毒軟體或 OneDrive。等它放開後就能使用。",
         "别的程序正在使用 {path}，例如杀毒软件或 OneDrive。等它放开后就能使用。",
         "ほかのプログラム（ウイルス対策ソフトや OneDrive など）が {path} を使っています。そのプログラムが手放せば使えます。",
-        "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 놓아주면 쓸 수 있습니다.",
+        "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
+    ),
+    "The network share of {path} cannot lock files, so the databases of KT do not work there. Choose another folder: KT_CONFIG_DIR or --home-dir for all of KT, KT_SESSION_DIR for the sessions. Or have the share mounted with the option nobrl (SMB).": (
+        "{path} 所在的網路共用資料夾無法鎖定檔案，所以 KT 的資料庫在那裡不能用。請選別的資料夾：整個 KT 用 KT_CONFIG_DIR 或 --home-dir，只有工作階段用 KT_SESSION_DIR。也可以用 nobrl 選項掛載那個共用資料夾（SMB）。",
+        "{path} 所在的网络共享文件夹无法锁定文件，所以 KT 的数据库在那里不能用。请选别的文件夹：整个 KT 用 KT_CONFIG_DIR 或 --home-dir，只有会话用 KT_SESSION_DIR。也可以用 nobrl 选项挂载那个共享文件夹（SMB）。",
+        "{path} のあるネットワーク共有はファイルをロックできないため、KT のデータベースはそこでは動きません。別のフォルダーを選んでください。KT 全体は KT_CONFIG_DIR か --home-dir、セッションだけなら KT_SESSION_DIR です。または共有を nobrl オプション付きでマウントしてください（SMB）。",
+        "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없어서 KT의 데이터베이스가 그곳에서 작동하지 않습니다. 다른 폴더를 고르세요. KT 전체는 KT_CONFIG_DIR 또는 --home-dir, 세션만이면 KT_SESSION_DIR입니다. 또는 공유를 nobrl 옵션으로 마운트하세요(SMB).",
+        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, deshalb funktionieren die Datenbanken von KT dort nicht. Wähle einen anderen Ordner: KT_CONFIG_DIR oder --home-dir für ganz KT, KT_SESSION_DIR für die Sitzungen. Oder binde die Freigabe mit der Option nobrl ein (SMB).",
     ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",
@@ -48,14 +62,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "找不到 {drive}。请接上那个磁盘，或改选别的文件夹。",
         "{drive} が見つかりません。そのドライブをつなぐか、別のフォルダーを選んでください。",
         "{drive}이(가) 없습니다. 그 드라이브를 연결하거나 다른 폴더를 고르세요.",
-        "{drive} ist nicht da. Das Laufwerk anschließen oder einen anderen Ordner wählen.",
+        "{drive} ist nicht da. Schließ das Laufwerk an oder wähle einen anderen Ordner.",
     ),
     "The disk of {path} gave an error. Look whether it is still in order.": (
         "{path} 所在的磁碟發生錯誤。請檢查磁碟是否正常。",
         "{path} 所在的磁盘发生错误。请检查磁盘是否正常。",
         "{path} のあるディスクでエラーが起きました。ディスクに問題がないか確かめてください。",
         "{path}이(가) 있는 디스크에서 오류가 났습니다. 디스크가 정상인지 확인하세요.",
-        "Der Datenträger von {path} meldete einen Fehler. Prüfen, ob er noch in Ordnung ist.",
+        "Der Datenträger von {path} meldete einen Fehler. Prüfe, ob er noch in Ordnung ist.",
     ),
     "{path} is not there. It was moved or deleted, or the drive it is on is not connected.": (
         "找不到 {path}。它可能被移動或刪除了，或是所在的磁碟沒有接上。",
@@ -69,7 +83,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "读不了 {path}。请检查它的 YAML 和文件权限。",
         "{path} を読めません。YAML とファイルの権限を確かめてください。",
         "{path}을(를) 읽을 수 없습니다. YAML과 파일 권한을 확인하세요.",
-        "{path} ist nicht lesbar. YAML und Dateirechte prüfen.",
+        "{path} ist nicht lesbar. Prüfe das YAML und die Dateirechte.",
     ),
     "Working directory does not exist: {path}": (
         "工作資料夾不存在：{path}",
@@ -81,8 +95,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Working directory is not a directory: {path}": (
         "工作資料夾不是資料夾：{path}",
         "工作文件夹不是文件夹：{path}",
-        "作業フォルダーがフォルダーではありません: {path}",
-        "작업 폴더가 폴더가 아닙니다: {path}",
+        "作業フォルダーに指定されたものはフォルダーではありません: {path}",
+        "작업 폴더로 지정한 경로가 폴더가 아닙니다: {path}",
         "Der Arbeitsordner ist kein Ordner: {path}",
     ),
 }

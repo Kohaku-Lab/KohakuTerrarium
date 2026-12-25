@@ -22,7 +22,6 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
     ToolConfigItem,
 )
-from kohakuterrarium.core.given import unseen
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.attach import chat
@@ -35,6 +34,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import drop_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.recordings import tone
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(120)
@@ -85,9 +85,15 @@ def _export(session: Path, kind: str) -> str:
         store.close(update_status=False)
 
 
+def _sound() -> dict:
+    held = base64.b64encode(tone(1)).decode("ascii")
+    return {"type": "file", "file": {"name": "tone.wav", "data_base64": held}}
+
+
 async def _sees(session: Path, name: str) -> str:
     """What the model of creature ``name`` gets when ``session`` goes on."""
     llm = ScriptedLLM(["Yes."])
+    llm.takes = ("image", "audio")
     async with await Terrarium.resume(str(session), llm=llm) as engine:
         [creature] = [c for c in engine.list_creatures() if c.name == name]
         await creature.agent.run("Still there?")
@@ -105,7 +111,7 @@ async def test_a_given_picture_is_in_every_copy_of_its_session(tmp_path):
         here.write_text("as it was then")
         place = {"type": "file", "file": {"name": "here.txt", "path": str(here)}}
         given = [*_given("What is this?", picture), _file("a list of birds"), place]
-        await asked.agent.run(given)
+        await asked.agent.run([*given, _sound()])
         here.write_text("changed since")
         await other.agent.run("Hello.")
         store = asked.agent.session_store
@@ -124,11 +130,13 @@ async def test_a_given_picture_is_in_every_copy_of_its_session(tmp_path):
         seen = await _sees(copy, "asked")
         assert picture in seen and "a list of birds" in seen
         assert "as it was then" in seen and "changed since" not in seen, copy
+        assert '"type": "input_audio"' in seen and "data:audio/" in seen, copy
     # An export has no folder beside it.
     assert picture in _export(alone, "html") and picture in _export(alone, "jsonl")
     listed = base64.b64encode(b"a list of birds").decode("ascii")
     assert listed in _export(alone, "html") and listed in _export(alone, "jsonl")
     named = "What is this? [image: plan.png] [file: list.txt] [file: here.txt]"
+    named += " [file: tone.wav]"
     assert named in _export(alone, "md")
 
 
@@ -151,18 +159,78 @@ async def test_the_model_gets_the_same_of_a_file_in_every_turn(tmp_path):
         await creature.agent.run("Still?")
     first, *later = (_asked(llm, call) for call in range(3))
     assert "a list of birds" in first and "as it was then" in first
-    [picture] = (tmp_path / "sessions").rglob("plan.png")
+    [picture] = (tmp_path / "sessions").rglob("given_copies/*/plan.png")
     assert json.dumps(str(picture))[1:-1] in first, "it may work on the picture"
     assert later == [first, first]
 
 
-async def test_a_model_that_sees_no_pictures_is_told_where_they_are(
-    tmp_path, monkeypatch
-):
+async def test_what_a_creature_changes_is_its_own_copy(tmp_path):
+    """The chat, a repeated turn and a second giving have what the user gave."""
+    llm, picture = ScriptedLLM(["Yes."] * 3), _picture(1)
+
+    def places(call: int) -> list[Path]:
+        said = [one for one in llm.call_log[call] if one["role"] == "user"][-1]
+        told = (part.get("text", "") for part in said["content"])
+        return [Path(one.split("\nPath: ")[1]) for one in told if "\nPath: " in one]
+
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(_config("asked"), llm=llm)
+        given = [*_given("Work on these.", picture), _file("a list of birds")]
+        await one.agent.run(given)
+        for place in places(0):
+            place.write_bytes(b"changed by the creature")
+        await one.agent.run([_file("a list of birds")])
+        [again] = places(1)
+        assert again.read_text() == "a list of birds"
+        assert "a list of birds" in json.dumps(llm.call_log[1][-1])
+        await one.agent.regenerate_last_response()
+        await one.agent.wait_until_settled()
+        events = one.agent.session_store.get_events("asked")
+        content = next(e for e in events if e["type"] == "user_input")["content"]
+        kept = Path(one.agent.session_store.artifacts_dir)
+    addresses = content[1]["image_url"]["url"], content[2]["file"]["path"]
+    files = [kept / one.split("/artifacts/")[1] for one in addresses]
+    assert files[0].read_bytes() == base64.b64decode(picture)
+    assert files[1].read_text() == "a list of birds"
+    assert places(2) == [again], "a repeated turn says the same"
+
+
+async def test_a_fork_works_on_a_copy_of_its_own(tmp_path):
+    """Its model is told the place in the session it comes from, as before the fork."""
+    llm, sessions = ScriptedLLM(["Yes."]), tmp_path / "sessions"
+    config, work = _config("asked"), tmp_path / "work"
+    work.mkdir()
+    config.pwd_guard = "block"
+    config.tools = [ToolConfigItem(name=name) for name in ("read", "write", "bash")]
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        one = await engine.add_creature(config, llm=llm, pwd=str(work))
+        await one.agent.run([{"type": "text", "text": "Work on it."}, _file("birds")])
+        store = one.agent.session_store
+        await store.run(store.checkpoint)
+        [told] = (Path(store.artifacts_dir) / "given_copies").rglob("list.txt")
+        last = store.get_events("asked")[-1]["event_id"]
+        child = sessions / "again.kohakutr"
+        store.fork(str(child), at_event_id=last).close()
+    calls = [
+        f"[/read]\n@@path={told}\n[read/]",
+        f"[/write]\n@@path={told.as_posix()}\nfish\n[write/]",
+        f"[/bash]\n@@command=echo ' and more' >> '{told.as_posix()}'\n[bash/]",
+    ]
+    llm = ScriptedLLM([ScriptEntry(one) for one in (*calls, "Done.")])
+    async with await Terrarium.resume(str(child), llm=llm) as engine:
+        [again] = engine.list_creatures()
+        await again.agent.run("Go on.")
+        own = Path(again.agent.session_store.artifacts_dir)
+    assert json.dumps(str(told))[1:-1] in json.dumps(llm.call_log[0])
+    assert told.read_text() == "birds"
+    [changed] = (own / "given_copies").rglob("list.txt")
+    assert changed.read_text().split() == ["fish", "and", "more"]
+
+
+async def test_a_model_that_sees_no_pictures_is_told_where_they_are(tmp_path):
     picture = _picture(1)
-    monkeypatch.setattr(unseen, "sees_pictures", lambda model: model != "blind")
     seeing, blind = ScriptedLLM(["Yes.", "Yes."]), ScriptedLLM(["No."])
-    seeing.model, blind.model = "seeing", "blind"
+    blind.takes = ()
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         one = await engine.add_creature(_config("asked"), llm=seeing)
         await one.agent.run([*_given("What is this?", picture), _file("a list")])
@@ -173,7 +241,7 @@ async def test_a_model_that_sees_no_pictures_is_told_where_they_are(
     asked = [m for m in blind.last_messages if m["role"] == "user"][0]["content"]
     assert {part["type"] for part in asked} == {"text"}
     told = json.dumps(asked)
-    [place] = (tmp_path / "sessions").rglob("plan.png")
+    [place] = (tmp_path / "sessions").rglob("given_copies/*/plan.png")
     assert json.dumps(str(place))[1:-1] in told and "a list" in told
     assert picture in _asked(seeing, 1), "a model that sees gets it again"
 
@@ -222,7 +290,7 @@ async def test_a_side_conversation_leaves_the_given_files_to_the_creature(tmp_pa
         side = await one.agent.subagent_manager.start_side("What is it about?")
         ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 20)
         assert ended.output == "It is about birds."
-        [listed] = (tmp_path / "sessions").rglob("list.txt")
+        [listed] = (tmp_path / "sessions").rglob("given_copies/*/list.txt")
         call = f"[/read]\n@@path={listed}\n[read/]"
         llm.script += [ScriptEntry(call), ScriptEntry("Done.")]
         await one.agent.run("Read it again.")

@@ -16,11 +16,12 @@ from weakref import WeakKeyDictionary
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
+from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.passing import may_pass
 from kohakuterrarium.session.files import same_session
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.one_resume import (
     by_itself,
@@ -202,6 +203,10 @@ async def _note_failed(
     One of this computer is in the list of what ran here, with its own reason.
     """
     node, graph_id = place
+    if gave_way(exc) and place not in record_of(service).returns.given_up:
+        # Whoever stopped it does not want it back.
+        record_of(service).returns.settle_graphs({graph_id})
+        return
     path = service.mirror.path_of(graph_id)
     note: FailedReturn | None = None
     if node != HOST_NODE:
@@ -299,16 +304,21 @@ async def _comes_by_itself(service: Any, place: Place) -> bool:
 async def bring_sessions_back(service: Any, node: str) -> None:
     """Resume on a machine what ended with its last process.
 
-    A team with a session of this computer comes back with that one. What does not come
-    back is ``cut off`` until it is resumed or ended; what a new connection interrupts
-    waits.
+    A team with a session of this computer comes back with that one, and what a team
+    misses whose machine came a moment after this one comes back to it. What does not
+    come back is ``cut off`` until it is resumed or ended; what a new connection
+    interrupts waits.
     """
     returns = record_of(service).returns
+    to_teams: set[Place] = set()
     try:
         for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
-            by_team = _is_missed_by_team(service, place)
-            if not by_team and await _comes_by_itself(service, place):
+            if _is_missed_by_team(service, place):
+                if place not in returns.failed:
+                    to_teams.add(place)
+            elif await _comes_by_itself(service, place):
                 returns.coming.add(place)
+        returns.rejoining |= to_teams
     finally:
         returns.settling.discard(node)
     for place in sorted(one for one in returns.coming if one[0] == node):
@@ -316,6 +326,11 @@ async def bring_sessions_back(service: Any, node: str) -> None:
             await _bring_one_back(service, place)
         elif node in service.connected_nodes():
             returns.coming.discard(place)
+    if to_teams:
+        try:
+            await bring_members_back(service, node)
+        finally:
+            returns.rejoining -= to_teams
     teams_changed(service)
 
 

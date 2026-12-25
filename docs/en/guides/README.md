@@ -25,6 +25,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
 - [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
+- [Raise a creature](raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
 - [Creatures](creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](terrariums.md): the runtime engine for solo and multi-creature graphs.
 - [Studio](studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
@@ -74,6 +75,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](vscode.md): your creatures beside your code, installed and started from the editor.
 - [Package managers](package-managers.md): install and update with apt, dnf, winget or Homebrew.
+- [Company and school networks](company-networks.md): proxies, certificates of the network, mirrors, a home folder on a share.
 - [App update](app-update.md): how the desktop app and the one-line install update themselves.
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.

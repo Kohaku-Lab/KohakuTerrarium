@@ -36,10 +36,11 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config spawn show/set` | 設定 → **行為** → 生物能生成多少生物 | ✅ |
 | `kt config node show/set` | 設定 → **行為** → **進階** → 生物在哪裡執行 | ✅ |
 | `kt config logs show/set` | 設定 → **檔案** → 日誌檔案 | ✅ |
+| `kt config compaction show/set` | 設定 → **模型** → 壓縮用的模型、閒置時壓縮 | ✅ |
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **檔案** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 檔案 → 列 **編輯** | ✅ |
-| `kt setup` | 設定 → **認識 KT** | ✅ |
+| `kt setup` | 設定 → **供應商** → **連接模型**；課程在設定 → **認識 KT** | ✅ |
 | `kt config drive` | 設定 → 行為 → **進階** → **驅力** | ✅ |
 
 ## 工作階段（Sessions）
@@ -47,7 +48,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt resume`（清單） | **歷史** | ✅ |
-| `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
+| `kt resume <session>` | 歷史 → 列 → **繼續** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
 | `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
@@ -111,7 +112,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt admin users/invitations` | **管理** → **使用者**、**邀請** | ✅ |
+| `kt admin users/invitations` | **管理** → **帳號**、**邀請** | ✅ |
 | `kt admin set-host-token/set-admin-token` | 管理 → **安全性** | ✅ |
 | `kt admin migrate` | 沒有：期間 KT 不能執行 | 🔧 |
 | `kt service install/uninstall/status/edit` | 設定 → **機器**，worker 的開關 | 🔧 其餘刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |

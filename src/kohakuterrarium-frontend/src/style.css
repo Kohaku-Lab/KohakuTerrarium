@@ -40,6 +40,31 @@
   --kt-shell-tab-active: var(--color-bg);
 }
 
+/* `system-ui` is the font of the computer's language; each page is drawn in the one of its own. */
+:root:lang(ja) {
+  --font-sans:
+    "Inter", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(ko) {
+  --font-sans:
+    "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui,
+    -apple-system, sans-serif;
+  /* Korean breaks between words. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:root:lang(zh-CN) {
+  --font-sans:
+    "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(zh-TW) {
+  --font-sans:
+    "Inter", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui,
+    -apple-system, sans-serif;
+}
+
 /*
  * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
  * Same specificity as the utilities and loaded after them, so hover, group and dark
@@ -327,6 +352,12 @@ body {
 .group:focus-within .hover-only-action {
   opacity: 1;
 }
+/* A group within another, as a message in a node of the graph, shows only its own. */
+@media not (pointer: coarse) {
+  .group .group:not(:hover, :focus-within) .hover-only-action {
+    opacity: 0;
+  }
+}
 @media (pointer: coarse) {
   .hover-only-action {
     opacity: 1;
@@ -388,15 +419,19 @@ body {
     max(var(--kt-safe-pad, 0px), env(safe-area-inset-left));
 }
 
-/* A finger needs 44 px: every button inside `.kt-tap` is at least that big
- * on a touch screen, whatever its width. A button that is itself an icon, or
+/* A finger needs 44 px: every button, field and label with a
+ * box to tick inside `.kt-tap` is at least that big on a touch screen, whatever its width. A button that is itself an icon, or
  * is small on purpose (`.kt-tap-around`, `.kt-choice` and those under a message),
  * keeps its size and takes taps from around it. */
 @media (pointer: coarse) {
   .kt-tap
     :is(button, select, [role="tab"]):not(
       [class*="i-carbon-"],
+      .kt-row-button,
       .kt-tap-around,
+      .msg-action-btn,
+      .code-copy-btn,
+      .code-pin-btn,
       .kt-choice,
       .kt-choice > *,
       .kt-graph-port
@@ -413,7 +448,14 @@ body {
   .kt-tap .el-input {
     --el-input-height: 44px;
   }
-  .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
+  .kt-tap
+    input:is([type="text"], [type="search"], [type="number"], [type="time"], :not([type])):not(
+      .el-input__inner
+    ) {
+    min-height: 44px;
+  }
+  .kt-tap label:has(> input:is([type="checkbox"], [type="radio"])) {
+    min-width: 44px;
     min-height: 44px;
   }
   .kt-tap button[class*="i-carbon-"] {

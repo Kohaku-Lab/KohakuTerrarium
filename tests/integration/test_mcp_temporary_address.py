@@ -11,7 +11,7 @@ import pytest
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import status
-from tests.helpers.fake_codex_issuer import free_port
+from tests.helpers.ports import free_port
 from tests.helpers.fake_tunnel_programs import NAME, about, launcher
 from tests.helpers.waiting import wait_until_sync
 
@@ -55,7 +55,7 @@ class Internet(httpx.AsyncBaseTransport):
 
 class Client(httpx.AsyncClient):
     def __init__(self, **options):
-        super().__init__(transport=Internet(), **options)
+        super().__init__(**{**options, "transport": Internet()})
 
 
 httpx.AsyncClient = Client

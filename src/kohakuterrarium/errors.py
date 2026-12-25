@@ -53,6 +53,14 @@ class ConflictError(KTError):
     """The operation conflicts with existing state."""
 
 
+class EndedMeanwhileError(ConflictError):
+    """A start or a resume ended because its session was stopped or deleted (``how``)."""
+
+    def __init__(self, how: str, what: str = "The session") -> None:
+        super().__init__(f"{what} was {how} meanwhile")
+        self.how = how
+
+
 class ChannelRenameError(ConflictError):
     """A live channel rename conflicts with the session state."""
 
@@ -373,6 +381,28 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
     def __init__(self, message: str, holder_pid: int | None = None) -> None:
         super().__init__(message)
         self.holder_pid = holder_pid
+
+
+class HeldUpError(KTError, RuntimeError):
+    """Code of a package that held up everything else in KT and was ended for it.
+
+    It ran for ``seconds`` without an ``await``; ``place`` is the line it was at.
+    """
+
+    def __init__(self, seconds: float, place: str = "") -> None:
+        at = f" at {place}" if place else ""
+        super().__init__(
+            f"its code ran for {seconds:.0f} s without an `await`{at}. Nothing else in "
+            "KT could go on meanwhile, so KT ended it. Long work belongs behind "
+            "`await`, for example `await asyncio.to_thread(function)`"
+        )
+        self.seconds, self.place = seconds, place
+
+
+class PluginBlockError(Exception):
+    """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
 
 
 class ProjectsFileError(KTError, RuntimeError):

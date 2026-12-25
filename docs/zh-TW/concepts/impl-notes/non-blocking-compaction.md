@@ -64,6 +64,14 @@ tags:
 6. manager 發出 `compact_complete`，並在之前排隊的所有工作階段事件之後儲存壓縮後的
    checkpoint。這個事件回報的是記憶體中的結果，不保證儲存已經完成。
 
+### 閒置時的那一種
+
+`core/compact/idle/` 以另一個目標開始同樣的壓縮。有三點不同：
+
+- **請求。** 摘要的要求接在上一次請求的訊息與工具清單後面，一個位元組都不變，因為供應商的快取只從開頭算起。其他的壓縮把較舊的部分當成文字送進一段新的對話，那是任何快取都不認得的；它們維持原樣，因為從對話裡面寫的摘要還沒有和從文字寫的比較過。
+- **大小。** 壓縮到這項設定起始 token 數的一半，摘要最多佔對話的十六分之一：兩者都要付錢。
+- **結尾。** 失敗時寫在它那一行，不當成錯誤，因為沒有人在等它。以這種方式寫不出摘要的模型，在生物重新啟動之前不會再這樣問它。
+
 ## 維持不變的條件
 
 - **輪次進行中的拼接會先經過檢查。** 檢查開頭部分和拼接之間沒有 `await`。
@@ -109,7 +117,7 @@ tags:
 ## 程式碼中的位置
 
 - `src/kohakuterrarium/core/compact/manager.py`：`CompactManager`，
-  決定何時壓縮；旁邊的 `round.py` 是一次壓縮從開始到結束的過程。那裡的 README 用表格列出整個過程。
+  決定何時壓縮；旁邊的 `round.py` 是一次壓縮從開始到結束的過程。那裡的 README 用表格列出整個過程。`idle/` 等候快取到期前的時刻，並算出壓縮是否比較便宜。
 - `src/kohakuterrarium/core/agent/assembly.py`：`_init_compact_manager()` 會在
   `start()` 時把 manager 接到 agent 上。
 - `src/kohakuterrarium/core/controller/controller.py`：記下供應商

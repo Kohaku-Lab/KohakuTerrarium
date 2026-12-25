@@ -13,6 +13,7 @@ from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.linux.docker.image import DesktopImage
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import Place
+from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.utils.config_dir import config_path
 
 # The folder of each place below ``computer/`` in the config folder.
@@ -26,11 +27,11 @@ _FOLDERS = {
 }
 # What each is called in the list; keys of ``cli/words``.
 _TITLES = {
-    "windows.background": "what works in Windows programs",
-    "macos.background": "what works in Mac programs",
+    "windows.background": "what operates Windows programs",
+    "macos.background": "what operates Mac programs",
     "linux.docker": "the image of the Linux desktop in Docker",
     "linux.wsl": "the Linux desktop in WSL",
-    "linux.direct": "what works on virtual Linux screens",
+    "linux.direct": "what operates virtual Linux screens",
     "android": "the virtual Android phone",
     "windows.seat": "the second Windows desktop",
 }
@@ -90,6 +91,7 @@ async def fetched() -> list[Fetched]:
     home = config_path()
     parts = [
         _folder("the browser for creatures (Chromium)", PROGRAM.folder),
+        _folder("what opens sounds and videos (PyAV)", CONVERTER.folder),
         _folder("cloudflared, for use from outside", home / "remote-access/programs"),
     ]
     found = [part for part in parts if part.folder.is_dir()]

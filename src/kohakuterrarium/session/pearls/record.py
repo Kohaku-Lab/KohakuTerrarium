@@ -62,7 +62,8 @@ def new_version(
 ) -> dict[str, Any]:
     """The record of one version; ``artifact`` is relative to the session's artifacts.
 
-    ``by`` names the creature that made it when that is not the maker of the pearl.
+    ``by`` names the creature that made it when that is not the maker of the pearl, or
+    the person when it is not the user whose session this is.
     """
     version = {
         "pearl_id": pearl_id,
@@ -122,6 +123,13 @@ def is_deletion(event: dict[str, Any]) -> bool:
         event.get("type", EVENT_TYPE) == EVENT_TYPE
         and isinstance(change, dict)
         and change.get("kind") == DELETED
+    )
+
+
+def is_by_others(event: dict[str, Any]) -> bool:
+    """Whether a session event records a change of a pearl by another than its maker."""
+    return event.get("type") == EVENT_TYPE and (
+        event.get("made_by") == "user" or bool(event.get("by"))
     )
 
 

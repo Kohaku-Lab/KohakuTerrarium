@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, 
 from kohakuterrarium.builtins.plugins.gems.tool import GemTool
 from kohakuterrarium.builtins.tools.info import InfoTool
 from kohakuterrarium.core.events import EventType
+from kohakuterrarium.core.ways import way_said
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -52,6 +53,8 @@ class GemsPlugin(BasePlugin):
         self._tools = [GemTool(self, spec) for spec in TOOL_SPECS]
         # For a creature that has none; it reads the topics of this plugin.
         self._info = InfoTool()
+        # What it was told last of the session the user looked at.
+        self._seen = ""
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
@@ -80,9 +83,17 @@ class GemsPlugin(BasePlugin):
         )
 
     async def on_event(self, event: Any) -> None:
-        """Words of the user show that they know its results so far."""
-        if event.type == EventType.USER_INPUT and (desk := self.desk()) is not None:
-            desk.user_writes()
+        """Words of the user show that they know its results so far. Those from the page
+        come with the session they looked at last, when that is news."""
+        if event.type != EventType.USER_INPUT or (desk := self.desk()) is None:
+            return
+        desk.user_writes()
+        if way_said(event) not in ("", "page", "phone"):
+            return
+        seen = await desk.looked_at()
+        if seen and seen != self._seen:
+            self._context.add_slip(seen, key="seen")
+        self._seen = seen
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """A Gem never waits for an answer: what it asks comes back as a message."""
@@ -96,7 +107,7 @@ class GemsPlugin(BasePlugin):
         name = current_tool_name(str(kwargs.get("tool_name") or ""))
         question = (getattr(result, "metadata", None) or {}).get("question")
         if name == "ask" and question and (desk := self.desk()) is not None:
-            desk.ask(question)
+            desk.ask(**question)
 
     def doc_topics(self, context: PluginContext | None) -> list[str]:
         return [*TOPICS, WAYS] if self.desk(context) is not None else []

@@ -22,11 +22,13 @@ from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
 from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import (
     SESSION_COOKIE_NAME,
+    asking_of,
     get_auth_config,
     get_current_user,
     get_optional_user,
@@ -38,6 +40,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.login_tries import login_tries
+from kohakuterrarium.api.auth.logins import Asking, begin_login, end_program
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
@@ -46,6 +49,7 @@ from kohakuterrarium.api.auth.named_folders import (
     checked_folders,
     open_folders,
 )
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
@@ -279,37 +283,30 @@ def _set_session_cookie(
     response.headers["X-Session-Expires"] = expires_at
 
 
-# Auto-minted client tokens remain distinguishable from user-named credentials.
-_AUTO_API_TOKEN_NAME = "auto:web-login"
-
-
-def _maybe_mint_api_token(
+def start_session(
     conn,
+    request: Request,
+    response: Response,
     user: User,
     client_kind: str,
-) -> str:
-    """Mint a one-time plaintext bearer only for API-style clients.
-
-    Existing rows cannot be reused because their plaintext is never stored. Browser
-    clients rely on the same-origin session cookie instead.
-    """
-    if client_kind != "api":
-        return ""
-    plaintext, _ = tokens_db.create_token(conn, user.id, _AUTO_API_TOKEN_NAME)
-    return plaintext
-
-
-def start_session(
-    conn, response: Response, user: User, client_kind: str, cfg: AuthConfig
+    cfg: AuthConfig,
 ) -> dict[str, object]:
-    """Log ``user`` in: the cookie on ``response``, and what the answer says."""
-    session_id, expires_at = sessions_db.create_session(
-        conn, user.id, expire_hours=cfg.session_expire_hours
+    """Log ``user`` in: the cookie on ``response``, and what the answer says.
+
+    A client of the kind ``api`` gets a token of its own beside the cookie.
+    """
+    login, bearer = begin_login(
+        conn,
+        user.id,
+        request.headers.get("user-agent", "")[:300],
+        expire_hours=cfg.session_expire_hours,
+        with_token=client_kind == "api",
     )
-    users_db.touch_last_login(conn, user.id)
-    bearer = _maybe_mint_api_token(conn, user, client_kind)
-    _set_session_cookie(response, session_id, expires_at)
-    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
+    _set_session_cookie(response, login.session_id, login.expires_at)
+    payload: dict[str, object] = {
+        "user": _user_public(user),
+        "expires_at": login.expires_at,
+    }
     if bearer:
         payload["token"] = bearer
     return payload
@@ -355,6 +352,7 @@ def _registration_allowed_or_raise(
 @router.post("/register")
 def register(
     req: RegisterRequest,
+    request: Request,
     response: Response,
     auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
@@ -413,7 +411,9 @@ def register(
                     },
                 )
 
-        return start_session(conn, response, user, req.client_kind, auth_config)
+        return start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
 
 
 @router.post("/first-admin")
@@ -450,7 +450,10 @@ def make_first_admin(
             raise name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
-        answer = start_session(conn, response, user, req.client_kind, auth_config)
+        carry_over(auth_config)
+        answer = start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
     account_changes(request.app).look_soon()
     return answer
 
@@ -505,18 +508,27 @@ def login(
                 },
             )
         tries.succeeded(req.username)
-        return start_session(conn, response, user, req.client_kind, auth_config)
+        return start_session(
+            conn, request, response, user, req.client_kind, auth_config
+        )
 
 
 @router.post("/logout")
 def logout(
-    response: Response,
-    session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+    request: Request, response: Response, asking: Asking = Depends(asking_of)
 ) -> dict[str, object]:
-    """Delete the current session and clear the cookie idempotently."""
-    if session_id:
-        with connection() as conn:
-            sessions_db.delete_session(conn, session_id)
+    """End the login that asks, also what it has open, and clear the cookie.
+
+    A token that the user made stays; one that a program got by logging in goes.
+    """
+    ended = bool(asking.session_id)
+    with connection() as conn:
+        if asking.session_id:
+            sessions_db.delete_session(conn, asking.session_id)
+        if asking.token:
+            ended = end_program(conn, asking.token) or ended
+    if ended:
+        open_sockets(request.app).end_login(asking.login)
     response.delete_cookie(SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 
@@ -545,28 +557,6 @@ def access(
     if user is None or not paths.limited:
         return {"limited": False, "folders": []}
     return {"limited": True, "folders": open_folders(paths, user)}
-
-
-@router.post("/me/password")
-def change_my_password(
-    req: PasswordChangeRequest,
-    user: User = Depends(get_current_user),
-    auth_config: AuthConfig = Depends(get_auth_config),
-) -> dict[str, str]:
-    with connection() as conn:
-        # Possession of the current credential is required before replacement.
-        verified = users_db.verify_user_password(
-            conn, user.username, req.current_password
-        )
-        if verified is None:
-            raise HTTPException(
-                status_code=401,
-                detail={"error": "invalid_credentials"},
-            )
-        users_db.set_password(
-            conn, user.id, req.new_password, bcrypt_rounds=auth_config.bcrypt_rounds
-        )
-    return {"status": "ok"}
 
 
 # Per-user API token management.
@@ -636,6 +626,7 @@ def create_socket_ticket(
         admin_token=holds_admin_token(request),
         device=device_of(request.scope),
         page=page_of(request.scope),
+        login=asking_of(request).login,
     )
     return {"ticket": ticket, "expires_in": TICKET_SECONDS}
 

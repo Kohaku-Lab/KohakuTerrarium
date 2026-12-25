@@ -30,7 +30,7 @@ def fetch_http(monkeypatch):
         monkeypatch.setattr(
             deepseek_web.httpx,
             "AsyncClient",
-            lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+            lambda **kw: original(**kw | {"transport": httpx.MockTransport(handler)}),
         )
 
     return install
@@ -126,6 +126,29 @@ async def test_a_page_that_no_way_reads_says_what_each_met(fetch_http):
     fetch_http(lambda request: httpx.Response(403))
     result = await WebFetchTool()._execute({"url": "https://example.com"})
     assert "403" in result.error and "no browser" in result.error
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:8000/x?key=secret",
+        "http://127.0.0.1/x",
+        "http://192.168.1.4/x",
+        "http://[::1]/x",
+        "http://nas.local/x",
+        "http://wiki/x",
+    ],
+)
+async def test_an_address_of_this_network_is_not_told_to_the_reader(fetch_http, url):
+    asked = []
+
+    def handle(request):
+        asked.append(request.url.host)
+        return httpx.Response(403)
+
+    fetch_http(handle)
+    result = await WebFetchTool()._execute({"url": url})
+    assert not result.success and "r.jina.ai" not in asked
 
 
 def test_a_page_is_read_as_a_browser_holds_it():
@@ -256,7 +279,7 @@ def redirecting_site(monkeypatch):
     monkeypatch.setattr(
         httpx,
         "AsyncClient",
-        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+        lambda **kw: original(**kw | {"transport": httpx.MockTransport(handler)}),
     )
 
 

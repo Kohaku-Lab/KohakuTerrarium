@@ -48,8 +48,13 @@ kt web --log-level DEBUG
 ```
 
 - Default host `127.0.0.1`, port `8001` (the next free one if it is taken).
+- When a KT of yours runs on this computer already, `kt web` says where and opens its page
+  instead of starting a second one. `kt web --port 8002` starts another one beside it, and so
+  do `--host` and `--dev`. Without a terminal, as a service, it always starts a server.
 - `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. [Other devices](use-from-outside.md) get the last built page, so build once before you open KT to them.
-- Runs until Ctrl+C.
+- In a terminal it says where the page is, who can reach it and where its log is.
+  `--log-level` shows the log there instead.
+- Runs until Ctrl+C, which saves the sessions first.
 
 From source, `kt web` starts only once the page is built:
 
@@ -133,6 +138,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ```
 
 - `loop_stack` is where the loop is stuck; the last entry is the running code.
+- `held_by` names the tool, plugin, trigger, input or output of a package that is running; `unknown` when none is.
 - `busy_threads` lists other threads that are running. They slow the loop down when they use a lot of CPU.
 - `gc_pause_ms` is the longest garbage collection during the stall.
 - `stalls_not_logged` counts stalls left out since the previous record.
@@ -141,7 +147,9 @@ A stall that goes on is logged again every 10 seconds, and `Event loop responds 
 
 Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
 
-`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
+Code of a package that never gives the loop back is ended, so that the other sessions go on: after 60 seconds while it runs, after 10 minutes while it stands in one call such as `time.sleep`. Its call fails with an error that names the line; the creature keeps working. A call into the system that never returns cannot be ended, only named here. `KT_LOOP_END_SECONDS` sets the 60 seconds (a waiting call gets ten times as long), `0` ends nothing. `kt run` and `kt resume` do the same.
+
+`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.1% of one CPU core.
 
 ## Creatures in a process of their own
 

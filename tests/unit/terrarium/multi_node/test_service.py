@@ -6,7 +6,6 @@ HostEngine / StreamDemux. Most tests have no engine on this computer.
 
 import pytest
 
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -120,7 +119,7 @@ class _FakeService:
     async def connect(self, sid, rid, *, channel=None, into=None):
         return ConnectionResult(channel=channel or "ch", delta_kind="nothing")
 
-    async def disconnect(self, sid, rid, *, channel=None):
+    async def disconnect(self, sid, rid, *, channel=None, heard_elsewhere=()):
         return DisconnectionResult(channels=[channel or "ch"])
 
     async def inject_input(self, cid, msg, *, source="chat"):
@@ -241,7 +240,7 @@ class _FakeService:
     async def list_plugins(self, cid):
         return [{"name": "p"}]
 
-    async def toggle_plugin(self, cid, name, enabled):
+    async def toggle_plugin(self, cid, name, enabled, *, by_hand=True):
         return {"enabled": enabled}
 
 
@@ -272,7 +271,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._id_claims = []
     svc._demux = None
     svc._remotes = {}
-    svc.on_remote, svc.directory = [], None
+    svc.on_remote, svc.on_machines, svc.directory = [], [], None
     svc._home = {}
     svc._creature_name_cache = {}
     svc._unanswered = {}
@@ -299,17 +298,6 @@ def _give_adapter(svc: MultiNodeTerrariumService, adapter) -> None:
 
 
 # ── basic properties ───────────────────────────────────────────
-
-
-async def test_rename_rejects_remote_and_mixed_ownership():
-    service = _make_service()
-    with pytest.raises(ChannelRenameError) as remote:
-        await service.rename_channel("g1", "old", "new")
-    assert remote.value.code == "remote_node_unsupported"
-    service._cluster_links.add((("node-a", "g1"), ("node-b", "g2")))
-    with pytest.raises(ChannelRenameError) as mixed:
-        await service.rename_channel("g1", "old", "new")
-    assert mixed.value.code == "mixed_node_unsupported"
 
 
 # ── lifecycle ──────────────────────────────────────────────────

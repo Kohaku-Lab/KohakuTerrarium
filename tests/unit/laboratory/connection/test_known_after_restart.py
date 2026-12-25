@@ -1,12 +1,13 @@
 """What a host that starts again expects of the machines the one before knew."""
 
+import asyncio
 import json
 import time
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, node
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.routes.persistence.resume import resume  # noqa: F401
@@ -68,6 +69,67 @@ async def test_a_session_is_there_again_with_its_machine(tmp_path, monkeypatch):
         await one.come_back()
         await wait_until(lambda: _listed(one) == {session_id}, timeout=10)
         assert _away(one) == {}
+
+
+async def test_a_team_taken_apart_stays_so_for_a_host_killed_right_after(
+    tmp_path, monkeypatch
+):
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        another_worker(one, "w2", tmp_path / "w2"),
+    ):
+        ends = []
+        for node in ("w1", "w2"):
+            session = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=f"on {node}"), on_node=node
+            )
+            ends.append(session.creatures[0]["creature_id"])
+
+        def linked():
+            rows = read_json(one.sessions / ".kt-machines.json") or []
+            return {row["node"] for row in rows if row["links"]}
+
+        # Nothing else runs between the answer and the look at the file.
+        await one.service.connect(*ends, channel="talk")
+        assert linked() == {"w1", "w2"}
+        await one.service.disconnect(*ends, channel="talk")
+        assert linked() == set()
+
+
+async def test_who_comes_back_a_moment_before_the_team_is_brought_to_it(
+    tmp_path, monkeypatch
+):
+    """The other machine is there while the sessions of this one are being resumed."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def run(*names):
+            async with asyncio.timeout(20):
+                while {c.name for c in await one.service.list_creatures()} != {*names}:
+                    await asyncio.sleep(0.05)
+
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            ends = []
+            for name, where in (("tom", "w1"), ("lea", "w2")):
+                session = await lifecycle.start_creature(
+                    one.service, config=AgentConfig(name=name), on_node=where
+                )
+                ends.append(session.creatures[0]["creature_id"])
+                copy = one.service.mirror.path_of(session.session_id)
+                await wait_until(lambda: copy.exists(), timeout=10)
+            await one.service.connect(*ends, channel="plan")
+        await one.leave()
+        await one.restart_host()
+        brings = node.bring_members_back
+
+        async def bring(service, node_id):
+            await brings(service, node_id)
+            if node_id == "w2":
+                await one.come_back()
+                await run("tom")
+
+        monkeypatch.setattr(node, "bring_members_back", bring)
+        async with another_worker(one, "w2", tmp_path / "w2"):
+            await run("tom", "lea")
 
 
 @pytest.fixture

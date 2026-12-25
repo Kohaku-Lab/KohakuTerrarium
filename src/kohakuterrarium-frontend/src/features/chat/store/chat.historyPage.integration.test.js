@@ -11,6 +11,7 @@ import {
   subscribeAttention,
   workForScope,
 } from "@/features/attention/store/attention"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 import api, { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 
 function event(id, type = "user_message", extra = {}) {
@@ -54,13 +55,15 @@ let chat
 beforeEach(() => {
   clearAttentionRegistry()
   setActivePinia(createPinia())
-  chat = useChatStore()
+  _resetWaitingForTests()
+  chat = useChatStore("s1")
   chat._instanceId = "instance"
   chat._instanceGraphId = "graph"
   chat.activeTab = "root"
 })
 afterEach(() => {
   chat._cleanup()
+  _resetWaitingForTests()
   vi.restoreAllMocks()
 })
 
@@ -396,8 +399,7 @@ describe("paged history consumers", () => {
       defineComponent({
         setup() {
           useAttentionEffects()
-          return () =>
-            h(TabItem, { tab: { id: "attach:default", kind: "attach", target: "default" } })
+          return () => h(TabItem, { tab: { id: "attach:s1", kind: "attach", target: "s1" } })
         },
       }),
     )
@@ -415,6 +417,14 @@ describe("paged history consumers", () => {
       await nextTick()
       expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
       expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
+
+      // It can be answered while the machine of the creature is away.
+      chat.awayByTab = { root: "desk" }
+      await nextTick()
+      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(true)
+      chat.awayByTab = {}
+      await nextTick()
+      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(true)
 
       chat._ws = { readyState: WebSocket.OPEN, send: vi.fn() }
       expect(chat.submitUIReply("root", "ask-replied", "submit", { text: "answer" })).toBe(true)
@@ -1120,7 +1130,7 @@ describe("paged history consumers", () => {
 
     api.mockResolvedValueOnce(page([], { live_job_ids: ["outside-page"], older: true }))
     const observed = []
-    const stop = subscribeAttention(() => observed.push(workForScope("default")))
+    const stop = subscribeAttention(() => observed.push(workForScope("s1")))
     try {
       await chat.initHistoryPage("root")
     } finally {
@@ -1131,7 +1141,7 @@ describe("paged history consumers", () => {
       observed.every((work) => work.busy && work.status === "running" && work.started === 0),
     ).toBe(true)
     expect(chat.runningJobCountForTab("root")).toBe(1)
-    expect(workForScope("default")).toMatchObject({ busy: true, status: "running", started: 0 })
+    expect(workForScope("s1")).toMatchObject({ busy: true, status: "running", started: 0 })
     api.mockResolvedValueOnce(
       page(
         [
@@ -1155,7 +1165,7 @@ describe("paged history consumers", () => {
     api.mockResolvedValueOnce(page([], { live_job_ids: [], older: false }))
     await chat.initHistoryPage("root")
     expect(chat.runningJobCountForTab("root")).toBe(0)
-    expect(workForScope("default").busy).toBe(false)
+    expect(workForScope("s1").busy).toBe(false)
   })
 })
 

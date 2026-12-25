@@ -11,6 +11,7 @@ from kohakuterrarium.studio.persistence.projects.ops import (
     add_project,
     annotate_rows,
     forget_project,
+    last_folder,
     list_projects,
     session_scope,
     update_project,
@@ -20,7 +21,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     project_id,
 )
 from kohakuterrarium.studio.persistence.projects.store import (
-    load_records,
+    load_document,
     projects_path,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -149,7 +150,7 @@ class TestAdd:
         assert again["id"] == first["id"]
         assert again["name"] == "One"
         assert again["hidden"] is False
-        assert len(load_records()) == 1
+        assert len(load_document()["projects"]) == 1
         renamed = add_project(index, str(repo), name="Two")
         assert renamed["name"] == "Two"
 
@@ -181,7 +182,7 @@ class TestUpdate:
             True,
         )
         assert project["session_count"] == 1
-        assert [r["id"] for r in load_records()] == [pid]
+        assert [r["id"] for r in load_document()["projects"]] == [pid]
 
     def test_only_sent_fields_change(self, config, index, repo):
         pid = add_project(index, str(repo), name="Keep")["id"]
@@ -269,3 +270,19 @@ def test_the_folder_a_gem_lives_in_is_no_project(index, config, tmp_path):
     assert listed["unassigned"]["session_count"] == 1
     joined = JoinedIndex((index, None))
     assert len(list_projects(joined)["projects"]) == 2
+
+
+def test_a_new_session_begins_where_the_last_one_worked(index, config, repo, tmp_path):
+    package = config / "packages" / "kt-biome"
+    package.mkdir(parents=True)
+    assert last_folder(index) == ""
+    _session(index, "old", str(repo), last_active="2026-01-01")
+    _session(index, "sub", str(repo / "frontend"), last_active="2026-01-02")
+    _session(index, "gone", str(tmp_path / "gone"), last_active="2026-01-03")
+    _session(index, "away", "/srv/app", node_id="bay", last_active="2026-01-04")
+    _session(index, "tried", str(package), last_active="2026-01-05")
+    assert os.path.samefile(last_folder(index), repo / "frontend")
+    assert last_folder(index, "bay") == "/srv/app"
+    assert last_folder(index, "elsewhere") == ""
+    names = [p["name"] for p in list_projects(index)["projects"]]
+    assert "kt-biome" not in names and "repo-x" in names

@@ -246,7 +246,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='graph-surface']").attributes("data-session")).toBe("g2")
     await w.find("[data-test='lab-back']").trigger("click")
     expect(w.find("[data-test='lab-focus']").exists()).toBe(false)
-    await w.find("[data-test='lab-tile-g1']").trigger("keydown", { key: "Enter" })
+    await w.find("[data-test='lab-tile-g1'] [data-test='lab-tile-look']").trigger("click")
     await w.get("[data-test='graph-surface']").trigger("contextmenu")
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
     document.querySelector("[role='menu']").dispatchEvent(escape)
@@ -526,6 +526,27 @@ describe("LabPage on a phone", () => {
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(false)
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)
+  })
+
+  it("lists the running sessions before their graph is there, and the same rows after", async () => {
+    const { live, w } = await mountLab(null)
+    const conversations = useConversationsStore()
+    const creatures = [{ creature_id: "c", name: "boss", running: true }]
+    conversations.rows = ["g1", "g2"].map((id) => ({
+      ...ABOUT[0],
+      ...{ id, runtime_id: id, saved_name: `${id}_saved`, title: id, creatures },
+    }))
+    await flushPromises()
+    const rows = () => w.findAll("[data-test^='lab-session-g']").map((row) => row.attributes())
+    const before = rows().map((row) => row["data-test"])
+    expect(before.sort()).toEqual(["lab-session-g1", "lab-session-g2"])
+    live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
+    await flushPromises()
+    expect(
+      rows()
+        .map((row) => row["data-test"])
+        .sort(),
+    ).toEqual(before)
   })
 
   it("says that a session waits, else what is being done, that it failed, or that it asked", async () => {

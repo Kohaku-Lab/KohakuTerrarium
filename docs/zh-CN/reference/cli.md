@@ -25,6 +25,16 @@ tags:
 | `--version` | 打印出版本、安装来源、包路径、Python 版本、executable、git commit（在 checkout 里也有 branch）。 |
 | `--verbose` | 配 `--version` 使用；加印完整的 commit、系统、处理器、当前文件夹、`$VIRTUAL_ENV`。 |
 
+## 语言
+
+`kt`、它的帮助和提问都用这台电脑的语言：简体中文、繁体中文、英文、日文、韩文或德文，[判断方式和斜杠命令一样](builtins.md#用户命令)。只让一个命令换成别的语言，就设置 `LC_ALL`：
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+在 PowerShell 里是 `$env:LC_ALL = "en_US.UTF-8"`，之后的命令都会用它。退出码、`--json` 的字段和日志，在每种语言里都一样。
+
 ---
 
 ## 核心指令
@@ -142,8 +152,10 @@ Positional：
 - 有好几个符合时（例如两个同名的），会全部列出来让你选。
 - 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
   或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
-  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不接任务，也不读标准输入。`--pwd` 是工作节点上的文件夹。
+  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；任务和标准输入的每一行也在那里做。`--pwd` 是工作节点上的文件夹。
   工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
+- 这台电脑上的 KT 开着的会话，`--task` 或标准输入的每一行会交给那个 KT 做，输出和 exit code 与 `kt run` 相同。
+  会话会继续开着；按 Ctrl+C 会停下这件工作。
 
 ### `kt list`
 
@@ -565,6 +577,14 @@ kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|de
 kt config node {show | set process <same|separate|default> | set idle_minutes <分钟|default>}
 ```
 
+### `kt config compaction`
+
+显示或设置由谁摘要长对话，以及闲置的对话从多少 token 起在供应商的缓存到期前摘要（[压缩](../guides/sessions.md#压缩)）。`on` 是 100,000 token。
+
+```
+kt config compaction {show | set model <供应商/名称|default> | set when_idle <token 数|on|off>}
+```
+
 ### `kt config logs`
 
 显示或设置 KT 几天后删除自己的[日志](configuration.md#日志文件-logsjson)；`0` 表示全部保留。
@@ -756,7 +776,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在终端里运行网页服务器，直到你按 Ctrl+C。
+在终端里运行网页服务器，直到你按 Ctrl+C。这台电脑上已经有你的 KT 在运行时，在终端里不加 `--host`、`--port`、`--dev` 的
+`kt web` 会说出它在哪里、打开它的页面，然后退出。
 
 ```
 kt web [flags]
@@ -765,9 +786,9 @@ kt web [flags]
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 在哪个地址上等连接。 |
-| `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
+| `--port` | int | `8001` | 绑定 port。被占用会自动递增。指定后，会在运行中的 KT 旁边再开一个。 |
 | `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
-| `--log-level` | 同 `kt run` | | |
+| `--log-level` | 同 `kt run` | `INFO`，写进日志文件 | 指定后，日志也会显示在终端里。 |
 
 ### `kt app`
 
@@ -1125,6 +1146,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每个供应商的 `api_key_env` 指到的变量。 |
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应时，记录它停在哪里。默认 `500`，最小 `20`；设为 `0` 则关闭。见[服务部署](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条此类日志之间的最短间隔（秒）。默认 `10`。 |
+| `KT_LOOP_END_SECONDS` | 服务器进程、`kt run`、`kt resume`：包的代码运行这么多秒都没有 `await` 就结束它；等待中的调用是十倍。默认 `60`；设为 `0` 则不结束。 |
 | `KT_SECRET_STORE` | API 密钥存放的位置：`file` 或 `keychain`。优先于设置里的开关，此时开关会锁定。 |
 | `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在自己的进程里运行，`same` 则在服务器里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆盖指定 shell 的 executable（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |

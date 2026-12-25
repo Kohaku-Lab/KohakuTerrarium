@@ -75,6 +75,33 @@ Add KT to the home screen of the phone or tablet, and it opens without the bars 
 Do this with a [fixed address](#the-ways-in) or in the home network. A temporary address is another
 one after each opening, and the icon would lead nowhere.
 
+### Notifications while KT is closed
+
+A phone can tell you that a creature waits for your answer, that a turn you asked for has ended,
+or what your [Gems](gems.md#how-it-tells-you) found out, while the page is closed and the phone is locked. On that phone open Settings → **Notifications**
+and switch on **Also when KT is closed**; **Try it** sends one at once. A tap opens the question. **When an answer is finished** and **When a Gems has a result**
+can be switched off by themselves. You answer in KT, not on the notification.
+
+- The page needs an `https` address: your own domain at Cloudflare, ngrok, or a proxy of your own.
+  The browser on the computer KT runs on needs none. The home network has no `https`, so a phone that comes in there gets no
+  notifications, and the page says so. A temporary address works until it is opened again, then a tap leads nowhere.
+- On an iPhone or iPad (iOS 16.4 or later) it works only for KT [on the home screen](#on-the-home-screen):
+  switch it on there.
+- An answer on one device takes the notification away on the others. A device on which KT is open in front of you gets none. A question that somebody has open on another device is sent only when they leave it unanswered.
+- When the browser changes its address at the push service, it tells KT by itself, also while no page is open.
+- Do several servers use one KT folder, such as the desktop app and `kt serve`? The device hears once of what happens in
+  any of them. A tap opens the server at which you switched it on: there you can read what is new, and answer a question
+  once its session is not open in another server any more.
+- A device gets nothing any more once you switch it off, remove it (on any device, on the same page), sign out
+  there, or remove its pairing.
+
+**What others get to see.** KT sends to no push service before you switched this on. From then on each
+notification goes through the push service of the browser's maker: Google for Chrome, Mozilla for Firefox,
+Apple for Safari, Microsoft for Edge. It sees the internet address of your computer, which subscription a message is for, when it was sent
+and roughly how long it is. It cannot read the text: that is encrypted for your browser (Web Push, RFC 8291).
+As the sender KT names the address of its project, nothing of you. KT keeps its key and the list
+of devices in the folder `push` of the [config folder](settings.md).
+
 ## The ways in
 
 | Way | Address | Encrypted |
@@ -148,6 +175,12 @@ opens it again. A page that is still open says so when its address was closed; a
 connection it comes back by itself.
 
 If KT has [user accounts](authentication.md), pairing comes first and the login after it.
+
+Everybody with an account brings their own phone: **Settings → Phone and remote** shows them the
+code and the address while an administrator has one open, they allow the phone by its number
+themselves, and remove it there again. The phone can do what the account it logs in with may do;
+opening, closing and setting up an address stays with administrators. While no address is open,
+the page shows its own one, which works in the same network.
 
 ## Paired devices
 

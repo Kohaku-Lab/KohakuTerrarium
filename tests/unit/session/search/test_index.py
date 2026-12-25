@@ -368,6 +368,7 @@ class TestSeveralWriters:
         try:
             assert behind.event_count("alice") == 1
             store.append_event("alice", "user_input", {"content": "needle 1"})
+            store.flush()
             open_memory(store=store).update("alice")
             memory = open_memory(store=behind)
             assert memory.update("alice") == 0

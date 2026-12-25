@@ -11,7 +11,7 @@ import os
 import re
 import struct
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,12 +59,22 @@ class FakePhone:
     mounting: int = 0
     # whether its screen is on
     lit: bool = True
+    # draws what a message changes in the app
+    draws: Callable[[], None] | None = None
+    # what a server that listens sends, and the names of those that run
+    sound: bytes = b"\0\0\0\0"
+    listeners: set[str] = field(default_factory=set)
 
     def drop(self, away: int = 0) -> None:
         """End every control connection, as the emulator does now and then."""
         self.away = away
         self.ended.set()
         self.ended = asyncio.Event()
+
+    def answer(self) -> None:
+        """Let the app draw what a key or text does in it."""
+        if self.draws is not None:
+            self.draws()
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -268,6 +278,10 @@ class FakeAndroid:
 
     async def _serve_phone(self, phone: FakePhone, request: str, reader, writer):
         kind, _, rest = request.partition(":")
+        if kind == "localabstract" and rest in phone.listeners:
+            writer.write(b"OKAY\0" + phone.sound)
+            await phone.ended.wait()
+            return
         if kind == "localabstract":
             if "scrcpy-program" not in "".join(phone.said):
                 writer.write(b"FAIL" + _counted(b"closed"))
@@ -282,6 +296,9 @@ class FakeAndroid:
             await _take_file(phone, reader, writer)
         elif kind == "exec" and "app_process" in rest:
             phone.said.append("scrcpy-program")
+            if " audio=true" in rest:
+                scid = rest.partition("scid=")[2].split()[0]
+                phone.listeners.add(f"scrcpy_{scid}")
             await reader.read()
         elif kind == "exec":
             data = phone.output(rest)
@@ -316,9 +333,11 @@ async def _read_messages(phone: FakePhone, reader, writer) -> None:
             case 0:
                 action, code, _, modifiers = await take(">Biii")
                 phone.told.append(("key", action, code, modifiers))
+                phone.answer()
             case 1:
                 (size,) = await take(">I")
                 phone.told.append(("text", (await reader.readexactly(size)).decode()))
+                phone.answer()
             case 2:
                 action, _, x, y, *size = await take(">BqiiHHHII")
                 phone.told.append(("touch", action, x, y, tuple(size[:2])))

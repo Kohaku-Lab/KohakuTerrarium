@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/features/memory/store/memoryApi", () => ({
-  memoryAPI: { read: vi.fn(), write: vi.fn(), takeOver: vi.fn() },
+  memoryAPI: { read: vi.fn(), write: vi.fn(), takeOver: vi.fn(), earlier: vi.fn() },
 }))
 
 import CreatureMemory from "@/features/memory/CreatureMemory.vue"
@@ -34,7 +34,8 @@ beforeEach(() => {
   // The server's rule: a base that is not the newest change saves nothing.
   memoryAPI.write.mockReset().mockImplementation(async (_s, _c, { name, text, base, where }) => {
     const own = kept.find(
-      (known) => known.name === name && known.where === "session" && known.change_id === base,
+      (known) =>
+        known.name === name && [known.where, where].includes("session") && known.change_id === base,
     )
     const now = kept.find((known) => known.name === name && known.where === where)
     if (now && now.change_id !== base) return { notes: kept, kept: project, team, conflict: now }
@@ -144,6 +145,29 @@ it("keeps a note for later sessions, under its own heading", async () => {
   await page.find('[data-test="memory-deleted"] button').trigger("click")
   await flushPromises()
   expect(row(page, "plan").attributes("data-where")).toBe("kept")
+
+  // And back into this session alone.
+  await row(page, "plan").find('[data-test="memory-here"]').trigger("click")
+  await flushPromises()
+  expect(kept.filter((known) => known.name === "plan")).toMatchObject([
+    { text: "one", where: "session" },
+  ])
+  expect(row(page, "plan").find('[data-test="memory-here"]').exists()).toBe(false)
+
+  await page.find('[data-test="memory-moved"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
+})
+
+it("names the moves of a note in words to a finger, which sees no titles", async () => {
+  vi.stubGlobal("matchMedia", (query) => ({ matches: query === "(pointer: coarse)" }))
+  const page = await open()
+  vi.unstubAllGlobals()
+  const keep = row(page, "plan").find('[data-test="memory-keep"]')
+  expect(keep.text()).not.toBe("")
+  await keep.trigger("click")
+  await flushPromises()
+  expect(row(page, "plan").attributes("data-where")).toBe("kept")
 })
 
 it("shares a note with the team only while there is one", async () => {
@@ -188,6 +212,7 @@ it("keeps over a kept note of that name only when asked", async () => {
   kept.push(note("plan", "older", "k1", { where: "kept" }))
   const page = await open()
   const own = () => page.find('[data-note="plan"][data-where="session"]')
+  expect(page.find('[data-test="memory-here"]').exists()).toBe(false)
   await own().find('[data-test="memory-keep"]').trigger("click")
   await flushPromises()
   const conflict = own().find('[data-test="memory-conflict"]')
@@ -307,4 +332,52 @@ it("carries neither a half-written note nor its failure to another creature", as
   expect(row(page, "plan").text()).toContain("one")
   expect(row(page, "plan").find("textarea").exists()).toBe(false)
   expect(page.find('[role="alert"]').exists()).toBe(false)
+})
+
+it("shows what a note said before, brings a deleted one back, and names what is out of date", async () => {
+  const lost = { name: "deploy", where: "kept", by: "creature:bob", at: 1 }
+  const texts = {
+    plan: [note("plan", "one\nand two", "c0")],
+    deploy: [note("deploy", "push", "d0")],
+  }
+  kept[0].earlier = true
+  memoryAPI.read.mockImplementation(async () => ({
+    notes: kept,
+    gone: [lost],
+    kept: project,
+    team,
+  }))
+  memoryAPI.earlier.mockReset().mockImplementation(async (_s, _c, name) => texts[name])
+  const page = await open()
+  expect(row(page, "key").find('[data-test="memory-earlier"]').exists()).toBe(false)
+  await row(page, "plan").find('[data-test="memory-earlier"]').trigger("click")
+  await flushPromises()
+  expect(
+    row(page, "plan")
+      .findAll("[data-gone]")
+      .map((line) => line.text()),
+  ).toEqual(["and two"])
+
+  const left = [{ words: "one", name: "key", where: "session" }]
+  const save = memoryAPI.write.getMockImplementation()
+  memoryAPI.write.mockImplementationOnce(async (...args) => ({
+    ...(await save(...args)),
+    stale: left,
+  }))
+  await row(page, "plan").find('[data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0].text).toBe("one\nand two")
+  await page.find('[data-test="memory-stale"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "key").find("textarea").element.value).toBe("x")
+
+  await page.setProps({ revision: 5 })
+  await flushPromises()
+  await page.find('[data-test="memory-gone"]').trigger("click")
+  await page.find('[data-test="memory-gone-show"]').trigger("click")
+  await flushPromises()
+  expect(page.find('[data-gone-note="deploy"]').text()).toContain("bob")
+  await page.find('[data-gone-note="deploy"] [data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0]).toMatchObject({ name: "deploy", text: "push", where: "kept" })
 })

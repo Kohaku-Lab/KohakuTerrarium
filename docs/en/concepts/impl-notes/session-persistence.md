@@ -79,6 +79,22 @@ with tables:
    `widget_close` with the reason `cancelled`. It belongs to no turn, so it
    counts in every branch that shows the card.
 
+### What a creature is told after KT ended
+
+Each creature comes back as it was: stopped, paused, or running. What it lost is told
+to it once, in one note that its model reads with the next message, however often KT
+ends before that:
+
+- the jobs it had started and that were ended with KT;
+- messages of other creatures and channels, and triggers, that waited for its turn and
+  that it had not read (`state["mail:<agent>"]` holds them until then).
+
+What the user typed and no turn had taken waits as it was typed. After a server start a
+creature in the middle of a turn goes on by itself, with the text it had begun in its
+conversation; a creature that worked on a Drive gets the Drive again instead. A session
+that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
+pauses and starts stopped creatures.
+
 ### A turn that is answered again
 
 A retry opens a new branch of the turn, and a branch is read by itself. So the
@@ -123,6 +139,14 @@ pages of 1 KB, and what comes close together shares one commit:
 
 A crash therefore loses at most the last moment of an answer that was cut off
 anyway.
+
+A commit outlives the end of KT, however it ends. The system writes it to the drive a
+little later, so a power cut may take the last seconds. What a user typed is the
+exception: a message, its edit or withdrawal, and a message in a room are shown as
+sent only once the drive has them, together with everything recorded before them.
+That costs about a millisecond for each on an SSD and one turn of the disk on a hard
+drive. The host does the same with what waits for a machine that is away. On macOS a
+drive may still hold it in its own cache.
 
 ### Session formats
 

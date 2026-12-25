@@ -3,15 +3,16 @@
     <template #projects><RailProjects /></template>
   </LabTouch>
   <LabDesktop v-else :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
-  <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" :initial-pwd="start.pwd" @close="start = null" />
+  <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" :initial-pwd="start.pwd" :initial-node="start.node" @close="start = null" />
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { onBeforeUnmount, ref } from "vue"
 
 import { useLabBench } from "@/features/lab/composables/useLabBench"
 import { useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useSessionActions } from "@/features/lab/composables/useSessionActions"
+import { useRoomsStore } from "@/features/room/store/rooms"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { LabDesktop } from "@/features/shell/macro/lazyParts"
 import { LabTouch, RailProjects } from "@/features/shell/touch/lazyParts"
@@ -27,11 +28,12 @@ const { isCompact } = useDensity()
 const bench = useLabBench()
 const recent = useRecentSessions(bench.runningKey)
 const actions = useSessionActions()
+onBeforeUnmount(useRoomsStore().watch())
 const start = ref(null)
 let opened = 0
 
 function openNew(quick) {
   opened += 1
-  start.value = { key: opened, kind: quick?.kind || "creature", configPath: quick?.configPath || "", pwd: quick?.pwd || "" }
+  start.value = { key: opened, kind: quick?.kind || "creature", configPath: quick?.configPath || "", pwd: quick?.pwd || "", node: quick?.node || "_host" }
 }
 </script>

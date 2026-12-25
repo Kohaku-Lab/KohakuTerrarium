@@ -10,6 +10,11 @@ from kohakuterrarium.llm.codex.image.budget import (
     save_image_count,
     valid_image_count,
 )
+from kohakuterrarium.llm.profiles.compact_idle import (
+    DEFAULT_TOKENS,
+    get_compact_when_idle,
+    set_compact_when_idle,
+)
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.llm.default import (
@@ -19,6 +24,8 @@ from kohakuterrarium.studio.identity.llm.default import (
     set_default,
 )
 from kohakuterrarium.studio.manage.know.settings.write.kinds import (
+    NO,
+    YES,
     Value,
     group,
     one_of,
@@ -58,14 +65,29 @@ MODELS = group(
         )
     ],
     _use_model,
-    "New creatures start with it; the ones there are keep their model.",
+    "New creatures start with it; the ones there are keep their model. For one of those: "
+    "kt_change(action='model', at=SESSION/CREATURE, args={'model': NAME}).",
 )
 
 
-def _use_compact_model(here: Any, new: dict[str, Any]) -> None:
-    _, error = choose_compact_model(_model(new["model"]))
-    if error:
-        raise InvalidRequestError(error)
+def _set_compactions(here: Any, new: dict[str, Any]) -> None:
+    if "model" in new:
+        _, error = choose_compact_model(_model(new["model"]))
+        if error:
+            raise InvalidRequestError(error)
+    if "when_idle" in new:
+        set_compact_when_idle(new["when_idle"])
+
+
+def _idle_tokens(given: Any) -> int:
+    """A number of tokens; on is the default one."""
+    if not isinstance(given, (int, float)) or isinstance(given, bool):
+        word = str(given).strip().lower()
+        if word in YES | NO:
+            return DEFAULT_TOKENS if word in YES else 0
+    if (tokens := whole(given)) < 0:
+        raise ValueError(given)
+    return tokens
 
 
 COMPACTIONS = group(
@@ -75,11 +97,19 @@ COMPACTIONS = group(
             "a model as provider/name from kt_look at='settings/models', or none: each "
             "creature's own",
             lambda here: get_compact_model(),
-        )
+        ),
+        Value(
+            "when_idle",
+            "from how many tokens on a conversation is summarized once while nobody is "
+            "there, shortly before the provider's cache of it runs out and only if that "
+            f"is cheaper: a whole number, on ({DEFAULT_TOKENS}) or off",
+            lambda here: get_compact_when_idle(),
+            _idle_tokens,
+        ),
     ],
-    _use_compact_model,
+    _set_compactions,
     "It holds from the next compaction on, for running creatures too. A creature that "
-    "names a model for it in its own settings keeps that one.",
+    "names a model or a number for it in its own settings keeps that one.",
 )
 
 

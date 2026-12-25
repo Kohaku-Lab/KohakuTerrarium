@@ -7,6 +7,7 @@ from concurrent.futures import Future
 from functools import cache, partial
 from pathlib import Path
 
+from kohakuterrarium.session.pearls.record import EVENT_TYPE as PEARL
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.run_state import read_run
@@ -34,7 +35,8 @@ def _snapshot_entry(store: SessionStore, known: dict | None) -> SessionIndexEntr
     heard = heard_before(known, meta)
     # The preview and the exchange come from the same conversation.
     conversation = cache(partial(said_with, store))
-    with SessionReadView(store._path) as reader:
+    # What waits says nothing of vectors and need not be committed for this.
+    with store.soon(), SessionReadView(store._path) as reader:
         vectors = _has_vector_index(reader, Path(store._path))
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
@@ -65,7 +67,8 @@ class SessionIndexHook:
 
     A snapshot runs on the store's affinity thread, then the index's shared
     writer persists it. At most one refresh is outstanding per hook. Events that
-    are not due yet are written once the time is up, also when none follows.
+    are not due yet are written once the time is up, also when none follows; a new version
+    of a pearl is due at once.
     Periodic refreshes are asynchronous; ``flush`` forces a current snapshot and waits,
     while ``detach`` stops accepting events and drains outstanding work.
     These lifecycle barriers must be called outside the store worker.
@@ -113,7 +116,7 @@ class SessionIndexHook:
             return
 
         def _on_event(key: str, data: dict) -> None:
-            self._on_event()
+            self._on_event(at_once=data.get("type") == PEARL)
 
         self._listener = _on_event
         self._store.subscribe(_on_event)
@@ -192,7 +195,7 @@ class SessionIndexHook:
             except RuntimeError as exc:
                 logger.debug("index refresh came after the store", error=str(exc))
 
-    def _on_event(self) -> None:
+    def _on_event(self, *, at_once: bool = False) -> None:
         with self._lock:
             if not self._attached:
                 return
@@ -200,7 +203,8 @@ class SessionIndexHook:
             if self._pending is not None and not self._pending.done():
                 return
             if (
-                self._unflushed_events >= self._n
+                at_once
+                or self._unflushed_events >= self._n
                 or time.monotonic() - self._last_push >= self._s
             ):
                 self._schedule_locked()

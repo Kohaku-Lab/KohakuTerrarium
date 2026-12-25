@@ -32,9 +32,21 @@ _BUDGETS = {
 # What KT itself writes as the reason of a block.
 _CAUSES = {
     "delivery_dead_lettered": "its turns failed",
-    "readiness_error": "its kind could not tell whether it goes on",
+    "readiness_error": "it could not be determined whether it goes on",
     "verification rejected": "the user sent it back",
+    "assignee_removed": "the creature that had it was removed",
+    "reconcile_invalid_topology": "the creature that had it is not in this graph any more",
+    "resume_unresolved_assignee": "the creature that had it did not come back",
+    "user_interrupted": "you interrupted its turn",
 }
+_DELIVERIES = {
+    "claimed": "on its way",
+    "admitted": "delivered",
+    "acknowledged": "done",
+    "retry_wait": "retrying",
+    "dead_letter": "undeliverable",
+}
+_REASONS = {"dependency_ready": "dependency ready", "manual_wake": "woken by hand"}
 
 
 @dataclass(frozen=True)
@@ -165,14 +177,29 @@ def in_english(text: str, /, **values: Any) -> str:
     return text.format(**values)
 
 
+def cause_text(reason: str, say: Callable[..., str] = in_english) -> str:
+    """The reason of a status: KT's own in words, that of a creature as it gave it."""
+    return say(_CAUSES[reason]) if reason in _CAUSES else reason
+
+
+def reason_text(delivery: DriveDelivery, say: Callable[..., str] = in_english) -> str:
+    """Why the Drive got this turn, for example ``woken by hand``."""
+    return say(_REASONS.get(delivery.reason, delivery.reason))
+
+
+def delivery_text(delivery: DriveDelivery, say: Callable[..., str] = in_english) -> str:
+    """What became of a turn and why the Drive got it."""
+    state = say(_DELIVERIES.get(delivery.state, delivery.state))
+    return f"{state} · {reason_text(delivery, say)}"
+
+
 def stop_text(
     stop: Mapping[str, Any] | None, say: Callable[..., str] = in_english
 ) -> str:
     """Why a Drive stopped, for example ``stopped: 40 of 40 runs used``."""
     if not stop:
         return ""
-    why = _CAUSES.get(stop["text"], stop["text"])
-    why = say(why) if stop["text"] in _CAUSES else why
+    why = cause_text(stop["text"], say)
     match stop["reason"]:
         case "turns" | "tool_calls" | "time" as what:
             scale = 60 if what == "time" else 1
@@ -202,7 +229,10 @@ def standing_word(row: Mapping[str, Any]) -> str:
 __all__ = [
     "Stop",
     "ask_readiness",
+    "cause_text",
+    "delivery_text",
     "last_line",
+    "reason_text",
     "standing_word",
     "stop_of",
     "stop_text",

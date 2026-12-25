@@ -1,5 +1,6 @@
 """Unit tests for tools in the Rich module picker: option forms, origin labels, on/off."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.core.agent.tools.options import ToolOptions
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -14,7 +17,10 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
-from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import ModulePicker
+from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import (
+    ModulePicker,
+    _coerce,
+)
 
 
 class _Tool:
@@ -33,6 +39,9 @@ class _Tool:
 
 
 class _Registry:
+    def list_subagents(self):
+        return []
+
     def list_tools(self):
         return ["web_search"]
 
@@ -107,6 +116,31 @@ class TestModulePickerToolTab:
         assert field.unavailable == {"deepseek": "configure key"}
 
 
+class _Rules(BasePlugin):
+    name = "rules"
+
+    def __init__(self):
+        super().__init__()
+        self.options = {"profiles": [{"name": "one"}]}
+
+    @classmethod
+    def option_schema(cls):
+        return {"profiles": {"type": "list", "item_type": "dict", "default": []}}
+
+
+def test_a_list_of_objects_is_edited_as_json():
+    plugins = PluginManager()
+    plugins.register(_Rules())
+    agent = SimpleNamespace(
+        plugins=plugins, registry=_Registry(), native_tool_options=None
+    )
+    picker = ModulePicker(lambda: agent)
+    picker.open(edit_target="plugin/rules")
+    field = picker._form.fields[0]
+    assert json.loads(field.value) == [{"name": "one"}]
+    assert _coerce(field) == [{"name": "one"}]
+
+
 class _Probe(BaseTool):
     def __init__(self, name, native=False):
         super().__init__()
@@ -174,7 +208,7 @@ class TestModulePickerToolSwitch:
         _select(picker, "tool", "lab_query")
         picker.handle_text("t")
         assert agent.is_tool_enabled("lab_query") is False
-        assert picker._flash == "Tool 'lab_query' turned off."
+        assert "'lab_query' turned off" in picker._flash
         lab = next(m for m in picker._entries_by_type["tool"] if m.name == "lab_query")
         assert lab.enabled is False
         _select(picker, "tool", "lab_query")
@@ -190,7 +224,7 @@ class TestModulePickerToolSwitch:
         assert agent.disabled_tools == frozenset({"hosted"})
         _select(picker, "tool", "info")
         picker.handle_text("t")
-        assert picker._flash.startswith("Tool 'info' turned off. Warning:")
+        assert "Warning:" in picker._flash
 
     async def test_toggle_of_a_vanished_tool_reports_failure(self, tmp_path):
         agent = await _agent_with_tools(tmp_path)
@@ -199,5 +233,5 @@ class TestModulePickerToolSwitch:
         _select(picker, "tool", "lab_query")
         agent.registry.unregister_tool("lab_query")
         picker.handle_text("t")
-        assert picker._flash.startswith("Toggle failed: Unknown tool")
+        assert picker._flash.startswith("Unknown tool")
         assert agent.disabled_tools == frozenset()

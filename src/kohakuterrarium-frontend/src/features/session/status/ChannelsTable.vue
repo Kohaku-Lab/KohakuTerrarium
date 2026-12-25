@@ -30,7 +30,7 @@
             <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro font-bold">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
           </td>
           <td class="px-4 py-1.5 text-right">
-            <button class="px-2 py-0.5 rounded border kt-v2-line text-warm-600 dark:text-warm-300 hover:text-iolite hover:border-iolite/40" @click.stop="openChat(row.name)">{{ t("status.openChat") }}</button>
+            <button class="px-2 py-0.5 rounded border kt-v2-line text-warm-600 dark:text-warm-300 hover:text-iolite hover:border-iolite/40" :aria-label="`${t('status.openChat')}: ${row.name}`" @click.stop="openChat(row.name)">{{ t("status.openChat") }}</button>
           </td>
         </tr>
       </tbody>

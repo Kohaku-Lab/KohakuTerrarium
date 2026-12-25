@@ -23,6 +23,8 @@ whole_diff = deferred("kohakuterrarium.utils.gitview:whole_diff")
 MAX_COPIED = 50 * 1024 * 1024
 _LINK = re.compile(r"https?://\S+", re.IGNORECASE)
 _GIT_DIFF = re.compile(r"git diff(?: ([^\s.-][^\s]*?)(?:\.\.\.?([^\s.-]\S*)?)?)?")
+_PATCH = re.compile(r"\.(?:diff|patch)$", re.IGNORECASE)
+_CHANGED = re.compile(rb"^diff --git |^--- [^\n]*\n\+\+\+ ", re.MULTILINE)
 _NUMBERED = re.compile(r"(.+?)(?: version |@)(\d+)")
 
 
@@ -78,6 +80,20 @@ async def shown_items(
 def is_diff(entry: Any) -> bool:
     """Whether an entry of ``show`` is a change KT reads from Git."""
     return isinstance(entry, str) and entry.strip().startswith("git diff")
+
+
+def path_of(entry: Any, context: ToolContext | None) -> str:
+    """The file an entry of ``show`` names, or the folder of a diff; "" for neither."""
+    text = str(entry).strip()
+    if context is None or not isinstance(entry, str) or _LINK.fullmatch(text):
+        return ""
+    if is_diff(text):
+        return str(context.working_dir)
+    try:
+        path = resolve_tool_path(text, context)
+        return str(path) if path.is_file() else ""
+    except (OSError, ValueError):
+        return ""
 
 
 async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
@@ -167,12 +183,21 @@ def kept_as(item: dict[str, Any], question_id: str) -> str:
     return f"questions/{question_id}/{item['sha256'][:16]}/{safe}"
 
 
+def _files_in(patch: bytes) -> int:
+    """How many files a patch changes."""
+    heads = [found[0] for found in _CHANGED.finditer(patch)]
+    # Git writes a line of its own above the two names, which others leave out.
+    return heads.count(b"diff --git ") or len(heads)
+
+
 async def _copy(
     item: dict[str, Any], data: bytes, shelf: Shelf, question_id: str
 ) -> dict[str, Any]:
     """What tells a content from another one, and the address of the copy made of it."""
     digest = hashlib.sha256(data).hexdigest()
     about: dict[str, Any] = {"size": len(data), "sha256": digest}
+    if _PATCH.search(item["name"]):
+        about["files"] = _files_in(data)
     if shelf.keep is None:
         return about
     relative = kept_as(item | about, question_id)
@@ -183,4 +208,12 @@ async def _copy(
     return about
 
 
-__all__ = ["SentFile", "Shelf", "is_diff", "kept_as", "shelf_of", "shown_items"]
+__all__ = [
+    "SentFile",
+    "Shelf",
+    "is_diff",
+    "kept_as",
+    "path_of",
+    "shelf_of",
+    "shown_items",
+]

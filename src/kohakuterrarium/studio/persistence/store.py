@@ -19,7 +19,7 @@ from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.files import session_file_of
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.search.index_files import FOLDER as SEARCH_FOLDER
 from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store import SessionStore
@@ -39,6 +39,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
 )
+from kohakuterrarium.studio.persistence.kept_keys import drop_unused, keys_of
 from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
     sidecar_path_for,
@@ -56,6 +57,7 @@ from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 screen_pictures = deferred_module("kohakuterrarium.screen.kept")
@@ -102,7 +104,8 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
     try:
         groups = session_file_groups(session_dir)
         older = {found.path for group in groups for found in group[1:]}
-        for folder in (session_dir, session_dir / MIRROR_FOLDER):
+        folders = (session_dir, session_dir / MIRROR_FOLDER)
+        for folder in dict.fromkeys((*folders, *map(on_this_computer, folders))):
             for kind, size in _sizes_in(folder, older):
                 sizes[kind] += size
     except OSError as exc:
@@ -396,7 +399,8 @@ def delete_session_files(
 
     With ``artifacts`` its pictures, videos and other files go too, unless
     another saved session may show them, which ``shared`` says when it is known. The
-    pictures kept of screens go in any case but that one.
+    pictures kept of screens go in any case but that one, and what the key store has
+    for the session unless another one needs it.
     An empty result means that no session has exactly this name. Index entries are
     purged immediately so list and stats views do not retain deleted sessions until
     reconciliation. Occupancy uses canonical source identities; writer/Drive locks
@@ -407,6 +411,7 @@ def delete_session_files(
     if not targets:
         return []
 
+    keys = keys_of(*targets)
     with held_for_deletion(targets):
         screens = [artifacts_folder(path) / screen_pictures.FOLDER for path in targets]
         elsewhere = shared
@@ -430,16 +435,19 @@ def delete_session_files(
     for path in targets:
         _live.forget(path)
         forget_kept(path)
+    drop_unused(keys, *targets)
     return deleted
 
 
 def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
     """Delete one session file if ``unneeded`` says so while nobody else can write it."""
+    keys = keys_of(path)
     with held_for_deletion([path]):
         if not unneeded():
             return False
         remove_files([path], index_files(path))
     _purge_index_entries([path], path.parent)
+    drop_unused(keys, path)
     return True
 
 

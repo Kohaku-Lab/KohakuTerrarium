@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from kohakuterrarium.modules.trigger.base import BaseTrigger, weak_reference
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Tell, in_steps, part
 
 logger = get_logger(__name__)
 
@@ -49,6 +50,8 @@ class TriggerManager:
         self._process_event = process_event
         self._post_event = post_event
         self._running_turn = running_turn
+        # Hears what the user has to know of a trigger from outside KT.
+        self.tell_note: Tell | None = None
         # Observers receive each firing without participating in delivery.
         self.on_trigger_fired: Callable[[str, Any], None] | None = None
         # Pausing blocks loops before they consume another source event.
@@ -307,6 +310,7 @@ class TriggerManager:
         events without ever waiting is paced by the turn as well.
         """
         unpaced = 0
+        of = part(trigger_id, trigger, tell=self.tell_note)
         while trigger.is_running:
             try:
                 # Gate before source consumption so pausing cannot lose an event.
@@ -315,7 +319,7 @@ class TriggerManager:
                     break
                 waited: list[bool] = []
                 asyncio.get_running_loop().call_soon(waited.append, True)
-                event = await trigger.wait_for_trigger()
+                event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
                 if event:
                     trigger_id = next(
@@ -334,6 +338,7 @@ class TriggerManager:
                     # Record only material scheduling delays to avoid telemetry noise.
                     self._maybe_emit_schedule_drift(trigger_id, trigger, event)
                     if self._post_event is None:
+                        self._sign(trigger_id, event)
                         self._fire_notification(trigger_id, event)
                         await self._process_event(event)
                         continue
@@ -346,6 +351,9 @@ class TriggerManager:
                         # Others wait for the end of a joined turn as well.
                         if end := turn_end or self._running_turn():
                             await asyncio.wait({end})
+                elif not waited:
+                    # One that returns nothing without waiting leaves time to the rest.
+                    await asyncio.sleep(UNPACED_DELAY_S)
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -374,8 +382,15 @@ class TriggerManager:
 
         Returns the future of the turn the event opens, if there is one.
         """
+        self._sign(trigger_id, event)
         self._fire_notification(trigger_id, event)
         return self._post_event(event)
+
+    def _sign(self, trigger_id: str, event: Any) -> None:
+        """Say above a trigger's own prompt that nobody typed it, and what fired."""
+        prompt = getattr(self._triggers.get(trigger_id), "prompt", None)
+        if prompt and event.prompt_override == prompt:
+            event.prompt_override = f"[Trigger {trigger_id} fired]\n{prompt}"
 
     def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
         """Queue events that a trigger had received when it was taken away."""

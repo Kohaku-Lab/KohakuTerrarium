@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal import client as client_module
 from kohakuterrarium.laboratory._internal.app.rights import HOST, WorkerRights
 from kohakuterrarium.laboratory._internal.client import (
@@ -23,8 +24,10 @@ from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
 )
+from kohakuterrarium.laboratory.adapters import TerrariumEventsAdapter
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from tests.helpers.lab_sockets import join, laboratory, make_older
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
@@ -50,15 +53,15 @@ def test_a_worker_fits_a_host_that_is_as_new_or_newer():
 ASKED_OF_HOSTS = {
     "1.1": {
         "studio.identity": "get_api_key get_codex_token get_compact_model"
-        " get_default_model get_profile",
+        " get_default_model get_profile get_session_summary",
         "terrarium.broadcast": "heard_in hears hears_less inject subscribe"
         " unsubscribe",
         "terrarium.group": "act call_off drives files is_awaited machines parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
-        "terrarium.session.sync": "artifact_end artifact_piece artifacts channel drives"
-        " drives_piece ends event meta part_done run_piece runs state state_piece"
-        " withdraw",
+        "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"
+        " conversation_piece drives drives_piece ends event meta part_done run_piece"
+        " runs state state_piece withdraw",
         "terrarium.stream": "frame",
         "terrarium.team": "changed",
     }
@@ -107,6 +110,44 @@ async def test_a_worker_with_an_older_kohakuterrarium_does_what_it_can(monkeypat
         await service.come_back()
         await wait_until(lambda: "tea?" in read_by(a), timeout=20)
         assert read_by(a).count("tea?") == 1
+
+
+class _OtherEvents(TerrariumEventsAdapter):
+    """A worker that lacks one kind of event and tells of one that nobody else knows."""
+
+    telling = False
+
+    async def _handle(self, msg):
+        named = (msg.body.get("filter") or {}).get("kinds") or []
+        if "creature_look" in named:
+            raise ValueError("'creature_look' is not a valid EventKind")
+        answer = await super()._handle(msg)
+        event = {"kind": "of_another_version", "creature_id": "a"}
+        frame = {"stream_id": msg.body["stream_id"], "event": event}
+        await self._send_frame(msg.sender_node, frame)
+        self.telling = True
+        return answer
+
+
+async def test_events_are_heard_from_a_worker_that_knows_other_ones():
+    kinds = {EventKind.CREATURE_LOOK, EventKind.CREATURE_ADDED}
+    heard = []
+
+    async def listen(service):
+        async for event in service.subscribe(EventFilter(kinds=kinds)):
+            heard.append((event.kind, event.creature_id))
+
+    async with two_workers() as (service, engines, w1, _w2):
+        adapter = _OtherEvents(engines["w1"], w1)
+        listening = asyncio.create_task(listen(service))
+        await wait_until(lambda: adapter.telling)
+        info = await service.add_creature(AgentConfig(name="ann"), on_node="w1")
+        await service.stop_creature(info.creature_id)
+        again = await service.add_creature(AgentConfig(name="ben"), on_node="w1")
+        await wait_until(lambda: len(heard) >= 2)
+        listening.cancel()
+    added = EventKind.CREATURE_ADDED
+    assert heard == [(added, info.creature_id), (added, again.creature_id)]
 
 
 async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, caplog):

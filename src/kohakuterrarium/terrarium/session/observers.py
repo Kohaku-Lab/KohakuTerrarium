@@ -5,7 +5,7 @@ which calls each listener ``(graph_id, store)`` whenever a graph gets a store
 it did not hold before or a different store than it held (graph merges and
 splits re-key stores this way). ``opening`` listeners are called ``(graph_id, path)``
 before a new session file is made for a graph, ``saved`` listeners like the first
-after each graph checkpoint, ``gone`` listeners when a graph gives up its
+after each graph checkpoint and :func:`announce_change`, ``gone`` listeners when a graph gives up its
 store, ``emptied`` ones when the last creature of a graph was removed, before
 the store closes. Higher tiers (the Lab worker, Studio's
 live-session list) subscribe without the engine knowing about them.
@@ -95,3 +95,10 @@ def observe_session_stores(
     if emptied is not None and emptied not in observing._emptied_listeners:
         observing._emptied_listeners.append(emptied)
     return observing
+
+
+def announce_change(engine: Any, graph_id: str) -> None:
+    """Tell the ``saved`` listeners that the metadata of a graph's session changed."""
+    stores = getattr(engine, "_session_stores", None)
+    if isinstance(stores, ObservingSessionStores):
+        stores.announce_save(graph_id)

@@ -27,7 +27,11 @@ classifiers = [
 ]
 dependencies = [
     # Core
-    "httpx>=0.27.0",
+    # 0.28 knows socks5h.
+    "httpx[socks]>=0.28.0",
+    # A SOCKS proxy for websockets, and for the launcher, dulwich and pip.
+    "python-socks>=2.5",
+    "PySocks>=1.7.1",
     # 2.32.0 is the first SDK whose responses.connect() takes max_retries.
     "openai>=2.32.0",
     "anthropic>=1.0.0,<2",
@@ -66,9 +70,13 @@ dependencies = [
     # [standard] (uvloop/httptools/watchfiles) is stripped on Android by
     # packaging/android/postcreate.py; pip installs get the full set.
     "uvicorn[standard]>=0.34.0",
-    "websockets>=10.4",
+    # 15 is the first that takes a proxy.
+    "websockets>=15.0",
     # API auth (L4 multi-user accounts); used only under api/auth/.
     "bcrypt>=4.0.0",
+    # Seals notifications for closed pages (Web Push); used only under api/push/. The
+    # floor is what Chaquopy has.
+    "cryptography>=42.0.0",
     # QR codes for `kt admin show-host-qr` (tiny, no PIL transitive).
     "segno>=1.6.0",
     # Web tools
@@ -154,6 +162,12 @@ browser-use = [
     "playwright>=1.64",
 ]
 
+# Opens every kind of sound and video. It holds FFmpeg with GPL parts, so nothing that is
+# packaged includes it: KT downloads it when the user asks for it.
+media = [
+    "av>=14.2.0",
+]
+
 # The program beside a creature's Linux screen. The Docker desktop brings its own.
 computer-use = [
     "python-xlib>=0.33",
@@ -188,6 +202,7 @@ dev = [
     "psutil>=5.9",
     "keyring>=25.0.0",
     "python-xlib>=0.33",
+    "av>=14.2.0",
     "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",

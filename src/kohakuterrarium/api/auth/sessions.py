@@ -1,4 +1,4 @@
-"""Create, validate, refresh, and delete browser sessions.
+"""Validate, refresh, and delete browser sessions.
 
 Session identifiers are high-entropy values rotated at login and stored verbatim so
 request-time ``last_seen`` updates can address rows directly. Validation requires an
@@ -9,8 +9,8 @@ freshness.
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from kohakuterrarium.api.auth.crypto import generate_session_id
 from kohakuterrarium.api.auth.models import User, user_from_row
+from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
 
 # A last use is written again only once the stored one is this old.
 LAST_USE_SECONDS = 10
@@ -34,26 +34,6 @@ def _iso_minutes_ago(minutes: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
 
 
-def create_session(
-    conn: sqlite3.Connection,
-    user_id: int,
-    *,
-    expire_hours: int,
-    user_agent: str | None = None,
-) -> tuple[str, str]:
-    """Insert a new session row; return ``(session_id, expires_at)``."""
-    session_id = generate_session_id()
-    expires_at = _iso_in(expire_hours)
-    created_at = _iso_now()
-    conn.execute(
-        "INSERT INTO sessions(session_id, user_id, expires_at, "
-        "created_at, user_agent, last_seen) VALUES (?, ?, ?, ?, ?, ?)",
-        (session_id, user_id, expires_at, created_at, user_agent, created_at),
-    )
-    conn.commit()
-    return session_id, expires_at
-
-
 def get_session_user(
     conn: sqlite3.Connection,
     session_id: str,
@@ -63,17 +43,25 @@ def get_session_user(
     """Return the user only when the session and account remain active."""
     if not session_id:
         return None
-    row = conn.execute(
-        """
-        SELECT u.id, u.username, u.role, u.is_active,
-               u.created_at, u.last_login_at, u.kind, u.folders,
-               s.expires_at, s.last_seen
-        FROM sessions s
-        JOIN users u ON u.id = s.user_id
-        WHERE s.session_id = ?
-        """,
-        (session_id,),
-    ).fetchone()
+    # Before the database: a login that is being saved is in both for a moment.
+    if unsaved := unsaved_logins(conn).by_session(session_id):
+        row = conn.execute(
+            "SELECT id, username, role, is_active, created_at, last_login_at, kind, "
+            "folders, ? AS expires_at, ? AS last_seen FROM users WHERE id = ?",
+            (unsaved.expires_at, unsaved.last_seen, unsaved.user_id),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            """
+            SELECT u.id, u.username, u.role, u.is_active,
+                   u.created_at, u.last_login_at, u.kind, u.folders,
+                   s.expires_at, s.last_seen
+            FROM sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.session_id = ?
+            """,
+            (session_id,),
+        ).fetchone()
     if row is None:
         return None
     if not row["is_active"]:
@@ -99,6 +87,9 @@ def touch_last_seen(
     """
     if not session_id:
         return
+    if unsaved := unsaved_logins(conn).by_session(session_id):
+        unsaved.last_seen, unsaved.expires_at = _iso_now(), _iso_in(expire_hours)
+        return
     try:
         conn.execute(
             "UPDATE sessions SET last_seen = ?, expires_at = ? WHERE session_id = ? "
@@ -115,6 +106,9 @@ def session_expiry(
     conn: sqlite3.Connection, session_id: str, user_id: int
 ) -> str | None:
     """When a session of ``user_id`` ends; None when it is not theirs."""
+    unsaved = unsaved_logins(conn).by_session(session_id)
+    if unsaved is not None and unsaved.user_id == user_id:
+        return unsaved.expires_at
     row = conn.execute(
         "SELECT expires_at FROM sessions WHERE session_id = ? AND user_id = ?",
         (session_id, user_id),
@@ -125,6 +119,8 @@ def session_expiry(
 def delete_session(conn: sqlite3.Connection, session_id: str) -> bool:
     if not session_id:
         return False
+    if unsaved_logins(conn).end(lambda one: one.session_id == session_id):
+        return True
     cur = conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
     conn.commit()
     return cur.rowcount > 0
@@ -132,9 +128,17 @@ def delete_session(conn: sqlite3.Connection, session_id: str) -> bool:
 
 def delete_user_sessions(conn: sqlite3.Connection, user_id: int) -> int:
     """Invalidate every browser session owned by the user."""
+    unsaved = unsaved_logins(conn).end(lambda one: one.user_id == user_id)
     cur = conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
     conn.commit()
-    return cur.rowcount
+    return cur.rowcount + unsaved
+
+
+def session_ids_of(conn: sqlite3.Connection, user_id: int) -> list[str]:
+    """The sessions of the user, also those that have run out."""
+    unsaved = [one.session_id for one in unsaved_logins(conn).of(user_id)]
+    rows = conn.execute("SELECT session_id FROM sessions WHERE user_id = ?", (user_id,))
+    return unsaved + [row["session_id"] for row in rows]
 
 
 def gc_expired(conn: sqlite3.Connection) -> int:
@@ -145,12 +149,12 @@ def gc_expired(conn: sqlite3.Connection) -> int:
 
 
 __all__ = [
-    "create_session",
     "delete_session",
     "delete_user_sessions",
     "gc_expired",
     "get_session_user",
     "iso_last_use_due",
     "session_expiry",
+    "session_ids_of",
     "touch_last_seen",
 ]

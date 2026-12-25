@@ -139,7 +139,7 @@ describe("MachineNotice", () => {
     const w = notice(["lab-pc"])
     await at(w, "resume").trigger("click")
     await flushPromises()
-    expect(ElMessage.error).toHaveBeenCalledWith(expect.stringContaining("disk full"))
+    expect(ElMessage.error.mock.lastCall[0].message).toContain("disk full")
     expect(at(w, "resume").attributes("disabled")).toBeUndefined()
   })
 })

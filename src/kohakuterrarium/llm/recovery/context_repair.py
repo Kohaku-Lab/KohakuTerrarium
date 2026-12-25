@@ -9,9 +9,11 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from kohakuterrarium.llm.media.played import PART_TYPES
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
+from kohakuterrarium.llm.recovery.recordings import names_recording
 
-MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image"})
+MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image", *PART_TYPES})
 REASON_LIMIT = 300
 _HTML_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 
@@ -28,6 +30,12 @@ def _short(reason: str) -> str:
 def media_note(count: int, reason: str) -> str:
     """Text that replaces removed media, telling the model what happened."""
     why = _short(reason) or "the provider rejected the request"
+    if names_recording(why):
+        return (
+            f"[{count} recording(s) or image(s) removed: the model provider rejected the "
+            f"request ({why}). They were neither heard nor seen. If one is still needed, "
+            "read a shorter part of it with offset and limit, in seconds.]"
+        )
     return (
         f"[{count} image(s) removed: the model provider rejected the request "
         f"({why}). The image(s) were not seen. If they are still needed, read "
@@ -80,7 +88,7 @@ def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
 def strip_media(
     messages: list[dict[str, Any]], scope: RepairScope, reason: str = ""
 ) -> tuple[int, list[dict[str, Any]]]:
-    """Replace image parts with a note; ``newest`` edits one message, ``all`` every one."""
+    """Replace media parts with a note; ``newest`` edits one message, ``all`` every one."""
     counts = [_media_count(message) for message in messages]
     targets = [i for i, count in enumerate(counts) if count]
     if not targets:

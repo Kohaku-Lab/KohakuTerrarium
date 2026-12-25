@@ -10,9 +10,18 @@ from kohakuterrarium.terrarium.graph.topology import rename_channel
 
 
 def rename_live_channel(
-    engine: Any, graph_id: str, old: str, new: str, *, persist: bool = True
+    engine: Any,
+    graph_id: str,
+    old: str,
+    new: str,
+    *,
+    persist: bool = True,
+    shared: bool = False,
 ) -> str:
-    """Rename topology, delivery state, and history metadata synchronously."""
+    """Rename topology, delivery state, and history metadata synchronously.
+
+    ``shared``: the caller has the other machines that share it rename it too.
+    """
     new = new.strip()
     if not new or len(new) > 64 or ":" in new:
         raise ValueError("Channel name must contain 1–64 characters and no ':'")
@@ -23,17 +32,7 @@ def rename_live_channel(
             "direct_channel_unsupported", "Direct channels cannot be renamed"
         )
     broadcast = getattr(engine, "_broadcast_adapter", None)
-    peer_maps = [
-        mapping
-        for attr in ("_subs", "_my_subs")
-        if isinstance(mapping := getattr(broadcast, attr, None), dict)
-    ]
-    if any(
-        peers
-        for mapping in peer_maps
-        for (gid, _), peers in mapping.items()
-        if gid == graph_id
-    ):
+    if not shared and broadcast is not None and broadcast.links_of(graph_id):
         raise ChannelRenameError(
             "mixed_node_unsupported", "The session spans multiple nodes"
         )
@@ -48,7 +47,7 @@ def rename_live_channel(
         raise ChannelRenameError("name_taken", f"Name {new!r} is already in use")
     records_by_name = getattr(registry, "_channel_renames", {})
     registry._channel_renames = records_by_name
-    mappings = [graph.channels, registry._channels, records_by_name, *peer_maps]
+    mappings = [graph.channels, registry._channels, records_by_name]
     attributes = [(channel, "name", channel.name, new)]
     lists = []
     sets = [
@@ -127,9 +126,6 @@ def rename_live_channel(
                 mapping[renamed] = mapping.pop(previous)
         for obj, attr, _, value in attributes[1:]:
             setattr(obj, attr, value)
-        for mapping in peer_maps:
-            if (graph_id, old) in mapping:
-                mapping[graph_id, new] = mapping.pop((graph_id, old))
         for store, records in stores:
             store.meta["channel_renames"] = [
                 *records,

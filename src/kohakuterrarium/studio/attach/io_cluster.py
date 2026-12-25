@@ -16,6 +16,7 @@ from fastapi import WebSocket
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE, next_frame
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
+from kohakuterrarium.studio.attach.parts import SessionParts
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
@@ -27,6 +28,8 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_INPUTS = ("input", "input_edit", "input_cancel", "input_send")
 
 # Awaited once a client is attached to a creature, before its first frame.
 Attached = Callable[[], Awaitable[None]]
@@ -140,6 +143,7 @@ async def attach_io_cluster(
     bound_creature_id: str,
     authority: CommandAuthority = CommandAuthority(),
     attached: Attached = nobody_waits,
+    parts: SessionParts | None = None,
 ) -> None:
     """Serve one client of a cluster until it leaves.
 
@@ -148,8 +152,9 @@ async def attach_io_cluster(
     the event. A lost member ends the connection, so that the client comes back to
     what is left.
 
-    ``attached`` is awaited once every stream is open. Raises :class:`KeyError` when
-    the cluster does not hold the creature or its node cannot be reached.
+    ``attached`` is awaited once every stream is open, and ``parts`` looks at each
+    frame first. Raises :class:`KeyError` when the cluster does not hold the creature
+    or its node cannot be reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
     members: list[tuple[str, str]] = []
@@ -211,6 +216,11 @@ async def attach_io_cluster(
     try:
         while True:
             frame = await next_frame(websocket)
+            if parts is not None:
+                parts.check(frame)
+            if frame.get("type") in _INPUTS and _target(frame) not in {"", *routes}:
+                # It may have been added since.
+                routes = _routes(await creatures_in(service, graph_ids), opened)
             for member in _receivers(frame, routes, default, opened, queue):
                 await _send(inputs, member, frame)
     finally:
@@ -218,6 +228,11 @@ async def attach_io_cluster(
             task.cancel()
         await _close_members(opened)
         inputs.close()
+
+
+def _target(frame: dict[str, Any]) -> str:
+    """The creature a client frame names, empty for the one of the connection."""
+    return str(frame.get("target") or "").strip()
 
 
 def _receivers(
@@ -230,11 +245,11 @@ def _receivers(
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
-        home = routes.get(str(frame.get("target") or "").strip())
+        home = routes.get(_target(frame))
         return [home] if home is not None else opened
-    if kind not in ("input", "input_edit", "input_cancel", "input_send"):
+    if kind not in _INPUTS:
         return []
-    target = (frame.get("target") or "").strip()
+    target = _target(frame)
     if not target:
         return [default]
     if target in routes:

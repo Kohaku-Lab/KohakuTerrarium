@@ -21,21 +21,23 @@ from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.files import undo
 from kohakuterrarium.studio.node.sessions import (
     deleting,
-    editing,
     facts,
-    folder,
     handles,
-    members,
-    moving,
+    letting_go,
     names,
     parting,
     pearls,
     questions,
     reading,
-    recipe,
+    said,
     start,
     stopping,
 )
+from kohakuterrarium.studio.node.sessions.changing import editing
+from kohakuterrarium.studio.node.sessions.changing import folder
+from kohakuterrarium.studio.node.sessions.changing import members
+from kohakuterrarium.studio.node.sessions.changing import moving
+from kohakuterrarium.studio.node.sessions.changing import recipe
 from kohakuterrarium.studio.persistence import resume
 from kohakuterrarium.studio.sessions.live import after_start
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
@@ -56,6 +58,7 @@ _MODULES: tuple[ModuleType, ...] = (
     facts,
     folder,
     handles,
+    letting_go,
     members,
     moving,
     names,
@@ -65,6 +68,7 @@ _MODULES: tuple[ModuleType, ...] = (
     reading,
     start,
     recipe,
+    said,
     stopping,
     runtime,
     group_parts,
@@ -79,6 +83,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.afar.there": (
         (
             "manage.answer",
+            "manage.changed",
             "manage.graphs",
             "manage.heard",
             "manage.letter",
@@ -103,6 +108,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.options",
             "gems.remove",
             "gems.remove_link",
+            "gems.month",
             "gems.remove_look",
             "gems.remove_place",
             "gems.remove_work",
@@ -120,14 +126,24 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (),
     ),
+    "kohakuterrarium.studio.node.sessions.changing.rereading": (
+        ("sessions.reread",),
+        (),
+    ),
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.compare",
+            "raising.end_comparison",
             "raising.forget",
+            "raising.generations",
+            "raising.go_back",
             "raising.look",
+            "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",
+            "raising.say_to_both",
             "raising.start_over",
             "raising.work_in",
         ),
@@ -137,7 +153,6 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("raising.creature_from", "raising.save_team", "raising.team_of"),
         (),
     ),
-    "kohakuterrarium.studio.node.sessions.rereading": (("sessions.reread",), ()),
     "kohakuterrarium.studio.symbionts.ops": (
         (
             "symbionts.dismiss",
@@ -157,7 +172,17 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.setup.tutorial.ops": (
-        ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (
+            "tutorial.act",
+            "tutorial.put_away",
+            "tutorial.remove",
+            "tutorial.start",
+            "tutorial.view",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.node.approvals": (
+        ("approvals.team_join", "approvals.team_read"),
         (),
     ),
     "kohakuterrarium.studio.node.audit": (
@@ -190,6 +215,11 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (),
     ),
+    "kohakuterrarium.studio.node.media": (
+        ("media.remove", "media.set_up", "media.settings"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.creature.task": ((), ("creatures.task",)),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
     "kohakuterrarium.studio.node.at_login": (
@@ -203,6 +233,17 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.attach.user_lines": (
         ("attach.read_line", "attach.run_line", "attach.stop_line"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rooms": (
+        (
+            "rooms.decide",
+            "rooms.decisions",
+            "rooms.find",
+            "rooms.read",
+            "rooms.states",
+            "rooms.stop",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.sessions.searching": (

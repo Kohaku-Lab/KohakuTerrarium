@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.computer import HELD
-from tests.helpers.drive_away import drive_away
+from tests.helpers.drive_away import drive_away, errors_as_text
 from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
 
@@ -65,6 +65,12 @@ for name in names:
     db.execute(f'DROP TRIGGER "full_{name}"')
 db.close()
 """
+
+
+@pytest.fixture(autouse=True)
+def _nothing_held_by_the_log():
+    with errors_as_text():
+        yield
 
 
 @contextmanager
@@ -112,6 +118,9 @@ async def _notes(frames):
     await finish_within(read(), "saving again", 40)
     notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
     assert [note["kind"] for note in notes] == ["not_saved"]
+    # Under a turn, a page that shows an older version of that turn would not tell them.
+    told = [f for f in sent if f.get("activity_type") in ("file_note", "session_saved")]
+    assert not any("turn_index" in frame or "branch_id" in frame for frame in told)
     return notes
 
 
@@ -313,6 +322,27 @@ async def test_what_waits_when_kt_is_closed_is_there_at_the_next_start(
         assert [m.content for m in messages if m.role != "system"] == whole
         await _say(creature, "after")
     assert _on_disk(path) == [*whole, "after", "four"]
+
+
+async def test_a_session_opened_before_kt_starts_has_what_was_kept_aside(tmp_path):
+    """Also who left the team meanwhile, which is looked at before it is opened."""
+    with ExitStack() as trouble:
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            alice = await engine.add_creature(
+                _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
+            )
+            bob = await engine.add_creature(
+                _alice(tmp_path, name="bob"), graph=alice.graph_id, llm=ScriptedLLM([])
+            )
+            path = Path(engine._session_stores[alice.graph_id].path)
+            await _say(alice, "before")
+            trouble.enter_context(_full(path))
+            await _say(alice, "meanwhile")
+            await engine.remove_creature(bob)
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(path), llm=ScriptedLLM([]))
+        assert [one.name for one in engine.list_creatures()] == ["alice"]
+    assert _on_disk(path) == ["before", "one", "meanwhile", "two"]
 
 
 async def test_a_session_that_went_on_elsewhere_keeps_what_it_has(tmp_path):

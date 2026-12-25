@@ -13,6 +13,7 @@ _SYSTEMS = (
 )
 # Order matters: most browsers also name the ones below them.
 _BROWSERS = (
+    (r"ktui", "ktui"),
     (r"Edg(A|iOS)?/", "Edge"),
     (r"OPR/|OPT/", "Opera"),
     (r"SamsungBrowser/", "Samsung Internet"),
@@ -23,7 +24,7 @@ _BROWSERS = (
 
 
 def device_name(user_agent: str) -> str:
-    """``iPhone, Safari`` for a browser's ``User-Agent``; empty when nothing is known."""
+    """``iPhone, Safari`` for the ``User-Agent`` of a browser or of ktui; may be empty."""
     system = next((name for mark, name in _SYSTEMS if mark in user_agent), "")
     browser = next(
         (name for mark, name in _BROWSERS if re.search(mark, user_agent)), ""

@@ -55,7 +55,7 @@ function statusOf(raw) {
   return "idle"
 }
 
-function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
+function normalizeCreature(raw, { sessionId, sessionHost, hasRoot, asks }) {
   return {
     id: raw.creature_id || raw.agent_id,
     name: raw.name || raw.creature_id || raw.agent_id,
@@ -63,7 +63,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     hostId: raw.home_node || sessionHost,
     status: creatureStatus(raw),
     // It waits for an answer of the user.
-    asks: raw.turn?.state === "waiting" || !!raw.turn?.questions?.some((one) => one.wait),
+    asks,
+    interrupted: raw.turn?.state === "interrupted",
     // The service of its model does not answer.
     outage: !!raw.turn?.outage && !raw.turn.outage.who,
     ...absenceOf(raw),
@@ -174,8 +175,15 @@ function addDirectEdges(members, aliasSenders, sessionId, edges) {
     })
 }
 
-/** Build the full model from a snapshot. Unknown or partial fields degrade to defaults. */
-export function buildGraphModel(snapshot) {
+/** What a creature of a snapshot says itself of whether it waits for the user. */
+const saysItAsks = ({ turn }) =>
+  turn?.state === "waiting" || !!turn?.questions?.some((one) => one.wait)
+
+/**
+ * Build the full model from a snapshot. Unknown or partial fields degrade to defaults.
+ * `asks(raw, ids)` tells whether the creature `raw` waits for the user, in a session known by `ids`.
+ */
+export function buildGraphModel(snapshot, asks = saysItAsks) {
   const sessions = []
   const creatures = []
   const channels = []
@@ -240,7 +248,12 @@ export function buildGraphModel(snapshot) {
     const privilegedIds = new Set()
     const sessionHosts = new Set()
     for (const raw of rawCreatures) {
-      const creature = normalizeCreature(raw, sessionId, sessionHost, !!graph.has_root)
+      const creature = normalizeCreature(raw, {
+        sessionId,
+        sessionHost,
+        hasRoot: !!graph.has_root,
+        asks: asks(raw, [sessionId, ...(graph.members || []).map((one) => one.graph_id)]),
+      })
       for (const name of new Set([...creature.listen, ...creature.send])) {
         if (!isDirect(name)) continue
         if (!aliasMembers.has(name)) aliasMembers.set(name, [])

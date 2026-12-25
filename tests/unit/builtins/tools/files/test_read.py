@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
 )
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
+from tests.helpers.recordings import tone
 
 
 def _ctx(tmp_path):
@@ -48,6 +49,20 @@ class TestReadPathGuard:
         assert result.success is False
         assert "Access denied" in result.error
         assert str(workspace) in result.error
+
+
+class TestReadRecording:
+    async def test_what_is_no_sound_is_a_file_like_any_other(self, tmp_path):
+        (tmp_path / "zeros.mp3").write_bytes(b"\0" * 2048)
+        context = _ctx(tmp_path)
+        zeros = await ReadTool().execute({"path": "zeros.mp3"}, context=context)
+        assert not zeros.success and "Binary" in zeros.error
+
+    async def test_a_second_after_the_end_is_refused_with_the_length(self, tmp_path):
+        (tmp_path / "tone.wav").write_bytes(tone(3))
+        asked = {"path": "tone.wav", "offset": 3}
+        late = await ReadTool().execute(asked, context=_ctx(tmp_path))
+        assert not late.success and "3.0 s" in late.error
 
 
 class TestReadImage:
@@ -125,6 +140,21 @@ class TestReadPdfPages:
         result = await tool.execute({"path": str(path)}, context=_ctx(tmp_path))
         assert result.success is False
         assert "pdf_image_format" in result.error
+
+    async def test_a_row_of_a_table_is_one_line(self, tmp_path):
+        path = tmp_path / "table.pdf"
+        doc = pymupdf.open()
+        page = doc.new_page()
+        rows = [("Plant", "Height"), ("Fern", "12"), ("Moss", "3")]
+        for number, row in enumerate(rows):
+            for column, cell in enumerate(row):
+                page.insert_text((72 + 120 * column, 100 + 16 * number), cell)
+        doc.save(path)
+        doc.close()
+        result = await ReadTool().execute({"path": str(path)}, context=_ctx(tmp_path))
+        assert (
+            "| Plant | Height |\n| Fern | 12 |\n| Moss | 3 |" in result.output[0].text
+        )
 
 
 class TestReadDefaultLineGuard:

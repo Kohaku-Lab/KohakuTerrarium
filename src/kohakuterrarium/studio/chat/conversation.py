@@ -5,9 +5,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.markup import split_message
+from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.digest import job_of
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
@@ -15,6 +16,9 @@ SHOWN_IN_KT = "[→ KT]"
 SYMBOL = "symbol"
 # Folders of artifacts that hold what a tool has made.
 MADE = ("generated_images/", "generated_videos/")
+# What stands at the end of a text and may still become a link, a picture or a sticker.
+_UNFINISHED_TAG = re.compile(r"(?:<ui(?:\s[^<>\n]*)?>?\s*)?(?:</?[a-z_]*)?$")
+_UNFINISHED = re.compile(r"[ \t]*(?:!|!?\[[^\[\]\n]*(?:\](?:\([^()\n]*)?)?)$")
 _PICTURE = re.compile(r"!\[([^\]\n]*)\]\(\s*<?([^)>\n]+?)>?(?:\s+\"[^\"\n]*\")?\s*\)")
 
 
@@ -82,6 +86,20 @@ class Conversation:
         self._error = self._stop = False
         self._answered = False
 
+    @property
+    def with_user(self) -> bool:
+        """Whether what the creature says now is for the user."""
+        return self._to_user
+
+    def written(self, unread: str) -> str:
+        """The answer for the user as far as it can be shown while it is written.
+
+        ``unread`` is what the creature has said since the last event.
+        """
+        if self._calls or not self._to_user:
+            return ""
+        return pictures_of(growing_text(self._words.text + unread))[0]
+
     def read(self, events: Iterable[dict[str, Any]]) -> list[Said | HasRead | TurnOver]:
         """What the next events of the session say."""
         said: list[Said | HasRead | TurnOver] = []
@@ -116,7 +134,7 @@ class Conversation:
                     self._calls = True
                     self._words.part()
                     if self._to_user:
-                        self._jobs.add(str(event.get("job_id") or event.get("call_id")))
+                        self._jobs.add(job_of(event))
                 case "tool_result" if not carried:
                     self._made += made_by(event)
                 case "assistant_image" if not carried:
@@ -133,6 +151,7 @@ class Conversation:
                         found.append(
                             Said(number, text, quiet=self._calls, files=tuple(files))
                         )
+                    self._calls = False
                 case "processing_error":
                     self._error = True
                 case "activity:interrupt":
@@ -226,11 +245,28 @@ def shown_text(text: str) -> str:
     return "\n".join(part.strip("\n") for part in parts if part.strip()).strip()
 
 
+def growing_text(text: str) -> str:
+    """The same for an answer that is not complete: what stays the beginning of it."""
+    text = _UNFINISHED_TAG.sub("", text)
+    segments = split_message(text, final=False)
+    if segments and segments[-1]["kind"] != "markdown":
+        if not segments[-1]["closed"]:
+            text = "".join(
+                part["text"] if part["kind"] == "markdown" else f"{part['source']}\n"
+                for part in segments[:-1]
+            )
+    else:
+        before, line_end, line = text.rpartition("\n")
+        text = before if may_open_block(line) else before + line_end + line
+    return _UNFINISHED.sub("", shown_text(text))
+
+
 __all__ = [
     "SYMBOL",
     "Conversation",
     "Said",
     "TurnOver",
+    "growing_text",
     "shown_text",
     "symbol_label",
     "user_words",

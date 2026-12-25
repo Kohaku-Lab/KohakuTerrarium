@@ -7,9 +7,13 @@ import pytest
 
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.given.part import given_rules, not_given
+from kohakuterrarium.core.given.played.facts import recording_of
+from kohakuterrarium.llm.media.played import PLAYED, as_taken
 from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from tests.helpers.converter import nothing_opens
+from tests.helpers.recordings import film, sounding, tone
 
 
 def _env():
@@ -46,6 +50,10 @@ MAKERS = {
     "table.csv": lambda path: _long(path, 200 * 1024 * 1024),
     "film.mp4": lambda path: path.write_bytes(b"\0" * 2048),
     "song.mp3": lambda path: path.write_bytes(b"\0" * 2048),
+    "walk.mp4": lambda path: film(path, 3),
+    "mute.mp4": lambda path: film(path, 3, sound=False),
+    "tone.wav": lambda path: path.write_bytes(tone(3)),
+    "quiet.wav": lambda path: path.write_bytes(tone(3, level=0)),
     "data.bin": lambda path: path.write_bytes(b"\0\1\2"),
     "book.pdf": lambda path: _pdf(path, 300),
     "photos": lambda path: [path.mkdir(), (path / "one.png").write_bytes(b"x")],
@@ -60,8 +68,12 @@ MAKERS = {
         ("many.csv", "rest", ["1,2"]),
         ("one-line.json", "rest", ["777"]),
         ("table.csv", "content", ["200 MB"]),
-        ("film.mp4", "sound", ["Video", "2 KB"]),
+        ("film.mp4", "frames", ["Video", "2 KB"]),
         ("song.mp3", "sound", ["Audio", "2 KB"]),
+        ("walk.mp4", "frames", ["3.00 s", "160x120", "LUFS", "16000 Hz"]),
+        ("mute.mp4", "frames", ["3.00 s", "without sound"]),
+        ("tone.wav", "sound", ["3.00 s", "mono", "LUFS", "true peak -12.0 dBFS"]),
+        ("quiet.wav", "sound", ["3.00 s", "silent"]),
         ("data.bin", "content", ["Not shown here", "binary"]),
         ("book.pdf", "pages", ["Not shown here", "300"]),
         ("photos", "content", ["folder", "one.png"]),
@@ -79,12 +91,79 @@ async def test_the_model_gets_what_the_user_was_told(tmp_path, name, missing, ge
     assert len(said) < 120_000
 
 
+@pytest.mark.parametrize(
+    ("name", "takes", "missing", "gets"),
+    [
+        ("tone.wav", ("audio",), "", ["3.00 s, mono, 16000 Hz", "input_audio"]),
+        ("tone.wav", (), "sound", ["3.00 s", "do not hear"]),
+        ("talk.opus", ("audio",), "converter", ["3.00 s, mono", "has nothing that"]),
+        ("walk.mp4", ("image", "audio"), "converter", ["160x120", "has nothing that"]),
+        ("walk.mp4", ("audio", "video"), "", ["160x120", "video_url"]),
+    ],
+)
+async def test_without_a_converter_too(
+    tmp_path, monkeypatch, name, takes, missing, gets
+):
+    path = tmp_path / name
+    if name == "talk.opus":
+        sounding(path, "libopus")
+    else:
+        MAKERS[name](path)
+    with nothing_opens(monkeypatch):
+        env = _env()
+        env.llm.takes = takes
+        assert not_given(path, given_rules(env)) == missing
+        shown = await env.controller.given.shown(FilePart(name=name, path=str(path)))
+        sent = as_taken([{"role": "user", "content": shown}], set(takes) & PLAYED)
+        content = sent[0]["content"]
+        said = [_said(content), *(part["type"] for part in content)]
+        assert all(word in "\n".join(said) for word in gets), said
+
+
 async def test_the_rules_a_client_gets_are_those_of_the_model(tmp_path):
     picture = tmp_path / "a.png"
     picture.write_bytes(b"\x89PNG")
     env = _env()
     assert not_given(picture, given_rules(env)) == ""
     assert not_given(picture, {**given_rules(env), "pictures": False}) == "picture"
+
+
+@pytest.mark.parametrize(
+    ("start", "seconds", "played"),
+    [(None, None, 0), (4, None, 1), (1, 2, 1)],
+    ids=["all of it", "from there on", "a part"],
+)
+async def test_the_part_that_was_asked_for_is_played(tmp_path, start, seconds, played):
+    """What is said of the part and what the model hears have to be the same part."""
+    path = tmp_path / "tone.wav"
+    path.write_bytes(tone(6))
+    env = _env()
+    env.llm.takes = ("audio",)
+    part = FilePart(name=path.name, path=str(path), start=start, seconds=seconds)
+    parts = await env.controller.given.shown(part)
+    (sound,) = [one for one in parts if one["type"] == "input_audio"]
+    raw = base64.b64decode(sound["input_audio"]["url"].partition(",")[2])
+    kept = tmp_path / f"played.{sound['input_audio']['format']}"
+    kept.write_bytes(raw)
+    wanted = seconds or 6 - (start or 0)
+    assert recording_of(kept).seconds == pytest.approx(wanted, abs=0.1)
+    said = _said(
+        as_taken([{"role": "user", "content": parts}], {"audio"})[0]["content"]
+    )
+    assert said.count("Played to you") == played
+
+
+async def test_a_sound_that_changed_is_not_played_as_the_one_described(tmp_path):
+    path = tmp_path / "tone.wav"
+    path.write_bytes(tone(2))
+    env = _env()
+    part = FilePart(name=path.name, path=str(path))
+    await env.controller.given.shown(part)
+    path.write_bytes(tone(5))
+    env.llm.takes = ("audio",)
+    parts = await env.controller.given.shown(part)
+    assert "2.00 s" in _said(parts)
+    assert not [p for p in parts if p.get("input_audio", {}).get("url")]
 
 
 async def test_what_was_read_stays_what_it_was(tmp_path):

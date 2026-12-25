@@ -25,14 +25,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Failed to load {part} '{name}': {said}": (
         "無法載入{part}「{name}」：{said}",
         "无法加载{part}“{name}”：{said}",
-        "{part}「{name}」を読み込めません: {said}",
+        "{part}「{name}」を読み込めません：{said}",
         "{part} '{name}'을(를) 불러올 수 없습니다: {said}",
         "'{name}' ({part}) lässt sich nicht laden: {said}",
     ),
     "Failed to load plugin '{name}' ({module}): {said}": (
         "無法載入外掛「{name}」（{module}）：{said}",
         "无法加载插件“{name}”（{module}）：{said}",
-        "プラグイン「{name}」（{module}）を読み込めません: {said}",
+        "プラグイン「{name}」（{module}）を読み込めません：{said}",
         "플러그인 '{name}'({module})을(를) 불러올 수 없습니다: {said}",
         "Das Plugin '{name}' ({module}) lässt sich nicht laden: {said}",
     ),
@@ -54,7 +54,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The options of the tool '{name}' do not work: {said}": (
         "工具「{name}」的選項用不了：{said}",
         "工具“{name}”的选项用不了：{said}",
-        "ツール「{name}」のオプションが使えません: {said}",
+        "ツール「{name}」のオプションが使えません：{said}",
         "도구 '{name}'의 옵션을 쓸 수 없습니다: {said}",
         "Die Optionen des Werkzeugs '{name}' funktionieren nicht: {said}",
     ),
@@ -68,7 +68,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Codex subscription is not connected. Run: {command}": (
         "還沒有登入 ChatGPT。執行：{command}",
         "还没有登录 ChatGPT。运行：{command}",
-        "ChatGPT にサインインしていません。実行：{command}",
+        "ChatGPT にログインしていません。実行：{command}",
         "ChatGPT에 로그인되어 있지 않습니다. 실행: {command}",
         "Bei ChatGPT ist niemand angemeldet. Ausführen: {command}",
     ),
@@ -124,7 +124,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{class} is a class, and a tool is an instance of it: {call}": (
         "{class} 是類別；工具要給它的實例：{call}",
         "{class} 是类；工具要给它的实例：{call}",
-        "{class} はクラスです。ツールにはそのインスタンスを渡します: {call}",
+        "{class} はクラスです。ツールにはそのインスタンスを渡します：{call}",
         "{class}은(는) 클래스입니다. 도구로는 그 인스턴스를 넣습니다: {call}",
         "{class} ist eine Klasse; ein Werkzeug ist eine Instanz davon: {call}",
     ),
@@ -152,21 +152,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Unknown setup-able trigger '{name}' (available: {known})": (
         "沒有「{name}」這個可以設定的觸發器（有 {known}）",
         "没有“{name}”这个可以设置的触发器（有 {known}）",
-        "設定できるトリガー「{name}」はありません（あるもの: {known}）",
+        "設定できるトリガー「{name}」はありません（あるもの：{known}）",
         "설정할 수 있는 트리거 '{name}'이(가) 없습니다(있는 것: {known})",
         "Einen einstellbaren Trigger '{name}' gibt es nicht (es gibt: {known})",
     ),
     "Invalid config value for tool '{name}': {said}": (
         "工具「{name}」的設定不對：{said}",
         "工具“{name}”的配置不对：{said}",
-        "ツール「{name}」の設定が正しくありません: {said}",
+        "ツール「{name}」の設定が正しくありません：{said}",
         "도구 '{name}'의 설정이 올바르지 않습니다: {said}",
         "Eine Einstellung des Werkzeugs '{name}' stimmt nicht: {said}",
     ),
     "Invalid runtime options for tool '{name}': {said}": (
         "工具「{name}」的選項不對：{said}",
         "工具“{name}”的选项不对：{said}",
-        "ツール「{name}」のオプションが正しくありません: {said}",
+        "ツール「{name}」のオプションが正しくありません：{said}",
         "도구 '{name}'의 옵션이 올바르지 않습니다: {said}",
         "Eine Option des Werkzeugs '{name}' stimmt nicht: {said}",
     ),
@@ -210,7 +210,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "沒有 {type} 這種觸發器，已安裝的套件裡也沒有；{hint}",
         "没有 {type} 这种触发器，已安装的包里也没有；{hint}",
         "{type} というトリガーはなく、インストール済みのパッケージにもありません。{hint}",
-        "{type}이라는 트리거는 없고, 설치된 패키지에도 없습니다. {hint}",
+        "{type}(이)라는 트리거는 없고, 설치된 패키지에도 없습니다. {hint}",
         "Einen Trigger der Art {type} gibt es nicht, auch in keinem installierten Paket; {hint}",
     ),
     # sub-agents
@@ -239,11 +239,32 @@ WORDS: dict[str, tuple[str, ...]] = {
     "The plugin {name} failed in {hook}, so it did nothing there: {why}": (
         "外掛「{name}」在 {hook} 出錯，所以沒有起作用：{why}",
         "插件“{name}”在 {hook} 出错，所以没有起作用：{why}",
-        "プラグイン「{name}」は {hook} で失敗し、そこでは何もしませんでした: {why}",
+        "プラグイン「{name}」は {hook} で失敗し、そこでは何もしませんでした：{why}",
         "플러그인 '{name}'이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다: {why}",
         "Das Plugin '{name}' ist in {hook} gescheitert und hat dort nichts getan: {why}",
     ),
-    "The plugin '{name}' has a method {method}, which is no hook of KT": (
+    "{name} held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.": (
+        "「{name}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
+        "“{name}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
+        "「{name}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
+        "'{name}'이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
+        "'{name}' hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
+    ),
+    "The output {name} failed, so something is missing there: {why}": (
+        "輸出「{name}」出錯，所以那裡會少一些內容：{why}",
+        "输出“{name}”出错，所以那里会少一些内容：{why}",
+        "出力「{name}」が失敗したため、そこには一部が届いていません：{why}",
+        "출력 '{name}'이(가) 실패해 그곳에는 일부가 빠져 있습니다: {why}",
+        "Die Ausgabe '{name}' ist gescheitert, daher fehlt dort etwas: {why}",
+    ),
+    "The plugin {name} gives the model the same text again with every request, which costs more each time.": (
+        "外掛「{name}」每次請求都再給模型同一段文字，所以一次比一次貴。",
+        "插件“{name}”每次请求都再给模型同一段文字，所以一次比一次贵。",
+        "プラグイン「{name}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
+        "플러그인 '{name}'이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
+        "Das Plugin '{name}' gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
+    ),
+    "The plugin '{name}' has a method {method}, which is not a hook of KT": (
         "外掛「{name}」有個方法 {method}，但 KT 沒有這個掛鉤，所以不會呼叫它",
         "插件“{name}”有个方法 {method}，但 KT 没有这个钩子，所以不会调用它",
         "プラグイン「{name}」のメソッド {method} は KT のフックではないため、呼ばれません",
@@ -289,7 +310,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Failed to load {name} from {module}: {said}": (
         "無法從 {module} 載入 {name}：{said}",
         "无法从 {module} 加载 {name}：{said}",
-        "{module} から {name} を読み込めません: {said}",
+        "{module} から {name} を読み込めません：{said}",
         "{module}에서 {name}을(를) 불러올 수 없습니다: {said}",
         "{name} aus {module} lässt sich nicht laden: {said}",
     ),
@@ -345,7 +366,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Cannot import package '{module}'. Make sure it's installed: {why}": (
         "無法匯入套件 {module}，請確認已經安裝：{why}",
         "无法导入包 {module}，请确认已经安装：{why}",
-        "パッケージ {module} を読み込めません。インストールされているか確かめてください: {why}",
+        "パッケージ {module} を読み込めません。インストールされているか確かめてください：{why}",
         "패키지 {module}을(를) 불러올 수 없습니다. 설치되어 있는지 확인하세요: {why}",
         "Das Paket {module} lässt sich nicht laden. Ist es installiert? {why}",
     ),
@@ -389,7 +410,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "MCP 伺服器 {server} 用 {kind} 連線，但沒有寫 `{key}`",
         "MCP 服务器 {server} 用 {kind} 连接，但没有写 `{key}`",
         "MCP サーバー {server} は {kind} で接続しますが、`{key}` がありません",
-        "MCP 서버 {server}은(는) {kind}(으)로 연결하는데 `{key}`가 없습니다",
+        "MCP 서버 {server}은(는) {kind}(으)로 연결하는데 `{key}`이(가) 없습니다",
         "Der MCP-Server {server} wird über {kind} verbunden, aber `{key}` fehlt",
     ),
     "environment variable {name} is not set (used in {key} of server {server})": (

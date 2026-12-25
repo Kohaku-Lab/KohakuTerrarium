@@ -241,7 +241,7 @@ def with_variation(listed: Listed, current: str, group: str, option: str) -> str
 
 def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
-    value = short(current or entry.view.usage.model) or say(NONE)
+    value = short(current or entry.view.usage.model) or say("no model")
     listed = source.shell.models.listed(entry)
     return _model_reading(source, value, listed, current)
 
@@ -338,7 +338,7 @@ def _models(source: Source, entry: "Entry") -> Reading:
         Row(say("Your models"), head=True),
         *_listed(settings.items_of("your models")),
     ]
-    return Reading(short(get_default_model()) or say(NONE), rows)
+    return Reading(short(get_default_model()) or say("no model"), rows)
 
 
 def _behaviour(source: Source, entry: "Entry") -> Reading:
@@ -374,15 +374,20 @@ def _mcp(source: Source, entry: "Entry") -> Reading:
     return Reading(str(own) if own else say(NONE), rows)
 
 
+def look_key(name: str) -> str:
+    """The key of the row of a display setting. The layout is not stepped through: another
+    one may have no Settings page."""
+    return f"pick:{name}" if name == LAYOUT else name
+
+
 def _look(source: Source, entry: "Entry") -> Reading:
     rows = []
     for item in source.shell.settings.items_of("display"):
         [[name, options]] = item["choices"]
         now, about = item["chosen"][name], item.get("detail") or ""
         if name == LAYOUT:
-            # not stepped through: another layout may have no Settings page
             shown = option_name(name, now)
-            row = Row(item["label"], shown, action=f"pick:{name}", enter="choose")
+            row = Row(item["label"], shown, action=look_key(name), enter="choose")
         else:
             choice = Choice(name, tuple(options), now, option_name(name, now))
             row = Row(item["label"], about, choice=choice)
@@ -487,7 +492,7 @@ SECTIONS = (
     Section(
         BEHAVIOUR,
         "Behaviour",
-        "What holds for every creature of this KT.",
+        "Applies to every creature of this KT.",
         YOUR_KT,
         _behaviour,
         listed=BEHAVIOUR,

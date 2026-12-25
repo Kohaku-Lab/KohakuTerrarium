@@ -18,7 +18,13 @@ from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.standing import (
+    cause_text,
+    delivery_text,
+    reason_text,
+    standing_word,
+    stop_text,
+)
 from kohakuterrarium.terrarium.drive.status_change import actor_text
 from kohakuterrarium.utils.logging import get_logger
 
@@ -128,7 +134,9 @@ class Goals:
         deliveries = await self.service.list_drive_deliveries(drive_id, **USER)
         items += [
             {
-                "label": say("replay the failed delivery · {why}", why=d.reason),
+                "label": say(
+                    "replay the failed delivery · {why}", why=reason_text(d, say)
+                ),
                 "detail": one_line(d.last_error or "", 60) or None,
                 "value": f"replay:{d.delivery_id}",
             }
@@ -341,14 +349,16 @@ def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> li
         if spec.get(key)
     ]
     if record.status_reason:
-        fields.append({"label": say("reason"), "value": str(record.status_reason)})
+        fields.append(
+            {"label": say("reason"), "value": cause_text(record.status_reason, say)}
+        )
     if view.stopped and view.stopped["last"]:
         fields.append({"label": say("last result"), "value": view.stopped["last"]})
     if fields:
         parts.append(KV(fields=fields))
     notes = [f"{when(p.created_at)}  {p.summary}" for p in progress[-SHOWN:]]
     sent = [
-        f"{when(d.created_at)}  {d.state} · {d.reason}"
+        f"{when(d.created_at)}  {delivery_text(d, say)}"
         + (f" · {say('attempt {attempt}', attempt=d.attempt)}" if d.attempt else "")
         + (f" · {one_line(d.last_error, 60)}" if d.last_error else "")
         for d in deliveries[-SHOWN:]

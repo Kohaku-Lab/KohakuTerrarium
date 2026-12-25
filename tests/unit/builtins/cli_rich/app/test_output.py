@@ -37,7 +37,7 @@ def test_dynamic_notice_fragments_are_escaped_without_losing_fixed_styles() -> N
     host.on_processing_error(HOSTILE_TEXT, HOSTILE_TEXT)
     host.on_background_result(HOSTILE_TEXT, HOSTILE_TEXT)
     host.on_background_result("mixed", "read ×2 · bash ×1", 3)
-    assert "background 3 results delivered: read ×2 · bash ×1" in (
+    assert "background 3 results delivered · read ×2 · bash ×1" in (
         Text.from_markup(host.committer.markup.pop()).plain
     )
     host.on_progress_event(None, None, {"label": HOSTILE_TEXT})
@@ -90,7 +90,7 @@ def test_a_compaction_is_told_only_when_no_answer_is_being_written() -> None:
     host._commit_renderable = lambda _: host.committer.text("ANSWER")
 
     host.on_compact_end(3)
-    assert "3 messages summarized" in host.committer.markup[-1]
+    assert "summarized · 3 messages" in host.committer.markup[-1]
 
     host.live_region.start_message()
     host.on_text_chunk("The answer is")
@@ -105,4 +105,4 @@ def test_a_compaction_is_told_only_when_no_answer_is_being_written() -> None:
     host.on_compact_end()
     host.on_processing_end()
     assert host.committer.markup[3] == "ANSWER"
-    assert host.committer.markup[4] == "[dim]context compacted[/dim]"
+    assert host.committer.markup[4] == "[dim]older messages summarized[/dim]"

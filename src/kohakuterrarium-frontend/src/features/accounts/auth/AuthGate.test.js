@@ -61,6 +61,15 @@ it("asks for the token at the start and loads the page again with the right one"
   expect(reload).toHaveBeenCalledOnce()
 })
 
+it("begins again when another page of the browser logged out", async () => {
+  stubServers({ "": {} })
+  await open()
+  const forgotten = JSON.stringify({ host: "", at: Date.now() })
+  const event = { key: "kt.unsent.forgotten", newValue: forgotten }
+  window.dispatchEvent(new StorageEvent("storage", event))
+  expect(reload).toHaveBeenCalledOnce()
+})
+
 it("says that it makes an account while it does", async () => {
   stubServers({ "": { accounts: "required" } })
   await open()
@@ -206,6 +215,7 @@ it("shows nothing of the last account to the next one, and all of it to the same
   await signIn(ann)
   localStorage.setItem("kt.tabs.state", '{"tabs":[]}')
   localStorage.setItem("kt.newSession.draft", "a secret plan")
+  localStorage.setItem("kt.chat.draft.s1.alice", "another one")
   await signIn(null)
   await signIn(ann)
   expect(reload).not.toHaveBeenCalled()
@@ -214,6 +224,7 @@ it("shows nothing of the last account to the next one, and all of it to the same
   await signIn(bob)
   expect(reload).toHaveBeenCalledTimes(1)
   expect(localStorage.getItem("kt.newSession.draft")).toBeNull()
+  expect(localStorage.getItem("kt.chat.draft.s1.alice")).toBeNull()
   expect(localStorage.getItem("kt.tabs.state")).toBeNull()
   expect(hosts.isSameOrigin).toBe(true)
 })

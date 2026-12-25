@@ -1,4 +1,4 @@
-"""A creature's modules (plugins, native tools, tools) for the Settings page: their inventory,
+"""A creature's modules (plugins, tools, sub-agents) for the Settings page: their inventory,
 switching one on or off, and its options in a form. Works on a local engine and on a session
 in a server alike.
 """
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.settings.options import (
@@ -29,7 +30,9 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 PLUGIN = "plugin"
-TOOLS = ("native_tool", "tool")
+TOOLS = ("native_tool", "tool", "subagent")
+# What a kind is called where its rows stand among others.
+_KINDS = {"native_tool": "native tool", "subagent": "sub-agent"}
 # the one field of a module that keeps values it has no schema for
 ALL_OPTIONS = "options"
 # a list that could not be read is asked for again when it is looked at after this time
@@ -43,11 +46,41 @@ def module_service(shell: "KtuiShell") -> Any:
 
 
 def _about(module: dict) -> str:
-    """Where a tool comes from, and what the module does."""
-    origin = module.get("origin")
-    label = origin.get("label", "") if isinstance(origin, dict) else ""
+    """What it is, where it comes from, and what it does."""
+    kind = say("sub-agent") if module.get("type") == "subagent" else ""
+    label = said_origin(module, say)
     description = plain(ModuleWords(module, system_language()).about, 300)
-    return " · ".join(part for part in (label, description) if part)
+    return " · ".join(part for part in (kind, label, description) if part)
+
+
+def _switch(module: dict) -> Row:
+    return Row(
+        label=module["name"],
+        detail=_about(module),
+        action=f"module:{module['type']}:{module['name']}",
+        enter="options" if module.get("schema") or module.get("options") else "",
+        on=module.get("enabled"),
+    )
+
+
+def _gaps(module: dict) -> list[Row]:
+    """What a guard that is on cannot hold back, below its switch."""
+    if not module.get("enabled"):
+        return []
+    words = ModuleWords(module, system_language())
+    first: list[Row] = []
+    more: list[Row] = []
+    for gap in module.get("gaps") or ():
+        key = f"gap.{gap['what']}"
+        if label := words.option(key, "label"):
+            names = ", ".join(gap.get("names") or ())
+            detail = plain(
+                " ".join(filter(None, (words.option(key, "doc"), names))), 400
+            )
+            rows = first if gap.get("first") else more
+            rows.append(Row(label, detail, faint=True))
+    head = words.option("gap.more" if first else "gap", "label")
+    return [*first, *([Row(head, faint=True)] if more and head else ()), *more]
 
 
 class Modules:
@@ -80,16 +113,11 @@ class Modules:
                 self.shell.spawn(self.load(cid))
             return [Row(say("loading…"), faint=True)]
         return [
-            Row(
-                label=m["name"],
-                detail=_about(m),
-                action=f"module:{m['type']}:{m['name']}",
-                enter="options" if m.get("schema") or m.get("options") else "",
-                on=m.get("enabled"),
-            )
+            row
             for kind in kinds
             for m in self.loaded[cid]
             if m["type"] == kind
+            for row in (_switch(m), *_gaps(m))
         ]
 
     async def load(self, cid: str) -> None:
@@ -129,7 +157,7 @@ class Modules:
                 say("{name} has nothing to set", name=module["name"]), "info"
             )
             return
-        title = f"{say(module['type'].replace('_', ' '))} · {module['name']}"
+        title = f"{say(_KINDS.get(module['type'], module['type']))} · {module['name']}"
         match await self.shell.panel(Picker(items=actions, title=title)):
             case "toggle":
                 await self.toggle(entry, what)

@@ -31,6 +31,7 @@ from kohakuterrarium.core.conversation.pinned import (
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures
+from kohakuterrarium.llm.recovery.recordings import when_refused
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
@@ -56,6 +57,7 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
+        when_refused(self._on_recording_refused)
         self._session_attach_notice: asyncio.Task | None = None
         self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
@@ -130,6 +132,29 @@ class AgentSessionMixin:
             },
         )
 
+    def tell_what_it_gets(self) -> None:
+        """Tell every open view the model again, with what it gets of files now.
+
+        The session does not keep it: the model is still the same.
+        """
+        told = {
+            "model": getattr(self.llm, "model", ""),
+            "llm_name": self.llm_identifier(),
+            **context_figures(self),
+        }
+        self.output_router.notify_activity(
+            "session_info", "", metadata={**told, "logged": True}
+        )
+
+    def _on_recording_refused(self, provider: tuple[str, str, str]) -> None:
+        is_at = getattr(self.llm, "is_at", None)
+        if is_at is None or not is_at(provider):
+            return
+        try:
+            self.tell_what_it_gets()
+        except Exception as error:
+            logger.warning("What the model gets was not told", error=str(error))
+
     def capture_context(self) -> ContextSnapshot:
         """Return an immutable snapshot of the current effective conversation."""
         return capture_agent_context(self)
@@ -139,7 +164,7 @@ class AgentSessionMixin:
     ) -> None:
         """Attach a SessionStore; registers a SessionOutput sink.
 
-        Wires scratchpad + plugin-hook observers so Wave B
+        Wires scratchpad + plugin-hook observers so
         ``scratchpad_write`` / ``plugin_hook_timing`` events flow.
         """
         if self.session_store is not store:
@@ -236,7 +261,6 @@ class AgentSessionMixin:
             self, "_system_prompt_appends", None
         ):
             persist_prompt_edits(self)
-        # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()

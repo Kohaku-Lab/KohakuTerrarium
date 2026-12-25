@@ -4,14 +4,14 @@ WORDS = {
     "{name}: lives in another KT that is running now": (
         "{name}：在另一個正在執行的 KT 裡",
         "{name}：在另一个正在运行的 KT 里",
-        "{name}: 今動いている別の KT にいます",
+        "{name}：今動いている別の KT にいます",
         "{name}: 지금 실행 중인 다른 KT에 있습니다",
         "{name}: lebt in einem anderen KT, das gerade läuft",
     ),
     "{name}: {state}, wakes {when} ({why}), {open} open": (
         "{name}：{state}，下次醒來 {when}（{why}），清單上 {open} 件事",
         "{name}：{state}，下次醒来 {when}（{why}），清单上 {open} 件事",
-        "{name}: {state}、次に起きる時刻 {when}（{why}）、リストに {open} 件",
+        "{name}：{state}、次に起きる時刻 {when}（{why}）、リストに {open} 件",
         "{name}: {state}, 다음 기상 {when} ({why}), 목록에 {open}건",
         "{name}: {state}, wacht auf {when} ({why}), {open} auf der Liste",
     ),
@@ -46,14 +46,14 @@ WORDS = {
     "last wake failed: {error}": (
         "上次沒做完：{error}",
         "上次没做完：{error}",
-        "前回は終わりませんでした: {error}",
+        "前回は終わりませんでした：{error}",
         "지난번에 끝내지 못했습니다: {error}",
         "Zuletzt nicht fertig geworden: {error}",
     ),
     "It cannot work yet: no model is connected. Connect one, then wake it:": (
         "它還不能工作：還沒有連接模型。先連接一個，再叫醒它：",
         "它还不能工作：还没有连接模型。先连接一个，再叫醒它：",
-        "まだ働けません。モデルが接続されていません。接続してから起こしてください:",
+        "まだ働けません。モデルが接続されていません。接続してから起こしてください：",
         "아직 일할 수 없습니다. 연결된 모델이 없습니다. 하나를 연결한 뒤 깨우세요:",
         "Es kann noch nicht arbeiten: Kein Modell ist verbunden. Verbinde eines und wecke es dann:",
     ),
@@ -65,8 +65,8 @@ WORDS = {
         "Mit ihm reden: {command}",
     ),
     "In Discord, Telegram or QQ too: {command}": (
-        "也可以在 Discord、Telegram 或 QQ：{command}",
-        "也可以在 Discord、Telegram 或 QQ：{command}",
+        "也可以在 Discord、Telegram 或 QQ 使用：{command}",
+        "也可以在 Discord、Telegram 或 QQ 使用：{command}",
         "Discord、Telegram、QQ でも: {command}",
         "Discord, Telegram, QQ에서도: {command}",
         "Auch in Discord, Telegram oder QQ: {command}",
@@ -109,7 +109,7 @@ WORDS = {
     "{name} is waking up now.": (
         "{name} 現在醒來了。",
         "{name} 现在醒来了。",
-        "{name} が今起きています。",
+        "{name} を起こしています。",
         "{name}이(가) 지금 깨어나고 있습니다.",
         "{name} wacht jetzt auf.",
     ),
@@ -123,7 +123,7 @@ WORDS = {
     "not finished: {error}": (
         "沒做完：{error}",
         "没做完：{error}",
-        "終わりませんでした: {error}",
+        "終わりませんでした：{error}",
         "끝내지 못했습니다: {error}",
         "nicht fertig geworden: {error}",
     ),

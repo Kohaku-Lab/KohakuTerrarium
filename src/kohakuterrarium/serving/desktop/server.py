@@ -8,10 +8,10 @@ import tempfile
 import time
 from pathlib import Path
 
-from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.server import StayingServer
-from kohakuterrarium.serving.ending import wait_ended
+from kohakuterrarium.serving.ending import end_process_soon, wait_ended
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
@@ -90,7 +90,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     """Start the desktop FastAPI server and return its server and bound port."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
-    trust_as_windows_does()
+    trust_as_the_system_does()
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
     set_process_name(APP)
     enable_file_logging()
@@ -143,10 +143,24 @@ def run_server_child(
     source: bool = False,
     stays: bool = False,
 ) -> int:
-    """Start a desktop server child and publish its ready or error state.
+    """Be the server process of a desktop shell; gives the exit code.
 
     With ``stays`` it goes on without its shell while a Gem lives in it.
     """
+    code = _serve_shell(port, log_level, state_path, parent_pid, source, stays)
+    end_process_soon(code)
+    return code
+
+
+def _serve_shell(
+    port: int,
+    log_level: str,
+    state_path: Path,
+    parent_pid: int,
+    source: bool,
+    stays: bool,
+) -> int:
+    """Run the server until its shell ends, and publish its ready or error state."""
     shell = ShellProcess(parent_pid)
     try:
         server, actual_port = start_desktop_server(port, log_level, source=source)

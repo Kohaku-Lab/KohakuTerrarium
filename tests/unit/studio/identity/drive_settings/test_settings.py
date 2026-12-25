@@ -130,6 +130,18 @@ def test_without_a_file_the_defaults_are_written_and_used():
     assert [r.name for r in kwargs["drive_registrations"]] == ["generic", "goal"]
 
 
+def test_on_a_full_disk_the_defaults_are_used(monkeypatch):
+    """The first account that comes needs them, also only to see the security check."""
+    full = OSError(errno.ENOSPC, "No space left on device")
+
+    def no_room(*_args, **_options):
+        raise full
+
+    monkeypatch.setattr(ds_io.tempfile, "mkstemp", no_room)
+    assert ds.load_settings() == ds.default_settings()
+    assert not ds.drive_settings_path().exists()
+
+
 def test_the_wake_policy_comes_back_from_the_file():
     before = ds.resolve_runtime()
     saved = ds.save_settings(

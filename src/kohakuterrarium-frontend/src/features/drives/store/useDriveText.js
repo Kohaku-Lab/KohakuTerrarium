@@ -1,6 +1,7 @@
 /** The words of the drive pages in the language of the app. */
 
 import { parseActor, standingOf } from "@/features/drives/store/driveStatus"
+import { stopWords, wordOf } from "@/features/drives/store/stopWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
@@ -8,11 +9,10 @@ export function useDriveText() {
   const { t: translate, locale } = useI18n()
   const t = (key, params) => translate(`drive.${key}`, params)
 
+  const { why, stoppedLine } = stopWords(translate)
+
   /** `t` for a value of an open set: the value itself when it has no word. */
-  function word(group, value) {
-    const text = t(`${group}.${value}`)
-    return text === `drive.${group}.${value}` ? String(value || "—") : text
-  }
+  const word = (group, value) => wordOf(translate, `drive.${group}.${value}`, value)
 
   /** An actor for the reader; `names` maps creature ids to names. */
   function who(actor, names) {
@@ -38,23 +38,6 @@ export function useDriveText() {
     return t("goesOn", { when: relativeTime(when, locale.value, now) })
   }
 
-  /** Why a drive has no next turn; "" while it has one, or when only its status is known. */
-  function why(stopped) {
-    if (!stopped) return ""
-    const { reason, used, limit, text } = stopped
-    if (["blocked", "other"].includes(reason)) return text && word("cause", text)
-    const size = reason === "time" ? 60 : 1
-    return t(`stop.${reason}`, { used: Math.round(used / size), limit: Math.round(limit / size) })
-  }
-
-  /** `why` as a line that stands alone, where no status is shown. */
-  function stoppedLine(stopped) {
-    const said = why(stopped)
-    if (stopped.reason === "proposed") return said
-    const status = t(`status.${stopped.reason === "blocked" ? "blocked" : "stopped"}`)
-    return said ? t("stop.line", { status, why: said }) : status
-  }
-
   return {
     t,
     who,
@@ -63,6 +46,10 @@ export function useDriveText() {
     change,
     goesOn,
     word,
+    /** What a registration of the server is called; those of packages keep their name. */
+    kind: (value) => word("kind", value),
+    /** Why it has its status: KT's own reasons in words, those of a creature as it gave them. */
+    cause: (value) => word("cause", value),
     status: (value) => word("status", value),
     standing: (record) => word("status", standingOf(record)),
     availability: (value) => word("availability", value),

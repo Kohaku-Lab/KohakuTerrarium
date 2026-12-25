@@ -6,7 +6,11 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT
+from kohakuterrarium.studio.node.attach.input_ops import (
+    ANSWERS,
+    CONFIRMS_INPUT,
+    answers_before,
+)
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
@@ -35,6 +39,12 @@ def confirmed_as(frame: dict[str, Any], sent_as: str | None = None) -> dict[str,
     return {**frame, CONFIRMS_INPUT: sent_as or uuid4().hex}
 
 
+def answers_alone(answers: list[dict[str, Any]], target: Any) -> dict[str, Any]:
+    """An input that says nothing and carries ``answers`` to the creature ``target``."""
+    frame = {"type": "input", "target": target, "content": "", ANSWERS: answers}
+    return confirmed_as(frame)
+
+
 def input_message(
     authority: CommandAuthority, place: ChatPlace, node: str, frame: dict[str, Any]
 ) -> Message:
@@ -61,6 +71,11 @@ def _held(service: Any, creature_id: str | None = None) -> Iterator[Message]:
     return (message for message in waiting if message.kind == "input")
 
 
+def _says_something(message: Message) -> bool:
+    """Whether it is more than answers to questions, which stand at their question."""
+    return bool(message.body["frame"].get("content"))
+
+
 def _shown(service: Any, message: Message) -> dict[str, Any]:
     frame = message.body["frame"]
     return {
@@ -74,14 +89,33 @@ def _shown(service: Any, message: Message) -> dict[str, Any]:
 
 def waiting_inputs(service: Any, creature_id: str) -> list[dict[str, Any]]:
     """The inputs that wait for a creature's machine, in the order they arrive in."""
-    return [_shown(service, message) for message in _held(service, creature_id)]
+    waiting = _held(service, creature_id)
+    return [_shown(service, message) for message in waiting if _says_something(message)]
 
 
 def inputs_of_session(service: Any, session_id: str) -> list[dict[str, Any]]:
     """The inputs typed in a session that wait for a machine, the first one first."""
-    waiting = [m for m in _held(service) if m.body["session_id"] == session_id]
+    waiting = [
+        message
+        for message in _held(service)
+        if message.body["session_id"] == session_id and _says_something(message)
+    ]
     waiting.sort(key=lambda message: message.typed_at)
     return [_shown(service, message) for message in waiting]
+
+
+def held_answers(service: Any, creature_id: str) -> list[dict[str, Any]]:
+    """The answers to questions that wait for a creature's machine, alone or with an input."""
+    return [
+        {
+            "event_id": one.get("event_id"),
+            "action_id": one.get("action_id") or one.get("name") or "",
+            "values": one.get("values") or one.get("data") or {},
+            "machine": service.messages.home_of(message),
+        }
+        for message in _held(service, creature_id)
+        for one in answers_before(message.body["frame"])
+    ]
 
 
 def addressee(service: Any, session_id: str, called: str) -> tuple[str, str] | None:
@@ -123,13 +157,30 @@ def take_back(service: Any, creature_id: str, event_id: str) -> bool:
     return False
 
 
+def take_answer_back(service: Any, creature_id: str, event_id: str) -> None:
+    """Have no waiting input carry the answer to the question ``event_id`` any more."""
+    for message in list(_held(service, creature_id)):
+        given = answers_before(message.body["frame"])
+        left = [one for one in given if one.get("event_id") != event_id]
+        if len(left) == len(given):
+            continue
+        if not left and not _says_something(message):
+            service.messages.withdraw(message)
+            continue
+        message.body["frame"] = {**message.body["frame"], ANSWERS: left}
+        service.messages.keep(message)
+
+
 __all__ = [
     "ChatPlace",
     "addressee",
+    "answers_alone",
     "confirmed_as",
+    "held_answers",
     "input_message",
     "inputs_of_session",
     "saved_addressee",
+    "take_answer_back",
     "take_back",
     "waiting_inputs",
 ]

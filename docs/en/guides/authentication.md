@@ -23,8 +23,8 @@ single-user open-host behaviour.
 | Set or replace the host token | **Admin** → **Security** | `kt admin set-host-token`, `kt admin rotate-host-token` |
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
-| Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
-| Set a new password for somebody who forgot theirs | **Admin** → **Users** → **New password** | `kt admin users reset-password` |
+| Add an account, choose what it may do | **Admin** → **Accounts** | `kt admin users add`, `trust`, `limit` |
+| Set a new password for somebody who forgot theirs | **Admin** → **Accounts** → **New password** | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -76,6 +76,7 @@ loopback_bypass = true            # 127.0.0.1 skips L2 only
 session_expire_hours = 2160       # a login unused for 90 days ends
 session_idle_minutes = 0          # 0 = no idle expiry
 bcrypt_rounds = 12                # password hash cost factor
+contact = ""                      # whom to ask, shown on the login page
 refuse_public_without_login = true  # see "Requests from the internet"
 ```
 
@@ -312,6 +313,7 @@ are not affected.
         ├── projects.json
         ├── gems/
         ├── work/          # the user's own folder
+        ├── project/       # the user's own Studio project
         └── sessions/
             └── <session-name>.kohakutr
 ```
@@ -326,14 +328,28 @@ is chosen, and it comes first in the folder picker. In the session's Files list
 people can create, upload, download, rename and delete files. Without accounts
 new sessions start in the server's working directory.
 
-**Studio project.** Each account has its own open project in Studio, so opening
-one does not change what others see. Two accounts can open the same folder, also
-the local project of the server. A creature or module of an installed package is used by
-everybody, which its editor says, with a button that copies it. For a limited account
-**Make a copy of my own** copies it into the account's own project. The other accounts share
-the local project of the server, so for them the button is **Make a copy to change** and
-everybody sees the copy. A creature that changes a file of a package with its tools is told
+**Studio project.** Each account has a Studio project of its own, ``users/<user_id>/project``,
+and the other accounts do not see what is in it. The
+first administrator has the local project of the server instead. The others open that one too,
+under **The server's project** in Studio; its creatures can be used by everybody, and trusted
+accounts can change them. A creature or module of an installed package is used by
+everybody, which its editor says, with a button that copies it: **Make a copy of my own**
+copies it into one's own project. For the first administrator the button is **Make a copy to
+change**, because everybody sees that copy. A creature that changes a file of a package with its tools is told
 that the file belongs to the package.
+
+**Give a copy.** **Give a copy to…** in the menu of a session under **History**, or on a Pearl,
+gives it to another person of this server, by their user name. A session goes with its whole
+conversation, pictures and files, a Pearl in its newest version without the conversation. The
+copy lands in the History or the Pearls of the other person with your name on it, and is theirs:
+what either of you changes, goes on with or deletes later does not reach the other. Nothing
+stays open between the two. What a session cost before it was given counts for the giver. A
+session whose creature or folder the receiver may not open goes on in the receiver's own
+work folder. Pictures and videos that a conversation or a Pearl shows from the folder it worked in
+go along with the copy, up to 32 MB each; when they are on a machine that is not connected, you
+are told that they did not. Your messages stay yours there: they carry your name, and what the
+receiver writes is their own. The same with the API: ``POST /api/sessions/<name>/give`` with
+``{"to": "name"}``; ``away`` in the answer names the machine whose pictures are missing.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
@@ -419,7 +435,7 @@ again.
 **Settings** → **Account** → **Several people use this KT** asks for a name and a password and makes the
 first administrator. From then on everybody who opens KT logs in (`multi_user = "required"`). What runs
 stops for a moment and goes on by itself, connected machines join again, and no restart is needed. The
-administrator then makes the other accounts under **Admin** → **Users**, or invites people, and chooses there
+administrator then makes the other accounts under **Admin** → **Accounts**, or invites people, and chooses there
 what each account may do. For the machine of another account, Settings → **Machines** gives an administrator
 the command with the pass code of that account.
 
@@ -480,9 +496,26 @@ A server without an administrator prints the complete command in its console.
 
 ## When somebody forgets the password or leaves
 
-An administrator gives a **New password** under **Admin** → **Users**. The browsers of that person
+An administrator gives a **New password** under **Admin** → **Accounts**. The browsers of that person
 have to log in again; their creatures go on, and API tokens stay. They change it under **Settings** →
 **Account**.
+
+Changing one's own password there ends the logins of all other browsers at once. **Where you are
+logged in** on the same page lists every browser, phone and program with the time it was last
+used, and ends them one by one. API tokens and programs keep getting in with a new password;
+KT says how many there are, and they are ended there too.
+
+**Admin** → **Security** → **Whom to ask** takes one line in your own words, such as a name and a
+phone number. It stands on the login page and wherever KT says that an administrator is needed.
+Everybody who can open the page can read it. In the configuration it is ``contact``.
+
+Logging out removes from the browser what was typed there and not sent, also changes to files and
+Pearls that were not saved, so that nobody who uses the browser next finds it. Other open tabs of the
+same KT load again and show the login. A login that ran out removes nothing.
+
+While the disk is full, people can still log in. Such a login is kept in memory until KT stops and is
+saved as soon as there is room; **Settings** → **Security check** tells the administrators how many
+there are.
 
 An account that is switched off stops at once, creatures and Gems with it, and comes back whole. A
 deleted one does not come back, but its sessions and files stay in ``users/<user_id>/``, closed to
@@ -492,10 +525,11 @@ the disk, with the folders of deleted accounts; delete such a folder yourself wh
 ## Migrating an existing single-user host to multi-user
 
 When accounts are required, the first administrator has what was there before: sessions, Gems,
-symbionts and workers. The files stay where they are, and when you switch accounts off again,
-everybody has them again.
+symbionts, workers, projects, pinned and hidden sessions, the settings of the page, and the creatures in
+Studio with their conversations. The files of sessions stay where they are. When you switch accounts off
+again, everybody has all of it again, as the administrator left it.
 
-To give the sessions, projects and preferences of the page to another account, move them:
+To give the sessions, projects, preferences of the page and conversations in Studio to another account, move them:
 
 ```bash
 kt admin migrate --from-shared-state --to-user NAME --dry-run   # says what it would move

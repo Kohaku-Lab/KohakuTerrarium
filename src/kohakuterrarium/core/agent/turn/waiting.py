@@ -9,11 +9,15 @@ from typing import Any
 
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.channel import quoted
+from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
-from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.given.carried import carried
+from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
+from kohakuterrarium.session.history.inbound import RESTARTED, SERVICE_BACK
+from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,6 +25,8 @@ logger = get_logger(__name__)
 WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
+# What a creature is told by itself when it goes on; it is made anew each time.
+_GO_ON = frozenset({RESTARTED, SERVICE_BACK})
 
 
 def _kind(event: TriggerEvent) -> str:
@@ -35,6 +41,21 @@ def _kind(event: TriggerEvent) -> str:
         origin = str((event.context or {}).get("source_event_type") or "")
         return "message" if origin.startswith("group_") else "wire"
     return "drive" if event.type.startswith("drive_") else "trigger"
+
+
+def is_from_teammate(event: TriggerEvent) -> bool:
+    """Whether another creature said ``event``, to this one or in a channel."""
+    if _kind(event) == "channel":
+        return (event.context or {}).get("sender") not in USER_NAMES
+    return event.type == EventType.CREATURE_OUTPUT
+
+
+def _is_mail(event: TriggerEvent) -> bool:
+    """Whether nobody would send ``event`` again if it were lost in the queue."""
+    if event.type in (EventType.STARTUP, EventType.SHUTDOWN):
+        return False
+    made_anew = _kind(event) in ("user", "job", "drive")
+    return not made_anew and (event.context or {}).get("trigger") not in _GO_ON
 
 
 def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
@@ -52,7 +73,8 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
 def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
-    A user message keeps its whole text, so an interface can offer to edit it.
+    A user message keeps its whole text, so an interface can offer to edit it, and one
+    with files has their names as ``files`` and its words alone as ``text``.
     """
     event = env.event
     ctx = event.context or {}
@@ -73,6 +95,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         "editable": kind == "user"
         and bool(pending_id)
         and isinstance(event.content, str),
+        **(carried(event.content) if kind == "user" else {}),
         **quoted(ctx),
     }
 
@@ -90,6 +113,7 @@ def describe_unsent(entry: dict[str, Any]) -> dict[str, Any]:
         "preview": render_content_text(content),
         "editable": False,
         "unsent": True,
+        **carried(content),
     }
 
 
@@ -100,6 +124,8 @@ class AgentWaitingMixin:
         self._waiting_shown: list[dict[str, Any]] = []
         self._unsent: dict[str, dict[str, Any]] = {}
         self._waiting_scheduled = False
+        # The ids of what the session file holds as unread.
+        self._mail_kept: set[str] = set()
         self._event_inbox.on_change = self._schedule_waiting
 
     def hold_unsent(self, entry: dict[str, Any]) -> None:
@@ -135,21 +161,47 @@ class AgentWaitingMixin:
         running = getattr(self, "_active_event_run", None) or ()
         return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
 
-    def _queued_events(self) -> list[dict[str, Any]]:
-        """Queued events no turn has taken yet; empty while nothing holds them."""
+    def _held_events(self) -> list[EventEnvelope]:
+        """Queued events no turn has taken yet; while nothing holds them, what is set aside."""
         workspace = getattr(self, "workspace", None)
         held = (
             not self._consumer_resume.is_set()
             or getattr(workspace, "move_boundary", None) is not None
         )
         if not held and getattr(self, "_active_event_run", None) is None:
-            return []
-        queued = [
+            return list(self._event_inbox.aside)
+        return [
             env
             for env in self._event_inbox.envelopes()
             if env.event.type not in (EventType.STARTUP, EventType.SHUTDOWN)
         ]
-        return [describe_waiting(env) for env in queued[:MAX_WAITING_SHOWN]]
+
+    def _queued_events(self) -> list[dict[str, Any]]:
+        return [
+            describe_waiting(env) for env in self._held_events()[:MAX_WAITING_SHOWN]
+        ]
+
+    def _keep_mail(self) -> None:
+        """Have the session file hold what others sent and no turn has recorded."""
+        if self._session_output is None:
+            return
+        held = {id(env) for env in self._held_events()}
+        running = getattr(self, "_active_event_run", None) or ()
+        mail = {
+            stamp_pending_id(env.event): env.event
+            for env in (*running, *self._event_inbox.envelopes())
+            if _is_mail(env.event)
+            and (id(env) in held or pending_id_of(env.event) in self._mail_kept)
+        }
+        if mail.keys() == self._mail_kept:
+            return
+        self._mail_kept = set(mail)
+        self._session_output.keep_mail(
+            {
+                mail_id: render_content_text(format_events_for_context([event]))
+                for mail_id, event in mail.items()
+            }
+        )
 
     def _schedule_waiting(self) -> None:
         """Publish once after the current step, however often the inbox changes."""
@@ -164,6 +216,7 @@ class AgentWaitingMixin:
 
     def _publish_waiting(self) -> None:
         self._waiting_scheduled = False
+        self._keep_mail()
         waiting = self.waiting_events
         if waiting == self._waiting_shown:
             return

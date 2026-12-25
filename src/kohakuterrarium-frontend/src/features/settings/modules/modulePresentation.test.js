@@ -2,13 +2,17 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { moduleDescription, modulePresentation } from "./modulePresentation"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
-import { translate } from "@/platform/i18n/i18n"
+import { translate, translateDescription } from "@/platform/i18n/i18n"
 import { loadLocale, messages } from "@/platform/i18n/locales"
 import strings from "@/platform/i18n/locales/settingsModules"
 
 beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 const tFor = (locale) => (key, params) => translate(locale, key, params)
+const say = (module, locale) =>
+  moduleDescription(module, tFor(locale), (one) =>
+    translateDescription(locale, one.description_i18n, one.description),
+  )
 
 describe("module settings translations", () => {
   it("covers every new message in every supported language with matching placeholders", () => {
@@ -45,7 +49,7 @@ describe("module settings translations", () => {
       }
       const before = JSON.stringify(module)
       const layout = modulePresentation(module, { backend: "auto" }, t)
-      expect(moduleDescription(module, t)).not.toBe(module.description)
+      expect(say(module, locale)).not.toBe(module.description)
       expect(layout.fields.backend.label).toBe(
         messages[locale]["settings.moduleInfo.plugin.sandbox.backend.label"],
       )
@@ -77,7 +81,8 @@ describe("module settings translations", () => {
       },
     }
     const layout = modulePresentation(module, {}, tFor("zh-CN"))
-    expect(moduleDescription(module, tFor("zh-CN"))).toBe(module.description)
+    expect(say(module, "zh-CN")).toBe(module.description)
+    expect(say({ ...module, description_i18n: { "zh-CN": "作者的话" } }, "zh-CN")).toBe("作者的话")
     for (const [type, name] of [
       ["tool", "image_gen"],
       ["plugin", "browser"],
@@ -86,8 +91,13 @@ describe("module settings translations", () => {
     ]) {
       const words = messages["zh-CN"][`settings.moduleInfo.${type}.${name}`]
       expect(words, name).toBeTruthy()
-      expect(moduleDescription({ type, name, description: "English" }, tFor("zh-CN"))).toBe(words)
+      expect(say({ type, name, description: "English" }, "zh-CN")).toBe(words)
     }
+    // A project may call its own sub-agent as a built-in one is called.
+    const critic = { type: "subagent", name: "critic", description: "Checks our recipes" }
+    const from = (kind) => say({ ...critic, origin: { kind } }, "zh-CN")
+    expect(from("builtin")).toBe(messages["zh-CN"]["settings.moduleInfo.subagent.critic"])
+    expect(from("project")).toBe(critic.description)
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",
@@ -95,6 +105,30 @@ describe("module settings translations", () => {
       disabledValues: { auto: "Provider-specific diagnostic" },
     })
     expect(layout.autoSave).toBe("修改后自动保存")
+  })
+
+  it("says what a package brings for its options, and English where it brings nothing", () => {
+    const i18n = {
+      de: { label: "Grenze", labels: { ask: "nachfragen" } },
+      ja: { doc: "上限です。" },
+    }
+    const spec = {
+      type: "enum",
+      values: ["ask", "stop"],
+      labels: { stop: "stop it" },
+      label: "Limit",
+      doc: "The most there may be.",
+      i18n,
+    }
+    const module = { type: "plugin", name: "of-a-package", schema: { limit: spec } }
+    const field = (locale) => modulePresentation(module, {}, tFor(locale), locale).fields.limit
+    expect(field("de")).toMatchObject({
+      label: "Grenze",
+      doc: spec.doc,
+      labels: { ask: "nachfragen", stop: "stop it" },
+    })
+    expect(field("ja")).toMatchObject({ label: "Limit", doc: "上限です。", labels: { ask: "ask" } })
+    expect(field("en")).toMatchObject({ label: "Limit", doc: spec.doc })
   })
 
   it.each(SUPPORTED_LOCALES)(

@@ -1,5 +1,5 @@
 <template>
-  <div ref="pageEl" class="flex-1 overflow-hidden" data-region data-page>
+  <div ref="pageEl" class="flex-1 overflow-hidden" role="tabpanel" :aria-label="title" data-region data-page>
     <!--
       ``:key`` includes the tab id and its revision counter; bumping
       the revision via ``tabs.refreshTab(id)`` forces Vue to tear
@@ -16,6 +16,9 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import { tabTitle } from "@/features/shell/tabs/kinds/tabTitle"
+import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useI18n } from "@/platform/i18n/i18n"
 import UnderDensityPlaceholder from "@/features/shell/macro/UnderDensityPlaceholder.vue"
 import PlaceholderTab from "@/features/shell/tabs/kinds/PlaceholderTab.vue"
 import { useDensity, meetsDensity } from "@/platform/device/useDensity"
@@ -36,6 +39,20 @@ const tabs = useTabsStore()
 const { density } = useDensity()
 
 const activeTab = computed(() => props.tab || (props.groupId ? tabs.groupActiveTab(props.groupId) : tabs.activeTab))
+
+// What a screen reader calls the page when the focus comes to it.
+const { t: words } = useI18n()
+const SESSIONS = ["attach", "inspector", "session-viewer"]
+const sessionTitle = useSessionTitle({
+  target: () => (["attach", "inspector"].includes(activeTab.value?.kind) ? activeTab.value.target : null),
+  savedName: () => (activeTab.value?.kind === "session-viewer" ? activeTab.value.name : null),
+  given: () => [activeTab.value?.config_name],
+})
+const title = computed(() => {
+  const tab = activeTab.value
+  if (!tab) return null
+  return SESSIONS.includes(tab.kind) ? sessionTitle.name.value : tabTitle(tab, words)
+})
 
 const ActiveComp = computed(() => {
   const t = activeTab.value

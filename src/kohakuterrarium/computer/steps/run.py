@@ -9,9 +9,11 @@ from typing import Any
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Screen, Window
+from kohakuterrarium.computer.sound.recording import Heard
 from kohakuterrarium.computer.steps.beside import NOBODY, Doer, Tell
 from kohakuterrarium.computer.steps.conditions import Judge
 from kohakuterrarium.computer.steps.kinds import KINDS, READ, STOP
+from kohakuterrarium.computer.steps.listening import Listening
 from kohakuterrarium.computer.steps.reading import (
     NotPlainError,
     NotReadError,
@@ -38,8 +40,10 @@ WAITS = (
 OPENED_STILL_MS = 400.0
 OPENED_S = 5.0
 SETTLE_S = 1.5
+# A recording that is shorter than asked for by more than this is told.
+SHORT_S = 0.1
 # Steps after which the screen is as the creature asked for it.
-WATCHES = frozenset({"wait", "check", "picture", "open"})
+WATCHES = frozenset({"wait", "check", "picture", "open", "listen"})
 REPEAT_TIMES = 100
 # The plus between two keys that are pressed together, with what spaces it has.
 JOINED = re.compile(r"(?<=[^\s+])\s*\+\s*(?=\S)")
@@ -67,6 +71,8 @@ class StepReport:
     opened: list[str] = field(default_factory=list)
     closed: list[str] = field(default_factory=list)
     pictures: list[tuple[str, bytes, Region | None]] = field(default_factory=list)
+    # what was recorded, each with its step
+    sounds: list[tuple[str, Heard]] = field(default_factory=list)
     seconds: float = 0.0
 
 
@@ -89,6 +95,7 @@ class StepRun:
         self._screen = screen
         self._doer = Doer(screen, tell, gate)
         self._judge = Judge(screen)
+        self._listening = Listening(screen)
         self._stops_at_windows = on_new_window == STOP
         self._gate = gate
         self._shown = shown or Steps()
@@ -112,18 +119,21 @@ class StepRun:
         self._known = dict(first)
         try:
             await self._steps(steps, "")
+            await self._listening.wait(self._gate)
         except StepStopped as exc:
             report.stopped = str(exc)
         except ScreenLostError:
+            await self._listening.drop()
             raise
         except ScreenError as exc:
             report.stopped = str(exc)
         except asyncio.CancelledError:
-            await asyncio.shield(self._screen.let_go())
+            await asyncio.shield(self._let_all_go())
             raise
         if report.stopped:
             await self._screen.let_go()
-        elif steps[-1]["do"] == "picture" and not steps[-1].get("region"):
+        await self._take_sounds()
+        if not (report.stopped or report.sounds) and _ends_with_picture(steps):
             # the look after the list is that picture
             report.pictures.pop()
         if report.stopped or steps[-1]["do"] not in WATCHES:
@@ -137,6 +147,23 @@ class StepRun:
         ]
         report.seconds = time.monotonic() - started
         return report
+
+    async def _let_all_go(self) -> None:
+        try:
+            await self._screen.let_go()
+        finally:
+            await self._listening.drop()
+
+    async def _take_sounds(self) -> None:
+        """Keep what was recorded; what a list that stopped began is given as far as it
+        came."""
+        for where, asked, heard in await self._listening.end():
+            self.report.sounds.append((where, heard))
+            short = asked - heard.seconds > SHORT_S
+            self.report.notes.append(
+                f"{where} listen: {heard.seconds:.1f} s recorded"
+                + (f" of {asked:g}" if short else "")
+            )
 
     async def _steps(self, steps: list[dict[str, Any]], path: str) -> None:
         for index, step in enumerate(steps):
@@ -190,6 +217,8 @@ class StepRun:
                 region = step.get("region")
                 png = await self._screen.picture(region)
                 self.report.pictures.append((where, png, region))
+            case "listen":
+                await self._listening.begin(where, step["seconds"])
             case "click" if "text" in step:
                 await self._screen.perform(await self._at_text(step))
             case "run":
@@ -311,6 +340,10 @@ class StepRun:
 def combinations(keys: str) -> list[str]:
     """``ctrl+a delete`` as the combinations to press one after the other."""
     return JOINED.sub("+", keys).split() or [keys]
+
+
+def _ends_with_picture(steps: list[dict[str, Any]]) -> bool:
+    return steps[-1]["do"] == "picture" and not steps[-1].get("region")
 
 
 def _uses(steps: list[dict[str, Any]], condition: str) -> bool:

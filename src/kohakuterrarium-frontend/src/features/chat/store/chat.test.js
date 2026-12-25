@@ -150,7 +150,6 @@ describe("chat store — websocket ownership", () => {
       vi.runAllTimers()
 
       expect(sockets).toHaveLength(1)
-      expect(chat._reconnectTimer).toBeNull()
       expect(chat.wsStatus).toBe("closed")
     } finally {
       vi.useRealTimers()
@@ -410,7 +409,6 @@ describe("chat store — websocket ownership", () => {
     expect(onMessage).not.toHaveBeenCalled()
     expect(failOperation).not.toHaveBeenCalled()
     expect(firstReconnect).not.toHaveBeenCalled()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBe(second)
 
     chat.tabs = ["alice"]
@@ -2452,10 +2450,11 @@ describe("chat store — compact round handling", () => {
     const { messages: replayed } = _replayEvents(
       [],
       [
-        { type: "compact_start", round: 9 },
+        { type: "compact_start", round: 9, because: "idle" },
         {
           type: "compact_complete",
           round: 9,
+          because: "idle",
           summary: "summary text",
           messages_compacted: 7,
         },
@@ -2469,6 +2468,7 @@ describe("chat store — compact round handling", () => {
       summary: "summary text",
       status: "done",
       messagesCompacted: 7,
+      because: "idle",
     })
   })
 
@@ -2480,12 +2480,14 @@ describe("chat store — compact round handling", () => {
     chat._handleActivity("main", {
       activity_type: "compact_start",
       round: 3,
+      because: "idle",
     })
-    expect(chat.messagesByTab.main[0].status).toBe("running")
+    expect(chat.messagesByTab.main[0]).toMatchObject({ status: "running", because: "idle" })
     chat._handleActivity("main", {
       activity_type: "compact_skipped",
       round: 3,
       reason: "conversation_changed",
+      error: "away",
     })
 
     expect(chat.messagesByTab.main).toHaveLength(1)
@@ -2494,6 +2496,7 @@ describe("chat store — compact round handling", () => {
       round: 3,
       status: "skipped",
       reason: "conversation_changed",
+      error: "away",
     })
   })
 
@@ -2693,7 +2696,6 @@ describe("chat store — public instance lifecycle", () => {
     chat._instanceId = "runtime-1"
     chat.tabs = ["alpha"]
     chat.activeTab = "alpha"
-    chat._reconnectTimer = setTimeout(() => {}, 60_000)
     chat._ws = { close, onopen: vi.fn(), onmessage: vi.fn(), onclose: vi.fn(), onerror: vi.fn() }
     chat._jobTimer = { stop }
 
@@ -2701,7 +2703,6 @@ describe("chat store — public instance lifecycle", () => {
 
     expect(close).toHaveBeenCalledOnce()
     expect(stop).toHaveBeenCalledOnce()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBeNull()
     expect(chat.wsStatus).toBe("closed")
     expect(chat._instanceGeneration).toBeGreaterThan(beforeGeneration)
@@ -2773,7 +2774,7 @@ describe("chat store — resetForRouteSwitch", () => {
     expect(chat.sessionInfo.maxContext).toBe(0)
 
     // ``currentMessages`` getter must return an empty list — this is
-    // what ChatPanel reads, and the bug surfaced as "saved messages
+    // what the saved reader reads, and the bug surfaced as "saved messages
     // shown on a live instance" via this exact getter.
     expect(chat.currentMessages).toEqual([])
   })
@@ -3932,7 +3933,7 @@ describe("chat store — per-tab queued messages (Bug 3)", () => {
     expect(chat.queuedMessagesByTab.alice[0].queuedTab).toBe("alice")
     expect(chat.queuedMessagesByTab.bob).toBeUndefined()
 
-    // ``activeQueuedMessages`` is the view ChatPanel binds to. On
+    // ``activeQueuedMessages`` is the view the composer binds to. On
     // alice it surfaces the queued message; switching to bob hides it.
     expect(chat.activeQueuedMessages).toHaveLength(1)
     chat.activeTab = "bob"

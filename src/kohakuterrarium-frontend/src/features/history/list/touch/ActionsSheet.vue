@@ -10,7 +10,7 @@
       <p v-if="note" class="m-0 text-[13px] leading-[19px] text-warm-700 dark:text-warm-200" data-test="history-note">{{ note }}</p>
       <dl v-if="row.lastUser || row.lastReply" class="kt-v2-canvas m-0 px-3 py-2 rounded-[10px] flex flex-col gap-1 text-[13.5px] leading-[19px] text-warm-800 dark:text-warm-100" data-test="history-last">
         <div v-if="row.lastUser" class="line-clamp-2 [overflow-wrap:anywhere]">
-          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ t("chat.you") }}</dt>
+          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ row.lastUserBy || t("chat.you") }}</dt>
           <dd class="inline m-0">{{ plainLine(row.lastUser) }}</dd>
         </div>
         <div v-if="row.lastReply" class="line-clamp-2 [overflow-wrap:anywhere]">
@@ -28,9 +28,11 @@
 import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { canGive } from "@/features/accounts/people/giveCopy"
 import { plainLine } from "@/features/chat/message/plainText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { EXPORTS } from "@/features/history/list/exports"
+import { markEntries } from "@/features/history/list/markEntries"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
@@ -42,7 +44,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * One saved session opened from its row on a touch screen: what it is, how it ended,
  * its last exchange, and everything that can be done with it as `act` with the entry's
- * name; of a damaged one its file and its deletion. `read` asks for the list again.
+ * name; of a damaged one its file, its marks and its deletion. `read` asks for the list again.
  * `takeover` says what resuming it elsewhere means.
  */
 const props = defineProps({
@@ -52,15 +54,15 @@ const props = defineProps({
 })
 defineEmits(["close", "act", "read"])
 
-const HINTS = ["crashed", "shutdown", "coming", "away"]
+const HINTS = ["crashed", "shutdown", "coming", "away", "elsewhere"]
 
 const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
-  const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
-  const where = [row.projectName || row.pwd, machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
-  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated")]
+  const what = [recentTitle(row), !row.studio && row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
+  const where = [row.projectName || (!row.studio && row.pwd), machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
+  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.studio && t(`history.studio.${row.studio.part}`, { name: row.studio.creature }), row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.givenBy && t("give.from", { name: row.givenBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
 const note = computed(() => {
@@ -70,6 +72,6 @@ const note = computed(() => {
   return !live && HINTS.includes(status) ? t(`lab.history.status.${status}Hint`) : ""
 })
 const DELETE = { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true }
-const OF_DAMAGED = [{ id: "download", icon: "i-carbon-download", text: "history.damage.download" }, DELETE]
-const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, ...EXPORTS, DELETE]))
+const DOWNLOAD = { id: "download", icon: "i-carbon-download", text: "history.damage.download" }
+const entries = computed(() => (props.row.damage ? [DOWNLOAD, ...markEntries(props.row), DELETE] : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, ...markEntries(props.row), { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, ...EXPORTS, canGive() && { id: "give", icon: "i-carbon-share", text: "give.action" }, DELETE].filter(Boolean)))
 </script>

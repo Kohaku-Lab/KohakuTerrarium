@@ -27,7 +27,7 @@ tags:
 | 登录网站、忘记登录 | 同一处 | | |
 | 为运行中的一只生物打开、改选项 | 会话的 **设置** → **工具与插件** → **插件** → `browser` | `/plugin` → `browser` | |
 | 每个新会话的默认 | 设置 → **工具与插件** → **插件** → `browser` | | |
-| 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
+| 写进生物本身 | **Studio** → 该生物 → **习惯** | | 生物设置的 `plugins:` |
 | 看它、在里面操作 | 聊天右下角的**画面**，或卡片上的屏幕按钮 | | |
 
 ## 开启
@@ -46,7 +46,7 @@ tags:
 
 生物共用一个浏览器与一份保留的 profile，各有自己的标签页。一只生物登录了某个网站，其他生物也是登录状态，重新启动后也一样。
 
-- **开窗口登录**会在运行 KohakuTerrarium 的电脑上打开这个浏览器的窗口。登录后把窗口关掉；这段时间生物暂时不能用浏览器。网站有“保持登录”时请勾选：只保留到浏览器关闭为止的登录，会随着窗口结束。
+- **在窗口中登录**会在运行 KohakuTerrarium 的电脑上打开这个浏览器的窗口。登录后把窗口关掉；这段时间生物暂时不能用浏览器。网站有“保持登录”时请勾选：只保留到浏览器关闭为止的登录，会随着窗口结束。
 - **在这里登录**改为在设置页上显示这个浏览器的一个标签页，用手机或对另一台机器也可以。操作方式与下文的实时画面相同，完成后按**好了**；这段时间生物照常使用浏览器。之后设置页会列出你登录了哪些网站，直到 KohakuTerrarium 重新启动。判断的依据是填好的密码框消失了，或网站存了新的登录 cookie，所以偶尔会漏掉；你输入的内容不会留下。
 - **清空**会忘记所有登录，以及网站存在那里的所有数据。
 
@@ -165,7 +165,7 @@ agent = await Agent.build(
 1. **打开页面。** `browser_navigate` 返回一行头部信息（`[t1]` 加 URL）和页面文字，也就是 `browser_snapshot` 给出的同一棵清理过的树，每个控件带一个 ref。页面超过 8000 个字符时，显示打开的对话框、主要内容的开头和周围的控件，并说明 `browser_snapshot` 用哪个 `start` 接着读。PDF 会逐页显示文字，网址末尾加 `#page=8` 会打开第 8 页（没有 PDF 查看器的浏览器会下载文件）。
 2. **需要时再读。** `browser_snapshot` 给出完整页面：标题、文字、控件。页面很大时，用 `query`（一个词，或用标题读它下面的内容）或 `interactive` 缩小范围，不要整页读完。表格的一行就是一行文字（`Anna | 41 | Tokyo`），句子里的链接带着 ref 留在句子里。ref 的样子是 `e12`；标签页加载新页面后会带前缀，例如 `f1e12` 或 `f2e12`，frame 内的元素带该 frame 的前缀。ref 请照原样使用。ref 只出现在用得上的地方：可交互元素（包括可点击的，或带 checked、expanded、pressed、selected 状态的元素）、frame、对话框、表格、行、article 以及有名称的容器；没有名称的地标和包装层（如 `main`、`list`）没有 ref，从未显示过的 ref 会被拒绝。frame 显示的 origin 与页面不同时，会写在它那一行上，例如 `- iframe [ref=e12] [origin=https://pay.example]:`。
 3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败，卡住的动作同样算失败：超过 60 秒还没结束，若（`action_timeout_s` + 10 秒）的三倍更长则取后者，`wait` 再加上它的 `timeout`。一直有进展的一批动作最多可以执行 10 分钟。用户按停止会立刻生效，后面的动作都不执行。之所以要"一个意图一次调用"，是因为同一轮里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
-4. **读结果。** 在同一页面上的一批动作，结果是变化：自上次读到页面以来新增（`+`）或改变（`~`）的行、消失的部分（`Gone:`）、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、页面大半是新的），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。
+4. **读结果。** 在同一页面上的一批动作，结果是变化：自上次读到页面以来新增（`+`）或改变（`~`）的行、消失的部分（`Gone:`）、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、页面大半是新的），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。`type` 或 `press` 之后，如果页面的文字、输入框和画面（例如游戏）都还没有变化，它的状态会说明。这仍算完成，因为页面可能晚一点才有反应。
 5. **长页面与懒加载。** 要到达很长或懒加载页面的底部，用较大的 `dy` 做 `scroll`（或 `press` `End`），`wait` 新内容出现，重复直到结果显示 `No change in the page snapshot.`。还没有内容的页面会说明它可能仍在加载；`wait` 你期待的文字后再读一次。
 6. **退回到像素。** 没有 ref 的东西（canvas、图表、自定义的拖放区域），用 `browser_screenshot` 看；`click`、`hover`、`drag`、`scroll`、`upload` 也接受 `x` / `y` 坐标；不带目标的 `type` 会输入到上一次点击取得的焦点。截图像素就是设备缩放为 1 时的 CSS 像素，所以从图上读出的坐标就是要点击的坐标。带 `boxes` 的 `browser_snapshot` 会以文本形式给出同样的坐标。
 
@@ -411,7 +411,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 ## 疑难排解
 
 - **"there is no browser here that can be used" 或 "no usable browser was found"。** 按下**设置 > 电脑和浏览器**里的按钮，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
-- **"the user is signing in to websites in the browser right now"。** **开窗口登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
+- **"the user is signing in to websites in the browser right now"。** **在窗口中登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
 - **导航被拦截。** 报错会写明 URL 和原因。自己的 KohakuTerrarium 服务器打不开时，看看 `allow_host_api` 是否关着，或沙箱是否没有 `host_api: allow`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。

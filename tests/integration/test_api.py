@@ -308,6 +308,7 @@ class TestApiIntegration:
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
         assert resp.json()["cwd"] == os.getcwd()
+        assert resp.json()["last_workdir"] == ""
 
         resp = client.get("/api/catalog/commands")
         assert resp.status_code == 200
@@ -1585,10 +1586,17 @@ class TestApiIntegration:
         # 4a. Model switch (frontend: terrariumAPI.switchCreatureModel).
         #     ``switch_model`` validates against the real preset table,
         #     so the target must be a genuine profile selector.
-        resp = client.post(
-            f"/api/sessions/{session_id}/creatures/{creature_id}/model",
-            json={"model": "openai/gpt-5.4-nano"},
-        )
+        #     An open page is told what the new model gets of a file.
+        with client.websocket_connect(ws_url) as ws:
+            assert ws.receive_json()["activity_type"] == "session_info"
+            resp = client.post(
+                f"/api/sessions/{session_id}/creatures/{creature_id}/model",
+                json={"model": "openai/gpt-5.4-nano"},
+            )
+            frames = iter(ws.receive_json, None)
+            told = next(f for f in frames if f.get("activity_type") == "session_info")
+        assert told["llm_name"] == "openai/gpt-5.4-nano"
+        assert told["given"]["pictures"] is True
         assert resp.status_code == 200
         assert resp.json() == {"status": "switched", "model": "openai/gpt-5.4-nano"}
         # Read-back: the active-session getter reflects the switch via
@@ -3367,6 +3375,20 @@ terrarium:
             f"/api/sessions/{session_id}/creatures/ch:team/history"
         ).json()
         assert [m["content"] for m in said["messages"]].count("said once") == 1
+
+        # What someone who follows the channel asks of it.
+        room = f"/api/sessions/rooms/{session_id}/team"
+        state = client.get("/api/sessions/rooms").json()[session_id]["team"]
+        assert (state["last"]["text"], state["decisions"]) == ("said once", 0)
+        assert client.post(f"{room}/read", json={}).status_code == 200
+        assert client.put(f"{room}/decisions/msg_once").json() == {"decided": True}
+        [mark] = client.get(f"{room}/decisions").json()["messages"]
+        found = client.get(f"{room}/find", params={"q": "once"}).json()
+        assert [mark["message_id"]] == [m["message_id"] for m in found["messages"]]
+        client.delete(f"{room}/decisions/msg_once")
+        assert client.get(f"{room}/decisions").json()["messages"] == []
+        assert client.put(f"{room}/decisions/msg_none").status_code == 404
+        assert client.post(f"{room}/stop").json() == {"stopped": False}
 
         # Sending to a channel that does not exist → 400.
         resp = client.post(

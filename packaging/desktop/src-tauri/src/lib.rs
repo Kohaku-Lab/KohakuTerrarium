@@ -11,6 +11,7 @@ mod dialogs;
 mod dragout;
 mod files;
 mod hud;
+mod leave;
 mod material;
 mod menu;
 mod navigation;
@@ -142,6 +143,7 @@ pub fn run() {
             commands::open_sandbox_file,
             commands::show_notification,
             notify::show_action_notification,
+            notify::hide_action_notification,
             commands::get_autostart,
             commands::set_autostart,
             commands::set_desktop_theme,
@@ -263,7 +265,9 @@ pub fn run() {
                         .hides_on_close() =>
                 {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Some(main) = window.app_handle().get_webview_window("main") {
+                        crate::window::hide(&main);
+                    }
                 }
                 // Windows reports file drops through `page_drop` instead.
                 tauri::WindowEvent::DragDrop(drag) => {
@@ -274,7 +278,7 @@ pub fn run() {
                 tauri::WindowEvent::Destroyed => {
                     #[cfg(windows)]
                     crate::popout_chip::close(window.app_handle());
-                    window.app_handle().exit(0)
+                    leave::exit(window.app_handle(), 0)
                 }
                 _ => {}
             }
@@ -321,10 +325,7 @@ pub fn run() {
         .expect("failed to build the KohakuTerrarium desktop app");
 
     app.run(|app, event| match event {
-        RunEvent::Exit => {
-            popout::remember(app);
-            app.state::<Backend>().stop();
-        }
+        RunEvent::Exit => leave::loop_ended(app),
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => opens::deliver(app, opens::from_file_urls(&urls)),
         _ => {}

@@ -15,7 +15,7 @@
             <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
           </p>
           <SinceAsked v-if="since[item.key]" class="mt-1" :now="since[item.key]" />
-          <UIEventBlock :message="item.message" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
+          <UIEventBlock :message="item.message" :away-at="item.awayAt" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
         </div>
         <PromptCard v-else-if="item.message" class="mx-3 mb-3" :item="item" @read="$emit('read', item)" @answer="(id, values) => $emit('answer', item, id, values)" />
         <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
@@ -33,7 +33,6 @@
 <script setup>
 import { computed } from "vue"
 
-import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
@@ -48,6 +47,7 @@ import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
 
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
@@ -56,6 +56,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * when its work is in already or gone. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])
+
+const StoppedDrive = lazyView(() => import("@/features/drives/StoppedDrive.vue"))
 
 const { t } = useI18n()
 const waiting = useWaiting()

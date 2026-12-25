@@ -3,6 +3,12 @@ import { inPageLanguage } from "@/platform/api/said.js"
 import { refusalReason } from "./refusal.js"
 import { saidOfService } from "./refusedTool.js"
 
+/** The part or plugin a note is about, with its hook and its package. */
+function partNamed(note) {
+  const name = [note.part, note.hook].filter(Boolean).join(" · ") || note.plugin
+  return note.package ? `${name} (${note.package})` : name
+}
+
 /** The line of a note about the session: what its file lacks, or what happened elsewhere. */
 export function fileNoteText(t, note) {
   if (note.kind === "away") return awayText(t, note)
@@ -22,8 +28,14 @@ export function fileNoteText(t, note) {
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
     const by = note.side ? "Side" : note.subagent ? "By" : ""
-    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
+    const what = note.recording ? "recording" : "picture"
+    const left = t(`chat.fileNote.${what}LeftOut${by}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
+  }
+  if (note.kind === "needs_converter") {
+    const names = note.names.join(", ")
+    const key = note.subagent ? "chat.fileNote.needsConverterBy" : "chat.fileNote.needsConverter"
+    return t(key, { names, agent: note.subagent })
   }
   if (note.kind === "mcp_missing") {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })
@@ -34,12 +46,25 @@ export function fileNoteText(t, note) {
     return t(`chat.fileNote.keyMissing${where}`, note)
   }
   if (note.kind === "plugin_failed") {
-    const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
+    const failed = t("chat.fileNote.pluginFailed", {
+      plugin: partNamed({ plugin: note.plugin, package: note.package }),
+      hook: note.hook,
+    })
     return [failed, note.error].join("\n")
   }
   if (note.kind === "call_unchecked") {
-    const went = t("chat.fileNote.callUnchecked", { plugin: note.plugin, tool: note.tool })
+    const plugin = partNamed({ plugin: note.plugin, package: note.package })
+    const went = t("chat.fileNote.callUnchecked", { plugin, tool: note.tool })
     return [went, note.error].join("\n")
+  }
+  if (note.kind === "held_up") {
+    return t("chat.fileNote.heldUp", { part: partNamed(note), seconds: note.seconds })
+  }
+  if (note.kind === "output_failed") {
+    return [t("chat.fileNote.outputFailed", { part: partNamed(note) }), note.error].join("\n")
+  }
+  if (note.kind === "text_repeated") {
+    return t("chat.fileNote.textRepeated", { part: partNamed(note) })
   }
   if (note.kind === "little_room") {
     const sizes = { room: note.room.toLocaleString(), most: note.most.toLocaleString() }
@@ -47,6 +72,11 @@ export function fileNoteText(t, note) {
       ...note,
       ...sizes,
     })
+  }
+  if (note.kind === "request_cut" || note.kind === "long_message") {
+    const sizes = { size: note.size.toLocaleString(), room: note.room.toLocaleString() }
+    const key = note.kind === "long_message" ? "longMessage" : "requestCut"
+    return t(`chat.fileNote.${key}`, { ...note, ...sizes })
   }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from typing import Any
 
-from tests.helpers.fake_model_server import Answer
+from tests.helpers.fake_model_server import Answer, short_answer
 from tests.helpers.local_http import LocalHTTPServer
 
 Body = dict[str, Any]
@@ -104,6 +104,7 @@ class SmallServer:
                 row["max_model_len"] = self.room
             if self.kind == "llamacpp":
                 row["meta"] = {"n_ctx": self.room, "n_ctx_train": self.most}
+                row["architecture"] = {"input_modalities": ["text", "audio"]}
             return 200, {"object": "list", "data": [row]}
         match self.kind, path:
             case "ollama", "/api/ps":
@@ -133,7 +134,7 @@ class SmallServer:
                 if self.loaded:
                     row["loaded_context_length"] = self.room
                 return 200, {"object": "list", "data": [row]}
-        if path == "/v1/chat/completions":
+        if path in ("/v1/chat/completions", "/v1/messages"):
             return None
         if self.kind == "lmstudio":
             return 200, {"error": f"Unexpected endpoint or method. (GET {path})"}
@@ -145,7 +146,11 @@ class SmallServer:
         self.loaded = True
         if body.get("tools") and not self.calls_tools:
             return self._refuse(*self._no_tools())
-        size = request_tokens(body)
+        # In the Messages API the instructions stand beside the messages, and vLLM keeps
+        # room for the longest answer that the request allows.
+        size = request_tokens(body) + tokens_of(body.get("system") or "")
+        if "system" in body and self.kind == "vllm":
+            size += body["max_tokens"]
         messages, lost = body["messages"], 0
         if size > self.room:
             if self.kind != "ollama":
@@ -184,12 +189,15 @@ class SmallServer:
                 error = {"code": 400, "message": said, "type": kind, **more}
                 return 400, {"error": error}
             case "lmstudio":
-                return 400, {
-                    "error": f"The number of tokens to keep from the initial prompt is "
-                    f"greater than the context length (n_keep: {size}>= n_ctx: "
-                    f"{self.room}). Try to load the model with a larger context length, "
-                    "or provide a shorter input."
-                }
+                # It has begun to answer when its engine refuses.
+                inner = {"message": f"request ({size} tokens) exceeds the available "}
+                inner["message"] += f"context size ({self.room} tokens)"
+                inner |= {"code": 400, "type": "exceed_context_size_error"}
+                inner |= {"n_prompt_tokens": size, "n_ctx": self.room}
+                said = "Engine protocol predict request returned 400: "
+                said += json.dumps({"error": inner})
+                error = {"error": {"message": said}, "message": said}
+                return 200, f"event: error\ndata: {json.dumps(error)}\n\n"
         said = (
             f"This model's maximum context length is {self.room} tokens. However, your "
             f"prompt contains at least {size} input tokens, which exceeds this limit "
@@ -238,6 +246,11 @@ class _Handler(BaseHTTPRequestHandler):
             fake._here -= 1
         if not isinstance(answer, Answer):
             self._send(*answer)
+            return
+        if self.path == "/v1/messages":
+            events = short_answer(self.path, fake.name, answer.text)
+            lines = [f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events]
+            self._send(200, "".join(lines))
             return
         rows = answer.lines(fake.name)
         used = fake.seen[-1].tokens

@@ -29,7 +29,8 @@ import {
   promptSummary,
   waitLine,
 } from "./approval"
-import { askedAt, isPatient, openCount, waitingItems } from "./model"
+import { isPatient } from "@/features/questions/model"
+import { askedAt, openCount, waitingItems } from "./model"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -230,12 +231,17 @@ describe("what waits", () => {
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
   })
 
-  it("leaves out who can be answered only once their machine is back", () => {
+  it("asks for one whose machine is away only what is known here", () => {
     const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
     const targets = [{ scope: "s", tab: "root" }]
     const rows = [row("g1", ["lead", "coder"])]
-    const items = waitingItems({ targets, rows, chatOf: () => away })
-    expect(items.map((i) => i.who)).toEqual(["coder"])
+    const itemsOf = (one) =>
+      waitingItems({ targets, rows, chatOf: () => one }).map((i) => [i.who, i.awayAt || ""])
+    expect(itemsOf(away)).toEqual([
+      ["lead", "desk"],
+      ["coder", ""],
+    ])
+    expect(itemsOf({ ...away, messagesByTab: {} })).toEqual([["coder", ""]])
   })
 
   it.each([
@@ -354,12 +360,33 @@ describe("the shared list", () => {
       { runtime_id: "g2", is_live: true, waiting: ["solo"], _receivedAt: 5 },
     ]
     const tabs = useTabsStore()
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
     const beside = () => useWaiting().elsewhere.value.map((item) => item.who)
     expect(beside()).toEqual(expect.arrayContaining(["coder", "scout", "solo"]))
     tabs.openTab({ kind: "attach", id: "attach:g1", target: "g1" })
     expect(beside().sort()).toEqual(["scout", "solo"])
+    expect(useWaiting().count.value).toBe(2)
+    focused.mockReturnValue(false)
+    window.dispatchEvent(new Event("blur"))
+    expect(useWaiting().count.value).toBe(3)
+    focused.mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
     tabs.openTab({ kind: "inspector", id: "inspect:g1", target: "g1" })
     expect(beside()).toContain("coder")
+  })
+
+  it("counts a drive that stopped until it is decided about, and leads to the list for it", async () => {
+    const drive = { creature: "solo", drive_id: "d1", title: "Watch", at: "2026-12-24T10:00:00Z" }
+    const row = { runtime_id: "g1", is_live: true, waiting: [], asks: [], questions: [] }
+    useConversationsStore().rows = [{ ...row, stopped_drives: [drive], _receivedAt: Date.now() }]
+    const waiting = useWaiting()
+    expect([waiting.count.value, waiting.held.value]).toEqual([1, false])
+    waiting.openQuestion(`drive:d1@${drive.at}`, "g1")
+    await flushPromises()
+    expect(useTabsStore().activeTab.kind).toBe("waiting")
+    waiting.decided("d1")
+    expect(waiting.count.value).toBe(0)
   })
 
   it("says so when the answer could not be sent", () => {

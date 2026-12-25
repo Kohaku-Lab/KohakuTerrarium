@@ -10,7 +10,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useRaised } from "./useRaised"
 
 /** The server: the files of one creature, and the state of them that `look` tells. */
-const disk = { description: "", files: "1", moved: "" }
+const disk = { description: "", files: "1", moved: "", trial: {}, keeper: {} }
 
 function written(description) {
   disk.description = description
@@ -20,7 +20,11 @@ function written(description) {
 const asked = () => {
   if (disk.moved) return Promise.resolve({ moved_to: disk.moved })
   const talk = { exists: false, session_id: "", busy: false, asks: false }
-  return Promise.resolve({ files: disk.files, trial: { ...talk }, keeper: { ...talk } })
+  return Promise.resolve({
+    files: disk.files,
+    trial: { ...talk, ...disk.trial },
+    keeper: { ...talk, ...disk.keeper },
+  })
 }
 
 async function open(moved = () => {}) {
@@ -44,7 +48,7 @@ async function look(raised) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  Object.assign(disk, { description: "Brews.", files: "1", moved: "" })
+  Object.assign(disk, { description: "Brews.", files: "1", moved: "", trial: {}, keeper: {} })
   vi.spyOn(raiseAPI, "look").mockImplementation(asked)
   vi.spyOn(creatureAPI, "load").mockImplementation(async () => ({
     name: "tea",
@@ -85,5 +89,65 @@ describe("the page of a creature whose files others change too", () => {
     disk.moved = "tea-timer"
     await look(raised)
     expect(moved.mock.calls).toEqual([["tea-timer"]])
+  })
+})
+
+describe("the side that a creature opens at", () => {
+  const there = { exists: true }
+  it.each([
+    ["the last one", {}, {}, "try"],
+    [
+      "where the keeper waits for the user",
+      { ...there, busy: true },
+      { ...there, asks: true },
+      "build",
+    ],
+    [
+      "where the trial waits for the user",
+      { ...there, asks: true },
+      { ...there, busy: true },
+      "try",
+    ],
+    ["where the keeper works", there, { ...there, busy: true }, "build"],
+  ])("is %s", async (_, trial, keeper, side) => {
+    const before = await open()
+    before.show("try")
+    Object.assign(disk, { trial, keeper })
+    expect((await open()).side.value).toBe(side)
+  })
+})
+
+describe("two generations side by side", () => {
+  const pair = { sides: [{ generation: "0002" }, { generation: "0003" }] }
+
+  it("are the one before and the present one, and stay when an older look answers late", async () => {
+    vi.spyOn(raiseAPI, "generations").mockResolvedValue({
+      generations: [
+        { id: "0003", now: true },
+        { id: "0002", now: false },
+        { id: "0001", now: false },
+      ],
+      said: [],
+    })
+    const compare = vi
+      .spyOn(raiseAPI, "compare")
+      .mockImplementation(async () => ({ ...(await asked()), compared: pair }))
+    const raised = await open()
+    let late
+    raiseAPI.look.mockImplementationOnce(() => new Promise((done) => (late = done)))
+    const looking = raised.look()
+    await raised.compare()
+    late(await asked())
+    await looking
+    expect(compare.mock.calls).toEqual([["tea", "0002", ""]])
+    expect(raised.state.value.compared).toEqual(pair)
+  })
+
+  it("that do not load leave the page as it was, with the reason", async () => {
+    vi.spyOn(raiseAPI, "compare").mockRejectedValue(new Error("No such model"))
+    const raised = await open()
+    await raised.compare("0001", "0002")
+    expect(raised.state.value.compared).toBeFalsy()
+    expect([raised.errors.trial, raised.busy.value]).toEqual(["No such model", false])
   })
 })

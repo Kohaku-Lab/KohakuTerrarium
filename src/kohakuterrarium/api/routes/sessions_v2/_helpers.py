@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copy
-from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
     creatures_in,
     unheard_creature,
@@ -58,7 +58,7 @@ async def resolve_creature_id(
     """
     try:
         if session_id:
-            scope = session_scope(service, session_id)
+            scope = record_of(service).team_of(service, session_id)
             creatures = await creatures_in(service, scope)
         else:
             creatures = await service.list_creatures()

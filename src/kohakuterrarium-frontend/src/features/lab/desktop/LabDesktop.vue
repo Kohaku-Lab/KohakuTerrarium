@@ -57,7 +57,7 @@ import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
-import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
+import { LabCostLine } from "@/features/lab/cost/lazyCostLine"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
@@ -170,8 +170,8 @@ function onMenuPick(id) {
 watch(focusedId, async (now, before) => {
   if (!byKeys() || (now && before)) return
   await nextTick()
-  const to = now ? "lab-back" : `lab-tile-${before}`
-  labEl.value?.querySelector(`[data-test="${to}"]`)?.focus()
+  const to = now ? '[data-test="lab-back"]' : `[data-test="lab-tile-${before}"] .kt-row-button`
+  labEl.value?.querySelector(to)?.focus()
 })
 
 // A session that ends while looked at returns to the bench.

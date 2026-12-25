@@ -18,12 +18,17 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import (
     CREATURE,
     KEPT,
+    SESSION,
     TEAM,
     USER,
     subagent_author,
 )
 from kohakuterrarium.core.scratchpad import Scratchpad
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
+from kohakuterrarium.terrarium.creature.memory import (
+    agent_change_memory,
+    agent_earlier,
+    agent_memory,
+)
 from tests.helpers.team import join_team
 
 
@@ -35,7 +40,9 @@ class _Server:
     def __init__(self, agent):
         self.agent, self.error = agent, None
 
-    async def get(self, path, **_):
+    async def get(self, path, **query):
+        if path == "/api/sessions/s/creatures/c/memory/earlier":
+            return {"texts": await agent_earlier(self.agent, **query)}
         assert path == "/api/sessions/s/creatures/c/memory"
         if self.error is not None:
             raise self.error
@@ -85,6 +92,7 @@ async def page(request, tmp_path):
     shell = SimpleNamespace(
         entries={"c": SimpleNamespace(view=view, agent=agent)},
         interactions=SimpleNamespace(items=[]),
+        elsewhere=SimpleNamespace(items=[]),
         panel=panel,
         app=SimpleNamespace(
             notify=lambda text, tone: said.append(text), add_document=lambda: doc
@@ -130,6 +138,26 @@ async def test_a_note_is_edited_whole_and_deleted_from_its_menu(page):
     assert page.said == ["note saved", "note deleted"]
 
 
+async def test_what_a_note_said_before_is_picked_and_saved_again(page):
+    """A creature that rewrote a note took lines with it the user still needs."""
+    page.answers += [None]
+    await page.memory.menu("c", "plan")
+    assert "earlier" not in [item["value"] for item in page.asked[-1].items]
+    page.notes.write("found: it", "42, see Two", USER)
+    page.notes.write("plan", "one\nThree", CREATURE)
+    if page.sync:
+        await page.sync()
+    page.answers += ["earlier", 0, lambda: page.asked[-1].value]
+    await page.memory.menu("c", "plan")
+    assert [item["label"].split("  ")[1] for item in page.asked[-2].items] == ["two"]
+    assert page.notes.get("plan").text == "one\ntwo"
+
+    page.answers += ["one\nTwo", "one\nand Two", "one\nand Four"]
+    for _ in range(3):
+        await page.memory.edit("c", "plan")
+    assert page.said[-1] == "'Two' still stands in: found: it"
+
+
 @pytest.mark.parametrize("picked, kept", [("theirs", "NEW"), ("mine", "MINE")])
 async def test_a_note_changed_during_the_edit_is_shown_first(page, picked, kept):
     def write_meanwhile():
@@ -163,6 +191,13 @@ async def test_a_note_is_kept_for_later_sessions_and_has_its_own_group(page):
     detail = NoteDetail(page.shell, page.memory, "c", "plan", KEPT)
     assert detail.facts().startswith("kept · changed by you ")
     assert f"a file in {page.kept.place.path}, yours to open" in detail.facts()
+
+    page.answers += [SESSION, KEPT]
+    await page.memory.menu("c", "plan", KEPT)
+    assert page.said[-1] == "note is now in this session only"
+    assert (page.notes.get("plan").text, page.kept.get("plan")) == ("one\ntwo", None)
+    await page.memory.menu("c", "plan")
+    assert SESSION not in [item["value"] for item in page.asked[-1].items]
 
     page.answers += ["edit", "three", "delete"]
     await page.memory.menu("c", "plan", KEPT)

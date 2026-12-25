@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="localOpen" :title="t('studio.newCreature.title')" width="520px" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">
+  <el-dialog v-model="localOpen" class="kt-tap" :title="t('studio.newCreature.title')" width="520px" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
       <KField :label="t('studio.newCreature.name')" :hint="t('studio.newCreature.nameHint')" :error="nameError" required>
         <KInput ref="nameInputRef" v-model="form.name" :placeholder="t('studio.newCreature.namePlaceholder')" :disabled="submitting" />
@@ -115,7 +115,7 @@ async function onSubmit() {
     emit("created", created)
     close()
   } catch (err) {
-    // Backend returns { code, message } via the axios wrapper
+    // Backend returns { code, message } via the Studio client
     if (err?.code === "name_exists") {
       serverError.value = t("studio.newCreature.nameExists")
     } else if (err?.code === "invalid_name") {

@@ -15,8 +15,11 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 )
 
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.terminal_attention import set_attention
-from kohakuterrarium.core.compact.shown import writer_words
+from kohakuterrarium.core.compact.shown import because_words, writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -145,7 +148,7 @@ class RichCLIOutput(BaseOutputModule):
                 )
             case "resume_batch":
                 await self.on_resume(event.payload.get("events", []))
-            case "ask_text" | "selection" if (card := as_card(event)) is not None:
+            case "ask_text" | "selection" if (card := as_card(event, say)) is not None:
                 self._render_card(card)
             case "ask_text" | "confirm" | "selection":
                 self._open_bus_overlay(event)
@@ -282,10 +285,14 @@ class RichCLIOutput(BaseOutputModule):
         name_from_label = self._extract_name(detail)
         args_preview = self._extract_args_preview(metadata)
 
-        if activity_type in ("btw_started", "btw_result"):
+        if activity_type == "btw_started":
+            # the answer to /btw tells it
+            return
+
+        if activity_type == "btw_result":
             self.app.on_notification_event(
                 {
-                    "title": f"btw · side conversation {job_id}",
+                    "title": say("btw · side conversation {id}", id=job_id),
                     "text": detail or str(metadata.get("error") or ""),
                     "level": "error" if metadata.get("error") else "info",
                 }
@@ -303,8 +310,13 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type == "file_note":
+            note = metadata.get("note")
             self.app.on_notification_event(
-                {"title": "Session", "text": detail, "level": "warning"}
+                {
+                    "title": say("Session"),
+                    "text": file_note_line(note) if note else detail,
+                    "level": "warning",
+                }
             )
             return
 
@@ -340,7 +352,8 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type == "subagent_tool_error":
             tool_name = metadata.get("tool", "") or name_from_label
-            error_text = said_service_error(metadata.get("detail") or "", tool_name)
+            said = metadata.get("detail") or ""
+            error_text = plain_end(said) or said_service_error(said, tool_name)
             self.app.on_subagent_tool_error(
                 parent_id=job_id,
                 tool_name=tool_name,
@@ -419,7 +432,10 @@ class RichCLIOutput(BaseOutputModule):
             if activity_type == "subagent_error":
                 error_text = said_subagent_error(error_text)
             else:
-                error_text = said_service_error(error_text, job_id.rsplit("_", 1)[0])
+                tool = job_id.rsplit("_", 1)[0]
+                error_text = plain_end(error_text) or said_service_error(
+                    error_text, tool
+                )
             output = metadata.get("output_preview") or metadata.get("output") or ""
             self.app.on_tool_error(job_id=job_id, error=error_text, output=str(output))
             return
@@ -439,7 +455,9 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type in ("compact_complete", "compact_done"):
             count = int(metadata.get("messages_compacted") or 0)
-            self.app.on_compact_end(count, writer_words(metadata))
+            why = because_words(metadata)
+            told = (say(why) if why else "", writer_words(metadata))
+            self.app.on_compact_end(count, " · ".join(filter(None, told)))
             return
 
         if activity_type == "compact_skipped":

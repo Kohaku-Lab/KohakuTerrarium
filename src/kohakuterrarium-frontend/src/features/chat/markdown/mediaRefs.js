@@ -82,7 +82,11 @@ export function inConversation(url, scope) {
   return `${url}&conversation=${encodeURIComponent(scope.session)}&speaker=${speaker}`
 }
 
-/** Keep only image/video parts backed by a displayable media reference; `shown` maps their URLs. */
+/** Whether `part` is a sound or a video. */
+export const isRecording = (part) =>
+  part?.type === "file" && /^(video|audio)\//.test(part.file?.mime || "")
+
+/** Keep only pictures, sounds and videos backed by a displayable media reference; `shown` maps their URLs. */
 export function safeMediaParts(parts, shown = (url) => url) {
   if (!Array.isArray(parts)) return []
   return parts.flatMap((part) => {
@@ -90,7 +94,7 @@ export function safeMediaParts(parts, shown = (url) => url) {
       const url = shown(mediaSourceUrl(part.image_url?.url))
       return url ? [{ ...part, image_url: { ...part.image_url, url } }] : []
     }
-    if (part?.type === "file" && part.file?.mime?.startsWith("video/")) {
+    if (isRecording(part)) {
       const path = shown(mediaSourceUrl(part.file?.path))
       return path ? [{ ...part, file: { ...part.file, path } }] : []
     }

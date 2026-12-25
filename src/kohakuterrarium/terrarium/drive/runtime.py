@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.terrarium.channels.channels import register_drive_service
 from kohakuterrarium.terrarium.creature.ids import (
     _clean_creature_name,
@@ -376,6 +377,20 @@ class DriveRuntime:
         task.add_done_callback(
             lambda t, g=graph_id, c=creature_id: self._discard_reconcile(g, c, t)
         )
+
+    async def delivers_to(self, creature: Any) -> bool:
+        """Whether a Drive brings its work to ``creature``, once it was reconciled."""
+        tasks = self._reconcile_tasks.get(creature.graph_id, ())
+        await asyncio.gather(*tasks, return_exceptions=True)
+        began = datetime.fromtimestamp(run_state.BOOT_AT, timezone.utc)
+        manager = self._registry.peek(creature.graph_id)
+        try:
+            return manager is not None and await manager.brings_work_to(
+                creature.creature_id, since=began
+            )
+        except (DriveRepositoryClosedError, DriveStorageAwayError):
+            logger.warning("Drives not read", creature=creature.name, exc_info=True)
+            return False
 
     def _discard_reconcile(
         self, graph_id: str, creature_id: str, task: asyncio.Task

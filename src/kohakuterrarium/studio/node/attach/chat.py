@@ -15,6 +15,7 @@ from kohakuterrarium.core.ways import KT, SIDES
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
@@ -28,6 +29,7 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     _process_input,
     _resolve_target,
     addressed_name,
+    answers_before,
 )
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
@@ -35,11 +37,12 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.node.find import find_addressed
-from kohakuterrarium.studio.node.sessions.reloading import reloaded
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloaded
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     NoClient,
+    run_detached,
     run_input,
 )
 from kohakuterrarium.terrarium.creature.typed_input import (
@@ -176,6 +179,7 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
         "source": "channel",
         "channel": channel,
         **message.fields(),
+        "decided": bool(message.metadata.get(DECISION)),
         "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
         "ts": ts.timestamp() if hasattr(ts, "timestamp") else time.time(),
     }
@@ -202,6 +206,8 @@ class ChatConnection:
         self._session_id = session_id
         self._authority = authority
         self._own_inputs: set[str] = set()
+        # Ends once the last input is on disk.
+        self._taking: asyncio.Task[Any] | None = None
         self._name = addressed_name(creature, called)
         # Frames made while the client is introduced follow its introduction.
         self._sink = HeldFrames(port)
@@ -387,27 +393,25 @@ class ChatConnection:
         kind = data.get("type")
         if kind == "input":
             self._handle_input(data)
-        elif kind == "ui_reply":
-            _handle_ui_reply(
-                data, self._engine, self._creature, self._session_id, self._sink
-            )
-        elif kind in WIDGET_CLIENT_FRAMES:
-            outputs = {id(agent): module for agent, module in self._siblings.values()}
-            _handle_widget_frame(
-                data,
-                kind,
-                self._engine,
-                self._creature,
-                self._session_id,
-                {id(self._agent): self._output, **outputs},
-                self._sink,
-            )
+        elif kind == "ui_reply" or kind in WIDGET_CLIENT_FRAMES:
+            self._handle_answer(data, self._sink)
         elif kind in ("input_edit", "input_cancel"):
             _handle_pending_op(
                 data, kind, self._engine, self._creature, self._session_id, self._sink
             )
         elif kind == "input_send":
             self._send_unsent(data)
+
+    def _handle_answer(self, data: dict[str, Any], sink: FrameSink) -> None:
+        """Act on an answer to a question or on what a widget says."""
+        place = self._engine, self._creature, self._session_id
+        kind = data["type"]
+        if kind == "ui_reply":
+            _handle_ui_reply(data, *place, sink)
+            return
+        outputs = {id(agent): module for agent, module in self._siblings.values()}
+        outputs[id(self._agent)] = self._output
+        _handle_widget_frame(data, kind, *place, outputs, sink)
 
     def _refuse(self, source: str, text: str, **fields: Any) -> None:
         self._sink.put_nowait(
@@ -427,9 +431,11 @@ class ChatConnection:
             return
         key = (self._creature.creature_id, sent_as)
         if key in _taken:
-            self._confirm(sent_as)
+            self._taking = run_detached(self._confirm_again(sent_as))
             return
         with _taken.taking(key):
+            for answer in answers_before(data):
+                self._handle_answer(answer, NoClient())
             if not self._take_input(data):
                 self._confirm(sent_as)
 
@@ -452,6 +458,15 @@ class ChatConnection:
 
     def _confirm(self, sent_as: str) -> None:
         self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
+
+    async def _confirm_again(self, sent_as: str) -> None:
+        await KeptInput(self._creature, "").is_there()
+        self._confirm(sent_as)
+
+    async def answered(self) -> None:
+        """Return once the last input is on disk."""
+        if self._taking is not None:
+            await asyncio.wait({self._taking})
 
     def _take_input(self, data: dict[str, Any]) -> bool:
         """Start an input; False when there is nothing to start or it is refused."""
@@ -516,7 +531,6 @@ class ChatConnection:
         self._own_inputs.add(pending_id)
         if data.get(KNOWS_CONTENT) and isinstance(content, list):
             shown = {key: shown[key] for key in shown if key != "content"}
-        self._sink.put_nowait(shown)
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
         way = {"name": KT, "by": data["by"]} if data.get("by") in SIDES else None
@@ -551,13 +565,23 @@ class ChatConnection:
                 kept.entry["viewing"] = viewing
             if way is not None:
                 kept.entry["way"] = way
-        run_input(target, self._run_input(kept, content, run))
+        self._taking = run_detached(kept.take())
+        run_input(target, self._run_input(kept, self._taking, shown, content, run))
 
     async def _run_input(
-        self, kept: KeptInput, content: Any, run: Callable[[Any], Awaitable[bool]]
+        self,
+        kept: KeptInput,
+        taking: asyncio.Task[bool],
+        shown: dict[str, Any],
+        content: Any,
+        run: Callable[[Any], Awaitable[bool]],
     ) -> None:
-        """Confirm an input once it is on disk, then run it, unless it was here before."""
-        is_new = await kept.take()
+        """Answer an input once it is on disk, then run it, unless it was here before.
+
+        The client takes ``shown`` as the answer that it was sent.
+        """
+        is_new = await taking
+        self._sink.put_nowait(shown)
         if kept.sent_as:
             self._confirm(kept.sent_as)
         if kept.entry is not None:
@@ -609,7 +633,8 @@ async def take_input(
 ) -> None:
     """Take an input whose client or connection is gone, unless it is here already.
 
-    One for a session that is being resumed waits until its file takes it.
+    One for a session that is being resumed waits until its file takes it. It is on
+    disk when this returns.
     """
     await service.engine.until_restored(creature_id)
     connection = ChatConnection(
@@ -622,6 +647,7 @@ async def take_input(
     )
     connection._sink.release()
     connection.handle(frame)
+    await connection.answered()
 
 
 __all__ = ["ChatConnection", "HeldFrames", "attach_chat", "take_input"]

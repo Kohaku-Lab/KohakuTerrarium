@@ -70,6 +70,7 @@ def crowded(tmp_path, monkeypatch):
     """A workspace whose denied entry sits beside 5000 long-named siblings."""
     monkeypatch.setattr(roots, "temp_roots", lambda: [])
     monkeypatch.setattr(roots, "CACHE_ROOTS", ())
+    monkeypatch.setattr(confine, "make_runner_caches", lambda *_: None)
     workspace = Path(os.path.realpath(tmp_path)) / "workspace"
     workspace.mkdir()
     for i in range(5000):
@@ -413,3 +414,36 @@ class TestSpawnSite:
             await SandboxPlugin(os_enforce="off").run_subprocess_exec(
                 ["/nonexistent/kt-cmd"], cwd=tmp_path
             )
+
+
+@needs_landlock
+def test_a_package_runner_can_fill_its_cache_at_its_first_start(tree, monkeypatch):
+    workspace, home = tree
+    programs = home / "programs"
+    programs.mkdir()
+    (programs / "npm").write_text("#!/bin/sh\n", encoding="utf-8")
+    (programs / "npm").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{programs}:{os.environ['PATH']}")
+    monkeypatch.setenv("npm_config_cache", str(home / "npm"))
+    policy = SandboxPlugin(fs_write="workspace")
+    write = f"mkdir '{home}/npm/_npx'; mkdir '{home}/other'"
+    argv = policy.confined(["sh", "-c", write], workspace)
+    subprocess.run(argv, capture_output=True, timeout=30)
+    assert (home / "npm" / "_npx").is_dir() and not (home / "other").exists()
+
+
+@needs_landlock
+def test_a_program_that_somebody_else_starts_is_held_too(tree):
+    """MCP servers and desktops are started without a descriptor to read."""
+    workspace, home = tree
+    policy = SandboxPlugin(fs_write="workspace")
+    write = 'for path; do echo x > "$path"; done'
+    places = [workspace / "in.txt", home / "own" / "o.txt", home / "out.txt"]
+    (home / "own").mkdir()
+    argv = policy.confined(
+        ["sh", "-c", write, "sh", *map(str, places)],
+        workspace,
+        write_allow=[str(home / "own")],
+    )
+    subprocess.run(argv, capture_output=True, timeout=30)
+    assert [path.exists() for path in places] == [True, True, False]

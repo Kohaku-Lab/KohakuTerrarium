@@ -36,8 +36,9 @@ from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.turns import versions_at
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
+from kohakuterrarium.terrarium.graph.topology import Attendance
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
@@ -111,7 +112,7 @@ class RemoteRouter:
 
     @property
     def away_at(self) -> str:
-        """The machine of the creature while that is away: it gets no answer now."""
+        """The machine of the creature while that is away: it gets an answer later."""
         away = self.agent.absence
         return away.machine if away is not None else ""
 
@@ -119,18 +120,21 @@ class RemoteRouter:
         text = (reply.values or {}).get("text")
         if text:
             self.agent.session.typed_answers[reply.event_id] = str(text)
-        self.agent.session.send_frame(
-            {
-                "type": "ui_reply",
-                "event_id": reply.event_id,
-                "action_id": reply.action_id,
-                "values": dict(reply.values or {}),
-                "target": self.agent.config.name,
-                # by this the server knows an answer that comes a second time
-                "ts": time.time(),
-            },
-            str(text or ""),
-        )
+        frame = {
+            "type": "ui_reply",
+            "event_id": reply.event_id,
+            "action_id": reply.action_id,
+            "values": dict(reply.values or {}),
+            "target": self.agent.config.name,
+            # by this the server knows an answer that comes a second time
+            "ts": time.time(),
+        }
+        if (away := self.agent.absence) is not None:
+            # the socket reaches only who is there; the server keeps this one
+            later = self.agent.answer_later(frame, str(text or ""), away)
+            self.agent.session.spawn(later)
+            return True, "waits"
+        self.agent.session.send_frame(frame, str(text or ""))
         return True, "sent"
 
 
@@ -225,6 +229,7 @@ class RemoteAgent:
         self.skills = SkillRegistry()
 
     def update(self, info: dict) -> None:
+        self.config.name = str(info.get("name") or self.config.name)
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
@@ -325,6 +330,21 @@ class RemoteAgent:
             raise
         if sent.get("waiting"):
             self.session.input_waits(away.machine, away.why if away.failed else "")
+
+    async def answer_later(
+        self, frame: dict[str, Any], typed: str, away: Absence
+    ) -> None:
+        """Gives the server an answer for the machine that is away."""
+        session, body = self.session, {"answers": [frame]}
+        settled = {"event_id": frame["event_id"]}
+        try:
+            sent = await session.post_surely(self._path("input/answers"), body, typed)
+        except RemoteError:
+            session.answer_settled({**settled, "status": "unknown"})
+            raise
+        session.answer_settled(settled)
+        if sent.get("waiting"):
+            session.answer_waits(away.machine, away.why if away.failed else "")
 
     def interrupt(self, *, send_now: bool | str = False) -> None:
         self.session.spawn(self._stop({"send_now": send_now} if send_now else None))
@@ -459,15 +479,22 @@ class RemoteAgent:
     def _take_memory(self, body: dict[str, Any]) -> None:
         self.remote_memory = {
             "notes": list(body.get("notes") or []),
+            "gone": list(body.get("gone") or []),
             "kept": body.get("kept"),
             "team": bool(body.get("team")),
         }
 
-    async def change_note(self, change: dict[str, Any]) -> dict | None:
-        """Save, move or delete a note; returns the newer one that stopped it."""
+    async def change_note(self, change: dict[str, Any]) -> dict[str, Any]:
+        """Save, move or delete a note; ``conflict`` has the newer one that stopped it."""
         body = await self.session.put(self._path("memory"), change)
         self._take_memory(body or {})
-        return (body or {}).get("conflict")
+        return body or {}
+
+    async def earlier_texts(self, name: str, where: str) -> list[dict[str, Any]]:
+        """What a note said before, the newest text first."""
+        path = self._path("memory/earlier")
+        body = await self.session.get(path, name=name, where=where)
+        return (body or {}).get("texts") or []
 
     # -- commands -------------------------------------------------------
 
@@ -552,7 +579,7 @@ class RemoteAgent:
 class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
-        self.name = str(info.get("name", ""))
+        self._named(info)
         self._session = session
         # the machine it runs on
         self.home = str(info.get("home_node") or HOST_NODE)
@@ -560,8 +587,14 @@ class RemoteCreature:
         self._wiring(info)
 
     def update(self, info: dict) -> None:
+        self._named(info)
         self.agent.update(info)
         self._wiring(info)
+
+    def _named(self, info: dict) -> None:
+        self.name = str(info.get("name", ""))
+        # what it was called before; its frames under way may still say so
+        self.former_names = tuple(info.get("former_names") or ())
 
     @property
     def config_notes(self) -> list[str]:
@@ -682,6 +715,8 @@ class RemoteEngine:
                 direct=bool(c.get("direct", False)),
                 creator=c.get("creator"),
                 closed=bool(c.get("closed", False)),
+                former=tuple(c.get("former_names") or ()),
+                attendance=[Attendance(**line) for line in c.get("attendance") or []],
             )
             for c in session.channels
         }

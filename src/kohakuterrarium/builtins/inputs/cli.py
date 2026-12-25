@@ -5,6 +5,7 @@ import queue
 import select
 import sys
 import threading
+from collections.abc import Callable
 from typing import Any, TextIO
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
@@ -12,13 +13,17 @@ from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.utils.console import is_terminal
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 logger = get_logger(__name__)
+say = deferred("kohakuterrarium.builtins.plain_words:say")
 
 # What ends the input where no user commands are.
 _EXIT_WORDS = frozenset({"/exit", "/quit", "exit", "quit"})
+# After these commands nobody answers a question any more.
+_LEAVING = ("/exit", "/quit", "/stop")
 
 
 def _words(given: list[str] | str | None) -> frozenset[str]:
@@ -59,6 +64,9 @@ class CLIInput(BaseInputModule):
         # Whether anything but blank lines came in.
         self.heard = False
         self._command_answer: asyncio.Future[str] | None = None
+        # Takes a line as the answer to a question of a creature, if one is asked; it gets
+        # None once no more lines come.
+        self.asked: Callable[[str | None], bool] | None = None
         self._stopped = asyncio.Event()
         self._asking: asyncio.Task[None] | None = None
 
@@ -162,6 +170,13 @@ class CLIInput(BaseInputModule):
                 self._exit_requested = True
                 return None
 
+            if self.asked is not None:
+                if line.lower() in _LEAVING:
+                    # The command waits for the turn, and that for an answer.
+                    self.asked(None)
+                elif not line.startswith("/") and self.asked(line):
+                    return await self.get_input()
+
             if line.startswith("/"):
                 if self.defer_command(line):
                     event = create_user_input_event(line)
@@ -170,7 +185,7 @@ class CLIInput(BaseInputModule):
                 result = await self.try_user_command(line)
                 if result is not None:
                     if result.error:
-                        print(f"Error: {result.error}")
+                        print(say("Error: {error}", error=result.error))
                     elif result.output and result.consumed:
                         print(result.output)
                     if self._exit_requested:
@@ -194,11 +209,15 @@ class CLIInput(BaseInputModule):
             answer = self._command_answer
             if self.exit_requested and answer is not None and not answer.done():
                 answer.set_result("")
+            if self.exit_requested and self.asked is not None:
+                self.asked(None)
 
     async def present_command_result(
         self, result: UserCommandResult, name: str
     ) -> None:
-        text = f"Error: {result.error}" if result.error else result.output
+        text = result.output
+        if result.error:
+            text = say("Error: {error}", error=result.error)
         if text:
             sys.stdout.write(str(text) + "\n")
             sys.stdout.flush()
@@ -241,30 +260,31 @@ class CLIInput(BaseInputModule):
         data_type = data.get("type", "")
 
         if data_type == "confirm":
-            print(data.get("message", "Confirm?"))
+            print(data.get("message") or say("Are you sure?"))
             answer = await self._read_command_answer("[y/N]: ")
             if answer.lower() in ("y", "yes"):
                 action = data.get("action", "")
                 args = data.get("action_args", "")
                 if action:
                     return await self._execute_followup(action, args)
-            return UserCommandResult(output="Cancelled.", consumed=True)
+            return UserCommandResult(output=say("cancelled"), consumed=True)
 
         if data_type == "select":
             options = data.get("options", [])
             if not options:
                 return None
-            print(data.get("title", "Select:"))
+            print(data.get("title") or say("choose"))
             for i, opt in enumerate(options, 1):
                 marker = " *" if opt.get("selected") else ""
                 label = opt.get("label", opt.get("value", ""))
                 extra = opt.get("provider", "")
                 extra_str = f"  ({extra})" if extra else ""
                 print(f"  {i:>3}. {label}{extra_str}{marker}")
-            print(f"  Enter number (1-{len(options)}) or name, empty to cancel:")
+            asked = "Type a number (1 to {n}) or a name; enter alone cancels."
+            print("  " + say(asked, n=len(options)))
             choice = await self._read_command_answer("> ")
             if not choice:
-                return UserCommandResult(output="Cancelled.", consumed=True)
+                return UserCommandResult(output=say("cancelled"), consumed=True)
             selected = None
             if choice.isdigit():
                 idx = int(choice) - 1
@@ -276,7 +296,7 @@ class CLIInput(BaseInputModule):
                 action = data.get("action", "")
                 if action:
                     return await self._execute_followup(action, selected)
-            return UserCommandResult(output="Cancelled.", consumed=True)
+            return UserCommandResult(output=say("cancelled"), consumed=True)
 
         return None
 

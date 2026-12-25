@@ -223,11 +223,11 @@ ENTRIES = (
         "notifications",
         "notifications",
         "What tells you that a creature is done or needs you: badges, notifications of "
-        "the system, sounds.",
+        "the system, also on a phone while KT is closed, sounds.",
         _attention,
         "settings",
         host=False,
-        words=("sound", "alert", "badge", "ring"),
+        words=("sound", "alert", "badge", "ring", "push", "phone"),
         cards=("badges", "badge-kinds", "sound", "window-attention"),
         write=page.NOTIFICATIONS,
         own=True,
@@ -277,7 +277,7 @@ ENTRIES = (
             "cloudflare",
             "ngrok",
         ),
-        cards=("pairing",),
+        cards=("pairing", "own-phone", "own-phones"),
         by_user=ACCESS,
     ),
     setting(

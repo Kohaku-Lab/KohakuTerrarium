@@ -170,14 +170,12 @@ def add_web(subparsers: Any) -> None:
     parser = subparsers.add_parser("web", help="Serve web UI + API (single process)")
     parser.add_argument(
         "--host",
-        default="127.0.0.1",
         help="The address it listens at (default: only this computer; 0.0.0.0: the home network too)",
     )
     parser.add_argument(
         "--port",
         type=int,
-        default=8001,
-        help="The port; the next free one when it is taken",
+        help="The port (default: 8001); also starts another KT beside one that runs",
     )
     parser.add_argument(
         "--dev",
@@ -187,8 +185,7 @@ def add_web(subparsers: Any) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-        help="How much goes into the log",
+        help="How much goes into the log, which is shown in the terminal then",
     )
 
 
@@ -207,8 +204,7 @@ def add_app(subparsers: Any) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-        help="How much goes into the log",
+        help="How much goes into the log, which is shown in the terminal then",
     )
 
 

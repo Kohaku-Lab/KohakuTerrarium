@@ -4,36 +4,18 @@ import asyncio
 import importlib
 import importlib.util
 import os
-import platform
 import shutil
 import subprocess
 import sys
-import sysconfig
 from pathlib import Path
 
 from kohakuterrarium.browser.program.wheels import GREENLET, PLAYWRIGHT, VERSION
 from kohakuterrarium.utils.fetching.once import Report
-from kohakuterrarium.utils.fetching.wheels import Wheel, fetched
+from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
 
-_SYSTEMS = {"win32": "win", "darwin": "mac", "linux": "linux"}
-_MACHINES = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}
-# A Python without its global lock takes wheels of its own.
-_FREE = "t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""
-PYTHON = f"cp{sys.version_info[0]}{sys.version_info[1]}{_FREE}"
 SAID = "downloading what drives the browser"
 # How long Playwright may take to say what it would download.
 ASK_S = 60.0
-
-
-def system() -> str:
-    """This system as the tables of files name it, empty when Playwright has none."""
-    if hasattr(sys, "getandroidapilevel"):
-        return ""
-    if sys.platform == "linux" and platform.libc_ver()[0] != "glibc":
-        return ""
-    kind = _SYSTEMS.get(sys.platform)
-    machine = _MACHINES.get(platform.machine().lower())
-    return f"{kind}-{machine}" if kind and machine else ""
 
 
 def wheels_here() -> tuple[Wheel, Wheel] | None:

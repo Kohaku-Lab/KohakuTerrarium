@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.outside.fetch import NotReachedError, opened
 from kohakuterrarium.launcher.package_install import SITE
 from kohakuterrarium.launcher.paths import manifest_cache_dir
 from kohakuterrarium.launcher.settings import AppSettings
@@ -160,7 +161,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
         req.add_header("If-Modified-Since", meta["last_modified"])
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with opened(req, timeout=20) as resp:
             landed = landed_url(resp, url)
             if not allowed_url(landed):
                 raise FeedError(f"manifest fetch redirected to {landed!r}; refused")
@@ -179,12 +180,14 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
             )
             return cached
         raise FeedError(f"manifest fetch failed: HTTP {e.code} for {url}") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except OSError as e:
         if cached is not None:
             log.warning(
                 "feeds: manifest fetch network error (%s); using stale cache", e
             )
             return cached
+        if isinstance(e, NotReachedError):
+            raise FeedError(str(e)) from e
         raise FeedError(f"manifest fetch network error: {e}") from e
 
     try:
@@ -206,11 +209,16 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     return data
 
 
-def _pick_release(manifest: dict, pinned: str | None) -> dict:
+def _pick_release(manifest: dict, pinned: str | None, plat: str) -> dict:
+    """The pinned release, or the newest one that has files for ``plat``."""
     releases = manifest.get("releases") or []
     if not isinstance(releases, list) or not releases:
         raise FeedError("manifest has no releases")
     if pinned is None:
+        # the macOS files of a release can follow hours after the others
+        for rel in releases:
+            if any(art.get("platform") == plat for art in rel.get("artifacts") or []):
+                return rel
         return releases[0]
     for rel in releases:
         if rel.get("version") == pinned:
@@ -248,7 +256,7 @@ def pick_target(
     manifest: dict, settings: AppSettings, *, platform_tag: str, py_abi_tag: str
 ) -> ReleaseTarget:
     """What the settings ask for in ``manifest``, for a platform and a Python."""
-    release = _pick_release(manifest, settings.pinned_version)
+    release = _pick_release(manifest, settings.pinned_version, platform_tag)
     artifact = _pick_artifact(release, platform_tag, py_abi_tag)
     return ReleaseTarget(
         version=release["version"],
@@ -263,9 +271,10 @@ def pick_target(
 
 
 def newest_version(settings: AppSettings, *, force_refresh: bool = False) -> str:
-    """The version the settings ask for, whatever Python it was built for."""
+    """The version the settings ask for on this system, whatever Python it was built for."""
     manifest = fetch_manifest(settings, force_refresh=force_refresh)
-    return _pick_release(manifest, settings.pinned_version)["version"]
+    release = _pick_release(manifest, settings.pinned_version, current_platform_tag())
+    return release["version"]
 
 
 def list_available_releases(

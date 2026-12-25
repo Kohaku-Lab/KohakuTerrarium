@@ -39,6 +39,7 @@ SCRIPT = [
     {"response": "Nothing to do."},
 ]
 COMMAND = "kt admin users add NAME --role admin"
+MARKS = "/api/sessions/marks"
 
 
 def _ruby(folder: Path) -> Path:
@@ -280,6 +281,8 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
             _start(server, kt, creature, name)
         _joined_and_divided(server, "one", "other")
         server.post("/api/projects", {"path": str(kt.work), "name": "My work"})
+        pinned = {"names": ["one"], "pinned": True}
+        assert server.http.put(MARKS, json=pinned).is_success
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
         key = _agent_joins(server)
@@ -348,6 +351,7 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         assert _gem_rests(server)["id"] == gem["id"]
         [project] = server.get("/api/projects")["projects"]
         assert (project["name"], project["saved"]) == ("My work", True)
+        assert server.get(MARKS)["pinned"] == pinned["names"]
     kept = kt.sessions(".kohakutr")
     assert sorted(path.name for path in kept) == names, "nobody began a new one"
     assert len({path.parent for path in kept}) == 1
@@ -427,8 +431,9 @@ def test_three_people_share_one_server(tmp_path, browser):
     counts the own sessions only, also what came back after a restart; a team is saved
     with its owner. Each does everything with the own sessions, the log of the server is
     the administrator's. Who forgot the password gets a new one; who leaves leaves a
-    folder the administrator is told of. A Gems lives by the clock of its browser. The limited one is offered
-    no closed command, and reads that the account is off when it is.
+    folder the administrator is told of. A copy of a session goes to somebody by name.
+    A Gems lives by the clock of its browser. The limited one is offered no closed
+    command, and reads that the account is off when it is.
     """
     creature = _ruby(tmp_path)
     recipe = _pair(tmp_path, creature)
@@ -479,6 +484,8 @@ def test_three_people_share_one_server(tmp_path, browser):
         _drives_of_their_own(mira)
         _the_log_is_for_administrators(server, ada, mira)
         _a_new_password(browser, server, ada, mira)
+        _whom_to_ask(browser, server, ada)
+        _gives_a_copy_and_leaves(browser, server, mira, jo)
 
         path = f"/api/auth/users/{limited['id']}"
         assert ada.http.patch(path, json={"is_active": False}).is_success
@@ -572,6 +579,91 @@ def _a_new_password(browser, server, ada: _Person, mira: _Person) -> None:
     page.locator("[data-test=login-pane]").wait_for(state="detached")
     page.close()
     assert set(_running(mira.signs_in())) == running
+
+
+def _page_of(browser, server, person: _Person):
+    """A new browser in which ``person`` has logged in."""
+    page = browser.new_context(locale="en-US").new_page()
+    page.goto(server.url)
+    _enters(page, person)
+    return page
+
+
+def _enters(page, person: _Person) -> None:
+    for field, text in person.account.items():
+        page.locator(f"[data-test=login-{field}]").fill(text)
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-pane]").wait_for(state="detached")
+
+
+def _whom_to_ask(browser, server, ada: _Person) -> None:
+    """The administrator writes their name into a field, and the login shows it."""
+    page = _page_of(browser, server, ada)
+    page.locator("[data-test=rail-admin]").click()
+    page.get_by_role("tab", name="Security").click()
+    page.locator("[data-test=contact-text]").fill("Ada, kitchen table")
+    page.locator("[data-test=contact-save]").click()
+    page.locator("[data-test=contact-save]:disabled").wait_for()
+    page.context.close()
+
+
+def _gives_a_copy_and_leaves(browser, server, mira: _Person, jo: _Person) -> None:
+    """``mira`` gives a session to ``jo``, takes a new password and logs out in the page.
+
+    The copy is ``jo``'s; the other browser of ``mira`` is asked for the password, and
+    what she typed and did not send is not left in the first one.
+    """
+    page, other = _page_of(browser, server, mira), _page_of(browser, server, mira)
+    page.locator("[data-test=rail-nav-history]").click()
+    row = page.locator(".history-row", has_text="pair")
+    row.get_by_title("More", exact=True).click()
+    page.locator("[data-test=history-give]:visible").click()
+    box = page.locator(".el-message-box")
+    for name in ("joe", "jo"):
+        box.locator("input").fill(name)
+        box.locator(".el-button--primary").click()
+        if name == "joe":
+            box.get_by_text("joe").wait_for()
+    box.wait_for(state="hidden")
+    assert [
+        (saved["agents"], saved["given"]["by"])
+        for saved in jo.saved()
+        if saved.get("given")
+    ] == [(["gamma", "delta"], "mira")]
+
+    session = next(
+        row["session_id"]
+        for row in mira.get("/api/sessions/active")
+        if row["name"] == "pair"
+    )
+    page.goto(f"{server.url}/?open=session/{session}")
+    page.locator("textarea").first.fill("a secret plan")
+    kept = "() => JSON.stringify(localStorage).includes('a secret plan')"
+    wait_until_sync(lambda: page.evaluate(kept), what="the draft to be kept")
+
+    page.goto(f"{server.url}/?open=settings/account")
+    page.locator("[data-login=browser]").nth(1).wait_for()
+    new = "violets-pass-3"
+    fields = page.locator("input[type=password]")
+    for i, text in enumerate((mira.account["password"], new, new)):
+        fields.nth(i).fill(text)
+    page.get_by_role("button", name="Change password").click()
+    page.locator("[data-test=password-done]").wait_for()
+    assert page.locator("[data-login=browser]").count() == 1
+    other.locator("[data-test=login-pane]").wait_for(timeout=30_000)
+    assert mira.http.get("/api/auth/me").status_code == 401
+    mira.account["password"] = new
+
+    with page.expect_navigation():
+        page.get_by_role("button", name="Log out").click()
+    page.locator("[data-test=login-username]").wait_for()
+    assert not page.evaluate(kept)
+    page.locator("[data-test=login-username]").fill("mira")
+    page.locator("[data-test=login-password]").fill("what was it")
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-forgot]", has_text="Ada, kitchen table").wait_for()
+    page.context.close(), other.context.close()
+    mira.signs_in()
 
 
 def _switched_off_and_on(kt, server, ada: _Person, mira: _Person, creature) -> None:
@@ -676,7 +768,8 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
 
     What ran goes on both times, for the new administrator and for everybody; a machine
     joins again by itself; who was connected without a login is not any more. What was
-    made with an account waits in its folder.
+    made with an account waits in its folder. The new administrator has the projects,
+    the marks, the looks and Studio of before, and what they change stays.
     """
     creature = _ruby(tmp_path)
     kt, desk = Kt(tmp_path / "home", SCRIPT), Kt(tmp_path / "desk", SCRIPT)
@@ -690,6 +783,16 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         server.post(f"/api/sessions/{session}/drives", drive)
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
+        server.post("/api/projects", {"path": str(kt.work), "name": "Harbour"})
+        marks = {"names": ["first"], "pinned": True}
+        assert server.http.put(MARKS, json=marks).is_success
+        prefs = {"values": {"theme": "dark"}}
+        server.post("/api/settings/ui-prefs", prefs)
+        server.post("/api/studio/workspace/open", {"path": str(kt.work)})
+        raised = server.post("/api/studio/raise/creatures", {})["name"]
+        raised = f"/api/studio/raise/creatures/{raised}"
+        trial = server.post(f"{raised}/open", {"kind": "trial"})["trial"]
+        assert trial["apart"]
         key, before = _agent_joins(server), _kept(kt)
         ada, mira = _Person(server, "ada"), _Person(server, "mira")
 
@@ -708,6 +811,17 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             assert "first" in seen
             assert machine.process.poll() is None
 
+        def has_the_same(somebody, pinned: list[str]) -> None:
+            """Projects, marks, looks and the creature in Studio are theirs."""
+            projects = somebody.get("/api/projects")["projects"]
+            assert "Harbour" in [one["name"] for one in projects if one["saved"]]
+            assert somebody.get(MARKS)["pinned"] == pinned
+            looks = somebody.get("/api/settings/ui-prefs")["values"]
+            assert looks["theme"] == "dark"
+            somebody.post("/api/studio/workspace/open", {"path": str(kt.work)})
+            now = somebody.post(f"{raised}/open", {"kind": "trial"})["trial"]
+            assert now["apart"] and now["works_in"] == trial["works_in"]
+
         goes_on(server)
         stranger = connect(f"ws://127.0.0.1:{port}/ws/page")
         page = browser.new_page(locale="en-US")
@@ -723,6 +837,9 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             while True:
                 stranger.recv(timeout=10)
         goes_on(ada.signs_in())
+        has_the_same(ada, ["first"])
+        unpinned = {"names": ["first"], "pinned": False}
+        assert ada.http.put(MARKS, json=unpinned).is_success
         ada.post("/api/auth/users", mira.account)
         mira.signs_in()
         assert _running(mira) == {}
@@ -741,6 +858,7 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         page.locator("[data-control='people.on']").wait_for(timeout=60_000)
         page.close()
         goes_on(server)
+        has_the_same(server, [])
         assert "of mira" not in _running(server)
         assert _kept(kt) == before | {made}
 

@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
@@ -66,10 +67,11 @@ def lists(monkeypatch):
 
 
 @pytest.fixture
-def client(lists):
+def client(lists, tmp_path):
     set_service(None)
     app = FastAPI()
     app.state.auth_config = AuthConfig()
+    app.state.push = Push(app, tmp_path)
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
@@ -120,6 +122,20 @@ class TestChanges:
             _watch(ws, "fast", "slow")
             assert ws.receive_json() == {"type": "alive"}
         assert lists.reads.count("fast") > lists.reads.count("slow") > 1
+
+    def test_a_page_nobody_sees_has_its_lists_read_seldom(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.5)
+        reads = {}
+        for quiet in (False, True):
+            with client.websocket_connect(URL) as ws:
+                lists.reads.clear()
+                ws.send_json({"watch": ["fast"], "quiet": quiet})
+                assert _told(ws)["kinds"] == ["fast"]
+                assert ws.receive_json() == {"type": "alive"}
+                reads[quiet] = lists.reads.count("fast")
+        assert reads[True] * 2 < reads[False]
 
     def test_many_changes_within_a_beat_are_one_message(
         self, client, lists, monkeypatch

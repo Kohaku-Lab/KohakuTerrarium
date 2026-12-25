@@ -6,10 +6,16 @@ from types import SimpleNamespace
 import httpx
 from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import (
+    get_present_service,
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.node import make_node
-from kohakuterrarium.api.routes.persistence import saved
+from kohakuterrarium.api.routes.persistence import saved, summary_edit
+from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.laboratory._internal import client as lab_client
@@ -18,7 +24,9 @@ from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
+    TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -37,6 +45,8 @@ def _serve_as_worker(engine, client, name, folder, *, older=False):
     TerrariumSessionAdapter(engine, client, session_attacher=attacher)
     if not older:
         TerrariumNodeAdapter(engine, client)
+        TerrariumOutputWireAdapter(engine, client)
+        TerrariumGroupAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     StudioDeployAdapter(engine, client)
     return attacher
@@ -76,9 +86,13 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
     one.folders = SessionFolders(sessions)
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: one.service
+    app.dependency_overrides[get_present_service] = lambda: one.service
+    app.dependency_overrides[get_service_factory] = lambda: lambda: one.service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(active.router, prefix="/sessions/active")
     app.include_router(saved.router, prefix="/sessions")
+    app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(resume.router, prefix="/sessions")
     add_error_handlers(app)
 
     async def start():

@@ -9,9 +9,12 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { forgetTabs, leaveTabs } from "@/features/shell/tabs/store/keptTabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
+import { keepLastAccount, lastAccountOf } from "@/platform/hosts/lastAccount"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
-import { dropUnsentPrefs, readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
+import { dropUnsentPrefs } from "@/platform/prefs/uiPrefs"
+import { forgetUnsentWork, forgottenElsewhere } from "@/platform/prefs/unsentWork"
 
 /**
  * Covers the page while its server wants a token or a login first, or while
@@ -43,19 +46,18 @@ watch(
 
 /** Who used this server here last; somebody else does not find that one's tabs and drafts. */
 let account = null
-const accountKey = () => `kt.account.${hosts.activeHostId || SAME_ORIGIN}`
 watch(
   () => auth.currentUser?.id,
   (id) => {
     if (id == null || props.follows) return
     const now = String(id)
-    const before = account || readLocalPref(accountKey())
+    const before = account || lastAccountOf(hosts.activeHostId)
     account = now
-    writeLocalPref(accountKey(), now)
+    keepLastAccount(hosts.activeHostId, now)
     if (!before || before === now) return
     dropUnsentPrefs()
     forgetTabs()
-    writeLocalPref("kt.newSession.draft", null)
+    forgetUnsentWork(hosts.activeHostId)
     reloadPage()
   },
   { immediate: true },
@@ -73,8 +75,12 @@ watch(
   { immediate: true },
 )
 
-/** Another window saved the token this one waits for. */
+/** Another page logged out here, or saved the token this one waits for. */
 function onStorage(event) {
+  if (forgottenElsewhere(event, hosts.activeHostId)) {
+    if (!props.follows) reloadAnyway()
+    return
+  }
   if (auth.gate !== "token" || event.key !== HOSTS_KEY) return
   hosts.reloadFromStorage()
   if (hosts.loginHost.token) auth.check()

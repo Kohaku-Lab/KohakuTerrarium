@@ -19,19 +19,19 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.asked.card import REPLACED
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
-from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
+from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
+    compacted_how,
     delivered_line,
     headed,
     model_shown,
     one_line,
-    parse_detail,
     page_line,
+    parse_detail,
     stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
@@ -58,6 +59,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -170,9 +172,18 @@ class KtuiOutput(BaseOutputModule):
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
         question, close = event.update_target or event.id, event.payload
+        own = False
+        if said_as := str(close.get("input_id") or ""):
+            own = self.view.is_queued(said_as)
+            self._held.pop(said_as, None)
+            self._shown.add(said_as)
+            self.view.unqueue(said_as)
         if close.get("reason") == "replied" and close.get("action_id"):
             self.shell.interactions.answered(
-                question, str(close["action_id"]), dict(close.get("values") or {})
+                question,
+                str(close["action_id"]),
+                dict(close.get("values") or {}),
+                own=own,
             )
             return
         self.shell.interactions.supersede(
@@ -189,7 +200,9 @@ class KtuiOutput(BaseOutputModule):
         if pending_id in self._shown:
             return
         self._held[pending_id] = content
-        self.view.queue(pending_id, content_display_text(content))
+        beside = carried(content)
+        text = beside.get("text", content_display_text(content))
+        self.view.queue(pending_id, text, len(beside.get("files", ())))
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:
@@ -243,6 +256,9 @@ class KtuiOutput(BaseOutputModule):
         if (questions := getattr(held, "questions", None)) is None:
             questions = self.agent.output_router.widgets.questions.open_events()
         read_at = getattr(held, "questions_at", None)
+        answered = getattr(held, "answered", ())
+        questions = [one for one in questions if one.id not in answered]
+        self.shell.interactions.answered_already(self.view, answered)
         self.shell.interactions.hold(self.view, self._router, questions, read_at)
 
     def on_saved(self, part: Part) -> None:
@@ -268,7 +284,6 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
-        self.show_open()
         view, running = self.view, is_open(self.agent)
         before = view.usage
         known = {
@@ -277,6 +292,7 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
             "last_prompt": before.last_prompt,
             "given": before.given,
+            "lacks_converter": before.lacks_converter,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -299,6 +315,7 @@ class KtuiOutput(BaseOutputModule):
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             self._questions(events)
+            self.show_open()
             return True
         view.versions = recorded.versions
         for method, args in new:
@@ -311,6 +328,7 @@ class KtuiOutput(BaseOutputModule):
             self._to_background(job_id)
         self.follow_machine()
         self._questions(events)
+        self.show_open()
         self.shell.refresh()
         return False
 
@@ -350,9 +368,12 @@ class KtuiOutput(BaseOutputModule):
                 self.on_widget_close(close)
             elif event.get("type") == "widget" and data.get("interactive"):
                 asked[question] = {**data, "asked_at": event.get("ts")}
+        held = getattr(self.agent, "session_store", None)
+        answered = getattr(held, "answered", ())
         for question, data in asked.items():
             kind = LEGACY_KINDS.get(str(data.get("renderer")))
-            if kind is not None and not self.shell.interactions.sent(question):
+            given = question in answered or self.shell.interactions.sent(question)
+            if kind is not None and not given:
                 ask = OutputEvent(
                     type=kind,
                     id=question,
@@ -379,10 +400,8 @@ class KtuiOutput(BaseOutputModule):
                 self.shell.refresh()
             case kind if kind in INTERACTIVE:
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card" if event.interactive and _replyable(payload):
                 self.shell.interactions.add(event, self._router, self.view)
-                self.shell.attention.approval(_question(payload))
             case "card":
                 self.view.render("card", payload.get("title", ""), _card_body(payload))
             case "progress":
@@ -527,7 +546,7 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    written_by(md),
+                    compacted_how(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
@@ -557,6 +576,7 @@ class KtuiOutput(BaseOutputModule):
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail
+                view.usage.lacks_converter |= note.get("kind") == NEEDS_CONVERTER
                 view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(
@@ -574,7 +594,9 @@ class KtuiOutput(BaseOutputModule):
                 view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
-                view.render("close_open", "interrupted")
+                by_user = md.get("stopped_by")
+                why = say("Stopped by you.") if by_user else say("interrupted")
+                view.render("close_open", why)
                 view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
@@ -630,12 +652,6 @@ class KtuiOutput(BaseOutputModule):
         value = None if payload.get("indeterminate") else payload.get("value")
         label = str(payload.get("label", "progress"))
         self.view.render("progress_update", key, label, value, payload.get("max"), done)
-
-
-def _question(payload: dict) -> str:
-    return str(
-        payload.get("question") or payload.get("title") or payload.get("text") or ""
-    )
 
 
 def _replyable(payload: dict) -> bool:

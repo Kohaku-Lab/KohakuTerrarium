@@ -55,7 +55,8 @@ ABOUT = (
     "window themselves, such as 3D, drawing and games. `run` is PowerShell in the "
     "project folder and reaches the user's files; open a program with Start-Process. "
     "The programs that start with Windows run there too. What you open stays open for "
-    "the next creature, so save your work and close what is not needed. A program may "
+    "the next creature, so save your work and close what is not needed. A `listen` step "
+    "records all that plays there. A program may "
     "open with documents the user had open in it; work only in your own. Questions for "
     "an administrator cannot be answered there"
 )
@@ -117,7 +118,7 @@ class SeatPlace:
     def features(self) -> Features:
         words = self._reads
         return Features(
-            steps=OF_A_DESKTOP,
+            steps=OF_A_DESKTOP | {"listen"},
             words=words,
             shared=True,
             about=ABOUT if words else ABOUT + NO_WORDS,
@@ -168,9 +169,14 @@ class SeatPlace:
             await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> SeatScreen:
-        if not desk.network:
+        if not desk.online:
             raise PlaceUnavailableError(
                 f"{self.id} cannot keep programs from the network; another place can"
+            )
+        if desk.limits.confined:
+            raise PlaceUnavailableError(
+                f"{self.id} cannot hold what programs write, which the sandbox requires; "
+                "another place can"
             )
         hand = await self._connected()
         await hand.ask("folder", path=str(desk.folder or Path.home()))

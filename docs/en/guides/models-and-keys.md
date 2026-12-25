@@ -75,11 +75,20 @@ computer by itself. For another computer enter its address there, such as `http:
   and the chat says so. With less than 100,000 tokens a creature gets shorter tool results and shorter
   instructions, and with little room only the tools it needs most: it knows the names of the others and
   fetches one with `info`. There is nothing to set.
+- **A message too long for the context.** The chat says so before it is sent. The creature gets the beginning,
+  the end and the place of a file with the whole text, which it reads in parts. Should a request still be too
+  long, for example because of a very long system prompt, Ollama leaves out a part of it without an error, and
+  the chat says that too.
 - **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
   less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
+- **Pictures, sound, video.** llama.cpp says what the model takes. For the others choose it under
+  Settings → **Models** → the model → **All settings** → **Takes beside text**; see
+  [Sound and video](giving-files.md#sound-and-video).
 - **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
   waits up to an hour for the first word of an answer.
+- **What was tried.** Ollama and llama.cpp were tried with real small models, LM Studio only for a few turns.
+  For vLLM KT follows its documentation; it has not been run with KT yet.
 
 ## Which model a creature uses
 
@@ -107,6 +116,24 @@ succeeded stays usable and names the newer one. Variations such as the reasoning
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 `kt config key list` shows which providers have one. A creature that runs takes a changed key at its
 next turn.
+
+## What the provider gets to see: privacy and training
+
+KT runs on your computer and has no server that your conversations go to. The model is what
+sits elsewhere: with every request its provider gets the prompt of the creature, the
+conversation, and with it each file, picture and command output that the creature has read.
+Files it has not read stay with you. The page of the creature in a session says which
+provider that is.
+
+Whether the provider keeps this or trains models with it is in its terms, not in KT's hands,
+and KT does not know it. It often differs between a key (API) and a subscription, and some
+accounts have a switch for it: look at the privacy page of your provider.
+
+- Nothing leaves the computer with [a model of your own](#a-model-on-your-own-computer).
+- Other services get what you use them for: a web search its words, an [MCP server](mcp.md)
+  its calls, the search by meaning in the history its texts when you chose an API for it.
+- To keep a file from a creature, start the session in a folder that does not hold it, and
+  have it [ask before changes](asking-before-changes.md).
 
 ## When the model does not answer
 

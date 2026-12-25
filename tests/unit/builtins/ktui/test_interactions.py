@@ -10,6 +10,7 @@ from kohakutui import App
 from kohakutui.ui import Composer
 
 import kohakuterrarium.builtins.ktui.interactions as mod
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
@@ -58,6 +59,9 @@ class _Shell:
         self.chrome = self
         self.composer = app.bottom.add(Composer(boxed=True))
         self.composer.focus()
+        self.entries = {}
+        self.elsewhere = Elsewhere(self)
+        self.attention = SimpleNamespace(asked=lambda _text: None)
         self.interactions = Interactions(self)
 
     async def dialog(self, spec, on_open=None, unseen=0.0):
@@ -274,31 +278,24 @@ async def test_enter_opens_what_waits_but_not_as_the_second_press(shell, monkeyp
     shell.interactions.close()
 
 
-async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
+async def test_who_is_away_can_be_answered_too(shell):
+    """The notice says that the machine gets the answer later; it is not asked again."""
     router = _ask(shell, "a")
+    router.away_at = "desk"
+    shell.interactions.redraw()
+    hint = "desk gets the answer once it is back"
+    await _until(lambda: hint in _screen(shell), "the notice")
+    assert shell.interactions.count == 1
     shell.interactions.open_current()
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
-    router.away_at = "desk"
-    shell.app.inject({"key": "enter"})
-    hint = "answer once desk is back"
-    await _until(lambda: f"{hint}" in _screen(shell), "the notice")
-    shell.interactions.open_current()
-    await _until(lambda: "│ > " in _screen(shell), "the input box back")
-    assert router.replies == [] and shell.interactions.count == 1
-
-    # One that can be answered is announced in its place.
-    second = _ask(shell, "b")
-    assert (shell.interactions.count, shell.interactions.answerable) == (2, 1)
-    shell.interactions.machines_changed()
-    assert shell.interactions.current.id == "b" and second.replies == []
-    shell.interactions.supersede("b")
-
-    router.away_at = ""
-    shell.interactions.machines_changed()
-    shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
     shell.app.inject({"key": "enter"})
     await _until(lambda: router.replies, "the reply")
+    _ask(shell, "a", router=router)
+    assert shell.interactions.count == 0
+    # The machine is back and did not get it.
+    router.away_at = ""
+    _ask(shell, "a", router=router)
+    assert shell.interactions.count == 1
 
 
 async def test_next_walks_the_queue_and_closes_the_dialog(shell):
@@ -313,16 +310,15 @@ async def test_next_walks_the_queue_and_closes_the_dialog(shell):
     assert shell.interactions.current.id == "a"
 
 
-async def test_what_follows_can_be_answered(shell):
-    """Not one whose machine is away; from the Work page it is shown there."""
-    routers = [_ask(shell, name) for name in "abc"]
-    routers[1].away_at = "desk"
+async def test_what_follows_is_shown_where_the_answered_one_was(shell):
+    """That is on the Work page."""
+    routers = [_ask(shell, name) for name in "ac"]
     shell.reading = "ask:a"
     shell.interactions.open_current()
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: "Allow c? · 3 of 3" in _screen(shell), "the third")
-    assert shell.chosen == "ask:c" and routers[2].replies == []
+    await _until(lambda: "Allow c? · 2 of 2" in _screen(shell), "the second")
+    assert shell.chosen == "ask:c" and routers[1].replies == []
 
 
 async def test_one_settled_by_the_answer_before_it_makes_way_for_the_next(shell):
@@ -393,19 +389,6 @@ async def test_a_text_that_was_not_taken_is_not_lost(shell):
     unsent = ("notice", "not sent: eu-west", "warning", None)
     await _until(lambda: unsent in shell.view.rendered, "the text in the chat")
     await _until(lambda: "enter submit" not in _screen(shell), "the dialog closed")
-
-    away = _ask_text(shell, "b")
-    await _type_answer(shell, "us-east", "› us-east")
-    away.away_at = "desk"
-    shell.app.inject({"key": "enter"})
-    await _until(lambda: "answer once desk is back" in _screen(shell), "the notice")
-    away.away_at = ""
-    shell.interactions.open_current()
-    await _until(lambda: "› us-east" in _screen(shell), "the text again")
-    shell.app.inject({"key": "enter"})
-    await _until(lambda: away.replies, "the reply")
-    assert away.replies[0].values == {"text": "us-east"}
-    assert shell.view.rendered == [unsent]
 
 
 @pytest.mark.skipif(not REPORTS_DRAFT, reason="this KohakuTUI reports no typed text")

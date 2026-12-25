@@ -70,7 +70,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.session.unanswered import cut_short
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     inspect_resume_images,
@@ -508,8 +508,8 @@ class TestStudioIntegration:
             assert {"max_turns", "timeout", "can_modify"} <= {
                 p["name"] for p in sub_schema["params"]
             }
-            plug_schema = studio.catalog.introspect.builtin_schema("plugins")
-            assert [p["name"] for p in plug_schema["params"]] == ["priority"]
+            plug_schema = studio.catalog.introspect.plugin_schema("permgate")
+            assert "gated_tools" in plug_schema["schema"]
             # introspect: a custom-schema AST-parse of the workspace tool
             # we authored — picks up the BaseTool subclass __init__.
             tool_src = (workspace_root / scaffolded_mod["path"]).read_text(
@@ -1304,10 +1304,11 @@ class TestStudioIntegration:
                 if replies and replies[-1] == "Rerunning the sleeper.":
                     break
                 await asyncio.sleep(0.05)
+            # Told beside the message, so that it stands in the log and not in the chat.
             nudges = [
-                m["content"]
-                for m in history["messages"]
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                str(e)
+                for e in history["events"]
+                if e["type"] == "slip" and "were killed" in str(e)
             ]
             assert len(nudges) == 1
             assert "tool `bash` (command=" in nudges[0]

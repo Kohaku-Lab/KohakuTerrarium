@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,7 +11,17 @@ from kohakuterrarium.modules.output.event import OutputEvent
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 _ADDRESS = re.compile(r'\[answer to q_[0-9a-f]{6} "[^\n]*?"(?: from [^\n\]]*)?\] ')
-_RUNS = ". The calls you listed run without asking again."
+# What follows a pressed yes to a card with calls: alone, and with words or remarks.
+_RUNS = (
+    ". The calls you listed run without asking again.",
+    ", with what is said below. Do that first; then the calls you listed run without "
+    "asking again.",
+)
+_RUN_THEM = (
+    ". Now run the commands you listed, just as they stand on the card.",
+    ", with what is said below. Do that first; then run the commands you listed.",
+)
+_ORDERS = (*_RUNS, *_RUN_THEM)
 YES = "yes"
 NO = "no"
 SUBMIT = "submit"
@@ -131,10 +142,14 @@ def named(widget_id: str, spec: dict[str, Any]) -> str:
     return f'{question[0] if question else widget_id} "{spec.get("title") or ""}"'
 
 
-def may_answer_hint(asked: str, closes_with: str) -> str:
-    """Tells beside words of the user which open question, :func:`named`, they may answer."""
-    how = closes_with.format(id=asked.partition(" ")[0])
-    return f"[Your question {asked} is open. If this answers it, {how}]"
+def may_answer_hint(asked: list[str], closes_with: str) -> str:
+    """Tells beside words of the user which open questions, :func:`named`, they may answer."""
+    if len(asked) == 1:
+        how = closes_with.format(id=asked[0].partition(" ")[0])
+        return f"[Your question {asked[0]} is open. If this answers it, {how}]"
+    names = "\n".join(f"- {one}" for one in asked)
+    how = closes_with.format(id="<its id>")
+    return f"[These questions of yours are open. For each one this answers, {how}\n{names}]"
 
 
 def answer_message(
@@ -142,27 +157,47 @@ def answer_message(
 ) -> str:
     """The message that brings an answer nobody waits for any more."""
     head = f"[answer to {named(widget_id, spec)}{f' from {by}' if by else ''}]"
-    if answer.kind == YES and answer.pressed and spec.get("then"):
-        words = answer_words(answer).removeprefix(YES)
-        return f"{head} yes{_RUNS}{words}"
-    return f"{head} {answer_words(answer)}"
+    return f"{head} {told(spec, answer)}"
 
 
-def as_text(spec: dict[str, Any]) -> str:
-    """The whole question for a client that draws only text."""
+def told(spec: dict[str, Any], answer: Answer) -> str:
+    """The answer with what a pressed yes does to the calls of ``spec``."""
+    words = answer_words(answer)
+    if not (answer.kind == YES and answer.pressed and spec.get("then")):
+        return words
+    more = words.removeprefix(YES)
+    orders = _RUN_THEM if spec.get("outside") else _RUNS
+    return f"{YES}{orders[bool(more)]}{more}"
+
+
+def _plain(sentence: str, **values: Any) -> str:
+    return sentence.format(**values) if values else sentence
+
+
+def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
+    """The whole question for a client that draws only text; ``say`` translates."""
     parts = [spec["title"]]
     if spec.get("text"):
         parts += ["", spec["text"]]
     if shown := [_shown_line(one) for one in spec.get("show") or ()]:
         parts += ["", *shown]
-    for name, label in (("yes", "Yes means"), ("undo", "To undo"), ("until", "Until")):
-        if spec.get(name):
-            parts.append(f"{label}: {spec[name]}")
+    if spec.get("yes"):
+        parts.append(say("Yes means: {what}", what=spec["yes"]))
+    if spec.get("undo"):
+        parts.append(say("To undo: {how}", how=spec["undo"]))
+    if spec.get("until"):
+        parts.append(say("Until: {when}", when=spec["until"]))
     if spec.get("then"):
-        parts += ["After a yes, without asking again:", *_indented(spec["then"])]
+        again = "After a yes, without asking again:"
+        after = "After a yes, in its own program:" if spec.get("outside") else again
+        parts += [say(after), *_indented(spec["then"])]
     if spec.get("ran"):
-        parts += ["It ran:", *(f"  {one}" for one in ran_lines(spec))]
-    parts += [f"{one['by']} says: {one['text']}" for one in spec.get("said") or ()]
+        lines = ran_lines(spec, say("failed"))
+        parts += [say("It ran:"), *(f"  {one}" for one in lines)]
+    parts += [
+        say("{who} says: {text}", who=one["by"], text=one["text"])
+        for one in spec.get("said") or ()
+    ]
     return "\n".join(parts)
 
 
@@ -178,25 +213,43 @@ def without_address(text: str) -> str:
     """The words of an answer message as a list shows them; other text unchanged."""
     if (found := _ADDRESS.match(text)) is None:
         return text
-    return text[found.end() :].replace(_RUNS, "", 1)
+    return without_orders(text[found.end() :])
 
 
-def in_full(spec: dict[str, Any]) -> str:
+def without_orders(said: str) -> str:
+    """An answer without what tells the creature to run its calls."""
+    order = next((one for one in _ORDERS if said.startswith(f"{YES}{one}")), "")
+    return said.replace(order, "", 1)
+
+
+def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
     """The question with its numbered options, for a place that has no buttons."""
-    lines = [as_text(spec)]
-    for option in spec.get("options") or ():
-        note = option.get("description")
-        lines.append(f"{option['id']}. {option['label']}{f' - {note}' if note else ''}")
+    lines = [as_text(spec, say)]
+    lines += map(_option_line, spec.get("options") or ())
     return "\n".join(lines)
 
 
-def as_card(event: OutputEvent) -> OutputEvent | None:
+def in_short(spec: dict[str, Any]) -> str:
+    """The question as a message tells of it; what it shows and runs is on the card."""
+    parts = [f"{spec['title']}\n\n{spec.get('text') or ''}".strip()]
+    if options := spec.get("options"):
+        parts.append("\n".join(map(_option_line, options)))
+    return "\n\n".join(parts)
+
+
+def _option_line(option: dict[str, Any]) -> str:
+    note = option.get("description")
+    return f"{option['id']}. {option['label']}{f' - {note}' if note else ''}"
+
+
+def as_card(event: OutputEvent, say: Callable[..., str] = _plain) -> OutputEvent | None:
     """A question nobody stands still for, as a card without buttons, else None."""
     spec = event.payload or {}
     if not spec.get("question_id") or spec.get("wait"):
         return None
-    title, _, body = in_full(spec).partition("\n")
-    body = f"{body.strip()}\n\n(Write your answer, now or later.)".strip()
+    title, _, body = in_full(spec, say).partition("\n")
+    how = say("(Write your answer, now or later.)")
+    body = f"{body.strip()}\n\n{how}".strip()
     return OutputEvent(type="card", payload={"title": title, "body": body})
 
 
@@ -229,7 +282,6 @@ __all__ = [
     "YES",
     "Answer",
     "answer_message",
-    "answer_words",
     "as_card",
     "as_text",
     "in_full",
@@ -243,6 +295,8 @@ __all__ = [
     "read_answer",
     "split_version_id",
     "takes_yes",
+    "told",
     "version_id",
     "without_address",
+    "without_orders",
 ]

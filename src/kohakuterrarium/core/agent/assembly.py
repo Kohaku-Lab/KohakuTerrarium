@@ -23,6 +23,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_memory,
     wire_plugin_failures,
 )
+from kohakuterrarium.core.agent.part_notes import wire_part_notes
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -30,6 +31,9 @@ from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
 from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
+from kohakuterrarium.core.agent.tools.project_subagents import (
+    AgentProjectSubagentsMixin,
+)
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
@@ -40,6 +44,7 @@ from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
+from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
@@ -83,6 +88,7 @@ class Agent(
     AgentLifecycleMixin,
     AgentToolGateMixin,
     AgentPluginToolsMixin,
+    AgentProjectSubagentsMixin,
     AgentToolEnablementMixin,
 ):
     """Main agent orchestrator. Wires LLM, controller, executor, I/O.
@@ -194,6 +200,7 @@ class Agent(
         self._init_call_ends_state()
 
         self.compact_manager: Any = None
+        self.idle_compaction = IdleCompaction(self)
         self.plugins: Any = None  # PluginManager | None
         attach_session_helpers(self)
         self.missing_keys = MissingKeys()
@@ -244,7 +251,8 @@ class Agent(
             self.refresh_plugin_tools()
             self._init_subagents()
             for subagent_cfg in subagents or []:
-                self.subagent_manager.register(subagent_cfg)
+                self.subagent_manager.register(subagent_cfg, origin=RUNTIME_ORIGIN)
+            self.refresh_project_subagents()
             self._init_iteration_budget()
             self._init_output(output_module)  # Before controller - sets _known_outputs
             # Instance-injected named outputs join before the parser learns
@@ -258,6 +266,7 @@ class Agent(
             self._init_input(input_module)
             self._init_user_commands()
             self._init_triggers()
+            wire_part_notes(self)
             if self.plugins is not None:
                 self.plugins.bind_host(self)
                 wire_plugin_failures(self)

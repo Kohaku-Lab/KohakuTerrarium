@@ -36,11 +36,13 @@ def _inventory_plugins(
             "type": "plugin",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("schema", {}),
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
             "standing": entry.get("standing", ""),
+            "gaps": entry.get("gaps", []),
         }
         for entry in creature_plugins.plugin_inventory(engine, session_id, creature_id)
     ]
@@ -54,6 +56,7 @@ def _inventory_native_tools(
             "type": "native_tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
@@ -73,6 +76,7 @@ def _inventory_tools(
             "type": "tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),

@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.given import given_in, is_asked_by_giver
+from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
@@ -24,7 +25,10 @@ from kohakuterrarium.session.store.records.questions import (
 )
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.kin import Relations
-from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
+from kohakuterrarium.studio.persistence.session_index.exchange import (
+    primary_agent,
+    saved_summary,
+)
 from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -74,8 +78,14 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
 # Version 18 has the line of a skill in place of its instructions.
-# Version 20 has the words of a session only in the table of what was said.
-SCHEMA_VERSION = 20
+# Version 19 has what the user said, for the lists of a terminal.
+# Version 20 has the words of a message with pictures, or their names, without marks.
+# Version 21 has the words of a session only in the table of what was said.
+# Version 23 has the creature that Studio raised in a session.
+SCHEMA_VERSION = 23
+
+# The kind of a keeper that raises creatures (``studio/raising/``).
+STUDIO = "studio"
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -97,6 +107,20 @@ def starter_name(meta: dict[str, Any]) -> str:
     """
     mark = meta.get("started_by")
     return str(mark.get("name") or "") if isinstance(mark, dict) else ""
+
+
+def _given(meta: dict[str, Any], turn: int) -> dict[str, Any]:
+    """Who gave the session; ``asked`` when they said what was said last, in ``turn``."""
+    mark = given_in(meta)
+    return mark and mark | {"asked": is_asked_by_giver(mark, primary_agent(meta), turn)}
+
+
+def _raised_in(meta: dict[str, Any]) -> dict[str, str]:
+    """The ``folder`` of the creature that Studio raised there, and as which ``part``."""
+    mark = meta.get("started_by")
+    if not isinstance(mark, dict) or mark.get("kind") != STUDIO:
+        return {}
+    return {"folder": str(mark.get("id") or ""), "part": str(mark.get("call") or "")}
 
 
 def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
@@ -129,6 +153,7 @@ SHOWN_FIELDS = (
     "last_turn_failed",
     "pwd_change_pending",
     "started_by",
+    "studio",
     "questions",
     "workers",
     "damage",
@@ -188,6 +213,11 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
+    # The creature it was raised in, a trial or a talk with its keeper (``_raised_in``).
+    studio: dict[str, str] = field(default_factory=dict)
+    # Who gave this copy (``session.given``), with ``asked`` when they also wrote
+    # ``last_user``; an older row has none.
+    given: dict = field(default_factory=dict)
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
     # What it asks the user, each with its creature; an older row has none.
@@ -296,6 +326,8 @@ class SessionIndexEntry:
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
+            studio=_raised_in(meta),
+            given=_given(meta, int(exchange.get("turn_count") or 0)),
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
             stopped_drives=stopped_drives_in(meta),
@@ -389,6 +421,8 @@ class SessionIndexEntry:
             "pwd_change_error",
             "owners",
             "started_by",
+            "studio",
+            "given",
             "converted_from",
             "questions",
             "stopped_drives",

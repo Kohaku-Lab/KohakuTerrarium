@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.language import system_language
 
 # Retain the legacy display constants; live reads and writes resolve through
 # :func:`ui_prefs_path` so configuration-directory changes remain visible.
@@ -71,6 +72,11 @@ def _to_change(path: Path) -> dict[str, Any]:
     """The preferences in ``path``; raises ``OSError`` when it cannot be opened."""
     data = read_json_to_change(path)
     return {**DEFAULTS, **data} if isinstance(data, dict) else dict(DEFAULTS)
+
+
+def language_of(user_id: int | None = None) -> str:
+    """The language of the user's pages, by its tag; the computer's when none is chosen."""
+    return load_prefs(user_id).get("kt-locale") or system_language()
 
 
 def save_prefs(

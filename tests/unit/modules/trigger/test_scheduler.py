@@ -3,6 +3,7 @@ at, also over a sleep, another time zone and a clock that is set.
 """
 
 import asyncio
+import os
 
 from datetime import datetime
 
@@ -52,13 +53,16 @@ class _Watched:
 def summer_time():
     """A place where 02:00 to 03:00 is left out on 8 March and comes twice on 1 November."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("TZ", "PST8PDT")
+        # Windows does not read the rules, which are its own; Linux needs them.
+        rules = "" if os.name == "nt" else ",M3.2.0,M11.1.0"
+        patch.setenv("TZ", f"PST8PDT{rules}")
         follow_time_zone()
-        shift = datetime(2026, 7, 1).astimezone().utcoffset().total_seconds()
-        if shift == -7 * 3600:
+        days = [datetime(2026, 3, 7), datetime(2026, 3, 9), datetime(2026, 11, 2)]
+        hours = [day.astimezone().utcoffset().total_seconds() / 3600 for day in days]
+        if hours == [-8, -7, -8]:
             yield
     follow_time_zone()
-    if shift != -7 * 3600:
+    if hours != [-8, -7, -8]:
         pytest.skip("this system does not take a time zone from TZ")
 
 
@@ -82,6 +86,38 @@ def summer_time():
         ({"hourly_at": 45}, "2026-05-14T10:10", 1.7, ["05-14T10:45", "05-14T11:45"]),
         ({"hourly_at": 30}, "2026-05-14T10:50", 1, ["05-14T11:30"]),
         ({}, "2026-05-14T10:00", 0.02, ["05-14T10:01"]),
+        # 14 May 2026 is a Thursday.
+        (
+            {"daily_at": "09:00", "days": ["mon", "thu"]},
+            "2026-05-14T08:00",
+            8 * 24,
+            ["05-14T09:00", "05-18T09:00", "05-21T09:00"],
+        ),
+        (
+            {"daily_at": "09:00", "days": [5, "last"]},
+            "2026-01-30T10:00",
+            40 * 24,
+            ["01-31T09:00", "02-05T09:00", "02-28T09:00", "03-05T09:00"],
+        ),
+        # Two days that a month lacks are one last day.
+        (
+            {"daily_at": "09:00", "days": [30, 31]},
+            "2026-02-01T10:00",
+            60 * 24,
+            ["02-28T09:00", "03-30T09:00", "03-31T09:00"],
+        ),
+        (
+            {"every_minutes": 720, "days": ["sat"]},
+            "2026-05-14T10:00",
+            4 * 24,
+            ["05-16T00:00", "05-16T12:00"],
+        ),
+        (
+            {"hourly_at": 59, "days": [16]},
+            "2026-05-15T22:30",
+            2.6,
+            ["05-16T00:59"],
+        ),
     ],
 )
 async def test_the_times_of_a_schedule(schedule, start, hours, fired):
@@ -129,6 +165,37 @@ async def test_a_day_of_another_length(summer_time, schedule, start, hours, fire
         assert one.fired == fired
 
 
+@pytest.mark.parametrize("when", [{"every_minutes": 30}, {"hourly_at": 0}])
+def test_the_next_time_is_a_whole_minute(when):
+    start = datetime(2026, 5, 14, 9, 46).timestamp()
+    for step in range(500):
+        trigger = SchedulerTrigger(**when)
+        trigger.clock = FakeClock(start + step * 0.123457)
+        assert trigger.next_at() == datetime(2026, 5, 14, 10).timestamp()
+
+
+async def test_the_next_time_is_told_before_it_starts_and_while_it_runs():
+    def told(trigger):
+        return datetime.fromtimestamp(trigger.next_at()).isoformat()[5:16]
+
+    watched = _Watched("2026-05-14T10:00", daily_at="09:00", days=["mon", "last"])
+    assert told(watched.trigger) == "05-18T09:00"
+    async with watched as one:
+        await one.wait(5 * 24)
+        assert (one.fired, told(one.trigger)) == (["05-18T09:00"], "05-25T09:00")
+        await one.wait(7 * 24)
+        assert told(one.trigger) == "05-31T09:00"
+
+
+async def test_a_certain_day_that_was_slept_through_comes_once_at_waking():
+    async with _Watched("2026-05-14T08:00", daily_at="09:00", days=["fri"]) as one:
+        one.clock.sleep(3 * 24 * 3600)
+        await _settled()
+        assert one.fired == ["05-17T08:00"]
+        await one.wait(6 * 24)
+        assert one.fired == ["05-17T08:00", "05-22T09:00"]
+
+
 async def test_a_time_that_was_slept_through_comes_once_at_waking():
     async with _Watched("2026-05-14T08:00", daily_at="09:00") as one:
         one.clock.sleep(3 * 24 * 3600 + 7200)
@@ -166,8 +233,9 @@ async def test_stopped_or_never_started_it_does_not_fire():
 
 class TestResume:
     def test_resume_dict_round_trip(self):
-        original = SchedulerTrigger(every_minutes=15, prompt="p")
+        original = SchedulerTrigger(every_minutes=15, prompt="p", days="Monday, 5")
         clone = SchedulerTrigger.from_resume_dict(original.to_resume_dict())
         assert clone.every_minutes == 15
+        assert clone.days == ["mon", 5]
         assert clone.prompt == "p"
         assert clone.daily_at is None

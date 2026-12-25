@@ -5,18 +5,33 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
+from kohakuterrarium.core.ways import KT, WAY
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.studio.editors.creature_files import own_files
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.raising.keeper.offers import offers
+from kohakuterrarium.studio.raising.needs import needs_of
 
 DESK_KEY = "raising.keeper"
 SECTION = "raising.keeper"
 RESULT_CHARS = 600
+# How the record of the trial names the one that sent a message.
+KEEPER = "keeper"
 
 
+_TRIED = "[What the user tried with the creature since, and what it answered:]"
+_WENT_BACK = (
+    "[The user compared and went back to an earlier state of the creature, made for: "
+    "{why}\nRead its files again before you change them.]"
+)
+_LACKS = (
+    "[The user has not given {names} yet. The page shows them a field for it above "
+    "both conversations.]"
+)
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "
     "done. Try again when it has answered."
@@ -49,9 +64,21 @@ class KeeperDesk:
         except ValueError:
             return self.folder.as_posix()
 
-    async def keep(self) -> None:
+    async def keep(self, asked_for: str) -> None:
         """Keep its files as they are now, for the user to compare and take back."""
-        await self._raising.keep_before()
+        await self._raising.keep_before(asked_for)
+
+    async def went_back(self) -> str:
+        """That the user went back to an earlier state of the creature, or nothing."""
+        why = await self._raising.went_back()
+        return _WENT_BACK.format(why=why) if why else ""
+
+    async def tried(self) -> str:
+        """What the user tried since the keeper last heard of the trial, or nothing."""
+        lines = []
+        for one in await self._raising.tried():
+            lines += [f"> {one['user']}", one["reply"] or "(it said nothing)", ""]
+        return "\n".join([_TRIED, *lines]).strip() if lines else ""
 
     async def note_made(self) -> None:
         await self._raising.note_made()
@@ -82,9 +109,21 @@ class KeeperDesk:
         lines.append(
             _listed("Triggers", [one.name or one.type for one in config.triggers])
         )
+        if needs := await asyncio.to_thread(needs_of, self.folder):
+            told = [
+                f"{one['name']} ({'given' if one['given'] else 'not given yet'})"
+                for one in needs
+            ]
+            lines.append(f"It needs from the user: {', '.join(told)}")
         notes = [f"- {one}" for one in agent.config_notes]
         said = ["What KT could not use:", *notes] if notes else ["Nothing is wrong."]
         return "\n".join([*lines, "", *said])
+
+    async def _lacks(self) -> str:
+        """A line for the values the user has not given yet, or nothing."""
+        needs = await asyncio.to_thread(needs_of, self.folder)
+        lacking = ", ".join(one["name"] for one in needs if not one["given"])
+        return _LACKS.format(names=lacking) if lacking else ""
 
     async def _trial_agent(self) -> Any:
         record = await self._raising.record()
@@ -99,21 +138,26 @@ class KeeperDesk:
         """Give the trial one message, and tell what it did and answered."""
         if (await self._raising.look())["trial"]["busy"]:
             return ToolResult(error=_IN_USE)
+        tried = f"{found}\n\n" if (found := await self.tried()) else ""
         if fresh:
             await self._raising.start_over("trial")
         creature = await self._raising.open("trial")
         trial = (await self._raising.look())["trial"]
         if trial["fault"]:
             return ToolResult(
-                error=f"KT cannot load the changed creature: {trial['fault']}"
+                error=f"{tried}KT cannot load the changed creature: {trial['fault']}"
             )
         if not trial["current"]:
-            return ToolResult(error=_IN_USE)
-        result = await creature.run(text, raise_on_error=False)
-        lines = [f"[{_call(one)}]" for one in result.tool_calls]
+            return ToolResult(error=tried + _IN_USE)
+        result = await creature.inject_event(_asked(text))
+        await self._raising.heard()
+        lines = [f"{tried}[Now your message:]"] if tried else []
+        lines += [f"[{_call(one)}]" for one in result.tool_calls]
         lines.append(result.text.strip() or "(it said nothing)")
         if not result.ok:
             lines.append(f"The turn ended with {result.status}: {result.error or ''}")
+        if lacks := await self._lacks():
+            lines.append(lacks)
         return ToolResult(output="\n".join(lines), exit_code=0 if result.ok else 1)
 
     async def use_tool(self, name: str, args: dict[str, Any]) -> ToolResult:
@@ -126,9 +170,12 @@ class KeeperDesk:
                 f"The config has no own tool {name!r}. It has: {', '.join(own) or 'none'}"
             )
         works_in = (await self._raising.look())["trial"]["works_in"]
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             _use, self.folder, entry, args, Path(works_in), config.name
         )
+        if result.error and (lacks := await self._lacks()):
+            result.error = f"{result.error}\n{lacks}"
+        return result
 
     # ── its name ─────────────────────────────────────────────────
 
@@ -146,6 +193,14 @@ class KeeperDesk:
         if not name or name == "guide":
             return await asyncio.to_thread(guide.contents, guide.ENGLISH)
         return await asyncio.to_thread(guide.read, guide.ENGLISH, name)
+
+
+def _asked(text: str) -> TriggerEvent:
+    """``text`` as a message of the user, which the page shows as sent by the keeper."""
+    event = create_user_input_event(text, source=KEEPER)
+    event.context[PENDING_ID_KEY] = new_pending_id()
+    event.context[WAY] = {"name": KT, "by": KEEPER}
+    return event
 
 
 def _listed(what: str, names: list[str]) -> str:

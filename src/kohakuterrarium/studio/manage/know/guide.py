@@ -9,8 +9,7 @@ from pathlib import Path
 
 import kohakuterrarium
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.studio.identity.ui_prefs import load_prefs
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.utils.page_links import page_address
 
 ENGLISH = "en"
@@ -29,10 +28,15 @@ WHERE = {
 PAGE_CHARS = 16000
 FOUND = 8
 SNIPPET = 160
+# So much of the section that fits best comes with a search.
+SECTION_CHARS = 1800
+# Where a row of a table is cut; a pipe inside a cell is written as \\|.
+_CELL = re.compile(r"(?<!\\)\|")
 _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 _TAGS = re.compile(r"^tags:[ \t]*\n((?:[ \t]*-[^\n]*\n?)+)", re.MULTILINE)
 _TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
+_LOG_IN = re.compile(r"\blog(?:s|ged|ging)?\s+(in|out)\b")
 # Words of a question that say nothing about its subject.
 _ASKING = frozenset(
     "an and any are at be can did do doe for from have how in is it kt long many me much my "
@@ -78,7 +82,7 @@ def docs_root() -> Path | None:
 
 def language_of_user(user_id: int | None) -> str:
     """The language the user reads KT in, as far as the documentation has it."""
-    chosen = load_prefs(user_id).get("kt-locale") or system_language()
+    chosen = language_of(user_id)
     return chosen if chosen in WHERE else ENGLISH
 
 
@@ -156,18 +160,30 @@ def find(language: str, name: str) -> Page:
     )
 
 
-def where_to_set(language: str, name: str) -> str:
-    """The table of a guide that says where its things are set."""
+def where_to_set(language: str, name: str, *, page_only: bool = False) -> str:
+    """The table of a guide that says where its things are set.
+
+    ``page_only`` leaves out what is not in the page, and the ways of ktui and commands.
+    """
     page = find(language, name)
     for section in sections_of(page):
         if section.heading in WHERE.values():
             rows = [row for row in section.text.splitlines() if row.startswith("|")]
-            return "\n".join(rows)
+            return "\n".join(_of_page(rows) if page_only else rows)
     return ""
 
 
-def search(language: str, words: str) -> tuple[str, str]:
-    """The sections that fit best, each under the name it is read by; and the best page."""
+def _of_page(rows: list[str]) -> list[str]:
+    cells = [_CELL.split(row)[1:3] for row in rows]
+    return [f"|{'|'.join(two)}|" for two in cells if len(two) == 2 and two[1].strip()]
+
+
+def search(language: str, words: str, *, page_only: bool = False) -> tuple[str, str]:
+    """The sections that fit best, each under the name it is read by, and the best page.
+
+    The text of the first comes along, unless it is the table of where to set things.
+    ``page_only`` leaves of a row of that table what is for the page.
+    """
     terms = subjects(words)
     best: dict[str, tuple[float, Section]] = {}
     for each in dict.fromkeys((language, ENGLISH)):
@@ -182,8 +198,20 @@ def search(language: str, words: str) -> tuple[str, str]:
     for _, section in found:
         page = section.page
         name = page.name + (f"#{section.heading}" if section.heading else "")
-        lines.append(f"- {name}: {page.title}. {_snippet(section, terms)}")
-    return "\n".join(lines), found[0][1].page.name
+        lines.append(f"- {name}: {page.title}. {_snippet(section, terms, page_only)}")
+    first = found[0][1]
+    if first.heading and first.heading not in WHERE.values():
+        name = f"{first.page.name}#{first.heading}"
+        text = read(language, name)
+        if len(text) > SECTION_CHARS:
+            text = f"{text[:SECTION_CHARS]}... (at='guide/{name}' has all of it)"
+        lines += [
+            "",
+            f"What fits best, from guide/{first.page.name}:",
+            "",
+            text.rstrip(),
+        ]
+    return "\n".join(lines), first.page.name
 
 
 def sections_of(page: Page) -> list[Section]:
@@ -332,9 +360,12 @@ def _rarity(terms: Iterable[str], places: Collection[Container[str]]) -> dict:
 
 
 def _terms(text: str) -> list[str]:
-    """Words, with a plural counted as its singular, and pairs of CJK characters."""
+    """Words, with a plural counted as its singular, and pairs of CJK characters.
+
+    To log in is a login and has nothing to do with a log.
+    """
     terms = []
-    for word in _TERM.findall(text.lower()):
+    for word in _TERM.findall(_LOG_IN.sub(r"log\1", text.lower())):
         if word[0] > "\u3000":
             pairs = [word[i : i + 2] for i in range(len(word) - 1)]
             terms += pairs or [word]
@@ -345,7 +376,7 @@ def _terms(text: str) -> list[str]:
     return terms
 
 
-def _snippet(section: Section, terms: list[str]) -> str:
+def _snippet(section: Section, terms: list[str], page_only: bool) -> str:
     wanted = set(terms)
     lines = [
         line
@@ -353,6 +384,8 @@ def _snippet(section: Section, terms: list[str]) -> str:
         if line.strip() and not line.startswith(("#", "```", "|--", "| --"))
     ]
     best = max(lines, key=lambda one: len(wanted & set(_terms(one))), default="")
+    if page_only and section.heading in WHERE.values():
+        best = "".join(_of_page([best])) or best
     line = " ".join(best.split())
     return line if len(line) <= SNIPPET else line[: SNIPPET - 1] + "…"
 

@@ -1,43 +1,20 @@
-"""The configurable modules of a creature: its plugins, native tools and tools."""
+"""The configurable modules of a creature: its plugins, tools and sub-agents."""
 
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
-from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
+from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
-
-
-def agent_native_tool_inventory(agent: Any) -> list[dict[str, Any]]:
-    registry = getattr(agent, "registry", None)
-    if registry is None:
-        return []
-    helper = getattr(agent, "native_tool_options", None)
-    out: list[dict[str, Any]] = []
-    for name in registry.list_tools():
-        tool = registry.get_tool(name)
-        if tool is None or not getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        values = helper.get(name) if helper else {}
-        out.append(
-            {
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "option_schema": schema,
-                "values": values,
-                **tool_switch_state(agent, name),
-            }
-        )
-    out.sort(key=lambda entry: entry["name"])
-    return out
+from kohakuterrarium.core.tools.switch import (
+    native_tool_inventory as agent_native_tool_inventory,
+    subagent_inventory,
+    switch_subagent,
+)
+from kohakuterrarium.utils.language import with_words
 
 
 def agent_get_native_tool_options(agent: Any) -> dict[str, dict[str, Any]]:
@@ -112,6 +89,7 @@ def agent_get_plugin_options(agent: Any, plugin_name: str) -> dict[str, Any]:
         except Exception:
             schema = {}
     values = plugin.get_options() if hasattr(plugin, "get_options") else {}
+    schema = with_words(schema, getattr(plugin, "option_words", {}))
     return {"name": plugin_name, "schema": schema, "options": values}
 
 
@@ -127,7 +105,11 @@ def agent_set_plugin_options(
 
 
 async def agent_toggle_plugin(
-    agent: Any, plugin_name: str, enabled: bool | None = None
+    agent: Any,
+    plugin_name: str,
+    enabled: bool | None = None,
+    *,
+    by_hand: bool = True,
 ) -> dict[str, Any]:
     """Set a plugin's enabled state.  Returns ``{name, enabled}``.
 
@@ -135,7 +117,8 @@ async def agent_toggle_plugin(
     to that target (idempotent — the studio/HTTP surface posts a desired
     state, not a flip request). Raises ``KeyError`` if the creature has
     no plugin registered under ``plugin_name`` — a name the creature
-    doesn't have is a 404, never a fabricated success.
+    doesn't have is a 404, never a fabricated success. ``by_hand`` is
+    False where stored settings are applied and no user asked just now.
     """
     pm = getattr(agent, "plugins", None)
     if pm is None:
@@ -144,7 +127,7 @@ async def agent_toggle_plugin(
         raise KeyError(plugin_name)
     target = (not pm.is_enabled(plugin_name)) if enabled is None else enabled
     if target:
-        pm.enable(plugin_name)
+        pm.enable(plugin_name, by_hand=by_hand)
         if hasattr(pm, "load_pending"):
             await pm.load_pending()
     else:
@@ -171,6 +154,7 @@ def agent_list_modules(agent: Any) -> list[dict[str, Any]]:
     out.extend(_inventory_plugins(agent))
     out.extend(_inventory_native_tools(agent))
     out.extend(_inventory_tools(agent))
+    out.extend(subagent_inventory(agent))
     config = getattr(agent, "config", None)
     plugin_specs = resolve_plugin_specs(getattr(config, "default_plugins", []))
     plugin_specs.extend(getattr(config, "plugins", []))
@@ -233,6 +217,10 @@ def agent_get_module_options(agent: Any, module_type: str, name: str) -> dict[st
                     "options": entry.get("values", {}),
                 }
         raise KeyError(name)
+    if module_type == "subagent":
+        if agent.registry.get_subagent(name) is None:
+            raise KeyError(name)
+        return {"type": "subagent", "name": name, "schema": {}, "options": {}}
     raise ValueError(f"Unknown module type: {module_type!r}")
 
 
@@ -261,6 +249,8 @@ async def agent_toggle_module(
         return switch_tool(
             agent, name, enabled, provider_native=module_type == "native_tool"
         )
+    if module_type == "subagent":
+        return switch_subagent(agent, name, enabled)
     raise ValueError(f"Unknown module type: {module_type!r}")
 
 
@@ -270,11 +260,13 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "type": "plugin",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("schema", {}),
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
             "standing": entry.get("standing", ""),
+            "gaps": entry.get("gaps", []),
         }
         for entry in agent_plugin_inventory(agent)
     ]
@@ -286,6 +278,7 @@ def _inventory_native_tools(agent: Any) -> list[dict[str, Any]]:
             "type": "native_tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
@@ -301,6 +294,7 @@ def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
             "type": "tool",
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),

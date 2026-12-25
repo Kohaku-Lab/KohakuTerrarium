@@ -18,6 +18,8 @@ from kohakuterrarium.api.auth.models import (
     user_from_row,
 )
 from kohakuterrarium.api.auth.sessions import iso_last_use_due
+from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
+from kohakuterrarium.api.auth.users import get_user_by_id
 
 
 def _iso_now() -> str:
@@ -57,6 +59,10 @@ def get_token_user(conn: sqlite3.Connection, plaintext: str) -> User | None:
     if not plaintext:
         return None
     token_hash = hash_token(plaintext)
+    if unsaved := unsaved_logins(conn).by_token(token_hash):
+        unsaved.last_seen = _iso_now()
+        user = get_user_by_id(conn, unsaved.user_id)
+        return user if user is not None and user.is_active else None
     row = conn.execute(
         """
         SELECT u.id, u.username, u.role, u.is_active,
@@ -82,6 +88,15 @@ def get_token_user(conn: sqlite3.Connection, plaintext: str) -> User | None:
     except sqlite3.Error:
         pass
     return user_from_row(row)
+
+
+def token_hashes_of(conn: sqlite3.Connection, user_id: int) -> set[str]:
+    """The digests of every token that gets into the account."""
+    unsaved = {one.token_hash for one in unsaved_logins(conn).of(user_id)} - {""}
+    rows = conn.execute(
+        "SELECT token_hash FROM api_tokens WHERE user_id = ?", (user_id,)
+    )
+    return unsaved | {row["token_hash"] for row in rows}
 
 
 def list_user_tokens(conn: sqlite3.Connection, user_id: int) -> list[ApiToken]:
@@ -116,4 +131,5 @@ __all__ = [
     "delete_token_admin",
     "get_token_user",
     "list_user_tokens",
+    "token_hashes_of",
 ]

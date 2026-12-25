@@ -1,7 +1,9 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import os
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +35,9 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+  - {{name: write, type: builtin}}
+  - {{name: read, type: builtin}}
+  - {{name: search_history, type: builtin}}
 subagents:
   - {{name: explore, type: builtin}}
 plugins:
@@ -40,8 +45,8 @@ plugins:
 """
 
 
-def call(tool: str, body: str = "", **args: str) -> str:
-    """A tool call in the bracket format."""
+def call(tool: str, body: str = "", /, **args: str) -> str:
+    """A call of a tool in the bracket format."""
     lines = [f"@@{key}={value}" for key, value in args.items()]
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
 
@@ -57,6 +62,8 @@ class Minds:
 
     def __init__(self) -> None:
         self.gem: list = []
+        # Answers instead of the queue, by the system prompt and what was said last.
+        self.each: Callable[[str, str], str] | None = None
         self.read: list[str] = []
         # All that the Gem's model was given with its newest call.
         self.given = ""
@@ -67,6 +74,8 @@ class Minds:
         self.silent = False
         # So many calls of the Gem's model are refused from now on.
         self.fails = 0
+        # Seconds between two pieces of an answer.
+        self.pace = 0.0
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
@@ -91,6 +100,8 @@ class Minds:
             raise NoCredit("the model refuses")
         if self.silent:
             raise ConnectionError("the model is not reachable")
+        if self.each is not None:
+            return self.each(system, last)
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
 
@@ -100,8 +111,11 @@ class Minds:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
             return call("ask", title="Blue or red?", wait=True)
+        if "change the file" in last:
+            file = Path(os.environ["KT_CONFIG_DIR"]) / "colour.txt"
+            return call("write", "blue", path=str(file))
         if "hand in the fix" in last:
-            return call("ask", title="Take the fix?", yes="It is merged.")
+            return call("ask", title="Take the fix?", yes="It goes to the shop.")
         if "hand it in" in last:
             return call("ask", title="Take it in?")
         if "call the gem" in last:
@@ -115,7 +129,8 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
+        said, pace = self._minds.answer(messages), self._minds.pace
+        return ScriptEntry(said, usage=dict(CALL_USAGE), delay_per_chunk=pace)
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold

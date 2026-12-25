@@ -39,6 +39,7 @@ import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -123,6 +124,7 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => target.value,
   () => loadedInstance.value,
   () => gone.value,
+  () => props.tab.saved_name,
 )
 
 const instance = computed(() => {
@@ -225,10 +227,12 @@ function retry() {
 async function resumeSaved() {
   loading.value = true
   try {
-    await conversations.resume(savedRow.value)
-    await loadInstance()
+    const id = await conversations.resume(savedRow.value)
+    const loaded = id && id !== target.value ? await instances.fetchOne(id) : null
+    if (loaded && !_matchesInstance(loaded, target.value)) followJoined(props.tab, null, loaded)
+    else await loadInstance()
   } catch (err) {
-    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    tellNotResumed(t, err)
   } finally {
     loading.value = false
   }

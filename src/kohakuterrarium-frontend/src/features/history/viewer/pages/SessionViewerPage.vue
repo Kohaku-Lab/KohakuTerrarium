@@ -72,6 +72,7 @@ import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/stor
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { openPlace } from "@/features/shell/places/places"
+import { isSessionName } from "@/features/shell/store/sessionName"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { nameList } from "@/platform/i18n/nameList"
@@ -122,6 +123,11 @@ const displayName = useSavedSessionTitle(
 )
 
 provide(SAVED_SESSION_TITLE, displayName)
+// Its tab has the name too when no list knows the session.
+watch(
+  () => (props.live || !detail.meta || detail.name !== sessionName.value ? "" : displayName.value),
+  (name) => isSessionName(name, sessionName.value) && useTabsStore().renameSavedViewer(sessionName.value, name),
+)
 
 const { awaySentence } = useMachineTexts()
 const { machine, savedRow } = useSessionMachine(
@@ -143,12 +149,12 @@ const openedWith = getRuntimeScope()
 async function readAgain() {
   const name = sessionName.value
   const called = displayName.value
-  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || detail.metaStatus !== "success") return
+  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || !["success", "error"].includes(detail.metaStatus)) return
   await detail.loadMeta()
   if (sessionName.value !== name) return
   if (gone.value) {
     if (forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
-  } else if (displayName.value !== called) useTabsStore().renameSavedViewer(name, displayName.value)
+  }
 }
 useServerChanged(["saved_sessions"], readAgain)
 /** How many creatures the head of the page names. */

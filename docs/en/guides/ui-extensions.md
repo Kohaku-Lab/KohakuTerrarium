@@ -153,7 +153,7 @@ The pieces below that begin with `kt.` stand inside this function.
 | `kt.t(key, params)` | message from the package's i18n bundles (`{name}` interpolation) |
 | `kt.assetUrl(path)` | URL of a file under the UI root, with a currently valid token (tokens are renewed before they expire) |
 | `await kt.freshAssetUrl(path)` | Mint a new asset token and return a URL; use for iframe navigation or resource loads after a long idle period. Rejects if renewal fails or the extension/host changes. Do not reuse an iframe's old token-bearing URL for navigation. |
-| `kt.api.get/post/put/patch/delete/request` | raw-route fallback, `/api/ext/<pkg>/<path>` on the active host |
+| `kt.api.get/post/put/patch/delete/request` | raw-route fallback, `/api/ext/<pkg>/<path>` on the active host. Resolves to `{data, status, headers}`; a refusal rejects with `error.response` of the same shape. The last argument takes `params`, `headers`, `timeout` (ms), `signal`, `responseType` (`text`, `blob`, `arraybuffer`) and `onUploadProgress({loaded, total, progress})`; any other option is left out, and the console says so |
 | `kt.ws(path)` | WebSocket to `/api/ext/<pkg>/<path>` (raw fallback) |
 | `kt.openTab(id)` | open one of the package's tab contributions by its string id; use the SDK's named `openTab` export for core tabs such as Settings |
 | `kt.registerCommand(id, handler, options?)`, `kt.storage` | provide a [command](#commands-and-shortcuts) handler; per-package [storage](#host-services) |

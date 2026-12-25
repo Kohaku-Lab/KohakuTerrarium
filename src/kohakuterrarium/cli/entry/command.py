@@ -2,11 +2,15 @@
 
 import argparse
 import sys
+import time
 from collections.abc import Callable
 
+from kohakuterrarium.cli.entry.server_terminal import ServerTerminal
+from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.task.given import Task, TaskUnusable, UnreadInput, task_from
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
@@ -14,6 +18,7 @@ run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
+opened_running = deferred("kohakuterrarium.cli.entry.beside:opened_running")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
@@ -104,11 +109,27 @@ def attach_command(args: argparse.Namespace) -> int:
 
 
 def web_command(args: argparse.Namespace) -> int:
-    """``kt web``."""
+    """``kt web``: a server, or the page of the one that runs already."""
+    # What starts it without a person wants a server.
+    if is_terminal(sys.stdout) and opened_running(args):
+        return 0
+    since = time.time()
     run_web_server(
-        host=args.host, port=args.port, dev=args.dev, log_level=args.log_level
+        host=args.host or "127.0.0.1",
+        port=8001 if args.port is None else args.port,
+        dev=args.dev,
+        log_level=args.log_level or "INFO",
+        terminal=_terminal(args),
     )
+    tell_unsaved(since)
     return 0
+
+
+def _terminal(args: argparse.Namespace) -> ServerTerminal | None:
+    """The terminal of a person; None where the output is a log, or a log is asked for."""
+    if args.log_level or getattr(args, "dev", False) or not is_terminal(sys.stdout):
+        return None
+    return ServerTerminal()
 
 
 def _quit_app() -> int:
@@ -130,7 +151,9 @@ def app_command(args: argparse.Namespace) -> int:
     if native_window_available() and (reason := window_missing()):
         print(reason, file=sys.stderr)
         return 1
-    launch_desktop_app(port=args.port, log_level=args.log_level)
+    launch_desktop_app(
+        port=args.port, log_level=args.log_level or "INFO", terminal=_terminal(args)
+    )
     return 0
 
 

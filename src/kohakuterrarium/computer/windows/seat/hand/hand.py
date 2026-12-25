@@ -10,28 +10,33 @@ from typing import Any
 
 from PIL import Image
 
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
 
 # How long a window has to show what was typed.
-SEEN_S, LOOK_EVERY_S = 0.6, 0.04
+SEEN_S = 1.5
 # A window that stays the same as long as this has drawn what it got.
 DRAWN_S = 0.12
 SHOWN_CHARS = 20
-NOT_SEEN = (
-    "typed, but nothing in the window in front is seen to have changed: look where the "
-    "text went, and click where it is to go before you type it again"
-)
 NOT_TAKEN = (
     "nothing in the window in front is seen to have changed from {text!r}, which went "
-    "as text and not with keys. Some programs take nothing but keys: put the text on the "
+    "as text and not with keys. Look whether it is there. Some programs take nothing but "
+    "keys: then put the text on the "
     "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
     "not in a text field, click there first"
+)
+SHIFT_IS_LATE = (
+    "typed with keys that the input method of this desktop looks at, and some programs, such "
+    "as Blender, then get capitals and signs with Shift wrong: look at what arrived. If "
+    "it is wrong, put the text on the clipboard with a `run` step (Set-Clipboard) and "
+    "paste it with ctrl+v. It does not happen once the user adds an English keyboard in "
+    "the language settings of Windows"
 )
 
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
@@ -58,7 +63,14 @@ class SeatHand:
     """
 
     def __init__(
-        self, api, devices, eyes, cards, script: Script, stop: threading.Event
+        self,
+        api,
+        devices,
+        eyes,
+        cards,
+        script: Script,
+        stop: threading.Event,
+        takes: Takes,
     ) -> None:
         self._api = api
         self._devices = devices
@@ -66,6 +78,7 @@ class SeatHand:
         self._cards = cards
         self._script = script
         self._stop = stop
+        self.takes = takes
         self.hurried = threading.Event()
         self._folder = Path.home()
         self._held_keys: list[int] = []
@@ -93,6 +106,11 @@ class SeatHand:
                 return {"windows": self._listed()}
             case "cards":
                 return {"cards": self._cards.misplaced()}
+            case "listen" | "listening" | "heard":
+                try:
+                    return self.takes.answer(request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "exists":
                 path = self._folder / request["path"]
                 return {"exists": is_there(path, request.get("text", ""))}
@@ -151,17 +169,7 @@ class SeatHand:
                 self._turn_wheel(step.get("dx", 0), step.get("dy", 0))
                 self._release(with_keys)
             case "key":
-                before = self._front_picture()
-                with self._devices.letters as letters:
-                    if gives_letter(step["keys"]):
-                        letters.make_plain()
-                    for _ in range(step.get("count", 1)):
-                        self._go_on()
-                        pressed = self._press(step["keys"])
-                        time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
-                        self._release(pressed)
-                if not effect.shows(before, self._front_picture, effect.PRESSED_S):
-                    return effect.unseen(step)
+                return self._key(step)
             case "keys_down":
                 with self._devices.letters as letters:
                     if gives_letter(step["keys"]):
@@ -230,12 +238,27 @@ class SeatHand:
             if code in self._held_keys:
                 self._held_keys.remove(code)
 
+    def _key(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        """Press a combination, and say when nothing is seen of it on the whole seat."""
+        before = self._eyes.image()
+        with self._devices.letters as letters:
+            if gives_letter(step["keys"]):
+                letters.make_plain()
+            for _ in range(step.get("count", 1)):
+                self._go_on()
+                pressed = self._press(step["keys"])
+                time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
+                self._release(pressed)
+            seen = effect.shows(before, self._eyes.image, effect.seconds_for(step))
+        return None if seen else effect.unseen(step)
+
     def _type(self, text: str, gap_ms: float) -> dict[str, Any] | None:
         """Type with keys as far as there are keys, and say what had no effect."""
         # the first piece of each kind is looked at: with a key, and without one
         seen: dict[bool, Piece] = {}
         with self._devices.letters as letters:
             piece: Piece | None = None
+            with_shift = False
             for char in text.replace("\r\n", "\n"):
                 self._go_on()
                 if char in "\n\t":
@@ -257,11 +280,16 @@ class SeatHand:
                     piece.text += char
                 if stroke is not None:
                     self._devices.stroke(stroke)
+                    with_shift = with_shift or bool(stroke.held)
                 else:
                     self._devices.character(char)
                 time.sleep(gap_ms / 1000)
             self._end(piece)
-        return self._without_effect([one for one in seen.values() if not one.was_seen])
+        unseen = [piece for piece in seen.values() if not piece.was_seen]
+        notes = [self._without_effect(unseen)] if unseen else []
+        if letters.is_slow and with_shift:
+            notes.append(SHIFT_IS_LATE)
+        return {"text": ". Also: ".join(notes)} if notes else None
 
     def _end(self, piece: "Piece | None") -> None:
         """Wait until the window shows ``piece``, for a moment at most."""
@@ -270,7 +298,7 @@ class SeatHand:
             piece.was_seen = effect.written(piece.before, self._front_picture())
             if time.monotonic() > until:
                 return
-            time.sleep(0 if piece.was_seen else LOOK_EVERY_S)
+            time.sleep(0 if piece.was_seen else effect.LOOK_EVERY_S)
 
     def _still_picture(self) -> Image.Image:
         """The window in front once it has drawn what was typed, or after a moment."""
@@ -294,14 +322,12 @@ class SeatHand:
             return self._eyes.image()
         return self._eyes.image((left, top, right - left, bottom - top))
 
-    def _without_effect(self, pieces: "list[Piece]") -> dict[str, Any] | None:
-        if not pieces:
-            return None
+    def _without_effect(self, pieces: "list[Piece]") -> str:
         if all(piece.by_key for piece in pieces):
-            return {"text": NOT_SEEN}
+            return effect.TYPED_UNSEEN
         kept = next(piece.text for piece in pieces if not piece.by_key)
         shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
-        return {"text": NOT_TAKEN.format(text=shown)}
+        return NOT_TAKEN.format(text=shown)
 
     def _code(self, name: str) -> int:
         code = self._devices.code_of(name)

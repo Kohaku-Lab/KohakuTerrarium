@@ -18,10 +18,13 @@ from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
     addressee,
+    answers_alone,
     confirmed_as,
+    held_answers,
     input_message,
     inputs_of_session,
     saved_addressee,
+    take_answer_back,
     take_back,
     waiting_inputs,
 )
@@ -40,17 +43,24 @@ router = Router()
 
 class TypedInput(BaseModel):
     """What a user typed; ``event_id`` is the page's own id for it, ``by`` which side
-    of KT it is."""
+    of KT it is, ``answers`` the frames of answers to questions given before it."""
 
     content: str | list[ContentPartPayload]
     event_id: str
     branch_view: dict[str, int] | None = None
     by: str | None = None
+    answers: list[dict[str, Any]] | None = None
 
     def to_frame(self, target: str) -> dict[str, Any]:
         """The frame a chat websocket would carry it in."""
         body = self.model_dump(exclude_none=True)
         return {"type": "input", "target": target, **body}
+
+
+class GivenAnswers(BaseModel):
+    """``answers`` are the frames in which a chat websocket would carry them."""
+
+    answers: list[dict[str, Any]]
 
 
 async def _find(
@@ -89,24 +99,56 @@ async def send_input(
     found, node = await _find(service, session_id, creature_id)
     place = ChatPlace(session_id, found, creature_id)
     frame = confirmed_as(body.to_frame(creature_id), body.event_id)
+    if _entry(service, found, body.event_id) is None:
+        await _give(service, authority, place, node, frame)
+    return {"waiting": _entry(service, found, body.event_id)}
+
+
+async def _give(
+    service: TerrariumService,
+    authority: CommandAuthority,
+    place: ChatPlace,
+    node: str,
+    frame: dict[str, Any],
+) -> None:
+    """Hand a creature an input, or keep it here while its machine ``node`` is away."""
     if node in ("", HOST_NODE):
         args = {**place.to_args(authority), "frame": frame}
         try:
-            await service.node_call("attach.input", args, creature=found)
+            await service.node_call("attach.input", args, creature=place.creature_id)
         except KeyError as exc:
             raise HTTPException(404, error_text(exc)) from exc
-        return {"waiting": None}
-    if _entry(service, found, body.event_id) is None:
-        message = input_message(authority, place, node, frame)
-        if await service.messages.put(message) is Delivery.LOST:
-            missing = isinstance(message.failure, KeyError)
-            raise HTTPException(404 if missing else 409, str(message.failure))
-    return {"waiting": _entry(service, found, body.event_id)}
+        return
+    message = input_message(authority, place, node, frame)
+    if await service.messages.put(message) is Delivery.LOST:
+        missing = isinstance(message.failure, KeyError)
+        raise HTTPException(404 if missing else 409, str(message.failure))
 
 
 def _entry(service: TerrariumService, creature_id: str, event_id: str) -> dict | None:
     waiting = waiting_inputs(service, creature_id)
     return next((one for one in waiting if one["event_id"] == event_id), None)
+
+
+@router.post("/{session_id}/creatures/{creature_id}/input/answers")
+async def send_answers(
+    session_id: str,
+    creature_id: str,
+    body: GivenAnswers,
+    service: TerrariumService = Depends(get_service),
+    authority: CommandAuthority = Depends(get_command_authority),
+) -> dict:
+    """Answer questions of a creature; ``waiting`` has the answers its machine gets once it
+    is back. One takes the place of another that waits for the same question."""
+    found, node = await _find(service, session_id, creature_id)
+    given = {one.get("event_id") for one in body.answers}
+    for event_id in given:
+        take_answer_back(service, found, event_id)
+    place = ChatPlace(session_id, found, creature_id)
+    frame = answers_alone(body.answers, creature_id)
+    await _give(service, authority, place, node, frame)
+    held = held_answers(service, found)
+    return {"waiting": [one for one in held if one["event_id"] in given]}
 
 
 @router.get("/{session_id}/creatures/{creature_id}/input")
@@ -115,9 +157,13 @@ async def list_waiting_input(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ) -> dict:
-    """The inputs that wait until the creature's machine is back, oldest first."""
+    """The ``inputs`` that wait until the creature's machine is back, oldest first, and the
+    ``answers`` to its questions."""
     found, _node = await _find(service, session_id, creature_id)
-    return {"inputs": waiting_inputs(service, found)}
+    return {
+        "inputs": waiting_inputs(service, found),
+        "answers": held_answers(service, found),
+    }
 
 
 @router.get("/{session_id}/input")
@@ -138,3 +184,16 @@ async def take_input_back(
     """Withdraw an input that waits; ``withdrawn`` is false when it is on its way."""
     found, _node = await _find(service, session_id, creature_id)
     return {"withdrawn": take_back(service, found, event_id)}
+
+
+@router.delete("/{session_id}/creatures/{creature_id}/input/answers/{event_id}")
+async def take_answer_of_input_back(
+    session_id: str,
+    creature_id: str,
+    event_id: str,
+    service: TerrariumService = Depends(get_service),
+) -> dict:
+    """Take the answer to a question out of the inputs that wait."""
+    found, _node = await _find(service, session_id, creature_id)
+    take_answer_back(service, found, event_id)
+    return {"withdrawn": True}

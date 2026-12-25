@@ -10,11 +10,17 @@ from typing import Any, AsyncIterator
 from uuid import uuid4
 
 from kohakuterrarium import __version__
+from kohakuterrarium.launcher.outside.proxies import proxy_for
 from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.anthropic.cache import apply_anthropic_cache_markers
 from kohakuterrarium.llm.anthropic.models import claude_version
-from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime, openai_lifetime
+from kohakuterrarium.llm.cache_lifetime import (
+    anthropic_lifetime,
+    anthropic_promise,
+    openai_lifetime,
+    openai_promise,
+)
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -25,8 +31,9 @@ from kohakuterrarium.llm.base import (
     added_schemas,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
-from kohakuterrarium.llm.endpoint import is_near
+from kohakuterrarium.llm.endpoint import is_near, near_patience
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.played import PLAYED, SOUND, only_kinds
 from kohakuterrarium.llm.openai.helpers import (
     TOOL_CALL_EXTRA_KEY,
     collect_tool_call_extra,
@@ -36,6 +43,7 @@ from kohakuterrarium.llm.openai.helpers import (
     log_token_usage,
     merge_reasoning_detail_stream,
     move_tool_result_images,
+    move_tool_result_recordings,
     normalize_stateful_assistant_fields,
     pack_reasoning_fields,
     restore_tool_call_extra,
@@ -57,7 +65,7 @@ from kohakuterrarium.llm.openai.thinking import (
     restore_thinking,
 )
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
-from kohakuterrarium.llm.served import Served, ask_server
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
@@ -83,6 +91,7 @@ from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.foreign import FirstWords
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncOpenAI = deferred("openai:AsyncOpenAI")
 Timeout = deferred("openai:Timeout")
@@ -92,10 +101,12 @@ logger = get_logger(__name__)
 # Canonical endpoints used by built-in profiles.
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# Services whose documentation says how long they keep a prompt, or pass it on.
+_NAMES_ITS_CACHE = ("api.openai.com", "openrouter.ai", "api.anthropic.com")
 
-# Seconds without a word from a server on this network, and to reach it.
-NEAR_PATIENCE_S = 3600.0
-NEAR_CONNECT_S = 30.0
+_GOOGLE_SOUNDS = frozenset(
+    f"{SOUND}/{name}" for name in ("aac", "aiff", "flac", "m4a", "ogg")
+)
 
 
 class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
@@ -181,11 +192,30 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         )
 
     def cache_lifetime(self) -> float:
-        if self.api_dialect == "anthropic" or claude_version(self.config.model):
-            mark = self.extra_body.get("cache_control")
-            chosen = mark.get("ttl") if isinstance(mark, dict) else None
-            return anthropic_lifetime({**self.extra_body, "prompt_cache_ttl": chosen})
+        if self._is_claude():
+            return anthropic_lifetime(self._claude_settings())
         return openai_lifetime(self.config.model, self.extra_body)
+
+    def cache_promise(self) -> float | None:
+        address = self.base_url.lower()
+        if not any(known in address for known in _NAMES_ITS_CACHE):
+            return None
+        if self._is_claude():
+            if self.api_dialect != "anthropic" and not self._takes_cache_marks():
+                return None
+            return anthropic_promise(self.config.model, self._claude_settings())
+        return openai_promise(self.config.model, self.extra_body)
+
+    def _is_claude(self) -> bool:
+        return self.api_dialect == "anthropic" or bool(
+            claude_version(self.config.model)
+        )
+
+    def _claude_settings(self) -> dict[str, Any]:
+        """The settings, with the lifetime of the cache mark as Anthropic's API has it."""
+        mark = self.extra_body.get("cache_control")
+        chosen = mark.get("ttl") if isinstance(mark, dict) else None
+        return {**self.extra_body, "prompt_cache_ttl": chosen}
 
     def _can_add_tools(self) -> bool:
         return (
@@ -193,6 +223,26 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             and "api.openai.com" in self.base_url.lower()
             and model_takes_added_tools(self.config.model)
         )
+
+    @property
+    def plays(self) -> frozenset[str]:
+        """The Responses API has a place for sounds, Chat Completions for both."""
+        return frozenset({SOUND}) if self._websocket_mode else self._chat_plays()
+
+    def _chat_plays(self) -> frozenset[str]:
+        """The kinds of recordings that Chat Completions of this service takes."""
+        if self.api_dialect == "anthropic":
+            return frozenset()
+        if "api.openai.com" in self.base_url.lower():
+            # The models from GPT-6 on hear only through the Responses API.
+            hears = not self.config.model.startswith("gpt-6")
+            return frozenset({SOUND}) if hears else frozenset()
+        if self.api_dialect == "gemini":
+            return frozenset({SOUND})
+        # OpenRouter passes any format on, and Google's models take these.
+        google = self.config.model.startswith("google/")
+        takes_more = google and "openrouter.ai" in self.base_url.lower()
+        return PLAYED | _GOOGLE_SOUNDS if takes_more else PLAYED
 
     def _new_client(self) -> Any:
         """Build an SDK client for the current key and endpoint."""
@@ -202,6 +252,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=self._extra_headers,
+            http_client=sdk_client("openai", timeout=self._timeout),
         )
 
     def _patience(self) -> Any:
@@ -211,7 +262,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         """
         if self._websocket_mode or not is_near(self.base_url):
             return self._timeout
-        return Timeout(max(self._timeout, NEAR_PATIENCE_S), connect=NEAR_CONNECT_S)
+        return near_patience(Timeout, self._timeout)
 
     def prepare_client(self) -> None:
         """Also import the part of the SDK that the first request goes through."""
@@ -236,6 +287,10 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self._go_session:
             self._go_session = uuid4().hex
             self.prompt_cache_key = None
+
+    def keep_cache_route(self, origin: Any) -> None:
+        self._go_session = origin._go_session
+        self.prompt_cache_key = origin.prompt_cache_key
 
     def with_model(self, name: str) -> "OpenAIProvider":
         """Return a sibling provider using the same SDK client."""
@@ -330,7 +385,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 return self._open_client().responses.connect(
                     max_retries=0,
                     **(self._prompt_cache_request_kwargs() if self._go_session else {}),
-                    websocket_connection_options=dict(self._ws_connection_options),
+                    websocket_connection_options=ws_options.on_the_way(
+                        self._ws_connection_options, self.base_url
+                    ),
                 )
 
             self._ws_session = ResponsesWSSession(_factory, **self._ws_session_options)
@@ -340,7 +397,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
     def _prepare_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Resolve local images, strip internal fields, and add eligible cache markers."""
+        messages = only_kinds(messages, self._chat_plays())
         messages = resolve_message_image_urls(messages)
+        messages = move_tool_result_recordings(messages)
         if self.api_dialect == "gemini":
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
@@ -389,14 +448,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         return {"prompt_cache_key": self.prompt_cache_key}
 
     async def learn_room(self) -> Served | None:
-        if self._websocket_mode or not is_near(self.base_url):
+        if self._websocket_mode:
             return None
-        model = self.config.model
-        served = await ask_server(self.base_url, model, self._api_key or "", load=True)
-        if served is not None:
-            self.told_window = served.room
-            if not served.calls_tools:
-                manners_of(self.base_url, model).traits.add(CALLS_IN_TEXT)
+        served = await self._ask_room(self.base_url, self._api_key or "")
+        if served is not None and not served.calls_tools:
+            manners_of(self.base_url, self.config.model).traits.add(CALLS_IN_TEXT)
         return served
 
     @property
@@ -547,6 +603,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
         recovery = kwargs.get("_ws_recovery")
         if self._websocket_mode and not (recovery and recovery.http):
+            await asyncio.to_thread(proxy_for, self.base_url)
             session = self._ws_session_for_turn()
             if session is not None:
                 try:

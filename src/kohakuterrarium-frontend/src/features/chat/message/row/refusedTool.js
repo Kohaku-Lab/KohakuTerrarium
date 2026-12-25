@@ -1,6 +1,6 @@
 /** What helps when a tool, an MCP server, a search or an install was refused. */
 
-import { refusalInResult, refusalReason, refusalTitle } from "./refusal.js"
+import { ON_THE_WAY, refusalInResult, refusalReason, refusalTitle } from "./refusal.js"
 
 const WORDS = "chat.refusedTool."
 const MCP = " (MCP)"
@@ -16,7 +16,8 @@ const IN_SETTINGS = ["no_key", "key", "no_sign_in", "sign_in", "expired"]
 const SAME_HELP = { expired: "sign_in", busy: "wait", away: "wait", empty: "blocked" }
 const HELPED = [
   ...IN_SETTINGS,
-  ...["credit", "limit", "unreached", "model", "content", "size", "gone", "blocked", "repository"],
+  ...ON_THE_WAY,
+  ...["credit", "limit", "model", "content", "size", "gone", "blocked", "repository"],
 ]
 const MCP_HELP = {
   program: "mcpCommand",
@@ -36,8 +37,11 @@ const isChosen = ({ service }) => service in PROVIDERS || service === "DuckDuckG
 export function toolHelp(t, refusal, { tool = "", mayChange = true } = {}) {
   const { kind } = refusal
   const place = toolSettings(refusal)
-  if (place && !mayChange) return t(`${WORDS}askHost`)
-  if (isServer(refusal)) return MCP_HELP[kind] ? t(WORDS + MCP_HELP[kind]) : ""
+  if ((place || ON_THE_WAY.includes(kind)) && !mayChange) return t(`${WORDS}askHost`)
+  if (isServer(refusal)) {
+    const helps = MCP_HELP[kind] || (ON_THE_WAY.includes(kind) && kind)
+    return helps ? t(WORDS + helps) : ""
+  }
   const help = SAME_HELP[kind] || (HELPED.includes(kind) ? kind : "")
   if (!help || (IN_SETTINGS.includes(kind) && !place)) return ""
   const sentences = [t(WORDS + help)]

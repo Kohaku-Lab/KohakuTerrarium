@@ -23,6 +23,7 @@
             <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
               <span class="font-mono kt-text-body" :class="isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ module.name }}</span>
               <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
+              <span v-if="module.type === 'subagent' && byOrigin" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.subagent") }}</span>
               <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
               <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>
               <span v-if="descriptionOf(module)" :title="descriptionOf(module)" class="block kt-text-caption text-warm-500 mt-0.5">{{ descriptionOf(module) }}</span>
@@ -33,6 +34,7 @@
             </span>
           </div>
           <PluginStanding v-if="module.standing && module.enabled" :name="module.name" :standing="module.standing" :home="home" />
+          <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
           <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
             <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
           </div>
@@ -47,6 +49,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
@@ -70,9 +73,9 @@ const props = defineProps({
   home: { type: String, default: "_host" },
 })
 
-const { t } = useI18n()
-const descriptionOf = (module) => moduleDescription(module, t)
-const presentationOf = (module) => (values) => modulePresentation(module, values, t)
+const { t, describe, locale } = useI18n()
+const descriptionOf = (module) => moduleDescription(module, t, describe)
+const presentationOf = (module) => (values) => modulePresentation(module, values, t, locale.value)
 const sessionId = props.sessionId
 const creatureId = props.creatureId
 const live = Boolean(sessionId)
@@ -106,7 +109,7 @@ const sections = computed(() => {
   if (tab.value === "plugins") return visible.value.length ? [{ id: "plugin", label: "", origin: null, items: visible.value }] : []
   return groupTools(visible.value, {
     byOrigin: byOrigin.value,
-    labels: { tool: t("settings.modules.tools"), native_tool: t("settings.modules.nativeTools") },
+    labels: { tool: t("settings.modules.tools"), native_tool: t("settings.modules.nativeTools"), subagent: t("settings.modules.subagents") },
   })
 })
 
@@ -125,6 +128,15 @@ async function changeView(action) {
   }
 }
 
+const listModules = () => (sessionId ? moduleAPI.list(sessionId, creatureId) : moduleDefaultsAPI.list())
+
+/** What the plugin says of itself follows its options. */
+async function renewSaid(module) {
+  const fresh = await listModules().catch(() => null)
+  const now = fresh?.find((one) => keyOf(one) === keyOf(module))
+  if (now) Object.assign(module, { gaps: now.gaps, standing: now.standing })
+}
+
 async function load() {
   if (busy.value) return
   const current = ++generation
@@ -132,7 +144,7 @@ async function load() {
   error.value = ""
   try {
     if ((await editors.value[0]?.flushSave()) === false) return
-    const fresh = sessionId ? await moduleAPI.list(sessionId, creatureId) : await moduleDefaultsAPI.list()
+    const fresh = await listModules()
     if (current === generation) {
       modules.value = fresh
       editorValues.value = fresh.find((module) => keyOf(module) === selected.value)?.options || {}
@@ -150,6 +162,7 @@ function submitter(module) {
     const patch = sessionId && kind === "native_tool" ? { ...module.options, ...values } : values
     const result = await (sessionId ? moduleAPI.setOptions(sessionId, creatureId, kind, name, patch) : moduleDefaultsAPI.patch(kind, name, { values }))
     module.options = { ...module.options, ...values, ...result?.options }
+    if (module.gaps?.length || module.standing) await renewSaid(module)
     return result
   }
 }

@@ -7,15 +7,17 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.builtins.plugins.permgate.ordered import ORDERED
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio.editors.creature_files import state_of_files
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
+from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
-from kohakuterrarium.studio.node.sessions.rereading import (
+from kohakuterrarium.studio.node.sessions.changing.rereading import (
     is_at_work,
     renew_prompts,
     reread_saved,
@@ -24,11 +26,20 @@ from kohakuterrarium.studio.node.sessions.rereading import (
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
-from kohakuterrarium.studio.raising.before import Before
+from kohakuterrarium.studio.raising.compare import (
+    Pair,
+    end_pair,
+    say_to_both,
+    start_pair,
+)
+from kohakuterrarium.studio.raising.generations import HAND, Generations
+from kohakuterrarium.studio.raising.generations import KEEPER as BY_KEEPER
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
+from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
+from kohakuterrarium.studio.raising.needs import give_all, needs_of
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
-from kohakuterrarium.studio.sessions.stop import marks
+from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -37,6 +48,11 @@ logger = get_logger(__name__)
 
 TRIAL, KEEPER = "trial", "keeper"
 KEEPER_CREATURE = Path(__file__).parent / "keeper" / "creature"
+# How many exchanges of the trial the keeper is told, and how much of each side.
+TRIED = 3
+SAID_CHARS = 1500
+# How many messages of the trial are remembered for a comparison, and up to which length.
+SAID, WHOLE_CHARS = 5, 8000
 # A session that nobody looks at is unloaded after this many seconds.
 UNLOOKED_S = 600.0
 LOOK_EVERY_S = 60.0
@@ -52,6 +68,10 @@ class _Place:
     looked: dict[str, float] = field(default_factory=dict)
     # Why the files of a creature could not be taken over, and what they were then.
     faults: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # How often the trial took its files or what the user gave it, by its folder.
+    takes: dict[str, int] = field(default_factory=dict)
+    # The comparison that is open, by the folder of the creature.
+    pairs: dict[str, Pair] = field(default_factory=dict)
     sweeper: asyncio.Task | None = None
 
 
@@ -91,7 +111,12 @@ class Raising:
         return place
 
     async def record(self) -> Raised:
-        return (await self.place()).records.of(self.folder)
+        records = (await self.place()).records
+        if records.of(self.folder).moved_to:
+            # Another creature may have the name by now.
+            if await asyncio.to_thread(self.folder.is_dir):
+                records.forget(self.folder)
+        return records.of(self.folder)
 
     def live(self, path: str) -> Any:
         """The creature of the session with that file while it is loaded, else None."""
@@ -116,6 +141,10 @@ class Raising:
             return {"moved_to": record.moved_to}
         self._looked_at(place)
         files = await asyncio.to_thread(state_of_files, self.folder)
+        known = await asyncio.to_thread(self._generations.rows)
+        if record.asked and record.asked != files:
+            async with place.lock:
+                await self._note_change(place, record, files)
         keeper = self.live(record.keeper)
         if keeper is None or not is_at_work(keeper):
             async with place.lock:
@@ -123,10 +152,12 @@ class Raising:
         works_in = self._trial_folder(place, record)
         return {
             "files": files,
+            # What it asks of its user, such as a key: `{name, secret, given}`.
+            "needs": await asyncio.to_thread(needs_of, self.folder),
             "trial": {
                 **_facts(self.live(record.trial), record.trial),
                 # Another one after every time the trial took its files again.
-                "revision": record.taken,
+                "revision": f"{record.taken}.{place.takes.get(str(self.folder), 0)}",
                 "current": record.taken == files,
                 "works_in": str(works_in),
                 # Whether that is the folder Studio made for it.
@@ -134,9 +165,33 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
-            # Another one for every state the keeper began with; "" when nothing differs.
-            "before": "" if record.before == files else record.before,
+            # Another one for every state the keeper changed; "" when nothing differs,
+            # and after the first build, before which there was no creature.
+            "before": (
+                record.before
+                if record.before != files
+                and any(one.state == record.before and one.offered for one in known)
+                else ""
+            ),
+            # Whether there is another generation to compare the present one with.
+            "earlier": any(one.offered and one.state != files for one in known),
+            "compared": self._compared(place),
         }
+
+    def _compared(self, place: _Place) -> dict[str, Any] | None:
+        """The two generations that are compared, or None."""
+        pair = place.pairs.get(str(self.folder))
+        if pair is None:
+            return None
+        sides = [
+            {"generation": one.generation, **_facts(self.live(one.path), one.path)}
+            for one in pair.sides
+        ]
+        return {"sides": sides, "works_in": pair.works_in, "copied": pair.copied}
+
+    @property
+    def _generations(self) -> Generations:
+        return Generations(self.folder)
 
     def _looked_at(self, place: _Place) -> None:
         place.looked[str(self.folder)] = asyncio.get_running_loop().time()
@@ -152,6 +207,18 @@ class Raising:
             return Path(agent_working_dir(trial.agent))
         chosen = record.works_in or self._works_in
         return Path(chosen or place.records.work_folder(self.folder))
+
+    def own_trial_folder(self) -> Path | None:
+        """The folder Studio made for the trial, None while it works in another one."""
+        place = _places[self.engine]
+        folder = self._trial_folder(place, place.records.of(self.folder))
+        return folder if place.records.is_work_folder(folder) else None
+
+    def own_tools(self) -> set[str]:
+        """The tools the creature on trial brings as files of its own."""
+        trial = self.live(_places[self.engine].records.of(self.folder).trial)
+        tools = trial.agent.config.tools if trial is not None else []
+        return {one.name for one in tools if one.type == "custom"}
 
     # ── opening them ─────────────────────────────────────────────
 
@@ -170,6 +237,7 @@ class Raising:
                 files = await asyncio.to_thread(state_of_files, self.folder)
                 await self._take(place, record, files)
                 creature = self.live(record.trial)
+                self._let_work(creature)
             else:
                 self._equip(creature)
         self._looked_at(place)
@@ -179,7 +247,7 @@ class Raising:
         path = getattr(record, kind)
         if not path or not await asyncio.to_thread(_exists, path):
             return await self._start(place, record, kind)
-        await asyncio.to_thread(keep, path, self._mark())
+        await asyncio.to_thread(keep, path, self.mark())
         if kind == TRIAL:
             files = await asyncio.to_thread(state_of_files, self.folder)
             await reread_saved(current_file(path), str(self.folder))
@@ -207,19 +275,29 @@ class Raising:
         store = self.engine._session_stores[session.session_id]
         await mark_started(store, STUDIO, str(self.folder), kind)
         path = session_path(self.service, session.session_id)
-        await asyncio.to_thread(keep, path, self._mark())
+        await asyncio.to_thread(keep, path, self.mark())
         setattr(record, kind, path)
         await asyncio.to_thread(place.records.save)
         return self.live(path)
 
-    def _mark(self) -> dict[str, str]:
+    def mark(self) -> dict[str, str]:
+        """How the sessions of this creature are kept."""
         return {"kind": STUDIO, "id": str(self.folder)}
 
     def _equip(self, creature: Any) -> None:
         """Give the keeper the way to its creature."""
         desk = KeeperDesk(self)
-        self.engine._environments[creature.graph_id].register(DESK_KEY, desk)
+        environment = self.engine._environments[creature.graph_id]
+        environment.register(DESK_KEY, desk)
+        environment.register(ORDERED, by_keeper(self))
         creature.agent.set_system_prompt_section(SECTION, desk.section())
+
+    def _let_work(self, trial: Any) -> None:
+        """Let the creature on trial work without asking in the folder made for it."""
+        environment = self.engine._environments[trial.graph_id]
+        environment.register(ORDERED, by_trial(self.own_trial_folder, self.own_tools))
+        # A question of the trial waits for the user, who has its page open.
+        trial.agent.output_router.look_nearby(lambda: True)
 
     async def _take(self, place: _Place, record: Raised, files: str) -> None:
         """Let the loaded trial go on with changed files, unless it is at work."""
@@ -239,9 +317,20 @@ class Raising:
             logger.warning("Changed files not taken over", error=str(exc))
             place.faults[str(self.folder)] = files, str(exc)
             return
+        self._let_work(self.live(record.trial))
         place.faults.pop(str(self.folder), None)
+        place.takes[str(self.folder)] = place.takes.get(str(self.folder), 0) + 1
         record.taken = files
         await asyncio.to_thread(place.records.save)
+
+    async def give(self, values: dict[str, str]) -> None:
+        """Keep what the creature needs from its user; an idle trial takes it at once."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            await asyncio.to_thread(give_all, values)
+            place.faults.pop(str(self.folder), None)
+            record.taken = ""
+            await asyncio.to_thread(place.records.save)
 
     async def work_in(self, folder: str) -> None:
         """Have the trial work in another folder; its conversation goes on."""
@@ -260,47 +349,174 @@ class Raising:
             record.works_in = folder
             await asyncio.to_thread(place.records.save)
 
-    # ── what the keeper changed ──────────────────────────────────
+    # ── its generations ──────────────────────────────────────────
 
-    def _before(self, place: _Place, record: Raised) -> Before:
-        return Before(place.records.before_file(record), self.folder)
-
-    async def keep_before(self) -> None:
+    async def keep_before(self, asked_for: str = "") -> None:
         """Keep the files as they are: the user asks the keeper for something."""
         place, record = await self.place(), await self.record()
         async with place.lock:
-            before = self._before(place, record)
-            record.before = await asyncio.to_thread(before.keep)
+            await self._keep_keepers(record)
+            record.asked = await asyncio.to_thread(self._generations.keep, HAND)
+            record.asked_for = asked_for or " "
+            if not record.asked:
+                record.before = ""
             await asyncio.to_thread(place.records.save)
 
-    async def note_made(self) -> None:
-        """Note which files the keeper made, once it has answered."""
-        place, record = await self.place(), await self.record()
-        if record.before:
-            await asyncio.to_thread(self._before(place, record).note_made)
+    async def _keep_keepers(self, record: Raised) -> None:
+        """Keep what the keeper made of the files since it was asked."""
+        files = await asyncio.to_thread(state_of_files, self.folder)
+        if record.asked_for and record.asked != files:
+            await asyncio.to_thread(self._generations.keep, BY_KEEPER, record.asked_for)
 
-    async def compared(self) -> dict[str, Any]:
-        """The creature as the keeper found it; see :meth:`Before.compared`."""
+    async def _note_change(self, place: _Place, record: Raised, files: str) -> None:
+        """The files, now of the state ``files``, are others than when the user asked."""
+        if not record.asked or record.asked == files:
+            return
+        record.before, record.asked = record.asked, ""
+        await asyncio.to_thread(place.records.save)
+
+    async def note_made(self) -> None:
+        """The keeper has answered: what it made of the files is a generation."""
         place, record = await self.place(), await self.record()
-        if not record.before:
+        async with place.lock:
+            await self._keep_keepers(record)
+            files = await asyncio.to_thread(state_of_files, self.folder)
+            await self._note_change(place, record, files)
+            record.asked = record.asked_for = ""
+            await asyncio.to_thread(place.records.save)
+
+    async def compared_before(self) -> dict[str, Any]:
+        """The creature as the keeper found it; see :meth:`Generations.compared`."""
+        before = await self._before()
+        found = await asyncio.to_thread(self._generations.compared, before.id)
+        return {"id": before.state, **found}
+
+    async def _before(self) -> Any:
+        record = await self.record()
+        known = await asyncio.to_thread(self._generations.of_state, record.before)
+        if not record.before or known is None:
             raise InvalidRequestError("The keeper has changed nothing yet")
-        found = await asyncio.to_thread(self._before(place, record).compared)
-        return {"id": record.before, **found}
+        return known
 
     async def restore(self, files: list[str]) -> None:
         """Make files of the creature what they were before the keeper."""
-        place, record = await self.place(), await self.record()
+        self._keeper_rests(await self.record())
+        before = await self._before()
+        await asyncio.to_thread(self._generations.restore, before.id, files)
+
+    def _keeper_rests(self, record: Raised) -> None:
         keeper = self.live(record.keeper)
         if keeper is not None and is_at_work(keeper):
             raise ConflictError("The keeper is at work on the creature")
-        if record.before:
-            before = self._before(place, record)
-            await asyncio.to_thread(before.restore, files)
 
-    async def _drop_before(self, place: _Place, record: Raised) -> None:
-        if record.before:
-            await asyncio.to_thread(self._before(place, record).drop)
-        record.before = record.before_in = ""
+    async def generations(self) -> dict[str, Any]:
+        """Those there are, the newest first, and the messages it was tried with."""
+        await self._note_said(await self.record())
+        files = await asyncio.to_thread(state_of_files, self.folder)
+        rows = await asyncio.to_thread(self._generations.rows)
+        said = await asyncio.to_thread(self._generations.said)
+        told = [
+            {"id": one.id, "at": one.at, "by": one.by, "why": one.why}
+            | {"now": one.state == files}
+            for one in reversed(rows)
+            if one.offered
+        ]
+        return {"generations": told, "said": said}
+
+    async def _note_said(self, record: Raised) -> None:
+        if (trial := self.live(record.trial)) is None:
+            return
+        told = [one["user"] for one in live_exchanges(trial, SAID, WHOLE_CHARS)]
+        await asyncio.to_thread(self._generations.note_said, told)
+
+    async def go_back(self, generation: str) -> None:
+        """Make the creature what it was in ``generation``."""
+        place, record = await self.place(), await self.record()
+        self._keeper_rests(record)
+        async with place.lock:
+            files = await asyncio.to_thread(state_of_files, self.folder)
+            known = await asyncio.to_thread(self._generations.of_state, files)
+            if known is not None and known.id == generation:
+                return
+            await asyncio.to_thread(self._generations.go_back, generation)
+            row = (await asyncio.to_thread(self._generations.rows))[-1]
+            record.went_back = row.why or "an earlier state"
+            record.asked = record.asked_for = record.before = ""
+            await asyncio.to_thread(place.records.save)
+
+    # ── comparing two of them ────────────────────────────────────
+
+    async def compare(self, left: str, right: str) -> None:
+        """Load two generations beside each other; "" is the creature as it is now."""
+        place, record = await self.place(), await self.record()
+        self._keeper_rests(record)
+        async with place.lock:
+            await self._end_pair(place)
+            if not await asyncio.to_thread(self._generations.keep, HAND):
+                raise InvalidRequestError("The files of the creature cannot be read")
+            newest = (await asyncio.to_thread(self._generations.rows))[-1].id
+            place.pairs[str(self.folder)] = await start_pair(
+                self,
+                (left or newest, right or newest),
+                place.records.home,
+                self._trial_folder(place, record),
+            )
+
+    async def say_to_both(self, messages: list[str]) -> None:
+        """Give both the same messages, one after the other."""
+        pair = (await self.place()).pairs.get(str(self.folder))
+        if pair is None:
+            raise InvalidRequestError("Nothing is compared")
+        await asyncio.to_thread(self._generations.note_said, messages)
+        say_to_both(self, pair, messages)
+
+    async def end_comparison(self) -> None:
+        place = await self.place()
+        async with place.lock:
+            await self._end_pair(place)
+
+    async def _end_pair(self, place: _Place) -> None:
+        if (pair := place.pairs.pop(str(self.folder), None)) is not None:
+            await end_pair(self, pair)
+
+    def own_name(self) -> str:
+        """A name for its folders that no other creature has."""
+        return _places[self.engine].records.work_folder(self.folder).name
+
+    # ── what was tried ───────────────────────────────────────────
+
+    async def went_back(self) -> str:
+        """What the user went back from since the keeper last heard, once."""
+        place, record = await self.place(), await self.record()
+        told, record.went_back = record.went_back, ""
+        if told:
+            await asyncio.to_thread(place.records.save)
+        return told
+
+    async def tried(self) -> list[dict[str, Any]]:
+        """What was said in the trial that the keeper has not heard; now it has."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            trial = self.live(record.trial)
+            if trial is None or is_at_work(trial):
+                return []
+            said = [
+                one
+                for one in live_exchanges(trial, TRIED, SAID_CHARS)
+                if one["turn"] > record.heard
+            ]
+            if said:
+                record.heard = said[-1]["turn"]
+                await asyncio.to_thread(place.records.save)
+            return said
+
+    async def heard(self) -> None:
+        """The keeper knows the whole trial: it just spoke there itself."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            if last := live_exchanges(self.live(record.trial), 1, 0):
+                record.heard = last[0]["turn"]
+                await asyncio.to_thread(place.records.save)
 
     # ── ending them ──────────────────────────────────────────────
 
@@ -310,21 +526,25 @@ class Raising:
         async with place.lock:
             if kind == TRIAL:
                 record.works_in = str(self._trial_folder(place, record))
+                await self._note_said(record)
             else:
-                await self._drop_before(place, record)
-            await self._end(getattr(record, kind))
+                record.asked = record.asked_for = record.before = ""
+            await self.end(getattr(record, kind))
             setattr(record, kind, "")
+            if kind == TRIAL:
+                record.heard = 0
             place.faults.pop(str(self.folder), None)
             await asyncio.to_thread(place.records.save)
 
-    async def _end(self, path: str) -> None:
+    async def end(self, path: str) -> None:
+        """End the conversation of that session file; History keeps it."""
         if (creature := self.live(path)) is not None:
             await stop_session(
                 self.service, session_id=creature.graph_id, end_conversation=True
             )
         elif path:
-            ended = marks.stopped_mark(end_conversation=True)
-            await asyncio.to_thread(marks.mark_copies, [current_file(path)], ended)
+            ended = stopped_mark(end_conversation=True)
+            await asyncio.to_thread(mark_copies, [current_file(path)], ended)
 
     async def _unload(self, path: str) -> None:
         creature = self.live(path)
@@ -344,6 +564,8 @@ class Raising:
                 workspace.rename_creature, self.folder.name, name, description
             )
             if folder != self.folder:
+                if (pair := place.pairs.pop(str(self.folder), None)) is not None:
+                    place.pairs[str(folder)] = pair
                 record = place.records.rename(self.folder, folder)
                 self.folder = folder
                 await asyncio.to_thread(place.records.save)
@@ -354,9 +576,9 @@ class Raising:
         """The creature was deleted: its conversations end, and History keeps them."""
         place, record = await self.place(), await self.record()
         async with place.lock:
+            await self._end_pair(place)
             for path in (record.trial, record.keeper):
-                await self._end(path)
-            await self._drop_before(place, record)
+                await self.end(path)
             place.records.forget(self.folder)
             place.looked.pop(str(self.folder), None)
             await asyncio.to_thread(place.records.save)
@@ -376,8 +598,27 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "busy": is_at_work(creature),
         # Whether it waits for an answer of the user.
-        "asks": any(job.waiting_for == WAITS_FOR_USER for job in running),
+        "asks": creature.agent.output_router.widgets.has_pending_reply()
+        or any(job.waiting_for == WAITS_FOR_USER for job in running),
     }
+
+
+async def marks(service: Any, creatures: str) -> dict[str, str]:
+    """Which creatures of the folder ``creatures`` wait for the user or are at work.
+
+    ``{name: "asks" | "busy"}``, by the names of their folders.
+    """
+    found = {}
+    place = await Raising(service, creatures).place()
+    for record in place.records.under(creatures):
+        raising, pair = Raising(service, record.folder), place.pairs.get(record.folder)
+        paths = [record.keeper, record.trial, *(pair.paths() if pair else ())]
+        facts = [_facts(raising.live(one), one) for one in paths]
+        for mark in ("asks", "busy"):
+            if any(one[mark] for one in facts):
+                found[raising.folder.name] = mark
+                break
+    return found
 
 
 async def _unload_unlooked(service: Any, place: _Place) -> None:
@@ -389,13 +630,15 @@ async def _unload_unlooked(service: Any, place: _Place) -> None:
             if now() - at < UNLOOKED_S:
                 continue
             raising, record = Raising(service, folder), place.records.of(folder)
-            paths = (record.trial, record.keeper)
-            if any(one and is_at_work(one) for one in map(raising.live, paths)):
+            paths, pair = (record.trial, record.keeper), place.pairs.get(folder)
+            all_paths = [*paths, *(pair.paths() if pair else ())]
+            if any(one and is_at_work(one) for one in map(raising.live, all_paths)):
                 continue
             place.looked.pop(folder, None)
             async with place.lock:
+                await raising._end_pair(place)
                 for path in paths:
                     await raising._unload(path)
 
 
-__all__ = ["KEEPER", "TRIAL", "Raising"]
+__all__ = ["KEEPER", "TRIAL", "Raising", "marks"]

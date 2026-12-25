@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import WAITING_ROWS, Inbound
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history.inbound import RESTARTED
 
 
@@ -236,6 +237,22 @@ def test_background_work_that_ends_while_a_reply_is_written_follows_it(app):
         "first half second half",
         "build",
     ]
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["stop first", "end first"])
+def test_a_stopped_call_says_who_stopped_it_whenever_its_end_is_told(app, order):
+    view = CreatureView(app, "bob", "bob")
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    ended = {"job_id": "bash_1", "error": USER_STOPPED, "final_state": "interrupted"}
+    output.on_activity_with_metadata("tool_start", "[bash] ls", {"job_id": "bash_1"})
+    for told in (
+        ("interrupt", "", {"stopped_by": "user"}),
+        ("tool_error", "[bash]", ended),
+    )[::order]:
+        output.on_activity_with_metadata(*told)
+    view.render("divider", "end")
+    seen = _until(app.history, lambda s: "end" in s)
+    assert "⎿  Stopped by you." in seen and "interrupted" not in seen
 
 
 def test_a_resumed_history_shows_taken_events_at_the_same_place(app):

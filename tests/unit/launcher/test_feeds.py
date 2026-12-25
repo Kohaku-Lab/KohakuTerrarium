@@ -1,6 +1,6 @@
 """Feed resolution: manifest fetch + release/artifact picking + caching.
 
-Network is monkeypatched at the ``urllib.request.urlopen`` boundary —
+Network is monkeypatched at the ``opened`` boundary —
 no loopback server, no thread. Keeps the test deterministic across
 every OS / CI sandbox.
 """
@@ -45,48 +45,63 @@ def _manifest(version="1.5.1", plat="linux-x64", abi="cp313") -> dict:
     }
 
 
-# ── _pick_release / _pick_artifact ──────────────────────────────────
+# ── Which release and archive a system gets ─────────────────────────
 
 
-class TestPickers:
-    def test_pick_release_returns_first_when_no_pin(self):
-        m = _manifest()
-        # Add a second, older release.
-        m["releases"].append(
-            {
-                "version": "1.5.0",
-                "build_id": "b0",
-                "artifacts": m["releases"][0]["artifacts"],
-            }
+def _release(version: str, *platforms: str, abi: str = "cp313") -> dict:
+    artifacts = [
+        _manifest(version, plat, abi)["releases"][0]["artifacts"][0]
+        for plat in platforms
+    ]
+    return {"version": version, "build_id": "b", "artifacts": artifacts}
+
+
+@pytest.mark.parametrize(
+    ("plat", "pinned", "expected"),
+    [
+        ("linux-x64", None, "3.0.0"),
+        # a release goes out before its macOS files are there
+        ("macos-arm64", None, "2.9.0"),
+        ("linux-x64", "2.9.0", "2.9.0"),
+        ("macos-arm64", "3.0.0", _f.FeedError),
+        ("linux-x64", "9.9.9", _f.FeedError),
+        ("macos-x64", None, _f.FeedError),
+        ("win-x64", None, _f.OtherPythonError),
+    ],
+)
+def test_a_system_gets_the_newest_release_with_files_for_it(
+    monkeypatch, cfg_home, plat, pinned, expected
+):
+    manifest = {
+        "schema": 1,
+        "channel": "stable",
+        "releases": [
+            _release("3.0.0", "linux-x64"),
+            _release("2.9.0", "linux-x64", "macos-arm64"),
+        ],
+    }
+    # a newer Python is something to say, not a reason to offer an older release
+    manifest["releases"][0]["artifacts"] += _release("3.0.0", "win-x64", abi="cp314")[
+        "artifacts"
+    ]
+    manifest["releases"][1]["artifacts"] += _release("2.9.0", "win-x64")["artifacts"]
+    settings = _s.AppSettings(channel="stable", pinned_version=pinned)
+    if isinstance(expected, str):
+        target = _f.pick_target(
+            manifest, settings, platform_tag=plat, py_abi_tag="cp313"
         )
-        rel = _f._pick_release(m, pinned=None)
-        assert rel["version"] == "1.5.1"
-
-    def test_pick_release_honours_pin(self):
-        m = _manifest()
-        m["releases"].append(
-            {
-                "version": "1.5.0",
-                "build_id": "b0",
-                "artifacts": m["releases"][0]["artifacts"],
-            }
-        )
-        rel = _f._pick_release(m, pinned="1.5.0")
-        assert rel["version"] == "1.5.0"
-
-    def test_pick_release_missing_pin_raises(self):
-        with pytest.raises(_f.FeedError):
-            _f._pick_release(_manifest(), pinned="9.9.9")
-
-    def test_pick_artifact_matches_plat_and_abi(self):
-        m = _manifest(plat="linux-x64", abi="cp313")
-        art = _f._pick_artifact(m["releases"][0], "linux-x64", "cp313")
-        assert art["sha256"] == "f" * 64
-
-    def test_pick_artifact_no_match_raises(self):
-        m = _manifest(plat="linux-x64", abi="cp313")
-        with pytest.raises(_f.FeedError):
-            _f._pick_artifact(m["releases"][0], "win-x64", "cp313")
+        assert (target.version, target.platform) == (expected, plat)
+        assert target.url == f"https://example.test/{expected}/x.tar.zst"
+    else:
+        with pytest.raises(expected) as raised:
+            _f.pick_target(manifest, settings, platform_tag=plat, py_abi_tag="cp313")
+        assert type(raised.value) is expected
+    # what a package manager's KT is told about
+    monkeypatch.setattr(_f, "current_platform_tag", lambda: plat)
+    _patch_opened(monkeypatch, json.dumps(manifest).encode("utf-8"))
+    if pinned is None and plat != "macos-x64":
+        told = {"macos-arm64": "2.9.0"}.get(plat, "3.0.0")
+        assert _f.newest_version(settings) == told
 
 
 # ── Manifest URL composition ────────────────────────────────────────
@@ -141,22 +156,22 @@ class _FakeResponse:
         return False
 
 
-def _patch_urlopen(monkeypatch, body: bytes, *, code: int = 200):
+def _patch_opened(monkeypatch, body: bytes, *, code: int = 200):
     def fake(req, *_, **__):
         return _FakeResponse(body, code=code)
 
-    monkeypatch.setattr(_f.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(_f, "opened", fake)
 
 
-def _patch_urlopen_raises(monkeypatch, exc: Exception):
+def _patch_opened_raises(monkeypatch, exc: Exception):
     def boom(*_, **__):
         raise exc
 
-    monkeypatch.setattr(_f.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(_f, "opened", boom)
 
 
 def test_fetch_manifest_writes_cache(monkeypatch, cfg_home):
-    _patch_urlopen(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
+    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
     s = _s.AppSettings(channel="stable")
     data = _f.fetch_manifest(s)
     assert data["releases"][0]["version"] == "1.5.1"
@@ -167,14 +182,14 @@ def test_fetch_manifest_uses_cache_on_network_error(monkeypatch, cfg_home):
     cached_path = cfg_home / "runtime" / "manifest-cache" / "stable.json"
     cached_path.parent.mkdir(parents=True, exist_ok=True)
     cached_path.write_text(json.dumps(_manifest(version="1.0.0")), encoding="utf-8")
-    _patch_urlopen_raises(monkeypatch, _f.urllib.error.URLError("dns-bombed"))
+    _patch_opened_raises(monkeypatch, _f.urllib.error.URLError("dns-bombed"))
     s = _s.AppSettings(channel="stable")
     data = _f.fetch_manifest(s)
     assert data["releases"][0]["version"] == "1.0.0"
 
 
 def test_resolve_feed_end_to_end(monkeypatch, cfg_home):
-    _patch_urlopen(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
+    _patch_opened(monkeypatch, json.dumps(_manifest()).encode("utf-8"))
     s = _s.AppSettings(channel="stable")
     target = _f.resolve_feed(s, platform_tag="linux-x64", py_abi_tag="cp313")
     assert target.version == "1.5.1"

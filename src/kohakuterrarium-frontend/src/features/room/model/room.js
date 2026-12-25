@@ -5,13 +5,14 @@
  * a look at another conversation) only show what was written.
  */
 
-import { computed, inject, provide, reactive, ref, watch } from "vue"
+import { computed, inject, provide, reactive, ref, shallowRef, watch } from "vue"
 
 import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isCreatureBusy } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import {
+  answeredApart,
   answerTo,
   channelOf,
   comingsAfter,
@@ -19,9 +20,13 @@ import {
   findRow,
   isMine,
   messageId,
+  reaches,
   saidAt,
 } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
+import { useRoomReading } from "@/features/room/model/useRoomReading"
+import { useRoomsStore } from "@/features/room/store/rooms"
+import { isPatient } from "@/features/questions/model"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { copyText } from "@/platform/clipboard/clipboard"
@@ -34,9 +39,9 @@ export const useRoom = () => inject(ROOM_KEY, null)
 
 /**
  * `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover
- * and menus; `lands`: a message opened from another conversation is shown in this column.
+ * and menus; `asksBy(name)` gives what a member asks the user; `lands`: a message opened from another conversation is shown in this column.
  */
-export function provideRoom({ ctx, tabKey, touch, lands = true }) {
+export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   const { chat } = ctx
   const t = useV2T()
   const notes = useNotificationsStore()
@@ -46,7 +51,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
 
   // The composer and the viewport of the column, once they exist.
   let composer = null
-  let viewport = null
+  const viewport = shallowRef(null)
 
   // ── Names ────────────────────────────────────────────────────────
   const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
@@ -74,7 +79,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   async function say(text, row) {
     try {
       await chat.send(text, { tab: tabKey.value, replyTo: messageId(row), beside: true })
-      viewport?.followAfterSend()
+      viewport.value?.followAfterSend()
     } catch (error) {
       notes.push({
         level: "error",
@@ -88,6 +93,8 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   const pill = ref(null)
   let flashTimer = null
   let trip = 0
+  // The count when the conversation was opened.
+  let opened = 0
 
   function light(row) {
     flash.value = messageId(row)
@@ -96,7 +103,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   }
 
   async function goTo(row) {
-    await viewport.scrollToMessage(row.id)
+    await viewport.value.scrollToMessage(row.id)
     light(row)
   }
 
@@ -106,7 +113,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     const tab = tabKey.value
     const find = () => findRow(rows.value, id)
     if (!find()) pill.value = { kind: "finding" }
-    const row = await viewport.readBackTo(find).catch(() => null)
+    const row = await viewport.value.readBackTo(find).catch(() => null)
     if (trip !== now || tabKey.value !== tab) return
     if (!row) {
       pill.value = null
@@ -150,11 +157,11 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
       if (!message && !asked && !said) return
       const now = ++trip
       const rowOf = (all) => {
-        if (said) return saidAt(all, said)
+        if (said) return saidAt(all, said, viewport.value.hasOlderHistory.value)
         return message ? findRow(all, message) : answerTo(all, asked)
       }
-      const row = await viewport
-        .openAt(() => rowOf(chat.messagesByTab[tab] || []))
+      const row = await viewport.value
+        .openAt(() => rowOf(chat.messagesByTab[tab] || []), said && reaches(said))
         .catch(() => null)
       if (trip !== now) return
       if (!row) notes.push({ title: t(message ? "room.gone" : "room.answerGone") })
@@ -164,17 +171,23 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   )
 
   // ── What is new ──────────────────────────────────────────────────
-  const firstUnread = ref("")
+  const { firstUnread } = useRoomReading({
+    chat,
+    tabKey,
+    channel,
+    rows,
+    session: () => ctx.sessionId.value,
+    viewport: () => viewport.value,
+    taken: () => trip !== opened || chat.landing?.tab === tabKey.value,
+  })
   // `{ row, anchor }`: the message whose actions are open, at `anchor` or as a sheet.
   const menu = ref(null)
   watch(
     tabKey,
-    (tab) => {
-      firstUnread.value = chat.firstUnreadByTab?.[tab] || ""
-      if (firstUnread.value) delete chat.firstUnreadByTab[tab]
+    () => {
       pill.value = null
       menu.value = null
-      trip += 1
+      opened = trip += 1
     },
     { immediate: true, flush: "sync" },
   )
@@ -188,6 +201,28 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     }
   }
 
+  // ── What was decided ─────────────────────────────────────────────
+  const rooms = useRoomsStore()
+  const decisions = computed(() => rooms.decisionsOf(ctx.sessionId.value, channel.value))
+  const decidedIds = computed(() => new Set(decisions.value.map((one) => one.message_id)))
+  watch(
+    () => {
+      const state = rooms.stateOf(ctx.sessionId.value, channel.value)
+      return [ctx.sessionId.value, channel.value, state?.decisions || 0, state?.decided_last || ""]
+    },
+    ([session, name, count]) => {
+      if (name && (count || decisions.value.length)) void rooms.loadDecisions(session, name)
+    },
+    { immediate: true },
+  )
+  async function decide(row, decided) {
+    try {
+      await rooms.decide(ctx.sessionId.value, channel.value, messageId(row), decided)
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    }
+  }
+
   // ── Who joined and left ──────────────────────────────────────────
   const comings = computed(() => {
     const known = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value)
@@ -195,11 +230,17 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   })
 
   // ── State under the last message ─────────────────────────────────
+  /** What members of the room ask the user; each stands still until it has its answer. */
+  const asks = computed(() =>
+    channel.value
+      ? people.members.value.flatMap(({ name }) => asksBy(name).filter((ask) => !isPatient(ask)))
+      : [],
+  )
+  const isAtWork = (member) =>
+    isCreatureBusy(chat, member.key) && !asks.value.some((ask) => ask.who === member.name)
+  const atWork = computed(() => (channel.value ? people.members.value.filter(isAtWork) : []))
   const workingLine = computed(() => {
-    if (!channel.value) return ""
-    const names = people.members.value
-      .filter((member) => isCreatureBusy(chat, member.key))
-      .map((member) => member.name)
+    const names = atWork.value.map((member) => member.name)
     if (!names.length) return ""
     const shown = names.slice(0, NAMES_WORKING).join(t("room.and"))
     const more = names.length - NAMES_WORKING
@@ -207,6 +248,13 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
       ? t("room.workingMore", { names: shown, n: more })
       : t("room.working", { names: shown })
   })
+  async function stopTeam() {
+    try {
+      await rooms.stopTeam(ctx.sessionId.value, channel.value)
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    }
+  }
   // The user's last message when nobody in the channel takes it.
   const unheard = computed(() => {
     const last = rows.value.at(-1)
@@ -237,12 +285,25 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     openAnswer,
     openMessage,
     insertName: (name) => composer?.insertName(name),
+    asks,
     workingLine,
+    teamWorks: computed(() => atWork.value.length > 0),
+    stopTeam,
+    /** The working member that `name` calls, to stop it. */
+    workerNamed: (name) =>
+      people.members.value.find(
+        (member) => member.name === name && isCreatureBusy(chat, member.key),
+      ),
+    stop: (member) => chat.interrupt(member.key),
+    /** Who answered `row` in their own chat although it was meant for them here. */
+    answeredApart: (row) => answeredApart(row, rows.value, creatures.value),
+    isDecided: (row) => decidedIds.value.has(messageId(row)),
+    decide,
     unheard,
     comings,
     /** The parts of the column the room works with: `{ focus, insertName }` and its viewport. */
     useComposer: (value) => (composer = value),
-    useViewport: (value) => (viewport = value),
+    useViewport: (value) => (viewport.value = value),
   }
   provide(ROOM_KEY, room)
   return room

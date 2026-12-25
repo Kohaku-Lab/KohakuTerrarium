@@ -552,7 +552,7 @@ class TestApiSettingsJourney:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert "try the streamable_http transport" in probe["error"]
+            assert probe["ok"] is True, "the way it speaks is found out"
             servers = {
                 s["name"]: s for s in client.get("/api/settings/mcp").json()["servers"]
             }
@@ -902,10 +902,11 @@ class TestApiSettingsJourney:
         )
         assert resp.status_code == 200
         resp = client.post(
-            "/api/studio/module_schema", json={"kind": "plugins", "type": "builtin"}
+            "/api/studio/module_schema",
+            json={"kind": "plugins", "type": "builtin", "name": "sandbox"},
         )
         assert resp.status_code == 200
-        assert "priority" in {p["name"] for p in resp.json()["params"]}
+        assert "profile" in resp.json()["schema"]
         resp = client.post(
             "/api/studio/module_schema", json={"kind": "triggers", "type": "builtin"}
         )

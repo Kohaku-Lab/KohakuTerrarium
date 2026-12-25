@@ -13,6 +13,7 @@ from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.recovery.errors import own_words
 from kohakuterrarium.llm.recovery.refusal import refusal_kind, stated_refusal
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.refused import refusal_by
 from kohakuterrarium.utils.refusal import Refusal
 
 if TYPE_CHECKING:
@@ -78,6 +79,8 @@ def service_refusal(
     for cause in _chain(exc):
         if stated := stated_refusal(cause):
             return Refusal.of({**names, **stated, "service": service})
+        if way := getattr(cause, "way", None):
+            return refusal_by(way, service, **names)
         if isinstance(cause, LLMNotConfiguredError):
             return Refusal("no_sign_in" if signed_in else "no_key", service, **names)
         if isinstance(

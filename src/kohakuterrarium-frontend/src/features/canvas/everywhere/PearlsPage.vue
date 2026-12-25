@@ -18,7 +18,7 @@
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
-          <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" test-id="pearl-kind" />
+          <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" :label="t('pearl.list.title')" test-id="pearl-kind" />
           <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
             <el-option value="" :label="t('lab.history.allProjects')" />
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
@@ -36,7 +36,7 @@
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
           <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
-            <PearlLook :pearl="pearl" :scroller="root" :running="runningOf(pearl)" />
+            <PearlLook :pearl="pearl" :scroller="root" :files="filesOf(pearl)" />
             <div class="pearl-tile-words">
               <button type="button" class="pearl-tile-open kt-tap-around" :title="pearl.title">
                 <template v-for="(part, i) in nameParts(pearl)" :key="i">{{ part }}<wbr /></template>
@@ -57,7 +57,7 @@
           </div>
           <button v-if="byFinger" type="button" class="pearl-tile-more" :aria-label="t('history.actionsOf', { name: pearl.title || t('pearl.name') })" aria-haspopup="dialog" :data-test="`pearl-more-${pearl.pearl_id}`" @click="acting = pearl"><span class="i-carbon-overflow-menu-horizontal" /></button>
           <div v-else class="pearl-tile-acts">
-            <button v-for="act in ACTS" :key="act.id" type="button" :class="{ 'is-red': act.red }" :disabled="!!opening" :title="t(act.text)" :aria-label="`${t(act.text)}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-${act.id}-${pearl.pearl_id}`" @click="act.run(pearl)"><span :class="act.icon" /></button>
+            <button v-for="act in actsOf(pearl)" :key="act.id" type="button" :class="{ 'is-red': act.red }" :disabled="!!opening" :title="t(act.text)" :aria-label="`${t(act.text)}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-${act.id}-${pearl.pearl_id}`" @click="act.run(pearl)"><span :class="act.icon" /></button>
           </div>
         </li>
       </ul>
@@ -68,7 +68,7 @@
     </div>
     <AppSheet v-if="acting" :title="acting.title || t('pearl.name')" test-id="pearl-actions-sheet" @close="acting = null">
       <p class="m-0 px-4 pt-2.5 pb-3.5 kt-text-caption text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ [...factsOf(acting), projectLabel(projectOf(acting)), sessionOf(acting)].filter(Boolean).join(" · ") }}</p>
-      <button v-for="act in ACTS" :key="act.id" type="button" :class="[SHEET_ROW, act.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :data-test="`pearl-${act.id}-${acting.pearl_id}`" @click="actOn(act)"><span :class="[SHEET_ICON, act.icon, act.red ? '!text-coral' : '']" />{{ t(act.text) }}</button>
+      <button v-for="act in actsOf(acting)" :key="act.id" type="button" :class="[SHEET_ROW, act.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :data-test="`pearl-${act.id}-${acting.pearl_id}`" @click="actOn(act)"><span :class="[SHEET_ICON, act.icon, act.red ? '!text-coral' : '']" />{{ t(act.text) }}</button>
     </AppSheet>
     <AppSheet v-if="choosing" :title="t('lab.history.project')" test-id="pearls-project-sheet" @close="choosing = false">
       <ProjectRows :model-value="project" :projects="projects.filter((p) => p.id !== NO_PROJECT).map((p) => ({ id: p.id, name: projectLabel(p) }))" :none="projects.some((p) => p.id === NO_PROJECT) ? {} : null" :aria-label="t('lab.history.project')" @update:model-value="pickProject" />
@@ -82,10 +82,12 @@ import { ElMessage } from "element-plus"
 
 import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { canGive, givePearl } from "@/features/accounts/people/giveCopy"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
 import { usePearlsPlaceStore } from "@/features/canvas/everywhere/pearlsPlace"
+import { giverOfPearl } from "@/features/canvas/everywhere/giver"
 import { openPearl } from "@/features/canvas/everywhere/openPearl"
 import { shownText } from "@/features/canvas/everywhere/shownText"
 import PearlLook from "@/features/canvas/look/PearlLook.vue"
@@ -96,6 +98,7 @@ import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT } from "@/features/shell/store/projects"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -152,22 +155,26 @@ const filtered = computed(() => !!(query.value.trim() || kind.value || project.v
 const byProject = computed(() => !!project.value || projects.value.length > 1)
 const cards = computed(() => pearls.value.filter((pearl) => !gone.has(pearl.same_as)))
 
-const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
+/** Who gave it, when it came by itself and not in a session. */
+const giverOf = (pearl) => giverOfPearl(sessions.value[pearl.session])
+const sessionOf = (pearl) => (giverOf(pearl) ? t("give.from", { name: giverOf(pearl) }) : knownBy(historyRow(sessions.value[pearl.session])))
 const projectOf = (pearl) => sessions.value[pearl.session].project
 const nameOf = (id) => (id === NO_PROJECT ? t("lab.history.noProject") : projectLabel(projects.value.find((p) => p.id === id)) || id)
 /** The title, cut where a long name of a file may go on in the next line. */
 const nameParts = (pearl) => (pearl.title || t("pearl.name")).split(/(?<=[_./-])/)
 /** The user, or a creature that the line below does not name already. */
 function makerOf(pearl) {
-  if (pearl.made_by === "user") return t("pearl.byYou")
+  if (giverOf(pearl)) return ""
+  if (pearl.made_by === "user") return pearl.by || t("pearl.byYou")
   return pearl.creature === sessionOf(pearl) ? "" : pearl.creature
 }
-const madeBy = (pearl) => (pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }))
+const madeBy = (pearl) => (giverOf(pearl) ? sessionOf(pearl) : pearl.made_by === "user" && !pearl.by ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.made_by === "user" ? pearl.by : pearl.creature }))
 /** The most telling first: a narrow card leaves out the last. */
 const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
-function runningOf({ session, creature }) {
+function filesOf({ session, creature }) {
   const live = conversations.liveBySavedName.get(session)
-  return live ? { session: live.runtime_id, creature } : null
+  if (live) return { session: live.runtime_id, creature }
+  return sessions.value[session].given ? { session, creature } : null
 }
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
@@ -262,7 +269,7 @@ async function openSession(pearl) {
   } catch (err) {
     if (err?.response?.status === 404) await load(true)
     if (!error.value && !sessions.value[pearl.session]) ElMessage.warning(t("pearl.list.gone"))
-    else ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    else tellNotResumed(t, err)
   } finally {
     opening.value = null
   }
@@ -287,8 +294,11 @@ function remove(pearl) {
 
 const ACTS = [
   { id: "session", icon: "i-carbon-chat", text: "pearl.openSession", run: openSession },
+  { id: "give", icon: "i-carbon-share", text: "give.action", run: (pearl) => givePearl(t, () => ({ ...pearl, pearl: pearl.pearl_id })) },
   { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true, run: remove },
 ]
+/** One that came by itself has no conversation; a copy needs somebody to give it to. */
+const actsOf = (pearl) => ACTS.filter(({ id }) => (id === "session" ? !giverOf(pearl) : id !== "give" || canGive()))
 function actOn(act) {
   const pearl = acting.value
   acting.value = null
