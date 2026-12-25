@@ -147,6 +147,7 @@ KT 一定会创建：
 - 聊天室旁边的成员列表显示谁在听、谁会写，也可以在那里修改。会话里的生物点击就能加入，**新建生物…** 会启动另一只，移出之后可以撤销。
 - 新成员不会收到之前的消息，但可以自己用 `group_channel` 读。
 - 成员列表也可以只停下一只生物：**停下 …** 会结束它正在做的事，其他生物继续。
+- 有生物在工作时，输入框旁边会有红色的停止键。它会一次停下全部生物，团队一直互相回话时也停得下来。它们在那之前互相说的话不会不见，等你下一条消息来时会一起读。
 
 读到哪里会跟着会话一起保存：换一个页面、换成手机，或过几天再来，都从**新消息**那条线开始。首页上会话那一行会显示聊天室里最新的一条消息，以及有几条还没读。
 
@@ -219,7 +220,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-`connect()` 连起两张图时，会把它们合成一张：共用的东西合在一起，会话也合成一份（`parent_session_ids` 记着它从哪里来），新加入的生物开始听频道。`disconnect()` 可能把图分成两张，这时两边各有一份原来的对话。可以运行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+`connect()` 连起两张图时，会把它们合成一张：共用的东西合在一起，会话也合成一份（`parent_session_ids` 记着它从哪里来），新加入的生物开始听频道。`disconnect()` 让一只生物不再听到另一只，频道的其他听众照常听到。它可能把图分成两张，这时两边各有一份原来的对话。可以运行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合并后的会话保留用户取的名称。两边都没有或都有时，沿用 `into` 所指生物的会话名称；没有给 `into` 时，沿用生物较多的那个，再看哪个较早开始。
 

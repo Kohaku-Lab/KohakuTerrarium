@@ -61,11 +61,11 @@ def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:
 class SessionNews:
     """Calls ``tell`` for other sessions and ``tell_turn`` for a turn in one of them.
 
-    ``tell``: sessions began, ended, changed members, names or the look of one, or the node
-    process has started. ``tell_turn``: a turn began, asks the user, goes on or ended. Both on
-    any machine: what the node process does is heard from its directory, where the
-    lists read it, the rest from the engines. What no engine tells, whoever does it says
-    with :func:`tell_asked`.
+    ``tell``: sessions began, ended, changed members, names or the look of one, a
+    machine went or came back, or the node process has started. ``tell_turn``: a turn
+    began, asks the user, goes on or ended. Both on any machine: what the node process does is
+    heard from its directory, where the lists read it, the rest from the engines. What
+    no engine tells, whoever does it says with :func:`tell_asked`.
     """
 
     following: WeakSet["SessionNews"] = WeakSet()
@@ -75,6 +75,8 @@ class SessionNews:
         self._tell_turn = tell_turn
         self._service: Any = None
         self._directory: OwnDirectory | None = None
+        # Where the service tells that a machine went or came.
+        self._machines: list[Callable[[], None]] = []
         self._runs: dict[str, Any] = {}
         self._turns: dict[str, tuple[Any, ...]] = {}
         self._hearing: asyncio.Task | None = None
@@ -85,6 +87,8 @@ class SessionNews:
             self.stop()
             self._service = service
             self.following.add(self)
+            self._machines = getattr(service, "on_machines", [])
+            self._machines.append(self._tell)
             self._directory = directory_of(service)
             if self._directory is not None:
                 self._runs = _what_runs(self._directory)
@@ -103,6 +107,8 @@ class SessionNews:
 
     def stop(self) -> None:
         self.following.discard(self)
+        if self._tell in self._machines:
+            self._machines.remove(self._tell)
         directory, self._directory, self._service = self._directory, None, None
         if directory is not None:
             directory.on_change.remove(self._changed)

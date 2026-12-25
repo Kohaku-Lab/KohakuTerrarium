@@ -94,6 +94,7 @@
                 >
                 <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
                 <span v-if="r.gemId" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
+                <span v-if="r.studio" class="shrink-0 max-w-56 truncate kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="t(`history.studio.${r.studio.part}`, { name: r.studio.creature })" data-test="history-studio">Studio · {{ r.studio.creature }}</span>
                 <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
                 <span v-if="r.givenBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-given-by">{{ t("give.from", { name: r.givenBy }) }}</span>
                 <span v-if="r.chip" class="shrink-0 kt-v2-edge max-w-40 truncate kt-text-micro px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
@@ -141,8 +142,8 @@
                     <el-dropdown-item divided command="rename"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-dropdown-item>
                     <el-dropdown-item command="editSummary"><span class="i-carbon-text-short-paragraph mr-1" />{{ t("lab.history.editSummary") }}</el-dropdown-item>
                     <el-dropdown-item command="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-dropdown-item>
-                    <el-dropdown-item command="buildEmbeddings" :disabled="r.hasVectorIndex"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
-                    <el-dropdown-item command="rebuildEmbeddings" :disabled="!r.hasVectorIndex"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="r.hasVectorIndex" command="rebuildEmbeddings"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
+                    <el-dropdown-item v-else command="buildEmbeddings"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
                     <el-dropdown-item v-if="canGive()" divided command="give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>

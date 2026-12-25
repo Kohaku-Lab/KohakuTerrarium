@@ -38,7 +38,7 @@ from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, Keeper
 from kohakuterrarium.studio.raising.keeper.ordered import by_keeper, by_trial
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
-from kohakuterrarium.studio.sessions.stop import marks
+from kohakuterrarium.studio.sessions.stop.marks import mark_copies, stopped_mark
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -527,8 +527,8 @@ class Raising:
                 self.service, session_id=creature.graph_id, end_conversation=True
             )
         elif path:
-            ended = marks.stopped_mark(end_conversation=True)
-            await asyncio.to_thread(marks.mark_copies, [current_file(path)], ended)
+            ended = stopped_mark(end_conversation=True)
+            await asyncio.to_thread(mark_copies, [current_file(path)], ended)
 
     async def _unload(self, path: str) -> None:
         creature = self.live(path)

@@ -59,6 +59,16 @@ PLUGIN_FAILED = "plugin_failed"
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
+# The part ``part`` of the package ``package`` had the event loop for ``seconds`` within a
+# minute; ``hook`` when it is a plugin. Everything else in the process waited meanwhile.
+HELD_UP = "held_up"
+
+# The output ``part`` of the package ``package`` failed with ``error``.
+OUTPUT_FAILED = "output_failed"
+
+# The plugin ``part`` of the package ``package`` gives the model one text over and over.
+TEXT_REPEATED = "text_repeated"
+
 # The server ``program`` gives ``model`` only ``room`` tokens of context, where it could have
 # ``most``, 0 when it does not say. ``setting`` is what gives it more there.
 LITTLE_ROOM = "little_room"
@@ -76,7 +86,16 @@ LONG_MESSAGE = "long_message"
 
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
-    {MCP_MISSING, KEY_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT}
+    {
+        MCP_MISSING,
+        KEY_MISSING,
+        PLUGIN_FAILED,
+        LITTLE_ROOM,
+        CALLS_AS_TEXT,
+        HELD_UP,
+        OUTPUT_FAILED,
+        TEXT_REPEATED,
+    }
 )
 
 # The working folder ``folder`` of the creature is not there.
@@ -122,7 +141,7 @@ def _without_settled(events: list[dict]) -> list[dict]:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
         if event.get("type") == FILE_NOTE and event.get("kind") in AT_EACH_START:
-            keys = ("kind", "server", "key", "plugin", "hook")
+            keys = ("kind", "server", "key", "plugin", "hook", "part")
             what = tuple(event.get(key) for key in keys)
             if what in told:
                 continue
@@ -212,6 +231,14 @@ def _needs_converter(note: Mapping[str, Any]) -> str:
     )
 
 
+def part_named(note: Mapping[str, Any], *, hook: bool = True) -> str:
+    """The part or plugin a note is about, with its hook and its package."""
+    name = str(note.get("part") or note.get("plugin") or "")
+    if hook and note.get("hook"):
+        name = f"{name} · {note['hook']}"
+    return f"{name} ({note['package']})" if note.get("package") else name
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -272,14 +299,31 @@ def file_note_text(note: dict) -> str:
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (
-                f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
-                f"nothing there: {why}"
+                f"The plugin {part_named(note, hook=False)} failed in {note['hook']}, "
+                f"so it did nothing there: {why}"
             )
         case "call_unchecked":
             why = str(note["error"]).partition("\n")[0]
             return (
-                f"The plugin {note['plugin']} failed, so this call of {note['tool']} "
-                f"went on without its check: {why}"
+                f"The plugin {part_named(note, hook=False)} failed, so this call of "
+                f"{note['tool']} went on without its check: {why}"
+            )
+        case "held_up":
+            return (
+                f"{part_named(note)} held up everything else in KT for "
+                f"{note['seconds']} s within a minute. Its author can change that: long "
+                "work belongs behind `await`."
+            )
+        case "output_failed":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The output {part_named(note)} failed, so something is missing "
+                f"there: {why}"
+            )
+        case "text_repeated":
+            return (
+                f"The plugin {part_named(note)} gives the model the same text again "
+                "with every request, which costs more each time."
             )
         case "little_room":
             most = f" of the {note['most']:,} it can have" if note["most"] else ""

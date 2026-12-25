@@ -85,8 +85,11 @@ def test_ctrl_c_in_a_block_stops_and_keeps_the_draft():
     assert ctrl_c(KeyState(block="text", draft=True), Arm(), 0.0) == "arm"
 
 
-def test_idle_esc_does_nothing_and_a_channel_has_nothing_to_stop():
+def test_idle_esc_does_nothing_and_in_a_channel_the_team_is_stopped():
     assert escape(KeyState(), Arm(), 0.0) == "rest"
+    arm = Arm()
+    assert escape(KeyState(team="crew"), arm, 0.0) == "arm"
+    assert escape(KeyState(team="crew"), arm, 1.0) == "stop"
 
 
 def test_ctrl_c_clears_stops_and_leaves():

@@ -14,7 +14,7 @@
           <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
-      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" class="flex-1" />
+      <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" class="flex-1" />
     </template>
   </div>
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
@@ -42,7 +42,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :home-of="homeOf" />
+            <SavedConversation :key="scope" :scope="scope" :label-of="detail.labelOf" :folder-of="folderOf" :home-of="homeOf" />
           </div>
         </div>
       </div>
@@ -132,6 +132,12 @@ const historyTargets = ref([])
 const showReasoning = ref(false)
 const activeReasoningEntries = computed(() => (chat.messagesByTab?.[chat.activeTab] || []).flatMap((message, messageIndex) => (message._fallbackReasoning || []).map((entry) => ({ messageIndex, ...entry }))))
 
+/** The folder a creature worked in, as the session was saved. */
+function folderOf(creature) {
+  const saved = viewerMeta.value?.live_graph_manifest?.creatures || []
+  const one = saved.find((entry) => [entry.name, entry.creature_id].includes(creature))
+  return one?.pwd || viewerMeta.value?.pwd || ""
+}
 const homeOf = (creature) => ((viewerMeta.value?.agents || []).includes(creature) ? homes.value[creature] || home.value : "")
 
 function resetViewer() {

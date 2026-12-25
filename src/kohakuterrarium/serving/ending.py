@@ -1,5 +1,6 @@
 """How long the end of a server may take, for the server and for whoever ends it."""
 
+import contextlib
 import logging
 import os
 import sys
@@ -21,6 +22,9 @@ END_SECONDS = 15.0
 # everything is saved.
 THREADS_SECONDS = 2.0
 _LOOK_SECONDS = 0.05
+
+# Whether this process is one command of the user, and ends with it.
+_one_command = False
 
 
 def wait_ended(server: Any) -> None:
@@ -47,9 +51,24 @@ def end_process_soon(code: int = 0, seconds: float = THREADS_SECONDS) -> None:
     last.start()
 
 
+def begin_command() -> None:
+    """Say that this process runs one command and ends with it."""
+    global _one_command
+    _one_command = True
+
+
+def end_command_soon(code: int) -> None:
+    """:func:`end_process_soon` for a process that is one command, else nothing."""
+    if _one_command:
+        end_process_soon(code)
+
+
 def _leave(code: int) -> None:
     logger.warning("the process ends without its last threads", waiting_in=_held_in())
     logging.shutdown()
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, OSError, ValueError):
+            stream.flush()
     os._exit(code)
 
 
@@ -69,6 +88,8 @@ __all__ = [
     "PHONE_REQUESTS_SECONDS",
     "REQUESTS_SECONDS",
     "THREADS_SECONDS",
+    "begin_command",
+    "end_command_soon",
     "end_process_soon",
     "wait_ended",
 ]
