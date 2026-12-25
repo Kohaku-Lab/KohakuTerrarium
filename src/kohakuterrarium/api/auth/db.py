@@ -15,6 +15,8 @@ from typing import Iterator
 from kohakuterrarium.api.auth.migrations import run_migrations
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import ensure_private_file, restrict_to_owner
+from kohakuterrarium.utils.file.computer import opening_database
+from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,7 +46,7 @@ def open_connection(path: Path | None = None) -> sqlite3.Connection:
     )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute(f"PRAGMA journal_mode = {journal_mode(target)}")
     return conn
 
 
@@ -74,7 +76,7 @@ def ensure_migrated(path: Path | None = None) -> Path:
     with _migration_lock:
         if key in _migrated_paths:
             return target
-        with connection(target) as conn:
+        with opening_database(target), connection(target) as conn:
             run_migrations(conn)
         _migrated_paths.add(key)
     return target

@@ -27,7 +27,11 @@ classifiers = [
 ]
 dependencies = [
     # Core
-    "httpx>=0.27.0",
+    # 0.28 knows socks5h.
+    "httpx[socks]>=0.28.0",
+    # A SOCKS proxy for websockets, and for the launcher, dulwich and pip.
+    "python-socks>=2.5",
+    "PySocks>=1.7.1",
     # 2.32.0 is the first SDK whose responses.connect() takes max_retries.
     "openai>=2.32.0",
     "anthropic>=1.0.0,<2",
@@ -66,7 +70,8 @@ dependencies = [
     # [standard] (uvloop/httptools/watchfiles) is stripped on Android by
     # packaging/android/postcreate.py; pip installs get the full set.
     "uvicorn[standard]>=0.34.0",
-    "websockets>=10.4",
+    # 15 is the first that takes a proxy.
+    "websockets>=15.0",
     # API auth (L4 multi-user accounts); used only under api/auth/.
     "bcrypt>=4.0.0",
     # Seals notifications for closed pages (Web Push); used only under api/push/. The

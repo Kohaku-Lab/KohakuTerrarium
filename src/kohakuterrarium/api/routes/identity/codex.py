@@ -23,6 +23,8 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+
 consume_reset_credit_async = deferred(
     "kohakuterrarium.studio.identity.codex.oauth:consume_reset_credit_async"
 )
@@ -135,7 +137,9 @@ async def codex_login_stream(
                 }
             )
         except Exception as exc:
-            await queue.put({"event": "error", "message": _said(exc)})
+            message = _said(exc)
+            said = in_all_languages(message)
+            await queue.put({"event": "error", "message": message, "said": said})
         finally:
             # A sentinel closes the consumer after every terminal outcome.
             await queue.put(None)

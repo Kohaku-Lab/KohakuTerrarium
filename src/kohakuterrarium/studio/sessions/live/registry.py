@@ -24,10 +24,12 @@ from typing import Any
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.library import KVault
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import opening_database
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -56,8 +58,13 @@ class LiveSessions:
         self.file = file
         shrink_pages(file)
         self._hold = FileHold(file)
-        self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
-        self._kv.enable_auto_pack()
+        ready_share(file)
+        wal = not on_share(file)
+        with opening_database(file):
+            self._kv = KVault(
+                str(file), table=_TABLE, page_size=PAGE_SIZE, enable_wal=wal
+            )
+            self._kv.enable_auto_pack()
         self._hold.take()
 
     def add(

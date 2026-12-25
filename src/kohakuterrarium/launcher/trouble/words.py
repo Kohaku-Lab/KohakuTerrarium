@@ -16,6 +16,21 @@ NO_DOWNLOAD = (
     "KohakuTerrarium could not be downloaded. Check the internet connection, then try "
     "again."
 )
+PROXY_SIGN_IN = (
+    "KohakuTerrarium could not be downloaded: the proxy of this network wants a name "
+    "and a password. Put them into its address, "
+    "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, then try again."
+)
+PROXY_REFUSED = (
+    "KohakuTerrarium could not be downloaded: the proxy of this network does not let "
+    "it through. Check HTTPS_PROXY, or ask whoever runs the network to allow "
+    "github.com."
+)
+NOT_TRUSTED = (
+    "KohakuTerrarium could not be downloaded: this network uses a certificate of its "
+    "own that this computer does not know. Ask for its file and add it to the "
+    "certificates of the system, or set SSL_CERT_FILE to it, then try again."
+)
 DISK_FULL = (
     "The disk is full. KohakuTerrarium needs more room in {folder}. Free some space, "
     "then try again."
@@ -64,6 +79,51 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium을 다운로드하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.",
         "KohakuTerrarium konnte nicht heruntergeladen werden. Prüfe die "
         "Internetverbindung und versuche es noch einmal.",
+    ),
+    PROXY_SIGN_IN: (
+        "無法下載 KohakuTerrarium：這個網路的代理需要帳號和密碼。請把它們寫進代理的位址，"
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然後再試一次。",
+        "无法下载 KohakuTerrarium：这个网络的代理需要用户名和密码。请把它们写进代理的地址，"
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后再试一次。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシは名前と"
+        "パスワードを求めています。アドレスに入れて "
+        "(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、もう一度試してください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크의 프록시에 이름과 비밀번호가 "
+        "필요합니다. 프록시 주소에 넣은 뒤(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) "
+        "다시 시도하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Der Proxy dieses Netzes "
+        "verlangt Name und Passwort. Schreibe sie in seine Adresse, "
+        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und versuche es noch einmal.",
+    ),
+    PROXY_REFUSED: (
+        "無法下載 KohakuTerrarium：這個網路的代理不放行。請檢查 HTTPS_PROXY，"
+        "或請管理網路的人放行 github.com。",
+        "无法下载 KohakuTerrarium：这个网络的代理不放行。请检查 HTTPS_PROXY，"
+        "或请管理网络的人放行 github.com。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシが通して"
+        "くれません。HTTPS_PROXY を確かめるか、ネットワークの管理者に github.com の許可を"
+        "頼んでください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크의 프록시가 막고 있습니다. "
+        "HTTPS_PROXY를 확인하거나 네트워크 관리자에게 github.com을 허용해 달라고 하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Der Proxy dieses Netzes "
+        "lässt es nicht durch. Prüfe HTTPS_PROXY, oder bitte die Verwaltung des Netzes, "
+        "github.com zu erlauben.",
+    ),
+    NOT_TRUSTED: (
+        "無法下載 KohakuTerrarium：這個網路用自己的憑證，而這台電腦不認得它。請索取憑證檔案，"
+        "加到系統的憑證裡，或把 SSL_CERT_FILE 設成它的路徑，然後再試一次。",
+        "无法下载 KohakuTerrarium：这个网络用自己的证书，而这台电脑不认识它。请索取证书文件，"
+        "加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，然后再试一次。",
+        "KohakuTerrarium をダウンロードできませんでした。このネットワークは独自の証明書を使って"
+        "いて、このコンピューターはそれを知りません。証明書ファイルをもらってシステムの証明書に"
+        "加えるか、SSL_CERT_FILE に指定して、もう一度試してください。",
+        "KohakuTerrarium을 다운로드하지 못했습니다. 이 네트워크는 자체 인증서를 쓰는데 이 "
+        "컴퓨터가 알지 못합니다. 인증서 파일을 받아 시스템 인증서에 추가하거나 SSL_CERT_FILE에 "
+        "지정한 뒤 다시 시도하세요.",
+        "KohakuTerrarium konnte nicht heruntergeladen werden: Dieses Netz benutzt ein "
+        "eigenes Zertifikat, das dieser Computer nicht kennt. Lass dir die Datei geben "
+        "und füge sie den Zertifikaten des Systems hinzu, oder setze SSL_CERT_FILE "
+        "darauf, und versuche es noch einmal.",
     ),
     DISK_FULL: (
         "磁碟已滿。KohakuTerrarium 在 {folder} 需要更多空間；請先清出一些空間，再試一次。",

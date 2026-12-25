@@ -7,6 +7,7 @@ from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.search.tables.stored_vectors import MODEL_KEY, has_vectors
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,7 +19,8 @@ _ENDINGS = ("", "-wal", "-shm")
 def index_file(session: str | Path) -> Path:
     """The index of a session, one for all the formats its file is in."""
     session = Path(session)
-    return session.parent / FOLDER / f"{lasting_path(session.name)}.search"
+    folder = on_this_computer(session.parent)
+    return folder / FOLDER / f"{lasting_path(session.name)}.search"
 
 
 def index_files(session: str | Path) -> list[Path]:

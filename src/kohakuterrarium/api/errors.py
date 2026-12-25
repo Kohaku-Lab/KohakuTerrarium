@@ -1,5 +1,6 @@
 """The HTTP answers to the typed errors of the framework."""
 
+import asyncio
 import sqlite3
 from typing import Any
 
@@ -38,9 +39,15 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fetching.errors import UnreachableError
-from kohakuterrarium.utils.file.computer import FULL, computer_refusal, disk_full
+from kohakuterrarium.utils.file.computer import (
+    FULL,
+    computer_refusal,
+    disk_full,
+    without_locks,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -148,8 +155,12 @@ async def file_error_handler(request: Request, exc: OSError) -> JSONResponse:
 
 
 async def storage_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Say that the disk is full; what else a database or a node reports is a fault of KT."""
-    return await _refused(request, exc, disk_full(exc))
+    """Say that the disk is full or that the share of KT's folder locks no files; what else
+    a database or a node reports is a fault of KT."""
+    refusal = disk_full(exc) or await asyncio.to_thread(
+        without_locks, exc, config_dir()
+    )
+    return await _refused(request, exc, refusal)
 
 
 async def _refused(
