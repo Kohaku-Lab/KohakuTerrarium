@@ -43,7 +43,7 @@ class ModuleCommand(BaseUserCommand):
         say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error=say("No agent context."))
+            return UserCommandResult(error=say("There is no creature here."))
 
         try:
             tokens = shlex.split(args or "")
@@ -289,7 +289,7 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
 
     if not schema:
         out.append("")
-        out.append("  " + say("No runtime-mutable options."))
+        out.append("  " + say("No options that can be changed while running."))
         return "\n".join(out)
 
     out.append("")
@@ -410,7 +410,9 @@ def _do_reset(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
         )
         helper = getattr(agent, helper_name, None)
         if helper is None:
-            return UserCommandResult(error=say("No {name} helper.", name=helper_name))
+            return UserCommandResult(
+                error=say("{name} is not available here.", name=helper_name)
+            )
         helper.set(m["name"], {})
         return UserCommandResult(
             output=say("Cleared overrides on {name}.", name=f"{m['type']}/{m['name']}")
@@ -429,7 +431,7 @@ def _do_reset(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
         helper = getattr(agent, "tool_options", None)
         if helper is None:
             return UserCommandResult(
-                error=say("No {name} helper.", name="tool_options")
+                error=say("{name} is not available here.", name="tool_options")
             )
         try:
             applied = helper.set(m["name"], {key: None})
@@ -461,7 +463,7 @@ def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
     if not schema:
         return UserCommandResult(
             output=say(
-                "{name} has no runtime-mutable options.",
+                "{name} has no options that can be changed while running.",
                 name=f"{m['type']}/{m['name']}",
             )
         )

@@ -12,7 +12,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.serving.running_server import RunningServer
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record

@@ -133,7 +133,7 @@ describe("DriveDetail — R1-38 timeline sections", () => {
     expect(text).toContain("did step one")
     expect(text).toContain("Progress")
     expect(text).toContain("create")
-    expect(text).toContain("Recent audit")
+    expect(text).toContain("Recent changes")
   })
 })
 

@@ -15,7 +15,7 @@ export default {
     "settings.mcp.cwdHint":
       "Where the program runs. Empty: the working folder of the creature that uses it.",
     "settings.mcp.connectTimeoutHint":
-      "Seconds it may take to answer. Empty: a turn waits 20 seconds, then goes on, and the tools come when it answers.",
+      "How many seconds it may take to answer. If empty, a turn waits 20 seconds and then goes on; the tools appear once it answers.",
   },
   "zh-TW": {
     "settings.mcp.paste":
@@ -30,7 +30,7 @@ export default {
     "settings.mcp.cwd": "資料夾",
     "settings.mcp.cwdHint": "程式在哪裡執行。空著：使用它的生物的工作資料夾。",
     "settings.mcp.connectTimeoutHint":
-      "它最多可以用幾秒回應。空著：回合等 20 秒就先繼續，它有回應時工具才出現。",
+      "最多等它回應幾秒。空著：一輪先等 20 秒就繼續，等它回應後工具才會出現。",
   },
   "zh-CN": {
     "settings.mcp.paste":
@@ -45,7 +45,7 @@ export default {
     "settings.mcp.cwd": "文件夹",
     "settings.mcp.cwdHint": "程序在哪里运行。留空：使用它的生物的工作文件夹。",
     "settings.mcp.connectTimeoutHint":
-      "它最多可以用几秒响应。留空：回合等 20 秒就先继续，它有响应时工具才出现。",
+      "最多等它响应几秒。留空：一轮先等 20 秒就继续，等它响应后工具才会出现。",
   },
   ja: {
     "settings.mcp.paste":
@@ -62,7 +62,7 @@ export default {
     "settings.mcp.cwdHint":
       "プログラムを実行する場所。空なら、使うクリーチャーの作業フォルダーです。",
     "settings.mcp.connectTimeoutHint":
-      "応答までに待てる秒数。空なら、ターンは 20 秒待って先に進み、応答があったときにツールが加わります。",
+      "応答を待つ秒数。空なら、ターンは 20 秒待って先に進み、応答があった時点でツールが使えるようになります。",
   },
   ko: {
     "settings.mcp.paste":
@@ -75,7 +75,8 @@ export default {
     "settings.mcp.starting": "시작 중입니다. 처음에는 내려받느라 몇 분 걸릴 수 있습니다.",
     "settings.mcp.connecting": "연결 중…",
     "settings.mcp.cwd": "폴더",
-    "settings.mcp.cwdHint": "프로그램을 실행할 곳. 비우면 이것을 쓰는 크리처의 작업 폴더입니다.",
+    "settings.mcp.cwdHint":
+      "프로그램을 실행할 폴더입니다. 비워 두면 이 서버를 쓰는 크리처의 작업 폴더에서 실행합니다.",
     "settings.mcp.connectTimeoutHint":
       "응답을 기다리는 최대 시간(초). 비우면 턴은 20초 기다린 뒤 먼저 진행되고, 응답이 오면 도구가 나타납니다.",
   },
@@ -89,7 +90,7 @@ export default {
     "settings.mcp.byFields": "Oder die Felder ausfüllen",
     "settings.mcp.try": "Testen",
     "settings.mcp.starting":
-      "Startet. Beim ersten Mal wird es vielleicht erst heruntergeladen, das kann ein paar Minuten dauern.",
+      "Startet. Beim ersten Mal wird der Server vielleicht erst heruntergeladen; das kann ein paar Minuten dauern.",
     "settings.mcp.connecting": "Verbindet…",
     "settings.mcp.cwd": "Ordner",
     "settings.mcp.cwdHint":

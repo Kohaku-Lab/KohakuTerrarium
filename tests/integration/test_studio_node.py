@@ -22,7 +22,7 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
@@ -560,12 +560,11 @@ async def _fetch_nothing(chromium: bool) -> None:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    own = ("gems.", "manage.", "node.", "raising.", "symbionts.", "tutorial.")
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
     return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
-        "sessions.reread",
         "sessions.resume",
     }
 

@@ -1,7 +1,6 @@
 """The account, connected machines, the software and its files."""
 
 import platform
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,6 +13,7 @@ from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -216,7 +216,7 @@ def _config_files(here: Here) -> list[str]:
     found = sorted(p for p in Path(config_path()).glob("*") if p.is_file())
     kinds = (".json", ".yaml", ".yml", ".toml")
     return [
-        f"{p.name}, changed {datetime.fromtimestamp(p.stat().st_mtime):%Y-%m-%d %H:%M}"
+        f"{p.name}, changed {minute(p.stat().st_mtime)}"
         for p in found
         if p.suffix in kinds
     ]

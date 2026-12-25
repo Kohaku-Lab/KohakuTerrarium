@@ -141,7 +141,7 @@ describe("chat store — edit/rerun semantic guards", () => {
     chat._clearBranchResyncTimers()
   })
 
-  it("reports the backend detail of a 409 instead of the axios status text", async () => {
+  it("reports the backend detail of a 409 instead of the client's status text", async () => {
     const chat = useChatStore()
     chat._instanceId = "graph_1"
     chat._instanceGraphId = "graph_1"

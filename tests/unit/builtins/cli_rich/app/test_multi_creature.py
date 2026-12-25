@@ -177,9 +177,7 @@ class TestEngineAwareCommandDispatch:
     async def test_goal_agent_context_reproduces_running_terrarium_error(self):
         result = await GoalCommand().execute("list", UserCommandContext())
 
-        assert result.error == (
-            "/goal needs a running terrarium; none is available in this context"
-        )
+        assert result.error == ("/goal needs a running terrarium; there is none here")
 
     @pytest.mark.asyncio
     async def test_single_creature_goal_uses_running_terrarium(self):

@@ -12,10 +12,10 @@ from kohakuterrarium import mcp
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.mcp_shapes import line_of
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.mcp.entry.pasted import PROGRAMS as _PROGRAMS
-from kohakuterrarium.mcp.entry.shapes import line_of
 from kohakuterrarium.studio.identity.mcp.form import offered, save_all
 from kohakuterrarium.studio.identity.mcp.managed import try_server
 from kohakuterrarium.studio.identity.mcp.servers import (

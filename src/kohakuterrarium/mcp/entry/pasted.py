@@ -15,14 +15,14 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from kohakuterrarium.errors import MCPConfigError
-from kohakuterrarium.mcp.entry.shapes import (
+from kohakuterrarium.core.config.mcp_shapes import (
     TABLES,
     is_entry,
     known_entry,
     server_entries,
     words_of,
 )
+from kohakuterrarium.errors import MCPConfigError
 
 try:
     import tomllib

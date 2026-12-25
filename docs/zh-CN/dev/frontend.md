@@ -91,6 +91,21 @@ src/kohakuterrarium-frontend/src/
 文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。
 `platform` 只 import `platform`；`design` 只 import `design` 与 `platform`。一个文件夹大约最多 25 个文件，超过前先按主题拆开。
 
+## 屏幕阅读器听到什么
+
+`platform/announce/` 会主动说出发生的事，其他的靠名称。`tests/helpers/ears.py` 读取浏览器的无障碍树，列出说不清楚的地方；
+`tests/e2e/` 里网页和手机的流程每到一站都会调用它，预期什么都没有。
+
+- 每个按钮、输入框、标签页、图片和对话框都有页面语言的名称。同一处的两个同类元素要有两个名称：行里的按钮要说是哪一行的
+  （`aria-describedby`，或把那个东西的名称放进自己的名称）。
+- 先说名称，再说它是什么、状态如何、有什么新的：`design/stateWords.js` 的 `rowWords`。
+- 有意义的颜色、圆点或图标也要有文字。纯装饰的加 `aria-hidden`；`ElIcon` 会自动隐藏（`platform/announce/heardParts.js`）。
+- 和名称相同的提示文字不会再读一次，由同一个文件处理。
+- `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
+- 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
+  偶尔会说仍在进行。
+- 一个页面只有一个 `main`。叠在上面的东西打开时取得焦点，关闭时交还。
+
 ## 文字大小
 
 文字的大小由它的角色决定，用尺度里的 class（在 `uno.config.js`；大小本身是 `style.css` 里的 `--kt-fs-*`，手机与平板另有一组）。

@@ -6,7 +6,7 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
+    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
       <template v-if="room.channel.value" #over>
         <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
@@ -49,6 +49,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
 import { useSleep } from "@/features/looks/play/useSleep"
@@ -140,6 +141,11 @@ const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
 const tabKey = computed(() => props.tab || (props.second ? chat.secondTab : chat.activeTab) || null)
+/** For how long a first connection may take before it is called lost, in ms. */
+const OPENING_MS = 3000
+const opening = ref(true)
+const opened = setTimeout(() => (opening.value = false), OPENING_MS)
+onUnmounted(() => clearTimeout(opened))
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
@@ -228,9 +234,12 @@ const look = computed(() => (looksShown.value && !room.channel.value && lookOf(c
 const helpers = computed(() => helpersOf(chat.runningJobs, tabKey.value))
 const workState = computed(() => {
   if (asked.value) return "waiting"
-  return showProcessing.value ? "processing" : creatureState(creatureStatus(creature.value), false)
+  if (showProcessing.value) return "processing"
+  const rests = creatureState(creatureStatus(creature.value), false)
+  return rests === "idle" && viewport.messages.value.at(-1)?.role === "error" ? "failed" : rests
 })
-const { asleep, wake } = useSleep(() => workState.value === "idle")
+const { holds, sleep } = figureOfGem(() => gemOfCreature(ctx.instance.value?.id, creature.value?.creature_id))
+const { asleep, wake } = useSleep(() => ["idle", "failed"].includes(workState.value), sleep)
 const situation = computed(() => situationOf(workState.value, asleep.value))
 const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
 const greetingEl = ref(null)
@@ -241,6 +250,8 @@ const figure = computed(() => ({
   changes: ctx.canChangeLook(creature.value),
   look: look.value,
   situation: situation.value,
+  stopped: !!chat.stoppedByTab[tabKey.value],
+  holds: holds.value,
   helpers: helpers.value,
   // The figure has a size of its own, whatever that of the text around it.
   size: figurePx.value / textSize(props.textPlace),

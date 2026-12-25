@@ -17,7 +17,7 @@ from kohakuterrarium.studio.node.creature import command as _session_command
 from kohakuterrarium.studio.node.creature import model as _session_model
 from kohakuterrarium.studio.node.creature import plugins as _session_plugins
 from kohakuterrarium.studio.node.creature import state as _session_state
-from kohakuterrarium.studio.node.sessions import wiring as _session_wiring
+from kohakuterrarium.studio.node.sessions.changing import wiring as _session_wiring
 from kohakuterrarium.studio.persistence import store as _persistence_store
 from kohakuterrarium.studio.sessions import (
     handles as _session_handles,

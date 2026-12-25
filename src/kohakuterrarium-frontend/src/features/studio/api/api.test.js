@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest"
 
 const clients = vi.hoisted(() => [])
 
-vi.mock("axios", async (importOriginal) => {
-  const real = (await importOriginal()).default
-  const create = (...args) => {
-    const client = real.create(...args)
+vi.mock("@/platform/api/client", async (importOriginal) => {
+  const real = await importOriginal()
+  const createClient = (...args) => {
+    const client = real.createClient(...args)
     clients.push(client)
     return client
   }
-  return { default: { ...real, create } }
+  return { ...real, createClient }
 })
 
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"

@@ -103,6 +103,24 @@ A file belongs to the feature whose subject it is about. `design/` takes what ha
 feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
 `platform`. A folder holds at most about 25 files; split it by subject before that.
 
+## What a screen reader hears
+
+`platform/announce/` says what happens without being asked; the rest is told by names. `tests/helpers/ears.py` reads the
+browser's accessibility tree and names what could not be told: the page and phone journeys of `tests/e2e/` call it at
+every stop and expect nothing.
+
+- Every button, field, tab, picture and dialog has a name in the language of the page. Two of a kind in one place have
+  two names: a button in a row says of which row it is (`aria-describedby`, or the name of the thing in its own).
+- The name comes first, then what it is, how it stands and what is new: `rowWords` in `design/stateWords.js`.
+- A colour, a dot or an icon that means something has words too. What only decorates is `aria-hidden`; an `ElIcon` is
+  hidden by itself (`platform/announce/heardParts.js`).
+- A tooltip that repeats the name is not read a second time; the same file sees to it.
+- `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
+  approvals and refusals do.
+- A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+- A page has one `main`. What opens over it takes the focus and gives it back.
+
 ## Sizes of text
 
 A text takes its size from what it is, with a class of the scale (`uno.config.js`; the sizes themselves are the

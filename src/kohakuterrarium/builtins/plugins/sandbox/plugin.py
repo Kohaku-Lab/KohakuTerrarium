@@ -47,7 +47,7 @@ from kohakuterrarium.modules.sandbox.profile import (
     SandboxProfile,
     current_syscall,
 )
-from kohakuterrarium.modules.sandbox.services import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
@@ -461,14 +461,14 @@ class SandboxPlugin(BasePlugin):
         *,
         write_allow: Sequence[str] = (),
     ) -> list[str]:
-        """See :class:`~kohakuterrarium.modules.sandbox.services.ProgramPolicy`."""
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
         if not self._enabled:
             return argv
         self._judge_command(argv)
         return self._confine(argv, folder, own=write_allow, started_elsewhere=True).argv
 
     def limits_for(self, folder: Path | None) -> FolderLimits:
-        """See :class:`~kohakuterrarium.modules.sandbox.services.ProgramPolicy`."""
+        """See :class:`~kohakuterrarium.utils.policies.ProgramPolicy`."""
         if not self._enabled or self._audit:
             return FolderLimits()
         cwd = self._live_cwd()
