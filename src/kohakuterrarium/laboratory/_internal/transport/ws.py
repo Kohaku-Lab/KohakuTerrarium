@@ -271,10 +271,9 @@ class WebSocketTransport:
             ws = await _ws_connect(
                 addr,
                 max_size=LAB_WS_MAX_SIZE,
-                create_connection=_HeardByClient,
                 ping_interval=PING_SECONDS,
                 ping_timeout=None,
-                **await to_socket(addr),
+                **await to_socket(addr, _HeardByClient),
             )
         except (OSError, InvalidURI, InvalidHandshake) as exc:
             _log.debug("ws connect failed", addr=addr, error=str(exc))
