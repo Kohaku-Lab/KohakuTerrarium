@@ -27,7 +27,7 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copies
 from kohakuterrarium.studio.persistence.artifacts.source import pearl_source
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id, creatures_in
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -136,7 +136,7 @@ async def list_session_pearls(
     request says why.
     """
     scope = record_of(service).team_of(service, session_id)
-    ids = [c.creature_id for c in await service.list_creatures() if c.graph_id in scope]
+    ids = [c.creature_id for c in await creatures_in(service, scope)]
     copies = await kept_copies(service, session_id)
     if not ids and not copies:
         raise HTTPException(404, f"Session not found: {session_id}")

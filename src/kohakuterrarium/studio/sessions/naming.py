@@ -174,7 +174,7 @@ async def rename_remote_creature(
     except NodeOperationError:
         return _shown_as(meta_registry, home_lookup, creature_id, name)
     # The host finds creatures by name too.
-    known = await service.list_creatures()
+    known = await service.list_creatures(nodes={home_lookup.get(creature_id)})
     session_id = status["graph_id"]
     alone = not team and sum(info.graph_id == session_id for info in known) == 1
     if (meta := meta_registry.get(session_id)) is not None:

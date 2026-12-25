@@ -81,7 +81,8 @@ async def stop_returned(
         forget_graphs(service, [session_id])
         return
     if session_id not in meta:
-        await _enter(service, node_id, await service.list_creatures())
+        there = await service.list_creatures(nodes={node_id})
+        await _enter(service, node_id, there)
     await stop_members(service, [session_id], **how)
 
 

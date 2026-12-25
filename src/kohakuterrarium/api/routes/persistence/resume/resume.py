@@ -1092,7 +1092,7 @@ async def _resume_with_workers(
     list_creatures = getattr(service, "list_creatures", None)
     if callable(list_creatures):
         try:
-            roster = await list_creatures()
+            roster = await list_creatures(nodes={on_node})
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,
