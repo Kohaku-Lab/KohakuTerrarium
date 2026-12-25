@@ -171,7 +171,7 @@ export function createSessionV2({
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        !!useClusterStore().oneThere(homes) &&
+        homes.some(useClusterStore().isThere) &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },

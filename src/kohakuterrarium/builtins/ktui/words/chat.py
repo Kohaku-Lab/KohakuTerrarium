@@ -164,7 +164,7 @@ WORDS = {
         "läuft noch: {names}",
     ),
     "exit {code}": (
-        "結束代碼 {code}",
+        "結束碼 {code}",
         "退出码 {code}",
         "終了コード {code}",
         "종료 코드 {code}",

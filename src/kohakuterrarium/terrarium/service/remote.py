@@ -27,7 +27,7 @@ engine over the wire is a destructive operation that belongs in
 explicit admin tooling, not the standard service surface.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -928,9 +928,10 @@ class RemoteTerrariumService(
         return unpack_channel_info(body["channel"])
 
     async def rename_channel(
-        self, graph_id: str, old: str, new: str, *, across: bool = False
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
     ) -> str:
-        body = {"graph_id": graph_id, "name": old, "new_name": new, "across": across}
+        body = {"graph_id": graph_id, "name": old, "new_name": new}
+        body |= {"team": sorted(team)} if team else {}
         answer = await self._req("rename_channel", body)
         error = answer.get("error")
         if error and error.get("kind") == "conflict" and error.get("code"):

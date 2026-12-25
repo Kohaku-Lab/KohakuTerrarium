@@ -78,6 +78,15 @@ it.each([
   expect(text).not.toMatch(/ERROR|permgate/)
 })
 
+it("says how a program ended without the server's sentence, and another error as it is", () => {
+  const failure = (result) =>
+    mountBlock({ type: "tool", kind: "tool", name: "bash", status: "error", result }, false)
+      .find("[data-testid=tool-failure]")
+      .text()
+  expect(failure("ERROR: Command exited with code -1\nTraceback")).toBe("exit code -1")
+  expect(failure("ERROR: No such file")).toBe("No such file")
+})
+
 it("shows a real error and an output that quotes a refusal as they are", () => {
   const quoted = "permgate: tool write blocked by user (deny)."
   expect(

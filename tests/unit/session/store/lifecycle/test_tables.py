@@ -46,6 +46,7 @@ def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch
         assert seen["events"] == {
             **policy["events"].kvault_options(),
             "page_size": SESSION_PAGE_SIZE,
+            "enable_wal": True,
         }
         store.meta["k"] = {"packed": True}
         assert store.meta["k"] == {"packed": True}
