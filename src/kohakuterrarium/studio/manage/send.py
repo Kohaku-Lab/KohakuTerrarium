@@ -14,6 +14,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.modules.output.questions.model import is_question_id
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
 from kohakuterrarium.studio.manage.point.point import beside_a_link
@@ -76,6 +77,8 @@ async def send(
         raise InvalidRequestError(
             "Files go to the user or a chat app. To a creature, write their paths"
         )
+    if written := _to_manager(service, caller, to, text):
+        return written
     views = await sessions(service)
     # The id alone says which question it is; an address may stand before it.
     session, _, named = to.rpartition("/")
@@ -91,6 +94,10 @@ async def send(
     view = target.view
     if caller.home and caller.home in view.graphs:
         raise InvalidRequestError("That is your own session. To the user: to='user'")
+    if target.member is not None:
+        lives = letters.manager_of(as_engine(service), target.member.id)
+        if written := _to_manager(service, caller, lives, text):
+            return written
     hears = book.follow(view, always=False)
     did = {"do": "wrote", "session": view.word, "title": view.title, "text": text}
     if target.channel:
@@ -116,6 +123,23 @@ async def send(
             f"{who} {'reads it during its current turn' if said.busy else 'has it'}."
         )
     return Outcome(f"{answer} {WOKEN}" if hears else answer, did=did)
+
+
+def _to_manager(service: Any, caller: Caller, name: str, text: str) -> Outcome | None:
+    """Leave a letter for another manager, ``None`` when nobody is called so."""
+    if not letters.write(as_engine(service), name, caller.name, text):
+        return None
+    return Outcome(
+        f"{name} has it and reads it when it wakes next. It writes back if your words "
+        "ask for something; do not wait for it.",
+        did={
+            "do": "wrote",
+            "session": name,
+            "title": name,
+            "text": text,
+            "letter_to": name,
+        },
+    )
 
 
 def waits_for(machine: str) -> str:

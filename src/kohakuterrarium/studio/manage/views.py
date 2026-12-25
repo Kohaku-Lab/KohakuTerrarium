@@ -149,6 +149,8 @@ class SessionView:
     # The other machine its folder is on; empty for this computer.
     folder_on: str = ""
     started_by: dict[str, Any] = field(default_factory=dict)
+    # The Gems whose own session it is.
+    home_of: str = ""
 
     @property
     def machines(self) -> list[str]:
