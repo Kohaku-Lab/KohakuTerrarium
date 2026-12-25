@@ -5,8 +5,8 @@ import { modeOf } from "@/features/room/model/useRoomMembers"
 
 const MODES = ["both", "listen", "send"]
 
-/** `chat` is the chat store: a member at work can be stopped there. */
-export function memberActions({ people, name, t, chat, open }) {
+/** `chat` is the chat store: a member at work can be stopped there. `say` has the texts of the whole page. */
+export function memberActions({ people, name, t, say, chat, open }) {
   const member = people.members.value.find((m) => m.name === name)
   if (!member) return []
   const mode = modeOf(member)
@@ -22,7 +22,18 @@ export function memberActions({ people, name, t, chat, open }) {
       on: id === mode,
       run: () => people.setMode(name, id),
     })),
-    { id: "open", label: t("room.openChat", { name }), line: true, run: open },
+    ...(member.listens
+      ? [
+          {
+            id: "reading",
+            label: say("attention.whenItReads"),
+            line: true,
+            on: people.reading.value === name,
+            run: () => (people.reading.value = people.reading.value === name ? "" : name),
+          },
+        ]
+      : []),
+    { id: "open", label: t("room.openChat", { name }), line: !member.listens, run: open },
     { id: "leave", label: t("room.leave"), danger: true, run: () => people.leave(name) },
   ]
 }

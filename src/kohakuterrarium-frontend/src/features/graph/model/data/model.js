@@ -226,6 +226,7 @@ export function buildGraphModel(snapshot, asks = saysItAsks) {
         messageCount: raw.message_count || 0,
         creatorId: raw.creator || null,
         closed: !!raw.closed,
+        attention: raw.attention || null,
         senders: [],
         listeners: [],
       }

@@ -64,7 +64,7 @@ watch(() => props.channel, close)
 const actions = computed(() => {
   const name = menu.value?.name
   if (!name) return []
-  return memberActions({ people, name, t, chat: ctx.chat, open: () => ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName)) })
+  return memberActions({ people, name, t, say: it, chat: ctx.chat, open: () => ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName)) })
 })
 /** Show a message in the conversation the panel belongs to. */
 function goTo(message) {

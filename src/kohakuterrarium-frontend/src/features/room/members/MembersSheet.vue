@@ -26,12 +26,14 @@ import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** A channel on a phone: a field to find messages, what was decided, who is in it, and for one member what it does here. */
 const props = defineProps({ channel: { type: String, required: true } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const people = useRoomMembers(ctx, () => props.channel)
 const picked = ref("")
 
@@ -41,6 +43,7 @@ const actions = computed(() =>
         people,
         name: picked.value,
         t,
+        say: it,
         chat: ctx.chat,
         open: () => {
           ctx.chat.openTab(tabKeyFor(picked.value, ctx.chat._rootSourceName))

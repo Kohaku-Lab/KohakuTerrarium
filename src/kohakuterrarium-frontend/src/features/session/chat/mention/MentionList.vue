@@ -2,8 +2,8 @@
   <div :id="listId" class="kt-mentions kt-v2-float kt-v2-edge" role="listbox" :aria-label="t('reference.pick')" data-test="mentions" @mousedown.prevent>
     <button v-for="(option, i) in options" :id="`${listId}-${i}`" :key="option.key" :ref="(el) => (rows[i] = el)" type="button" role="option" class="kt-mentions__row" :class="{ 'is-on': i === selected }" :aria-selected="i === selected" :data-test="option.kind === 'member' ? `room-name-${option.member.name}` : `mention-file-${option.file.shown}`" :title="option.file?.shown" @mousemove="$emit('select', i)" @click="$emit('choose', option)">
       <template v-if="option.kind === 'member'">
-        <RoomFace :name="option.member.name" class="!w-6 !h-6" /><span class="flex-1 min-w-0 truncate">{{ option.member.name }}</span
-        ><span class="shrink-0 kt-text-caption text-warm-500">{{ v2t(`room.mode.${modeOf(option.member)}`) }}</span>
+        <span v-if="option.member.everybody" class="i-carbon-events shrink-0 w-6 text-warm-500" /><RoomFace v-else :name="option.member.name" class="!w-6 !h-6" /><span class="flex-1 min-w-0 truncate">{{ option.member.name }}</span
+        ><span class="shrink-0 kt-text-caption text-warm-500">{{ option.member.everybody ? t("attention.everybody") : v2t(`room.mode.${modeOf(option.member)}`) }}</span>
       </template>
       <template v-else>
         <span class="i-carbon-document shrink-0 w-6 text-warm-500" /><span class="min-w-0 truncate" :class="option.file.folder ? 'max-w-[70%] shrink-0' : 'flex-1'"

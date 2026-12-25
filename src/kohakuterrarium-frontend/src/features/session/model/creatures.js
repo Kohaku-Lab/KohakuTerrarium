@@ -65,6 +65,7 @@ export function besideSoleName(instance, name) {
 export function channelMembers(instance, channel, rootName = null) {
   return (instance?.creatures || [])
     .map((c) => ({
+      id: c.creature_id || c.id || c.name,
       name: c.name,
       key: tabKeyFor(c.name, rootName),
       status: creatureStatus(c),
