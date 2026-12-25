@@ -10,10 +10,9 @@ from pathlib import Path
 from kohakuterrarium.session.pearls.record import EVENT_TYPE as PEARL
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
-from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_runs
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said_in,
     heard_before,
@@ -45,7 +44,7 @@ def _snapshot_entry(store: SessionStore, known: dict | None) -> SessionIndexEntr
         heard=heard,
         has_vector_index=vectors,
         exchange=_listing_exchange(conversation, meta),
-        run=read_run(store, primary_agent(meta)),
+        runs=saved_runs(store.state.get, meta),
     )
 
 

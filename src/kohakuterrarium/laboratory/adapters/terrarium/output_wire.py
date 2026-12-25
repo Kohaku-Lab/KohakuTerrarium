@@ -370,9 +370,9 @@ class TerrariumOutputWireAdapter:
         if event.context.get(WAITS):
             creator = self._engine._creatures[target_creature_id]
             with self._seen.taking(key):
-                leave_note(creator, source_id, event.get_text_content())
+                leave_note(creator, source_id, text := event.get_text_content())
             await until_kept(target_agent)
-            go_up(self._engine, creator)
+            go_up(self._engine, creator, stands=bool(text))
             return {"delivered": True}
         if not getattr(target_agent, "_running", False):
             return {"delivered": False, "error": "target not running"}

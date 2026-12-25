@@ -73,6 +73,22 @@ def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_uncl
     assert read.unclear == {"u"} and read.asked == {"t": ASKED}
 
 
+def test_what_one_restart_cut_off_is_one_notification_for_all_sessions():
+    def told(rows, words):
+        ((_, item),) = read_items(rows, {}).items.items()
+        return json.loads(opening(item, _device(words)))
+
+    cut = {"id": "cut_off:b1", "creatures": ["ann", "bob"], "at": 1.0}
+    rows = [_row(id=name, cut_off=[cut]) for name in "stu"]
+    words = {"cutOffBody": "{target} was cut off", "cutOffMany": "{n} were cut off"}
+    about = told(rows, words)
+    assert (about["id"], about["body"]) == ("cut_off:b1", "3 were cut off")
+    body = told(rows[:1], words)["body"]
+    assert "ann, bob" in body and body.endswith("was cut off")
+    # A device that signed up before these words were there is told all the same.
+    assert told(rows[:1], {"waitingBody": "{target} waits"})["body"].endswith("waits")
+
+
 def test_two_compared_generations_of_one_creature_are_told_apart():
     made = {"id": "0001", "at": ASKED, "by": "keeper", "why": "Rather\n a fish"}
     clock = datetime.fromisoformat(ASKED).astimezone().strftime("%H:%M")
