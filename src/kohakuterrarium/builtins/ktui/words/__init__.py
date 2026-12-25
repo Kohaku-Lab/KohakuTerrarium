@@ -31,6 +31,7 @@ from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.session import open_words
 from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.file.computer import computer_refusal
@@ -92,7 +93,7 @@ def said_by_server(detail: str) -> str:
     for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
-    return config_words.translated(detail)
+    return open_words.translated(detail) or config_words.translated(detail)
 
 
 def reason_of(error: BaseException) -> str:
