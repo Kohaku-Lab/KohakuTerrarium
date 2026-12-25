@@ -9,7 +9,12 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines.holder import MACHINE_KEYS, TEAM_KEY, given_to
+from kohakuterrarium.session.machines.holder import (
+    MACHINE_KEYS,
+    TEAM_KEY,
+    TOLD_KEY,
+    given_to,
+)
 from kohakuterrarium.session.machines.told import note_told
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
@@ -36,6 +41,7 @@ _MIRROR_KEYS = (
     "pwd",
     *MACHINE_KEYS,
     TEAM_KEY,
+    TOLD_KEY,
     "conversation_open",
     "status",
     "last_active",

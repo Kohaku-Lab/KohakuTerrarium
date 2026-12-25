@@ -74,6 +74,7 @@ from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines.holder import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.machines.holder import TOLD_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
@@ -2853,6 +2854,7 @@ def _saved_meta(sessions: Path, sid: str) -> dict:
     meta.pop("last_active", None)
     # Counts the checkpoints, also those that changed nothing else.
     meta[MANIFEST_KEY] = {**(meta.get(MANIFEST_KEY) or {}), "revision": 0}
+    (meta.get(TOLD_KEY) or {}).pop(MANIFEST_KEY, None)
     return meta
 
 
