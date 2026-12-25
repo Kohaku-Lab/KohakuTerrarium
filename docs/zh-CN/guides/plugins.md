@@ -96,6 +96,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_termination_check()` | 返回 callable 或 `None` | 参与决定这次运行是否该停止 |
 | `get_tool_visibility(context)` | 返回 `ToolVisibility \| None` | 限制模型看到的工具目录，包括原生 schema 与提示词（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定的工具） |
 | `contribute_tools()` | 返回 `list[BaseTool]` | 加入插件启用期间存在的工具 |
+| `contribute_subagents(folders)` | 返回 `list[SubAgentConfig]` | 加入子代理，也可以依 Agent 工作的项目而定 |
 | `contribute_user_commands()` | 返回 `dict[name, UserCommand]` | 加入给用户的斜线命令 |
 | `runtime_services(context)` | 返回 `dict[str, Any]` | 通过 `ToolContext` 提供工具可以使用的东西 |
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#提供提示词) |
@@ -434,19 +435,22 @@ Sandbox 用两个 hook：
 
 ## 工具来源与关闭工具
 
-每个已注册的工具都带有来源标签，说明是谁把它放进来的：
+每个已注册的工具和子代理都带有来源标签，说明是谁把它放进来的：
 
 | 标签 | 来源 |
 |------|------|
 | `builtin` | 框架工具：配置中声明的内置工具、触发器工具、供应商原生工具，或框架自行注册的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安装包 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该包文件夹内的模块文件）。没有任何已安装包认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
 | `custom:<creature>` | 来自所有已安装包之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
+| `project:<file>` | 项目放在这个文件里的子代理，见[项目的子代理](sub-agents.md#项目的子代理)。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
+终端里写成“内置”“插件 browser”“包 demo”这样的字。
+
 `/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。供应商原生工具栏在
-*Native tools* 下，一般工具栏在 *工具* 下。任何工具都可以针对单一 Agent 关闭，
+*供应商原生工具* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一个都可以针对单一 Agent 关闭，
 包括插件没有替换掉的工具：
 
 ```

@@ -160,7 +160,9 @@ class TUIInput(BaseInputModule):
     ) -> None:
         text = result.error or result.output
         if self._tui and text:
-            self._tui.add_system_notice(text, command=name, error=bool(result.error))
+            self._tui.add_system_notice(
+                text, command=f"/{name}", error=bool(result.error)
+            )
 
     @property
     def exit_requested(self) -> bool:
@@ -236,10 +238,12 @@ class TUIInput(BaseInputModule):
                 if result is not None:
                     if result.error:
                         self._tui.add_system_notice(
-                            result.error, command=cmd_name, error=True
+                            result.error, command=f"/{cmd_name}", error=True
                         )
                     elif result.output and result.consumed:
-                        self._tui.add_system_notice(result.output, command=cmd_name)
+                        self._tui.add_system_notice(
+                            result.output, command=f"/{cmd_name}"
+                        )
                     if self._exit_requested:
                         return None
                     if result.consumed:

@@ -353,9 +353,14 @@ async def _rows(url: str, path: str) -> list[dict]:
     return [row for row in listed or [] if isinstance(row, dict)]
 
 
+# What the lists call a session by, as the page does: the first of these that it has.
+_CALLED = ("title", "summary", "preview")
+
+
 async def _with_names(url: str) -> list[dict]:
-    """The running sessions, each with the name of its file as ``saved_name`` and how much
-    waits for the user in it as ``to_decide``."""
+    """The running sessions, each with the name of its file as ``saved_name``, what it is
+    called as ``shown``, how much waits for the user in it as ``to_decide`` and
+    whether KT keeps it for itself (``kept``)."""
     running, opened = await asyncio.gather(
         running_sessions(url), _rows(url, "/api/sessions/open")
     )
@@ -365,7 +370,9 @@ async def _with_names(url: str) -> list[dict]:
             **one,
             "url": url,
             "saved_name": row.get("saved_name") or "",
+            "shown": next(filter(None, map(row.get, _CALLED)), ""),
             "to_decide": row.get("to_decide") or 0,
+            "kept": bool(row.get("kept_by")),
         }
         for one in running
         for row in [rows.get(one["session_id"]) or {}]

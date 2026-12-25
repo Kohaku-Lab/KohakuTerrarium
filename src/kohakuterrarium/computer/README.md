@@ -311,10 +311,12 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
   program with a window drew on each card, and names those on another than the one with the
   most memory. The creature gets the two ways to choose the card in `screen.note`.
-
-  A step of one or two pixels within half a second of the user's own movement, whose input
-  Windows tells later than that, is counted and does not stop. After a stop no step is done
-  until the user presses **Go on**.
+- **Typing.** `hand/fields.py` asks UI Automation whether a field for text has the keyboard:
+  it gets characters. Any other program gets keys by their place, as Blender and MuseScore
+  read nothing else. `hand/letters.py` gives the window the keyboard of a language without
+  an input method meanwhile, if the user has one. If not, and the input method composes,
+  characters are sent, which Blender's console ignores. What changed nothing on the screen
+  is told, for `type` and for `key`.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.
 
@@ -334,9 +336,6 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
-- **Input times** of Windows come in steps of about 16 ms. With a hand on the mouse the
-  oldest of 9,512 was 62 ms old, and one move of a pixel in another half hour 79 ms.
-- **Not tried on a real seat**: the question for an administrator, the password with this
-  holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
-  come and go, more than a few minutes of work with this hand, and the watch of the pointer
-  with a hand on the mouse.
+- **Not tried on a real seat**: the question for an administrator, the sound switch of the
+  holder, signing out, switching seats off, a lock, sleep, monitors that come and go, and
+  more than a few minutes of work with this hand.

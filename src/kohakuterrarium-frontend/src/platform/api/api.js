@@ -680,6 +680,14 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Take the answer to a question out of the messages that wait for a machine. */
+  async withdrawAnswer(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
   /** Files that differ from the last commit where the creature works; `root` picks another repository. */
   async getChanges(sid, cid, { root = "" } = {}) {
     const { data } = await api.get(

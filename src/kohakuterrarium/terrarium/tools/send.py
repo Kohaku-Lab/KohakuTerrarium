@@ -24,6 +24,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
 from kohakuterrarium.terrarium.tools.across import host_link, link_of
@@ -174,6 +175,7 @@ class SendChannelTool(BaseTool):
                 "message": {"type": "string"},
                 "metadata": {"type": "object"},
                 "reply_to": {"type": "string"},
+                "decision": {"type": "boolean"},
             },
             "required": ["channel", "message"],
         }
@@ -251,12 +253,15 @@ class SendChannelTool(BaseTool):
         if ch is None:
             return err(f"channel {channel_name!r} not registered live")
         metadata = args.get("metadata") or {}
+        metadata = dict(metadata) if isinstance(metadata, dict) else {}
+        if args.get("decision") in (True, "true"):
+            metadata[DECISION] = True
         reply_to = args.get("reply_to") or None
         msg = ChannelMessage(
             sender=gctx.caller.name,
             sender_id=gctx.caller.creature_id,
             content=message,
-            metadata=metadata if isinstance(metadata, dict) else {},
+            metadata=metadata,
             reply_to=reply_to,
         )
         sent = await send_and_confirm(ch, msg)

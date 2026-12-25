@@ -98,6 +98,7 @@ import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT } from "@/features/shell/store/projects"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -268,7 +269,7 @@ async function openSession(pearl) {
   } catch (err) {
     if (err?.response?.status === 404) await load(true)
     if (!error.value && !sessions.value[pearl.session]) ElMessage.warning(t("pearl.list.gone"))
-    else ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    else tellNotResumed(t, err)
   } finally {
     opening.value = null
   }

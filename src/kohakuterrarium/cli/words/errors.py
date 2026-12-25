@@ -57,6 +57,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이해할 수 없습니다: {what}",
         "Nicht verstanden: {what}",
     ),
+    "What to do is missing: {names}": (
+        "後面還要寫做什麼：{names}",
+        "后面还要写做什么：{names}",
+        "何をするかを続けて書いてください：{names}",
+        "무엇을 할지 이어서 적으세요: {names}",
+        "Es fehlt, was zu tun ist: {names}",
+    ),
     "Missing: {what}": (
         "還缺少：{what}",
         "还缺少：{what}",

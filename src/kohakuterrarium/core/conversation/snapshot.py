@@ -17,8 +17,8 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
-from kohakuterrarium.session.history.told import ended_jobs, job_of, running_words
-from kohakuterrarium.session.store.events.digest import STUB_FLAG
+from kohakuterrarium.session.history.told import ended_jobs, running_words
+from kohakuterrarium.session.store.events.digest import STUB_FLAG, job_of
 from kohakuterrarium.session.store.records.snapshot import load_records
 
 
@@ -399,7 +399,7 @@ def _repair_checkpoint_results(
         metadata = message.get("metadata") or {}
         if metadata.get("tool_result_phase") != "pending":
             continue
-        job = str(metadata.get("job_id") or metadata.get("call_id") or "")
+        job = job_of(metadata)
         if job and job not in delivered and provider_id not in delivered:
             slots.setdefault(job, []).append(index)
     if not slots:
@@ -932,12 +932,12 @@ def prepare_snapshot(
         delivered = delivered_jobs(messages) if keep_delivered_pending else set()
         delivered |= told
         pending = {
-            str(job)
+            job
             for message in messages
             if (metadata := message.get("metadata") or {}).get("tool_result_phase")
             == "pending"
-            and (job := metadata.get("job_id") or metadata.get("call_id"))
-            and str(job) not in delivered
+            and (job := job_of(metadata))
+            and job not in delivered
             and str(message.get("tool_call_id") or "") not in delivered
         }
         if any(job_of(event) in pending for event in open_results):

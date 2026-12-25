@@ -345,7 +345,7 @@ describe("PearlsPage", () => {
     tabs.createSession.mockRejectedValueOnce(new Error("machine away"))
     await openSession(w, "d2")
     await flushPromises()
-    expect(ElMessage.error.mock.lastCall[0]).toContain("machine away")
+    expect(ElMessage.error.mock.lastCall[0].message).toContain("machine away")
     expect(tile(w, "d2").attributes("aria-busy")).toBe("false")
     expect(w.find('[data-test="pearl-session-d2"]').attributes("disabled")).toBeUndefined()
   })

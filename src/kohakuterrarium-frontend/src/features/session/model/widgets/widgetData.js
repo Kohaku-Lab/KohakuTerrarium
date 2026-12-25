@@ -99,7 +99,7 @@ export function artifactViewer(art) {
   return "code"
 }
 
-const MODULE_TYPE_ORDER = ["plugin", "native_tool", "tool", "trigger"]
+const MODULE_TYPE_ORDER = ["plugin", "native_tool", "tool", "subagent", "trigger"]
 
 /** Modules grouped by type (plugins first), each group by priority then name: [{type, items}]. */
 export function moduleGroups(modules = []) {

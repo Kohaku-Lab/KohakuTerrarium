@@ -11,6 +11,7 @@ mod dialogs;
 mod dragout;
 mod files;
 mod hud;
+mod leave;
 mod material;
 mod menu;
 mod navigation;
@@ -275,7 +276,7 @@ pub fn run() {
                 tauri::WindowEvent::Destroyed => {
                     #[cfg(windows)]
                     crate::popout_chip::close(window.app_handle());
-                    window.app_handle().exit(0)
+                    leave::exit(window.app_handle(), 0)
                 }
                 _ => {}
             }
@@ -322,10 +323,7 @@ pub fn run() {
         .expect("failed to build the KohakuTerrarium desktop app");
 
     app.run(|app, event| match event {
-        RunEvent::Exit => {
-            popout::remember(app);
-            app.state::<Backend>().stop();
-        }
+        RunEvent::Exit => leave::loop_ended(app),
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => opens::deliver(app, opens::from_file_urls(&urls)),
         _ => {}

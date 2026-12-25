@@ -73,6 +73,11 @@ function _stableStringify(value) {
   return JSON.stringify(value)
 }
 
+/** The job a recorded event is about; empty for one that is about none. */
+export function jobOf(event) {
+  return event.call_id || event.job_id || ""
+}
+
 /** Fields that identify a stored row rather than what it records. */
 const _ROW_FIELDS = new Set(["event_id", "ts"])
 

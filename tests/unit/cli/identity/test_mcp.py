@@ -58,7 +58,7 @@ def test_logout_forgets_the_login_of_the_server_that_is_meant(kt, agent, monkeyp
     assert kt("mcp", "logout", "remote", "--agent", agent)[0] == 0
     assert left == ["https://mcp.example/mcp", "https://own.example"]
     code, said = kt("mcp", "logout", "ghost")
-    assert code == 1 and "ghost" not in said and len(left) == 2
+    assert code == 1 and "no MCP server ghost" in said and len(left) == 2
 
 
 def test_a_logout_that_failed_is_not_told_as_done(kt, monkeypatch):
@@ -68,4 +68,4 @@ def test_a_logout_that_failed_is_not_told_as_done(kt, monkeypatch):
     monkeypatch.setattr(oauth, "logout", fail)
     save_servers([REMOTE])
     code, said = kt("mcp", "logout", "remote")
-    assert code == 1 and "MCP logout failed" in said and "cleared" not in said
+    assert code == 1 and "could not be removed" in said and SECRET not in said

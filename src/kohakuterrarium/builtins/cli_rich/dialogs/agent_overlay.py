@@ -30,13 +30,14 @@ from kohakuterrarium.builtins.cli_rich.creature_status import (
     CreatureStatus,
     StatusState,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 _GROUP_ORDER: list[StatusState] = ["waiting", "working", "idle", "stopped"]
 _GROUP_LABEL: dict[StatusState, str] = {
-    "waiting": "Needs input",
-    "working": "Working",
-    "idle": "Idle",
-    "stopped": "Stopped",
+    "waiting": "a question for you",
+    "working": "working",
+    "idle": "idle",
+    "stopped": "stopped",
 }
 _GROUP_STYLE: dict[StatusState, str] = {
     "waiting": "bold yellow",
@@ -174,26 +175,26 @@ def render_overlay(state: AgentOverlayState) -> RenderableType:
     """Build a Rich renderable for the overlay (caller wraps in a Float)."""
     visible = state.visible()
     rows: list[RenderableType] = []
-    rows.append(Text(f" Filter: {state.filter_text or '(none)'}", style="dim"))
+    rows.append(Text(f" {say('filter')}: {state.filter_text or '-'}", style="dim"))
     rows.append(Text(""))
     if not visible:
-        rows.append(Text(" No creatures match the filter.", style="dim"))
+        rows.append(Text(f" {say('No creature fits the filter.')}", style="dim"))
     else:
         for group in _GROUP_ORDER:
             members = [s for s in visible if s.state == group]
             if not members:
                 continue
-            rows.append(Text(f" {_GROUP_LABEL[group]}", style=_GROUP_STYLE[group]))
+            rows.append(Text(f" {say(_GROUP_LABEL[group])}", style=_GROUP_STYLE[group]))
             for s in members:
                 rows.append(_row_text(s, s.creature_id == state.selected_id))
             rows.append(Text(""))
     rows.append(
         Text(
-            " ↑↓ select  Space peek  Enter focus  Esc close",
+            say(" ↑↓ choose  Space look inside  Enter go there  Esc close"),
             style="dim",
         )
     )
-    return Panel(Group(*rows), title="Creatures", border_style="cyan")
+    return Panel(Group(*rows), title=say("Creatures"), border_style="cyan")
 
 
 class AgentOverlay:

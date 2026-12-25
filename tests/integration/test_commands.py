@@ -774,19 +774,16 @@ class TestCommandsIntegration:
         asst = _assistant_text(agent)
 
         # read_job rendered the completed job's exact output + exit code.
-        assert "## Job job_done_1 Output" in asst
+        assert "## job_done_1 - OK" in asst
         assert "line-zero\nline-one\nline-two\nline-three" in asst
-        assert "Exit code: 0" in asst
 
         # --lines 2 --offset 1 sliced the output to lines 1..2 only.
         assert "line-one\nline-two" in asst
-        # The sliced render dropped line-zero and line-three from THAT block.
-        # (The unsliced block above still has them — assert the slice block
-        # is present as a contiguous 2-line chunk.)
-        assert "```\nline-one\nline-two\n```" in asst
+        # The sliced render dropped line-zero and line-three from that block.
+        assert "## job_done_1 - OK\nline-one\nline-two\n" in asst
 
         # The errored job rendered the error branch.
-        assert "## Job job_errored_3 (error)" in asst
+        assert "## job_errored_3 - ERROR" in asst
         assert "Error: boom: the job blew up" in asst
 
         # The running job → "still running" status string, not an error.
@@ -808,7 +805,7 @@ class TestCommandsIntegration:
         assert "explore" in asst
 
         # [/wait] on an ALREADY-complete job returns its result immediately.
-        assert "## job_done_1 - DONE" in asst
+        assert "## job_done_1 - OK" in asst
         # [/wait] on an unknown id → clean command error.
         assert "[Command Error: Job not found: job_missing_xyz]" in asst
 
@@ -874,7 +871,7 @@ class TestCommandsIntegration:
             await wait_agent.stop()
         wait_asst = _assistant_text(wait_agent)
         # The poll loop saw the job flip to DONE and returned its result.
-        assert "## slow_job - DONE" in wait_asst
+        assert "## slow_job - OK" in wait_asst
         assert "slow job finished at last" in wait_asst
 
         # ─── parse_command_args + BaseCommand error handling ───

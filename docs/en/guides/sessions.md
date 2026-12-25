@@ -49,6 +49,37 @@ The end of its chat says which of these it is:
 
 A Gems or an outside agent that manages KT sees the same reasons when you ask it.
 
+## When you close the window
+
+A creature works in KT, not in the window. It goes on as long as the KT it runs in does:
+
+| You close | What your creatures do |
+|---|---|
+| A tab in KT, the browser, the page on the phone | They go on. Open KT again, and you see what they did |
+| The window of the installed desktop app | They stop with it and are saved. With Settings → **Desktop** → **Keep running in the tray** they go on, and also while a [Gems](gems.md) lives there |
+| The window of `kt app` | They stop with it and are saved, unless a Gems lives there |
+| The terminal with `kt web` | They stop and are saved |
+| The terminal after `kt serve start` | They go on until `kt serve stop` |
+| ktui or `kt run` | They stop and are saved. Those that run in a KT server go on there |
+| VS Code | They go on |
+| The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
+
+Sessions that ran come back when the same KT starts again, and a creature that was in the
+middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+
+## When you deleted a session
+
+A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
+on other machines go too. What is still there:
+
+- **What it changed in your folders.** Deleting a session touches none of it.
+- **Its pictures, videos and other files**, unless you ticked the box that deletes them too:
+  Settings → **Files** lists them.
+- **What you took out before**: a session you continued in a new one from the middle, an
+  exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+
+A session that you only closed is not deleted. It is in **History**.
+
 ## The `.kohakutr` file
 
 `.kohakutr` is a SQLite database (via KohakuVault). Its main tables:
@@ -344,6 +375,9 @@ kt resume ~/backup/run.kohakutr
 
 A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
 this computer; the list names its machine. `--here` goes on with it on this computer.
+
+A session that a KT on this computer runs already is shown from there, as `kt attach` does.
+With `--task`, or without a terminal, it says instead where the session is open.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 

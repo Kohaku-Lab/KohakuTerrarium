@@ -53,6 +53,35 @@ def jobs(shell: "KtuiShell") -> list[dict]:
     return out
 
 
+def members(shell: "KtuiShell", channel: str) -> set[str]:
+    """The ids of the creatures that hear a channel or send to it."""
+    graph = graph_of(shell)
+    if graph is None:
+        return set()
+    edges = (*graph.listen_edges.items(), *graph.send_edges.items())
+    return {cid for cid, names in edges if channel in names}
+
+
+def at_work_in(shell: "KtuiShell", channel: str) -> str:
+    """Who of a channel waits for the user, and who works."""
+    there = members(shell, channel)
+    asking = {id(p.view) for p in shell.interactions.items}
+    waits, works = [], []
+    for cid, entry in shell.entries.items():
+        if cid not in there:
+            continue
+        if id(entry.view) in asking:
+            waits.append(entry.view.name)
+        elif shell.is_busy(entry):
+            works.append(entry.view.name)
+    said = []
+    if waits:
+        said.append(say("waiting for your answer: {names}", names=", ".join(waits)))
+    if works:
+        said.append(say("working: {names}", names=", ".join(works)))
+    return " · ".join(said)
+
+
 def at_work(shell: "KtuiShell", everything: bool) -> str:
     """What the live row says beside the turn: how many calls run (``everything``), and what
     the calls of the creature on screen wait for."""

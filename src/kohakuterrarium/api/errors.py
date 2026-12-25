@@ -46,6 +46,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+open_in_all_languages = deferred("kohakuterrarium.session.open_words:in_all_languages")
 
 # Errors whose answer says more than a text.
 _WITH_CODE = (
@@ -106,12 +107,15 @@ def kt_error_status(exc: KTError) -> int:
 
 
 def _content(detail: Any) -> dict[str, Any]:
-    """The body of a refusal: ``detail`` in English, and ``said`` for a config error.
+    """The body of a refusal: ``detail`` in English, and ``said`` for a config error or a
+    session that is open elsewhere.
 
     ``said`` maps each language of the page to the same sentence.
     """
     text = detail.get("message") if isinstance(detail, dict) else detail
-    said = in_all_languages(text) if isinstance(text, str) else {}
+    said = {}
+    if isinstance(text, str):
+        said = in_all_languages(text) or open_in_all_languages(text)
     return {"detail": detail} | ({"said": said} if said else {})
 
 

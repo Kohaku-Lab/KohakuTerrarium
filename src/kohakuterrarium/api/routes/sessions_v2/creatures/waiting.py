@@ -22,6 +22,7 @@ from kohakuterrarium.studio.attach.held_inputs import (
     input_message,
     inputs_of_session,
     saved_addressee,
+    take_answer_back,
     take_back,
     waiting_inputs,
 )
@@ -40,12 +41,13 @@ router = Router()
 
 class TypedInput(BaseModel):
     """What a user typed; ``event_id`` is the page's own id for it, ``by`` which side
-    of KT it is."""
+    of KT it is, ``answers`` the frames of answers to questions given before it."""
 
     content: str | list[ContentPartPayload]
     event_id: str
     branch_view: dict[str, int] | None = None
     by: str | None = None
+    answers: list[dict[str, Any]] | None = None
 
     def to_frame(self, target: str) -> dict[str, Any]:
         """The frame a chat websocket would carry it in."""
@@ -138,3 +140,16 @@ async def take_input_back(
     """Withdraw an input that waits; ``withdrawn`` is false when it is on its way."""
     found, _node = await _find(service, session_id, creature_id)
     return {"withdrawn": take_back(service, found, event_id)}
+
+
+@router.delete("/{session_id}/creatures/{creature_id}/input/answers/{event_id}")
+async def take_answer_of_input_back(
+    session_id: str,
+    creature_id: str,
+    event_id: str,
+    service: TerrariumService = Depends(get_service),
+) -> dict:
+    """Take the answer to a question out of the inputs that wait."""
+    found, _node = await _find(service, session_id, creature_id)
+    take_answer_back(service, found, event_id)
+    return {"withdrawn": True}

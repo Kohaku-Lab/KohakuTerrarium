@@ -223,6 +223,9 @@ class WorkspaceController:
         agent._file_read_state = new_state
         executor._file_read_state = new_state
 
+        follow = getattr(agent, "refresh_project_subagents", None)
+        if callable(follow):
+            follow()
         if persist:
             self._tell(resolved)
 

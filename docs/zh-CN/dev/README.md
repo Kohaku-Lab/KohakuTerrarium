@@ -17,7 +17,7 @@ tags:
 - [内部结构](internals.md)：运行时各部分怎么接在一起：事件队列、控制器、工具、子代理和插件。
 - [依赖图](dependency-graph.md)：哪个模块可以导入哪个，以及检查它的测试。
 - [前端](frontend.md)：Vue 3 网页界面怎么分、状态放在哪里、怎么连 WebSocket。
-- [各语言的用词](../../en/dev/languages.md)（英文）：每种语言用哪些词、文字放在哪里。
+- [各语言的用词](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/dev/languages.md)（英文）：每种语言用哪些词、文字放在哪里。
 - [测试](testing.md)：三种测试（unit、integration、e2e）各测什么，以及 `ScriptedLLM` 等工具怎么用。
 - [Tauri 原始码开发模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面窗口里试你的修改。
 

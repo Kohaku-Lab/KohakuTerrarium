@@ -33,6 +33,9 @@ class _Tool:
 
 
 class _Registry:
+    def list_subagents(self):
+        return []
+
     def list_tools(self):
         return ["web_search"]
 
@@ -199,5 +202,5 @@ class TestModulePickerToolSwitch:
         _select(picker, "tool", "lab_query")
         agent.registry.unregister_tool("lab_query")
         picker.handle_text("t")
-        assert picker._flash.startswith("Toggle failed: Unknown tool")
+        assert picker._flash.startswith("Unknown tool")
         assert agent.disabled_tools == frozenset()
