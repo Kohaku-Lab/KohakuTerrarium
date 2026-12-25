@@ -129,13 +129,30 @@ def _installed(phone) -> dict:
     return _until(phone, lambda told: not told["kept"]["stage"])["kept"]
 
 
-def _signed_in(phone, code: str) -> dict:
-    phone.post(f"{PROGRAMS}/sign-in")
-    told = _until(phone, lambda told: told["sign_in"]["state"] == "waiting")
-    assert told["sign_in"]["url"] == "https://sign.in/page?state=1"
-    phone.post(f"{PROGRAMS}/sign-in/code", json={"code": code})
-    over = ("done", "failed")
-    return _until(phone, lambda told: told["sign_in"]["state"] in over)["sign_in"]
+def _read_until(terminal, done) -> str:
+    text = ""
+    while not done(text):
+        text += terminal.receive_json().get("data", "")
+    return text
+
+
+def _signed_in(phone, code: str) -> tuple[int, str]:
+    """Sign in as a page does that loses its line once: the exit code, and the words."""
+    address = "https://sign.in/page?state=1"
+    path = "/ws/programs/claude-code/sign-in"
+    for _ in range(2):
+        with phone.websocket_connect(path) as terminal:
+            _read_until(terminal, lambda text: "Paste code here >" in text)
+        assert phone.get(f"{PROGRAMS}/kept").json()["signing_in"]
+    with phone.websocket_connect(path) as terminal:
+        shown = _read_until(terminal, lambda text: "Paste code here >" in text)
+        assert shown.count(address) == 1
+        terminal.send_json({"type": "input", "data": f"{code}\r"})
+        text = ""
+        while (frame := terminal.receive_json())["type"] != "ended":
+            text += frame["data"]
+    assert not phone.get(f"{PROGRAMS}/kept").json()["signing_in"]
+    return frame["code"], text
 
 
 def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
@@ -147,12 +164,10 @@ def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
     assert maker.ranges == ["", "bytes=20000-"]
     assert not _row(phone)["usable"]
 
-    failed = _signed_in(phone, "wrong")
-    assert (failed["state"], failed["fault"]) == (
-        "failed",
-        "That code wasn't accepted.",
-    )
-    assert _signed_in(phone, "right")["state"] == "done"
+    code, text = _signed_in(phone, "wrong")
+    assert code == 1 and "That code wasn't accepted." in text
+    assert not _row(phone)["usable"]
+    assert _signed_in(phone, "right")[0] == 0
     assert _row(phone)["usable"]
 
     # A version that does not start here leaves the one that does.

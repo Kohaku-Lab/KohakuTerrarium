@@ -7,7 +7,6 @@ import asyncio
 from typing import Any
 
 from fastapi import Depends, HTTPException, Query
-from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.dependencies import may_change_host
@@ -23,12 +22,6 @@ kept = deferred_module("kohakuterrarium.studio.setup.kept")
 
 router = Router()
 _owner = [Depends(verify_admin_token)]
-
-
-class CodeBody(BaseModel):
-    """The code that the sign-in page of a program showed."""
-
-    code: str = Field(repr=False)
 
 
 @router.get("")
@@ -77,8 +70,8 @@ async def read_kept(program: str) -> dict[str, Any]:
 
     ``kept``: ``version``, ``newer``, ``size``, ``stage`` (``asking``, ``fetching``,
     ``unpacking``, ``trying`` or empty), ``done`` of ``total`` bytes, ``begun``,
-    ``fault`` and ``expects`` (``download``, ``size``). ``sign_in``: ``state``,
-    ``url`` and ``fault``, or null.
+    ``fault`` and ``expects`` (``download``, ``size``). ``signing_in``: whether it
+    waits for a login in its terminal, ``/ws/programs/{program}/sign-in``.
     """
     await kept.look_for_newer(program)
     return kept.view(program)
@@ -102,20 +95,6 @@ async def stop_kept(program: str) -> dict[str, Any]:
 async def remove_kept(program: str) -> dict[str, Any]:
     """Delete the program from the phone."""
     await kept.remove(program)
-    return kept.view(program)
-
-
-@router.post("/{program}/sign-in", dependencies=_owner)
-async def begin_sign_in(program: str) -> dict[str, Any]:
-    """Let the program ask for a login; its page comes as ``sign_in.url``."""
-    await kept.sign_in(program)
-    return kept.view(program)
-
-
-@router.post("/{program}/sign-in/code", dependencies=_owner)
-async def send_sign_in_code(program: str, body: CodeBody) -> dict[str, Any]:
-    """Hand the program the code that its page showed."""
-    await kept.send_code(program, body.code)
     return kept.view(program)
 
 

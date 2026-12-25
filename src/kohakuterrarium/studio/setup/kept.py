@@ -3,14 +3,16 @@
 import asyncio
 from typing import Any
 
+from starlette.websockets import WebSocket
+
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.hosting.on_phone.installed import PhoneProgram, phone_program
-from kohakuterrarium.hosting.on_phone.sign_in import SignIn
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
+from kohakuterrarium.studio.setup.sign_in_window import SignInWindow
 
 LOOK_SECONDS = 4
 
-_sign_ins: dict[str, SignIn] = {}
+_windows: dict[str, SignInWindow] = {}
 
 
 def kept_program(program: Program) -> PhoneProgram | None:
@@ -27,14 +29,14 @@ def _known(provider: str) -> tuple[Program, PhoneProgram]:
 
 
 def view(provider: str) -> dict[str, Any]:
-    """How far the program is: ``kept`` as in the list, and ``sign_in`` or None.
+    """How far the program is: ``kept`` as in the list, and whether it is ``signing_in``.
 
     Raises:
         NotFoundError: KT does not install this program on this device.
     """
     kept = _known(provider)[1]
-    asked = _sign_ins.get(provider)
-    return {"kept": kept.view(), "sign_in": asked.view() if asked else None}
+    window = _windows.get(provider)
+    return {"kept": kept.view(), "signing_in": bool(window and window.running)}
 
 
 async def look_for_newer(provider: str) -> None:
@@ -60,25 +62,24 @@ async def remove(provider: str) -> None:
     await asyncio.to_thread(kept.remove)
 
 
-async def sign_in(provider: str) -> None:
-    """Let the program ask for the login of the user, from the start."""
+async def show_sign_in(provider: str, client: WebSocket) -> None:
+    """Show ``client`` the terminal in which the program asks for its login.
+
+    A program that asks already goes on where it is.
+    """
     program, kept = _known(provider)
-    await end_sign_in(provider)
-    asked = SignIn(program.sign_in, lambda: kept.note_sign_in(True))
-    _sign_ins[provider] = asked
-    asked.begin()
-
-
-async def send_code(provider: str, code: str) -> None:
-    """Hand the program the code that its page showed."""
-    if asked := _sign_ins.get(provider):
-        await asked.send(code)
+    window = _windows.get(provider)
+    if window is None or not window.running:
+        window = SignInWindow(program.sign_in, lambda: kept.note_sign_in(True))
+        _windows[provider] = window
+        window.begin()
+    await window.show(client)
 
 
 async def end_sign_in(provider: str) -> None:
-    """End the program that waits for a login, and forget how it went."""
-    if asked := _sign_ins.pop(provider, None):
-        await asked.stop()
+    """End the program that waits for a login."""
+    if window := _windows.pop(provider, None):
+        await window.stop()
 
 
 def signed_out(program: Program) -> None:
@@ -93,8 +94,7 @@ __all__ = [
     "kept_program",
     "look_for_newer",
     "remove",
-    "send_code",
-    "sign_in",
+    "show_sign_in",
     "signed_out",
     "stop",
     "view",

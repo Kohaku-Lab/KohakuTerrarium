@@ -240,8 +240,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `GET /api/programs` | 可以當生物的 Claude Code、Codex 和 Antigravity，每個是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台機器上、有沒有登入。查詢參數：`lang`、`node`（一台已連接的機器）。 |
 | `POST /api/programs/{program}/prepare` | 缺少套件時安裝，檢查程式，並回傳啟動它的生物所需的 `{creature, models: [{id, name}], model}`；要使用者先做的事以 `{problem}` 回傳，和首次設定相同。`program` 是 `claude-code`、`codex` 或 `agy`。不會問任何模型。查詢參數：`lang`、`node`。 |
-| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手機的 KT App 裡，用於 `claude-code` 和 `agy`：查看程式的進度；安裝、更新到最新版本或繼續；刪除；中斷下載。都回傳 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, sign_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字串。`GET /api/programs` 的每一列也有同樣的 `kept`，在電腦上是 `null`，這時這些路由回傳 404。 |
-| `POST`、`DELETE /api/programs/{program}/sign-in`、`POST .../sign-in/code` | 同樣在那裡：讓程式要求登入、結束登入，以及把頁面上的代碼 `{code}` 交給它。回傳相同；`sign_in` 是 `null` 或 `{state, url, fault}`，`state` 是 `starting`、`waiting`、`checking`、`done` 或 `failed`。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手機的 KT App 裡，用於 `claude-code` 和 `agy`：查看程式的進度；安裝、更新到最新版本或繼續；刪除；中斷下載。都回傳 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字串。`GET /api/programs` 的每一列也有同樣的 `kept`，在電腦上是 `null`，這時這些路由回傳 404。 |
+| `DELETE /api/programs/{program}/sign-in` | 同樣在那裡：結束在終端機裡等待登入的程式，見 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。回傳相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 | `GET /api/lessons` | 使用者看過哪些頁面示範：`{new, way, seen}`。`new`：KT 第一次詢問時，他還沒有已儲存的工作階段。`way`：他想先要什麼，`creature`、`gem` 或空字串。`seen`：示範的 id。 |
 | `POST /api/lessons/way` | 使用者想先要什麼：`{way}`。 |
@@ -1305,6 +1305,12 @@ Response：`{"status": "removed", "name"}`。
 
 - 用戶端送出：`{"type": "input", "data": "ls\n"}` 與 `{"type": "resize", "rows", "cols"}`。
 - 伺服器送出：`{"type": "output", "data"}` 與 `{"type": "error", "data"}`。
+
+### `WS /ws/programs/{program}/sign-in`
+
+在手機的 KT App 裡，用於 `claude-code` 和 `agy`：程式本身要求登入的終端機。訊框和生物的終端機相同，
+最後是 `{"type": "ended", "code"}`，帶程式的結束代碼：登入成功是 0。用戶端離開後程式會繼續等 30 分鐘，
+下一個用戶端會再看到同一個問題。KT 不保存輸入的任何內容。
 
 ### `WS /ws/sessions/{session_id}/observer`
 

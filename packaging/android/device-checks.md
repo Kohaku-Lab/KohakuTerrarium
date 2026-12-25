@@ -56,7 +56,7 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 |---|---|
 | Settings, "Claude Code, Codex, agy …", "Work in a team", open the row, "Install here" | The download counts up; about 130 MB, then the first start |
 | During the download press "Stop", then "Go on with the download" | It goes on where it was |
-| "Sign in", "Open the page", sign in there, copy the code, paste it, "Check and use" | The row says "installed and signed in on this phone" |
+| "Sign in": the program itself opens in a terminal. "Open the page", sign in there, copy the code, come back, "Paste the code" | The row says "installed and signed in on this phone" |
 | "Use it", choose a model, start the session, ask for `git clone` of a small project and a file | The answer comes, the files are there |
 | Ask for something that takes a minute, turn the screen off, look again after two minutes | The turn is done |
 | Install a newer APK over it and open the session | It answers; nothing has to be installed or signed in again |

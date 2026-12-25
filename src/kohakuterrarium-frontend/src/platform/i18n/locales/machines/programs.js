@@ -49,8 +49,15 @@ export default {
     "kept.remove": "Remove",
     "kept.signIn": "Sign in",
     "kept.signIn.about":
-      "{program} is installed. It now asks for your login: sign in on its page in the browser, copy the code from there and paste it here. {program} keeps the login itself.",
-    "kept.asking": "{program} is answering…",
+      "{program} is installed. “Sign in” opens {program} itself in a terminal: you sign in there, and it keeps the login.",
+    "kept.window.title": "Sign in to {program}",
+    "kept.window.about":
+      "This is {program} itself. Open its page, sign in, copy the code from there, then come back and press “Paste the code”.",
+    "kept.window.paste": "Paste the code",
+    "kept.window.over": "{program} ended without a login.",
+    "kept.window.again": "Try again",
+    "kept.window.noPaste":
+      "This browser does not give the clipboard to the page. Paste into the terminal with the keyboard.",
   },
   "zh-TW": {
     "programs.title": "連接 Claude Code、Codex、agy…",
@@ -101,8 +108,14 @@ export default {
     "kept.remove": "移除",
     "kept.signIn": "登入",
     "kept.signIn.about":
-      "{program} 裝好了，接著要登入：在瀏覽器打開它的頁面登入，複製那裡的代碼，貼回這裡。登入資料由 {program} 自己保存。",
-    "kept.asking": "正在等 {program} 回應…",
+      "{program} 裝好了。按「登入」會在終端機裡打開 {program} 本身，你直接在那裡登入，登入資料由它自己保存。",
+    "kept.window.title": "登入 {program}",
+    "kept.window.about":
+      "這裡是 {program} 本身。打開它的頁面登入，複製那裡的代碼，回來按「貼上代碼」。",
+    "kept.window.paste": "貼上代碼",
+    "kept.window.over": "{program} 結束了，沒有登入。",
+    "kept.window.again": "再試一次",
+    "kept.window.noPaste": "這個瀏覽器不讓頁面讀剪貼簿，請用鍵盤貼進終端機。",
   },
   "zh-CN": {
     "programs.title": "连接 Claude Code、Codex、agy…",
@@ -152,8 +165,14 @@ export default {
     "kept.remove": "移除",
     "kept.signIn": "登录",
     "kept.signIn.about":
-      "{program} 装好了，接着要登录：在浏览器打开它的页面登录，复制那里的代码，贴回这里。登录信息由 {program} 自己保存。",
-    "kept.asking": "正在等 {program} 回应…",
+      "{program} 装好了。点“登录”会在终端里打开 {program} 本身，你直接在那里登录，登录信息由它自己保存。",
+    "kept.window.title": "登录 {program}",
+    "kept.window.about":
+      "这里是 {program} 本身。打开它的页面登录，复制那里的代码，回来点“粘贴代码”。",
+    "kept.window.paste": "粘贴代码",
+    "kept.window.over": "{program} 结束了，没有登录。",
+    "kept.window.again": "再试一次",
+    "kept.window.noPaste": "这个浏览器不让页面读剪贴板，请用键盘粘贴到终端里。",
   },
   ja: {
     "programs.title": "Claude Code、Codex、agy などをつなぐ",
@@ -204,8 +223,15 @@ export default {
     "kept.remove": "削除",
     "kept.signIn": "サインイン",
     "kept.signIn.about":
-      "{program} をインストールしました。次はサインインです。ブラウザーでそのページを開いてサインインし、表示されたコードをコピーしてここに貼り付けてください。ログイン情報は {program} 自身が保存します。",
-    "kept.asking": "{program} の応答を待っています…",
+      "{program} をインストールしました。「サインイン」を押すと {program} そのものがターミナルで開きます。そこでサインインしてください。ログイン情報は {program} 自身が保存します。",
+    "kept.window.title": "{program} にサインイン",
+    "kept.window.about":
+      "これは {program} そのものです。ページを開いてサインインし、表示されたコードをコピーして、ここに戻って「コードを貼り付け」を押してください。",
+    "kept.window.paste": "コードを貼り付け",
+    "kept.window.over": "{program} はサインインせずに終了しました。",
+    "kept.window.again": "もう一度",
+    "kept.window.noPaste":
+      "このブラウザーはページにクリップボードを渡しません。キーボードでターミナルに貼り付けてください。",
   },
   ko: {
     "programs.title": "Claude Code, Codex, agy 등 연결",
@@ -256,8 +282,15 @@ export default {
     "kept.remove": "제거",
     "kept.signIn": "로그인",
     "kept.signIn.about":
-      "{program} 설치가 끝났습니다. 이제 로그인하세요. 브라우저에서 해당 페이지를 열어 로그인하고, 거기 나온 코드를 복사해 여기에 붙여 넣으세요. 로그인 정보는 {program} 프로그램이 직접 보관합니다.",
-    "kept.asking": "{program} 응답을 기다리는 중…",
+      "{program} 설치가 끝났습니다. ‘로그인’을 누르면 {program} 자체가 터미널에서 열립니다. 거기서 직접 로그인하면 로그인 정보는 그 프로그램이 보관합니다.",
+    "kept.window.title": "{program} 로그인",
+    "kept.window.about":
+      "여기는 {program} 자체입니다. 페이지를 열어 로그인하고, 거기 나온 코드를 복사한 뒤 돌아와 ‘코드 붙여넣기’를 누르세요.",
+    "kept.window.paste": "코드 붙여넣기",
+    "kept.window.over": "{program}: 로그인하지 않고 끝났습니다.",
+    "kept.window.again": "다시 시도",
+    "kept.window.noPaste":
+      "이 브라우저는 페이지가 클립보드를 읽지 못하게 합니다. 키보드로 터미널에 붙여 넣으세요.",
   },
   de: {
     "programs.title": "Claude Code, Codex, agy … verbinden",
@@ -308,7 +341,14 @@ export default {
     "kept.remove": "Entfernen",
     "kept.signIn": "Anmelden",
     "kept.signIn.about":
-      "{program} ist installiert und fragt jetzt nach deiner Anmeldung: Melde dich auf seiner Seite im Browser an, kopiere den Code von dort und füge ihn hier ein. Die Anmeldung bewahrt {program} selbst auf.",
-    "kept.asking": "{program} antwortet gleich…",
+      "{program} ist installiert. „Anmelden“ öffnet {program} selbst in einem Terminal: Dort meldest du dich an, und es bewahrt die Anmeldung auf.",
+    "kept.window.title": "Bei {program} anmelden",
+    "kept.window.about":
+      "Das ist {program} selbst. Öffne seine Seite, melde dich an, kopiere den Code von dort, komm zurück und drücke „Code einfügen“.",
+    "kept.window.paste": "Code einfügen",
+    "kept.window.over": "{program} ist ohne Anmeldung zu Ende gegangen.",
+    "kept.window.again": "Noch einmal",
+    "kept.window.noPaste":
+      "Dieser Browser gibt der Seite die Zwischenablage nicht. Füge den Code mit der Tastatur ins Terminal ein.",
   },
 }

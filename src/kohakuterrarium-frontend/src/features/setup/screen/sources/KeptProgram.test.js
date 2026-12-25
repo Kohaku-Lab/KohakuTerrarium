@@ -13,6 +13,20 @@ vi.mock("@/platform/api/api", () => {
   return { default: { get: send("get"), post: send("post"), delete: send("delete") } }
 })
 
+const { entered, opened } = vi.hoisted(() => ({ entered: [], opened: [] }))
+vi.mock("@/features/terminal/XtermHost.vue", () => ({
+  default: {
+    name: "XtermHost",
+    emits: ["output", "ended", "state"],
+    methods: { enter: (text) => entered.push(text) },
+    render: () => null,
+  },
+}))
+vi.mock("@/platform/links/openLinks", () => ({ openExternal: (url) => opened.push(url) }))
+vi.mock("@/platform/clipboard/readClipboard", () => ({
+  readClipboard: async () => " the-code\n",
+}))
+
 import KeptProgram from "./KeptProgram.vue"
 
 const NOTHING = {
@@ -26,7 +40,7 @@ const NOTHING = {
   fault: "",
   expects: { download: 126e6, size: 342e6 },
 }
-const answer = (kept = {}, signIn = null) => ({ kept: { ...NOTHING, ...kept }, sign_in: signIn })
+const answer = (kept = {}) => ({ kept: { ...NOTHING, ...kept }, signing_in: false })
 const last = () => wire.asked.at(-1)
 
 let card
@@ -41,7 +55,7 @@ beforeEach(() => {
     usable: false,
     kept: NOTHING,
   }
-  card = mount(KeptProgram, { props: { source } })
+  card = mount(KeptProgram, { props: { source }, global: { stubs: { teleport: true } } })
 })
 afterEach(() => {
   card.unmount()
@@ -69,15 +83,33 @@ it("keeps showing the download when an older answer comes late", async () => {
   expect(card.emitted("search")).toHaveLength(1)
 })
 
-it("has the list read again once the sign-in went well, and not for an old one", async () => {
-  const there = { version: "", stage: "" }
-  last().answer(answer(there, { state: "done", url: "", fault: "" }))
+it("leads through the program's own terminal: its page, the code, and back", async () => {
+  const there = { version: "2.0.1", size: 317e6 }
+  last().answer(answer(there))
   await flushPromises()
-  expect(card.emitted("search")).toBeUndefined()
+  await card.get("[data-test=kept-sign-in]").trigger("click")
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  const terminal = card.getComponent({ name: "XtermHost" })
+  const open = () => card.getComponent("[data-test=program-sign-in-open]")
+  // The address comes in two pieces: half of it is not offered.
+  terminal.vm.$emit("output", "Visit: https://sign.in/pa")
+  await flushPromises()
+  expect(open().attributes("disabled")).toBeDefined()
+  terminal.vm.$emit("output", "ge?state=1\r\nPaste code here > ")
+  await flushPromises()
+  await open().trigger("click")
+  expect(opened).toEqual(["https://sign.in/page?state=1"])
+  await card.getComponent("[data-test=program-sign-in-paste]").trigger("click")
+  await flushPromises()
+  expect(entered).toEqual(["the-code"])
 
-  await card.get("[data-test=kept-install]").trigger("click")
-  last().answer(answer(there, { state: "checking", url: "", fault: "" }))
+  terminal.vm.$emit("ended", 1)
   await flushPromises()
-  await next(answer(there, { state: "done", url: "", fault: "" }))
   expect(card.emitted("search")).toHaveLength(1)
+  await card.getComponent("[data-test=program-sign-in-again]").trigger("click")
+  card.getComponent({ name: "XtermHost" }).vm.$emit("ended", 0)
+  await flushPromises()
+  expect(card.emitted("search")).toHaveLength(2)
+  expect(card.findComponent({ name: "XtermHost" }).exists()).toBe(false)
 })

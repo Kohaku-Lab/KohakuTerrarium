@@ -548,8 +548,6 @@ server shows the types.
 | `POST /api/programs/{program}/kept/stop` | Break off the installation; what has arrived stays. |  |
 | `POST /api/programs/{program}/prepare` | What a creature of `program` is started with: `creature`, `models`, `model`. | `?lang, node, wait, operation` |
 | `DELETE /api/programs/{program}/sign-in` | End the program that waits for a login. |  |
-| `POST /api/programs/{program}/sign-in` | Let the program ask for a login; its page comes as `sign_in.url`. |  |
-| `POST /api/programs/{program}/sign-in/code` | Hand the program the code that its page showed. | `{code*}` |
 | `GET /api/setup` | What the setup screen shows to this caller. | `?lang` |
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
@@ -729,6 +727,7 @@ server shows the types.
 | `WS /ws/files/{agent_id}` | Watch file changes in a creature's working directory. |  |
 | `WS /ws/logs` | The last lines of the server and of the caller's node process, then new ones. |  |
 | `WS /ws/page` | Let the managers of the account know this page while it is open. |  |
+| `WS /ws/programs/{program}/sign-in` | The login of a program that KT keeps on this phone, in its own terminal. |  |
 | `WS /ws/runtime/graph` | Stream runtime graph events for graph-editor data wiring. |  |
 | `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat` | Bidirectional engine-backed chat for one creature. |  |
 | `WS /ws/sessions/{session_id}/observer` | Stream every shared-channel message from a session in real time. |  |

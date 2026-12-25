@@ -13,15 +13,9 @@
 
     <template v-else>
       <template v-if="!source.usable">
-        <template v-if="signIn?.state === 'waiting'">
-          <SignInCard :sign-in="{ url: signIn.url, paste: true }" @code="(code) => run(keptAPI.code, code)" />
-          <button type="button" :class="LINK" class="self-start -ml-1" data-test="kept-sign-in-end" @click="run(keptAPI.endSignIn)">{{ t("kept.stop") }}</button>
-        </template>
-        <p v-else-if="asking" :class="HINT" role="status" class="flex items-center gap-2"><span class="i-carbon-circle-dash animate-spin shrink-0" aria-hidden="true" />{{ t("kept.asking", { program: source.provider_name }) }}</p>
-        <template v-else>
-          <p :class="HINT">{{ t("kept.signIn.about", { program: source.provider_name }) }}</p>
-          <button type="button" :class="PRIMARY" class="self-start" data-control="setup.keep.sign-in" data-test="kept-sign-in" @click="run(keptAPI.signIn)">{{ t("kept.signIn") }}</button>
-        </template>
+        <p :class="HINT">{{ t("kept.signIn.about", { program: source.provider_name }) }}</p>
+        <button type="button" :class="PRIMARY" class="self-start" data-control="setup.keep.sign-in" data-test="kept-sign-in" @click="signing = true">{{ t("kept.signIn") }}</button>
+        <ProgramSignIn v-if="signing" :program="source.provider" :name="source.provider_name" @close="leave" @done="signedIn" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <p :class="HINT" data-test="kept-version">{{ t("kept.version", { version: kept.version, size: size(kept.size) }) }}</p>
@@ -37,10 +31,12 @@
 import { computed, onBeforeUnmount, ref } from "vue"
 
 import { ERROR, HINT, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import SignInCard from "@/features/setup/screen/SignInCard.vue"
 import { errorOf } from "@/features/setup/sessions"
 import { keptAPI } from "@/state/connect/keptApi"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const ProgramSignIn = lazyView(() => import("@/features/setup/screen/sources/ProgramSignIn.vue"), { prefetch: false })
 
 /**
  * A program that KT itself installs on the phone it runs on, `source.kept`: the download from
@@ -53,7 +49,7 @@ const emit = defineEmits(["search"])
 const LOOK_MS = 700
 const { t } = useI18n()
 const kept = ref(props.source.kept)
-const signIn = ref(null)
+const signing = ref(false)
 const failed = ref("")
 let gone = false
 // Counts what was pressed: an answer asked for before that is out of date.
@@ -67,19 +63,18 @@ const doing = computed(() => {
   if (stage !== "fetching" || !done) return t(`kept.stage.${stage}`)
   return total ? t("kept.arrived", { done: size(done), total: size(total) }) : t("kept.arrivedSome", { done: size(done) })
 })
-const asking = computed(() => ["starting", "checking"].includes(signIn.value?.state))
-const fault = computed(() => failed.value || kept.value.fault || signIn.value?.fault || "")
+const fault = computed(() => failed.value || kept.value.fault || "")
 
 /** Take what is so now; look again while something is being done. */
 function take(found) {
   if (gone) return
-  const before = { version: kept.value.version, signIn: signIn.value?.state }
+  const before = kept.value.version
   kept.value = found.kept
-  signIn.value = found.sign_in
+  // The page was loaded anew while the program waits for the login.
+  if (found.signing_in) signing.value = true
   clearTimeout(timer)
-  const over = found.sign_in?.state === "done" && before.signIn && before.signIn !== "done" && !props.source.usable
-  if (before.version !== found.kept.version || over) emit("search")
-  if (found.kept.stage || asking.value || signIn.value?.state === "waiting") timer = setTimeout(look, LOOK_MS)
+  if (before !== found.kept.version) emit("search")
+  if (found.kept.stage) timer = setTimeout(look, LOOK_MS)
 }
 
 async function look() {
@@ -104,6 +99,16 @@ async function run(what, ...given) {
     failed.value = errorOf(error)
     if (mine === pressed) look()
   }
+}
+
+function leave() {
+  signing.value = false
+  run(keptAPI.endSignIn)
+}
+
+function signedIn() {
+  signing.value = false
+  emit("search")
 }
 
 look()

@@ -20,7 +20,7 @@ vi.mock("@/platform/ws/useLogStream", async () => {
     }),
   }
 })
-vi.mock("@/features/session/side/terminal/XtermHost.vue", () => ({
+vi.mock("@/features/terminal/XtermHost.vue", () => ({
   default: { props: ["path"], template: "<div data-test='xterm' />" },
 }))
 

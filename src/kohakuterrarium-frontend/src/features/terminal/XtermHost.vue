@@ -20,21 +20,23 @@ import { useThemeStore } from "@/platform/prefs/theme"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useTakesKeys } from "@/platform/keyboard/keys/useTakesKeys"
-import { terminalTheme } from "@/features/session/side/terminal/terminalTheme"
+import { terminalTheme } from "@/features/terminal/terminalTheme"
 import { useDensity } from "@/platform/device/useDensity"
+import { openExternal } from "@/platform/links/openLinks"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /**
- * An xterm bound to one creature's pty WebSocket (`path`, a /ws/... path).
+ * An xterm bound to the pty WebSocket `path`, a /ws/... path.
  * Speaks the backend pty protocol: {type: input|resize} out,
- * {type: output|error} in. Reconnects when `path` changes. For a finger the keys that
- * its keyboard lacks stand below.
+ * {type: output|error|ended} in. Reconnects when `path` changes. For a finger the keys that
+ * its keyboard lacks stand below. `output` tells what the program wrote, `ended` the exit
+ * code of a program that runs alone in it; `enter` types a text and presses Enter.
  */
 const props = defineProps({
   path: { type: String, default: "" },
   disconnectedLabel: { type: String, default: "disconnected" },
 })
-const emit = defineEmits(["state"])
+const emit = defineEmits(["state", "output", "ended"])
 
 const FONT = "'Consolas NF', 'CaskaydiaCove NF', 'JetBrainsMono NF', 'FiraCode NF', 'JetBrains Mono', 'Fira Code', Consolas, monospace"
 
@@ -61,9 +63,12 @@ let fit = null
 let ws = null
 let observer = null
 let disposed = false
+let over = false
 
 /** Whether keys go into `el` now, which a terminal that opens leaves alone. */
 const writes = (el) => Boolean(el?.matches?.("input, textarea, [contenteditable=true]"))
+
+const openLink = (_event, address) => openExternal(address)
 
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
@@ -72,6 +77,11 @@ function send(msg) {
 function press({ sends, arrow }) {
   const start = term?.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b["
   send({ type: "input", data: sends || start + arrow })
+}
+
+function enter(text) {
+  term?.paste(text)
+  send({ type: "input", data: "\r" })
 }
 
 function connect() {
@@ -88,8 +98,13 @@ function connect() {
     if (ws !== socket) return
     try {
       const msg = JSON.parse(ev.data)
-      if (msg.type === "output") term?.write(msg.data)
-      else if (msg.type === "error") term?.write(`\r\n\x1b[31m${msg.data}\x1b[0m\r\n`)
+      if (msg.type === "output") {
+        term?.write(msg.data)
+        emit("output", msg.data)
+      } else if (msg.type === "ended") {
+        over = true
+        emit("ended", msg.code)
+      } else if (msg.type === "error") term?.write(`\r\n\x1b[31m${msg.data}\x1b[0m\r\n`)
     } catch {
       /* non-JSON frames are ignored */
     }
@@ -98,7 +113,7 @@ function connect() {
     if (ws !== socket) return
     ws = null
     emit("state", "closed")
-    term?.write(`\r\n\x1b[33m[${props.disconnectedLabel}]\x1b[0m\r\n`)
+    if (!over) term?.write(`\r\n\x1b[33m[${props.disconnectedLabel}]\x1b[0m\r\n`)
   }
 }
 
@@ -115,11 +130,11 @@ function disconnect() {
 }
 
 onMounted(async () => {
-  term = new Terminal({ allowProposedApi: true, cursorBlink: true, fontSize: 13, fontFamily: FONT, theme: terminalTheme(theme.dark) })
+  term = new Terminal({ allowProposedApi: true, linkHandler: { activate: openLink }, cursorBlink: true, fontSize: 13, fontFamily: FONT, theme: terminalTheme(theme.dark) })
   fit = new FitAddon()
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())
-  term.loadAddon(new WebLinksAddon())
+  term.loadAddon(new WebLinksAddon(openLink))
   term.unicode.activeVersion = "11"
   if (document.fonts?.ready) await document.fonts.ready
   if (disposed || !termEl.value) return
@@ -159,5 +174,5 @@ onUnmounted(() => {
   term = null
 })
 
-defineExpose({ connect })
+defineExpose({ connect, enter })
 </script>

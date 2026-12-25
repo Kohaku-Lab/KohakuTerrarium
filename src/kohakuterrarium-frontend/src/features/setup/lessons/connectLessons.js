@@ -46,20 +46,13 @@ const elsewhere = (id, name) => [
   step("setup.elsewhere", "program.elsewhere", "click", [], { program: name }),
 ]
 
-/** On a phone KT installs the program itself and shows its sign-in. */
+/** On a phone KT installs the program itself, and the program asks for the login. */
 const kept = (id, name) => {
   const values = { program: name }
   return [
     step(`setup.way:program:${id}`, "program.way", "click", [], values),
     step("setup.keep", "program.keep", "click", ["setup.keep.sign-in", ...STARTED], values),
-    step(
-      "setup.keep.sign-in",
-      "program.keepSignIn",
-      "click",
-      ["setup.sign-in", ...STARTED],
-      values,
-    ),
-    step("setup.sign-in", "program.keepPage", "click", STARTED, values),
+    step("setup.keep.sign-in", "program.keepSignIn", "click", STARTED, values),
     step(`setup.use:program:${id}`, "program.again", "click", STARTED, values),
     ...result("done.program", values),
   ]

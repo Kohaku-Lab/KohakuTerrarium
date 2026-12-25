@@ -22,6 +22,7 @@ async for event in flow.connect(ConnectRequest("key", key=typed), "zh-TW").event
 | `connect/` | one attempt: find the place that answers (`locate`), reach, ask, save; `look` checks a saved provider without asking a model |
 | `programs.py` | programs with their own login, through a package |
 | `kept.py` | the same programs where KT installs them itself, in its app on a phone |
+| `sign_in_window.py` | the terminal in which such a program itself asks for its login; what is typed there is neither read nor kept |
 | `as_creature.py` | Claude Code, Codex and Antigravity as creatures of a team: their state, and what a creature of one is started with |
 | `problems.py` | a failure as title, cause and actions |
 | `llm/profiles/companies.py` | names, key pages, known key shapes |
