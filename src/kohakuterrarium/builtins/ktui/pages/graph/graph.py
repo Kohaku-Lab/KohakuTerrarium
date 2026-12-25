@@ -70,6 +70,7 @@ class GraphPage:
         if not self._team.has(self.at):
             self._go(Spot(None, self.shell.focus_id))
         if opened:
+            self.shell.asks.forget()
             self.shell.app.show_document(self._doc, top=True)
         self._lay_out()
         self._draw()
@@ -198,8 +199,8 @@ class GraphPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do where it is: ``send`` ``listen`` ``name`` ``add`` ``remove``
-        ``edit`` ``limits`` ``model`` ``look`` ``stop`` ``start`` ``undo`` ``invite``
-        ``scroll``.
+        ``edit`` ``limits`` ``model`` ``before`` ``look`` ``stop`` ``start`` ``undo``
+        ``invite`` ``scroll``.
         """
         at, can = self.at, {"name", "add", "invite", "scroll"}
         if at.channel is not None and at.column is not None:
@@ -214,7 +215,7 @@ class GraphPage:
                     can.add("stop")
             # an agent outside KT has a model and a life of its own
             elif guest_of(entry.creature) is None:
-                can |= {"model", "stop" if runs(entry) else "start"}
+                can |= {"model", "before", "stop" if runs(entry) else "start"}
             if absence_of(entry.creature) is None:
                 can.add("look")
             if growth(entry.creature) is not None:
@@ -260,6 +261,8 @@ class GraphPage:
                 edits.start(edits.limit_creature(at.column, self._team))
             case "model":
                 shell.spawn(shell.settings.pick_model(shell.entries[at.column]))
+            case "before":
+                shell.spawn(shell.asks.open(shell.entries[at.column]))
             case "look":
                 shell.spawn(change_look(shell, shell.entries[at.column]))
             case "stop":

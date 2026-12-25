@@ -142,7 +142,7 @@ class _PMgr:
     def enable(self, name, **_said):
         self.enabled.add(name)
 
-    def disable(self, name):
+    def disable(self, name, *, by_hand=True):
         self.enabled.discard(name)
 
 

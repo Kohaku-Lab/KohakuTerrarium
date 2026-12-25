@@ -67,7 +67,7 @@ def init_plugins(
             config_names.add(plugin.name)
             manager.register(plugin)
             if isinstance(cfg, dict) and cfg.get("enabled") is False:
-                manager.disable(plugin.name)
+                manager.disable(plugin.name, by_hand=False)
 
     if for_subagent:
         useful = [spec for spec in list_catalog_plugins() if in_subagents(spec["name"])]
@@ -136,7 +136,7 @@ def _discover_catalog_plugins(
             if defaults and is_default_on(name):
                 manager.mark_default_on(name)
             else:
-                manager.disable(name)
+                manager.disable(name, by_hand=False)
 
 
 def _merge_default_plugin_specs(
@@ -308,7 +308,8 @@ def _discover_package_plugins(
             plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:
                 manager.register(plugin)
-                manager.disable(name)  # Discovery must not activate policy implicitly.
+                # Discovery must not activate policy implicitly.
+                manager.disable(name, by_hand=False)
 
 
 def _resolve_from_catalog(name: str) -> tuple[str, str] | None:
