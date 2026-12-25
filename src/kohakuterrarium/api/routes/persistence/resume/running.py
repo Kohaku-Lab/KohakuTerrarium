@@ -1,18 +1,21 @@
 """Leave a session that runs already as it is when it is asked to resume."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.api.routes.persistence.lists.kept import raised_now
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
+from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.running import (
     ask_workers,
     running_session,
     where_running,
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 
 # Member -> the session id and the node it runs as.
@@ -63,8 +66,26 @@ async def answer_running(service: Any, path: Path) -> dict[str, Any] | None:
     }
 
 
+async def answer_raised(
+    service_factory: Callable[[], Any], path: Path, session_dir: Path
+) -> dict[str, Any] | None:
+    """The answer to a resume of a trial or a keeper of Studio, which loads its own.
+
+    ``None`` for every other session.
+    """
+    raised = await asyncio.to_thread(raised_now, session_dir)
+    if normalize_session_stem(path) not in raised:
+        return None
+    service = service_factory()
+    if (answer := await answer_running(service, path)) is not None:
+        return answer
+    await ask_here(service, "raising.wake", path=str(path))
+    return await answer_running(service, path)
+
+
 __all__ = [
     "Running",
+    "answer_raised",
     "answer_running",
     "is_together",
     "running_members",

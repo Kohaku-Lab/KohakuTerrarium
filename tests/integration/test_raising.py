@@ -581,6 +581,13 @@ def test_two_generations_answer_side_by_side_and_one_is_kept(studio):
     compared = studio.ask("POST", f"{path}/compare", left=bird)["compared"]
     assert compared["copied"] and compared["works_in"] == str(works_in)
     assert compared["sides"][0]["generation"] == bird
+    # The list of open sessions says of each which generation speaks there.
+    sides = {side["session_id"] for side in compared["sides"]}
+    rows = studio.ask("GET", "/sessions/open")
+    told = [one["generation"] for one in rows if one["runtime_id"] in sides]
+    assert len(told) == 2
+    assert [one["now"] for one in told if one["id"] == bird] == [False]
+    assert [one["now"] for one in told if one["id"] != bird] == [True]
     studio.ask("POST", f"{path}/compare/say", messages=["Who are you?", "Sure?"])
 
     def said() -> list[list[str]]:

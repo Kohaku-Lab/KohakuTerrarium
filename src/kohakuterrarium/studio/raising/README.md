@@ -43,6 +43,10 @@ raising/
 - What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy
   of the folder of the trial. A folder over 200 MB or 5000 files is not copied: both work
   in it, and `compared.copied` says so.
+- The mark in the file of a compared session names its generation, which the list of
+  sessions tells (`Generations.told`).
+- `wake` loads the keeper or the trial of a given file as the page does, for an answer that
+  comes from elsewhere.
 - What the user gives for a `${VAR}` is kept by `core/config/secrets/given.py` in the key
   store. An idle trial is loaded again with it; its session files have a mark in its place.
 - `marks` tells the list of creatures which of them work or wait for the user. It looks only

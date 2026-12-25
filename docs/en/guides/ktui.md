@@ -120,6 +120,8 @@ Attached to a server, the last line also says how much waits in its other sessio
 title of the terminal counts everything. The Work page lists it under **needs you in other
 sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
 session with the question open. There `ctrl+k` and **Back to …** lead to the session you came from.
+A question about a creature that is being made in Studio stands there by the name of that creature, and `F2` asks it
+right here, a folder too; the rest of the making is on the page.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question

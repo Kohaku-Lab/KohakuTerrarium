@@ -38,6 +38,12 @@ async def open_session(service: Any, *, at: dict[str, str], kind: str) -> dict:
     return await raising.look()
 
 
+@node_op("raising.wake")
+async def wake(service: Any, *, path: str) -> bool:
+    """Load the trial or the keeper saved in the file ``path``; False when it is neither."""
+    return await sessions.wake(service, path)
+
+
 @node_op("raising.start_over")
 async def start_over(service: Any, *, at: dict[str, str], kind: str) -> dict[str, Any]:
     raising = Raising(service, **at)
@@ -140,5 +146,6 @@ __all__ = [
     "restore",
     "say_to_both",
     "start_over",
+    "wake",
     "work_in",
 ]

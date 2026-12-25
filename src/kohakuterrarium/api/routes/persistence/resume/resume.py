@@ -91,6 +91,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
+    answer_raised,
     answer_running,
     is_together,
     running_members,
@@ -419,6 +420,10 @@ async def _resume_session(
     resume starts no engine. ``present`` is the service that exists without it.
     """
     path = await _file_in_use(path, session_dir)
+    if not by_itself:
+        answer = await answer_raised(service_factory, path, session_dir)
+        if answer is not None:
+            return answer
     chosen = _chosen_node(req)
     requested, saved, primary_sid = await _team_of(path, req, chosen, session_dir)
     members = members_to_resume(

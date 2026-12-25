@@ -46,6 +46,11 @@ What Studio keeps goes by the creature it is about, not by the keeper: the serve
 name that is the first line of the wish. `who` and `creature` stay what the session itself calls it; every place shows
 `shownWho(item)`, a notification `Item.called`.
 
+Two sides of a comparison have the same name, so their rows have `generation` too (`{"id", "at", "by", "why", "now"}`),
+and every place says which one asks, as the comparison does: *Now · why* or *13:25 · why* (`generationText`, `Item.side`,
+`generation_line` in ktui). ktui asks a question from Studio where the user is and sends the answer to its session; a
+sleeping keeper or trial is loaded for it by `raising.wake`, with all that Studio gives it. A stopped Drive is decided in its session.
+
 | Place | Reads | Appears | Goes |
 |---|---|---|---|
 | Card in the chat | the chat socket: `widget`, `widget_close` | when it is asked; after a reload from the recorded events | stays, and says how it ended |
@@ -56,7 +61,7 @@ name that is the first line of the wish. `who` and `creature` stay what the sess
 | Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page, also for one that came with the history after a lost connection | with the question, or when it is opened |
 | Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
 | ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
-| ktui: other sessions, title | the same list, `builtins/ktui/asked/` | in an attached ktui | with the question |
+| ktui: other sessions, title | the same list, `builtins/ktui/asked/` | in an attached ktui; what a Gems keeps for itself is left to its own list | with the question |
 | `kt gems` | `gems/view.py::questions`, at the call | while the question of a Gems is open | with the question |
 | Result of a Gems with a question in it: its ring, Discord, Telegram | `Results`, each with the id of its question | when it may ring | counts as opened once the question is over; one that did not ring yet is not sent. A message in a chat app stays, as every message does |
 | An agent outside KT (`kt-link`, `kt mcp-serve`) | `open_questions_of` in the engine, at the call | when it looks, or waits for news | a late answer is told that the question is over |

@@ -404,7 +404,8 @@ the file, creature or channel of a call where there is one. It is the oldest ope
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
-speaks there: `{"keeper": "tea-friend"}`.
+speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
+generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty

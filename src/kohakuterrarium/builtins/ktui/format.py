@@ -46,6 +46,9 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
 _STEPS = {"computer_do": ("steps", "do"), "browser_act": ("actions", "kind")}
 
 
+# How much a line shows of what the user had asked for.
+WHY_CHARS = 40
+
 _MARKS = re.compile(r"([\\`*_\[\]<>~])")
 
 
@@ -296,6 +299,23 @@ def compacted_how(data: dict) -> str:
     """Why a compaction began, where that is not plain, and who wrote its summary."""
     why = say("while you were away") if data.get("because") == IDLE else ""
     return " · ".join(filter(None, (why, written_by(data))))
+
+
+def generation_time(one: dict[str, Any]) -> str:
+    """When a generation of a creature was made, or that it is how the creature is now."""
+    if one["now"]:
+        return say("now")
+    made = datetime.fromisoformat(one["at"]).astimezone()
+    today = made.date() == datetime.now().date()
+    return made.strftime("%H:%M" if today else "%m-%d %H:%M")
+
+
+def generation_line(one: dict[str, Any]) -> str:
+    """A generation as the page names it: its time and what the user had asked for."""
+    why = one_line(one["why"], WHY_CHARS) or say("changed by hand")
+    if one["by"] == "back":
+        why = say("went back to: {why}", why=why)
+    return f"{generation_time(one)} · {why}"
 
 
 def first_words(markdown: str) -> str:

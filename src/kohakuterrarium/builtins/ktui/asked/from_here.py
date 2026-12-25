@@ -1,7 +1,8 @@
-"""A question of a session whose machine is away, answered from any attached ktui.
+"""A question of another session, answered in the one on screen.
 
-Such a session cannot be shown, as nothing of it runs; the question comes from the copy of it that
-the server has, and the server holds the answer until the machine is back.
+That of a session whose machine is away: nothing of it runs, so the question comes from the copy
+that the server has, and the server holds the answer until the machine is back. And that of a
+creature which is made in Studio, whose conversation belongs to the page.
 """
 
 import time
@@ -24,13 +25,16 @@ if TYPE_CHECKING:
 PAGES = 50
 
 
-class LaterDesk:
-    """Takes the answer to the question ``asked``, for the machine ``away_at``."""
+class FarDesk:
+    """Takes the answer to the question ``asked`` of the session ``session``.
 
-    def __init__(self, shell: "KtuiShell", asked: "Asked") -> None:
+    ``away_at`` is its machine while that is away, ``then`` what comes after the answer.
+    """
+
+    def __init__(self, shell: "KtuiShell", asked: "Asked", session: str) -> None:
         self.shell = shell
         self.away_at = asked.away_at
-        session = str(asked.row.get("saved_name") or asked.row["id"])
+        self.then = "" if asked.away_at else asked.then
         self._creature = asked.creature
         self.path = (
             f"/api/sessions/{quote(session, safe='')}"
@@ -63,8 +67,6 @@ class LaterDesk:
                 shell.focused.view.render("notice", said, "warning", None)
             return
         shell.interactions.answered(reply.event_id, reply.action_id, values)
-        said = say("{machine} gets the answer once it is back", machine=self.away_at)
-        shell.focused.view.render("notice", said, "muted", None)
 
     async def question(self, question_id: str) -> OutputEvent | None:
         """The question as its creature put it; None when the copy does not have it."""
@@ -94,21 +96,22 @@ class LaterDesk:
         return None
 
 
-async def ask_here(shell: "KtuiShell", asked: "Asked") -> None:
-    """Put the question into the queue of this ktui, and open it."""
-    queue, desk = shell.interactions, LaterDesk(shell, asked)
+async def ask_here(shell: "KtuiShell", asked: "Asked", session: str) -> bool:
+    """Put the question into the queue of this ktui, and open it; False when the
+    ``session`` does not have it."""
+    queue, desk = shell.interactions, FarDesk(shell, asked, session)
     if queue.find(asked.id) is None:
         try:
             event = await desk.question(asked.id)
         except RemoteError as exc:
             shell.app.notify(one_line(exc.detail, 120), "error")
-            return
+            return True
         if event is None:
-            shell.app.notify(say("{machine} is away", machine=asked.away_at), "warning")
-            return
-        event.payload["asked_at"] = asked.asked_at
-        queue.add(event, desk, Asker(shell, asked.creature))
+            return False
+        event.payload |= {"asked_at": asked.asked_at, "wait": asked.waits}
+        queue.add(event, desk, Asker(shell, asked.speaker))
     queue.open(queue.find(asked.id))
+    return True
 
 
-__all__ = ["LaterDesk", "ask_here"]
+__all__ = ["FarDesk", "ask_here"]

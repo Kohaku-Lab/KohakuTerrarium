@@ -40,6 +40,10 @@ Studio 的会话以它所做的生物称呼，不叫饲养者：服务器把名�
 `title`（`lists/kept.py` 的 `call_by_creature`），生物还没有名字时用愿望的第一行。`who` 和 `creature` 仍是会话里的名称；
 画面各处显示 `shownWho(item)`，通知用 `Item.called`。
 
+比较的两边名字相同，所以它们的行另有 `generation`（`{"id", "at", "by", "why", "now"}`），各处都写明是哪一代在问，写法和比较的页面一样：
+“现在 · 缘由”或“13:25 · 缘由”（`generationText`、`Item.side`，ktui 是 `generation_line`）。ktui 就在用户所在的地方问 Studio 的问题，
+再把回答送到那个会话；没有在运行的饲育员或试用由 `raising.wake` 载入，Studio 给它的东西都在。停下来的 Drive 到它的会话里决定。
+
 | 位置 | 读什么 | 何时出现 | 何时消失 |
 |---|---|---|---|
 | 聊天里的卡片 | 聊天的 socket：`widget`、`widget_close` | 提问时；重新加载后从记录的事件来 | 留着，并写明是怎么结束的 |
@@ -50,7 +54,7 @@ Studio 的会话以它所做的生物称呼，不叫饲养者：服务器把名�
 | 页面的通知 | `useWaiting`，经过 `waiting/notices.js` | 用户不在页面上时，每个问题一次；断线后随历史记录到来的也算 | 问题结束或被打开时 |
 | 网页推送（KT 关着） | 同一份列表，`api/push/watch.py` | 那台设备上没有页面在最前面时 | 问题结束 2 秒后，一条消息把它收走 |
 | ktui：卡片和队列 | 聊天的 socket；`kt run` 时是引擎本身 | 提问时 | 问题结束时；那一行写明是怎么结束的 |
-| ktui：其他会话、标题 | 同一份列表，`builtins/ktui/asked/` | 连到服务器的 ktui | 问题结束时 |
+| ktui：其他会话、标题 | 同一份列表，`builtins/ktui/asked/` | 连到服务器的 ktui；Gems 自己留着的在它自己的列表里 | 问题结束时 |
 | `kt gems` | 调用时读 `gems/view.py::questions` | Gems 的问题还没回答时 | 问题结束时 |
 | 带着问题的 Gems 结果：响铃、Discord、Telegram | `Results`，每条都有它的问题的 id | 可以响的时候 | 问题结束就算看过；还没响的不再发出。聊天软件里的消息会留着，和其他消息一样 |
 | KT 外面的 Agent（`kt-link`、`kt mcp-serve`） | 调用时读引擎里的 `open_questions_of` | 它查看或等消息时 | 回答晚了会被告知问题已经结束 |
