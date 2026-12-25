@@ -722,6 +722,8 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
         turn = await begins("start", "work")
         (job,) = await service.list_jobs(creature.creature_id)
         assert await service.promote_job(creature.creature_id, job["job_id"])
+        (beside,) = await service.list_jobs(creature.creature_id)
+        assert (job["background"], beside["background"]) == (False, True)
         agent.interrupt()
         await turn
         settled = asyncio.create_task(agent.wait_until_settled())

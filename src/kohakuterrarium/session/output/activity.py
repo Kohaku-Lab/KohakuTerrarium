@@ -130,6 +130,8 @@ class SessionActivityMixin:
             "call_id": metadata.get("job_id", ""),
             "args": metadata.get("args", {}),
         }
+        if metadata.get("background"):
+            data["background"] = True
         if metadata.get("tool_call_id"):
             data["tool_call_id"] = metadata["tool_call_id"]
             data["tool_call_arguments"] = metadata.get("tool_call_arguments")

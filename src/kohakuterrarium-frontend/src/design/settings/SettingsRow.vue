@@ -6,7 +6,7 @@
       <slot name="detail" />
       <div v-if="status" class="kt-text-caption mt-1" :class="TONES[tone]" data-row-status>{{ status }}</div>
     </div>
-    <div v-if="$slots.default" ref="controlEl" class="max-w-full flex items-center gap-2 max-md:flex-wrap empty:hidden" :class="wraps ? 'min-w-0' : 'shrink-0'"><slot /></div>
+    <div v-if="$slots.default" ref="controlEl" class="max-w-full flex items-center gap-2 max-md:flex-wrap empty:hidden" :class="[wraps ? 'min-w-0' : 'shrink-0', atEnd ? 'md:ml-auto' : '']"><slot /></div>
   </div>
 </template>
 
@@ -18,7 +18,7 @@ import { useRowName } from "@/design/settings/useRowName"
 /**
  * One setting: title, hint and an optional status line on the left, its control on the right.
  * The control drops under the text on phones and where the text gets too narrow, unless `inline` (a switch is small enough to stay).
- * With `wraps` the control may shrink too. `off`: the setting has no effect at present, and is quiet but readable.
+ * With `wraps` the control may shrink too; `atEnd` keeps it at the right end also under the text, as figures one compares. `off`: the setting has no effect at present, and is quiet but readable.
  */
 defineProps({
   title: { type: String, required: true },
@@ -27,6 +27,7 @@ defineProps({
   tone: { type: String, default: "muted", validator: (v) => ["muted", "ok", "warn", "error"].includes(v) },
   inline: { type: Boolean, default: false },
   wraps: { type: Boolean, default: false },
+  atEnd: { type: Boolean, default: false },
   off: { type: Boolean, default: false },
 })
 

@@ -19,6 +19,7 @@ export function jobsById(rows, now = Date.now()) {
         name: row.type_name,
         type: row.job_type === "subagent" ? "subagent" : "tool",
         startedAt: now - Math.round((row.duration || 0) * 1000),
+        promotable: !row.background,
       },
     ]),
   )

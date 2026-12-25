@@ -1,15 +1,15 @@
 <template>
-  <TransitionGroup tag="span" name="helper" class="helpers" :style="{ height: `${height}px` }">
+  <TransitionGroup tag="span" name="helper" class="helpers" :style="{ height: `${height}px`, gap: `${BETWEEN}px` }">
     <span v-for="one in subagents.slice(0, DRAWN)" :key="one.id" class="helpers__one" :title="one.name" :data-test="`helper-${one.id}`"><SmallAnimal kind="axolotl" :height="height" /></span>
     <span v-if="subagents.length > DRAWN" key="more-subagents" class="helpers__more">+{{ subagents.length - DRAWN }}</span>
-    <span v-for="one in commands.slice(0, DRAWN)" :key="one.id" class="helpers__one" :title="t('looks.command', { name: one.name })"><SmallAnimal kind="fish" :height="Math.round(height * 0.8)" /></span>
+    <span v-for="one in commands.slice(0, DRAWN)" :key="one.id" class="helpers__one" :title="t('looks.command', { name: one.name })"><SmallAnimal kind="fish" :height="Math.round(height * FISH)" /></span>
     <span v-if="commands.length > DRAWN" key="more-commands" class="helpers__more">+{{ commands.length - DRAWN }}</span>
   </TransitionGroup>
 </template>
 
 <script setup>
 import SmallAnimal from "@/features/looks/helpers/SmallAnimal.vue"
-import { DRAWN } from "@/features/looks/helpers/animals"
+import { BETWEEN, DRAWN, FISH } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The sub-agents and background commands of a creature as animals that come when one starts and leave when it is done. */
@@ -26,7 +26,6 @@ const { t } = useI18n()
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
 }
 .helpers__one {
   display: inline-flex;

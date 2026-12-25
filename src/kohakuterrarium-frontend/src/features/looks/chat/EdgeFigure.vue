@@ -3,7 +3,7 @@
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
       <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
-    <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
+    <HelperAnimals v-if="up && animals" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="entries" @pick="pick" @close="menu = null" />
   </div>
 </template>
@@ -18,6 +18,7 @@ import { behind } from "@/features/looks/chat/behind"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 import { chatSize } from "@/features/looks/store/shown"
+import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -75,8 +76,11 @@ const squeezed = ref(false)
 const low = ref(false)
 const under = ref(false)
 const right = computed(() => MARGIN + docked.value)
-const animals = computed(() => Math.round(props.size * 0.36))
-const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
+// The width of the edge she stands on.
+const wide = ref(Infinity)
+const helping = computed(() => ({ subagents: props.helpers.subagents.length, commands: props.helpers.commands.length }))
+const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), wide.value - right.value - props.size - BESIDE))
+const beside = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
 const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value && !low.value && !under.value)
 // The end of the conversation leaves the view for a moment when rows change.
@@ -115,6 +119,7 @@ function measure() {
   const list = view?.firstElementChild
   if (!edge.value) return
   const place = edge.value.getBoundingClientRect()
+  wide.value = edge.value.offsetWidth
   makeWay(place)
   under.value = props.covered && liesUnder()
   if (!list && !props.greeting) return
@@ -125,7 +130,7 @@ function measure() {
   const side = size * AIR * zoom
   const tall = Math.max(1, props.look.loops.work?.tall || 1) + AIR
   const boxes = [{ left: her - side, right: her + size * zoom + side, height: size * tall * zoom }]
-  if (beside.value) boxes.push({ left: her - beside.value * animals.value * 1.6 * zoom, right: her, height: (animals.value + 12) * zoom })
+  if (beside.value) boxes.push({ left: her - (BESIDE + beside.value) * zoom, right: her, height: (animals.value + 12) * zoom })
   low.value = !!list && boxes[0].height / zoom > view.clientHeight * SHARE
   if (!list) {
     const words = props.greeting.lastElementChild?.getBoundingClientRect().bottom

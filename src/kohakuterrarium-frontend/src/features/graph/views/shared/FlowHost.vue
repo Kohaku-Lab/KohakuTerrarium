@@ -65,6 +65,8 @@ const props = defineProps({
   elevate: { type: Boolean, default: true },
   // (edge id) => what the line under the pointer says of itself, line by line.
   lineWords: { type: Function, required: true },
+  // Room to keep in view over the nodes, in units of the graph.
+  above: { type: Number, default: 0 },
   fitMinZoom: { type: Number, default: 0.55 },
 })
 const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click", "show-card", "fit", "pinch"])
@@ -290,7 +292,7 @@ function contentBounds() {
   const list = getNodes.value.filter((n) => n.dimensions?.width)
   if (!list.length) return null
   const x0 = Math.min(...list.map((n) => n.computedPosition.x))
-  const y0 = Math.min(...list.map((n) => n.computedPosition.y))
+  const y0 = Math.min(...list.map((n) => n.computedPosition.y)) - props.above
   const x1 = Math.max(...list.map((n) => n.computedPosition.x + n.dimensions.width))
   const y1 = Math.max(...list.map((n) => n.computedPosition.y + n.dimensions.height))
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
