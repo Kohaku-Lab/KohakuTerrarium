@@ -13,6 +13,7 @@ from kohakuterrarium import launcher
 from kohakuterrarium.cli.serve.config_layers import _ENV_MAP
 from kohakuterrarium.hosting.at_login import keeper
 from kohakuterrarium.hosting.at_login import worker
+from kohakuterrarium.hosting.at_login.moved import refresh_starts
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import (
     LoginStart,
@@ -102,6 +103,35 @@ def test_an_install_in_a_venv_gets_the_name_at_the_next_write(
     base.mkdir()
     shutil.rmtree(venv)
     assert start.missing() == str(venv / "Scripts" / "python.exe")
+
+
+@pytest.mark.parametrize("kind", NAMES)
+def test_a_start_goes_over_to_the_kt_that_took_the_place_of_its_own(
+    system, tmp_path, monkeypatch, kind
+):
+    """It names a Python that the other Windows installer removed: nothing starts."""
+    before, now = tmp_path / "before" / "python.exe", tmp_path / "now" / "python.exe"
+    for python in (before, now):
+        python.parent.mkdir()
+        python.touch()
+    monkeypatch.setenv("KT_PYTHON", str(before))
+    start = kind(tmp_path / "w")
+    given = {"KT_CONFIG_DIR": str(tmp_path)}
+    (
+        start.on(["--port", "9000"], given)
+        if kind is ServerStart
+        else start.on(SETTINGS, given)
+    )
+    words = start.order()["command"][1:]
+    monkeypatch.setenv("KT_PYTHON", str(now))
+    assert refresh_starts() == [] and start.programs()[-1] == str(before)
+
+    before.unlink()
+    assert refresh_starts() == [start.title]
+    assert start.programs() == [str(now)] * 2 and start.missing() == ""
+    assert start.order()["command"][1:] == words
+    assert start.order()["env"]["KT_CONFIG_DIR"] == str(tmp_path)
+    assert refresh_starts() == []
 
 
 def test_the_token_is_in_the_settings_file_alone(system, tmp_path, login_registry):
