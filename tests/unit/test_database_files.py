@@ -60,6 +60,8 @@ PLAIN = {
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
+    "session/store/lifecycle/resources.py": "Windows only, where closing takes no lock away",
+    "session/store/lifecycle/tables.py": "tables of KohakuVault",
     "session/vault/held/writes.py": "Windows only, where closing takes no lock away",
     "studio/persistence/deleted.py": "a text file with a line for each session",
     "studio/persistence/giving/copies.py": "files that a session shows",

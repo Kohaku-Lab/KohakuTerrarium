@@ -42,9 +42,13 @@ def _open_windows(folder: str) -> list[tuple[int, int]]:
     begin = "\\\\?\\" + folder.lower() + "\\"
     name = ctypes.create_unicode_buffer(4096)
     found = []
-    for number in range(4, _MOST_HANDLES, 4):
-        if kernel.GetFileType(_HANDLE(number)) != _FILE_TYPE_DISK:
-            continue
+    # All numbers first, or the second handles would be found as well.
+    numbers = [
+        number
+        for number in range(4, _MOST_HANDLES, 4)
+        if kernel.GetFileType(_HANDLE(number)) == _FILE_TYPE_DISK
+    ]
+    for number in numbers:
         # Its owner may close it at any time; the second one stays.
         second = _HANDLE()
         if not kernel.DuplicateHandle(
@@ -183,19 +187,37 @@ def errors_as_text() -> Iterator[None]:
         logging.setLogRecordFactory(make)
 
 
+def _kill(folder: Path) -> int:
+    real = os.path.realpath(folder)
+    return _kill_windows(real) if os.name == "nt" else _kill_posix(real)
+
+
 def kill_open_files(folder: Path) -> None:
     """What this process has open in ``folder`` is dead from now on."""
-    real = os.path.realpath(folder)
-    kill = _kill_windows if os.name == "nt" else _kill_posix
-    assert kill(real), "nothing on the drive was open"
+    assert _kill(folder), "nothing on the drive was open"
+
+
+def _take_away(folder: Path, away: Path) -> None:
+    """Rename ``folder``; also what another thread opens in it meanwhile is dead then."""
+    kill_open_files(folder)
+    for _ in range(_TRIES):
+        try:
+            folder.rename(away)
+            break
+        except PermissionError:
+            # Windows moves no folder that has an open file.
+            _kill(folder)
+    else:
+        raise AssertionError(f"{folder} did not go away")
+    if os.name != "nt":
+        _kill(away)
 
 
 @contextmanager
 def drive_away(folder: Path) -> Iterator[None]:
     """``folder`` is not there inside the block, and what this process had open on it is dead."""
-    kill_open_files(folder)
     away = folder.with_name(folder.name + ".away")
-    folder.rename(away)
+    _take_away(folder, away)
     try:
         yield
     finally:
