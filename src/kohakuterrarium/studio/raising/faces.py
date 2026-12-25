@@ -6,8 +6,9 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.core.config.load import find_config_file
+from kohakuterrarium.core.config.load import find_config_file, load_agent_config
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.looks import named
 from kohakuterrarium.packages.installed.at_fault import package_at
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.studio.editors.yaml.creature import (
@@ -25,6 +26,7 @@ from kohakuterrarium.studio.raising.team.recipe import (
 )
 from kohakuterrarium.terrarium.creature.looks import wear_look
 from kohakuterrarium.terrarium.session.autosession import default_session_dir
+from kohakuterrarium.utils.limits import Limits, current_limits, limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,44 +73,59 @@ async def face_of(engine: Any, creature: Any) -> str:
 async def pick_face(engine: Any, creature: Any, look: str) -> None:
     """The user chose ``look`` for a creature of a session: what it is made of has it from
     now on. Of a creature that is in its team more than once, only this member has it.
-    """
+
+    A config that the user may not change stays as it is; one that names another picture
+    leaves the choice to the session."""
     records = await records_of(engine)
     if not look or (own := await _own_folder(records, creature)) is None:
         return
     home, name = _home_of(creature), creature.name
+    limits = limits_of(creature)
     try:
-        alone = await asyncio.to_thread(_write_look, home, name, own, look)
+        twice = await asyncio.to_thread(_is_twice, home, own)
+        written = await asyncio.to_thread(
+            _write_look, home if twice else own, name if twice else "", look, limits
+        )
+        if not written and not twice:
+            config = await asyncio.to_thread(load_agent_config, own)
+            if named(config.look) not in ("", look):
+                return
     except (KTError, OSError, ValueError) as error:
         logger.warning("The picture is that of one session", error=str(error))
         return
     if home != own:
         records.keep_look(home, look, name)
-    await change_faces(engine, {own: look} if alone else {}, besides=creature)
+    await change_faces(engine, {} if twice else {own: look}, besides=creature)
 
 
-def _is_the_users(folder: Path) -> bool:
-    """Whether ``folder`` is in no installed package, which others may use too."""
-    package = package_at(folder)
+def _is_twice(home: Path, own: Path) -> bool:
+    """Whether the team in ``home`` has the creature in ``own`` more than once (requires
+    blocking)."""
+    if home == own or not (recipe := recipe_file(home)).is_file():
+        return False
+    folders = [one.folder for one in members_in(read_recipe(recipe), home)]
+    return [one and folder_key(one) for one in folders].count(folder_key(own)) > 1
+
+
+def _may_change(file: Path, limits: Limits | None) -> bool:
+    """Whether the user may write ``file``: it is open to them, and in no installed
+    package, which others may use too."""
+    for one in (limits, current_limits()):
+        if one is not None and one.refusal(file, "write"):
+            return False
+    package = package_at(file)
     return not package or is_local_project(package)
 
 
-def _write_look(home: Path, name: str, own: Path, look: str) -> bool:
-    """Write the picture where the page of Studio reads it, unless that is in a package;
-    whether it is for the creature and not for one member of a team (requires blocking).
-    """
-    if home != own and (recipe := recipe_file(home)).is_file():
-        members = members_in(read_recipe(recipe), home)
-        if (
-            sum(
-                one.folder and folder_key(one.folder) == folder_key(own)
-                for one in members
-            )
-            > 1
-        ):
-            if _is_the_users(home):
-                change(home, lambda document: _set_look(body_of(document), name, look))
-            return False
-    if _is_the_users(own) and (file := find_config_file(own)):
+def _write_look(folder: Path, member: str, look: str, limits: Limits | None) -> bool:
+    """Write the picture into the config in ``folder``, or for a ``member`` into the recipe
+    there; False where the user may not (requires blocking)."""
+    file = recipe_file(folder) if member else find_config_file(folder)
+    if file is None or not _may_change(file, limits):
+        return False
+    if member:
+        change(folder, lambda document: _set_look(body_of(document), member, look))
+    else:
         save_creature_merged(file, {"look": look})
     return True
 
