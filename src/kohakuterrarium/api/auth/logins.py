@@ -10,10 +10,19 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from kohakuterrarium.api.auth.crypto import hash_token
+from kohakuterrarium.api.auth.sessions import delete_session, session_ids_of
+from kohakuterrarium.api.auth.unsaved_logins import (
+    LOGIN_TOKEN,
+    NewLogin,
+    new_login,
+    unsaved_logins,
+    write_login,
+)
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
+from kohakuterrarium.utils.file.computer import disk_full
+from kohakuterrarium.utils.logging import get_logger
 
-# The name of a token that a program got by logging in.
-LOGIN_TOKEN = "auto:web-login"
+logger = get_logger(__name__)
 
 Kind = Literal["browser", "program", "token"]
 
@@ -51,6 +60,31 @@ class Asking:
         return hashlib.sha256(proof.encode()).hexdigest() if proof else ""
 
 
+def begin_login(
+    conn: sqlite3.Connection,
+    user_id: int,
+    user_agent: str = "",
+    *,
+    expire_hours: int,
+    with_token: bool = False,
+) -> tuple[NewLogin, str]:
+    """Log the account in; the login, and the token it gives a program (``with_token``).
+
+    While the disk is full it is good until the server stops, or saved once there is room.
+    """
+    login, bearer = new_login(
+        user_id, user_agent, expire_hours=expire_hours, with_token=with_token
+    )
+    try:
+        write_login(conn, login)
+    except sqlite3.Error as exc:
+        if disk_full(exc) is None:
+            raise
+        unsaved_logins(conn).keep(login)
+        logger.warning("The disk is full: a login is kept in memory only")
+    return login, bearer
+
+
 def _browser_id(session_id: str) -> str:
     return f"browser-{hashlib.sha256(session_id.encode()).hexdigest()[:24]}"
 
@@ -64,6 +98,11 @@ def list_logins(
 ) -> list[Login]:
     """Every way into the account that still works, the last used first."""
     now = datetime.now(timezone.utc)
+    unsaved = [
+        _unsaved(one, asking)
+        for one in unsaved_logins(conn).of(user_id)
+        if one.expires_at > now.isoformat()
+    ]
     sessions = conn.execute(
         "SELECT session_id, created_at, last_seen, user_agent, token_id FROM sessions "
         "WHERE user_id = ? AND expires_at > ?",
@@ -80,8 +119,10 @@ def list_logins(
     known = {row["id"] for row in tokens}
     here = _asking_id(sessions, tokens, asking)
     found = [
-        _browser(row, here) for row in sessions if row["token_id"] not in known
-    ] + [_token(row, here) for row in tokens]
+        *unsaved,
+        *(_browser(row, here) for row in sessions if row["token_id"] not in known),
+        *(_token(row, here) for row in tokens),
+    ]
     return sorted(
         found, key=lambda one: one.last_used_at or one.created_at, reverse=True
     )
@@ -100,6 +141,18 @@ def _asking_id(
             )
     digest = hash_token(asking.token) if asking.token else ""
     return next((_token_id(r["id"]) for r in tokens if r["token_hash"] == digest), "")
+
+
+def _unsaved(login: NewLogin, asking: Asking) -> Login:
+    shown = (asking.session_id, hash_token(asking.token) if asking.token else None)
+    return Login(
+        _browser_id(login.session_id),
+        "program" if login.token_hash else "browser",
+        device_name(login.user_agent),
+        login.created_at,
+        login.last_seen,
+        login.session_id == shown[0] or login.token_hash == shown[1],
+    )
 
 
 def _browser(row: sqlite3.Row, here: str) -> Login:
@@ -135,17 +188,17 @@ def end_login(conn: sqlite3.Connection, user_id: int, login_id: str) -> bool:
         ).rowcount
         conn.commit()
         return ended > 0
-    rows = conn.execute(
-        "SELECT session_id FROM sessions WHERE user_id = ?", (user_id,)
-    ).fetchall()
-    ids = [row[0] for row in rows if _browser_id(row[0]) == login_id]
-    conn.executemany("DELETE FROM sessions WHERE session_id = ?", [(i,) for i in ids])
-    conn.commit()
-    return bool(ids)
+    ids = [one for one in session_ids_of(conn, user_id) if _browser_id(one) == login_id]
+    return any([delete_session(conn, one) for one in ids])
 
 
 def end_other_browsers(conn: sqlite3.Connection, user_id: int, asking: Asking) -> int:
     """End every browser login of the account but the one that asks; how many."""
+    unsaved = unsaved_logins(conn).end(
+        lambda one: one.user_id == user_id
+        and one.session_id != asking.session_id
+        and not one.token_hash
+    )
     others = "FROM sessions WHERE user_id = ? AND session_id != ?"
     who = (user_id, asking.session_id)
     # The session of a program goes too, but its token still gets in.
@@ -156,14 +209,17 @@ def end_other_browsers(conn: sqlite3.Connection, user_id: int, asking: Asking) -
     ).fetchone()
     conn.execute(f"DELETE {others}", who)
     conn.commit()
-    return ended
+    return ended + unsaved
 
 
 def end_program(conn: sqlite3.Connection, token: str) -> bool:
     """End the login that gave ``token``; False for a token the user made themselves."""
+    digest = hash_token(token)
+    if unsaved_logins(conn).end(lambda one: one.token_hash == digest):
+        return True
     row = conn.execute(
         "SELECT id, user_id FROM api_tokens WHERE token_hash = ? AND name = ?",
-        (hash_token(token), LOGIN_TOKEN),
+        (digest, LOGIN_TOKEN),
     ).fetchone()
     return row is not None and end_login(conn, row["user_id"], _token_id(row["id"]))
 
@@ -172,6 +228,7 @@ __all__ = [
     "Asking",
     "LOGIN_TOKEN",
     "Login",
+    "begin_login",
     "end_login",
     "end_other_browsers",
     "end_program",
