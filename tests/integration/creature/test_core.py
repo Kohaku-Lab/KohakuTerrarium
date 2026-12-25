@@ -5393,13 +5393,12 @@ class TestCoreIntegration:
                         if event["type"] == "user_message"
                     )
                     conversation = restored.controller.conversation
-                    conversation.get_messages()[
+                    asked = conversation.get_messages()[
                         conversation.find_last_user_index()
-                    ].metadata.update(
-                        replay_conversation([event], include_metadata=True)[0][
-                            "metadata"
-                        ]
-                    )
+                    ]
+                    [replayed] = replay_conversation([event], include_metadata=True)
+                    known = asked.with_metadata(**replayed["metadata"]).metadata
+                    conversation.change(asked, metadata=known)
                     for _ in range(2):
                         await restored.regenerate_last_response()
                         assert resumed_llm.last_messages == expected_request

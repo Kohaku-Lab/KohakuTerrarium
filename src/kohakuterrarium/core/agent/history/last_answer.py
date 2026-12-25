@@ -26,10 +26,7 @@ from kohakuterrarium.session.conversation.snapshot import (
     replay_context,
     replayed_compact_state,
 )
-from kohakuterrarium.session.conversation.source import (
-    PreparedHistorySource,
-    copy_conversation,
-)
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.branch_paths import resolve_branch_view_strict
 from kohakuterrarium.session.history.prefix_window import (
     read_prefix_window,
@@ -112,7 +109,7 @@ def held_turn(
     )
     if end is None:
         return None
-    conversation = copy_conversation(source.conversation)
+    conversation = source.conversation.copy()
     conversation.truncate_from(end)
     return _at_turn(replace(source, conversation=conversation), turn_index, view)
 

@@ -15,12 +15,13 @@ def test_snapshot_is_detached_and_roundtrips_provider_fields():
     conversation = Conversation()
     conversation.append("system", "instructions")
     message = conversation.append(
-        "assistant", "answer", extra_fields={"reasoning_content": "trace"}
+        "assistant",
+        "answer",
+        extra_fields={"reasoning_content": "trace"},
+        metadata={"branch_id": 2, "nested": [1]},
     )
-    message.metadata = {"branch_id": 2, "nested": [1]}
     snapshot = capture_context(conversation, provenance={"branch_path": [[1, 2]]})
-    message.content = "changed"
-    message.metadata["nested"].append(2)
+    conversation.change(message, content="changed")
     exported = snapshot.messages
     exported[1]["content"] = "also changed"
     child = snapshot.conversation()
@@ -45,8 +46,8 @@ def test_pending_native_group_and_later_context_are_excluded():
             }
         ],
     )
-    message = conversation.append("tool", "pending", tool_call_id="fork-call")
-    message.metadata = {"tool_result_phase": "pending"}
+    pending = {"tool_result_phase": "pending"}
+    conversation.append("tool", "pending", tool_call_id="fork-call", metadata=pending)
     conversation.append("user", "later")
     snapshot = capture_context(conversation)
     assert [message["content"] for message in snapshot.messages] == [

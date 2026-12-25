@@ -29,7 +29,7 @@ _MODEL = ("llm_profile", "llm_is_picked", "model", "provider", "variation_select
 _HARMLESS = (
     "name version look system_prompt tool_doc_mode background_jobs "
     "include_tools_in_prompt include_hints_in_prompt max_messages ephemeral "
-    "sanitize_orphan_tool_calls fork_enabled disable_provider_tools max_iterations "
+    "fork_enabled disable_provider_tools max_iterations "
     "framework_hint_overrides variation temperature max_tokens reasoning_effort "
     "service_tier subagents_stated_only knobs_stated_only"
 ).split()

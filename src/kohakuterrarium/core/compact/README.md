@@ -41,9 +41,9 @@ long with each further one, ten minutes at most. The others never pause.
 | ---------------------- | ------------ | --------------------------------- |
 | begins | the cut is chosen, `compact_start` is told | `compact_skipped`, the conversation is untouched |
 | plugins | `on_compact_start` may refuse it | the same |
-| copied (`_capture`) | the messages before the cut, and which events they are | the same; a session replaced meanwhile is read anew |
+| captured (`_capture`) | the messages before the cut, and which events they are | the same; a session replaced meanwhile is read anew |
 | written (`_summarize`) | the summary, from the cache or from the text, whichever costs less, while the turn goes on and adds messages behind the cut | the same; a model that fails is also told as an error, or in the row alone while idle |
-| put in place (`_put_in_place`) | the messages must still say what was copied; without a pause the summary takes their place and `compact_complete` is told | an edit meanwhile: `compact_skipped`. After the change nothing calls it failed any more |
+| put in place (`_put_in_place`) | the messages must still be the captured ones; without a pause the summary takes their place and `compact_complete` is told | an edit meanwhile: `compact_skipped`. After the change nothing calls it failed any more |
 | stored (`persist_compacted`) | the checkpoint of the branch, behind all events that were queued before | the log has all it takes to do without it |
 
 What the user said last stays: in front of the cut it is put back behind the summary. A call

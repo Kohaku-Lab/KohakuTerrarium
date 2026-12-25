@@ -8,7 +8,6 @@ import base64
 import hashlib
 import re
 import time
-from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -26,6 +25,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     content_part_from_dict,
     normalize_content_parts,
+    changed,
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
@@ -424,15 +424,12 @@ def materialize_image_part(
 
     served = artifact_served_url(artifact_store, filename, disk_path)
 
-    new_part = deepcopy(part)
-    new_part.url = served
-    new_part.artifact_relpath = filename
     logger.info(
         "Image artifact persisted",
         artifact_path=str(disk_path),
         artifact_url=served,
     )
-    return new_part
+    return changed(part, url=served, artifact_relpath=filename)
 
 
 def materialize_file_part(part: FilePart, artifact_store: Any) -> FilePart:

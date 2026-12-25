@@ -14,7 +14,7 @@ from kohakuterrarium.core.conversation.locator import (
     is_answerable_message,
     turn_opening_index,
 )
-from kohakuterrarium.core.conversation.sanitize import _is_empty_content
+from kohakuterrarium.core.conversation.mend import is_empty_content
 from kohakuterrarium.core.conversation.slips import (
     CUT_OFF_HEAD,
     CUT_OFF_TAIL,
@@ -72,7 +72,7 @@ def attach_request_slips(
     written = [
         event
         for event in events
-        if event.type == "user_input" and not _is_empty_content(event.content)
+        if event.type == "user_input" and not is_empty_content(event.content)
     ]
     separate = len(written) > 1
     lines = [cut_off_slip(cut_off.requests)] if cut_off is not None else []
@@ -131,7 +131,7 @@ class AgentRequestsMixin:
         told = None
         # A turn that was stopped already leaves it to the next one.
         if not self._interrupt_requested and any(
-            e.type == "user_input" and not _is_empty_content(e.content) for e in events
+            e.type == "user_input" and not is_empty_content(e.content) for e in events
         ):
             told, self._cut_off = self._live_cut_off(), None
             self._owed_requests = list(told.requests) if told else []

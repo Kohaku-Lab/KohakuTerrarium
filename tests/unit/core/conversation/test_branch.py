@@ -68,8 +68,4 @@ def test_candidate_preserves_active_prompts_metadata_and_provider_parts(max_mess
     )
     assert current.get_messages() == candidate.get_messages()
     assert json.loads(current.to_json())["metadata"] == candidate_metadata
-    candidate.get_messages()[-2].extra_fields["provider_state"]["nested"].append(
-        "changed"
-    )
-    candidate.get_messages()[-1].metadata["job_id"] = "changed"
     assert messages == original

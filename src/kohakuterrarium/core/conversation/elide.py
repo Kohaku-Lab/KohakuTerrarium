@@ -2,21 +2,21 @@
 
 Tool results are kept verbatim only until the model has answered them:
 those behind its last message stay. Every earlier round is
-reduced in place to a short head plus a recovery notice that names the
+reduced to a short head plus a recovery notice that names the
 originating tool call (name + arguments), so the controller sees WHAT
 it called. Full outputs stay in the session event log, where
 ``search_history`` finds them.
 """
 
 import re
-from collections.abc import Callable, Set
+from collections.abc import Callable, Sequence, Set
 from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.compact.text import extract_message_text
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.text_size import CHARS_PER_TOKEN, text_weight
-from kohakuterrarium.llm.message import TextPart
+from kohakuterrarium.llm.message import Message, TextPart, changed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -33,11 +33,11 @@ MAX_DESC_CHARS = 80
 _RESULT_OF = re.compile(r"^## (\w+)_[0-9a-f]{8} - ", re.MULTILINE)
 
 
-def _describe_tool_call(conversation, tool_call_id):
+def _describe_tool_call(messages, tool_call_id):
     """Recover 'name(args…)' for a tool message from the matching assistant call."""
     if not tool_call_id:
         return "a tool"
-    for msg in reversed(conversation.get_messages()):
+    for msg in reversed(messages):
         calls = getattr(msg, "tool_calls", None)
         if not calls:
             continue
@@ -71,62 +71,66 @@ def _stub(text: str, desc: str = "a tool") -> str:
     )
 
 
-def _of_tools(conversation: Any, names: Set[str]) -> set[int]:
-    """The ``id()`` of the messages that hold a result of one of these tools."""
-    messages, calls = conversation.get_messages(), set()
+def _of_tools(messages: Sequence[Message], names: Set[str]) -> set[int]:
+    """The places of the messages that hold a result of one of these tools."""
+    calls = set()
     for msg in messages:
         for call in getattr(msg, "tool_calls", None) or ():
             if (call.get("function") or {}).get("name") in names:
                 calls.add(call.get("id"))
     found = set()
-    for msg in messages:
+    for at, msg in enumerate(messages):
         if getattr(msg, "tool_call_id", None) in calls:
-            found.add(id(msg))
+            found.add(at)
         elif _is_tool_feedback(msg):
             told = _RESULT_OF.findall(extract_message_text(msg) or "")
             if not names.isdisjoint(told):
-                found.add(id(msg))
+                found.add(at)
     return found
+
+
+def stale_results(
+    messages: Sequence[Message], keep: Set[str] = frozenset()
+) -> dict[int, Message]:
+    """Stubs for the tool feedback before the model's last message, by their places.
+
+    What follows that message the model has not read yet, also when the user
+    added something behind it. Results of the tools named in ``keep`` stay whole.
+    """
+    tail = len(messages)
+    while tail > 0 and messages[tail - 1].role != "assistant":
+        tail -= 1
+
+    stubs: dict[int, Message] = {}
+    whole = _of_tools(messages, keep) if keep else ()
+    for at, msg in enumerate(messages[:tail]):
+        if not _is_tool_feedback(msg) or at in whole:
+            continue
+        if msg.metadata.get("tool_results_elided"):
+            continue
+        text = extract_message_text(msg) or ""
+        if len(text) <= HEAD_CHARS or ELISION_MARKER in text[: HEAD_CHARS + 80]:
+            continue
+        stub = _stub(text, _describe_tool_call(messages, msg.tool_call_id))
+        if len(stub) > WORTH_IT * len(text):
+            continue
+        shorter = msg.with_metadata(tool_results_elided=True)
+        stubs[at] = changed(shorter, content=stub)
+    return stubs
 
 
 def elide_stale_tool_results(conversation: Any, keep: Set[str] = frozenset()) -> int:
     """Stub out every tool-feedback message before the model's last message.
 
-    What follows that message the model has not read yet, also when the user
-    added something behind it. Content is rewritten in place —
-    role, ``tool_call_id`` and message order are preserved, so provider
+    Role, ``tool_call_id`` and message order are preserved, so provider
     pairing and index-based edit/regen flows are unaffected. Results of the
     tools named in ``keep`` stay whole. Returns the number of messages elided.
     """
-    messages = conversation.get_messages()
-    tail = len(messages)
-    while tail > 0 and getattr(messages[tail - 1], "role", None) != "assistant":
-        tail -= 1
-
-    elided = 0
-    whole = _of_tools(conversation, keep) if keep else ()
-    for msg in messages[:tail]:
-        if not _is_tool_feedback(msg) or id(msg) in whole:
-            continue
-        meta = getattr(msg, "metadata", None)
-        if isinstance(meta, dict) and meta.get("tool_results_elided"):
-            continue
-        text = extract_message_text(msg) or ""
-        if len(text) <= HEAD_CHARS or ELISION_MARKER in text[: HEAD_CHARS + 80]:
-            continue
-        call_id = getattr(msg, "tool_call_id", None)
-        stub = _stub(text, _describe_tool_call(conversation, call_id))
-        if len(stub) > WORTH_IT * len(text):
-            continue
-        msg.content = stub
-        if isinstance(meta, dict):
-            meta["tool_results_elided"] = True
-        elided += 1
-
-    if elided:
-        conversation._metadata.total_chars = conversation.get_context_length()
-        logger.debug("Stale tool results elided", count=elided)
-    return elided
+    stubs = stale_results(conversation.get_messages(), keep)
+    conversation.replace(stubs)
+    if stubs:
+        logger.debug("Stale tool results elided", count=len(stubs))
+    return len(stubs)
 
 
 def shorten_messages(conversation: Any, shorter: Callable[[str], str]) -> int:
@@ -135,10 +139,10 @@ def shorten_messages(conversation: Any, shorter: Callable[[str], str]) -> int:
     Tool results are left alone. Returns the number of messages that became shorter.
     """
     messages = conversation.get_messages()
-    roles = [getattr(msg, "role", None) for msg in messages]
+    roles = [msg.role for msg in messages]
     tail = len(roles) - roles[::-1].index("assistant") if "assistant" in roles else 0
-    changed = 0
-    for msg in messages[:tail]:
+    others: dict[int, Message] = {}
+    for at, msg in enumerate(messages[:tail]):
         if msg.role != "user" or _is_tool_feedback(msg):
             continue
         if isinstance(msg.content, str):
@@ -153,11 +157,9 @@ def shorten_messages(conversation: Any, shorter: Callable[[str], str]) -> int:
                 for part in msg.content
             ]
         if content != msg.content:
-            msg.content = content
-            changed += 1
-    if changed:
-        conversation._metadata.total_chars = conversation.get_context_length()
-    return changed
+            others[at] = changed(msg, content=content)
+    conversation.replace(others)
+    return len(others)
 
 
 def estimate_message_tokens(msg: Any) -> int:

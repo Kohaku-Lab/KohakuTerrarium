@@ -332,29 +332,9 @@ def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> 
 
 
 def apply_managed_section(agent: Any, content: str) -> None:
-    """Splice ``content`` into the agent's system prompt, replacing any
-    prior runtime-graph block. Silently no-ops when the agent's prompt
-    surface isn't reachable (test fakes)."""
-    setter = getattr(agent, "set_system_prompt_section", None)
-    if callable(setter):
-        setter(_OWNER, _marked(content))
-        return
-    controller = getattr(agent, "controller", None)
-    conversation = getattr(controller, "conversation", None) if controller else None
-    get_system = (
-        getattr(conversation, "get_system_message", None) if conversation else None
-    )
-    if not callable(get_system):
-        return
-    sys_msg = get_system()
-    if sys_msg is None or not isinstance(sys_msg.content, str):
-        return
-    current = strip_group_section(sys_msg.content)
-    if not content:
-        sys_msg.content = current.rstrip()
-        return
-    block = f"\n\n{_BEGIN}\n{content}\n{_END}"
-    sys_msg.content = current.rstrip() + block
+    """Put ``content`` into the agent's system prompt, in the place of any
+    prior runtime-graph block."""
+    agent.set_system_prompt_section(_OWNER, _marked(content))
 
 
 def _marked(content: str) -> str:

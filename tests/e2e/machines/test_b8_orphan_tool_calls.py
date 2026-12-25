@@ -1,11 +1,10 @@
 """Tool calls of a creature on a worker stay whole in the host's copy.
 
 The host rebuilds a conversation from the events it mirrors. Every tool result
-there has the call that announced it, so ``sanitize_orphan_tool_pairs`` drops
-nothing and warns about nothing.
+there has the call that announced it, so nothing is left out and nobody is warned.
 
 The ``kohakuterrarium`` logger does not propagate, so a handler is attached to
-``kohakuterrarium.core.conversation.conversation`` directly.
+``kohakuterrarium.core.conversation.mend`` directly.
 """
 
 import asyncio
@@ -15,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.session.conversation.build import build_conversation
 from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     replay_conversation,
@@ -143,9 +142,7 @@ class TestMultinodeB8OrphanToolCalls:
 
         # Attach our log handler BEFORE any creature is built so we
         # capture the WARNINGs that the orphan-sanitiser logs.
-        conv_logger = logging.getLogger(
-            "kohakuterrarium.core.conversation.conversation"
-        )
+        conv_logger = logging.getLogger("kohakuterrarium.core.conversation.mend")
         handler = _CapturingHandler()
         prior_level = conv_logger.level
         conv_logger.addHandler(handler)
@@ -284,18 +281,18 @@ class TestMultinodeB8OrphanToolCalls:
                     )
 
                     handler.records.clear()
-                    sanitised = Conversation.sanitize_orphan_tool_pairs(messages)
+                    sanitised = build_conversation(messages).to_messages()
                     orphan_warns = [
                         r
                         for r in handler.records
                         if r.levelno >= logging.WARNING
-                        and "orphan" in str(r.getMessage()).lower()
+                        and "left out" in str(r.getMessage())
                     ]
                     # Defensive: confirm the handler is attached at the
                     # right logger before asserting on absence.
                     assert handler.records or sanitised == messages, (
                         "no log records captured from "
-                        "kohakuterrarium.core.conversation.conversation — the test's "
+                        "kohakuterrarium.core.conversation.mend — the test's "
                         "handler attachment is wrong, not the framework."
                     )
                     surviving_tool_msgs = [

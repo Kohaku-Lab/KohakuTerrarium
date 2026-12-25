@@ -126,7 +126,7 @@ class ExternalTurnMixin:
         """Put what waits for the model in front of the turn's first input."""
         if not inputs:
             return inputs
-        record = self._sent_prompt(self._system_message())
+        record = self._sent_prompt()
         prompt_id = record.id if record is not None else ""
         again = [
             slip

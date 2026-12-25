@@ -50,19 +50,19 @@ def may_be_long(message: Message, most: int) -> bool:
 
 def fit(
     message: Message, llm: Any, keep: Callable[[str], str], unseen: dict[int, str]
-) -> int:
-    """Settle what the model gets of the texts of ``message`` (blocking).
+) -> tuple[FittedText | None, int]:
+    """What the model gets of the texts of ``message``, None for all of it (blocking).
 
     ``keep`` writes a text into a file and returns its path. ``unseen`` are the words
-    for pictures there is no room for, by their place. Returns the tokens of a text
-    that is cut from now on, 0 for one that stays as it was.
+    for pictures there is no room for, by their place. Beside it stand the tokens of a
+    text that is cut from now on, 0 for one that stays as it was.
     """
     most = longest_message(llm)
     texts = _texts(message) if may_be_long(message, most) else []
     made_of = repr((most, texts, unseen)).encode("utf-8", "replace")
     known = hashlib.sha256(made_of).hexdigest()
     if message.fitted is not None and message.fitted.known == known:
-        return 0
+        return message.fitted, 0
     sizes = {at: closer_tokens(text) for at, text in texts}
     size = sum(sizes.values())
     cut = dict(unseen)
@@ -70,8 +70,7 @@ def fit(
         share = max(_LEAST_TOKENS, room_of(llm).attached // len(texts))
         long = ((at, text) for at, text in texts if sizes[at] > share)
         cut |= {at: ends(text, share, keep, "message") for at, text in long}
-    message.fitted = FittedText(known, cut) if cut else None
-    return int(size) if is_long else 0
+    return FittedText(known, cut) if cut else None, int(size) if is_long else 0
 
 
 def ends(text: str, tokens: int, keep: Callable[[str], str], what: str) -> str:

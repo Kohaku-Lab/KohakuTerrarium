@@ -1,9 +1,9 @@
 """What the model was given as system prompt, and what it was told of it since.
 
-The system message of a conversation keeps a :class:`SentPrompt` in its metadata
-from the first request on. Slips of the source :data:`PROMPT` tell of later changes
-and name the prompt they belong to, so the conversation itself says what holds for
-the model, also after a rewind, on another branch and in a resumed session.
+A conversation has a :class:`SentPrompt` from the first request on; a saved one has it
+with the system message. Slips of the source :data:`PROMPT` tell of later changes and
+name the prompt they belong to, so the conversation itself says what holds for the
+model, also after a rewind, on another branch and in a resumed session.
 """
 
 import uuid
@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY, placed_slips
+from kohakuterrarium.llm.message import Message
 from kohakuterrarium.prompt.sections import Section, digest
 
 SENT_KEY = "sent_prompt"
@@ -59,43 +60,68 @@ class Told:
     changes: int = 0
 
 
-def sent_prompt(message: Any) -> SentPrompt | None:
-    """The record of the system ``message``; None before a request, or when its text is another."""
-    saved = message.metadata.get(SENT_KEY) if message is not None else None
-    if not isinstance(saved, dict) or not isinstance(message.content, str):
-        return None
-    try:
-        record = SentPrompt(**saved)
-    except TypeError:
+def sent_prompt(conversation: Any) -> SentPrompt | None:
+    """The record of ``conversation``; None before a request, or when its text is another."""
+    record, message = conversation.sent, conversation.get_system_message()
+    if record is None or message is None or not isinstance(message.content, str):
         return None
     return record if record.text == digest(message.content) else None
 
 
-def keep_sent_prompt(message: Any, record: SentPrompt) -> None:
-    """Write ``record`` down with the system ``message``."""
-    message.metadata[SENT_KEY] = asdict(record)
+def with_sent_prompt(
+    messages: list[Message], record: SentPrompt | None
+) -> list[Message]:
+    """``messages`` as they are saved, with ``record`` on the system message."""
+    if record is None:
+        return messages
+    for at, message in enumerate(messages):
+        if message.role == "system":
+            saved = message.with_metadata(**{SENT_KEY: asdict(record)})
+            return [*messages[:at], saved, *messages[at + 1 :]]
+    return messages
 
 
-def forget_sent_prompt(messages: list[Any]) -> None:
-    """Take the record and every told change out of ``messages``."""
+def split_sent_prompt(
+    messages: list[Message],
+) -> tuple[list[Message], SentPrompt | None]:
+    """Saved ``messages`` without the record of their prompt, and that record."""
+    record, found = None, []
     for message in messages:
-        message.metadata.pop(SENT_KEY, None)
-    drop_changes(messages, "")
+        if (saved := message.metadata.get(SENT_KEY)) is not None:
+            message = message.with_metadata(**{SENT_KEY: None})
+            record = record or _read(saved)
+        found.append(message)
+    return found, record
 
 
-def drop_changes(messages: list[Any], keep: str) -> None:
+def _read(saved: Any) -> SentPrompt | None:
+    try:
+        return SentPrompt(**saved)
+    except TypeError:
+        return None
+
+
+def without_changes(message: Message, keep: str) -> Message:
+    """``message`` without the told changes that belong to another prompt than ``keep``."""
+    slips = message.metadata.get(SLIPS_KEY) or []
+    kept = [entry for entry in slips if not _belongs_elsewhere(entry, keep)]
+    if len(kept) == len(slips):
+        return message
+    return message.with_metadata(**{SLIPS_KEY: kept or None})
+
+
+def drop_changes(conversation: Any, keep: str) -> None:
     """Take out the told changes that belong to another prompt than ``keep``."""
-    for message in messages:
-        slips = message.metadata.get(SLIPS_KEY)
-        if not slips:
-            continue
-        kept = [entry for entry in slips if not _belongs_elsewhere(entry, keep)]
-        if len(kept) == len(slips):
-            continue
-        if kept:
-            message.metadata[SLIPS_KEY] = kept
-        else:
-            del message.metadata[SLIPS_KEY]
+    messages = conversation.get_messages()
+    others = [without_changes(message, keep) for message in messages]
+    pairs = enumerate(zip(messages, others))
+    conversation.replace({at: new for at, (old, new) in pairs if new is not old})
+
+
+def forget_sent_prompt(conversation: Any) -> None:
+    """Take the record and every told change out of ``conversation``."""
+    conversation.sent = None
+    drop_changes(conversation, "")
 
 
 def _belongs_elsewhere(entry: list[Any], prompt_id: str) -> bool:

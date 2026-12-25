@@ -9,7 +9,6 @@ import pytest
 
 from kohakuterrarium.core.compact import manager as manager_module
 from kohakuterrarium.core.compact import round as round_module
-from kohakuterrarium.core.compact import splice as splice_module
 from kohakuterrarium.core.compact.carry import CARRIED
 from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
@@ -19,6 +18,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.token_ledger import ledger_for
+from kohakuterrarium.llm.message import changed
 from kohakuterrarium.session.store import SessionStore
 
 from tests.helpers.protocols.compact_protocol import (
@@ -342,11 +342,7 @@ def _swap(manager, conv):
 
 
 def _edit(manager, conv):
-    conv.get_messages()[1].content = "EDITED"
-
-
-def _rename_call(manager, conv):
-    conv.get_messages()[3].tool_call_id = "another"
+    conv.change(conv.get_messages()[1], content="EDITED")
 
 
 def _rewind(manager, conv):
@@ -366,7 +362,6 @@ class TestEnds:
             (_break, {}, "summary_failed"),
             (_swap, {}, "conversation_changed"),
             (_edit, {}, "conversation_changed"),
-            (_rename_call, {}, "conversation_changed"),
             (_rewind, {}, "conversation_changed"),
         ],
     )
@@ -383,7 +378,8 @@ class TestEnds:
         left = conv.get_messages()
         router = await _compact(manager)
         assert router.ends == [("compact_skipped", reason)]
-        assert conv.get_messages() == left[: len(conv.get_messages())]
+        now = conv.get_messages()
+        assert all(one in left or one.content == "EDITED" for one in now)
         assert store.load_conversation("alice") is None
         assert manager._compact_count == plugins.ended == 0
         assert not manager.is_compacting
@@ -402,9 +398,10 @@ class TestEnds:
 
     async def test_metadata_that_a_turn_updates_is_no_change(self):
         conv = _conversation()
-        writer = _Writer(
-            meanwhile=lambda: conv.get_messages()[1].metadata.update(event_id=7)
-        )
+        first = conv.get_messages()[1]
+        numbered = first.with_metadata(event_id=7).metadata
+        others = {1: changed(first, metadata=numbered)}
+        writer = _Writer(meanwhile=lambda: conv.replace(others))
         assert (await _compact(_manager(conv, writer))).ends == _DONE
 
     async def test_an_edit_while_the_input_is_built_is_not_summarized(
@@ -433,10 +430,8 @@ class TestEnds:
 
 
 class TestStored:
-    @pytest.mark.parametrize("begins", ["before", "while copying", "after"])
-    async def test_a_turn_begun_meanwhile_is_not_covered(
-        self, monkeypatch, store, begins
-    ):
+    @pytest.mark.parametrize("begins", ["before", "after"])
+    async def test_a_turn_begun_meanwhile_is_not_covered(self, store, begins):
         """A turn is in the log before its message is in the conversation."""
         conv, agent, begun = _conversation(), _agent(), []
 
@@ -447,17 +442,10 @@ class TestStored:
                 agent._parent_branch_path.append((10, 1))
                 agent._turn_index = 11
 
-        copy = splice_module.deepcopy
-
-        def copying(messages):
-            begin_turn("while copying")
-            return copy(messages)
-
         def writing():
             begin_turn("after")
             _more(conv, [10])
 
-        monkeypatch.setattr(splice_module, "deepcopy", copying)
         writer = _Writer(meanwhile=writing)
         manager = _manager(conv, writer, store=store, agent=agent, keep_recent_turns=2)
         begin_turn("before")
@@ -479,25 +467,18 @@ class TestStored:
         assert router.told[-1][1]["replaced_to_event_id"] == 18
         assert "u9" in manager._llm.asked[0]
 
-    @pytest.mark.parametrize("moves", ["while copying", "while reading", "and breaks"])
+    @pytest.mark.parametrize("moves", ["while reading", "and breaks"])
     async def test_a_store_replaced_meanwhile_is_read_with_its_own_numbers(
         self, monkeypatch, tmp_path, store, moves
     ):
         conv, read = _conversation(), []
         new = SessionStore(tmp_path / "new.kohakutr")
         manager = _manager(conv, store=store, agent=_agent())
-        capture, copy = round_module.capture_compact_metadata, splice_module.deepcopy
+        capture = round_module.capture_compact_metadata
 
         def number(name):
-            for message in conv.get_messages():
-                message.metadata["event_id"] = name
-
-        def copying(messages):
-            copies = copy(messages)
-            if moves == "while copying":
-                number("new")
-                manager._session_store = new
-            return copies
+            messages = enumerate(conv.get_messages())
+            conv.replace({at: m.with_metadata(event_id=name) for at, m in messages})
 
         async def reading(store, name, agent, messages, *rest):
             read.append((store, {m.metadata["event_id"] for m in messages}))
@@ -509,8 +490,6 @@ class TestStored:
             return await capture(store, name, agent, messages, *rest)
 
         number("old")
-        monkeypatch.setattr(splice_module, "_COPY_SLICE", 2)
-        monkeypatch.setattr(splice_module, "deepcopy", copying)
         monkeypatch.setattr(round_module, "capture_compact_metadata", reading)
         try:
             assert (await _compact(manager)).ends == _DONE

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.builtins.tools.files.write import WriteTool
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.given.part import given_rules, last_not_given, not_given
 from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.llm.media.played import PLAYED, as_taken
@@ -18,6 +19,11 @@ from tests.helpers.models.recordings import film, sounding, tone
 
 def _env():
     return TestAgentBuilder().with_llm_script(["x"]).build()
+
+
+async def _shown(given, part) -> list:
+    """What the model gets of a file."""
+    return (await given.shown(part))[1]
 
 
 def _said(parts) -> str:
@@ -84,7 +90,7 @@ async def test_the_model_gets_what_the_user_was_told(tmp_path, name, missing, ge
     MAKERS[name](path)
     env = _env()
     assert not_given(path, given_rules(env)) == missing
-    parts = await env.controller.given.shown(FilePart(name=name, path=str(path)))
+    parts = await _shown(env.controller.given, FilePart(name=name, path=str(path)))
     assert _place(parts) == path
     said = _said(parts[1:])
     assert all(word.lower() in said.lower() for word in gets), said
@@ -113,7 +119,7 @@ async def test_without_a_converter_too(
         env = _env()
         env.llm.takes = takes
         assert not_given(path, given_rules(env)) == missing
-        shown = await env.controller.given.shown(FilePart(name=name, path=str(path)))
+        shown = await _shown(env.controller.given, FilePart(name=name, path=str(path)))
         sent = as_taken([{"role": "user", "content": shown}], set(takes) & PLAYED)
         content = sent[0]["content"]
         said = [_said(content), *(part["type"] for part in content)]
@@ -140,7 +146,7 @@ async def test_the_part_that_was_asked_for_is_played(tmp_path, start, seconds, p
     env = _env()
     env.llm.takes = ("audio",)
     part = FilePart(name=path.name, path=str(path), start=start, seconds=seconds)
-    parts = await env.controller.given.shown(part)
+    parts = await _shown(env.controller.given, part)
     (sound,) = [one for one in parts if one["type"] == "input_audio"]
     raw = base64.b64decode(sound["input_audio"]["url"].partition(",")[2])
     kept = tmp_path / f"played.{sound['input_audio']['format']}"
@@ -158,10 +164,10 @@ async def test_a_sound_that_changed_is_not_played_as_the_one_described(tmp_path)
     path.write_bytes(tone(2))
     env = _env()
     part = FilePart(name=path.name, path=str(path))
-    await env.controller.given.shown(part)
+    part, _ = await env.controller.given.shown(part)
     path.write_bytes(tone(5))
     env.llm.takes = ("audio",)
-    parts = await env.controller.given.shown(part)
+    parts = await _shown(env.controller.given, part)
     assert "2.00 s" in _said(parts)
     assert not [p for p in parts if p.get("input_audio", {}).get("url")]
 
@@ -172,13 +178,13 @@ async def test_what_was_read_stays_what_it_was(tmp_path):
     path.write_text("FIRST")
     given = _env().controller.given
     part = FilePart(name="plan.md", path=str(path))
-    before = await given.shown(part)
+    part, before = await given.shown(part)
     path.write_text("SECOND")
-    assert await given.shown(part) == before
+    assert await _shown(given, part) == before
     path.unlink()
-    assert _said(await given.shown(part)) == _said(before)
+    assert _said(await _shown(given, part)) == _said(before)
     path.write_text("SECOND")
-    again = await given.shown(FilePart(name="plan.md", path=str(path)))
+    again = await _shown(given, FilePart(name="plan.md", path=str(path)))
     assert "SECOND" in _said(again)
 
 
@@ -188,7 +194,7 @@ async def test_what_was_read_stays_what_it_was(tmp_path):
     ids=["nothing", "gone"],
 )
 async def test_a_file_that_is_not_there_is_named(part):
-    assert "x.txt" in _said(await _env().controller.given.shown(part))
+    assert "x.txt" in _said(await _shown(_env().controller.given, part))
 
 
 async def test_a_file_without_a_session_goes_away_with_the_creature():
@@ -196,8 +202,8 @@ async def test_a_file_without_a_session_goes_away_with_the_creature():
     name = f"{'x' * 255}.txt"
     encoded = base64.b64encode("中文".encode("utf-16")).decode()
     texts = [FilePart(name=name, content="ONE"), FilePart(name=name, content="TWO")]
-    places = [_place(await given.shown(one)) for one in texts]
-    raw = _place(await given.shown(FilePart(name="u.txt", data_base64=encoded)))
+    places = [_place(await _shown(given, one)) for one in texts]
+    raw = _place(await _shown(given, FilePart(name="u.txt", data_base64=encoded)))
     assert [one.read_text() for one in places] == ["ONE", "TWO"]
     assert raw.read_text(encoding="utf-16") == "中文"
     given.cleanup()
@@ -213,23 +219,32 @@ async def test_a_given_file_may_be_changed_and_others_stay_guarded(tmp_path):
     env.executor._path_guard = guard
     given = env.controller.given
     part = FilePart(name="x.txt", content="hello world", is_inline=True)
-    path = _place(await given.shown(part))
+    part, parts = await given.shown(part)
+    path = _place(parts)
     written = await WriteTool().execute(
         {"path": str(path), "content": "changed"},
         context=env.executor._build_tool_context(),
     )
     assert written.success
-    assert "hello world" in _said(await given.shown(part))
+    assert "hello world" in _said(await _shown(given, part))
     fresh = FilePart(name="x.txt", content="hello world", is_inline=True)
-    other = _place(await given.shown(fresh))
+    other = _place(await _shown(given, fresh))
     assert (path.read_text(), other.read_text()) == ("changed", "hello world")
 
     unrelated = tmp_path / "outside.txt"
     unrelated.write_text("from elsewhere")
-    refused = _said(await given.shown(FilePart(name="o", path=str(unrelated))))
+    refused = _said(await _shown(given, FilePart(name="o", path=str(unrelated))))
     assert str(unrelated) in refused and "from elsewhere" not in refused
     given.cleanup()
     assert guard.check(str(path))
+
+
+async def _settled(given, content) -> tuple[Conversation, Message]:
+    """A conversation of one message with ``content``, ready for a request."""
+    conversation = Conversation()
+    conversation.append("user", content)
+    await given.settle(conversation)
+    return conversation, conversation.get_last_message()
 
 
 def _small(takes: tuple[str, ...]):
@@ -246,8 +261,7 @@ async def test_a_model_that_sees_nothing_is_not_told_of_missing_room(tmp_path):
     content = [TextPart("Look."), FilePart(name=path.name, path=str(path)), *pictures]
     for takes, seen in (("image",), 1), ((), 9):
         env, given = _small(takes)
-        message = Message("user", content)
-        await given.settle([message])
+        _, message = await _settled(given, content)
         left = [one for one in message.as_sent().content if isinstance(one, ImagePart)]
         assert len(left) == seen
 
@@ -259,17 +273,16 @@ async def test_what_a_small_context_leaves_out_was_told_before(tmp_path):
     talk.write_bytes(tone(300))
     missing, fit = last_not_given([talk], rules)
     part = FilePart(name=talk.name, path=str(talk))
-    message = Message("user", [part, TextPart("Listen.")])
-    await given.settle([message])
-    [sound] = [one for one in part.shown["parts"] if "input_audio" in one]
+    _, message = await _settled(given, [part, TextPart("Listen.")])
+    [sound] = [one for one in message.content[0].shown["parts"] if "input_audio" in one]
     assert (missing, fit.heard) == ("heard", sound["meta"]["seconds"])
 
     pictures = [tmp_path / f"{n}.png" for n in range(9)]
     for path in pictures:
         path.write_bytes(b"\x89PNG")
     told = [last_not_given(pictures[: n + 1], rules)[0] for n in range(9)]
-    message = Message("user", [ImagePart(url="data:image/png;base64,AA==")] * 9)
-    await given.settle([message])
+    crowd = [ImagePart(url="data:image/png;base64,AA==")] * 9
+    _, message = await _settled(given, crowd)
     left = [one for one in message.as_sent().content if isinstance(one, ImagePart)]
     assert told.count("crowded") == 9 - len(left) > 0
 
@@ -279,11 +292,12 @@ async def test_what_was_played_stays_when_its_file_is_gone(tmp_path):
     path = tmp_path / "talk.wav"
     path.write_bytes(tone(300))
     env, given = _small(("audio",))
-    message = Message("user", [FilePart(name=path.name, path=str(path))])
-    await given.settle([message])
+    talk = FilePart(name=path.name, path=str(path))
+    conversation, message = await _settled(given, [talk])
     path.unlink()
     env.llm.told_window = 0
     before = message.content[0].shown["parts"]
-    await given.settle([message])
+    await given.settle(conversation)
+    message = conversation.get_last_message()
     [sound] = [one for one in message.content[0].shown["parts"] if "input_audio" in one]
     assert sound["input_audio"]["url"] and sound in before

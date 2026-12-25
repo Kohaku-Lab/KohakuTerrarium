@@ -8,20 +8,17 @@ from kohakuterrarium.session.conversation.message_history import (
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.compact.branch import compact_rule_from_event
+from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
     is_user_turn_message,
 )
-from kohakuterrarium.session.conversation.source import (
-    PreparedHistorySource,
-    copy_conversation,
-)
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )
-from kohakuterrarium.llm.message import dicts_to_messages
 from kohakuterrarium.session.history.prefix_window import (
     check_stand_ins,
     refuse_stand_ins,
@@ -142,8 +139,7 @@ def _accepted_native_prefix(
         ]
         if len(completions) != 1 or completions[0]["event_id"] >= event_id:
             return None
-    detached = deepcopy(conversation)
-    detached.config = conversation.config
+    detached = conversation.copy()
     detached.truncate_from(index + 1)
     return detached
 
@@ -321,26 +317,9 @@ def prepare_raw_prefix_for_target(
             as_told=True,
         )
     )
-    persisted_messages = dicts_to_messages(messages)
-    for raw_message, message in zip(messages, persisted_messages):
-        metadata = raw_message.get("metadata")
-        if isinstance(metadata, dict):
-            message.metadata = deepcopy(metadata)
-    current_system = [
-        deepcopy(message)
-        for message in current_conversation.get_messages()
-        if message.role == "system"
-    ]
-    if current_system:
-        persisted_messages = [
-            *current_system,
-            *(message for message in persisted_messages if message.role != "system"),
-        ]
-    conversation = Conversation(current_conversation.config)
-    for message in persisted_messages:
-        conversation.append_message(message)
+    conversation = build_branch_conversation(current_conversation, messages)
     return PreparedHistorySource(
-        copy_conversation(conversation),
+        conversation,
         target.turn_index,
         target.branch_id,
         _parent_of(prefix, target),

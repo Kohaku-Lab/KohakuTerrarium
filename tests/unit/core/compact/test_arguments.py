@@ -60,9 +60,8 @@ def _conversation(tail_tool: bool):
     conv.append("tool", "done", tool_call_id="c2")
     conv.append("tool", "done", tool_call_id="c3")
     conv.append("assistant", "", tool_calls=[_call("c4", "shrink", {"body": "new"})])
-    if tail_tool:
-        conv.append("tool", "done", tool_call_id="c4")
-    else:
+    conv.append("tool", "done", tool_call_id="c4")
+    if not tail_tool:
         conv.append("assistant", "answer")
     return conv
 
@@ -93,7 +92,8 @@ def test_old_calls_shrink_and_the_latest_round_is_kept():
 
 def test_without_a_trailing_tool_round_every_call_is_old():
     conv = _conversation(tail_tool=False)
-    assert compact_tool_arguments(conv, _registry()) == 2
+    assert compact_tool_arguments(conv, _registry())
+    assert _args(conv, "c1") == {"body": "short"}
     assert _args(conv, "c4") == {"body": "short"}
 
 

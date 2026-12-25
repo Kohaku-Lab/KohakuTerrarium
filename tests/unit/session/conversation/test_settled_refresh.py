@@ -133,10 +133,12 @@ def test_refresh_pending_prefix_from_saved_structured_result(
             _parent_branch_path=[(1, 1)],
         )
         target_index = 5 if feedback else 4
+        target = conv.get_messages()[target_index]
         if scenario == "untagged":
-            conv.get_messages()[target_index].metadata.clear()
+            conv.change(target, metadata={})
         elif scenario == "missing":
-            conv.get_messages()[target_index].metadata["turn_index"] = 99
+            lost = target.with_metadata(turn_index=99).metadata
+            conv.change(target, metadata=lost)
         if scenario == "smallest-limit":
             conv.append("system", "second system")
             conv.config.max_messages = 1

@@ -199,8 +199,10 @@ class TestPlacing:
         call = {"id": "c", "type": "function", "function": {"name": "t"}}
         conversation.append("assistant", "", tool_calls=[call])
         tool = conversation.append("tool", "result", tool_call_id="c", name="t")
-        put_slip(tool.role, tool.metadata, Slip("one", "a"))
-        put_slip(tool.role, tool.metadata, Slip("two", "b"))
+        metadata: dict = {}
+        put_slip(tool.role, metadata, Slip("one", "a"))
+        put_slip(tool.role, metadata, Slip("two", "b"))
+        conversation.change(tool, metadata=metadata)
         sent = conversation.to_messages(slips=True)
         assert sent[-2]["content"] == "result"
         assert sent[-1] == {"role": "user", "content": "one\n\ntwo"}
@@ -232,10 +234,15 @@ class TestPlacing:
 
     def test_only_slips_meant_for_it_reach_a_summary(self):
         conversation = Conversation()
+        call = {"id": "c", "type": "function", "function": {"name": "t"}}
         for role, extra in (("user", {}), ("tool", {"tool_call_id": "c"})):
-            message = conversation.append(role, role.upper() + "-TEXT", **extra)
-            put_slip(role, message.metadata, Slip("SECRET", "a"))
-            put_slip(role, message.metadata, Slip("SHARED", "a", in_summary=True))
+            metadata: dict = {}
+            put_slip(role, metadata, Slip("SECRET", "a"))
+            put_slip(role, metadata, Slip("SHARED", "a", in_summary=True))
+            text = role.upper() + "-TEXT"
+            conversation.append(role, text, metadata=metadata, **extra)
+            if role == "user":
+                conversation.append("assistant", "", tool_calls=[call])
         conversation.append("user", "x", metadata={SLIPS_KEY: [[0, "OLD "]]})
         text = format_messages_for_summary(conversation.get_messages())
         assert "SECRET" not in text and text.count("SHARED") == 2

@@ -15,7 +15,6 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.compact.carry import carry_over, earlier_summary
 from kohakuterrarium.core.compact.from_cache import FromCache, cheaper_from_cache
 from kohakuterrarium.core.compact.splice import (
-    detached_copies,
     latest_user_index,
     select_compact_boundary,
     splice_conversation,
@@ -168,16 +167,15 @@ class CompactRound:
             )
 
     async def _capture(self, live_turns: int) -> list:
-        """Detached copies of what the summary covers, and the events behind them.
+        """What the summary covers, with the events behind it.
 
-        A store replaced meanwhile numbers the events differently, in the live
-        messages too, so the capture repeats from those against the new one.
+        A store replaced meanwhile numbers the events differently, in the messages
+        too, so the capture repeats from those against the new one.
         """
         manager = self._manager
-        covered = self._messages[1 : self._boundary]
         while True:
             store = manager._session_store
-            captured = await detached_copies(covered)
+            captured = self._messages[1 : self._boundary]
             try:
                 metadata = await capture_compact_metadata(
                     store,
@@ -195,6 +193,7 @@ class CompactRound:
                 if store is manager._session_store:
                     self._metadata = metadata
                     return captured
+            self._messages = self._conversation.get_messages()
 
     async def _summarize(self, text: str, captured: list) -> str:
         """Have the summary written, and tell what that took and what went wrong.

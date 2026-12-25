@@ -29,6 +29,8 @@ STOPPED = {"error": "stopped"}
 )
 def test_a_result_answers_its_call(result, state, words):
     native, text = Conversation(), Conversation()
+    call = {"id": "call_1", "type": "function", "function": {"name": "bash"}}
+    native.append("assistant", "", tool_calls=[call])
     for conversation, is_native in ((native, True), (text, False)):
         put_results(
             conversation,
@@ -36,7 +38,7 @@ def test_a_result_answers_its_call(result, state, words):
             {"bash_x": "call_1"},
             native=is_native,
         )
-    (answer,), (feedback,) = native.get_messages(), text.get_messages()
+    (_, answer), (feedback,) = native.get_messages(), text.get_messages()
     assert (answer.role, answer.tool_call_id) == ("tool", "call_1")
     assert feedback.role == "user"
     assert feedback.content.startswith(f"## bash_x - {state}\n")

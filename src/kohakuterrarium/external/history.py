@@ -64,17 +64,16 @@ class ExternalHistoryMixin:
         host = getattr(self, "host", None)
         return host.prompt_sections() if host is not None else self._prompt_sections
 
-    def _sent_prompt(self, message: Any) -> SentPrompt | None:
+    def _sent_prompt(self) -> SentPrompt | None:
         """The record of the prompt the harness has; none when it takes no prompt."""
         if not self.supports("system_prompt"):
             return None
-        return super()._sent_prompt(message)
+        return super()._sent_prompt()
 
     def harness_prompt(self) -> str:
         """The prompt the harness works with, or takes when it opens."""
-        message = self._system_message()
-        if self._sent_prompt(message) is not None:
-            prompt = message.content
+        if self._sent_prompt() is not None:
+            prompt = self._system_message().content
         else:
             prompt = compose(self._sent_sections()).strip()
         self._external_prompt_seen = prompt
@@ -89,12 +88,14 @@ class ExternalHistoryMixin:
     def _native_names(self) -> list[str]:
         return []
 
-    def _write_system_prompt(self, message: Any) -> None:
-        super()._write_system_prompt(message)
-        message.content = message.content.strip()
+    def _write_system_prompt(self) -> None:
+        super()._write_system_prompt()
+        message = self._system_message()
+        prompt = message.content.strip()
+        if message.content != prompt:
+            self.controller.conversation.change(message, content=prompt)
         if not self.supports("system_prompt") or getattr(self, "host", None) is None:
             return
-        prompt = message.content
         if prompt == self._external_prompt_seen:
             return
         self._external_prompt_seen = prompt

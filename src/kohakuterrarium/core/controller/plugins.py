@@ -40,7 +40,9 @@ async def run_post_llm_call_chain(
         getattr(controller.llm, "model", ""),
     )
     if edited_by and current != original and last is not None:
-        last.content = controller.rewritten_answer = current
+        controller.rewritten_answer = current
+        rewritten = controller.conversation.change(last, content=current)
+        controller._completed_assistant_message = rewritten
         _emit_edit_marker(controller, original, current, edited_by)
 
 

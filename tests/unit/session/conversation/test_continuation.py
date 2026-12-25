@@ -10,6 +10,7 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.errors import AgentNotRunningError, ConflictError
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.agent.history import beside
@@ -1380,16 +1381,10 @@ async def test_selecting_keeps_a_compacted_branch_compacted(tmp_path):
     await creature.run("U2", timeout=8)
     conversation = agent.controller.conversation
     summary = "[Previous context summary (compact round 1)]\nearlier work"
-    users = [m for m in conversation.get_messages() if m.role == "user"]
-    tail = conversation.get_messages()[conversation.get_messages().index(users[1]) :]
-    kept = [m for m in conversation.get_messages() if m.role == "system"]
-    conversation._messages = kept
-    conversation.append(
-        "assistant",
-        summary,
-        metadata={"compact_summary": True, "compact_source_path": [[1, 1]]},
-    )
-    conversation._messages.extend(tail)
+    users = [at for at, m in enumerate(conversation.get_messages()) if m.role == "user"]
+    told = {"compact_summary": True, "compact_source_path": [[1, 1]]}
+    written = create_message("assistant", summary, metadata=told)
+    conversation.rebuild([0, written, *range(users[1], len(conversation))])
     agent.compact_manager._compact_count = 1
     await agent._session_output.drain()
     save_agent_snapshot(

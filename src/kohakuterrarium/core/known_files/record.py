@@ -2,7 +2,6 @@
 
 import os
 import re
-import weakref
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -51,7 +50,8 @@ class KnownFiles:
         self._inherited = inherited
         #: Absolute path -> whether a tool was called with it; the newest last.
         self._paths: dict[str, bool] = {}
-        self._read: dict[int, tuple[weakref.ref, int]] = {}
+        # The messages that were read, by their marks, and how long they were.
+        self._read: dict[object, int] = {}
 
     @property
     def folder(self) -> Path | None:
@@ -64,15 +64,14 @@ class KnownFiles:
         folder = self.folder
         if folder is None:
             return
-        now: dict[int, tuple[weakref.ref, int]] = {}
+        now: dict[object, int] = {}
         named: dict[str, bool] = {}
         for message in self._messages():
             size = len(message.content or "")
-            known = self._read.get(id(message))
-            if known is None or known[0]() is not message or known[1] != size:
+            if self._read.get(message.mark) != size:
                 for path, used in message_paths(message):
                     named[path] = named.pop(path, False) or used
-            now[id(message)] = (weakref.ref(message), size)
+            now[message.mark] = size
         self._read = now
         for path, used in named.items():
             self._add(path, used, folder)

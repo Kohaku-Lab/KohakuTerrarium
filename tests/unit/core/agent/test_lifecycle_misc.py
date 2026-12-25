@@ -270,11 +270,7 @@ class TestPauseResumeMixin:
 class TestSyncEmergencyDropConversation:
 
     def test_replaces_messages_in_place_and_keeps_the_agents_settings(self):
-        original = Conversation(
-            ConversationConfig(
-                max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
-            )
-        )
+        original = Conversation(ConversationConfig(max_messages=7, keep_system=False))
         original.append("user", "first")
         agent = types.SimpleNamespace(
             controller=types.SimpleNamespace(conversation=original)
@@ -289,10 +285,7 @@ class TestSyncEmergencyDropConversation:
         msgs = original.get_messages()
         assert [m.role for m in msgs] == ["user", "assistant"]
         assert msgs[0].content == "fresh"
-        assert original.config == ConversationConfig(
-            max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
-        )
-        assert original._metadata.message_count == 2
+        assert original.config == ConversationConfig(max_messages=7, keep_system=False)
 
 
 # ── bounded shutdown (issue #587) ────────────────────────────────

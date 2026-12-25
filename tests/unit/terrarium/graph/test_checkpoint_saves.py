@@ -89,7 +89,8 @@ async def test_any_change_since_the_save_is_written(tmp_path, writes, change):
             case "event":
                 store.append_event("alice", "processing_error", {"error": "late"})
             case "prompt":
-                agent.controller.conversation.get_messages()[0].content = "CHANGED"
+                conversation = agent.controller.conversation
+                conversation.change(conversation.get_messages()[0], content="CHANGED")
             case "branch":
                 agent._branch_id += 1
             case "compact":
@@ -158,7 +159,8 @@ async def test_a_turn_that_starts_during_the_early_save_wins(tmp_path):
         alice = await _creature(engine, "alice")
         await _say(alice, "hello")
         store = alice.agent.session_store
-        alice.agent.controller.conversation.get_messages()[1].content = "CHANGED"
+        conversation = alice.agent.controller.conversation
+        conversation.change(conversation.get_messages()[1], content="CHANGED")
         saving = asyncio.create_task(checkpoint.save_beside(engine, alice.graph_id))
         await _say(alice, "more")
         await saving

@@ -227,8 +227,9 @@ def test_emergency_drop_keeps_the_slip_of_a_dropped_tool_result():
     conv.append("user", "go")
     call = {"id": "c", "type": "function", "function": {"name": "t"}}
     conv.append("assistant", "", tool_calls=[call])
-    tool = conv.append("tool", "result", tool_call_id="c", name="t")
-    put_slip(tool.role, tool.metadata, Slip("still true", "notes"))
+    told = {}
+    put_slip("tool", told, Slip("still true", "notes"))
+    conv.append("tool", "result", tool_call_id="c", name="t", metadata=told)
     _, recovered = drop_last_tool_round(conv.to_messages(slips=True))
     _sync(conv, recovered)
     assert [m.role for m in conv.get_messages()] == ["user", "user"]

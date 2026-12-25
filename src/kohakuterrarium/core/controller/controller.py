@@ -60,7 +60,7 @@ from kohakuterrarium.core.jobs.job import (
     still_running,
 )
 from kohakuterrarium.core.conversation.pinned import PinnedContext
-from kohakuterrarium.core.conversation.sanitize import _is_empty_content
+from kohakuterrarium.core.conversation.mend import is_empty_content
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
@@ -134,7 +134,6 @@ class ControllerConfig:
     tool_format: str | None = None
     # Compaction can separate native calls from results; providers must not see
     # either half of such an orphaned exchange.
-    sanitize_orphan_tool_calls: bool = True
     tool_doc_mode: str = DEFAULT_DOC_MODE
     background_jobs: bool = True
 
@@ -189,7 +188,6 @@ class Controller:
         conv_config = ConversationConfig(
             max_messages=self.config.max_messages,
             keep_system=True,
-            sanitize_orphan_tool_calls=self.config.sanitize_orphan_tool_calls,
         )
         self.conversation = Conversation(conv_config)
         self.pinned = PinnedContext()
@@ -446,7 +444,7 @@ class Controller:
         jobs = self.job_store.under_way()
         running = {job.job_id for job in jobs}
         messages = self.conversation.get_messages()
-        kept = any(message is self._jobs_told_after for message in reversed(messages))
+        kept = any(one.is_same(self._jobs_told_after) for one in reversed(messages))
         if (
             running <= self._jobs_told
             and kept
@@ -738,7 +736,7 @@ class Controller:
         """The conversation as the present model gets it: with its pins, texts that fit
         its context, and each given file, picture and recording as that or as what stands
         for it. The results of its answer get the room that this leaves."""
-        await self.given.fit(self.conversation.get_messages())
+        await self.given.fit(self.conversation)
         if self.executor is not None:
             self.executor.answer_room = answer_room(self)
         messages = self.pinned.apply(
@@ -770,7 +768,7 @@ class Controller:
 
         if self.before_llm_request is not None:
             await self.before_llm_request()
-        await self.given.settle(self.conversation.get_messages())
+        await self.given.settle(self.conversation)
         if self.fit_context is not None:
             await self.fit_context()
         if self.before_send is not None:
@@ -850,7 +848,7 @@ class Controller:
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
         said = format_events_for_context(others) if results and others else ""
-        apart = not _is_empty_content(said)
+        apart = not is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events
         )
@@ -876,16 +874,13 @@ class Controller:
             )
             self._record_results(told, results, ahead=True)
             events, user_content = others, said
-        msg = self.conversation.append(
-            "user",
-            user_content,
-            metadata=slips_metadata(message_slips(events, user_content)),
-        )
+        metadata = slips_metadata(message_slips(events, user_content))
         # Pure tool-feedback rounds are tagged so their results can
         # be elided once the round is no longer the latest.
         if all(e.type == EventType.TOOL_COMPLETE for e in events):
-            msg.metadata.update(tool_feedback_metadata(events))
-        msg.metadata.update(origin)
+            metadata |= tool_feedback_metadata(events)
+        metadata |= origin
+        msg = self.conversation.append("user", user_content, metadata=metadata)
         if results and not apart:
             self._record_results(msg, results)
         return True

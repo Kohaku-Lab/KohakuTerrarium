@@ -12,7 +12,7 @@ concerns stay at the top level.
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `agent/`              | `Agent`, assembled from per-concern mixins (`assembly.py`); `turn/`, `tools/`, `history/`; see `agent/README.md` |
 | `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery` |
-| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `branch`, `file_note`, `locator`, `settled_identity`, `context_snapshot`, `pinned` |
+| `conversation/`       | `conversation` (`Conversation`: a line of messages and what may be done with it), `mend` (calls and answers of a saved one in pairs), `elide`, `old_pictures`, `branch`, `file_note`, `locator`, `settled_identity`, `context_snapshot`, `pinned` |
 | `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve`, `foreign/` (what of a saved config is installed on this computer) |
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `ending` (how a call ended, for everybody who hears of it), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
@@ -42,6 +42,25 @@ concerns stay at the top level.
 | `loader.py`           | `ModuleLoader`: dynamic import of custom tools / inputs / outputs / subagents                            |
 | `registry.py`         | `Registry`: generic module registry for tools and sub-agents                                             |
 | `config/mcp_servers.py`     | Global MCP server registry shared by config assembly and the identity surface                            |
+
+## Messages and lines
+
+A `Conversation` holds a line of the library `karyo` (`karyo.creature.Line`) and the
+same messages as `llm.message.Message` objects.
+
+- **A message never changes**, nor do its metadata and its parts, which are copies of those
+  it was made of. `changed(message, content=...)`
+  and `message.with_metadata(...)` give another object that counts as the same message
+  (`is_same`). `Conversation.change(message, content=...)` puts it in the place of the old one.
+- **A line only grows.** An edit, a rewind, a branch, a compaction and shortening make a new
+  line out of pieces of the old one (`rebuild`, `replace`), and the messages that stay are
+  shared. `copy()` gives another conversation in the time it takes to copy a list, so whoever
+  prepares a change beside the event loop holds what was there, whatever happens meanwhile.
+- **Every call has its answer directly behind it.** Calls that nobody answered go when something
+  else is said, and an answer that no call waits for is not taken. A saved conversation is
+  made so when it is opened (`Conversation.of`).
+- What the requests carry before the messages (`Conversation.sent`) is saved with the system
+  message, but is no part of it while the creature runs.
 
 ## Dependency direction
 

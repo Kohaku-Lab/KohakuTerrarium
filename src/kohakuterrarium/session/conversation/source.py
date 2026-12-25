@@ -13,13 +13,6 @@ from kohakuterrarium.core.conversation.elide import (
 from kohakuterrarium.session.conversation.snapshot import replayed_compact_state
 
 
-def copy_conversation(conversation: Conversation) -> Conversation:
-    """Copy messages and metadata while retaining the runtime configuration."""
-    result = deepcopy(conversation)
-    result.config = conversation.config
-    return result
-
-
 @dataclass(frozen=True)
 class PreparedHistorySource:
     """Operation-owned source before destination truncation or user retagging."""
@@ -40,9 +33,7 @@ class PreparedHistorySource:
 
     @classmethod
     def capture(cls, agent: Any) -> "PreparedHistorySource":
-        return cls(
-            copy_conversation(agent.controller.conversation), *cls._coordinates(agent)
-        )
+        return cls(agent.controller.conversation.copy(), *cls._coordinates(agent))
 
     def is_current(self, agent: Any) -> bool:
         """Whether the agent still holds the history this source was captured from."""
@@ -76,13 +67,9 @@ class PreparedHistorySource:
             ),
         )
 
-    def adopt(self, agent: Any, *, copy: bool = True) -> Conversation:
-        """Install the prepared history and its coordinates on ``agent``.
-
-        ``copy=False`` hands over this source's own messages: the source is used up.
-        """
-        candidate = copy_conversation(self.conversation) if copy else self.conversation
-        agent.controller.conversation.adopt_contents(candidate)
+    def adopt(self, agent: Any) -> Conversation:
+        """Install the prepared history and its coordinates on ``agent``."""
+        agent.controller.conversation.adopt_contents(self.conversation)
         agent._turn_index = self.turn_index
         agent._branch_id = self.branch_id
         agent._parent_branch_path = list(self.parent_path)
@@ -99,7 +86,6 @@ def prepare_branch_source(
 ) -> PreparedHistorySource:
     """Build a selected branch with existing retention and tool-elision rules."""
     candidate = build_branch_conversation(source.conversation, prepared["messages"])
-    candidate = copy_conversation(candidate)
     config = getattr(agent.controller, "config", None)
     compact = getattr(agent, "compact_manager", None)
     if config is not None and getattr(config, "elide_tool_results", False):

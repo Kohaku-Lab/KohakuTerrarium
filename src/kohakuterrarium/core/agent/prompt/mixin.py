@@ -29,7 +29,6 @@ from kohakuterrarium.core.conversation.sent_prompt import (
     Told,
     drop_changes,
     forget_sent_prompt,
-    keep_sent_prompt,
     section_marks,
     sent_prompt,
     told_prompt,
@@ -133,8 +132,8 @@ class AgentPromptMixin:
         self._prompt_refresh_pending = False
         self._prompt_tool_key = self._visible_tool_key()
         message = self._system_message()
-        if message is not None and self._sent_prompt(message) is None:
-            self._write_system_prompt(message)
+        if message is not None and self._sent_prompt() is None:
+            self._write_system_prompt()
 
     def _current_sections(self) -> list[Section]:
         if self._system_prompt_override is not None:
@@ -169,7 +168,7 @@ class AgentPromptMixin:
 
     def prompt_changes(self) -> list[str]:
         """The names of the parts that the sent prompt itself does not have as they are now."""
-        record = self._sent_prompt(self._system_message())
+        record = self._sent_prompt()
         if record is None:
             return []
         sections = self._told_sections()
@@ -243,28 +242,32 @@ class AgentPromptMixin:
         get_system = getattr(conversation, "get_system_message", None)
         return get_system() if callable(get_system) else None
 
-    def _sent_prompt(self, message: Message | None) -> SentPrompt | None:
+    def _sent_prompt(self) -> SentPrompt | None:
         """The record of what the requests of this conversation carry."""
-        return sent_prompt(message)
+        conversation = getattr(getattr(self, "controller", None), "conversation", None)
+        return sent_prompt(conversation) if conversation is not None else None
 
     def _sent_sections(self) -> list[Section]:
         """The sections a request carries, without the pins."""
         return self._prompt_sections
 
-    def _write_system_prompt(self, message: Message) -> None:
-        message.content = compose(self._sent_sections())
+    def _write_system_prompt(self) -> None:
+        message = self._system_message()
+        prompt = compose(self._sent_sections())
+        if message.content != prompt:
+            self.controller.conversation.change(message, content=prompt)
 
     def renew_system_prompt(self) -> None:
         """Build the prompt anew for the next request; the model's context is new anyway."""
         conversation = self.controller.conversation
-        forget_sent_prompt(conversation.get_messages())
+        forget_sent_prompt(conversation)
         self.refresh_system_prompt()
 
     def open_system_prompt(self) -> None:
         """Settle the prompt when it was built anew since this request was prepared.
 
         The request goes out next."""
-        if self._sent_prompt(self._system_message()) is None:
+        if self._sent_prompt() is None:
             self.settle_system_prompt()
 
     def settle_system_prompt(self) -> None:
@@ -273,16 +276,17 @@ class AgentPromptMixin:
         message = self._system_message()
         if message is None:
             return
-        self._recall_room(self._sent_prompt(message))
+        self._recall_room(self._sent_prompt())
         self.follow_room()
         self.follow_prompt_sources()
-        messages = self.controller.conversation.get_messages()
+        conversation = self.controller.conversation
         now = time.time()
-        record = self._sent_prompt(message)
+        record = self._sent_prompt()
         if record is not None and record.model == model_identity(self.llm):
             self._keep_sent_tools(record)
         if record is not None:
-            drop_changes(messages, record.id)
+            drop_changes(conversation, record.id)
+            messages = conversation.get_messages()
             change = self._change_since(
                 record, told_prompt(messages, record), self._live_schemas(), now
             )
@@ -291,15 +295,15 @@ class AgentPromptMixin:
                     self._prompt_addition = change.slip(record, self._named_off())
                 self._asked = (record.id, now)
                 if now - record.at > self._cache_lifetime() / TIMES_KEPT:
-                    keep_sent_prompt(message, record.later(now))
+                    conversation.sent = record.later(now)
                 return
             logger.debug("System prompt built anew", agent_name=self.config.name)
             self.renew_system_prompt()
-        forget_sent_prompt(messages)
-        self._write_system_prompt(message)
+        forget_sent_prompt(conversation)
+        self._write_system_prompt()
         live = self._live_schemas()
         record = SentPrompt(
-            text=digest(message.content),
+            text=digest(self._system_message().content),
             model=model_identity(self.llm),
             at=now,
             sections=section_marks(self._told_sections()),
@@ -309,7 +313,7 @@ class AgentPromptMixin:
             room=told if (told := getattr(self.llm, "told_window", 0)) < ROOMY else 0,
         )
         self._sent_schemas = (record.id, live)
-        keep_sent_prompt(message, record)
+        conversation.sent = record
 
     def _keep_sent_tools(self, record: SentPrompt) -> None:
         """Go on with the tools of the sent prompt, also those the model asked for."""
@@ -381,7 +385,7 @@ class AgentPromptMixin:
 
     def request_tools(self) -> list[ToolSchema]:
         """The tool list of the next request: the one the conversation was sent with."""
-        record = self._sent_prompt(self._system_message())
+        record = self._sent_prompt()
         if record is None or self._sent_schemas[0] != record.id:
             return self._live_schemas()
         return self._sent_schemas[1]
@@ -391,7 +395,7 @@ class AgentPromptMixin:
 
         The provider's cache of that conversation is as warm as it is for ``other``.
         """
-        record = self._sent_prompt(self._system_message())
+        record = self._sent_prompt()
         if record is None or other._sent_schemas[0] != record.id:
             return
         self._sent_schemas = other._sent_schemas
@@ -399,7 +403,7 @@ class AgentPromptMixin:
 
     def was_offered(self, name: str) -> bool:
         """Whether the model has a schema of the tool ``name``, callable or not."""
-        record = self._sent_prompt(self._system_message())
+        record = self._sent_prompt()
         if record is None:
             return False
         told = told_prompt(self.controller.conversation.get_messages(), record)

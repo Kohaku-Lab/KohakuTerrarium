@@ -453,10 +453,11 @@ class TestNativeCompletion:
         assert request[-1]["role"] == "user"
         stored = env.controller.conversation.get_messages()[-2]
         assert stored.role == "user"
-        assert stored.content[-1] == parts[-1]
         if isinstance(parts[-1], ImagePart):
+            assert stored.content[-1] == parts[-1]
             assert request[-1]["content"][-1] == parts[-1].to_dict()
         else:
+            assert stored.content[-1].content == "attachment contents"
             assert "attachment contents" in request[-1]["content"][-1]["text"]
 
     @pytest.mark.parametrize(
@@ -1054,7 +1055,7 @@ class TestFitContext:
         async def fit():
             conversation = env.controller.conversation
             fitted.append(conversation.get_last_message().content)
-            conversation._messages[1:-1] = []
+            conversation.rebuild([0, len(conversation) - 1])
 
         env.controller.fit_context = fit
         await env.inject("second")

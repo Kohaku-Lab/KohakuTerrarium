@@ -5,7 +5,7 @@ from typing import Any
 from kohakuterrarium.llm.grok.media import GrokMediaClient
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.media.made import Told, nobody
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.message import ImagePart, changed
 
 DEFAULT_GROK_IMAGE_MODEL = "grok-imagine-image-2.0"
 GROK_IMAGE_MODEL_SUGGESTIONS = (
@@ -99,7 +99,7 @@ def _image_parts(data: dict[str, Any], model: str) -> list[ImagePart]:
         )
         revised = item.get("revised_prompt")
         if isinstance(revised, str) and revised:
-            setattr(part, "revised_prompt", revised)
+            part = changed(part, revised_prompt=revised)
         parts.append(part)
     if not parts:
         raise ValueError("xAI image response did not contain base64 image data")

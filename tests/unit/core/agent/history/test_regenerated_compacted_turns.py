@@ -141,8 +141,8 @@ async def test_a_finished_job_is_still_known(tmp_path, store):
     ids=["before it", "put back", "old, other turns", "old, this turn", "unknown"],
 )
 def test_whether_a_summary_tells_of_the_answer(told, tells):
-    summary = create_message("assistant", SUMMARY)
-    summary.metadata |= {"compact_summary": True, **told}
+    told = {"compact_summary": True, **told}
+    summary = create_message("assistant", SUMMARY, metadata=told)
     question = create_message("user", "question")
     answer = create_message("assistant", "first")
     messages = [create_message("system", "s"), summary, question, answer, question]

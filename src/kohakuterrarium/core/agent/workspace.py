@@ -145,8 +145,9 @@ class WorkspaceController:
     def tell_after_resume(self) -> None:
         """Let the model hear of its folder when the resumed conversation has another."""
         agent = self._agent
-        messages = agent.controller.conversation.get_messages()
-        if not messages or sent_prompt(messages[0]) is None:
+        conversation = agent.controller.conversation
+        messages = conversation.get_messages()
+        if sent_prompt(conversation) is None:
             return
         told = next(
             (

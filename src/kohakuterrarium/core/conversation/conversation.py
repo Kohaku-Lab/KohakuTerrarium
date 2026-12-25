@@ -1,11 +1,14 @@
 """Multimodal conversation history, retention, and serialization."""
 
 import json
-from collections.abc import Collection
-from dataclasses import dataclass, field
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
 from typing import Any
+
+from karyo.creature import Line, ToolCall
+from karyo.creature import Message as LineMessage
 
 from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.llm.message import (
@@ -18,6 +21,7 @@ from kohakuterrarium.llm.message import (
     MessageList,
     Role,
     TextPart,
+    changed,
     content_part_from_dict,
     coalesce_user_contents,
     create_message,
@@ -27,27 +31,28 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
+from kohakuterrarium.core.conversation.mend import (
+    answered_name,
+    call_names,
+    mended,
+    normalize_tool_names,
+    open_calls,
+    without_calls,
+)
 from kohakuterrarium.core.conversation.old_pictures import without_old_pictures
+from kohakuterrarium.core.conversation.sent_prompt import (
+    SentPrompt,
+    added_tools,
+    split_sent_prompt,
+    with_sent_prompt,
+    without_changes,
+)
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
     render_slips,
     slips_after_drop,
     slips_message,
-)
-from kohakuterrarium.core.conversation.sent_prompt import (
-    added_tools,
-    forget_sent_prompt,
-)
-from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
-    _is_empty_content,
-)
-from kohakuterrarium.core.conversation.sanitize import (
-    normalize_tool_names,
-    prune_orphan_tool_pairs as _prune_orphan_tool_pairs,
-)
-from kohakuterrarium.core.conversation.sanitize import (
-    sanitize_orphan_tool_pairs as _sanitize_orphan_tool_pairs,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,35 +99,72 @@ def _round_start(messages: MessageList) -> int:
     return len(messages)
 
 
+def _in_line(message: Message, before: Sequence[Message]) -> tuple[Any, ...]:
+    """What a line has of ``message`` that stands behind ``before``."""
+    functions = [call.get("function") or {} for call in message.tool_calls or ()]
+    calls = [
+        ToolCall(name, str(one.get("name") or ""), one.get("arguments"))
+        for name, one in zip(call_names(message), functions)
+    ]
+    answers = answered_name(message, before) if message.role == "tool" else None
+    return message.role, message, calls, answers
+
+
 @dataclass
 class ConversationConfig:
-    """Configure retention and provider-safe tool-pair sanitization."""
+    """Configure how much of a conversation is kept."""
 
     max_messages: int = 0
     keep_system: bool = True
-    sanitize_orphan_tool_calls: bool = True
-
-
-@dataclass
-class ConversationMetadata:
-    """Metadata about a conversation."""
-
-    created_at: datetime = field(default_factory=datetime.now)
-    updated_at: datetime = field(default_factory=datetime.now)
-    message_count: int = 0
-    total_chars: int = 0
 
 
 class Conversation:
-    """Maintain message history, context metadata, and JSON persistence."""
+    """The messages of one creature: a line, and what may be done with it.
+
+    A message never changes. Whatever changes the conversation other than at its end
+    makes a new line of the old one and takes that; whoever holds a :meth:`copy` keeps
+    the messages it had. Every call has its answer directly behind it.
+    """
 
     def __init__(self, config: ConversationConfig | None = None):
         """Initialize an empty conversation with optional retention settings."""
         self.config = config or ConversationConfig()
+        self.created_at = self.updated_at = datetime.now()
+        # What the requests carry before the messages; None before the first one.
+        self.sent: SentPrompt | None = None
+        self._line = Line()
+        # The same messages, for readers.
         self._messages: MessageList = []
-        self._metadata = ConversationMetadata()
         self._sealed = False
         self._history_token = object()
+
+    @classmethod
+    def of(
+        cls, messages: Sequence[Message], config: ConversationConfig | None = None
+    ) -> "Conversation":
+        """A conversation of ``messages`` from elsewhere, without calls that lost
+        their answers."""
+        made = cls(config)
+        given, made.sent = split_sent_prompt(mended(messages))
+        for message in given:
+            made._put(message)
+        return made
+
+    def copy(self) -> "Conversation":
+        """Another conversation that goes on from the same messages."""
+        made = Conversation(self.config)
+        made._take(self)
+        made._sealed = self._sealed
+        return made
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "Conversation":
+        return self.copy()
+
+    def _take(self, other: "Conversation") -> None:
+        self._line = other._line.grow(slice(None))
+        self._messages = list(other._messages)
+        self.sent = other.sent
+        self.created_at, self.updated_at = other.created_at, other.updated_at
 
     @property
     def history_token(self) -> object:
@@ -166,42 +208,82 @@ class Conversation:
         Returns:
             The created Message object
         """
-        self.check_writable()
-        content = normalize_content_parts(content)
-        msg = create_message(role, content, **kwargs)  # type: ignore
-        self._messages.append(msg)
-
-        content_length = _get_content_text_length(content)
-        self._metadata.message_count += 1
-        self._metadata.total_chars += content_length
-        self._metadata.updated_at = datetime.now()
-
-        is_multimodal = isinstance(content, list)
-        image_count = 0
-        if is_multimodal:
-            image_count = sum(1 for p in content if isinstance(p, ImagePart))
-
-        logger.debug(
-            "Message appended",
-            role=role,
-            content_length=content_length,
-            total_messages=len(self._messages),
-            multimodal=is_multimodal,
-            images=image_count if image_count else None,
-        )
-
-        self._maybe_truncate()
-
-        return msg
+        message = create_message(role, normalize_content_parts(content), **kwargs)  # type: ignore
+        self.append_message(message)
+        return message
 
     def append_message(self, message: Message) -> None:
-        """Append an existing Message object."""
+        """Put ``message`` behind the others.
+
+        Calls that have no answer by then go; an answer that no call waits for is not
+        taken.
+        """
         self.check_writable()
-        self._messages.append(message)
-        self._metadata.message_count += 1
-        self._metadata.total_chars += _get_content_text_length(message.content)
-        self._metadata.updated_at = datetime.now()
+        if message.role == "tool":
+            if answered_name(message, self._messages) not in self._line.open_calls:
+                logger.warning("An answer without a call left out")
+                return
+        elif self._line.open_calls:
+            self._regrow(self._without_open_calls())
+        self._put(message)
+        self.updated_at = datetime.now()
+        logger.debug("Message appended", role=message.role, messages=len(self))
         self._maybe_truncate()
+
+    def _put(self, message: Message) -> None:
+        self._line.add(*_in_line(message, self._messages))
+        self._messages.append(message)
+
+    def _regrow(self, pieces: Iterable[int | Message]) -> None:
+        """Go on with a new line of messages of this one, by their places, and of others."""
+        messages: MessageList = []
+        found: list[slice | LineMessage] = []
+        for piece in pieces:
+            if isinstance(piece, Message):
+                found.append(LineMessage(*_in_line(piece, messages)))
+                messages.append(piece)
+                continue
+            last = found[-1] if found else None
+            if isinstance(last, slice) and last.stop == piece:
+                found[-1] = slice(last.start, piece + 1)
+            else:
+                found.append(slice(piece, piece + 1))
+            messages.append(self._messages[piece])
+        self._line = self._line.grow(*found)
+        self._messages = messages
+        self.updated_at = datetime.now()
+
+    def rebuild(self, pieces: Iterable[int | Message]) -> None:
+        """Make the conversation of ``pieces``: places of its messages, and new messages."""
+        self.check_writable()
+        self._regrow(pieces)
+
+    def replace(self, others: Mapping[int, Message]) -> None:
+        """Put ``others`` in the places of the messages that stand there, which a sealed
+        conversation allows too."""
+        if others:
+            self._regrow(others.get(at, at) for at in range(len(self)))
+
+    def change(self, message: Message, **fields: Any) -> Message:
+        """Give ``message``, as it stands now, these ``fields``; returns what it became.
+
+        One that is not here any more is changed for the caller alone.
+        """
+        for at in range(len(self) - 1, -1, -1):
+            if self._messages[at].is_same(message):
+                other = changed(self._messages[at], **fields)
+                self.replace({at: other})
+                return other
+        return changed(message, **fields)
+
+    def _without_open_calls(self) -> MessageList:
+        """The messages, but for the calls at the end that have no answer."""
+        if not self._line.open_calls:
+            return self._messages
+        at, names = open_calls(self._messages)
+        left = without_calls(self._messages[at], names)
+        kept = [left] if left else []
+        return [*self._messages[:at], *kept, *self._messages[at + 1 :]]
 
     def _maybe_truncate(self) -> None:
         """Truncate messages if message count limit exceeded."""
@@ -209,50 +291,35 @@ class Conversation:
             return
 
         # System prompts remain at the front even when recent history is trimmed.
-        system_messages: list[Message] = []
-        other_messages: list[Message] = []
+        system, others = [], []
+        for at, message in enumerate(self._messages):
+            is_kept = self.config.keep_system and message.role == "system"
+            (system if is_kept else others).append(at)
 
-        if self.config.keep_system:
-            for msg in self._messages:
-                if msg.role == "system":
-                    system_messages.append(msg)
-                else:
-                    other_messages.append(msg)
-        else:
-            other_messages = list(self._messages)
+        max_other = max(1, self.config.max_messages - len(system))
+        if len(others) <= max_other:
+            return
+        rest = [self._messages[at] for at in others]
+        start = min(len(others) - max_other, _round_start(rest))
+        # The calls of these answers are gone.
+        while start < len(others) and rest[start].role == "tool":
+            start += 1
+        self._regrow([*system, *others[start:]])
+        logger.debug("Truncated by message count", kept=len(self))
 
-        max_other = max(1, self.config.max_messages - len(system_messages))
-        if len(other_messages) > max_other:
-            start = len(other_messages) - max_other
-            other_messages = other_messages[min(start, _round_start(other_messages)) :]
-            logger.debug("Truncated by message count", kept=len(other_messages))
-
-        self._messages = system_messages + other_messages
-        self._metadata.total_chars = sum(
-            _get_content_text_length(m.content) for m in self._messages
-        )
-
-    def unanswered_tool_call(self, tool_call_id: str) -> Message | None:
+    def unanswered_tool_call(self, tool_call_id: str | None) -> Message | None:
         """Return the current assistant announcement if this response slot is open."""
-        for msg in reversed(self._messages):
-            if msg.role == "tool" and msg.tool_call_id == tool_call_id:
-                break
-            if msg.role == "user":
-                break
-            if msg.role == "assistant":
-                if any(call.get("id") == tool_call_id for call in msg.tool_calls or ()):
-                    return msg
-                break
-        return None
+        if not tool_call_id or not self._line.open_calls:
+            return None
+        at, names = open_calls(self._messages)
+        return self._messages[at] if tool_call_id in names else None
 
     def owes_tool_response(
         self, tool_call_id: str, announcement: Message | None
     ) -> bool:
         """Whether this particular announcement still owns an open response slot."""
-        return (
-            announcement is not None
-            and self.unanswered_tool_call(tool_call_id) is announcement
-        )
+        current = self.unanswered_tool_call(tool_call_id)
+        return current is not None and current.is_same(announcement)
 
     def to_messages(
         self,
@@ -273,34 +340,35 @@ class Conversation:
         answers that say nothing and old pictures of a screen, and makes calls
         saved with a fault sound; ``known_names`` of tools stay as they are.
         """
-        given = [m.as_sent() for m in self._messages] if slips else self._messages
-        messages = normalize_tool_names(messages_to_dicts(given))
+        whole = preserve_pending_tail
+        given = self._messages if whole else self._without_open_calls()
         if include_metadata:
-            for msg, serialized in zip(self._messages, messages):
+            given = with_sent_prompt(given, self.sent)
+        sent = [m.as_sent() for m in given] if slips else given
+        messages = normalize_tool_names(messages_to_dicts(sent))
+        if include_metadata:
+            for msg, serialized in zip(given, messages):
                 if msg.metadata:
                     serialized["metadata"] = dict(msg.metadata)
         else:
-            messages, notices = self._with_notices(messages, slips)
+            messages, notices = self._with_notices(given, messages, slips)
             if notices:
                 messages = _coalesce_notices(messages, notices)
         if slips:
             messages = sendable_calls(messages, known_names)
-        if self.config.sanitize_orphan_tool_calls:
-            messages = self.sanitize_orphan_tool_pairs(
-                messages, preserve_pending_tail=preserve_pending_tail
-            )
         if slips:
             messages = [m for m in messages if not says_nothing(m)]
             messages = without_old_pictures(messages)
         return messages
 
+    @staticmethod
     def _with_notices(
-        self, messages: list[dict[str, Any]], slips: bool
+        given: MessageList, messages: list[dict[str, Any]], slips: bool
     ) -> tuple[list[dict[str, Any]], set[int]]:
         """Put slips into ``messages``; name the rows that join a user message beside."""
         rows: list[dict[str, Any]] = []
         notices: set[int] = set()
-        for msg, serialized in zip(self._messages, messages):
+        for msg, serialized in zip(given, messages):
             if msg.metadata.get("kind") == "workspace_moved":
                 notices.add(len(rows))
             rows.append(serialized)
@@ -329,27 +397,6 @@ class Conversation:
         return self.to_messages(
             preserve_pending_tail=preserve_pending_tail,
             include_metadata=True,
-        )
-
-    @staticmethod
-    def sanitize_orphan_tool_pairs(
-        messages: list[dict[str, Any]],
-        *,
-        preserve_pending_tail: bool = False,
-    ) -> list[dict[str, Any]]:
-        """Return messages with unmatched native tool calls and results removed."""
-        return _sanitize_orphan_tool_pairs(
-            messages, preserve_pending_tail=preserve_pending_tail
-        )
-
-    def prune_orphan_tool_pairs(self, *, preserve_pending_tail: bool = False) -> int:
-        """Prune in-memory orphan tool pairs and return the removal count.
-
-        This prevents repeated warnings from copy-only wire sanitization; persisted
-        session data remains untouched.
-        """
-        return _prune_orphan_tool_pairs(
-            self, preserve_pending_tail=preserve_pending_tail
         )
 
     def get_messages(self) -> MessageList:
@@ -415,11 +462,7 @@ class Conversation:
             return []
         self._history_token = object()
         removed = self._messages[index:]
-        self._messages = self._messages[:index]
-        self._metadata.message_count = len(self._messages)
-        self._metadata.total_chars = sum(
-            _get_content_text_length(m.content) for m in self._messages
-        )
+        self._regrow(range(index))
         return removed
 
     def find_last_user_index(self) -> int:
@@ -447,28 +490,20 @@ class Conversation:
         """
         self.check_writable()
         self._history_token = object()
-        if keep_system:
-            self._messages = [m for m in self._messages if m.role == "system"]
-            forget_sent_prompt(self._messages)
-        else:
-            self._messages = []
-
-        self._metadata.message_count = len(self._messages)
-        self._metadata.total_chars = sum(
-            _get_content_text_length(m.content) for m in self._messages
-        )
+        kept = [m for m in self._messages if keep_system and m.role == "system"]
+        self._regrow(without_changes(m, "") for m in kept)
+        self.sent = None
         logger.debug("Conversation cleared", kept_messages=len(self._messages))
 
     def adopt_contents(self, other: "Conversation") -> None:
-        """Replace this conversation's messages and metadata with ``other``'s.
+        """Go on with what ``other`` has now.
 
         Identity and retention config stay, so holders of this object keep a
         live conversation.
         """
         self.check_writable()
         self._history_token = object()
-        self._messages = other._messages
-        self._metadata = other._metadata
+        self._take(other)
 
     def __len__(self) -> int:
         """Return number of messages."""
@@ -510,13 +545,14 @@ class Conversation:
         ]
         return {**msg.metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
-    def _deserialize_content(self, content: Any) -> MessageContent:
+    @staticmethod
+    def _deserialize_content(content: Any) -> MessageContent:
         """Deserialize message content from JSON.
 
         Accepts both the current nested shape and the legacy flat shape
         so sessions written before the normalization continue to load.
         """
-        if isinstance(content, str):
+        if content is None or isinstance(content, str):
             return content
 
         parts: list[ContentPart] = []
@@ -571,13 +607,13 @@ class Conversation:
                     "extra_fields": msg.extra_fields or None,
                     "metadata": self._serialize_metadata(msg),
                 }
-                for msg in self._messages
+                for msg in with_sent_prompt(self._messages, self.sent)
             ],
             "metadata": {
-                "created_at": self._metadata.created_at.isoformat(),
-                "updated_at": self._metadata.updated_at.isoformat(),
-                "message_count": self._metadata.message_count,
-                "total_chars": self._metadata.total_chars,
+                "created_at": self.created_at.isoformat(),
+                "updated_at": self.updated_at.isoformat(),
+                "message_count": len(self),
+                "total_chars": self.get_context_length(),
             },
         }
         return json.dumps(data, ensure_ascii=False, indent=2)
@@ -586,35 +622,26 @@ class Conversation:
     def from_json(cls, json_str: str) -> "Conversation":
         """Deserialize conversation from JSON string."""
         data = json.loads(json_str)
-        conv = cls()
-
-        for msg_data in data.get("messages", []):
-            content = conv._deserialize_content(msg_data["content"])
-            extras = msg_data.get("extra_fields") or {}
-            msg = create_message(
-                role=msg_data["role"],
-                content=content,
-                name=msg_data.get("name"),
-                tool_call_id=msg_data.get("tool_call_id"),
-                tool_calls=msg_data.get("tool_calls"),
-                extra_fields=extras,
+        messages = [
+            create_message(
+                role=one["role"],
+                content=cls._deserialize_content(one["content"]),
+                name=one.get("name"),
+                tool_call_id=one.get("tool_call_id"),
+                tool_calls=one.get("tool_calls"),
+                extra_fields=one.get("extra_fields") or {},
+                metadata=loaded_metadata(one.get("metadata")),
             )
-            msg.metadata = loaded_metadata(msg_data.get("metadata"))
-            conv._messages.append(msg)
-
+            for one in data.get("messages", [])
+        ]
+        conv = cls.of(messages)
         if "metadata" in data:
-            meta = data["metadata"]
-            conv._metadata = ConversationMetadata(
-                created_at=datetime.fromisoformat(meta["created_at"]),
-                updated_at=datetime.fromisoformat(meta["updated_at"]),
-                message_count=meta["message_count"],
-                total_chars=meta["total_chars"],
-            )
-
+            conv.created_at = datetime.fromisoformat(data["metadata"]["created_at"])
+            conv.updated_at = datetime.fromisoformat(data["metadata"]["updated_at"])
         return conv
 
     def __repr__(self) -> str:
         return (
-            f"Conversation(messages={len(self._messages)}, "
+            f"Conversation(messages={len(self)}, "
             f"context_chars={self.get_context_length()})"
         )

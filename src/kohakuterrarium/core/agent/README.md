@@ -91,7 +91,7 @@ Updating an owner replaces its section without duplicating it. A public
 subsequent owner updates and appends compose with that replacement.
 
 A prompt that a request has carried stays byte for byte, with its pins and tool list.
-The system message keeps a record of it (`core/conversation/sent_prompt.py`), and
+The conversation has a record of it (`core/conversation/sent_prompt.py`), and
 `settle_system_prompt()` puts what changed since into a slip of the source `prompt`
 beside the newest message. What the model was told is read from the conversation
 itself, so it is right after a rewind, on a branch and in a resumed session.

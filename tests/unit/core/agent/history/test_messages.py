@@ -10,6 +10,7 @@ import kohakuterrarium.core.agent.history.messages as agent_messages_module
 
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
+from kohakuterrarium.session.conversation.build import build_conversation
 from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
@@ -22,6 +23,12 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.sessions.shown_branch import show_branch
+
+
+def _number(conv, at):
+    """Say that the message at ``at`` belongs to the second turn."""
+    conv.replace({at: conv.get_messages()[at].with_metadata(turn_index=2, branch_id=1)})
+
 
 # ── fake agent harness (mirrors production surface) ──────────────
 
@@ -190,7 +197,7 @@ class TestRegenerateLastResponse:
         agent._apply_user_input("u2")
         agent._emit_assistant("OLD_STALE_RESPONSE")
         if source != "unknown":
-            conv.get_messages()[3].metadata.update(turn_index=2, branch_id=1)
+            _number(conv, 3)
         assert splice_conversation(
             conv,
             3 if source == "safe" else 5,
@@ -241,7 +248,8 @@ class TestRegenerateLastResponse:
         original = deepcopy(agent.session_store.get_events("alice"))
         user = agent.controller.conversation.get_messages()[0]
         if existing_identity:
-            user.metadata["event_id"] = original[1]["event_id"]
+            known = user.with_metadata(event_id=original[1]["event_id"]).metadata
+            agent.controller.conversation.change(user, metadata=known)
         previous_id = original[1]["event_id"]
         for branch in (2, 3):
             previous_user = agent.controller.conversation.get_messages()[0]
@@ -363,7 +371,7 @@ class TestEditAndRerun:
             parent_branch_path=[],
         )
         agent._apply_user_input("target")
-        conv.get_messages()[-1].metadata.update(turn_index=2, branch_id=1)
+        _number(conv, len(conv) - 1)
         agent.session_store.append_event(
             "alice",
             "tool_result",
@@ -540,6 +548,11 @@ class TestReloadConversationUnderBranchView:
         assert all(message.role != "tool" for message in messages)
 
 
+def _sent(messages):
+    """What a request has of replayed ``messages``."""
+    return build_conversation(messages).to_messages()
+
+
 def _shape(messages):
     rows = []
     for message in messages:
@@ -671,9 +684,7 @@ class TestSettledToolReplay:
             _evt(7, "text_chunk", 1, 1, content="done", chunk_seq=0),
         ]
         original = deepcopy(events)
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1}))
         assert _shape(messages) == [
             ("user", "do two"),
             ("assistant-calls", ["c1", "c2"], ""),
@@ -716,9 +727,7 @@ class TestSettledToolReplay:
             _evt(7, "user_message", 2, 2, content="second"),
             _evt(8, "text_chunk", 2, 2, content="t2-sibling", chunk_seq=0),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view=view)
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view=view))
         shape = _shape(messages)
         assert ("assistant-calls", ["b1"], "") in shape
         assert ("tool", "b1", "RESULT_reviewbg") in shape
@@ -759,9 +768,7 @@ class TestSettledToolReplay:
                 output="drop",
             ),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1}))
         shape = _shape(messages)
         assert ("tool", "k1", "keep") in shape
         assert ("tool", "d1", "drop") not in shape
@@ -810,7 +817,7 @@ class TestSettledToolReplay:
                 ),
             ]
         original = deepcopy(events)
-        messages = Conversation.sanitize_orphan_tool_pairs(
+        messages = _sent(
             replay_with_settled_tools(
                 events, branch_view={1: 1, 2: 1}, resumable=compacted
             )
@@ -857,9 +864,7 @@ class TestSettledToolReplay:
             _evt(3, "user_message", 2, 1, content="later"),
             _evt(4, "tool_result", 2, 1, **payload),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1, 2: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1, 2: 1}))
         assert ("assistant-calls", ["b1"], "") in _shape(messages)
         assert ("tool", "b1", expected) in _shape(messages)
 

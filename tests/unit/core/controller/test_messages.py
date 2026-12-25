@@ -143,8 +143,8 @@ class TestEndAssistant:
         captured = _assistant_message(conversation)
         controller = _controller(router=recorder)
         controller.conversation = conversation
+        captured = captured.with_metadata(unrelated="internal-only")
         controller._completed_assistant_message = captured
-        captured.metadata["unrelated"] = "internal-only"
         original = deepcopy(captured.to_dict())
 
         await end_assistant(controller)
@@ -166,10 +166,7 @@ class TestEndAssistant:
         payload["content"][0]["text"] = "mutated"
         payload["tool_calls"][0]["id"] = "mutated"
         payload["reasoning_content"] = "mutated"
-        captured.tool_calls[0]["id"] = "still-original"
-        assert captured.to_dict()["content"][0]["text"] == "hello"
-        assert original["tool_calls"][0]["id"] == "c1"
-        assert captured.extra_fields["reasoning_content"] == "think"
+        assert captured.to_dict() == original
 
 
 class TestRunOnceAssistantEvents:

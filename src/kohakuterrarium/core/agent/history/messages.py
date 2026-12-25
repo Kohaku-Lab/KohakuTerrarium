@@ -50,6 +50,7 @@ from kohakuterrarium.session.conversation.continuation import (
 )
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
     feedback_jobs,
@@ -77,7 +78,11 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
-from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
+from kohakuterrarium.llm.message import (
+    Message,
+    content_parts_to_dicts,
+    normalize_content_parts,
+)
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
 from kohakuterrarium.session.history.replay import REWOUND_EVENT
 from kohakuterrarium.session.store.records.conversation.snapshot import (
@@ -412,14 +417,12 @@ class AgentMessagesMixin:
         )
         prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
-        conv = source.adopt(self, copy=False)
+        conv = source.adopt(self)
         conv.truncate_from(last_user + 1)
         for message in joined:
             conv.append_message(message)
         self._branch_id = next_branch
-        question = self._move_turn_to_branch(
-            conv.get_messages(), last_user, source.branch_id
-        )
+        question = self._move_turn_to_branch(conv, last_user, source.branch_id)
         logger.info(
             "Regenerating",
             dropped=len(behind) - len(joined),
@@ -442,7 +445,8 @@ class AgentMessagesMixin:
                 replaces=(source.turn_index, source.branch_id),
             )
             if question is not None:
-                question.metadata["event_id"] = event_id
+                asked = question.with_metadata(event_id=event_id)
+                conv.change(question, metadata=asked.metadata)
         opening = self._carry_opening_slips(conv.get_messages())
         messages = conv.get_messages()
         turn = messages[opening:]
@@ -475,32 +479,35 @@ class AgentMessagesMixin:
         return True
 
     def _move_turn_to_branch(
-        self, messages: list[Any], answered: int, old_branch: int
-    ) -> Any | None:
+        self, conversation: Conversation, answered: int, old_branch: int
+    ) -> Message | None:
         """Label the current turn's messages with the new branch.
 
         ``answered`` is the message the new reply answers. Returns the user's
         own message of the turn, when it is still there.
         """
         old = (self._turn_index, old_branch)
-        moved = [
-            message
-            for index, message in enumerate(messages)
-            if index == answered
-            or (message.metadata.get("turn_index"), message.metadata.get("branch_id"))
-            == old
-        ]
-        for message in moved:
-            message.metadata.update(
-                turn_index=self._turn_index, branch_id=self._branch_id
-            )
-            message.metadata.pop("event_id", None)
-        for message in filter(is_summary_message, messages):
-            told = compact_source_path_from_event(message.metadata) or set()
-            if old in told:
-                told = told - {old} | {(self._turn_index, self._branch_id)}
-                message.metadata["compact_source_path"] = sorted(map(list, told))
-        return next(filter(is_user_turn_message, moved), None)
+        new = (self._turn_index, self._branch_id)
+        moved: dict[int, Message] = {}
+        question = None
+        for index, message in enumerate(conversation.get_messages()):
+            metadata = message.metadata
+            place = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if index == answered or place == old:
+                message = message.with_metadata(
+                    turn_index=new[0], branch_id=new[1], event_id=None
+                )
+                if question is None and is_user_turn_message(message):
+                    question = message
+            if is_summary_message(message):
+                told = compact_source_path_from_event(message.metadata) or set()
+                if old in told:
+                    path = sorted(map(list, told - {old} | {new}))
+                    message = message.with_metadata(compact_source_path=path)
+            if message.metadata is not metadata:
+                moved[index] = message
+        conversation.replace(moved)
+        return question
 
     async def edit_and_rerun(
         self,
@@ -754,7 +761,7 @@ class AgentMessagesMixin:
             if target_turn_index is not None and self.session_store is not None
             else max(source.branch_id, 1) + 1
         )
-        conv = source.adopt(self, copy=False)
+        conv = source.adopt(self)
         replaced = conv.truncate_from(resolved_idx)[:1]
         if target_turn_index is not None:
             self._turn_index = target_turn_index
@@ -893,7 +900,7 @@ class AgentMessagesMixin:
             )
             require_switch_admissible(self, tolerate_queued_input=True)
         persist_branch_view(self.session_store, self.config.name, path)
-        source.adopt(self, copy=False)
+        source.adopt(self)
         return True
 
     def _get_message_mutation_lock(self) -> asyncio.Lock:

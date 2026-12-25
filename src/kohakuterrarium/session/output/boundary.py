@@ -7,6 +7,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     compact_state,
@@ -25,7 +26,7 @@ class Boundary:
     the turn it stands in goes on.
     """
 
-    messages: list[Any]
+    conversation: Conversation
     branch: dict[str, Any]
     compact: dict[str, Any]
     is_open: bool
@@ -64,7 +65,7 @@ class BoundaryMixin:
     def _now(self, place: Callable[[], int], *, is_open: bool) -> Boundary:
         agent = self._agent
         return Boundary(
-            messages=list(agent.controller.conversation.get_messages()),
+            conversation=agent.controller.conversation.copy(),
             branch=snapshot_tag(agent),
             compact=compact_state(getattr(agent, "compact_manager", None)),
             is_open=is_open,

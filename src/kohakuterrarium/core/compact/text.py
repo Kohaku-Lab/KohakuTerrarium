@@ -14,8 +14,6 @@ from kohakuterrarium.core.compact.words import (
     summaries_without_words,
     tool_calls_of,
 )
-from kohakuterrarium.core.conversation.context_snapshot import capture_context
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
@@ -180,12 +178,9 @@ def summary_input(messages: list) -> str:
     """
     parts, calls = [], tool_calls_of(messages)
     for start in range(0, len(messages), _SLICE):
-        piece = Conversation()
         read = [message.as_sent() for message in messages[start : start + _SLICE]]
         part = without_notes(read)
-        piece._messages = summaries_without_words(part)
-        shown = capture_context(piece, provider_safe=False).conversation()
-        parts.append(format_messages_for_summary(shown.get_messages(), calls))
+        parts.append(format_messages_for_summary(summaries_without_words(part), calls))
     return "\n\n".join(part for part in parts if part)
 
 

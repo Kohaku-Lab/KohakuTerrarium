@@ -1448,6 +1448,8 @@ class TestDispatchSubAgentEventDirect:
             raw="",
         )
         await agent.start()
+        asked = {"id": "call_99", "type": "function", "function": {"name": "explore"}}
+        agent.controller.conversation.append("assistant", "", tool_calls=[asked])
         try:
             await agent._dispatch_subagent_event(evt, agent.controller, {}, [], {})
             ((jid, handle),) = agent._active_handles.items()
