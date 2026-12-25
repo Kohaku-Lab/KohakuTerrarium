@@ -28,7 +28,8 @@ import { stopWords } from "@/features/drives/store/stopWords"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
-import { askedAt, isPatient, openCount } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
+import { askedAt, openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. `beside` leaves room on a phone for a control next to it. */

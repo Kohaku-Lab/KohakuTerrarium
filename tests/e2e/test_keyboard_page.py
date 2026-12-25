@@ -187,6 +187,15 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         hears("status", "Blue it is.")
         comes_to("[data-test=v2-composer-area] textarea")
 
+        # The row of a call opens and closes, with whatever else is in it beside that.
+        row = "[data-testid=tool-toggle]"
+        go_to(row, "Shift+Tab")
+        for key, is_open in (("Enter", "true"), ("Space", "false")):
+            page.keyboard.press(key)
+            page.locator(f"{row}[aria-expanded={is_open}]").first.wait_for()
+        assert unheard(page) == []
+        go_to("[data-test=v2-composer-area] textarea")
+
         # To another creature of the team and back.
         for name in ("Ren", first):
             go_to(f"[data-test='switch-{name}']", "Shift+Tab")
@@ -198,7 +207,8 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         go_to("[data-test=v2-tab-graph]", "ArrowRight")
         page.keyboard.press("Enter")
         page.locator(".vue-flow__node").nth(3).wait_for(timeout=30_000)
-        go_to(".kt-graph-canvas")
+        # A reader passes the arrows on for a toolbar in an application, not for one itself.
+        go_to("[role=application] [role=toolbar].kt-graph-canvas")
         walk_to("Mika")
         go_to("[data-port=hear]")
         page.keyboard.press("Enter")

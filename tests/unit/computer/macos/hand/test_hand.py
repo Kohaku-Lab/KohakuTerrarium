@@ -6,7 +6,7 @@ import threading
 import pytest
 from PIL import Image
 
-from kohakuterrarium.computer.behind.hand.driver import Answer
+from kohakuterrarium.computer.behind.hand.driver import Answer, without_advice
 from kohakuterrarium.computer.behind.hand.serving import HandError, UserWorksError
 from kohakuterrarium.computer.macos.hand import hand as module
 from kohakuterrarium.computer.macos.hand import writing
@@ -181,6 +181,41 @@ async def test_a_shortcut_that_reaches_the_user_is_not_sent(hand, mac, driver):
 async def test_its_own_program_may_be_quit(paint, driver):
     await step(paint, "key", keys="cmd+q")
     assert driver.did[-1][::2] == ("hotkey", {"keys": ["cmd", "q"]})
+
+
+async def test_a_sign_is_pressed_where_the_keyboard_has_it(paint, driver):
+    """Calculator takes * from the keyboard alone, and the driver knows no such key."""
+    await step(paint, "key", keys="*")
+    assert driver.did[-1][::2] == ("hotkey", {"keys": ["shift", "8"]})
+    await step(paint, "key", keys="cmd+?")
+    assert driver.did[-1][::2] == ("hotkey", {"keys": ["cmd", "shift", "/"]})
+    await step(paint, "key", keys="8")
+    assert driver.did[-1][::2] == ("press_key", {"key": "8"})
+    done = len(driver.did)
+    with pytest.raises(HandError, match="`type` step"):
+        await step(paint, "key", keys="琥")
+    assert "press_key" not in [tool for tool, *_ in driver.did[done:]]
+
+
+async def test_escape_and_return_answer_a_panel_that_hears_no_keys(paint, mac, driver):
+    for key in ("escape", "enter"):
+        mac.open(704, 500, "Open", (320, 240, 300, 200), panel=True)
+        said = await step(paint, "key", keys=key)
+        assert said["note"] is None and await titles(paint) == ["Untitled"]
+    assert "press_key" not in [tool for tool, *_ in driver.did]
+
+
+async def test_a_refusal_names_nothing_a_step_does_not_have(paint, driver):
+    said = (
+        "Background pixel click is not available for pid 7: its tk toolkit derives click "
+        'locations from the pointer. Retry this action with delivery_mode:"foreground"; '
+        "Cua Driver will activate the window.\nMore"
+    )
+    driver.says["click"] = [Answer(False, True, without_advice(said))]
+    with pytest.raises(HandError) as failed:
+        await step(paint, "click", x=310, y=195)
+    assert "derives click locations from the pointer." in str(failed.value)
+    assert "foreground" not in str(failed.value)
 
 
 async def test_what_came_of_a_step_is_told_as_it_is(paint, mac, driver):

@@ -26,7 +26,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.installs_words import say
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
     bundled_runtime,

@@ -422,7 +422,7 @@ class TerrariumGroupAdapter:
         )
         return Delivery.LOST
 
-    def _give_up(self, _key: Any, direct: _Direct) -> bool:
+    async def _give_up(self, _key: Any, direct: _Direct) -> bool:
         """Tell the sender of a held message that it did not arrive."""
         logger.warning(
             "direct message given up", to=direct.to, message_id=direct.message_id
@@ -431,7 +431,7 @@ class TerrariumGroupAdapter:
             f"Your message {direct.message_id} to {direct.to!r} was not delivered: "
             f"{direct.refusal}."
         )
-        return tell_sender(
+        return await tell_sender(
             self._engine, direct.caller_id, direct.graph_id, text, direct.content
         )
 

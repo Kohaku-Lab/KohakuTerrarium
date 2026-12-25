@@ -127,6 +127,19 @@ def clear_checkpoints(store: Any, agent: str) -> None:
     store.state[f"{agent}{_RECORDS}"] = []
 
 
+def saved_through(store: Any, agent: str) -> int | None:
+    """The newest event that the latest saved conversation of ``agent`` holds.
+
+    One without a branch says it itself, as the mark is written a moment later.
+    """
+    if (segments := _segments(store)) is not None:
+        for row in segments.rows(agent)[-1:]:
+            if row["path"] is None and type(row.get("watermark")) is int:
+                return row["watermark"]
+    mark = store.state.get(f"{agent}:snapshot_event_id")
+    return mark if type(mark) is int else None
+
+
 def forget_checkpoints(state: Any, conversation: Any, agent: str) -> None:
     """Delete every checkpoint row of ``agent``, the latest conversation included."""
     for suffix in CHECKPOINT_STATE:
@@ -326,7 +339,7 @@ def _save_segments(
 ) -> None:
     """Write one checkpoint as segments, then the marks other readers look at."""
     if not path:
-        segments.save(agent, messages)
+        segments.save(agent, messages, watermark=watermark)
         store.state.pop(f"{agent}:snapshot_branch", None)
         store.state[f"{agent}:snapshot_event_id"] = watermark
         return

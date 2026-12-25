@@ -8,6 +8,8 @@ manager form.
 """
 
 import os
+import sys
+import threading
 
 import pytest
 
@@ -86,6 +88,23 @@ class TestKeepOpen:
         with other:
             pass
         path.unlink()
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="a look there shares nothing")
+    def test_a_look_at_it_does_not_keep_it_from_who_takes_it(self, tmp_path):
+        """Fault: the list of sessions looked, and a resume was told that it is open."""
+        import fcntl
+
+        path = tmp_path / "x.lock"
+        path.touch()
+        with open(path, "rb") as looks:
+            fcntl.flock(looks.fileno(), fcntl.LOCK_SH)
+            over = threading.Timer(0.02, fcntl.flock, (looks.fileno(), fcntl.LOCK_UN))
+            over.start()
+            lock = FileLock(path)
+            lock.acquire()
+            over.join()
+            assert FileLock(path).is_taken()
+            lock.release()
 
 
 class TestContextManager:

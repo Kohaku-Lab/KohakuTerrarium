@@ -20,6 +20,8 @@ LATE_S = 0.1
 MENU_S = 0.05
 # When the front is given back, counted from the moment it was taken.
 TRY_AFTER_S = (0.0, 0.05, 0.6, 1.2, 2.5)
+# A program made with Qt can end when its dialog is minimised while it still opens.
+OPENS_S = 0.4
 # A window that comes to the front this soon after an input was wanted by the user.
 WANTED_S = 0.5
 
@@ -40,6 +42,8 @@ class FrontGuard:
         # the window that has the front and is not to, since when, and how many tries
         self._giving, self._first = 0, 0.0
         self._tries = 0
+        # the window in which a dialog of Qt opens, and until when it can take the front
+        self._opens_in, self._opens_until = 0, 0.0
 
     def look(self) -> bool:
         """Look once; whether the front was given back."""
@@ -59,7 +63,7 @@ class FrontGuard:
                 return False
             front = self._desk.acted_in() or front
         called_up = self._desk.called_up(front)
-        acted_on = self._desk.acted_on(front)
+        acted_on = self._desk.acted_on(front) or self._still_opens(front)
         ours = called_up or (
             (acted_on or self._desk.belongs(front))
             and not self._goes_with_the_users(front)
@@ -82,6 +86,12 @@ class FrontGuard:
             self._giving, self._first, self._tries = front, self._clock(), 0
         return self._first
 
+    def _still_opens(self, front: int) -> bool:
+        """Whether a dialog of Qt that opened in this window, or in the one it belongs
+        to, is still to go back, also when the step it came with is over by then."""
+        waits = self._clock() < self._opens_until
+        return waits and self._api.main_of(front) == self._opens_in
+
     def _give_back(self, front: int, put_away: bool) -> None:
         """Windows lets a process set the front once; after that, or when that did
         nothing, a window that is minimised passes the front on.
@@ -94,7 +104,11 @@ class FrontGuard:
             if self._api.is_minimised(front) and not put_away:
                 self._desk.show_again(front)
             return
-        if self._clock() - since < TRY_AFTER_S[self._tries]:
+        opens = OPENS_S if self._desk.is_dialog_of_qt(front) else 0.0
+        if opens:
+            self._opens_in = self._api.main_of(front)
+            self._opens_until = since + opens + TRY_AFTER_S[2]
+        if self._clock() - since < opens + TRY_AFTER_S[self._tries]:
             return
         self._tries += 1
         self._desk.went_back(front)

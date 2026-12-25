@@ -170,7 +170,7 @@ class MacPlace(PlaceBehind):
             "PYTHONPATH": os.pathsep.join(
                 str(path) for path in (CODE, self.package.path, self.reader.path)
             ),
-            "KT_READER": str(self.reader.networks),
+            "KT_READER": self.reader.for_hand,
         }
 
 

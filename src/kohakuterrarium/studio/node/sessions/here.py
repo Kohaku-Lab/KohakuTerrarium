@@ -29,7 +29,10 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import operation
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
+
+logger = get_logger(__name__)
 
 HOST_NODE = "_host"
 
@@ -54,6 +57,22 @@ async def ask_here(service: Any, name: str, /, **args: Any) -> Any:
         _load_operations()
         return await here.node_call(name, args)
     return await service.node_call(name, args, node=HOST_NODE)
+
+
+async def ask_what_runs_here(service: Any) -> bool:
+    """Have the newest report of the node process; False without one that runs.
+
+    It reports by itself a moment after a change, and before each of its answers.
+    """
+    directory = directory_of(service)
+    if directory is None or directory.asleep or not directory.is_current:
+        return False
+    try:
+        await ask_here(service, "sessions.at_work")
+    except Exception as exc:  # noqa: BLE001 - what is known stays
+        logger.debug("the node process does not answer", error=str(exc))
+        return False
+    return True
 
 
 async def stream_here(service: Any, name: str, /, **args: Any) -> NodeStream:
@@ -201,6 +220,7 @@ def stores_here(service: Any) -> dict[str, SessionStore]:
 
 __all__ = [
     "ask_here",
+    "ask_what_runs_here",
     "creatures_here",
     "directory_of",
     "is_coming_here",
