@@ -4,6 +4,7 @@
       <MacroShell @vue:mounted="goToFirstPlace" />
       <DeviceRequest />
       <NodeStoppedBar />
+      <DiskFullBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -36,6 +37,7 @@ import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
+import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
