@@ -59,7 +59,7 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 ## Pages
 
 - `/{lang}` is the front page: the two ways to install, the living graph, the examples in
-  short, six recorded screens of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
+  short, seven recorded screens of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
   a creature.
 - `/{lang}/examples` has the six examples: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
@@ -81,7 +81,7 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 
 ## Creatures at work, on the front page
 
-`src/pages/home/views.mjs` shows six recorded screens: Studio, a proposal, a live browser, two machines,
+`src/pages/home/views.mjs` shows seven recorded screens: the chat, a proposal, Studio, a live browser, two machines,
 a phone that asks to connect, and a Gems. Every text can be read; radio buttons choose whose
 picture shows, so it works without a script. A narrow page shows the picture of the phone below
 its text. The pairing has both, with the same number.

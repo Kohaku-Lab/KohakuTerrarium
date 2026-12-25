@@ -86,18 +86,24 @@ export default {
   'shelf.qq.p': ['Reads along and decides for itself when to speak.', '跟著看，自己決定什麼時候說話。', '跟着看，自己决定什么时候说话。'],
   'shelf.all': ['See all eight at work, and how to start them', '看八種怎麼工作、怎麼跑起來', '看八种怎么工作、怎么跑起来'],
   'see.h': ['You see it work, and you decide', '看得到，也由你決定', '看得到，也由你决定'],
-  'see.p': ['Six moments from one small plant shop.', '一家小植物店的六個時刻。', '一家小植物店的六个时刻。'],
-  'see.studio': ['Say what it shall do', '說一句話，就有一隻', '说一句话，就有一只'],
-  'see.studio.p': [
-    'You write one sentence, and a creature builds another: who it is, what it can do, when it wakes. You try it at once, say what is wrong, and take back what you do not like.',
-    '你寫一句話，就有生物幫你做出另一隻：它是誰、會做什麼、什麼時候醒來。馬上可以試，哪裡不對直接說，不喜歡的改動可以改回來。',
-    '你写一句话，就有生物帮你做出另一只：它是谁、会做什么、什么时候醒来。马上可以试，哪里不对直接说，不喜欢的改动可以改回来。',
+  'see.p': ['Seven moments from one small plant shop.', '一家小植物店的七個時刻。', '一家小植物店的七个时刻。'],
+  'see.talk': ['Hand over the work in a chat', '在聊天裡交代事情', '在聊天里交代事情'],
+  'see.talk.p': [
+    'You write to one creature. It reads and changes the files, and asks the others in its team when it needs them. You see who is there and who is at work; what it changed, you undo with one press.',
+    '你寫給其中一隻。它會讀檔案、改檔案，需要時去找同隊的其他生物。有誰在、誰在忙，都看得到；它改了什麼，按一下就復原。',
+    '你写给其中一只。它会读文件、改文件，需要时去找同队的其他生物。有谁在、谁在忙，都看得到；它改了什么，点一下就撤销。',
   ],
   'see.ask': ['It hands in its work', '做好了，拿給你看', '做好了，拿给你看'],
   'see.ask.p': [
     'The changed lines open beside the chat. Click one, write what you think, and the next version comes. After your yes, the commands on the card run without asking again.',
     '改了哪幾行，就攤在聊天旁邊。點一行寫下意見，它會交出下一版。按「是」之後，卡片上列的指令不會再問一次。',
     '改了哪几行，就摊在聊天旁边。点一行写下意见，它会交出下一版。按“是”之后，卡片上列的命令不会再问一次。',
+  ],
+  'see.studio': ['Raise a new one in Studio', '在 Studio 養出新的一隻', '在 Studio 养出新的一只'],
+  'see.studio.p': [
+    'Studio is the workshop. Tell the keeper what you need, and the creature takes shape beside the conversation: who it is, what it can do, when it wakes. Say what is wrong, and you see it before and after the change.',
+    'Studio 是做生物的工坊。跟飼育員說你需要什麼，新的生物就在對話旁邊慢慢成形：它是誰、會做什麼、什麼時候醒來。哪裡不對直接說，改動前後都看得到。',
+    'Studio 是做生物的工坊。跟饲育员说你需要什么，新的生物就在对话旁边慢慢成形：它是谁、会做什么、什么时候醒来。哪里不对直接说，改动前后都看得到。',
   ],
   'see.screen': ['It has a browser and a desktop of its own', '它有自己的瀏覽器和桌面', '它有自己的浏览器和桌面'],
   'see.screen.p': [
@@ -123,6 +129,8 @@ export default {
     '它每天至少自己醒來一次，該做的就去做，有值得知道的事才寫給你，在 Discord 或 Telegram 上也可以。',
     '它每天至少自己醒来一次，该做的就去做，有值得知道的事才写给你，在 Discord 或 Telegram 上也可以。',
   ],
+  'see.to.getting-started': ['Your first conversation', '第一次對話', '第一次对话'],
+  'see.to.raising-creatures': ['Raise a creature', '養一隻生物', '养一只生物'],
   'see.to.first-package-in-studio': ['Your first one in Studio', '在 Studio 做第一隻', '在 Studio 做第一只'],
   'see.to.proposals': ['Proposals', '提案', '提案'],
   'see.to.browser': ['Browser', '瀏覽器', '浏览器'],
@@ -130,10 +138,20 @@ export default {
   'see.to.laboratory': ['Several computers', '多台電腦', '多台电脑'],
   'see.to.use-from-outside': ['Use from outside', '在外面使用', '在外面使用'],
   'see.to.gems': ['Gems', 'Gems', 'Gems'],
+  'see.alt.talk': [
+    'A team of three in the chat. root was asked to change the care card of the fern: it wrote the card and sent researcher a question, and researcher is at work. Below are the figure of root and the box for the next message.',
+    '聊天裡有三隻生物。root 照著要求改了蕨類的照顧卡，也把問題交給 researcher，researcher 正在工作。下面是 root 的樣子和輸入訊息的地方。',
+    '聊天里有三只生物。root 照着要求改了蕨类的养护卡，也把问题交给 researcher，researcher 正在工作。下面是 root 的样子和输入消息的地方。',
+  ],
   'see.alt.studio': [
-    'Studio with the creature water-watch: the conversation in which it was built, and beside it what it is, what it can do and that it wakes every day. One part is marked as changed.',
-    'Studio 裡的生物 water-watch：旁邊寫著它是誰、會做什麼、每天醒來一次，其中一個部分標著「已修改」。',
-    'Studio 里的生物 water-watch：旁边写着它是谁、会做什么、每天醒来一次，其中一个部分标着“已修改”。',
+    'Studio: the user asked the keeper for a creature that says which plants need water, and then to leave the cacti out in winter. Beside the conversation stand the parts of the creature water-watch, and the sentence that changed, before and after.',
+    'Studio：使用者請飼育員做一隻會說明天該澆哪些植物的生物，又說冬天不用管仙人掌。對話旁邊是 water-watch 的各個部分，還有改動的那句話，前後對照。',
+    'Studio：用户请饲育员做一只会说明天该浇哪些植物的生物，又说冬天不用管仙人掌。对话旁边是 water-watch 的各个部分，还有改动的那句话，前后对照。',
+  ],
+  'see.alt.studio-phone': [
+    'The parts of the creature water-watch in Studio: who it is, before and after a change, what it can do, and when it wakes.',
+    'Studio 裡 water-watch 的各個部分：它是誰、改動前後的對照、會做什麼、什麼時候醒來。',
+    'Studio 里 water-watch 的各个部分：它是谁、改动前后的对照、会做什么、什么时候醒来。',
   ],
   'see.alt.ask': [
     'swe asks whether to push free shipping. Beside it the changed lines, one of them marked, with the remark: Exactly 100 is free too.',

@@ -1,4 +1,4 @@
-/* What one sees of creatures at work: five texts, and the picture of the chosen one. */
+/* What one sees of creatures at work: seven texts, and the picture of the chosen one. */
 .views {
   margin-top: 28px;
 }
@@ -70,7 +70,7 @@
   .views {
     display: grid;
     grid-template-columns: minmax(19rem, 1fr) minmax(0, 2.4fr);
-    grid-template-rows: repeat(5, auto) 1fr;
+    grid-template-rows: repeat(6, auto) 1fr;
     gap: 4px clamp(20px, 2.5vw, 40px);
   }
 
@@ -83,6 +83,8 @@
   }
 
   .views figure {
+    position: sticky;
+    top: calc(var(--top) + 16px);
     grid-row: 1 / -1;
     grid-column: 2;
     align-self: start;

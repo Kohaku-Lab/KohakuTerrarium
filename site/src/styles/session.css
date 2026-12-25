@@ -54,7 +54,7 @@ path.birth {
 }
 
 .life {
-  stroke: var(--kg-mark-amber);
+  stroke: color-mix(in oklab, var(--kg-mark-aquamarine) 55%, var(--kg-canvas));
 }
 
 .work {
@@ -69,7 +69,7 @@ path.birth {
 
 .state {
   fill: none;
-  stroke: var(--kg-mark-amber);
+  stroke: color-mix(in oklab, var(--kg-mark-aquamarine) 35%, var(--kg-card));
   stroke-width: 3;
 }
 
@@ -261,15 +261,15 @@ path.birth {
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--kg-ink-aquamarine);
+}
+
+[data-state="waiting"] > .stand small {
   color: var(--kg-ink-amber);
 }
 
 .now small span {
   display: none;
-}
-
-[data-state="working"] > .stand small {
-  color: var(--kg-ink-aquamarine);
 }
 
 .shot.phone {

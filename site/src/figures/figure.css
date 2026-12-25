@@ -41,43 +41,30 @@
   white-space: nowrap;
 }
 
-/* The state of a creature. */
+/* The state of a creature, in the signs of KT (`design/signs.js` and `creatureStatus.js` of its page). */
 .dot-state {
   display: inline-block;
   flex: none;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
+  border: 2px solid var(--kg-mark-aquamarine);
   border-radius: 50%;
-  background: var(--kg-mark-amber);
 }
 
 .dot-state:is([data-state="working"], [data-state="working"] *) {
-  width: 11px;
-  height: 11px;
-  margin: -1.5px;
-  border: 2px solid var(--kg-mark-aquamarine);
-  border-top-color: transparent;
-  background: none;
+  background: var(--kg-mark-aquamarine);
 }
 
+/* The question mark of KT, which is Carbon's `help`. */
 .dot-state:is([data-state="waiting"], [data-state="waiting"] *) {
   width: 14px;
   height: 14px;
   margin: -3px;
+  border: 0;
   border-radius: 0;
-  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 5L29 28H3ZM16 14v7M16 23.6v1.8" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/></svg>') center / contain;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dot-state:is([data-state="working"], [data-state="working"] *) {
-    animation: turn 1.1s linear infinite;
-  }
-}
-
-@keyframes turn {
-  to {
-    rotate: 1turn;
-  }
+  background: var(--kg-mark-amber);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 2a14 14 0 1 0 14 14A14 14 0 0 0 16 2m0 26a12 12 0 1 1 12-12a12 12 0 0 1-12 12"/><circle cx="16" cy="23.5" r="1.5"/><path d="M17 8h-1.5a4.49 4.49 0 0 0-4.5 4.5v.5h2v-.5a2.5 2.5 0 0 1 2.5-2.5H17a2.5 2.5 0 0 1 0 5h-2v4.5h2V17a4.5 4.5 0 0 0 0-9"/></svg>') center / contain;
 }
 
 .gems {

@@ -144,12 +144,12 @@ button.w-name {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--kg-ink-amber);
+  color: var(--kg-ink-aquamarine);
   font-size: calc(11.5px * var(--text, 1));
 }
 
-.w-name[data-state="working"] small {
-  color: var(--kg-ink-aquamarine);
+.w-name[data-state="waiting"] small {
+  color: var(--kg-ink-amber);
 }
 
 .w-name .helpers {

@@ -253,7 +253,9 @@
   fill: var(--kg-mark-aquamarine);
 }
 .life circle.idle {
-  fill: var(--kg-mark-amber);
+  fill: none;
+  stroke: var(--kg-mark-aquamarine);
+  stroke-width: 1.8;
 }
 .pill rect {
   fill: color-mix(in oklab, var(--kg-mark-aquamarine) 24%, var(--kg-card));
