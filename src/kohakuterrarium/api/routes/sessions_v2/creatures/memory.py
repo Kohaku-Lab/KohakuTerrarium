@@ -72,6 +72,23 @@ async def write_memory(
         raise HTTPException(400, str(e))
 
 
+@router.get("/{session_id}/creatures/{creature_id}/memory/earlier")
+async def read_earlier(
+    session_id: str,
+    creature_id: str,
+    name: str,
+    where: str = "session",
+    service: TerrariumService = Depends(get_service),
+):
+    """What a note said before it was changed or deleted, the newest text first."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    args = {"creature_id": cid, "name": name, "where": where}
+    try:
+        return await service.node_call("memory.earlier", args, creature=cid)
+    except KeyError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
+
+
 @router.post("/{session_id}/creatures/{creature_id}/memory/take-over")
 async def take_memory_over(
     session_id: str,

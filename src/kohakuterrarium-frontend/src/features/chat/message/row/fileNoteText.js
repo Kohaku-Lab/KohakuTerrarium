@@ -49,6 +49,10 @@ export function fileNoteText(t, note) {
       ...sizes,
     })
   }
+  if (note.kind === "request_cut") {
+    const sizes = { size: note.size.toLocaleString(), room: note.room.toLocaleString() }
+    return t("chat.fileNote.requestCut", { ...note, ...sizes })
+  }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {

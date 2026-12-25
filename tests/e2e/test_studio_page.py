@@ -296,7 +296,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             """Wait for the answer, and allow what the keeper asks for until then."""
 
             def there() -> bool:
-                asked = page.get_by_role("button", name="Allow once")
+                asked = page.get_by_role("button", name="Allow once", exact=True)
                 if asked.count():
                     asked.first.click()
                 return page.get_by_text(text, exact=True).count() > 0

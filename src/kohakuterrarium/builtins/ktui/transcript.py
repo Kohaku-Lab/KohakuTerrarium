@@ -73,6 +73,10 @@ class Transcript(Node):
         ids = [node.id for node, _ in self._pending]
         return ids.index(node_id) if node_id in ids else None
 
+    def printed(self, node: Node) -> bool:
+        """Whether scrollback may have a part of a cell of this document."""
+        return all(one is not node for one, _ in self._pending)
+
     def count_turns(self, turns: Collection[int]) -> None:
         """Have each of the cells ``turns`` count as one turn."""
         self._pending = [

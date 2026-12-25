@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.push.push import Push
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
@@ -66,10 +67,11 @@ def lists(monkeypatch):
 
 
 @pytest.fixture
-def client(lists):
+def client(lists, tmp_path):
     set_service(None)
     app = FastAPI()
     app.state.auth_config = AuthConfig()
+    app.state.push = Push(app, tmp_path)
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client

@@ -1688,8 +1688,8 @@ class TestCoreIntegration:
             # The plugin's pre_tool_dispatch rewrite landed: the executed
             # tool saw the appended marker, so its output carries it.
             assert "echoed:ping-rewritten" in convo_text
-            # A chat input carries no pending id, so the tool saw none.
-            assert echo.turn_input_ids == [()]
+            # The tool is told which message its turn answers, and only while it runs.
+            assert [len(ids) for ids in echo.turn_input_ids] == [1]
             assert agent.turn_input_ids == ()
             # The controller looped exactly twice for turn 1 (call, wrap-up).
             assert agent.llm.call_count == 2
@@ -1944,7 +1944,7 @@ class TestCoreIntegration:
             # call is refused with a tool error, and toggling turns it on.
             service = LocalTerrariumService(engine)
             off = await service.execute_command("solo", "module", "disable fail")
-            assert off["output"] == "Tool 'fail' turned off."
+            assert "'fail' turned off" in off["output"]
             assert agent.disabled_tools == frozenset({"fail"})
             schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
             assert "fail" not in schema_names and "echo" in schema_names

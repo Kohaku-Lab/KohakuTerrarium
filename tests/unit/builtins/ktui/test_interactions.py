@@ -10,6 +10,7 @@ from kohakutui import App
 from kohakutui.ui import Composer
 
 import kohakuterrarium.builtins.ktui.interactions as mod
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
@@ -58,6 +59,9 @@ class _Shell:
         self.chrome = self
         self.composer = app.bottom.add(Composer(boxed=True))
         self.composer.focus()
+        self.entries = {}
+        self.elsewhere = Elsewhere(self)
+        self.attention = SimpleNamespace(asked=lambda _text: None)
         self.interactions = Interactions(self)
 
     async def dialog(self, spec, on_open=None, unseen=0.0):

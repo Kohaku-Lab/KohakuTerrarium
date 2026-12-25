@@ -5,7 +5,7 @@
  * (SessionDetail is a leaf stub) and preserve the original Drives probe
  * race coverage. The "real viewer workflow" describe mounts the actual
  * SessionDetail → ConvTab / SessionHistoryViewer / TraceTab / CostTab
- * hierarchy with the real Pinia stores; only visual leaves (ChatPanel,
+ * hierarchy with the real Pinia stores; only visual leaves (SavedConversation,
  * TraceTimeline, TraceTurnGroup, Element Plus widgets) are stubbed, so
  * every network request asserted below is orchestration produced by the
  * production components.
@@ -112,24 +112,24 @@ const detailStub = { name: "SessionDetail", template: "<div data-test='detail-st
 const treeStub = { name: "SessionTreePane", template: "<div />" }
 
 // Leaf-only probes: the transcript renderer and the virtualized/canvas
-// widgets are not orchestration. ChatPanelProbe still reads the real
+// widgets are not orchestration. SavedProbe still reads the real
 // per-session chat store so history pages can be asserted end-to-end.
-const ChatPanelProbe = defineComponent({
-  name: "ChatPanel",
-  props: { instance: { type: Object, default: null } },
+const SavedProbe = defineComponent({
+  name: "SavedConversation",
+  props: { scope: { type: String, required: true } },
   setup(props) {
-    const chat = useChatStore(props.instance.id)
+    const chat = useChatStore(props.scope)
     return () =>
       h(
         "div",
-        { "data-test": "chat-panel" },
+        { "data-test": "saved-messages" },
         (chat.messagesByTab?.[chat.activeTab] || []).map((m) => m.content).join("|"),
       )
   },
 })
 
 const realLeafStubs = {
-  ChatPanel: ChatPanelProbe,
+  SavedConversation: SavedProbe,
   TraceTimeline: { name: "TraceTimeline", template: "<div data-test='trace-timeline' />" },
   TraceTurnGroup: { name: "TraceTurnGroup", template: "<div data-test='trace-turn' />" },
   "el-checkbox": {
@@ -484,7 +484,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
     )
     const historyTargets = sessionAPI.getHistoryPage.mock.calls.map((call) => call[1])
     expect(historyTargets).not.toContain("root:attached:review:0")
-    expect(w.get('[data-test="chat-panel"]').text()).toBe("root message")
+    expect(w.get('[data-test="saved-messages"]').text()).toBe("root message")
   })
 
   it("applies a session + deep-linked tab change before the first request", async () => {
@@ -764,13 +764,13 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(detailB.name).toBe("B")
     expect(detailA.summaryAgents).toEqual(["alice"])
     expect(detailB.summaryAgents).toEqual(["bob"])
-    // Leaving conv unmounts the transcript; returning reloads only A's
-    // scoped chat store with A's history.
-    expect(useChatStore("session:A").messagesByTab.alice).toBeUndefined()
 
     const epochA = detailA.loadEpoch
     await clickTab(a, "Conversation")
     expect(useChatStore("session:A").messagesByTab.alice[0].content).toBe("alice message")
+    // The conversation was kept, so it is not read anew.
+    const whole = sessionAPI.getHistoryPage.mock.calls.filter((call) => !call[2].after)
+    expect(whole.map((call) => call[0])).toEqual(["A", "B"])
     await clickTab(a, "Trace")
     expect(sessionAPI.getSummary.mock.calls.map((call) => call[0])).toEqual(["A", "B"])
     expect(detailA.loadEpoch).toBe(epochA)

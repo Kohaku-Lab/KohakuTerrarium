@@ -7,6 +7,7 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -115,8 +116,14 @@ async def _apply(
         await before_start(graph_obj)
     if start:
         for creature_id in transaction.created_creature_ids:
-            creature = engine.get_creature(creature_id)
-            await creature.start()
+            creature = engine._creatures.get(creature_id)
+            if creature is None:
+                continue
+            try:
+                await creature.start()
+            except EndedMeanwhileError:
+                # Who stops it takes it away in this moment.
+                continue
             if engine._drive_runtime is not None:
                 engine._drive_runtime.schedule_reconcile(creature)
 
@@ -136,6 +143,7 @@ def _prepare_graph(
 ) -> tuple[str, GraphTopology]:
     if graph is not None:
         graph_id = engine._resolve_graph_id(graph)
+        engine.arrivals.reached(graph_id)
         return graph_id, engine.get_graph(graph_id)
 
     graph_id = _topo.new_graph_id()
@@ -143,6 +151,7 @@ def _prepare_graph(
     engine._topology.graphs[graph_id] = graph_obj
     engine._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
     transaction.record_graph(graph_id)
+    engine.arrivals.reached(graph_id)
     return graph_id, graph_obj
 
 

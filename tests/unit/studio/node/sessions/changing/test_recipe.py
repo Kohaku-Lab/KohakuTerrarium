@@ -100,6 +100,10 @@ class _FakeEngine:
             raise RuntimeError("start failed")
         self.calls.append(("start", cid))
 
+    async def start_all(self, creatures):
+        for creature in list(creatures):
+            await self.start(creature.creature_id)
+
     async def remove_channel(self, gid, name):
         self.calls.append(("remove_channel", name))
 
@@ -154,8 +158,8 @@ class TestApplyRecipeToSession:
         assert engine.calls == [
             ("apply", "merge-team", "/work/team", False, False, 0),
             ("settle", "c-rex"),
-            ("start", "c-rex"),
             ("settle", "c-sam"),
+            ("start", "c-rex"),
             ("start", "c-sam"),
             ("enroll", "g1"),
         ]
@@ -167,7 +171,7 @@ class TestApplyRecipeToSession:
         call, engine, _ = merge(fail_start=True)
         with pytest.raises(RuntimeError, match="start failed"):
             await call(_write(tmp_path, "r", _RECIPE))
-        assert [c[0] for c in engine.calls] == ["apply", "settle", "rollback"]
+        assert [c[0] for c in engine.calls] == ["apply", "settle", "settle", "rollback"]
         assert set(engine.graph.channels) == {"team"}
         assert engine.graph.creature_ids == {"c-old"}
 

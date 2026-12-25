@@ -14,7 +14,7 @@ export default {
   "settings.modules.nativeTools": "プロバイダーネイティブツール",
   "settings.modules.groupByOrigin": "提供元でグループ化",
   "settings.modules.originHint":
-    "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。",
+    "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。オフにしたツールはサブエージェントも使えません。",
   "settings.modules.standing.browser.shared":
     "共有のブラウザーを使います。設定でのログインが使えます。",
   "settings.modules.standing.browser.limited":
