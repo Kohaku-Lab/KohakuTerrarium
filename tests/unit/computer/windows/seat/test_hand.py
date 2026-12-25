@@ -10,7 +10,7 @@ from PIL import Image
 if sys.platform != "win32":
     pytest.skip("the hand in the seat of Windows", allow_module_level=True)
 
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.hand import HandError, SeatHand, split

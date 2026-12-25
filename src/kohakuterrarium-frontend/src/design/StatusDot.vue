@@ -5,6 +5,7 @@
 </template>
 
 <script setup>
+import { IDLE_RING } from "@/design/signs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -21,7 +22,7 @@ const dotClass = computed(() => {
     case "done":
       return "bg-sage"
     case "idle":
-      return "bg-amber"
+      return IDLE_RING
     case "error":
       return "bg-coral"
     case "stopped":

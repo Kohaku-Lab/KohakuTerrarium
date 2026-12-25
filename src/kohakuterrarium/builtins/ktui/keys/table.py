@@ -207,6 +207,14 @@ KEYS = (
         rare=True,
     ),
     Key(
+        "alt+m",
+        "when a money limit ended the turn: go on with more",
+        EVERYWHERE,
+        (("alt+m", "allow_more"),),
+        _when("go on with more", lambda s: s.more and s.typing),
+        rare=True,
+    ),
+    Key(
         "alt+g",
         "download what opens every kind of sound and video, where the creature runs",
         EVERYWHERE,
@@ -259,14 +267,6 @@ KEYS = (
         page="graph",
     ),
     Key(
-        "b",
-        "whether the creature asks before it changes something",
-        GRAPH,
-        (("b", "graph_before"),),
-        _can("before", "before changes"),
-        page="graph",
-    ),
-    Key(
         "t",
         "stop the creature, or start it again",
         GRAPH,
@@ -288,6 +288,14 @@ KEYS = (
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
+        page="graph",
+    ),
+    Key(
+        "b",
+        "whether the creature asks before it changes something",
+        GRAPH,
+        (("b", "graph_before"),),
+        _can("before", "before changes"),
         page="graph",
     ),
     Key(

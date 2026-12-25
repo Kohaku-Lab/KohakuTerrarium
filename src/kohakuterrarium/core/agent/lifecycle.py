@@ -138,22 +138,25 @@ class AgentLifecycleMixin:
         if self._session_output is not None:
             self._session_output.mark_paused(self._paused)
 
-    def keep_first_task(self, owes_answer: bool | None, failure_told: bool) -> None:
+    def keep_first_task(self, known: dict[str, bool | None]) -> None:
         """Have the session know what this creature owes its creator."""
         if self._session_output is not None:
-            self._session_output.mark_first_task(owes_answer, failure_told)
+            self._session_output.mark_first_task(known)
 
     def hold_turns(self, store: Any) -> None:
         """Queue every event until :meth:`release_turns`; ``store`` attaches later.
 
-        Meanwhile plugins read their state from ``store`` and their writes wait.
+        Meanwhile plugins read their state from ``store`` and their writes wait, and
+        it says whether the clock wakes the creature.
         """
         self._restore_hold = RestoreHold(store)
+        self.trigger_manager.returns_to = store
         self._consumer_resume.clear()
 
     def release_turns(self) -> None:
         """Store the held plugin state and process the queued events."""
         hold, self._restore_hold = self._restore_hold, None
+        self.trigger_manager.returns_to = None
         if hold is None:
             return
         hold.commit()

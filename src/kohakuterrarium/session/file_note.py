@@ -56,11 +56,20 @@ KEY_MISSING = "key_missing"
 # The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
 PLUGIN_FAILED = "plugin_failed"
 
+# A money limit is set, but tokens are not counted for it: ``why`` is "price" when that of
+# ``model`` is not known, "subscription" when one pays; without ``model`` a sub-agent's.
+MONEY_NOT_COUNTED = "money_not_counted"
+
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
 # The guard ``plugin`` failed with ``error``, and calls are refused until it works.
 GUARD_FAILED = "guard_failed"
+
+# What stands over a creature until the user acts: a guard that fails, parts left out of a
+# session from elsewhere.
+GUARD = "guard"
+LEFT_OUT = "left_out"
 
 # The part ``part`` of the package ``package`` had the event loop for ``seconds`` within a
 # minute; ``hook`` when it is a plugin. Everything else in the process waited meanwhile.
@@ -323,6 +332,19 @@ def file_note_text(note: dict) -> str:
                 f"This creature works without {note['key']}, which is not on the "
                 f"computer it runs on: {_where_to_give(note)}."
             )
+        case "money_not_counted":
+            model = note.get("model")
+            who = (
+                f"What {model} costs"
+                if model
+                else "What the model of a sub-agent or a compaction costs"
+            )
+            why = (
+                "a subscription pays for it"
+                if note["why"] == "subscription"
+                else "KT does not know its price"
+            )
+            return f"{who} is not counted for the money limit: {why}."
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (

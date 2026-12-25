@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from kohakuterrarium.stickers.offer import VERSION
+
 HUG = "[sticker: Cat hugs you]"
 TIRED = "[sticker: Dog is tired]"
 
@@ -44,8 +46,8 @@ def write_pack(folder: Path, **more: object) -> None:
 
 
 def packed(folder: Path) -> tuple[bytes, str]:
-    """The pack as a zip file, and its SHA-256."""
-    write_pack(folder)
+    """The pack in the place of KT's own, as a zip file, and its SHA-256."""
+    write_pack(folder, version=VERSION)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
         for file in folder.iterdir():

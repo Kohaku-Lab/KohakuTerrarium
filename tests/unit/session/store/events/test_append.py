@@ -1,21 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.events.append`."""
 
-from contextlib import closing
-
 import pytest
 
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.events.append import WRITTEN_AT_ONCE
 from tests.helpers.other_process import events_on_disk
 from tests.helpers.wal import wal_commits
 from tests.helpers.waiting import wait_until_sync
-
-
-@pytest.fixture
-def store(tmp_path):
-    opened = SessionStore(tmp_path / "s.kohakutr")
-    yield opened
-    opened.close()
 
 
 def test_append_events_keeps_fields_and_assigns_ids_in_order(store):
@@ -59,8 +48,43 @@ def test_append_events_lets_a_row_refer_to_an_earlier_one(store):
     assert second["of"] == first["event_id"]
 
 
-# A commit for each row makes a resume of a long session minutes long. The two or three
-# beside it are of the block of ids and the branch path.
+def test_an_event_of_another_machine_never_makes_an_id_given_twice(store):
+    ids = [store.append_event("a", "x", {})[1] for _ in range(3)]
+    for given in (ids[0], ids[-1] + 10):
+        store.append_event("mirror", "x", {"event_id": given})
+        ids.append(store.append_event("a", "x", {})[1])
+    assert [e["event_id"] for e in store.get_events("a")] == ids
+    assert ids == sorted(set(ids)) and ids[-1] > ids[2] + 10
+
+
+def test_event_ends_covers_buffered_rows(store):
+    store.append_event("a", "x", {})
+    ends = store.event_ends()
+    assert ends["a"] == store.event_seqs("a", 0, 10)[-1] + 1
+    assert [e["type"] for _, e in store.iter_events("a", 0, ends["a"])] == ["x"]
+
+
+@pytest.mark.parametrize(
+    "kind", ["user_message", "tool_result", "processing_end", "processing_error"]
+)
+def test_what_must_not_be_lost_is_on_disk_when_append_returns(open_store, kind):
+    store = open_store(flush_every_n_events=0, flush_every_n_seconds=0)
+    store.append_event("a", "text_chunk", {"content": "before"})
+    assert events_on_disk(store.path) == 0
+    store.append_event("a", kind, {"content": "said"})
+    assert events_on_disk(store.path) == 2
+
+
+def test_other_events_reach_the_disk_together_without_another_append(store):
+    store.append_event("a", "user_message", {"n": 0})
+    before = wal_commits(store)
+    for n in range(1, 50):
+        store.append_event("a", "x", {"n": n})
+    wait_until_sync(lambda: events_on_disk(store.path) == 50, what="the others")
+    assert wal_commits(store) - before <= 25
+
+
+# A commit for each row makes a resume of a long session minutes long.
 def test_rows_appended_together_share_a_commit(store):
     seen = []
     store.subscribe(lambda key, data: seen.append(data["n"]))
@@ -72,35 +96,6 @@ def test_rows_appended_together_share_a_commit(store):
     assert wal_commits(store) - before <= 8
     assert seen == [e["n"] for e in store.get_events("a")] == list(range(200))
     assert events_on_disk(store.path) == 200
-
-
-def test_event_ends_covers_buffered_rows(store):
-    store.append_event("a", "x", {})
-    ends = store.event_ends()
-    assert ends["a"] == store.event_seqs("a", 0, 10)[-1] + 1
-    assert [e["type"] for _, e in store.iter_events("a", 0, ends["a"])] == ["x"]
-
-
-@pytest.mark.parametrize("kind", sorted(WRITTEN_AT_ONCE))
-def test_what_must_not_be_lost_is_on_disk_when_append_returns(tmp_path, kind):
-    path = tmp_path / "s.kohakutr"
-    gates_off = {"flush_every_n_events": 0, "flush_every_n_seconds": 0}
-    with closing(SessionStore(path, **gates_off)) as store:
-        store.append_event("a", "text_chunk", {"content": "before"})
-        assert events_on_disk(path) == 0
-        store.append_event("a", kind, {"content": "said"})
-        assert events_on_disk(path) == 2
-
-
-def test_other_events_reach_the_disk_together_without_another_append(tmp_path):
-    path = tmp_path / "s.kohakutr"
-    with closing(SessionStore(path)) as store:
-        store.append_event("a", "user_message", {"n": 0})
-        before = wal_commits(store)
-        for n in range(1, 50):
-            store.append_event("a", "x", {"n": n})
-        wait_until_sync(lambda: events_on_disk(path) == 50, what="the others")
-        assert wal_commits(store) - before <= 25
 
 
 def _switch_in_turn(path):

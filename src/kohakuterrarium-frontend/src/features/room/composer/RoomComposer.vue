@@ -3,7 +3,7 @@
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
     <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <p v-if="waiters.length && !touch" class="mb-1.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="room-waiting">
-      <span class="i-carbon-warning-alt text-amber shrink-0" />{{ t("room.waiting") }}
+      <span class="shrink-0" :class="ASKS_SIGN" />{{ t("room.waiting") }}
       <button v-for="name in waiters" :key="name" type="button" class="border-0 bg-transparent p-0 font-medium text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('room.openChat', { name })" @click="room.openCreature(name)">{{ name }}</button>
     </p>
     <div class="room-composer__box">
@@ -34,6 +34,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"

@@ -21,7 +21,7 @@ describe("StripBar", () => {
       "strip-tab-ch:tasks",
     ])
     expect(tabs[0].text()).toContain("lead")
-    expect(tabs[1].find(".i-carbon-warning-alt").exists()).toBe(true)
+    expect(tabs[1].find(".i-carbon-help").exists()).toBe(true)
     expect(tabs[1].text()).toContain("3")
     await tabs[2].trigger("click")
     expect(chat.activeTab).toBe("ch:tasks")

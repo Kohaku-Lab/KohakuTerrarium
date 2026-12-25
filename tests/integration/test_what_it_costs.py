@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.cost import paid_usd
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
 from kohakuterrarium.studio.identity.session_summary import save_settings
@@ -172,6 +173,53 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     assert re.search(r"^- session summaries: \S+ in", page, re.M)
     assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
     assert await asked("zebra") == 2
+
+
+async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
+    bill, tmp_path, monkeypatch
+):
+    """What sub-agents cost and what was paid before a resume count; nothing is lost."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    explore = [{"name": "explore", "type": "builtin"}]
+    budget = [{"name": "budget", "options": {}}]
+    config = _creature(tmp_path, "ann", subagents=explore, plugins=budget)
+
+    async def paid(agent) -> float:
+        return paid_usd(await agent.whole_cost())
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
+        assert (await ann.run("hello")).ok
+        one = await paid(ann)
+        assert one > 0
+        # What was spent before the limit is in it. Three requests are above it.
+        limit = {"cost_budget": {"soft": one * 1.5, "hard": one * 2.5}}
+        ann.plugin_options.set("budget", limit)
+        look = call("explore", "count the files", run_in_background="false")
+        bill.answers = {"look around": look}
+        ended = await ann.run("look around")
+        assert ended.status == "stopped" and "sub-agents included" in ended.error
+        assert len(bill.calls) == 3
+        assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
+        assert (await ann.run("what did you find?")).status == "stopped"
+        assert len(bill.calls) == 3
+        [file] = [ann.session_store.path]
+
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        [ann] = [creature.agent for creature in engine.list_creatures()]
+        assert await paid(ann) == pytest.approx(3 * one, rel=0.1)
+        assert (await ann.run("and now?")).status == "stopped"
+        assert len(bill.calls) == 3
+        assert ann.allow_more()
+        await wait_until(lambda: len(bill.calls) == 4, timeout=20)
+        await wait_until(lambda: not ann.is_processing, timeout=20)
+        assert not ann.allow_more()
+        said = [str(row) for row in ann.controller.conversation.to_messages()]
+        for words in ("what did you find?", "and now?"):
+            assert any(words in row for row in said)
 
 
 def _service() -> FastAPI:

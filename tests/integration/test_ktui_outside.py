@@ -282,7 +282,7 @@ async def _in_another_session(
     terminal.keys("alt+3")
     await terminal.shows("needs you in other sessions", "Blue or red?", "Take it in?")
     terminal.keys("alt+1", "f2")
-    await terminal.shows("› ! painter  Blue or red?", "? painter  Take it in?")
+    await terminal.shows("› ? painter  Blue or red?", "? painter  Take it in?")
     await asyncio.sleep(0.2)
     terminal.keys("enter")
 
@@ -358,8 +358,8 @@ def test_a_question_from_studio_is_answered_where_the_user_is(monkeypatch, tmp_p
 async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
     async with httpx.AsyncClient(base_url=url, timeout=30) as http:
 
-        async def post(path: str, **body) -> dict:
-            answer = await http.post(path, json=body)
+        async def post(at: str, /, **body) -> dict:
+            answer = await http.post(at, json=body)
             assert answer.is_success, answer.text
             return answer.json()
 
@@ -379,7 +379,7 @@ async def _asked_by_studio(url: str, folder: Path, monkeypatch) -> None:
             terminal = Terminal(app)
             await terminal.shows("message alice", "1 in another session")
             terminal.keys("alt+3")
-            await terminal.shows(wish, "the rest of the making is on the page")
+            await terminal.shows(wish, "/studio has the rest of the making")
             terminal.keys("alt+1")
             await terminal.says(str(folder))
             await terminal.hides("in another session")

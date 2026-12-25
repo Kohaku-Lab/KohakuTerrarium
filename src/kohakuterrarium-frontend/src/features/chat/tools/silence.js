@@ -1,4 +1,4 @@
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /** The request in `tab` that a service has not begun to answer: the creature's own, or that of the sub-agent `job`. */
 export function silenceOf(chat, tab, job = "") {

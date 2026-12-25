@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.around.kt import named
 from kohakuterrarium.builtins.ktui.around.reading import read
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -191,7 +192,7 @@ def _entry(gem: dict[str, Any]) -> Entry:
         about=standing(gem),
         kind=say("{n} new", n=news) if news else "Gems",
         action=gem["id"],
-        icon="!" if gem["questions"] else "◆",
+        icon=ASKS if gem["questions"] else "◆",
         tone="attention" if gem["questions"] else None,
         words=gem.get("purpose") or "",
     )

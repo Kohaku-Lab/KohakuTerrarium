@@ -161,7 +161,7 @@ async def test_a_live_graph_is_written_as_a_person_would(tmp_path):
             await _do(engine, "boss", GroupChannelTool, creature_id=cid, **wired)
         for call in (
             {"action": "create", "channel": "notes", "closed": True},
-            {"action": "wire", "channel": "notes", "direction": "listen"},
+            {"action": "unwire", "channel": "notes", "direction": "send"},
         ):
             await _do(engine, "lead", GroupChannelTool, **call)
         spawned = await _do(

@@ -5,9 +5,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.studio.identity.codex.oauth import get_usage_async
-from kohakuterrarium.studio.identity.grok.subscription import get_usage
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+get_usage_async = deferred(
+    "kohakuterrarium.studio.identity.codex.oauth:get_usage_async"
+)
+get_usage = deferred("kohakuterrarium.studio.identity.grok.subscription:get_usage")
 
 logger = get_logger(__name__)
 

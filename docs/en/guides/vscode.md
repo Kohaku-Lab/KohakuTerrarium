@@ -49,7 +49,7 @@ A new session starts in the folder that is open in VS Code.
 
 ## What waits for you
 
-**KT** in the status bar shows how many creatures work, and turns yellow with a number when one waits
+**KT** in the status bar shows how many creatures work, and turns yellow with a question mark and a number when one waits
 for your answer. The icon of the view carries the same number. Press the status bar to go to what
 waits first.
 

@@ -307,10 +307,14 @@ describe("what waits", () => {
   })
 
   it("drops a creature from a list that is older than its answer", () => {
-    const at = (time) =>
-      waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })
+    const at = (time, readAt) => {
+      const rows = [row("g1", ["lead"], time)]
+      return waitingItems({ targets: [], rows, chatOf, settledAt: () => 10, readAt })
+    }
     expect(at(10)).toEqual([])
     expect(at(11)).toHaveLength(1)
+    // It asked again at once: the row stays the same, and the next list says that it holds.
+    expect(at(9, 11)).toHaveLength(1)
   })
 
   it("counts every open question of a session that is not open here", () => {
@@ -381,8 +385,10 @@ describe("the shared list", () => {
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
     // A tab says so too, also of a session that this page has not opened yet.
     const mark = (target) =>
-      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
-    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } })
+        .find("[data-test='tab-asks']")
+        .exists()
+    expect([mark("g9"), mark("g1")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()

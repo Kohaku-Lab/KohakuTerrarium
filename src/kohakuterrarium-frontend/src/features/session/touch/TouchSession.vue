@@ -8,7 +8,7 @@
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
           /></span>
           <span class="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-4 text-warm-600 dark:text-warm-400"
-            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
+            ><span v-if="waiters.length" class="shrink-0" :class="ASKS_SIGN" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
           >
         </button>
       </template>
@@ -37,6 +37,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { channelOf } from "@/features/room/model/rows"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/CreatureMark.vue"

@@ -135,7 +135,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
-| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把牠留在工作階段裡的生物，會在自己的工作階段裡繼續。 |
+| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把它留在工作階段裡的生物，會在自己的工作階段裡繼續。 |
 | `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
 | `POST {topology}/disconnect` | 接收的一方不再聽到傳送的一方，內容相同。還有其他生物在收聽的頻道，傳送的一方會留著。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一隻生物）和 `direction`（`send` 或 `listen`），就只把這隻生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一隻生物相連。返回 `{"session_id", "merged"}`。 |
@@ -268,6 +268,7 @@ Query 參數：
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
 | `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `studio` | bool | `false` | `true` 也列出 Studio 養生物用的工作階段。 |
 | `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
@@ -298,7 +299,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
 
-`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+回應的 `hidden` 是符合、但被略過的工作階段有幾個：沒有 `studio=true` 時是 Studio 的，`hidden=false` 時再加上使用者隱藏的。專案、`stats` 和 `choices` 一律不算 Studio 的工作階段。
 
 ### `GET`、`PUT /api/sessions/marks`
 
@@ -329,7 +330,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 - Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
 - 跨好幾台機器的團隊會整個複製：每一部分留在自己的機器上，都到同一時刻為止。`at_event_id` 指的是所問工作階段裡的事件。回答說的是那個工作階段的副本。
 - 新的工作階段裡是那一處當時的團隊：之後才加入的不在，之後才離開的在；頻道、接線、名稱和建立者也都是當時的。
-- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對牠們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
+- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對它們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
 - 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處，或另一台機器最後寫的還沒送到這裡）。
 
 ### `GET /api/sessions/open`
@@ -338,7 +339,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。那裡的列還有 `studio`：Studio 養生物用的工作階段是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -660,6 +661,8 @@ job 不存在時回傳 404。
 讓生物接著做被中斷的輪次（其輪次狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的輪次時為 `false`。
 
+`{"more": true}` 會超過結束這一輪的上限繼續做，例如外掛 `budget` 的 `cost_budget`；沒有這樣的上限時，回答與沒有可繼續的輪次時相同。
+
 ### `POST /api/sessions/{session_id}/go-on`
 
 讓工作階段裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off`
@@ -846,7 +849,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，
 帶 `download=true` 時沒有上限。
-回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
+回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙盒化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 傳回。
 
 - `conversation` 與 `speaker` 指出顯示該檔案的工作階段和生物，檔案便在該工作階段所在的機器上

@@ -12,11 +12,14 @@ from kohakuterrarium.session.vault.library import KVault
 
 # Ends the key of the calls of a creature that a yes to its question lets run once.
 GRANTED = ":granted"
-_GATE = "permgate"
+GATE = "permgate"
 # Begins the keys of the tools that are not asked about in this session.
-_ALWAYS = f"plugin:{_GATE}:"
-_OWN_WORD = "own_word"
-_FREE = "free"
+_ALWAYS = f"plugin:{GATE}:"
+ALLOWED, DECIDED = f"{_ALWAYS}allowed", f"{_ALWAYS}decided"
+# Those that a session from elsewhere brought and the user did not allow here.
+HELD = f"{_ALWAYS}held"
+OWN_WORD = "own_word"
+FREE = "free"
 
 
 def forget_allowed(path: Path, db: sqlite3.Connection) -> None:
@@ -34,6 +37,12 @@ def forget_allowed(path: Path, db: sqlite3.Connection) -> None:
     )
 
 
+def word_row(creature: str) -> str:
+    """The key of what the user chose for ``creature`` alone: to ask, or go ahead."""
+    word = json.dumps([creature, GATE, OWN_WORD], separators=(",", ":"))
+    return f"{PLUGIN_STATE_PREFIX}{word}"
+
+
 def _is_yes(key: bytes | str) -> bool:
     name = key_text(key)
     return name.startswith(_ALWAYS) or name.endswith(GRANTED) or bool(_whose_word(key))
@@ -48,7 +57,7 @@ def _whose_word(key: bytes | str) -> str:
         creature, *what = json.loads(name.removeprefix(PLUGIN_STATE_PREFIX))
     except (TypeError, ValueError):
         return ""
-    return creature if what == [_GATE, _OWN_WORD] else ""
+    return creature if what == [GATE, OWN_WORD] else ""
 
 
 def _gate_again(path: Path, creatures: list[str]) -> None:
@@ -57,13 +66,22 @@ def _gate_again(path: Path, creatures: list[str]) -> None:
     try:
         state.enable_auto_pack()
         for name in creatures:
-            word = json.dumps([name, _GATE, _OWN_WORD], separators=(",", ":"))
-            said = state.get(f"{PLUGIN_STATE_PREFIX}{word}")
+            said = state.get(word_row(name))
             chosen = state.get(row := f"{name}:plugin_selection")
-            if said and said[0] == _FREE and chosen:
-                state[row] = json.dumps(sorted({*json.loads(chosen), _GATE}))
+            if said and said[0] == FREE and chosen:
+                state[row] = json.dumps(sorted({*json.loads(chosen), GATE}))
     finally:
         dispose(state)
 
 
-__all__ = ["GRANTED", "forget_allowed"]
+__all__ = [
+    "ALLOWED",
+    "DECIDED",
+    "FREE",
+    "GATE",
+    "GRANTED",
+    "HELD",
+    "OWN_WORD",
+    "forget_allowed",
+    "word_row",
+]

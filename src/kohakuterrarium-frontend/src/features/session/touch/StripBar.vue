@@ -25,12 +25,12 @@ import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { screensOf } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
 import StripTabs from "@/features/session/touch/StripTabs.vue"
 import { insideStatus } from "@/features/session/touch/model/inside"
 import { shownJob, stripTabs } from "@/features/session/touch/model/strip"
 import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /**
  * The strip over a phone's composer: the session in its jar, which opens all

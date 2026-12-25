@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
+from tests.helpers.scripts import ROOT
+
+WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 
 # The step is POSIX shell and the fixtures below install an executable
 # `#!/bin/sh` stub, neither of which Windows can honour even when Git Bash
@@ -68,7 +69,7 @@ def _run(
     curl.chmod(0o755)
     subprocess.run(
         ["bash", "-c", script],
-        cwd=REPO_ROOT,
+        cwd=ROOT,
         check=True,
         capture_output=True,
         env={
@@ -182,15 +183,11 @@ class TestReleaseMeta:
         # Falls back to pyproject as the source of truth.
         assert meta["version"][0].isdigit(), meta["version"]
 
-    def test_prerelease_tags_land_in_beta(self, tmp_path):
-        for tag in ("v2.2.0rc1", "v2.2.0b1"):
-            meta = _run(tmp_path, git_ref=f"refs/tags/{tag}", git_ref_name=tag)
-            assert meta["channel"] == "beta", tag
-            assert meta["prerelease"] == "true", tag
-
-    def test_dev_tag_never_publishes_as_latest(self, tmp_path):
-        # A v2.0.0.dev6 tag once shipped as a stable release.
-        meta = _run(
-            tmp_path, git_ref="refs/tags/v2.0.0.dev6", git_ref_name="v2.0.0.dev6"
-        )
+    @pytest.mark.parametrize(
+        ("tag", "channel"),
+        [("v2.2.0rc1", "beta"), ("v2.2.0b1", "beta"), ("v2.0.0.dev6", None)],
+    )
+    def test_a_tag_of_a_prerelease_is_never_the_latest(self, tmp_path, tag, channel):
+        meta = _run(tmp_path, git_ref=f"refs/tags/{tag}", git_ref_name=tag)
         assert meta["prerelease"] == "true"
+        assert channel in (None, meta["channel"])

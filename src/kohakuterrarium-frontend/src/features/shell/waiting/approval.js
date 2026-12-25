@@ -5,8 +5,8 @@
  */
 
 import { baseName } from "@/design/folders/paths"
+import { generationText } from "@/features/shell/waiting/generationText"
 import { creaturesOf, shownWho } from "@/features/shell/waiting/shownWho"
-import { generationText } from "@/features/studio/raise/compare/generationText"
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600

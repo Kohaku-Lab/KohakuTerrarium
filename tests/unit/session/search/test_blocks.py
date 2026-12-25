@@ -2,12 +2,10 @@
 
 import pytest
 
-from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
     TOOL_RESULT_INDEX_CHARS,
     BlockReader,
     Fingerprints,
-    _content_to_text,
     event_blocks,
     extract_blocks,
     fingerprint,
@@ -97,347 +95,143 @@ class TestFingerprints:
         assert [run.of(row) for row in rows] == [fingerprint(row) for row in rows]
 
 
-class TestEventTypes:
-    def test_sub_agent_task_and_answer(self):
-        task = {"type": "subagent_call", "name": "explore", "task": "find the lock"}
-        answer = {"type": "subagent_result", "name": "explore", "output": "in lock.py"}
-        blocks = extract_blocks("alice", [task, answer])
-        assert [(b.block_type, b.tool_name, b.content) for b in blocks] == [
-            ("subagent", "explore", "[subagent:explore] find the lock"),
-            ("subagent", "explore", "[subagent result:explore] in lock.py"),
-        ]
-        assert {b.block_type for b in blocks} <= set(BLOCK_TYPES)
-
-    @pytest.mark.parametrize("name", ["search_history", "search_memory"])
-    def test_earlier_searches_are_not_history(self, name):
-        for kind in ("tool_call", "tool_result"):
-            event = {"type": kind, "name": name, "args": {"query": "q"}, "output": "o"}
-            assert event_blocks(event) == []
-            assert event_blocks({**event, "name": "grep"})
+TEXT = {"type": "text", "text": "look"}
+IMAGE = {"type": "image_url", "image_url": {"url": "data:..."}}
 
 
-class TestContentToText:
-    """Regression coverage for the 500 on memory/search when an event's
-    ``content`` is a multimodal list and a caller naively calls
-    ``.strip()`` / ``.split()`` on it."""
-
-    def test_string_passthrough(self):
-        assert _content_to_text("hello") == "hello"
-
-    def test_empty_string(self):
-        assert _content_to_text("") == ""
-
-    def test_none_returns_empty(self):
-        assert _content_to_text(None) == ""
-
-    def test_list_of_text_parts(self):
-        parts = [
-            {"type": "text", "text": "first"},
-            {"type": "text", "text": "second"},
-        ]
-        assert _content_to_text(parts) == "first second"
-
-    def test_list_with_image_part(self):
-        parts = [
-            {"type": "text", "text": "look at this"},
-            {"type": "image_url", "image_url": {"url": "https://x"}},
-        ]
-        # Image is preserved as a placeholder, not dropped silently.
-        assert _content_to_text(parts) == "look at this [image]"
-
-    def test_list_with_file_part(self):
-        parts = [{"type": "file", "name": "x.pdf"}]
-        assert _content_to_text(parts) == "[file]"
-
-    def test_bare_string_inside_list(self):
-        # Some pre-multimodal sessions stored content as ["text"]
-        assert _content_to_text(["raw"]) == "raw"
-
-    def test_dict_input_wrapped(self):
-        assert _content_to_text({"type": "text", "text": "x"}) == "x"
-
-    def test_other_type_str_fallback(self):
-        # Numbers shouldn't crash — get coerced to str.
-        assert _content_to_text(42) == "42"
+@pytest.mark.parametrize(
+    "content, text",
+    [
+        ("hello", "hello"),
+        ([TEXT, {"type": "text", "text": "here"}], "look here"),
+        ([TEXT, IMAGE], "look [image]"),
+        ([{"type": "file", "name": "x.pdf"}], "[file]"),
+        (["raw"], "raw"),
+        (TEXT, "look"),
+        (42, "42"),
+        ("   ", None),
+        ([], None),
+        (None, None),
+    ],
+)
+@pytest.mark.parametrize("kind", ["user_input", "user_input_injected"])
+def test_a_message_of_any_shape_becomes_text(kind, content, text):
+    blocks = extract_blocks("alice", [{"type": kind, "content": content}])
+    expected = [] if text is None else [("user", text)]
+    assert [(b.block_type, b.content) for b in blocks] == expected
 
 
-class TestExtractBlocksMultimodal:
-    """Regression: ``user_input`` events with multimodal content
-    (image attached to a message) used to take down ``index_events`` →
-    memory.search with ``'list' object has no attribute 'strip'``.
-    """
-
-    def test_multimodal_user_input_is_indexed(self):
-        events = [
-            {
-                "type": "user_input",
-                "content": [
-                    {"type": "text", "text": "what's in this picture"},
-                    {"type": "image_url", "image_url": {"url": "data:..."}},
-                ],
-                "event_id": 1,
-            }
-        ]
-        # Must not raise.
-        blocks = extract_blocks("alice", events)
-        assert len(blocks) == 1
-        assert blocks[0].block_type == "user"
-        assert "what's in this picture" in blocks[0].content
-        assert "[image]" in blocks[0].content
-
-    def test_empty_multimodal_input_skipped(self):
-        events = [
-            {
-                "type": "user_input",
-                "content": [],
-                "event_id": 1,
-            }
-        ]
-        blocks = extract_blocks("alice", events)
-        # Empty list flattens to "" which strips to "" → skipped.
-        assert blocks == []
+def event(kind, **fields):
+    return {"type": kind, **fields}
 
 
-class TestExtractBlocks:
-    def test_user_input_starts_round(self):
-        events = [
-            {
-                "type": "user_input",
-                "content": "find the bug",
-                "event_id": 1,
-            }
-        ]
-        blocks = extract_blocks("alice", events)
-        assert len(blocks) == 1
-        assert blocks[0].block_type == "user"
-        assert blocks[0].round_num == 1
+def of_others(kind, content, **fields):
+    return event("inbound_message", event_type=kind, content=content, **fields)
 
-    def test_a_mid_turn_user_message_is_indexed_in_the_running_round(self):
-        events = [
-            {"type": "user_input", "content": "start the job", "event_id": 1},
-            {"type": "text_chunk", "content": "working on it", "event_id": 2},
-            {
-                "type": "user_input_injected",
-                "content": [{"type": "text", "text": "also check the logs"}],
-                "event_id": 3,
-            },
-            {"type": "text_chunk", "content": "logs checked", "event_id": 4},
-        ]
-        blocks = extract_blocks("alice", events)
-        assert [(b.block_type, b.content) for b in blocks] == [
-            ("user", "start the job"),
-            ("text", "working on it"),
-            ("user", "also check the logs"),
-            ("text", "logs checked"),
-        ]
-        assert {b.round_num for b in blocks} == {1}
-        assert [b.block_num for b in blocks] == [0, 1, 2, 3]
 
-    def test_an_empty_mid_turn_user_message_is_skipped(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {"type": "user_input_injected", "content": "  ", "event_id": 2},
-        ]
-        assert len(extract_blocks("alice", events)) == 1
+@pytest.mark.parametrize(
+    "found, blocks",
+    [
+        (event("trigger_fired", content="x"), [("trigger", "x", "", "")]),
+        (
+            event("trigger_fired", channel="ch1", content="hay"),
+            [("channel", "[trigger:ch1] hay", "", "ch1")],
+        ),
+        (of_others("channel_message", "hay"), []),
+        (
+            of_others("channel_message", "ann: straw", channel="ch2", notice={"a": 1}),
+            [("channel", "ann: straw", "", "ch2")],
+        ),
+        (
+            of_others("creature_output", "[direct from lead] find"),
+            [("channel", "[direct from lead] find", "", "")],
+        ),
+        (
+            event("text_chunk", content="One.\n\nTwo."),
+            [("text", "One.\n\nTwo.", "", "")],
+        ),
+        (
+            event("text", content=f"one\n\n{'y' * 350}\n\nthree"),
+            [
+                ("text", "one", "", ""),
+                ("text", "y" * 350, "", ""),
+                ("text", "three", "", ""),
+            ],
+        ),
+        (
+            event("tool_call", name="bash", args={"cmd": "ls", "_tool_call_id": "c"}),
+            [("tool_call", "[tool:bash] cmd=ls", "bash", "")],
+        ),
+        (
+            event("tool_result", name="x", output="ok"),
+            [("tool_result", "[result:x] ok", "x", "")],
+        ),
+        (
+            event("tool_result", name="x", output="part", error="late"),
+            [("tool_result", "[result:x] late\npart", "x", "")],
+        ),
+        (
+            event("tool_result", name="x", output="EACCES", error="EACCES"),
+            [("tool_result", "[result:x] EACCES", "x", "")],
+        ),
+        (event("tool_result", name="x", output=" ", error=None), []),
+        (
+            event("subagent_call", name="explore", task="find it"),
+            [("subagent", "[subagent:explore] find it", "explore", "")],
+        ),
+        (
+            event("subagent_result", name="explore", output="in lock.py"),
+            [("subagent", "[subagent result:explore] in lock.py", "explore", "")],
+        ),
+        (event("processing_end"), []),
+    ],
+    ids=[
+        "trigger",
+        "channel",
+        "channel-taken-in",
+        "channel-in-one-record",
+        "direct",
+        "short-text",
+        "long-text",
+        "call",
+        "result",
+        "error-and-output",
+        "error-repeated",
+        "empty-result",
+        "sub-agent",
+        "sub-agent-answer",
+        "no-words",
+    ],
+)
+def test_what_can_be_found_of_an_event(found, blocks):
+    assert [
+        (b.block_type, b.content, b.tool_name, b.channel) for b in event_blocks(found)
+    ] == blocks
 
-    def test_empty_user_input_skipped(self):
-        events = [
-            {"type": "user_input", "content": "   ", "event_id": 1},
-        ]
-        blocks = extract_blocks("alice", events)
-        assert blocks == []
 
-    def test_a_message_of_another_creature_is_found_and_a_channel_message_once(self):
-        text = "[direct from lead] find the needle"
-        direct = {
-            "type": "inbound_message",
-            "event_type": "creature_output",
-            "content": text,
-        }
-        announced = {"type": "trigger_fired", "channel": "ch1", "content": "hay"}
-        taken_in = {
-            "type": "inbound_message",
-            "event_type": "channel_message",
-            "content": "hay",
-        }
-        one_record = {
-            "type": "inbound_message",
-            "event_type": "channel_message",
-            "channel": "ch2",
-            "content": "[ch2] ann: straw",
-            "notice": {"activity": "trigger_fired", "content": "straw"},
-        }
-        blocks = extract_blocks("alice", [direct, announced, taken_in, one_record])
-        assert [(b.block_type, b.content, b.channel) for b in blocks] == [
-            ("channel", text, ""),
-            ("channel", "[trigger:ch1] hay", "ch1"),
-            ("channel", "[ch2] ann: straw", "ch2"),
-        ]
+@pytest.mark.parametrize("name", ["search_history", "search_memory"])
+def test_earlier_searches_are_not_history(name):
+    for kind in ("tool_call", "tool_result"):
+        assert event_blocks(event(kind, name=name, args={"q": "q"}, output="o")) == []
 
-    def test_trigger_fired_creates_round(self):
-        events = [
-            {
-                "type": "trigger_fired",
-                "channel": "ch1",
-                "content": "ping",
-                "event_id": 1,
-            }
-        ]
-        blocks = extract_blocks("alice", events)
-        assert len(blocks) == 1
-        assert blocks[0].block_type == "channel"
-        assert blocks[0].channel == "ch1"
-        (plain,) = extract_blocks("alice", [{"type": "trigger_fired", "content": "x"}])
-        assert (plain.block_type, plain.channel) == ("trigger", "")
 
-    def test_text_does_not_require_round_opener(self):
-        events = [
-            {"type": "text", "content": "orphan text", "event_id": 1},
-        ]
-        blocks = extract_blocks("alice", events)
-        assert [b.content for b in blocks] == ["orphan text"]
-        assert blocks[0].round_num == 0
+def test_the_end_of_a_long_result_can_be_found():
+    output = "z" * (TOOL_RESULT_INDEX_CHARS - 50) + " tail-marker"
+    (block,) = event_blocks(event("tool_result", name="bash", output=output))
+    assert block.content.endswith("tail-marker")
 
-    def test_text_chunk_indexed_inside_round(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {"type": "text_chunk", "content": "first reply", "event_id": 2},
-        ]
-        blocks = extract_blocks("alice", events)
-        # 1 user + 1 text block.
-        types = [b.block_type for b in blocks]
-        assert "user" in types
-        assert "text" in types
 
-    def test_coalesced_segment_indexes_as_one_whole_block(self):
-        # UXI-02: streamed text is now stored as ONE text_chunk per
-        # segment, so a whole assistant reply embeds as a single block
-        # instead of one fragment per streamed chunk (which fractured
-        # embeddings across former chunk boundaries).
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {
-                "type": "text_chunk",
-                "content": "Hello, world! Here is the complete answer.",
-                "event_id": 2,
-            },
-        ]
-        blocks = extract_blocks("alice", events)
-        text_blocks = [b for b in blocks if b.block_type == "text"]
-        assert len(text_blocks) == 1
-        assert text_blocks[0].content == "Hello, world! Here is the complete answer."
-
-    def test_long_text_splits_on_double_newline(self):
-        long_text = "para1\n\n" + ("y" * 350) + "\n\n" + "para3"
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {"type": "text", "content": long_text, "event_id": 2},
-        ]
-        blocks = extract_blocks("alice", events)
-        text_blocks = [b for b in blocks if b.block_type == "text"]
-        assert len(text_blocks) == 3
-
-    def test_tool_call_indexed(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {
-                "type": "tool_call",
-                "name": "bash",
-                "args": {"cmd": "ls"},
-                "event_id": 2,
-            },
-        ]
-        blocks = extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool_call"]
-        assert len(tool_blocks) == 1
-        assert tool_blocks[0].tool_name == "bash"
-        assert "cmd=ls" in tool_blocks[0].content
-
-    def test_tool_result_indexed(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {
-                "type": "tool_result",
-                "name": "bash",
-                "output": "this is the output of the tool call",
-                "event_id": 2,
-            },
-        ]
-        blocks = extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
-        assert len(tool_blocks) == 1
-        assert "output" in tool_blocks[0].content
-
-    def test_short_tool_result_indexed(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {
-                "type": "tool_result",
-                "name": "x",
-                "output": "ok",
-                "event_id": 2,
-            },
-        ]
-        blocks = extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
-        assert [b.content for b in tool_blocks] == ["[result:x] ok"]
-
-    @pytest.mark.parametrize("output,error", [("", ""), (" ", "  "), ("", None)])
-    def test_empty_tool_result_not_indexed_regardless_of_name(self, output, error):
-        events = [
-            {
-                "type": "tool_result",
-                "name": "very_long_empty_tool_name",
-                "output": output,
-                "error": error,
-                "event_id": 1,
-            }
-        ]
-        assert extract_blocks("alice", events) == []
-
-    def test_identical_error_and_output_only_projected_once(self):
-        events = [
-            {
-                "type": "tool_result",
-                "name": "bash",
-                "output": "EACCES",
-                "error": "EACCES",
-                "event_id": 1,
-            }
-        ]
-        assert [b.content for b in extract_blocks("alice", events)] == [
-            "[result:bash] EACCES"
-        ]
-
-    def test_large_tool_result_indexed_beyond_old_2000_cap(self):
-        # Elided tool results (≤256KB) must stay recoverable: the index cap
-        # covers far more than the historical 2000-char truncation.
-
-        big = (
-            "needle-at-tail "
-            + "z" * (TOOL_RESULT_INDEX_CHARS - 50)
-            + " unique-tail-marker"
-        )
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {
-                "type": "tool_result",
-                "name": "bash",
-                "output": big,
-                "event_id": 2,
-            },
-        ]
-        blocks = extract_blocks("alice", events)
-        tool_blocks = [b for b in blocks if b.block_type == "tool_result"]
-        assert len(tool_blocks) == 1
-        assert "unique-tail-marker" in tool_blocks[0].content
-
-    def test_processing_end_does_not_end_content_eligibility(self):
-        events = [
-            {"type": "user_input", "content": "q", "event_id": 1},
-            {"type": "processing_end", "event_id": 2},
-            {"type": "text", "content": "post round", "event_id": 3},
-        ]
-        blocks = extract_blocks("alice", events)
-        types = [b.block_type for b in blocks]
-        assert types == ["user", "text"]
+def test_a_message_sent_mid_turn_belongs_to_the_running_round():
+    rows = [
+        event("text", content="before any round"),
+        event("user_input", content="start"),
+        event("user_input_injected", content="also this"),
+        event("processing_end"),
+        event("text", content="done"),
+    ]
+    assert [(b.round_num, b.block_num) for b in _read_in_steps(rows)] == [
+        (0, 0),
+        (1, 0),
+        (1, 1),
+        (1, 2),
+    ]

@@ -30,8 +30,8 @@ if TYPE_CHECKING:
 _launcher_settings = deferred_module("kohakuterrarium.launcher.settings")
 feeds = deferred_module("kohakuterrarium.launcher.feeds")
 package_installs = deferred_module("kohakuterrarium.launcher.package_install")
-current_platform_tag = deferred("kohakuterrarium.launcher.feeds:current_platform_tag")
-current_py_abi_tag = deferred("kohakuterrarium.launcher.feeds:current_py_abi_tag")
+current_platform_tag = deferred("kohakuterrarium.launcher.tags:current_platform_tag")
+current_py_abi_tag = deferred("kohakuterrarium.launcher.tags:current_py_abi_tag")
 fetch_manifest = deferred("kohakuterrarium.launcher.feeds:fetch_manifest")
 list_available_releases = deferred(
     "kohakuterrarium.launcher.feeds:list_available_releases"

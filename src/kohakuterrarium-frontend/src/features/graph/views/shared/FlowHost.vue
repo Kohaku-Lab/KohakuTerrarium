@@ -211,11 +211,11 @@ function arrive() {
 }
 onBeforeUnmount(() => arrived && props.picture?.keep({ viewport: { ...getViewport() }, fit: lastFit }))
 
-/** The opened node somebody works in: that with the focus, else the last. */
+/** The opened node somebody works in: that with the focus, else the one opened last. */
 function workedIn() {
-  const open = props.nodes.filter((n) => n.data?.open)
+  const open = new Map(props.nodes.filter((n) => n.data?.open).map((n) => [n.id, n]))
   const id = document.activeElement?.closest?.(".vue-flow__node")?.dataset.id
-  return open.find((n) => n.id === id) || open.at(-1)
+  return open.get(id) || open.get(Object.keys(props.view.opened).findLast((one) => open.has(one)))
 }
 
 /** Bring all into view, with an opened node no smaller than it was, as far as that is needed to read it. */
@@ -486,13 +486,13 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.aquamarine.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target
   if (node.type === "group") return "transparent"
   if (target?.kind === "channel") return GEM.aquamarine.main
-  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.amber.light
+  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.aquamarine.light
   return "#C5BFB7"
 }
 

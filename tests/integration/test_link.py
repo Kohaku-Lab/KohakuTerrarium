@@ -67,7 +67,7 @@ async def _woken_by_its_hook(agent: Machine, presence, say) -> None:
     await until(waiting=True)
     await say(json={"message": "柿子 first"})
     code, said = await ends(hook)
-    assert code == 2 and "柿子 first" in said and "client.py send user" in said
+    assert code == 2 and "柿子 first" in said and "__main__.py send user" in said
     await until(waiting=False, works=True, unheard=None)
 
     # What was written meanwhile comes as soon as its turn is over, and only once.

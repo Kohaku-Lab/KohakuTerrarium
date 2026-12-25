@@ -86,3 +86,26 @@ def test_cold_build_and_branch_install_restore_multimodal_runtime():
         assert assistant["reasoning_content"] == "opaque"
         assert assistant["_kt_tool_call_extra"] == messages[-1]["_kt_tool_call_extra"]
     assert messages == original
+
+
+def _with_call(*after):
+    call = {"id": "c1", "type": "function"}
+    call["function"] = {"name": "bash", "arguments": "{}"}
+    asked = {"role": "assistant", "content": "", "tool_calls": [call]}
+    return [{"role": "user", "content": "q"}, asked, *after]
+
+
+def test_a_call_under_way_is_kept_and_sent_once_it_has_its_result():
+    conv = build_conversation(_with_call())
+    assert [m["role"] for m in conv.to_messages()] == ["user"]
+    conv.append("tool", "done", tool_call_id="c1", name="bash")
+    sent = conv.to_messages()
+    assert [m["role"] for m in sent] == ["user", "assistant", "tool"]
+    assert sent[1]["tool_calls"][0]["id"] == sent[2]["tool_call_id"] == "c1"
+
+
+def test_a_result_without_its_call_is_dropped():
+    lost = {"role": "tool", "content": "lost", "tool_call_id": "gone"}
+    result = {"role": "tool", "content": "ok", "tool_call_id": "c1"}
+    conv = build_conversation([lost, *_with_call(result)])
+    assert [m.role for m in conv.get_messages()] == ["user", "assistant", "tool"]

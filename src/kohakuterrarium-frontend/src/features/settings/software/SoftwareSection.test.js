@@ -1,6 +1,7 @@
 /** Who updates KT: the page itself, or the package manager that installed it. */
 
 import { flushPromises, mount } from "@vue/test-utils"
+import { ElOption, ElSelect } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
@@ -74,10 +75,12 @@ it("keeps as many older versions as chosen, whatever else is changed after that"
   const settings = { update: { mode: "manual", "check-cache-hours": 12, "keep-versions": 4 } }
   server.state = { ...launcher, package: null, settings }
   setActivePinia(createPinia())
-  const page = mount(SoftwareSection, { global: { stubs: ["ElInputNumber", "ElSegmented"] } })
+  const components = { ElOption, ElSelect }
+  const page = mount(SoftwareSection, { global: { components } })
   await flushPromises()
   const choose = async (name, value) => {
-    page.findComponent(`[data-test="${name}"]`).vm.$emit("change", value)
+    const selects = page.findAllComponents(ElSelect)
+    selects.find((one) => one.attributes("data-test") === name).vm.$emit("change", value)
     await flushPromises()
   }
   await choose("update-mode", "notify-on-launch")

@@ -12,17 +12,14 @@ from kohakuterrarium.session.pearls.generated import (
     short_title,
 )
 from kohakuterrarium.session.pearls.read import list_pearls
-from kohakuterrarium.session.store import SessionStore
 from tests.helpers.pearl_agents import RecordedAgent
 
 HOUSE, CART, STRANGE = (hashlib.sha256(b).hexdigest() for b in (b"h", b"c", b"?"))
 
 
 @pytest.fixture
-def agent(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield RecordedAgent(store)
-    store.close()
+def agent(store):
+    return RecordedAgent(store)
 
 
 def _picture(store, body, name="pic one.png"):

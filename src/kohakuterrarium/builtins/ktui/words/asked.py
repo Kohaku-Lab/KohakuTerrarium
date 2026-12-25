@@ -66,12 +66,12 @@ WORDS = {
         "{name}은(는) Studio에서 만드는 중",
         "{name} entsteht in Studio",
     ),
-    "the rest of the making is on the page": (
-        "其餘的製作在網頁上",
-        "其余的制作在网页上",
-        "作成の続きはページで",
-        "나머지 제작은 페이지에서",
-        "alles Weitere dazu auf der Seite",
+    "/studio has the rest of the making": (
+        "其餘的製作在 /studio",
+        "其余的制作在 /studio",
+        "作成の続きは /studio で",
+        "나머지 제작은 /studio 에서",
+        "alles Weitere dazu in /studio",
     ),
     "changed by hand": (
         "自己動手改的",
@@ -136,7 +136,7 @@ WORDS = {
         "它先继续做，不等你",
         "回答を待たずに続けています",
         "답을 기다리지 않고 계속합니다",
-        "es macht ohne die Antwort weiter",
+        "sie macht ohne die Antwort weiter",
     ),
     "asked {when}": (
         "{when}提出",

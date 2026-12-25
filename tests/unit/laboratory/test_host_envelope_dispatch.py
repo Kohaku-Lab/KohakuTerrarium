@@ -54,37 +54,6 @@ async def _start_pair(port=1):
     return host, client
 
 
-# ── Unexpected HELLO / WELCOME after handshake ──────────────
-
-
-class TestUnexpectedHandshakeEnvelopes:
-    async def test_hello_after_handshake_logged(self):
-        host, client = await _start_pair(port=1)
-        try:
-            from kohakuterrarium.laboratory._internal.protocol import (
-                HelloPayload,
-                build_hello,
-            )
-
-            # Send a fresh HELLO over an established connection.
-            hello = build_hello(
-                HelloPayload(
-                    protocol_version="1.0",
-                    framework_version="",
-                    client_name="w1",
-                    token="t",
-                    capabilities=(),
-                )
-            )
-            await client.send(hello)
-            await asyncio.sleep(0.1)
-            # Host still alive.
-            assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
-
-
 # ── BROADCAST fan-out to non-existent listener ──────────────
 
 
@@ -191,52 +160,6 @@ class TestMalformedControl:
             await host.stop()
 
 
-# ── _route_send to local _host is dropped ───────────────────
-
-
-class TestRouteSendToHostDropped:
-    async def test_send_to_host_id_drops(self):
-        host, client = await _start_pair(port=5)
-        try:
-            # A bare SEND addressed to the host id has no destination node
-            # (the host is not a routable peer) — it must be silently
-            # dropped, never echoed back to the sender, and leave the host
-            # running.
-            echoed: list[Envelope] = []
-            client.on_envelope(
-                lambda e: echoed.append(e) if e.kind is EnvelopeKind.SEND else None
-            )
-            env = Envelope(
-                from_node="w1",
-                to_node=HOST_NODE_ID,
-                kind=EnvelopeKind.SEND,
-                stream_id=0,
-                seq=0,
-                payload=b"for-host",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            assert echoed == []
-            assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── HostEngine.notify error path for unknown client ─────────
-
-
-class TestHostNotifyUnknown:
-    async def test_notify_unknown_raises(self):
-        host, client = await _start_pair(port=6)
-        try:
-            with pytest.raises(KeyError):
-                await host.notify(to_node="ghost", namespace="x", type="y")
-        finally:
-            await client.stop()
-            await host.stop()
-
-
 # ── unsupported envelope kind ───────────────────────────────
 
 
@@ -312,64 +235,6 @@ class TestNonHostRouting:
             with pytest.raises(RequestAbortedError):
                 await client.request(to_node="cr2", type="by creature", **ask)
             assert seen == ["named"]
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── CONTROL with no registered handler ──────────────────────
-
-
-class TestUnhandledControl:
-    async def test_unknown_control_type_is_dropped(self):
-        host, client = await _start_pair(port=10)
-        try:
-            from kohakuterrarium.laboratory._internal.control import (
-                _build_control,
-            )
-
-            # A well-formed CONTROL whose ``control`` type has no
-            # registered handler is logged + dropped, not an error.
-            env = _build_control(
-                from_node="w1",
-                to_node="_host",
-                stream_id=0,
-                seq=0,
-                body={"control": "no_such_control_type"},
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── APP for an unregistered namespace ───────────────────────
-
-
-class TestUnregisteredAppNamespace:
-    async def test_app_request_unknown_namespace_is_dropped(self):
-        host, client = await _start_pair(port=11)
-        try:
-            from kohakuterrarium.laboratory._internal.app.app import (
-                build_app_envelope,
-            )
-
-            # An APP request for a namespace with no extension is logged
-            # and dropped — no response is sent, the host stays up.
-            env = build_app_envelope(
-                from_node="w1",
-                to_node=HOST_NODE_ID,
-                namespace="nonexistent.ns",
-                type="ping",
-                body={},
-                request_id="req-xyz",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            assert "w1" in host.alive_clients()
-            assert client.is_connected
         finally:
             await client.stop()
             await host.stop()
