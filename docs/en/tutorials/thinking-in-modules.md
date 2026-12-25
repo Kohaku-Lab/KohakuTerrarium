@@ -49,7 +49,7 @@ terrarium:
 
 Run `kt web` and open `http://127.0.0.1:8001` in a browser. Then:
 
-1. Press "New session" and choose "From a recipe".
+1. Press "New session" and choose "A team".
 2. In "Or a local recipe folder or @package path" enter the full path of `front-desk`, or pick it with "Browse…" beside it. Leave "Working directory" as it is; this lesson does not use it.
 3. Press "Start".
 

@@ -20,7 +20,7 @@ tags:
 - How to connect a webhook or a chat platform. We use a folder on your computer, with no account.
 - Tools of your own: we use `read`, which is already there.
 
-If all you want is "every so often", use the built-in `timer`. You need no code for that.
+If all you want is "every so often", use the built-in `timer`, and for a certain time of day the built-in `schedule`. You need no code for either.
 
 ## Prepare
 
@@ -89,7 +89,7 @@ The trigger does not read the file or judge whether it matters. That is written 
 
 ## Run it
 
-Start a new session with `kt web`: choose "From a config", then enter the full path of `inbox-keeper` in both "Working directory" and the config folder.
+Start a new session with `kt web`: stay on "One creature", then enter the full path of `inbox-keeper` in both "Working directory" and the config folder.
 
 Both have to be the same. The `inbox` the trigger watches is beside `inbox_trigger.py`, and the `inbox/a.txt` the creature reads starts from the "Working directory".
 

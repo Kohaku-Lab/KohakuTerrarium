@@ -56,7 +56,7 @@ So you can see what is added to the list and whether the timer goes off, but not
 
 Run `kt web` in a terminal and open `http://127.0.0.1:8001` in a browser (if it is already open, just use that). Then:
 
-1. Press "New session" and stay on "From a config".
+1. Press "New session" and stay on "One creature".
 2. For "Working directory" choose `library-helper`. The creature works in this folder.
 3. In "Or a local config folder or @package path" enter the full path of `library-helper` too, or pick it with "Browse…" beside it.
 4. Press "Start".
@@ -71,7 +71,7 @@ This is already a creature. Say something and it answers.
 
 The file names no model, so it uses your default model. You can type to it and its answer appears on the page. You did not have to write that either.
 
-Now open "Settings" at the top and choose "Tools & Plugins". You wrote no tools, yet **the list is not empty**: there is memory, the canvas, tools to manage other creatures, and more. KohakuTerrarium gives these to every creature.
+Now open "Settings" at the top, beside "Chat", and choose "Tools & Plugins". These are the settings of this session; the "Settings" at the bottom left are those of all of KohakuTerrarium. You wrote no tools, yet **the list is not empty**: there is memory, the canvas, tools to manage other creatures, and more. KohakuTerrarium gives these to every creature.
 
 So "it is not in the file" does not mean "it cannot do it". To know what it has, look at this list, not only at the file.
 
