@@ -1,12 +1,14 @@
 """Keep the live-session list in step with a hosting engine.
 
 :func:`track` subscribes to the engine's session stores (new sessions, merge
-and split children) and records each as live; :func:`untrack_store` is the
+and split children) and records each as live, and has new creatures wear the picture
+they have in Studio; :func:`untrack_store` is the
 user stop / end path, also taken when the last creature is removed, and
 :func:`forget` the delete path. Server shutdown and
 crashes never touch the list, so boot finds what was running.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +23,12 @@ from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
 from kohakuterrarium.studio.sessions.registry import registry_for
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_face_of = deferred("kohakuterrarium.studio.raising.faces:face_of")
 
 # In the mark of a session that Studio compares: which generation runs there.
 GENERATION = "generation"
@@ -144,6 +149,7 @@ def track(engine: Any) -> None:
             hosted.difference_update([path for path in hosted - held if _settled(path)])
 
         setattr(engine, _LISTENER_ATTR, listener)
+        engine.look_kept = partial(_face_of, engine)
         stores = observe_session_stores(
             engine, listener, opening=opening, saved=saved, emptied=emptied
         )

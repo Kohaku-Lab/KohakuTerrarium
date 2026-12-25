@@ -156,6 +156,18 @@ class Records:
     def of(self, folder: str | Path) -> Raised:
         return self._known.setdefault(_key(folder), Raised(str(folder)))
 
+    def look(self, folder: str | Path, name: str = "") -> str:
+        """The picture kept for what is raised in ``folder``, in a team for its member
+        ``name``; "" when there is none."""
+        one = self._known.get(_key(folder))
+        return one.looks.get(name, "") if one is not None else ""
+
+    def keep_look(self, folder: str | Path, look: str, name: str = "") -> None:
+        """Keep a picture for :meth:`look`."""
+        if self.of(folder).moved_to:  # Another creature had the name before.
+            self.forget(folder)
+        self.of(folder).looks[name] = look
+
     def rename(self, old: str | Path, new: str | Path) -> Raised:
         """The record goes along to ``new``; ``old`` says where it went."""
         moved = self._known.pop(_key(old), None) or Raised(str(old))
@@ -181,7 +193,7 @@ class Records:
 
     def become(self, old: str | Path, new: str | Path) -> Raised:
         """The conversations of ``old`` go on as those of ``new``, a team of it or one
-        that is left of it. Of ``new`` only its id stays."""
+        that is left of it. Of ``new`` its id and its pictures stay."""
         before = self.of(old)
         after = Raised(
             str(new),
@@ -193,10 +205,15 @@ class Records:
             asked_for=before.asked_for,
             wish=before.wish,
             grows=True,
+            looks=self.of(new).looks,
         )
         self._known[_key(new)] = after
         self._known[_key(old)] = Raised(
-            str(old), id=before.id, wish=before.wish, went_into=str(new)
+            str(old),
+            id=before.id,
+            wish=before.wish,
+            went_into=str(new),
+            looks=before.looks,
         )
         return after
 

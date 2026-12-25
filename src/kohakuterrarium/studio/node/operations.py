@@ -147,6 +147,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.begun",
             "raising.compare",
             "raising.end_comparison",
+            "raising.faces",
             "raising.forget",
             "raising.generations",
             "raising.give",

@@ -610,6 +610,7 @@ async def _raise_creatures(
     while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)
+    assert set(await ask("raising.faces", ref=str(folder))) == {""}
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])
