@@ -268,7 +268,7 @@ def _install_from_feed(
                 progress,
                 "done",
                 100.0,
-                words.say(words.INSTALLED, version=target.version),
+                words.say(words.INSTALLED, version=current.version),
             )
             return UpdateResult(
                 ok=True,
