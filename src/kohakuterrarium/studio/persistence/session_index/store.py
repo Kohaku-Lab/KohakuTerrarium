@@ -222,9 +222,7 @@ class SessionIndex:
             ids = self._search.insert_many(
                 [(entry.to_search_columns(), entry.filename) for entry in older]
             )
-        except (
-            Exception
-        ) as error:  # noqa: BLE001 - the files are read before a list then
+        except Exception as error:  # noqa: BLE001 - the list waits for the files then
             logger.warning("Older rows not taken over", error=str(error))
             return
         for entry, rowid in zip(older, ids):
@@ -700,10 +698,10 @@ class SessionIndex:
     ) -> list[dict[str, Any]]:
         """Every row a query selects, for :func:`page_of`.
 
-        They are not to be changed. A session that was merged into another one is found as that one, and a team on
-        several machines as one row, by the words of any of them, and the file of a
-        pearl that somebody gave is none, unless ``every_file``. ``reach`` is the last
-        row the caller shows; a search reads enough hits for it.
+        They are not to be changed. A session that was merged into another one is found
+        as that one, and a team on several machines as one row, by the words of any of
+        them, and the file of a pearl that somebody gave is none, unless ``every_file``.
+        ``reach`` is the last row the caller shows; a search reads enough hits for it.
         """
         q = (search or "").strip()
         if not q:
