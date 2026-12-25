@@ -2559,6 +2559,8 @@ const _chatStoreOptions = {
     savedSubagentUsage: null,
     /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
     leftUsage: [],
+    /** Rows by creature that the page showed while this session had another id, see `takeSeen`. */
+    seenByName: {},
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -6652,7 +6654,7 @@ const _chatStoreOptions = {
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
       next = next?.filter((row) => row === holds || !isSavingNote(row))
-      const prev = this.messagesByTab[tab]
+      const prev = this._seenIn(tab, next)
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)

@@ -1,21 +1,18 @@
 <template>
   <aside v-text-place="'files'" class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
-      <button v-if="folders.length > 1" class="flex-1 min-w-0 flex items-center gap-2 text-warm-600 hover:text-warm-800 dark:text-warm-300 dark:hover:text-warm-100" :title="root" :aria-label="t('ws.folders', { name: rootName })" aria-haspopup="menu" data-test="v2-file-folders" @click="menu = buttonMenuAnchor($event, { align: 'start' })">
-        <span class="i-carbon-folder text-warm-500 shrink-0" />
-        <span class="kt-text-body font-medium truncate">{{ rootName }}</span>
-        <SiteChip v-if="several" :node-id="node" always-show class="min-w-0" />
-        <span class="i-carbon-chevron-down text-warm-400 shrink-0" />
-      </button>
-      <template v-else>
-        <span class="i-carbon-folder text-warm-500" />
-        <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
-      </template>
+      <span class="i-carbon-folder text-warm-500" />
+      <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
       <button v-if="root" class="i-carbon-add kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
       <TextSizeButton place="files" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
       <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
       <button class="i-carbon-side-panel-close kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
     </header>
+    <button v-if="folders.length > 1" class="shrink-0 min-h-8 flex items-center gap-2 px-3 py-1 border-b kt-v2-line text-left text-warm-600 hover:text-warm-800 dark:text-warm-300 dark:hover:text-warm-100" :title="root" :aria-label="t('ws.folders', { name: rootName })" aria-haspopup="menu" data-test="v2-file-folders" @click="menu = buttonMenuAnchor($event, { align: 'start' })">
+      <SiteChip v-if="several" :node-id="node" always-show />
+      <PathText class="flex-1 kt-text-caption font-mono" :path="root" :title="root" />
+      <span class="i-carbon-chevron-down text-warm-400 shrink-0" />
+    </button>
 
     <div class="flex-1 min-h-0">
       <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="(path) => fileMarks.changed(path, node)" @select="$emit('open-file', $event, node)" />

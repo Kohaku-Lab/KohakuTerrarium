@@ -40,8 +40,8 @@ function placeIn(loaded, tab, before) {
 }
 
 /**
- * Let `tab` show `loaded` where its reader was, with what is typed there and the pearl it
- * was opened for; a tab nobody looks at moves no other one.
+ * Let `tab` show `loaded` where its reader was, with what is typed there, what was read of
+ * an answer and the pearl it was opened for; a tab nobody looks at moves no other one.
  */
 export function followJoined(tab, before, loaded) {
   const tabs = useTabsStore()
@@ -51,8 +51,9 @@ export function followJoined(tab, before, loaded) {
   const read = readIn(tab)
   moveDrafts(tab.target, loaded.id, place && read ? { [read]: place } : {})
   useWantedPearl().move(tab.target, loaded.id)
-  tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
   const chat = useChatStore(loaded.id)
+  chat.takeSeen(useChatStore(tab.target))
+  tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
   if (place && moves) chat.openTab(place)
   chat.takeKeptMessages()
   chat.takeKeptAnswers()

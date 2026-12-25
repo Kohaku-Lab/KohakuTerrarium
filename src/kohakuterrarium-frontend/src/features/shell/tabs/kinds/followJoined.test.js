@@ -62,6 +62,22 @@ describe("a tab whose session was joined to another one", () => {
     expect(useChatStore("next").activeTab).toBe("otto")
   })
 
+  it("still shows what was read of an answer whose machine left in the middle of it", () => {
+    const tabs = open("solo")
+    const chat = useChatStore("solo")
+    const asked = { id: "u", role: "user", content: "How deep?", eventId: "e" }
+    const half = { id: "a", role: "assistant", parts: [{ type: "text", content: "Three met" }] }
+    chat.messagesByTab = { otto: [asked, half] }
+    followJoined(tabs.byId["attach:solo"], null, { ...JOINED, id: "next" })
+    const next = useChatStore("next")
+    next.awayByTab = { otto: "quarry" }
+    next._setMessages("otto", [{ ...asked, id: "h", _historyKeys: ["h"] }])
+    expect(next.messagesByTab.otto.map((row) => row.parts?.[0].content || row.content)).toEqual([
+      "How deep?",
+      "Three met",
+    ])
+  })
+
   it("takes along the pearl it was opened for", () => {
     const tabs = open("solo")
     const wanted = useWantedPearl()

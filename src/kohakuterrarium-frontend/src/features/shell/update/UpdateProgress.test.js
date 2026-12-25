@@ -83,3 +83,16 @@ it.each([
   expect(document.querySelector("[data-test='update-message']").textContent).toBe("no space")
   expect(leaveButton().textContent).toContain("Close")
 })
+
+it("each part of an update is named in the language of the page, not by the launcher's own word", async () => {
+  const heading = () => document.querySelector(".el-dialog__title").textContent
+  const detail = () => document.querySelector("[data-test='update-message']").textContent
+  const parts = ["resolve", "download", "extract", "smoke", "done"]
+  for (const phase of parts) {
+    stream.onFrame({ phase, percent: 50, message: phase === "download" ? "70 MB" : `raw ${phase}` })
+    await wait(0)
+    expect(heading().toLowerCase()).not.toBe(phase)
+    expect(heading()).not.toContain("software.")
+    expect(detail()).toBe(phase === "download" ? "70 MB" : "")
+  }
+})

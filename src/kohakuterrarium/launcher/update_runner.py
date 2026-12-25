@@ -248,7 +248,7 @@ def _download_smoke_swap(
 
     def _dl_progress(done: int, total: int) -> None:
         pct = (done * 60.0 / total + 10.0) if total > 0 else 35.0
-        _safe_progress(progress, "download", pct, f"{done // 1024} KiB")
+        _safe_progress(progress, "download", pct, f"{done / 1e6:.0f} MB")
 
     try:
         fetch_and_extract(

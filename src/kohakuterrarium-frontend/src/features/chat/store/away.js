@@ -11,6 +11,7 @@
  * These actions are mixed into the chat store.
  */
 
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { terrariumAPI } from "@/platform/api/api"
 
 // How often the server is asked for the messages a machine that is back has yet to get.
@@ -32,6 +33,25 @@ export const awayActions = {
   machineOfTab(tab) {
     const machine = this.awayByTab[tab] || this._machineByTab[tab] || ""
     return machine === "_host" ? "" : machine
+  },
+
+  /**
+   * Keep what `chat` shows, of the same session under the id it had: the copy of a machine
+   * that left in the middle of an answer does not have the end of it.
+   */
+  takeSeen(chat) {
+    for (const [tab, rows] of Object.entries(chat.messagesByTab))
+      if (rows?.length) this.seenByName[creatureNameFor(tab, chat._rootSourceName)] = rows
+  },
+
+  /** What the page shows in `tab`, before `next` takes its place. */
+  _seenIn(tab, next) {
+    const shown = this.messagesByTab[tab]
+    const name = creatureNameFor(tab, this._rootSourceName)
+    if (!next?.length || !this.seenByName[name]) return shown
+    const seen = this.seenByName[name]
+    delete this.seenByName[name]
+    return shown?.length || !this.machineAwayAt(tab) ? shown : seen
   },
 
   /** Note which creatures of the session, as last read, are away or left; rest them, or ask what they got. */
