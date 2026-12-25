@@ -20,7 +20,7 @@ from kohakuterrarium.studio.persistence.history import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids, works_now
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.deferred import deferred
 
@@ -47,12 +47,7 @@ async def session_team(service: Any, *, name: str) -> dict[str, Any]:
 @node_op("sessions.at_work")
 async def sessions_at_work(service: Any) -> list[str]:
     """The names of the creatures that are in a turn or have a job that runs."""
-    return [
-        creature.name
-        for creature in service.engine.list_creatures()
-        if getattr(creature.agent, "is_processing", False)
-        or agent_live_job_ids(creature.agent)
-    ]
+    return [one.name for one in service.engine.list_creatures() if works_now(one)]
 
 
 @node_op("sessions.conversation_id")

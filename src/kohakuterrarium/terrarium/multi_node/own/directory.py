@@ -4,9 +4,10 @@ The node sends the graphs that changed before it answers the request that change
 them, so a caller finds what it just did.
 """
 
+import pickle
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import cached_property, partial
 from typing import Any
 
 from kohakuterrarium.terrarium.graph.topology import GraphTopology, note_ended
@@ -27,6 +28,14 @@ class KnownGraph:
     topology: GraphTopology
     creatures: dict[str, CreatureInfo]
     facts: Mapping[str, Any]
+
+    @cached_property
+    def _packed_session(self) -> bytes:
+        return pickle.dumps(dict(self.facts["session"]))
+
+    def session(self) -> dict[str, Any]:
+        """The handle of its session, as a copy of the caller's own."""
+        return pickle.loads(self._packed_session)
 
 
 def rested(turn: Mapping[str, Any] | None) -> dict[str, Any] | None:

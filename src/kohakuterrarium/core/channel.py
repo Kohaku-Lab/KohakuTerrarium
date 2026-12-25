@@ -328,20 +328,21 @@ class ChannelSubscription:
         self,
         channel: "AgentChannel",
         subscriber_id: str,
-        queue: asyncio.Queue[ChannelMessage],
+        queue: asyncio.Queue[ChannelMessage | None],
     ):
         self._channel = channel
         self.subscriber_id = subscriber_id
         self._queue = queue
 
-    async def receive(self, timeout: float | None = None) -> ChannelMessage:
+    async def receive(self, timeout: float | None = None) -> ChannelMessage | None:
         """Receive the next message. Blocks until available.
 
         Args:
             timeout: Maximum seconds to wait. None means wait indefinitely.
 
         Returns:
-            The next ChannelMessage delivered to this subscriber.
+            The next ChannelMessage delivered to this subscriber; None once it has
+            unsubscribed.
 
         Raises:
             asyncio.TimeoutError: If timeout is exceeded before a message arrives.
@@ -358,8 +359,9 @@ class ChannelSubscription:
             return None
 
     def unsubscribe(self) -> None:
-        """Remove this subscription from the broadcast channel."""
+        """Remove this subscription from the broadcast channel, and end its wait."""
         self._channel.unsubscribe(self.subscriber_id)
+        self._queue.put_nowait(None)
 
     @property
     def empty(self) -> bool:
@@ -381,7 +383,7 @@ class AgentChannel(BaseChannel):
 
     def __init__(self, name: str, description: str = ""):
         super().__init__(name, description=description)
-        self._subscribers: dict[str, asyncio.Queue[ChannelMessage]] = {}
+        self._subscribers: dict[str, asyncio.Queue[ChannelMessage | None]] = {}
         # Called at once when a message is in the queue of that subscriber.
         self._arrived: dict[str, Callable[[], None]] = {}
 
@@ -437,7 +439,7 @@ class AgentChannel(BaseChannel):
             return ChannelSubscription(
                 self, subscriber_id, self._subscribers[subscriber_id]
             )
-        queue: asyncio.Queue[ChannelMessage] = asyncio.Queue()
+        queue: asyncio.Queue[ChannelMessage | None] = asyncio.Queue()
         self._subscribers[subscriber_id] = queue
         logger.debug("Subscriber '%s' joined channel '%s'", subscriber_id, self.name)
         return ChannelSubscription(self, subscriber_id, queue)
