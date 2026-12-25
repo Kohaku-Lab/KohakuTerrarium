@@ -31,7 +31,8 @@ const REST_MS = 600
 // Fewer rows than this are not worth a change.
 const WORTH = 20
 
-const idOf = (message) => String(message?.id ?? message?.eventId ?? message?.clientId)
+/** The key of the row of `message`. */
+export const idOf = (message) => String(message?.id ?? message?.eventId ?? message?.clientId)
 const rowOf = (node) =>
   (node?.nodeType === 1 ? node : node?.parentElement)?.closest("[data-message-key]")
 
