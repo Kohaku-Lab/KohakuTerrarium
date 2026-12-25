@@ -789,7 +789,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         body = None if error else tool_body(name, args, output)
         if body is not None:
             held.append(body)
-        elif output.strip() and output.strip() != error.strip():
+        elif output.strip() and not error.strip().endswith(output.strip()):
             held.append(output_box(output))
         if cell is None:
             # it ended in the background: the cell of the call was closed before

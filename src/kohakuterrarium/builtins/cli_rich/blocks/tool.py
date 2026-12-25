@@ -144,7 +144,7 @@ class ToolCallBlock:
     def set_error(self, error: str = "", output: str = "") -> None:
         self.status = "error"
         self.error = error or say("unknown error")
-        self.output = "" if output.strip() == self.error.strip() else output
+        self.output = "" if self.error.strip().endswith(output.strip()) else output
         self.finished_at = time.monotonic()
 
     def promote_to_background(self) -> None:
