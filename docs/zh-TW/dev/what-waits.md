@@ -79,7 +79,7 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼育員：伺服器�
 - **KT 重新啟動之後**，`ask` 的未回答問題會從工作階段裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。
 - **「永不再問」**在一個程序裡選了，節點程序一秒內會跟上（`studio/node/process.py`），每台工作機器也是（`studio/sessions/cluster/host_settings.py`）。
 
-- **被重新啟動中斷的輪次**（當掉、更新、節點程序結束），只有 KT 不會自己接著做時才算在等。`cut_off` 每次重新啟動一筆，
+- **被重新啟動中斷的輪次**（當掉、更新、節點程序結束），只有 KT 不會自己接著做時才算在等。正常結束之後會自己接著做，當掉之後一律不會（`studio/sessions/live/run_classes.py` 的 `left_in_order`）。`cut_off` 每次重新啟動一筆，
   `{id, creatures, at, crashed}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個工作階段裡都一樣。`crashed` 表示只有節點程序結束了，
   伺服器還在；伺服器當下就記在 live 清單裡（`studio/sessions/live/after_start.py` 的 `crashed`），每一處於是寫「執行生物的程序結束了」，
   而不是「KT 重新啟動了」。通知按 id 來：一次重新啟動一則，

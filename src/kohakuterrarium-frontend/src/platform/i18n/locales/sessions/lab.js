@@ -123,8 +123,8 @@ export default {
       n === 1 ? "1 session could not be brought back" : `${n} sessions could not be brought back`,
     "lab.restore.killed": ({ n }) =>
       n === 1
-        ? "The restart cut off 1 job; its creature was told"
-        : `The restart cut off ${n} jobs; their creatures were told`,
+        ? "The restart cut off 1 job; its creature is told"
+        : `The restart cut off ${n} jobs; their creatures are told`,
     "lab.restore.retry": "Retry",
     "lab.restore.dismiss": "Dismiss",
     "lab.restore.retried": "Session restored",
@@ -276,7 +276,7 @@ export default {
     "lab.history.projectEmpty": "此專案沒有已儲存的工作階段。",
     "lab.restore.restoring": "伺服器重啟後正在恢復 {n} 個工作階段…",
     "lab.restore.failed": "有 {n} 個工作階段無法恢復",
-    "lab.restore.killed": "重新啟動時中斷了 {n} 件工作，已經通知負責的生物",
+    "lab.restore.killed": "重新啟動時中斷了 {n} 件工作，會告訴負責的生物",
     "lab.restore.retry": "重試",
     "lab.restore.dismiss": "略過",
     "lab.restore.retried": "工作階段已恢復",
@@ -427,7 +427,7 @@ export default {
     "lab.history.projectEmpty": "此项目没有已保存的会话。",
     "lab.restore.restoring": "服务器重启后正在恢复 {n} 个会话…",
     "lab.restore.failed": "有 {n} 个会话无法恢复",
-    "lab.restore.killed": "重新启动时中断了 {n} 个任务，已经通知负责的生物",
+    "lab.restore.killed": "重新启动时中断了 {n} 个任务，会告诉负责的生物",
     "lab.restore.retry": "重试",
     "lab.restore.dismiss": "忽略",
     "lab.restore.retried": "会话已恢复",

@@ -13,6 +13,7 @@ from weakref import WeakKeyDictionary
 
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.long_path import program_folder
+from kohakuterrarium.utils.process.after_end import end_with_us, may_go_on
 from kohakuterrarium.utils.process.job import (
     CREATE_SUSPENDED,
     ProcessJob,
@@ -23,6 +24,8 @@ logger = get_logger(__name__)
 
 # The job of each command started here (Windows), until the command is forgotten.
 _jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
+# Those that wait for the end of a command (Linux, macOS).
+_waiting: set[asyncio.Task[None]] = set()
 
 _NO_INPUT = (
     "[Commands have no input: a program that waits for some gets the end of it at "
@@ -76,18 +79,36 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
 
     It gets a job of its own on Windows and a session of its own elsewhere, and
     without ``stdin`` an empty input, never the one of KT itself. What it leaves
-    running when it ends by itself goes on. Cancelled meanwhile, it ends too.
+    running when it ends by itself goes on. Cancelled meanwhile, it ends too, and so it
+    does with KT, also when KT is ended by force.
     """
     if options.get("stdin") is None:
         options["stdin"] = subprocess.DEVNULL
     if sys.platform == "win32":
         options |= windows_process_kwargs()
         options["env"] = _never_asking(options.get("env") or os.environ)
-        starting = _in_job(asyncio.create_subprocess_exec, argv, options)
+        create = asyncio.create_subprocess_exec
+        starting = _in_job(create, argv, options, ends_with_us=True)
     else:
         options["start_new_session"] = True
-        starting = asyncio.create_subprocess_exec(*argv, **options)
+        starting = _in_group(argv, options)
     return await finish_start(starting, terminate_process_tree)
+
+
+async def _in_group(
+    argv: tuple[str, ...], options: dict[str, Any]
+) -> asyncio.subprocess.Process:
+    process = await asyncio.create_subprocess_exec(*argv, **options)
+    end_with_us(process.pid)
+
+    async def until_it_ends() -> None:
+        await process.wait()
+        may_go_on(process.pid)
+
+    task = asyncio.create_task(until_it_ends())
+    _waiting.add(task)
+    task.add_done_callback(_waiting.discard)
+    return process
 
 
 def _never_asking(env: Mapping[str, str]) -> dict[str, str]:
@@ -106,7 +127,10 @@ def job_of(process: asyncio.subprocess.Process) -> ProcessJob | None:
 async def start_shell_in_job(
     line: str, options: dict[str, Any]
 ) -> asyncio.subprocess.Process:
-    """Windows: start a shell line in KT's own console, and in a job of its own."""
+    """Windows: start a shell line in KT's own console, and in a job of its own.
+
+    It is the user's, and goes on when KT is ended by force.
+    """
     return await _in_job(asyncio.create_subprocess_shell, (line,), options)
 
 
@@ -158,6 +182,7 @@ async def _in_job(
     create: Callable[..., Awaitable[asyncio.subprocess.Process]],
     argv: tuple[str, ...],
     options: dict[str, Any],
+    ends_with_us: bool = False,
 ) -> asyncio.subprocess.Process:
     options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
     # Python takes NUL for a terminal, and its newer prompt never sees the end.
@@ -166,7 +191,7 @@ async def _in_job(
         options["cwd"] = await asyncio.to_thread(program_folder, options["cwd"])
     process = await create(*argv, **options)
     try:
-        job = resume_in_job(process.pid)
+        job = resume_in_job(process.pid, ends_with_us=ends_with_us)
     except OSError:
         process.kill()
         await process.wait()

@@ -76,9 +76,11 @@ async def _play(world, moments, go) -> None:
 async def _go_on(world, known) -> list:
     """What a page and its user do after a restart; the list of what ada must read.
 
-    The page sends again what was not confirmed; the user answers what is open and says
-    one thing more to each.
+    The user has everybody go on; the page sends again what was not confirmed; the user
+    answers what is open and says one thing more to each.
     """
+    await world.go_on()
+    await world.rest()
     sent = [text for who, text in known if who == "sent"]
     for text in sent:
         if ("ada", *TOKEN.findall(text)) not in known:

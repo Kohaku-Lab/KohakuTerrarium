@@ -3,8 +3,9 @@
 Each row left by an earlier boot is claimed, its creatures' run records are
 read before anything starts, and the session is resumed in place; then the
 stopped creatures are stopped again, the ones cut off mid-turn are told to
-keep working, what was typed and waited for a turn is given to its creature, and
-any whose tool or sub-agent jobs the restart killed are told which. Drive
+keep working when the server ended in order and else wait for the user, what was
+typed and waited for a turn is given to its creature, and any whose tool or
+sub-agent jobs the restart killed are told which. Drive
 work recovers through the Drive runtime's own reconcile on creature start. A
 row that fails keeps its error for the Lab to show with a Retry, also one whose
 folder is not there.
@@ -37,6 +38,7 @@ from kohakuterrarium.studio.sessions.live.registry import (
 )
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
+    left_in_order,
     read_whole_run,
 )
 from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
@@ -99,8 +101,9 @@ async def restore_row(
 ) -> dict:
     """Resume one live-session row; returns what happened to it.
 
-    Without ``nudge`` a turn that was cut off waits for the user to continue it.
-    What waited behind it is sent, or waits for the user too without ``send_inputs``.
+    Without ``nudge``, and after a crash, a turn that was cut off waits for the user
+    to continue it. What waited behind it is sent, or waits for the user too without
+    ``send_inputs``.
     """
     registry = live_sessions()
     path = row["path"]
@@ -124,6 +127,7 @@ async def restore_row(
                 raise SessionNotResumableError(refusal)
         await asyncio.to_thread(bring_up_to_date, target)
         last_run = await asyncio.to_thread(read_whole_run, target)
+        in_order = await asyncio.to_thread(left_in_order, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         if isinstance(exc, EndedMeanwhileError) and exc.how != "deleted":
@@ -142,7 +146,7 @@ async def restore_row(
         engine,
         session.session_id,
         **last_run,
-        nudge=nudge,
+        nudge=nudge and in_order,
         send_inputs=send_inputs,
     )
     logger.info(

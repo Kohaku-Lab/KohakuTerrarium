@@ -9,6 +9,7 @@ import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.studio.sessions.live.registry as registry
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.studio.node.attach import chat
+from kohakuterrarium.studio.sessions.creature.cut_off import cut_off_id, go_on_with
 from kohakuterrarium.studio.sessions.lifecycle import start_terrarium
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.terrarium import Terrarium
@@ -216,6 +217,15 @@ class World:
         for _ in range(6):
             await wait_until(self._rests, timeout=12, what="the end of all turns")
             await asyncio.sleep(0.03)
+
+    async def go_on(self) -> None:
+        """Press Continue for all that the kill cut off."""
+        cuts = {
+            (one.turn_status() or {}).get("restart", {}).get("id")
+            for one in (self.ada, self.bob)
+        }
+        for cut in cuts - {None}:
+            assert await go_on_with(self.service, self.ada.graph_id, cut_off_id(cut))
 
     async def end(self) -> None:
         await self._page.close()

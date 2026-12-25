@@ -179,6 +179,28 @@ async def test_a_node_at_rest_reads_nothing_again(monkeypatch, tmp_path):
         await engine.shutdown()
 
 
+async def test_the_end_of_a_long_operation_comes_after_what_it_changed():
+    """A resume gives the session its file as its last step, which is no engine event."""
+    engine, link = await _engine_with(1), _Link()
+    (graph,) = engine.list_graphs()
+    file = {"path": None}
+    node = ReportingNode(link, engine, lambda *_: dict(file))
+
+    async def job(msg):
+        if msg.type == "job_start":
+            return {"state": "running"}
+        file["path"] = "saved.kohakutr"
+        return {"state": "done"}
+
+    node.register_app_extension("terrarium.node", job)
+    try:
+        await link.request("terrarium.node", "job_start")
+        await link.request("terrarium.node", "job_read")
+        assert link.told[-1]["graphs"][graph.graph_id]["facts"] == file
+    finally:
+        await engine.shutdown()
+
+
 async def test_what_nobody_tells_is_seen_by_a_seldom_look(monkeypatch):
     engine, link = await _engine_with(1), _Link()
     watched = _Watched(engine, link, monkeypatch, seldom=0.02)

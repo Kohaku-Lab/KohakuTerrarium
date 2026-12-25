@@ -1636,7 +1636,7 @@ export default {
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",
   "lab.restore.failed": "{n} 件のセッションを復元できませんでした",
-  "lab.restore.killed": "再起動で {n} 件のジョブが中断しました。クリーチャーには伝えてあります",
+  "lab.restore.killed": "再起動で {n} 件のジョブが中断しました。クリーチャーに伝えます",
   "lab.restore.retry": "再試行",
   "lab.restore.dismiss": "閉じる",
   "lab.restore.retried": "セッションを復元しました",

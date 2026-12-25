@@ -151,6 +151,16 @@ def read_restart(path: str | Path) -> str:
     return run_state.restart_of(run_state.read_lifecycle(meta))
 
 
+def left_in_order(path: str | Path) -> bool:
+    """Whether the process that ran the session of a file last closed it as it ended.
+
+    Only then does a turn it cut off go on by itself: after a crash nobody knows what
+    that turn did already. Requires blocking.
+    """
+    meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
+    return run_state.ended_in_order(run_state.read_lifecycle(meta))
+
+
 def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
     """``agent → jobs the last boot left unfinished`` from a session file (requires blocking).
 

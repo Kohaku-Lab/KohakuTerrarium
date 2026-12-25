@@ -6,12 +6,13 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
 1. Server 1 hosts: ``alpha`` (idle after a turn), ``beta`` (mid-turn),
    ``epsilon`` (idle, with a background bash job still running), a terrarium
    whose ``delta`` the user stopped, and ``gamma-gone`` (stopped by the user
-   as a whole). Then the process is hard-killed — no shutdown.
+   as a whole). Then all its processes are killed at once, as in a power cut.
 2. Server 2 boots and restores on its own: alpha and the terrarium come back
-   running, delta stays stopped, beta is told the turn was cut off and keeps
-   working, epsilon is told its background job was killed, the user-stopped
-   session stays stopped; alpha chats again, and a message its client sends once
-   more, not knowing that server 1 had it, counts once.
+   running, delta stays stopped, the user-stopped session stays stopped. beta and
+   epsilon wait for the user, once in the list of what is to be decided; told to go
+   on, beta keeps working and epsilon hears that its background job was killed. alpha
+   chats again, and a message its client sends once more, not knowing that server 1
+   had it, counts once.
 3. Server 3 boots with ``KT_AUTO_RESUME=0`` after a graceful stop of
    server 2: nothing is restored.
 """
@@ -22,9 +23,11 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import httpx
+import psutil
 import pytest
 from websockets.sync.client import connect
 
@@ -136,8 +139,14 @@ class _Server:
             time.sleep(0.3)
         raise RuntimeError("server did not come up")
 
-    def kill(self) -> None:
-        self.proc.kill()
+    def power_off(self) -> None:
+        """End it and all it started in one moment."""
+        server = psutil.Process(self.proc.pid)
+        every = [server, *server.children(recursive=True)]
+        for process in every:
+            with suppress(psutil.NoSuchProcess):
+                process.kill()
+        psutil.wait_procs(every, 20)
         self.proc.wait()
         self.client.close()
         self.log.close()
@@ -280,7 +289,7 @@ def test_crashed_server_restores_running_sessions(tmp_path):
             epsilon_before_crash["messages"],
         )
     finally:
-        s1.kill()
+        s1.power_off()
 
     # --- server 2: restores on its own -----------------------------------
     s2 = _Server(tmp_path, script)
@@ -310,6 +319,29 @@ def test_crashed_server_restores_running_sessions(tmp_path):
         assert by_name["epsilon"]["interrupted"] == []
         assert by_name["alpha"]["killed"] == {}
         epsilon2 = _creatures(s2.client, sessions["epsilon"]["session_id"])[0]
+        beta2 = _creatures(s2.client, sessions["beta"]["session_id"])[0]
+
+        def _waiting() -> dict[str, dict]:
+            rows = s2.client.get("/api/sessions/open").json()
+            return {row["title"]: row for row in rows if row["cut_off"]}
+
+        # What it had done nobody knows, so nothing is done again before the user says so.
+        waiting = _wait(lambda: (w := _waiting()).keys() >= {"beta", "epsilon"} and w)
+        assert waiting.keys() == {"beta", "epsilon"}
+        for row in waiting.values():
+            (cut,) = row["cut_off"]
+            assert (row["to_decide"], cut["crashed"]) == (1, False)
+        for name, creature_ in (("beta", beta2), ("epsilon", epsilon2)):
+            sid = sessions[name]["session_id"]
+            shown = _history(s2.client, sid, creature_["creature_id"])
+            assert not shown["is_processing"]
+            assert "Continuing the task." not in str(shown["messages"])
+        for name in waiting:
+            answer = s2.client.post(
+                f"/api/sessions/{sessions[name]['session_id']}/go-on",
+                json={"id": waiting[name]["cut_off"][0]["id"]},
+            )
+            assert len(answer.json()["going"]) == 1
 
         def _epsilon_told():
             where = sessions["epsilon"]["session_id"], epsilon2["creature_id"]
@@ -350,8 +382,6 @@ def test_crashed_server_restores_running_sessions(tmp_path):
         }
         assert pair_creatures["gamma"]["running"] is True
         assert pair_creatures["delta"]["running"] is False
-
-        beta2 = _creatures(s2.client, sessions["beta"]["session_id"])[0]
 
         seen: list = []
 
