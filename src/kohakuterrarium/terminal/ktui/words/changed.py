@@ -128,7 +128,7 @@ WORDS = {
         "Wie viele Bilder eines Gesprächs Codex-Modelle sehen (üblich: 50)",
     ),
     "Below each of the first generation": (
-        "第一代每隻底下最多",
+        "第一代每隻最多再開",
         "第一代每只下面最多",
         "第 1 世代それぞれの配下の上限",
         "첫 세대마다 아래에 둘 수 있는 최대 수",

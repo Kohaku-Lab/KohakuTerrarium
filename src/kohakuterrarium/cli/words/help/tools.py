@@ -597,7 +597,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Einstellungen der Drives",
     ),
     "How many creatures may live below a spawned one": (
-        "開出來的幫手底下最多能有幾隻",
+        "開出來的每隻生物，最多能再開幾隻",
         "生物自己产生的生物底下可以有几只",
         "生み出されたクリーチャーの下に置ける数",
         "생겨난 크리처 아래에 둘 수 있는 수",

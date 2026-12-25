@@ -329,7 +329,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Geldgrenze von ${limit} von {name} ist erreicht",
     ),
     "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once {name} is allowed more.": (
-        "{name} 和它底下的生物共用的 ${limit} 金額上限用完了。讓 {name} 多花一些之後，這隻生物就會繼續。",
+        "{name} 和它開出來的生物共用的 ${limit} 金額上限到了。讓 {name} 多用一些之後，這隻生物就會繼續。",
         "{name} 和它下面的生物共用的 ${limit} 金额上限已到。{name} 可以多用一些之后，这个生物就会继续。",
         "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} がもっと使えるようになると、このクリーチャーは続けます。",
         "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용되면 이 크리처도 계속합니다.",

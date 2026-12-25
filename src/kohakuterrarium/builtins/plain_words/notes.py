@@ -346,7 +346,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
     "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.": (
-        "{name} 和它底下的生物共用的 ${limit} 金額上限用完了。你讓 {name} 多花一些，這隻生物就會繼續。",
+        "{name} 和它開出來的生物共用的 ${limit} 金額上限到了。你讓 {name} 多用一些，這隻生物就會繼續。",
         "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
         "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
         "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
