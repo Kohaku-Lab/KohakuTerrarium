@@ -44,6 +44,22 @@ def test_the_last_one_is_the_newest_of_both_file_types(saved):
     assert resolve_session(None, last=True) == saved[2]
 
 
+def test_a_server_that_ends_does_not_change_which_session_was_last(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    names = ["first", "last", "other"]
+    for minute, name in zip((1, 3, 2), names):
+        store = SessionStore(tmp_path / f"{name}.kohakutr")
+        store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+        store.meta["last_active"] = f"2026-01-01T00:0{minute}:00+00:00"
+        store.close(update_status=False)
+    # It writes to every file it has open, in any order.
+    for age, name in enumerate(names):
+        os.utime(tmp_path / f"{name}.kohakutr", (2e9 + age, 2e9 + age))
+    assert resolve_session(None, last=True).stem == "last"
+
+
 def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):
     assert resolve_session(str(saved[0])) == saved[0]
     assert resolve_session("cat_two.kohakutr") == saved[1]

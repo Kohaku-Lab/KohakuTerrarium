@@ -80,7 +80,6 @@ from kohakuterrarium.studio.persistence.session_index.only import (
     EVERYTHING,
     Only,
     choices,
-    moment,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
@@ -102,6 +101,7 @@ from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 

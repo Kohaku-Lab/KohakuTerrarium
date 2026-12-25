@@ -3,17 +3,9 @@
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from typing import Any
 
-
-def moment(value: Any) -> float | None:
-    """An ISO time as seconds since 1970, one without a zone as UTC; ``None`` for no time."""
-    try:
-        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
+from kohakuterrarium.utils.moment import moment
 
 
 @dataclass(frozen=True)
@@ -61,4 +53,4 @@ def choices(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-__all__ = ["EVERYTHING", "Only", "choices", "moment"]
+__all__ = ["EVERYTHING", "Only", "choices"]

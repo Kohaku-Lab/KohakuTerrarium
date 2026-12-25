@@ -21,11 +21,16 @@ from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry, sa
 from kohakuterrarium.builtins.ktui.starting import REASON_SECONDS
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.files import normalize_session_stem, same_session
+from kohakuterrarium.session.files import (
+    normalize_session_stem,
+    same_session,
+)
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.studio.persistence.listed.rows import (
     Row,
+    by_last_use,
+    last_use,
     listed,
     row_in,
     saved_files,
@@ -43,6 +48,7 @@ from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -69,15 +75,20 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     if not files:
         return []
     now, known = time.time(), CurrentEntries(root)
+
+    def active(path: Path) -> float | None:
+        saved = known.of(path)
+        return moment(saved.last_active) if saved else None
+
     entries = []
-    for row in listed(files, files, limit, known.alone):
-        seconds = now - max(path.stat().st_mtime for path in row.parts)
+    for row in listed(by_last_use(files, active), files, limit, known.alone):
+        seconds = now - max(last_use(path, active) for path in row.parts)
         entry = _entry(row, seconds, known)
         inside = (*row.parts[1:], *row.joined)
         more = [_words(saved) for p in inside if (saved := known.of(p))]
         words = " ".join((entry.words, *more))
-        files = tuple(path.name for path in (*row.parts, *row.joined))
-        entries.append(replace(entry, words=words, files=files))
+        names = tuple(path.name for path in (*row.parts, *row.joined))
+        entries.append(replace(entry, words=words, files=names))
     return entries
 
 
