@@ -263,7 +263,7 @@ Query 參數：
 | `after`、`before` | str |（無）| ISO 時間：最後活動在 `after` 當時或之後、`before` 之前。 |
 | `creature` | str |（無）| 只列有這個名字的生物的對話。 |
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的對話。 |
-| `refresh` | bool | `false` | 強制重建索引。 |
+| `refresh` | bool | `false` | 列出之前先讓索引和磁碟對齊（只處理指紋不同的部分）。同時進來的重新整理會併在一起：一波最多掃兩次，每個請求看得到它到達之前的變更。 |
 | `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的對話。 |
 | `studio` | bool | `false` | `true` 也列出 Studio 養生物用的對話。 |
 | `pinned_first` | bool | `false` | 釘選的對話排在前面，其中的順序照要求的排序。 |
@@ -279,8 +279,7 @@ Response：
       "config_path": "...", "agents": ["..."], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
-      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
-      "kept_by": null
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
     }
   ],
   "total": 123,
@@ -291,7 +290,7 @@ Response：
 
 Side effect：索引在第一次請求或 30 秒過後會重建。
 
-每一列還帶 `"project": {"id", "name", "above"}`（該對話所屬的專案，見 [專案](#專案-projects)）或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的對話目錄。
+每一列還帶 `"project": {"id", "name", "above"}`（該對話所屬的專案，見 [專案](#專案-projects)）或 `null`，以及 `"kept_by": {"kind": "gem", "id"}`（[Gems](../guides/gems.md) 住的對話，其他是 `null`）。Studio 養生物或團隊用的對話帶有 `"studio": {"creature", "folder", "part", "now", "team"}`：`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正用它繼續，`team` 表示 `creature` 是團隊的名稱；其他列是 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的對話目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個對話說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
 
@@ -331,7 +330,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `GET /api/sessions/open`
 
-對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦不在時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦不在時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。
+對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦不在時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦不在時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。`last_known` 列出有連線但現在沒有回應的電腦，它們那一部分顯示的是先前的樣子。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -946,7 +945,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/profiles`
 
-`{"profiles": [...]}`，欄位：`name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body`。
+`{"profiles": [...]}`，欄位：`name, model, provider, backend_type, base_url, api_key_env, max_context, max_output, temperature, reasoning_effort, service_tier, extra_body, takes`。
 
 #### `POST /api/settings/profiles`
 
@@ -1517,7 +1516,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 對話儲存
 
-對話放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。資料表結構與恢復路徑見 [對話持久化](../concepts/impl-notes/session-persistence.md)。
+對話放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。二進位產物可能放在旁邊的 `<session>.artifacts/` 資料夾。資料表結構與恢復路徑見 [對話持久化](../concepts/impl-notes/session-persistence.md)。
 
 ## 給整合者的補充
 

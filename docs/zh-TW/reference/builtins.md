@@ -76,7 +76,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 **`web_search`**：預設 DuckDuckGo，可選 `codex`、`deepseek_api`（直連 Search）和 `deepseek`（舊 Responses，僅 Pro）。DeepSeek Key 透過 `kt config key set deepseek` 設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於生物主模型。直連結果保留來源 URL，不標記為模型驗證過的引用。
 
-- 參數：`query`（必填）、`max_results`（相容 `limit`）；直連另支援 `need_content`、`ori_question`。
+- 參數：`query`（必填）、`max_results`（相容 `limit`）；`deepseek_api` 另支援 `need_content`、`ori_question`。
 - 直連 query 為 1–128 字元，結果數為 1–50；`localization` 執行時設定填寫 IP。
 
 ### Browser
