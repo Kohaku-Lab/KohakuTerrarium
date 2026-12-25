@@ -128,6 +128,21 @@ WORDS = {
         "{name} 나감",
         "{name} ist gegangen",
     ),
+    "left": ("已離開", "已离开", "退出済み", "나간 크리처", "gegangen"),
+    "this session keeps no record of {name}": (
+        "這個工作階段沒有 {name} 的紀錄",
+        "这个会话没有 {name} 的记录",
+        "このセッションには {name} の記録がありません",
+        "이 세션에는 {name}의 기록이 없습니다",
+        "diese Sitzung hat keine Aufzeichnung von {name}",
+    ),
+    "read what it said": (
+        "看它說過的話",
+        "看它说过的话",
+        "会話を読む",
+        "대화 읽기",
+        "lesen, was es gesagt hat",
+    ),
     "{name} finished": (
         "{name} 完成了",
         "{name} 完成了",

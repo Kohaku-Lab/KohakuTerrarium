@@ -347,6 +347,8 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "left":
+                shell.spawn(shell.gone.read(which))
             case "stop" if which in shell.entries:
                 shell.entries[which].agent.interrupt()
             case "add" if which == "channel":

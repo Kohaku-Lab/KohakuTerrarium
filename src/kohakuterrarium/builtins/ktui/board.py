@@ -68,6 +68,8 @@ class Board:
                 shell.chrome.choose(str(choice))
             case "creature":
                 shell.focus(rest)
+            case "left":
+                await shell.gone.read(rest)
             case "ask":
                 shell.interactions.open(shell.interactions.find(rest))
             case "trace":
@@ -100,6 +102,15 @@ class Board:
                         "current": cid == shell.focus_id,
                     }
                 )
+        items += [
+            {
+                "label": f"○ {name}",
+                "detail": say("read what it said"),
+                "value": f"left:{name}",
+                "group": say("left"),
+            }
+            for name in shell.gone.names()
+        ]
         for cid, entry in shell.entries.items():
             # newest first; finished ones stay listed so their trace can still be read
             for trace in reversed(list(entry.view.traces.items.values())):

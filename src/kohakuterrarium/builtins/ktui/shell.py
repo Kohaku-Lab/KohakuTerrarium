@@ -311,7 +311,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
-            self.gone.left(entry.view)
+            self.gone.left(entry.view, entry.agent.config.name)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()

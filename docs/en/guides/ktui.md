@@ -98,7 +98,8 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 ## Go to anything
 
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
-letters. `/` in an empty input lists the commands alone.
+letters. `/` in an empty input lists the commands alone. A creature that left is there too: `enter` opens what it said,
+as on the Work page and in the cost of the Settings page.
 
 `ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
