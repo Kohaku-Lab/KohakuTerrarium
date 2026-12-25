@@ -11,6 +11,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from functools import partial
 
@@ -20,6 +21,7 @@ from websockets.sync.client import connect
 
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
+from tests.helpers.network.broken_off import break_off
 from tests.helpers.packages.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -279,6 +281,9 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
         (page / name).write_text(text, encoding="utf-8")
     kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
+        # Browsers that are closed while they connect; it goes on answering.
+        with ThreadPoolExecutor(4) as closed:
+            list(closed.map(break_off, [server.port] * 4, [100] * 4))
         assert server.url in said("serve", "status")
         # Beside the creatures, in a process of their own, it is the same.
         there = server.post(f"/api/sessions/{saved.stem}/resume", {})["instance_id"]

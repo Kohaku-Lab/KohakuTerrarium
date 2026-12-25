@@ -4,21 +4,9 @@ On Windows, Python up to 3.13 closes the listener at the first of them.
 """
 
 import asyncio
-import socket
-import struct
-import sys
 
 from kohakuterrarium.utils.network.listening import keep_listening
-
-# ``SO_LINGER``: the connection is reset when it is closed.
-NO_GOODBYE = struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0)
-
-
-def _break_off(port: int, times: int) -> None:
-    for _ in range(times):
-        with socket.socket() as client:
-            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, NO_GOODBYE)
-            client.connect(("127.0.0.1", port))
+from tests.helpers.network.broken_off import break_off
 
 
 async def test_a_server_outlives_clients_that_break_off():
@@ -41,7 +29,7 @@ async def test_a_server_outlives_clients_that_break_off():
     port = server.sockets[0].getsockname()[1]
     # The loop stands still meanwhile, so that they are gone before it looks. A listener
     # has room for a hundred that wait.
-    _break_off(port, 60)
+    break_off(port, 60)
     for word in (b"one\n", b"two\n"):
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection("127.0.0.1", port), 10
