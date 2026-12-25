@@ -63,7 +63,7 @@ WORDS = {
     ),
     "no KT server runs this session, so a browser cannot show it": (
         "這段對話不在 KT 伺服器上，瀏覽器看不了",
-        "这个会话不在 KT 服务器上，浏览器无法显示",
+        "这个对话不在 KT 服务器上，浏览器无法显示",
         "このセッションは KT サーバー上にないため、ブラウザーで表示できません",
         "이 세션은 KT 서버에서 실행되지 않아 브라우저로 볼 수 없습니다",
         "diese Sitzung läuft auf keinem KT-Server, ein Browser kann es also nicht zeigen",

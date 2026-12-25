@@ -141,7 +141,7 @@ export default {
     "chat.side.captured": "取自第 {turn} 轮 · 分支 {branch}",
     "chat.side.hideInherited": "隐藏继承的上下文",
     "chat.side.showInherited": "显示继承的上下文",
-    "chat.side.stop": "停止这段对话",
+    "chat.side.stop": "停止顺便问",
     "chat.side.placeholder": "继续提问…",
   },
   ja: {

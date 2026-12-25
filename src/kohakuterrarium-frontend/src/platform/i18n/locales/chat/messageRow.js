@@ -393,18 +393,18 @@ export default {
     "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
-    "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderMoved": "工作目录已从 {from} 改为 {to}",
     "chat.row.folderThere":
-      "上面的消息是在 {machine} 的 {from} 里做的。在那里改的文件不在 {to} 里。",
-    "chat.row.folderNow": "工作文件夹现在是 {to}",
+      "上面的消息是在 {machine} 的 {from} 里做的，那边改过的文件不在 {to} 里。",
+    "chat.row.folderNow": "工作目录现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
-    "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
-    "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
+    "chat.noModel.text": "连接一个模型，再把消息发一次。聊天记录还在。",
+    "chat.noModel.ask": "请让管理这个 KT 的人连接一个模型，再把消息发一次。聊天记录还在。",
     "chat.noModel.open": "连接模型",
     "chat.noModel.package.title": "{machine} 还没有 {package}",
-    "chat.noModel.package.text": "这只生物的模型需要它。装好后再把消息发一次，对话都还在。",
+    "chat.noModel.package.text": "这只生物用的模型需要它。装好后再把消息发一次，对话还在。",
     "chat.noModel.package.ask":
-      "这只生物的模型需要它。请管理这个 KT 的人装到那台机器，再把消息发一次。",
+      "这只生物用的模型需要它。请让管理这个 KT 的人在那台机器上装好，再把消息发一次。",
     "chat.noModel.package.install": "安装到 {machine}",
     "chat.noModel.package.running": "安装中…",
     "chat.noModel.package.done": "装好了，把消息再发一次吧。",
@@ -419,7 +419,7 @@ export default {
     "chat.row.ping": "· 仅通知（无内容）",
     "chat.row.triggered": "触发器启动了",
     "chat.row.triggeredBy": "由 {name} 触发",
-    "trigger.kind.timer": "计时器",
+    "trigger.kind.timer": "定时器",
     "trigger.kind.schedule": "定时任务",
     "trigger.kind.channel": "频道",
     "trigger.kind.context": "上下文变化",
@@ -438,8 +438,8 @@ export default {
     "chat.row.nextRegen": "下一个回复版本",
     "chat.row.regenerate": "重新生成",
     "chat.row.regenerateLabel": "重新生成回复",
-    "chat.row.apart": "从这里新建会话继续",
-    "chat.row.apartDone": "这是到那条回答为止的副本，原来的会话保持不变。",
+    "chat.row.apart": "从这里开个新对话继续",
+    "chat.row.apartDone": "这是截到那条回答为止的副本，原来的对话不变。",
     "chat.row.apartFailed": "无法从这里继续：{message}",
     "chat.row.compacting": "正在压缩上下文…",
     "chat.row.compactAway": "机器离线时正在压缩上下文",
@@ -452,34 +452,36 @@ export default {
     "chat.compactSkip.nothing": "还没有可以摘要的内容",
     "chat.compactSkip.plugin": "被插件停止",
     "chat.compactSkip.failed": "无法写出摘要，内容没有改动",
-    "chat.compactSkip.changed": "期间对话有变动",
+    "chat.compactSkip.changed": "期间聊天记录有变动",
     "chat.compactSkip.closing": "KT 正在关闭",
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
     "chat.row.youWrote": "你说过的话",
     "chat.row.youWroteNote": "逐字保留，最早的在前面。",
-    "chat.row.messagesCompacted": "已总结 {count} 条消息",
+    "chat.row.messagesCompacted": ({ count }) => `${count} 条消息已压缩成摘要`,
     "chat.fileNote.goesOnHere":
-      "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
+      "这个对话原来在 {machine} 上，现在在这里继续。{machine} 上如果还有新内容，重新连上后会作为分支加进来。想在 {machine} 上继续，请用应用或网页打开它。",
     "chat.fileNote.answering": "{machine} 正在回答这条消息时离线了。",
     "chat.fileNote.answerWaits": "如果它答完了，重新连上后回答会出现在这里。",
     "chat.fileNote.answerAgain": "在这里重新回答",
-    "chat.fileNote.away": "{machine} 离线时自己继续了对话（{time}）：{count} 条消息。",
+    "chat.fileNote.away": ({ machine, time, count }) =>
+      `${machine} 离线期间自己继续过（${time}）：${count} 条消息。`,
     "chat.fileNote.show": "显示",
     "chat.fileNote.back": "返回",
-    "chat.fileNote.wentOn": "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",
-    "chat.fileNote.damaged": "这个会话的文件损坏了。还能读取的内容都在这里。",
+    "chat.fileNote.wentOn":
+      "旧版 KT 在这个对话的旧记录文件里继续过。那一段现在是单独的对话“{session}”。",
+    "chat.fileNote.damaged": "这个对话的记录文件损坏了。能读出来的内容都在这里。",
     "chat.fileNote.damagedWithOld":
-      "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
+      "这个对话的记录文件损坏了。能读出来的内容，加上旧文件里的内容，都在这里。",
     "chat.fileNote.notSavedOn":
-      "这个会话无法保存到 {machine} 上：{error}。KT 会自动重试；请到 {machine} 上排除问题。如果在成功之前关闭那里的 KT，只要 {machine} 还有空间，最近的对话会放在那里的另一个文件夹，下次打开这个会话时就会回来。",
+      "这个对话没能保存到 {machine} 上：{error}。KT 会自动重试，请到 {machine} 上排除问题。如果还没存成就关掉了那边的 KT，只要 {machine} 还有空间，最近的消息会放到那台机器的另一个文件夹里，下次打开这个对话时会找回来。",
     "chat.fileNote.notSaved":
-      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
+      "这个对话没能保存：{error}。KT 会自动重试。如果还没存成就关掉了这个对话或 KT，只要还有空间，最近的消息会放到另一个文件夹里，下次打开这个对话时会找回来。",
     "chat.fileNote.newElsewhere":
-      "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
+      "这只生物之前的对话在另一台机器上，所以它在这里开了一段新对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
-      "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+      "这只生物接不上之前的聊天记录，所以从头开始了，不知道之前说过什么。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
@@ -503,18 +505,18 @@ export default {
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
     "chat.fileNote.notInBranchWere":
-      "这个分支里没有 {names}。那时它们在团队里，但原来的会话没有记下它们的设置。",
+      "这个分支里没有 {names}。那时它们在团队里，但原来的对话没记下它们是怎么配置的。",
     "chat.fileNote.notInBranchMaybe":
-      "这个分支里没有 {names}。它们已离开团队，但原来的会话没有记下是什么时候。",
+      "这个分支里没有 {names}。它们已经离开团队，原来的对话没记下是什么时候。",
     "chat.fileNote.notInBranchMachines":
       "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
     "chat.fileNote.folderGone":
-      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
+      "工作目录 {folder} 不见了。恢复它或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
     "chat.fileNote.keyMissingFile":
-      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开这个对话。",
     "chat.fileNote.keyMissingCommand":
-      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那边用“{command}”填入，再重新打开这个对话。",
     "chat.fileNote.keyMissingOptions":
       "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
@@ -525,8 +527,8 @@ export default {
       "“{part}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
     "chat.fileNote.outputFailed": "输出“{part}”出错，所以那里会少一些内容。",
     "chat.fileNote.factsMissing":
-      "这个会话刚合并或分开，但 KT 没能把这些写进新文件：{missing}。对话都还在。",
-    "chat.fileNote.fact.origin": "来自哪些会话",
+      "这个对话刚合并或拆分过，但 KT 没能把这些信息写进新的记录文件：{missing}。聊天记录一条没少。",
+    "chat.fileNote.fact.origin": "来自哪些对话",
     "chat.fileNote.fact.settings": "怎么再次打开",
     "chat.fileNote.fact.owners": "属于谁",
     "chat.fileNote.fact.team": "团队里有谁",
@@ -534,10 +536,10 @@ export default {
     "chat.fileNote.fact.trust": "你允许过什么，所以 KT 可能会再问一次",
     "chat.fileNote.textRepeated": "插件“{part}”每次请求都再给模型同一段文字，所以一次比一次贵。",
     "chat.row.notCompacted": "没有压缩",
-    "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
+    "chat.fileNote.unreadable": "这个对话有一部分读不出来：",
     "chat.fileNote.entries": "{count} 条历史记录",
     "chat.fileNote.others": "{count} 条其他记录",
-    "chat.fileNote.conversation": "保存的对话，已从历史记录重新组成",
+    "chat.fileNote.conversation": "保存的聊天记录，已从历史中重新拼回",
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.stoppedByYou": "已由你停止",
@@ -551,26 +553,26 @@ export default {
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
     "chat.stopped.budget.model_calls":
-      "模型调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
+      "模型调用已达上限 {count} 次（对话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.tool_calls":
-      "工具调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
+      "工具调用已达上限 {count} 次（对话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.seconds":
-      "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
-    "chat.stopped.budget.money": "已达 {count} 的金额上限（会话的“设置”→ 工具与插件 → budget）",
+      "运行时间已达上限 {count} 秒（对话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.budget.money": "花费已达 {count} 的上限（对话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.cost_reached_team":
-      "已达 ${limit} 的金额上限：已用了 ${used}，这个生物自己 ${own}，它生出的 ${team}（{who}）",
+      "花费已达 ${limit} 的上限：一共用了 ${used}，这只生物自己用了 ${own}，它创建的帮手用了 ${team}（{who}）",
     "chat.fileNote.limitAbove":
-      "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
-    "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理和 /btw 已用了 ${used}",
+      "{name} 和它下面的生物共用的 ${limit} 花费上限已经用完。给 {name} 放宽之后，这只生物会接着做。",
+    "chat.stopped.cost_reached": "花费已达 ${limit} 的上限：连子代理和 /btw 在内用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 继续",
     "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
-    "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
+    "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它的花费不计入上限。",
     "chat.fileNote.notCountedPriceBy":
-      "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
+      "有子代理或压缩用了 KT 不知道价格的模型，那部分花费不计入上限。",
     "chat.fileNote.givePrice": "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
-    "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
+    "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，完全不计入花费上限。",
     "chat.fileNote.notCountedSubscriptionBy":
-      "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
+      "有子代理或压缩用了由你订阅支付的模型，那部分完全不计入花费上限。",
     "chat.stopped.max_turns": "生物已结束：已达 {count} 轮的上限",
     "chat.stopped.max_tokens": "生物已结束：已达 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：已达工作时间上限 {seconds} 秒",

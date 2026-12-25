@@ -10,7 +10,7 @@ WORDS = {
     ),
     "For a group: add {name} to it and write there once:": (
         "要在群組用：把 {name} 加進群組，在裡面傳一次：",
-        "要用在群组：把 {name} 加进去，在那里写一次：",
+        "想在群里用，先把 {name} 拉进群，再在群里发一次：",
         "グループで使うには、{name} を追加して一度こう書きます:",
         "그룹에서 쓰려면 {name}을(를) 추가하고 거기에 한 번 쓰세요:",
         "Für eine Gruppe: Füge {name} hinzu und schreib dort einmal:",
@@ -66,7 +66,7 @@ WORDS = {
     ),
     "Copy the code": (
         "複製代碼",
-        "复制代码",
+        "复制配对码",
         "コードをコピー",
         "코드 복사",
         "Code kopieren",
@@ -122,14 +122,14 @@ WORDS = {
     ),
     "Sessions it started": (
         "它開的對話",
-        "它开的会话",
+        "它开的对话",
         "開始したセッション",
         "시작한 세션",
         "Sitzungen, die es begonnen hat",
     ),
     "Remove {name}?": (
         "要請 {name} 離開嗎？",
-        "要请 {name} 离开吗？",
+        "要移除 {name} 吗？",
         "{name} を外しますか？",
         "{name}을(를) 내보낼까요?",
         "{name} entfernen?",
@@ -157,21 +157,21 @@ WORDS = {
     ),
     "Removed: {name}": (
         "{name} 離開了",
-        "{name} 离开了",
+        "已移除 {name}",
         "外しました：{name}",
         "내보냄: {name}",
         "Entfernt: {name}",
     ),
     "in its own session": (
         "在它自己的對話裡",
-        "在它自己的会话",
+        "在它自己的对话里",
         "専用のセッションで",
         "자신의 세션에서",
         "in seiner eigenen Sitzung",
     ),
     "its sessions": (
         "它的對話",
-        "它的会话",
+        "它的对话",
         "セッション",
         "그 세션들",
         "seine Sitzungen",
@@ -227,7 +227,7 @@ WORDS = {
     ),
     "nothing in particular; it sees all sessions and projects": (
         "沒特別指定；所有對話和專案它都看得到",
-        "没有特别指定，所有会话和项目它都看得到",
+        "没有特别指定，所有对话和项目它都看得到",
         "特になし。すべてのセッションとプロジェクトが見えます",
         "특별히 없음; 모든 세션과 프로젝트를 봅니다",
         "nichts Bestimmtes; es sieht alle Sitzungen und Projekte",
@@ -402,7 +402,7 @@ WORDS = {
     ),
     "Add to a server or group": (
         "加到伺服器或群組",
-        "加到服务器或群",
+        "添加到服务器或群",
         "サーバーやグループに追加",
         "서버나 그룹에 추가",
         "Zu Server oder Gruppe hinzufügen",
@@ -423,14 +423,14 @@ WORDS = {
     ),
     "Send this code to {name}:": (
         "把這個代碼傳給 {name}：",
-        "把这个代码发给 {name}：",
+        "把这个配对码发给 {name}：",
         "このコードを {name} に送ってください：",
         "이 코드를 {name}에게 보내세요:",
         "Schick {name} diesen Code:",
     ),
     "Token of the bot": (
         "機器人的 token",
-        "机器人的令牌（token）",
+        "机器人 Token",
         "ボットのトークン",
         "봇 토큰",
         "Token des Bots",
@@ -458,7 +458,7 @@ WORDS = {
     ),
     "Its diary and list go. Every session stays.": (
         "它的日記和清單會刪掉，對話都會留著。",
-        "它的日记和清单会删掉，会话都会留着。",
+        "它的日记和清单会删掉，对话都会留着。",
         "日記とリストは消えます。セッションはすべて残ります。",
         "일기와 목록은 지워집니다. 세션은 모두 남습니다.",
         "Tagebuch und Liste werden gelöscht. Alle Sitzungen bleiben.",
@@ -528,14 +528,14 @@ WORDS = {
     ),
     "Only for me: the whole conversation appears here": (
         "只給我：整段對話都出現在這裡",
-        "只给我：整段对话都出现在这里",
+        "只给我：整段聊天都出现在这里",
         "自分だけ：会話のすべてがここに出ます",
         "나만: 대화 전체가 여기에 나타납니다",
         "Nur für mich: Das ganze Gespräch erscheint hier",
     ),
     "A group: only what it says there": (
         "群組：只出現它在群組裡說的話",
-        "一群人：只出现它在这里说的话",
+        "群组：只出现它在那里说的话",
         "グループ：ここで話したことだけが出ます",
         "그룹: 여기서 한 말만 나타납니다",
         "Eine Gruppe: Hier steht nur, was es hier sagt",
@@ -619,7 +619,7 @@ WORDS = {
     ),
     "Rounds": (
         "巡邏",
-        "巡逻",
+        "巡查",
         "見回り",
         "순찰",
         "Rundgänge",
@@ -710,7 +710,7 @@ WORDS = {
     ),
     "Length of its conversation": (
         "對話保留多長",
-        "对话留多长",
+        "聊天记录留多长",
         "会話の長さ",
         "대화 길이",
         "Länge seines Gesprächs",
@@ -822,7 +822,7 @@ WORDS = {
     ),
     "Last {days} days, with the sessions it started: {tokens} tokens, {cost}": (
         "最近 {days} 天（含它開的對話）：{tokens} 個 token，{cost}",
-        "最近 {days} 天，包含它开的会话：{tokens} 个 Token，{cost}",
+        "最近 {days} 天，包括它开的对话：{tokens} Token，{cost}",
         "過去 {days} 日間（始めたセッションを含む）：{tokens} トークン、{cost}",
         "최근 {days}일(시작한 세션 포함): 토큰 {tokens}개, {cost}",
         "Letzte {days} Tage, mit den Sitzungen, die es begann: {tokens} Tokens, {cost}",

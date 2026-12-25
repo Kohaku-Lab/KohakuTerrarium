@@ -10,7 +10,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Stop it; its sessions are saved": (
         "停掉它；對話會先存起來",
-        "停止它；会话会先保存",
+        "停止它；对话会先保存",
         "停止する。セッションは保存されます",
         "중지. 세션은 저장됩니다",
         "Beenden; seine Sitzungen werden gespeichert",
@@ -66,14 +66,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "lab-host: the token machines need (default: one the host makes and shows)": (
         "lab-host：其他電腦要用的 token（預設：主機自己產生並顯示）",
-        "lab-host：机器需要的令牌（默认：主机自己生成并显示）",
+        "lab-host：机器需要的 Token（默认：主机自己生成并显示）",
         "lab-host：マシンに必要なトークン（既定：ホストが作って表示）",
         "lab-host: 다른 컴퓨터에 필요한 토큰(기본값: 호스트가 만들어 표시)",
         "lab-host: das Token für die Maschinen (Standard: eins, das der Host erzeugt und zeigt)",
     ),
     "The folder for keys, logins, settings and sessions (KT_CONFIG_DIR; default ~/.kohakuterrarium)": (
         "放金鑰、登入、設定和紀錄的資料夾（KT_CONFIG_DIR；預設 ~/.kohakuterrarium）",
-        "放密钥、登录、设置和会话的文件夹（KT_CONFIG_DIR；默认 ~/.kohakuterrarium）",
+        "放密钥、登录、设置和对话记录的文件夹（KT_CONFIG_DIR；默认 ~/.kohakuterrarium）",
         "キー、ログイン、設定、セッションのフォルダー（KT_CONFIG_DIR、既定 ~/.kohakuterrarium）",
         "키, 로그인, 설정, 세션 폴더(KT_CONFIG_DIR, 기본값 ~/.kohakuterrarium)",
         "Der Ordner für Schlüssel, Anmeldungen, Einstellungen und Sitzungen (KT_CONFIG_DIR; Standard ~/.kohakuterrarium)",
@@ -94,7 +94,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Do not restore the sessions that were running when the server last stopped": (
         "不要恢復上次停止時正在跑的對話",
-        "不恢复上次停止时正在运行的会话",
+        "不恢复上次停止时正在运行的对话",
         "前回の停止時に動いていたセッションを復元しない",
         "지난번 중지 때 실행 중이던 세션을 복원하지 않음",
         "Die Sitzungen nicht wiederherstellen, die beim letzten Beenden liefen",
@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Seconds it may take to save its sessions before it is ended (default 30)": (
         "最多給它幾秒存紀錄，超過就直接結束（預設 30）",
-        "最多给它几秒保存会话，之后直接结束（默认 30）",
+        "最多给它几秒保存对话，超时就直接结束（默认 30）",
         "セッションの保存を待つ秒数。過ぎると終了させます（既定 30）",
         "세션 저장을 기다리는 시간(초). 지나면 바로 종료(기본값 30)",
         "Sekunden zum Speichern der Sitzungen, danach wird er beendet (Standard 30)",
@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Let a page of another website use this KT, with a code": (
         "讓另一個網站的頁面用代碼使用這個 KT",
-        "让另一个网站的页面用代码使用这个 KT",
+        "让另一个网站的页面用配对码使用这个 KT",
         "別のサイトのページからこの KT をコードで使えるようにする",
         "다른 사이트의 페이지가 코드로 이 KT를 쓰게 하기",
         "Einer anderen Website mit einem Code erlauben, dieses KT zu nutzen",
@@ -199,14 +199,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Connect to a lab-host as a worker and run the creatures it sends here. Only connects outward; opens no ports.": (
         "當 worker 連到主機，跑主機交給它的生物。只往外連，不開任何連接埠。",
-        "以工作机器的身份连到主机，运行主机交给它的生物。只往外连接，不开放任何端口。",
+        "作为 worker 连到主机，运行主机交给它的生物。只往外连接，不开放任何端口。",
         "ワーカーとしてホストに接続し、ホストが任せたクリーチャーを動かします。外向きの接続だけで、ポートは開きません。",
         "워커로 호스트에 연결해 호스트가 맡긴 크리처를 실행합니다. 밖으로만 연결하며 포트를 열지 않습니다.",
         "Sich als Worker mit einem Host verbinden und die Kreaturen ausführen, die er zuweist. Nur ausgehend, es wird kein Port geöffnet.",
     ),
     "--client: a worker that starts when you log in. Linux with sudo: install, uninstall, or inspect systemd units of the whole computer for the lab host, lab clients, or the all-in-one setup.": (
         "--client：登入時就啟動的 worker。Linux 加上 sudo：安裝、移除或查看整台電腦的 systemd 服務（主機、worker 或全部一起）。",
-        "--client：登录时就启动的工作机器。Linux 加上 sudo：安装、移除或查看整台电脑的 systemd 服务（主机、工作机器或全部一起）。",
+        "--client：登录时就启动的 worker。Linux 加上 sudo：安装、移除或查看整台电脑的 systemd 服务（主机、worker 或全部一起）。",
         "--client：ログイン時に始まるワーカー。Linux で sudo を使うと、コンピューター全体の systemd ユニット（ホスト、ワーカー、一体型）のインストール、削除、確認ができます。",
         "--client: 로그인할 때 시작하는 워커. Linux에서 sudo로: 컴퓨터 전체의 systemd 유닛(호스트, 워커, 일체형)을 설치, 제거, 확인합니다.",
         "--client: ein Worker, der beim Anmelden startet. Linux mit sudo: systemd-Units des ganzen Computers für Host, Worker oder alles in einem installieren, entfernen oder ansehen.",

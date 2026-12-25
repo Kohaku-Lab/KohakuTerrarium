@@ -36,7 +36,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "A turn is still running. Stop it, or wait until it has ended.": (
         "它還在回答。先停掉，或等它答完。",
-        "它还在回应。先停止它，或等它结束。",
+        "它还在回复。先停止它，或等它结束。",
         "まだ応答中です。停止するか、終わるまで待ってください。",
         "아직 응답 중입니다. 멈추거나 끝날 때까지 기다리세요.",
         "Es antwortet noch. Halte es an, oder warte, bis es fertig ist.",
@@ -50,14 +50,14 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "The conversation is being compacted. Try again once that is done.": (
         "對話正在壓縮，好了再試。",
-        "对话正在压缩。完成后再试一次。",
+        "上下文正在压缩。完成后再试一次。",
         "会話を圧縮しています。終わってからもう一度試してください。",
         "대화를 압축하는 중입니다. 끝난 뒤 다시 시도하세요.",
         "Das Gespräch wird gerade verdichtet. Versuche es danach noch einmal.",
     ),
     "The conversation is being changed. Try again in a moment.": (
         "對話正在變更，稍後再試。",
-        "对话正在更改。稍后再试一次。",
+        "聊天记录正在修改。稍后再试一次。",
         "会話を変更しています。少し待ってからもう一度試してください。",
         "대화를 바꾸는 중입니다. 잠시 뒤 다시 시도하세요.",
         "Das Gespräch wird gerade geändert. Versuche es gleich noch einmal.",
@@ -96,7 +96,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     **ANSWERS,
     "the server answered {code}": (
         "伺服器回答 {code}",
-        "服务器回答 {code}",
+        "服务器返回 {code}",
         "サーバーの応答は {code} でした",
         "서버가 {code}(으)로 답했습니다",
         "der Server hat mit {code} geantwortet",
@@ -110,7 +110,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{url} no longer accepts the earlier host token": (
         "{url} 不再接受先前的 host token",
-        "{url} 不再接受之前的主机令牌",
+        "{url} 不再接受之前的主机 Token",
         "{url} は以前のホストトークンを受け付けなくなりました",
         "{url}이(가) 이전 호스트 토큰을 더 이상 받지 않습니다",
         "{url} nimmt das bisherige Host-Token nicht mehr an",

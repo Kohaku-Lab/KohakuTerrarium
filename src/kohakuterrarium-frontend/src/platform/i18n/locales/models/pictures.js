@@ -83,7 +83,7 @@ export default {
     "pictureModel.needsKey": "要先登录或填密钥",
     "pictureModel.more": "其他要先填密钥的（{count}）",
     "pictureModel.last": "最近的图片一起发几张",
-    "pictureModel.lastHint": "每次画图时，把对话里最新的这几张一起发过去参考。",
+    "pictureModel.lastHint": "每次画图时，把聊天记录里最新的这几张一起发过去参考。",
     "pictureModel.creatureDecides": "让生物决定",
     "pictureModel.noneOfThem": "不发",
     "pictureModel.remove": "移除 {model}",

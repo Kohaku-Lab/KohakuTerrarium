@@ -122,7 +122,7 @@ WORDS = {
     ),
     "How many pictures of a conversation Codex models see (usually 50)": (
         "Codex 模型看得到對話裡的幾張圖片（預設 50）",
-        "Codex 模型看得到对话里的几张图片（默认 50）",
+        "Codex 模型看得到聊天记录里的几张图片（默认 50）",
         "Codex のモデルが見る会話内の画像の枚数（標準 50）",
         "Codex 모델이 보는 대화 속 사진 수 (기본 50)",
         "Wie viele Bilder eines Gesprächs Codex-Modelle sehen (üblich: 50)",
@@ -276,7 +276,7 @@ WORDS = {
     ),
     "Reopen session windows": (
         "重新打開對話視窗",
-        "重新打开会话窗口",
+        "重新打开对话窗口",
         "セッションのウィンドウを開き直す",
         "세션 창 다시 열기",
         "Sitzungsfenster wieder öffnen",
@@ -304,7 +304,7 @@ WORDS = {
     ),
     "How many creatures a creature may add": (
         "生物能開多少幫手",
-        "生物能派生多少生物",
+        "生物能创建多少帮手",
         "クリーチャーが増やせるクリーチャーの数",
         "크리처가 늘릴 수 있는 크리처 수",
         "Wie viele Kreaturen eine Kreatur dazuholen darf",
@@ -458,7 +458,7 @@ WORDS = {
     ),
     "Nightly": (
         "每夜版",
-        "每夜版",
+        "Nightly 版",
         "ナイトリー",
         "나이틀리",
         "Nightly",
