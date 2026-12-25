@@ -315,6 +315,12 @@ export const configAPI = {
     return data
   },
 
+  /** Of the creature or recipe at `path`: `{description, wakes_at}`, seconds since 1970 or null. */
+  async beforeStart(path) {
+    const { data } = await api.get("/configs/creatures/before-start", { params: { path } })
+    return data
+  },
+
   /** @returns {Promise<ConfigItem[]>} */
   async listTerrariums() {
     const { data } = await api.get("/configs/terrariums")

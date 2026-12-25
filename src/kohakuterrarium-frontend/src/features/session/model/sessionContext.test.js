@@ -158,6 +158,15 @@ describe("session v2 context", () => {
     })
   })
 
+  it("goes on showing a channel beside the chat that another window gave another name", async () => {
+    const instance = ref({ id: "s1", channels: [{ name: "work" }, { name: "notes" }] })
+    const ctx = createSessionV2({ instance, instanceId: ref("s1"), chat: {} })
+    ctx.openSide("peek", { key: "ch:work" })
+    instance.value = { id: "s1", channels: [{ name: "plans", former_names: ["work"] }] }
+    await flushPromises()
+    expect(ctx.side.value.payload.key).toBe("ch:plans")
+  })
+
   it("remembers the tab per session", () => {
     make("a").setTab("debug")
     expect(make("a").tab.value).toBe("debug")

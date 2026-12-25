@@ -13,6 +13,10 @@ ASKED = "the user woke you"
 CHAT = "somebody wrote to you in a chat, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
+# Reasons for which it looks at all of KT, also when there is news.
+OF_ITS_DAY = frozenset(
+    {plan.FIRST, plan.MORNING, plan.LOOK, plan.EVENING, plan.WEEK, plan.FLOOR, ASKED}
+)
 # What became of a session, followed by the names of the sessions it became.
 _SESSIONS = {
     "ended": "a session has finished: ",
@@ -140,6 +144,7 @@ __all__ = [
     "CHAT",
     "CUT",
     "LETTER",
+    "OF_ITS_DAY",
     "OUTSIDE",
     "TALKED",
     "TOO_LONG",

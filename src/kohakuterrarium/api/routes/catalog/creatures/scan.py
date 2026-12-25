@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import may_change_host
@@ -12,10 +12,14 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog.bring import offered_there
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
     scan_creatures_in_dirs,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+before_start = deferred("kohakuterrarium.studio.catalog.before_start:before_start")
 
 router = Router()
 
@@ -44,6 +48,19 @@ async def list_creature_configs(
     if on_node and on_node != HOST_NODE:
         return await offered_there(service, on_node, here, may_install=may_install)
     return here
+
+
+@router.get("/before-start")
+async def told_before_start(
+    path: str, paths: HostPaths = Depends(get_host_paths)
+) -> dict[str, Any]:
+    """The description of a creature or recipe, and when it would first wake by itself."""
+    if not path.startswith("@"):
+        paths.check(path)
+    try:
+        return await run_in_io_executor(before_start, path)
+    except (KTError, OSError) as exc:
+        raise HTTPException(422, str(exc))
 
 
 async def creatures_here(paths: HostPaths) -> list[dict[str, Any]]:

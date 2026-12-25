@@ -1,7 +1,9 @@
 /**
  * What a creature is made of, told in words: seven parts, each with `lead` (what
  * it comes down to), `lines` of `{ label, text, note }` and `from`, what it
- * descends from. A part that has neither says `empty`.
+ * descends from. A part that has neither says `empty`. For a comparison a line has the
+ * `items` of its list or the `whole` text, and `fromFile` when it is the start of a
+ * prompt that is a file (`leadFromFile` for the lead).
  */
 
 import { habitText } from "@/features/studio/creature/habits"
@@ -83,9 +85,12 @@ function who({ config, prompt, effective, t }) {
   const description = (config.description || "").trim()
   const unwritten = plain(prompt) === plain(effective.unwritten_prompt)
   const said = unwritten ? "" : excerpt(prompt)
+  const fromFile = !config.system_prompt
+  const line = { text: said, ...(fromFile ? { fromFile } : { whole: plain(prompt) }) }
   return {
     lead: description || said,
-    lines: description && said && said !== description ? [{ text: said }] : [],
+    leadFromFile: !description && fromFile,
+    lines: description && said && said !== description ? [line] : [],
     from: config.base_config ? t("raise.descends", { name: baseName(config.base_config) }) : "",
   }
 }
@@ -120,9 +125,17 @@ function does({ effective, own, t }) {
         text:
           description || own.find((one) => one.name === name)?.description || t("raise.does.own"),
       })),
-      tools.length && { label: t("raise.does.tools"), text: names(tools, t) },
-      helpers.length && { label: t("raise.does.helpers"), text: names(helpers, t) },
-      servers.length && { label: t("raise.does.servers"), text: names(servers, t) },
+      tools.length && { label: t("raise.does.tools"), text: names(tools, t), items: tools },
+      helpers.length && {
+        label: t("raise.does.helpers"),
+        text: names(helpers, t),
+        items: helpers,
+      },
+      servers.length && {
+        label: t("raise.does.servers"),
+        text: names(servers, t),
+        items: servers,
+      },
     ].filter(Boolean),
     empty: t("raise.does.none"),
   }
