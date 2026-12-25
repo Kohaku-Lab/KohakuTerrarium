@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 
 URL = "http://127.0.0.1:8001"
 CODE = "aaaa-bbbb-cccc-dddd"
+INTO_SESSION = "connect:session"
 TEXT = f"Join:\n\nkt-link join {CODE} --at {URL}\n"
 
 
@@ -107,10 +108,10 @@ async def _until(check):
 
 
 async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
-    shell = _Shell("close", engine=SimpleNamespace())
+    shell = _Shell(INTO_SESSION, "close", engine=SimpleNamespace())
     shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
-    (card,) = shell.asked
+    card = shell.asked[-1]
     assert "kt ui --daemon" in card.body
     assert [action["id"] for action in card.actions] == ["close"]
 
@@ -120,7 +121,8 @@ async def test_the_list_has_both_kinds_and_who_was_invited():
     await shell.guests.open()
     rows = {i["value"]: (i["label"], i["detail"]) for i in shell.asked[0].items}
     assert list(rows)[:3] == ["guest:g1", "guest:g2", "invitation:i1"]
-    assert list(rows)[3:5] == ["invite:normal", "invite:privileged"]
+    ways = ["connect:creature", "connect:session", "connect:whole-kt"]
+    assert list(rows)[3:] == ways
     assert rows["guest:g1"][0] == "◇ claude"
     assert "in this session · normal · waits for messages" in rows["guest:g1"][1]
     assert "away" in rows["guest:g2"][1]
@@ -130,15 +132,15 @@ async def test_the_list_has_both_kinds_and_who_was_invited():
 
 @pytest.mark.parametrize("kind", ["normal", "privileged"])
 async def test_the_invitation_has_the_rights_that_were_chosen(kind):
-    shell = _Shell(f"invite:{kind}", "close")
+    shell = _Shell(INTO_SESSION, kind, "close")
     await shell.guests.open()
     assert shell.engine.calls == [("invite", kind == "privileged")]
-    assert TEXT in shell.asked[1].body
-    assert kind in shell.asked[1].title
+    assert TEXT in shell.asked[2].body
+    assert kind in shell.asked[2].title
 
 
 async def test_one_is_invited_to_manage_the_whole_kt():
-    shell = _Shell("invite:whole-kt", "close")
+    shell = _Shell("connect:whole-kt", "close")
     await shell.guests.open()
     assert shell.engine.calls == [("invite", "whole KT")]
     assert TEXT in shell.asked[1].body
@@ -150,7 +152,7 @@ async def test_a_server_nobody_can_manage_offers_only_the_session():
     shell.engine.manageable = False
     await shell.guests.open()
     values = [i["value"] for i in shell.asked[0].items]
-    assert values[-2:] == ["invite:normal", "invite:privileged"]
+    assert values[-2:] == ["connect:creature", "connect:session"]
 
 
 async def test_one_that_manages_kt_is_taken_out_of_kt():
@@ -163,17 +165,17 @@ async def test_one_that_manages_kt_is_taken_out_of_kt():
 
 
 async def test_copying_keeps_the_card_and_takes_the_text_that_is_shown():
-    shell = _Shell("invite:normal", "copy", None)
+    shell = _Shell(INTO_SESSION, "normal", "copy", None)
     await shell.guests.open()
     assert shell.copied == [TEXT]
-    assert len(shell.asked) == 3
+    assert len(shell.asked) == 4
 
 
 async def test_the_card_closes_when_the_agent_has_joined():
-    shell = _Shell("invite:normal")
+    shell = _Shell(INTO_SESSION, "normal")
     engine = shell.engine
     task = asyncio.create_task(shell.guests.open())
-    await _until(lambda: len(shell.asked) == 2)
+    await _until(lambda: len(shell.asked) == 3)
     # a server that is away for a moment and another invitation being used change nothing
     engine.error = RemoteError("server not reachable")
     await asyncio.sleep(0.05)
@@ -195,7 +197,7 @@ async def test_an_unused_invitation_is_taken_back():
 
 
 async def test_what_the_server_refuses_is_said():
-    shell = _Shell("invite:normal")
+    shell = _Shell(INTO_SESSION, "normal")
     shell.engine.error = RemoteError("session 'x' is not open", 404)
     await shell.guests.open()
     assert shell.said == [("session 'x' is not open", "error")]

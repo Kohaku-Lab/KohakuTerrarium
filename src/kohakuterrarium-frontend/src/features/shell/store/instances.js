@@ -202,7 +202,7 @@ export const useInstancesStore = defineStore("instances", {
      * Both produce the same Session shape and end up in the same list.
      */
     async create(mode, configPath, pwd, name = null, opts = {}) {
-      const { onNode = "_host", nameSuggested = false } = opts
+      const { onNode = "_host", nameSuggested = false, llm = "" } = opts
       if (mode === "terrarium") {
         const { terrarium_id, put_away } = await terrariumAPI.create(configPath, pwd, name, {
           onNode,
@@ -215,6 +215,7 @@ export const useInstancesStore = defineStore("instances", {
       const { agent_id, session_id, put_away } = await agentAPI.create(configPath, pwd, name, {
         onNode,
         nameSuggested,
+        llm,
       })
       await this.leavePractice(put_away)
       await this.fetchAll()

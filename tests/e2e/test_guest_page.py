@@ -61,7 +61,8 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
 
         page.keyboard.press("Control+k")
         page.keyboard.type("codex")
-        page.get_by_text("into this session").click(timeout=SHOWN)
+        page.get_by_text("Connect Claude Code").first.click(timeout=SHOWN)
+        part("connect-session").click()
         part("invite-create").click()
         part("invite-copy").wait_for(timeout=SHOWN)
         dialog = part("add-dialog").bounding_box()

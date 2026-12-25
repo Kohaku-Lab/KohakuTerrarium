@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 LATER = "later"
 PICK = "pick"
 LESSONS = "lessons"
+AGENTS = "agents"
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
 
@@ -174,7 +175,7 @@ class Setup:
                     }
                 )
         if view["connected"]:
-            items.append(self._item(PICK))
+            items += [self._item(PICK), self._item(AGENTS)]
         items.append(self._lessons_item(view))
         return [*items, self._item(LATER)]
 
@@ -203,6 +204,9 @@ class Setup:
         if choice == PICK:
             await shell.settings.pick_model(shell.focused)
             return not self.missing()
+        if choice == AGENTS:
+            shell.spawn(shell.guests.open())
+            return True
         if choice == LESSONS:
             return await self._start_lessons()
         source = next(item["source"] for item in items if item["id"] == choice)

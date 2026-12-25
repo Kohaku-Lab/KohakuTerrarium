@@ -27,6 +27,7 @@ src/
 │   ├── graph/                       # the graph of a session, the live graph
 │   ├── gems/                        # Gems
 │   ├── symbionts/                   # outside agents that manage the whole KT
+│   ├── connect/                     # the one entry: Claude Code, Codex, agy … in a team, a session, or managing KT
 │   ├── guests/                      # outside agents invited into a session
 │   ├── drives/                      # drives
 │   ├── canvas/                      # canvas cards

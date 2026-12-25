@@ -40,6 +40,7 @@ class CreatureAdd(BaseModel):
     name: str
     config_path: str | None = None
     config_yaml: str | None = None
+    llm: str | None = None  # The model to start with instead of the config's.
     listen_channels: list[str] = []
     send_channels: list[str] = []
     watched: bool = False  # A person sees the session and can be asked.

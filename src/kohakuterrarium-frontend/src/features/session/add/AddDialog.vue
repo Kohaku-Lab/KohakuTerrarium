@@ -13,7 +13,7 @@
       </nav>
 
       <div class="flex flex-col min-h-0">
-        <div v-if="form.kind === 'guest'" class="flex-1 min-h-0 overflow-y-auto px-5 py-4"><InvitePanel :session-id="ctx.sessionId.value" @changed="ctx.refresh()" @opened="close" @talk="talkTo" @removed="(guest) => ctx.leaveConversation(guest.name)" /></div>
+        <div v-if="form.kind === 'guest'" class="flex-1 min-h-0 overflow-y-auto px-5 py-4"><ConnectPanel :session-id="ctx.sessionId.value" @added="joined" @changed="ctx.refresh()" @opened="close" @talk="talkTo" @removed="(guest) => ctx.leaveConversation(guest.name)" /></div>
         <fieldset v-else class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="busy || !!resume">
           <template v-if="form.kind === 'creature' || form.kind === 'inline'">
             <label class="flex flex-col gap-1">
@@ -105,7 +105,7 @@ import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useLayer } from "@/design/layer/useLayer"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { machineName } from "@/features/cluster/machineName"
-import InvitePanel from "@/features/guests/InvitePanel.vue"
+import ConnectPanel from "@/features/connect/ConnectPanel.vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
@@ -125,7 +125,7 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
  * "Add to session": one dialog for every way to grow a running session —
  * a creature from a catalog config, a local path or an inline/imported
  * document (with its channel and output wiring), a terrarium recipe merged
- * in, a channel with members, or an invitation for an agent outside KT. Shows the steps it will run, applies them
+ * in, a channel with members, or Claude Code, Codex, agy and others. Shows the steps it will run, applies them
  * in order, and on a failed step offers to retry the remaining ones. A creature
  * may run on another machine than the session; it joins by its first channel.
  */
@@ -178,6 +178,14 @@ const wiringErrors = computed(() => Object.fromEntries(["newChannels", "outputTo
 async function talkTo(guest) {
   await ctx.refresh()
   ctx.showConversation(guest.name)
+  close()
+}
+
+/** The program that KT started is in the session: show its conversation. */
+async function joined({ name }) {
+  await ctx.refresh()
+  ctx.chat.openTab?.(name)
+  if (ctx.phone.value) ctx.setTab("chat")
   close()
 }
 

@@ -88,6 +88,7 @@ from kohakuterrarium.api.routes import nodes as nodes_route
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import given as given_routes
+from kohakuterrarium.api.routes import programs as programs_route
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
@@ -413,6 +414,7 @@ def create_app(
     app.include_router(push_router, prefix="/api/push", tags=["notifications"])
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
+    app.include_router(programs_route.router, prefix="/api/programs", tags=["programs"])
     app.include_router(link_router, prefix="/api/link", tags=["link"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,

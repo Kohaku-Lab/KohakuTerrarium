@@ -152,7 +152,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `m`, `t` | The creature's model; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
-| `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
+| `i` | Connect [Claude Code, Codex, agy and others](connect-agents.md): as a creature of this team, into the session, or to manage KT. |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
 ### On several machines
@@ -203,7 +203,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |
 | `/logs` | The newest log lines. |
-| `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
+| `/invite` | Connect Claude Code, Codex, agy and others: as a creature of this team, into this session, or to manage KT. Also who came in from outside, in which session, and what each did last; write to one, take one out. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |

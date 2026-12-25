@@ -22,6 +22,7 @@
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
         <button type="button" :class="LINK" :disabled="searching" data-test="setup-search" @click="search">{{ t("setup.search") }}</button>
+        <button type="button" :class="LINK" data-test="setup-programs" @click="openConnect()">{{ t("programs.title") }}</button>
         <button v-if="view.needed" type="button" :class="LINK" :disabled="!!busy" data-test="setup-later" @click="later">{{ t("setup.later") }}</button>
       </div>
     </template>
@@ -46,6 +47,7 @@
 import { computed, nextTick, onBeforeUnmount } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
+import { openConnect } from "@/features/connect/openConnect"
 import AttemptCard from "@/features/setup/screen/AttemptCard.vue"
 import ChoiceList from "@/features/setup/screen/ChoiceList.vue"
 import GuestCard from "@/features/setup/screen/GuestCard.vue"

@@ -273,6 +273,8 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it (its session is ended when the next one is started, `put_away` in the answer of that start, and does not come back after a restart; it stays in History), `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
+| `GET /api/programs` | Claude Code, Codex and Antigravity as creatures, each `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`: whether it is on the machine and signed in. Query: `lang`, `node` (a connected machine). |
+| `POST /api/programs/{program}/prepare` | Install the package when it is missing, check the program and return what a creature of it is started with: `{creature, models: [{id, name}], model}`; what the user has to do first comes as `{problem}`, as in setup. `program` is `claude-code`, `codex` or `agy`. No model is asked. Query: `lang`, `node`. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 
 ## What is open
@@ -1683,6 +1685,7 @@ Pydantic models used in request and response bodies.
 | `name` | str | yes | |
 | `config_path` | str \| None | no | |
 | `config_yaml` | str \| None | no | The config itself. |
+| `llm` | str | no | `""`. Another model than that of the config, `provider/name`. |
 | `listen_channels` | list[str] | no | `[]` |
 | `send_channels` | list[str] | no | `[]` |
 | `watched` | bool | no | `false`. A person sees the session and can be asked. |

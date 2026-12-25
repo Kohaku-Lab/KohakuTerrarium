@@ -18,12 +18,14 @@ both. It needs no plugin and no protocol support, only the `kt-link` command.
 An [external creature](external-creatures.md) is something else: there KT starts and drives
 the other harness. A symbiont was started by you or somebody else and belongs to them.
 
+The one entry for all three ways, and which one when: [Connect Claude Code, Codex, agy and others](connect-agents.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
-| Invite one to manage the whole KT | The first step of setting up a [Gems](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| Invite an agent into a session | **+** in the list of agents → **Claude Code, Codex, agy …** → **Come into a session**, or the graph → **Add** → **Connect Claude Code, Codex, agy …** | `/invite`, or `i` on the Graph page | `kt link invite` |
+| Invite one to manage the whole KT | The first step of setting up a [Gems](gems.md) → **Connect Claude Code, Codex, agy …**; or Settings → **Claude Code, Codex, agy …** → **Manage the whole KT** | `/invite` → **Manage the whole KT** | `kt link invite --kt` |
 | See who is here, where, and what each did last | The invitation window → **Invited** | `/invite`, or `i` on the Graph page | `kt link list` |
 | Take one out | The invitation window → **Remove** | `/invite`, `enter` on it → **Take it out** | `kt link remove <name>` |
 
@@ -31,7 +33,7 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
+In the web UI, press **+** in the list of agents, choose **Claude Code, Codex, agy …**, then **Come into a session**; on the graph, choose **Add**, then **Connect Claude Code, Codex, agy …**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature

@@ -812,6 +812,7 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
@@ -830,7 +831,8 @@ async def add_creature(
     wiring in the config raise ``InvalidRequestError``.
 
     The creature joins the session's member group, so it stays in the
-    session until removed. ``is_privileged`` None makes it privileged, as any
+    session until removed. ``llm`` is its model instead of the config's.
+    ``is_privileged`` None makes it privileged, as any
     creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
     its :func:`cluster_fold.home_member`.
     """
@@ -844,6 +846,7 @@ async def add_creature(
                 "sessions.add_creature",
                 session_id=session_id,
                 config=config,
+                llm=llm,
                 is_privileged=is_privileged,
                 start=start,
                 watched=watched,
@@ -866,6 +869,7 @@ async def add_creature(
             graph_id=session_id,
             on_node=on_node,
             name=config.name,
+            llm=llm,
             is_privileged=is_privileged,
             start=start,
             pwd=session_pwd(service, session_id),

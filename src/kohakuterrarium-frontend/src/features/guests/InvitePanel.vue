@@ -1,10 +1,8 @@
 <template>
   <div class="flex flex-col gap-4 kt-text-body text-warm-700 dark:text-warm-200" data-test="invite-panel">
-    <p class="text-warm-500 leading-relaxed" data-test="invite-intro">{{ t(sessionId ? "guests.intro" : "symbionts.intro") }}</p>
-
-    <fieldset v-if="kinds.length > 1" class="flex flex-col gap-1.5 border-none p-0 m-0 min-w-0">
+    <fieldset v-if="sessionId" class="flex flex-col gap-1.5 border-none p-0 m-0 min-w-0">
       <legend class="pb-1 font-medium text-warm-600 dark:text-warm-300">{{ t("guests.rights") }}</legend>
-      <label v-for="kind in kinds" :key="kind.id" class="flex items-start gap-2.5 px-3 py-2 rounded-lg border border-solid cursor-pointer" :class="picked === kind.id ? 'border-iolite/60 bg-iolite/8' : 'border-warm-200 dark:border-warm-700'">
+      <label v-for="kind in KINDS" :key="kind.id" class="flex items-start gap-2.5 px-3 py-2 rounded-lg border border-solid cursor-pointer" :class="picked === kind.id ? 'border-iolite/60 bg-iolite/8' : 'border-warm-200 dark:border-warm-700'">
         <input v-model="picked" type="radio" :name="radioName" :value="kind.id" class="mt-0.5 accent-iolite" :data-test="`invite-${kind.id}`" />
         <span class="min-w-0">
           <span class="flex items-center gap-1 kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t(kind.text) }}<span v-if="kind.id === 'privileged'" class="i-carbon-security text-iolite" /></span>
@@ -13,7 +11,7 @@
       </label>
     </fieldset>
 
-    <button type="button" class="self-start kt-text-body max-sm:min-h-11" :class="made || joined ? 'text-iolite dark:text-iolite-light hover:underline' : 'btn-primary px-3 py-1.5'" :disabled="busy || !picked" data-test="invite-create" data-control="agent.invite" @click="invite">{{ t(made || joined ? "guests.again" : "guests.create") }}</button>
+    <button type="button" class="self-start kt-text-body max-sm:min-h-11" :class="made || joined ? 'text-iolite dark:text-iolite-light hover:underline' : 'btn-primary px-3 py-1.5'" :disabled="busy" data-test="invite-create" data-control="agent.invite" @click="invite">{{ t(made || joined ? "guests.again" : "guests.create") }}</button>
     <p v-if="error" class="text-coral" role="alert">{{ error }}</p>
     <section v-if="joined" class="flex items-center gap-3 rounded-lg border border-solid border-aquamarine/40 px-3 py-2" role="status" data-test="invite-joined">
       <GuestMark />
@@ -63,9 +61,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
 /**
- * Invite an agent outside KT (a Symbiont) into the session `sessionId`, or to
- * manage the whole KT, the only choice without a session: get the text to give
- * to it, and see who was invited. Emits `changed` when somebody joined or was
+ * Invite an agent outside KT (a Symbiont) into the session `sessionId`, or without
+ * one to manage the whole KT: get the text to give to it, and see who was invited. Emits `changed` when somebody joined or was
  * taken out, `opened` when the page of one is shown, `talk` with a guest of the
  * session whose conversation is wanted, and `removed` with one that was taken out.
  */
@@ -76,7 +73,6 @@ const KINDS = [
   { id: "normal", text: "guests.normal" },
   { id: "privileged", text: "guests.privileged" },
 ]
-const WHOLE_KT = { id: "whole-kt", text: "symbionts.kind" }
 // The list is read again this often while the panel is open, to show who joined.
 const LOOKS_EVERY = 3000
 
@@ -84,9 +80,8 @@ const { t } = useI18n()
 const hosts = useHostsStore()
 const radioName = useId()
 const tabs = useTabsStore()
-const kinds = computed(() => [...(props.sessionId ? KINDS : []), WHOLE_KT])
-const picked = ref(kinds.value[0].id)
-const wholeKt = computed(() => picked.value === WHOLE_KT.id)
+const picked = ref(KINDS[0].id)
+const wholeKt = computed(() => !props.sessionId)
 const busy = ref(false)
 const error = ref("")
 const made = ref(null)
@@ -186,12 +181,6 @@ onBeforeUnmount(() => {
   open = false
   window.clearTimeout(timer)
 })
-watch(
-  () => props.sessionId,
-  () => {
-    if (!kinds.value.some((kind) => kind.id === picked.value)) picked.value = kinds.value[0].id
-  },
-)
 watch(target, () => {
   made.value = null
   joined.value = null

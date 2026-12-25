@@ -61,7 +61,7 @@ import { useGemsStore } from "@/features/gems/store/gems"
 import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
-import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
+import { openConnect } from "@/features/connect/openConnect"
 import { holdsTurn } from "@/features/questions/open"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -105,7 +105,7 @@ const ways = computed(() =>
     { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant && !bringsOwnPhone(), absent: isCompact.value },
     { id: "canvas" },
     { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
-    { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },
+    { id: "agents", label: "setup.after.agents.go", go: () => openConnect() },
     { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "browse" }) },
   ].filter((way) => !way.absent),
 )

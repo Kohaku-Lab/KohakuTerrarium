@@ -366,15 +366,18 @@ kt open <path>...
 
 ### `kt link`
 
-Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of the running
-server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
+Connect Claude Code, Codex, agy and others to the running server: have KT start one in a team, let one
+come into a session from its own window, or let it manage the whole KT. `kt link` alone asks which. See
+[Connect Claude Code, Codex, agy and others](../guides/connect-agents.md).
 
 ```
+kt link add [PROGRAM] [--model MODEL] [--name NAME] [--session NAME] [--url URL] [--home-dir PATH]
 kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
+- `add`: KT starts Claude Code (`claude-code`), a creature with the models of your ChatGPT subscription (`codex`) or Antigravity (`agy`) in the session; without an open session in a new one, in the current folder. Without `PROGRAM` it asks. A missing package is installed.
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
 - `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.

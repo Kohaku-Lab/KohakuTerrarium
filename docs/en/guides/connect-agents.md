@@ -1,0 +1,79 @@
+---
+title: Connect Claude Code, Codex, agy and others
+summary: The three ways an agent you already use comes into KT (KT starts it, it comes into a session, it manages the whole KT), and which one when.
+tags:
+  - guides
+  - creature
+  - multi-agent
+---
+
+# Connect Claude Code, Codex, agy and others
+
+There is one place for it, **Connect Claude Code, Codex, agy …**, and one question: what shall it
+do? The answer decides how it comes in.
+
+| What it shall do | Who starts it | Where it works | In the rest of the docs |
+|---|---|---|---|
+| **Work in a team** | KT | In KT, like every creature | a creature; agy is an [external creature](external-creatures.md) |
+| **Come into a session** | You, in its own window | In its own window; it writes and reads in the session | a [Symbiont](symbionts.md) |
+| **Manage the whole KT** | You, in its own window | In its own window; it starts and looks after sessions | a [Symbiont that manages KT](symbionts.md#the-whole-kt) |
+
+## Which one when
+
+- **Work in a team** when it shall do a part of the work with others and be there whenever the
+  session is: KT starts it, resumes it with the session, and shows all it does.
+- **Come into a session** when you already work with it in its own window and want it to talk with
+  your creatures, or yours with it. It keeps its own conversation, settings and tools.
+- **Manage the whole KT** when you want to tell one agent what shall be done and have it start
+  sessions, give out work and report to you, as a [Gems](gems.md) does.
+
+## What each program can do
+
+| | Work in a team | Come into a session | Manage the whole KT |
+|---|---|---|---|
+| Claude Code | Yes: a creature that thinks with Claude Code, through the package `kt-claude-code` | Yes | Yes |
+| Codex | Its models: a creature with a model of your ChatGPT subscription. Codex itself comes in by the other two ways | Yes | Yes |
+| agy (Google Antigravity) | Yes: agy itself is the creature, through the package `kt-agy` | Yes | Yes |
+| Any other agent that can run a command | No | Yes | Yes |
+
+## Where to set it
+
+| Place | Web page, desktop app, phone | ktui | Command line |
+|---|---|---|---|
+| Any time | Settings → **Claude Code, Codex, agy …**; or `Ctrl+K` → **Connect Claude Code** | `/invite`, or `/setup` | `kt link` |
+| In a session | **+** in the list of agents → **Claude Code, Codex, agy …** | `/invite` | `kt link add`, `kt link invite` |
+| On the graph | **Add** → **Connect Claude Code, Codex, agy …** | `i` on the Graph page | |
+| To manage KT | The first step of setting up a [Gems](gems.md) | `/invite` → **Manage the whole KT** | `kt link invite --kt` |
+| At the first start | The link below the list of models | `/setup` | `kt link` |
+
+## Work in a team
+
+1. Choose the program. The row says whether it is on this computer and signed in, and what to do
+   when it is not. With [several machines](laboratory.md), choose first on which one it runs.
+2. **Use it** installs the package when it is missing and checks the program. No model is asked.
+3. Choose its model and its name, and add it. Without a session you choose a folder, and a new
+   session starts with it.
+
+In a terminal:
+
+```
+kt link add                          # asks which one, and for the model
+kt link add claude-code --model claude-code/opus
+kt link add codex --session harbour
+```
+
+`kt link add` needs the KT server (`kt serve`, or the desktop app). While no session is open, it
+starts one in the current folder.
+
+Claude Code and agy use their own sign-in on that computer. Codex uses that of KT: **Sign in to
+ChatGPT** in the row, or `kt login codex`.
+
+## Come into a session, or manage the whole KT
+
+You get a short text and paste it into your chat with the agent. How that goes on, what the agent
+may do and what Codex needs in its settings is in [Symbionts](symbionts.md).
+
+## See also
+
+- [Models and keys](models-and-keys.md): the subscriptions and their models for any creature.
+- [Creatures](creatures.md): change what a creature is and does.

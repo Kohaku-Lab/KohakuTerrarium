@@ -233,6 +233,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束（之後開始下一個工作階段時，練習的工作階段會結束，那次回應裡的 `put_away` 是它的 id；重新啟動後也不會再回來，但留在歷史裡），`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
+| `GET /api/programs` | 可以當生物的 Claude Code、Codex 和 Antigravity，每個是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台機器上、有沒有登入。查詢參數：`lang`、`node`（一台已連接的機器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少套件時安裝，檢查程式，並回傳啟動它的生物所需的 `{creature, models: [{id, name}], model}`；要使用者先做的事以 `{problem}` 回傳，和首次設定相同。`program` 是 `claude-code`、`codex` 或 `agy`。不會問任何模型。查詢參數：`lang`、`node`。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 
 ## 開放了什麼
@@ -1363,6 +1365,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 設定本身。 |
+| `llm` | str | 否 | `""`。不用設定裡的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |

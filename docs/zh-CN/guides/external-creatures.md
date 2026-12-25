@@ -13,7 +13,7 @@ tags:
 
 `ExternalCreature` 继承 KT 的生物运行期类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线与会话都像对待其他生物一样使用它。不同的只有一步：一般生物运行 KT 的控制器循环，外部生物改为调用你写的 `run_turn`。
 
-有两个包带来可以直接使用的外部生物，只要那个程序已在这台电脑上安装并登录：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）和 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。本页其余部分说明如何自己写一个。
+有两个包带来可以直接使用的外部生物，只要那个程序已在这台电脑上安装并登录：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）和 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。[连接 Claude Code、Codex、agy 等](connect-agents.md)会替你安装并启动它们。本页其余部分说明如何自己写一个。
 
 **循环是 harness 的。** KT 不会一步一步指挥它，也不会把它当成模型来用。KT 提供的工具、子代理、规则、批准和输出，都由 harness 在需要时来调用。
 

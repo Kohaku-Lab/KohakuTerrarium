@@ -1,6 +1,8 @@
-"""``kt link``: invite an agent outside KT into the running server.
+"""``kt link``: connect Claude Code, Codex, agy and others to the running server.
 
-Into one session, or with ``--kt`` to manage the whole KT.
+``add`` has KT start one as a creature; ``invite`` lets one come in from its own
+window, into one session or with ``--kt`` to manage the whole KT. Without a command it
+asks which of the three.
 
 This is the user's side; the invited agent uses ``kt-link``.
 """
@@ -10,12 +12,17 @@ import os
 import sys
 import textwrap
 from datetime import datetime
+from functools import partial
 from typing import Any
 
 import httpx
 
+from kohakuterrarium.cli.connect.as_creature import add
+from kohakuterrarium.cli.parser.link import add_link_subparser
 from kohakuterrarium.cli.serve import _current_runtime, look_in_home, loopback_url
+from kohakuterrarium.cli.setup.prompts import Left, Prompts, in_terminal
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.utils.config_dir import with_home
 
 
@@ -35,7 +42,9 @@ def _server(url: str) -> str:
     raise _Failed(say(none, command=with_home("kt serve start")))
 
 
-def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
+def _request(
+    url: str, method: str, path: str, *, timeout: float | None = 30, **kwargs: Any
+) -> Any:
     token = os.environ.get("KT_HOST_TOKEN")
     headers = {"X-KT-Host-Token": token} if token else {}
     try:
@@ -43,7 +52,7 @@ def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
             method,
             f"{url}/api/{path}",
             headers=headers,
-            timeout=30,
+            timeout=timeout,
             trust_env=False,
             **kwargs,
         )
@@ -169,15 +178,52 @@ def _remove(url: str, args: argparse.Namespace) -> None:
     print(say("{name} is removed.", name=found[0]["who"]["name"]))
 
 
-_RUN = {"invite": _invite, "list": _list, "remove": _remove}
+def _add(url: str, args: argparse.Namespace) -> int:
+    def session() -> str:
+        if not args.session and not _request(url, "GET", "sessions/active"):
+            return ""
+        return _session(url, args.session)
+
+    return 0 if add(partial(_request, url), session, args) else 1
+
+
+def _ask(url: str, args: argparse.Namespace) -> int:
+    """Which of the three ways, on a terminal; elsewhere they are listed."""
+    if not in_terminal():
+        for command, about in WAYS:
+            print(f"{command}\n  {say(about)}")
+        return 0
+    title = say("Connect Claude Code, Codex, agy …: what shall it do?")
+    picked = Prompts(system_language()).pick(title, [say(about) for _, about in WAYS])
+    command, _about = WAYS[picked]
+    parser = argparse.ArgumentParser()
+    add_link_subparser(parser.add_subparsers())
+    chosen = parser.parse_args([*command.split()[1:], "--url", url])
+    return _RUN[chosen.link_command](url, chosen) or 0
+
+
+# What each way is for, by the command that goes it.
+WAYS = (
+    ("kt link add", "Work in this team: KT starts it as a creature"),
+    ("kt link invite", "Come into this session from its own window"),
+    ("kt link invite --kt", "Manage the whole KT from its own window"),
+)
+_RUN = {
+    None: _ask,
+    "add": _add,
+    "invite": _invite,
+    "list": _list,
+    "remove": _remove,
+}
 
 
 def link_cli(args: argparse.Namespace) -> int:
-    """Run ``kt link invite``, ``list`` or ``remove``."""
+    """Run ``kt link`` with ``add``, ``invite``, ``list``, ``remove`` or nothing."""
     look_in_home(args)
     try:
-        _RUN[args.link_command](_server(args.url), args)
+        return _RUN[args.link_command](_server(args.url), args) or 0
+    except Left:
+        return 1
     except _Failed as exc:
         print(exc, file=sys.stderr)
         return 1
-    return 0

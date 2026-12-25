@@ -6,6 +6,7 @@ from typing import Any
 
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.names import file_meta
@@ -27,15 +28,19 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
 ) -> str:
-    """Add a creature to a session and return its id; a failure removes it again."""
+    """Add a creature to a session and return its id; a failure removes it again.
+
+    ``llm`` is its model instead of the config's.
+    """
     if not has_session(service.engine, session_id):
         raise NotFoundError(f"session {session_id!r} not found")
     return await service.engine.arrivals.run(
-        _add_creature(service, session_id, config, is_privileged, start, watched)
+        _add_creature(service, session_id, config, llm, is_privileged, start, watched)
     )
 
 
@@ -43,14 +48,18 @@ async def _add_creature(
     service: Any,
     session_id: str,
     config: CreatureConfig,
+    llm: str | None,
     is_privileged: bool | None,
     start: bool,
     watched: bool,
 ) -> str:
     engine = service.engine
+    if engine.host_resources:
+        choose_login_of(llm)
     creature = await engine.add_creature(
         config,
         graph=session_id,
+        llm=llm,
         is_privileged=is_privileged,
         start=False,
         pwd=session_pwd(service, session_id),
@@ -130,6 +139,7 @@ async def add_creature_op(
     *,
     session_id: str,
     config: CreatureConfig | dict[str, Any],
+    llm: str | None = None,
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
@@ -141,6 +151,7 @@ async def add_creature_op(
         service,
         session_id,
         config,
+        llm=llm,
         is_privileged=is_privileged,
         start=start,
         watched=watched,

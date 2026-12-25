@@ -25,7 +25,16 @@ logger = get_logger(__name__)
 # ``kt ui|cli|tui``: the same front doors as ``kt-ui`` / ``kt-cli`` / ``kt-tui``
 TERMINAL_DOORS = ("ui", "cli", "tui")
 # ``kt link`` with any other word is the ``kt-link`` command.
-LINK_USER_COMMANDS = ("invite", "list", "remove", "-h", "--help")
+LINK_USER_COMMANDS = (
+    "add",
+    "invite",
+    "list",
+    "remove",
+    "--url",
+    "--home-dir",
+    "-h",
+    "--help",
+)
 # Names a command had before, which still work.
 FORMER_NAMES = {"gem": "gems"}
 # Commands whose questions may meet Ctrl-C or a closed standard input.

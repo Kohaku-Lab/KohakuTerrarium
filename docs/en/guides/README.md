@@ -36,6 +36,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Configuration](configuration.md): task-oriented "how do I configure X" recipes.
 - [Plugins](plugins.md): lifecycle hooks and prompt contributions.
 - [Sub-agents](sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
+- [Connect Claude Code, Codex, agy and others](connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
 - [External creatures](external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
 - [Symbionts](symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
 - [Custom Modules](custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.

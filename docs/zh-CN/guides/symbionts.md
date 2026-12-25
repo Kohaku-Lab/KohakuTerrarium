@@ -16,12 +16,14 @@ tags:
 这和[外部生物](external-creatures.md)不同：外部生物由 KT 启动并驱动另一个 harness；共生者则由你或别人
 启动，不归 KT 管。
 
+三种方式共用的入口，以及什么时候用哪一种，见[连接 Claude Code、Codex、agy 等](connect-agents.md)。
+
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
-| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **整个 KT** | `kt link invite --kt` |
+| 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **Claude Code、Codex、agy…** → **进一个会话**，或关系图 → **添加** → **连接 Claude Code、Codex、agy…** | `/invite`，或在关系图页按 `i` | `kt link invite` |
+| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **连接 Claude Code、Codex、agy…**；或设置 → **Claude Code、Codex、agy…** → **管理整个 KT** | `/invite` → **管理整个 KT** | `kt link invite --kt` |
 | 看谁在、在哪里、最后做了什么 | 邀请窗口 → **已邀请** | `/invite`，或在关系图页按 `i` | `kt link list` |
 | 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` → **移除** | `kt link remove <name>` |
 
@@ -29,7 +31,7 @@ tags:
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
+在网页点 Agent 列表的 **+**，选 **Claude Code、Codex、agy…**，再选**进一个会话**；在关系图则点**添加**，选**连接 Claude Code、Codex、agy…**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限

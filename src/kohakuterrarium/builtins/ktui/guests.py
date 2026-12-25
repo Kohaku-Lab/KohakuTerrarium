@@ -1,6 +1,7 @@
-"""Agents outside KT (``/invite``, ``i`` on the Graph page): who is here, where and what each did
-last; write to one, take one out, invite one into the session or to manage the whole KT. They
-come in through the KT server.
+"""Connecting Claude Code, Codex, agy and others (``/invite``, ``i`` on the Graph page): as a
+creature of this team, into the session from its own window, or to manage the whole KT. The
+last two come in through the KT server: who is here, where and what each did last; write to
+one, take one out.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ from kohakutui.ui import Card, Picker, Prompt
 from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.setup import as_creature
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio.symbionts.messages import last_deed
@@ -25,6 +27,8 @@ logger = get_logger(__name__)
 MARK = "◇"
 # while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
+# a session that runs in ktui itself; its ways lead to the server first
+NOBODY: dict[str, Any] = {"guests": [], "invitations": [], "manageable": True}
 # How much of the record of one that manages KT its card shows.
 RECORD_ROWS, RECORD_WIDTH = 5, 160
 HERE = "here (enter: look, write, take out)"
@@ -35,26 +39,37 @@ NO_SERVER = (
 STAYS = "After /exit it keeps running, and `kt attach` comes back to it."
 STOPS = "What a creature does right now is stopped."
 NOT_SAVED = "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`."
+CONNECT = "connect one: what shall it do?"
+AS_CREATURE = {
+    "label": "Work in this team",
+    "detail": "KT starts it: Claude Code, Antigravity, or a creature with your ChatGPT models",
+    "value": "connect:creature",
+    "group": CONNECT,
+}
+INTO_SESSION = {
+    "label": "Come into this session",
+    "detail": "from its own window: Claude Code, Codex, agy or any other agent",
+    "value": "connect:session",
+    "group": CONNECT,
+}
+WHOLE_KT = {
+    "label": "Manage the whole KT",
+    "detail": "from its own window: starts sessions, talks with every creature",
+    "value": "connect:whole-kt",
+    "group": CONNECT,
+}
 KINDS = (
     {
         "label": "Normal",
         "detail": "talks with every creature, adds and manages its own",
-        "value": "invite:normal",
-        "group": "invite an agent",
+        "value": "normal",
     },
     {
         "label": "Privileged",
         "detail": "may also change the whole graph",
-        "value": "invite:privileged",
-        "group": "invite an agent",
+        "value": "privileged",
     },
 )
-WHOLE_KT = {
-    "label": "The whole KT",
-    "detail": "manages KT from outside: starts sessions, talks with every creature",
-    "value": "invite:whole-kt",
-    "group": "invite an agent",
-}
 
 
 LATER = (
@@ -108,21 +123,28 @@ class Guests:
         self.shell = shell
 
     async def open(self) -> None:
-        """The kinds of invitation, then who was invited."""
+        """Who came in, and the three ways to connect one."""
         shell = self.shell
-        if not getattr(shell.engine, "keeps_running", False):
-            await self._offer_server()
-            return
+        in_server = getattr(shell.engine, "keeps_running", False)
         try:
-            listed = await shell.engine.guests(everywhere=True)
-            kinds = [*KINDS, WHOLE_KT] if listed.get("manageable") else KINDS
-            offered = [_said(kind) for kind in kinds]
+            listed = NOBODY
+            if in_server:
+                listed = await shell.engine.guests(everywhere=True)
+            ways = [AS_CREATURE, INTO_SESSION]
+            if listed["manageable"]:
+                ways.append(WHOLE_KT)
+            offered = [_said(way) for way in ways]
             items = [*_guests(listed), *_invitations(listed), *offered]
-            title = say("Agents outside KT (Claude Code, Codex, …)")
+            title = say("Connect Claude Code, Codex, agy …")
             answer = await shell.panel(Picker(items=items, title=title, max_visible=10))
             verb, _, what = str(answer or "").partition(":")
-            if verb == "invite":
-                await self._invite(what)
+            if what == "creature":
+                edits = shell.chrome.pages.graph.edits
+                edits.start(edits.add_creature(as_creature.ask))
+            elif verb == "connect" and not in_server:
+                await self._offer_server()
+            elif verb == "connect":
+                await self._connect(what)
             elif verb:
                 rows = [*listed["guests"], *listed["invitations"]]
                 row = next(r for r in rows if r["guest_id"] == what)
@@ -133,6 +155,16 @@ class Guests:
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
+
+    async def _connect(self, where: str) -> None:
+        """Invites one into this session, with the rights that are chosen, or into KT."""
+        if where == "whole-kt":
+            await self._invite(where)
+            return
+        items = [_said(kind) for kind in KINDS]
+        title = say("What may it do in this session?")
+        if kind := await self.shell.panel(Picker(items=items, title=title)):
+            await self._invite(str(kind))
 
     async def _offer_server(self) -> None:
         """This session runs in ktui itself: let it go on where agents can join it."""
@@ -145,7 +177,9 @@ class Guests:
             actions.insert(0, {"id": "server", "label": say("Go on there")})
             busy = any(shell.is_busy(entry) for entry in shell.entries.values())
             lines += [STAYS, STOPS] if busy else [STAYS]
-        title, body = say("Invite an agent outside KT"), " ".join(map(say, lines))
+        title, body = say("Connect Claude Code, Codex, agy …"), " ".join(
+            map(say, lines)
+        )
         chosen = await shell.panel(Card(title=title, body=body, actions=actions))
         if chosen == "server":
             shell.next_in_server = str(store.path)
@@ -248,7 +282,7 @@ class Guests:
 
 
 def _said(kind: dict[str, str]) -> dict[str, str]:
-    """A kind of invitation in the language of the user."""
+    """A way in, or a kind of invitation, in the language of the user."""
     return {key: text if key == "value" else say(text) for key, text in kind.items()}
 
 

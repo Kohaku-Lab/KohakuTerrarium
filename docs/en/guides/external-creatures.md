@@ -23,7 +23,8 @@ subclass's `run_turn`.
 Two packages bring one that is ready to use, with the program installed and signed in on this
 computer: [`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code) for Claude Code and
 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy) for Google Antigravity
-(`kt install @kt-agy`, then `kt run @kt-agy/creatures/agy`). The rest of this page is for writing
+(`kt install @kt-agy`, then `kt run @kt-agy/creatures/agy`).
+[Connect Claude Code, Codex, agy and others](connect-agents.md) installs and starts them for you. The rest of this page is for writing
 your own.
 
 **The harness owns its loop.** KT never drives the harness step by step, and

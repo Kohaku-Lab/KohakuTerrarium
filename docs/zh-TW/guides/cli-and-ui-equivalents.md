@@ -54,7 +54,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 沒有：工作階段必須在各處都關閉 | 🔧 |
 | `kt drive ...` | 開著的工作階段的 **驅力**；已儲存的在 歷史 → **檢視** → **驅力** | ✅ |
-| `kt link invite/list/remove` | agent 清單旁的 **+** → **外面的 agent**，見[共生者](symbionts.md) | ✅ |
+| `kt link add/invite/list/remove` | agent 清單旁的 **+** → **Claude Code、Codex、agy…**，見[連接 Claude Code、Codex、agy 等](connect-agents.md) | ✅ |
 | `kt gems ...` | 側邊欄的 **Gems**，見 [Gems](gems.md) | ✅ |
 
 ## 套件（Packages）
