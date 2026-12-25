@@ -17,7 +17,8 @@ WORDS = " ".join(f"word{n}" for n in range(300))
 def _joined(page: dict, frames: list[dict], name: str) -> str:
     """What a client shows that has read ``page`` and gets ``frames``."""
     live = page["live"]
-    said = [e["content"] for e in page["events"] if e.get("type") == "text"]
+    kinds = ("text", "text_chunk")
+    said = [e["content"] for e in page["events"] if e.get("type") in kinds]
     later = [
         frame["content"]
         for frame in frames
@@ -62,6 +63,9 @@ async def test_a_client_that_reads_while_two_write_has_every_word_once(
                 await asyncio.sleep(0.03)
             while len(page.of_type("processing_end")) < 2:
                 await asyncio.sleep(0.01)
+            for one in writers:
+                read = await service.chat_history_page(one.creature_id)
+                reads.append((one.name, read))
         await page.leave()
 
         assert any(0 < len(read["live"]["text"]) < len(WORDS) for _, read in reads)
