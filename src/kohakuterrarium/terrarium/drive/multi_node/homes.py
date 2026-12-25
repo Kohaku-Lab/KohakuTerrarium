@@ -27,9 +27,13 @@ from kohakuterrarium.terrarium.drive.multi_node.fencing import (
     monotonic_token_counter,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.late import LateMachines, NotYetError
+from kohakuterrarium.terrarium.multi_node.late import (
+    LateMachines,
+    NotYetError,
+    in_the_end,
+)
 from kohakuterrarium.terrarium.multi_node.record import resumed_at
-from kohakuterrarium.terrarium.multi_node.soon import ask_soon
+from kohakuterrarium.terrarium.multi_node.soon import say_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -300,7 +304,7 @@ async def resolve_unique_home(
             if not (node in trusted and isinstance(hosted, RequestTimeoutError))
         ]
     else:
-        answers = await ask_each((node, _final(hosted)) for node, hosted in answers)
+        answers = await ask_each((node, in_the_end(hosted)) for node, hosted in answers)
     claimants: list[str] = []
     for node_id, hosted in answers:
         if isinstance(hosted, BaseException):
@@ -313,15 +317,6 @@ async def resolve_unique_home(
     return _verdict(
         cache, kind, object_id, claimants, generation=generation, fence=fence
     )
-
-
-async def _final(hosted: "bool | BaseException") -> bool:
-    """What a probe says in the end; one that is late is waited for."""
-    if isinstance(hosted, NotYetError):
-        return await hosted.going_on
-    if isinstance(hosted, BaseException):
-        raise hosted
-    return hosted
 
 
 def _has_only_its_own(service: Any, node_id: str) -> bool:
@@ -560,29 +555,37 @@ async def fanout_list_views(
 
     A late worker is there with what it listed last to the same question ``what``.
     Worker failures are logged and skipped for result availability, but incomplete
-    evidence quarantines affected routes. Duplicate homes raise an integrity error,
-    and refused home movement leaves the cache unwarmed.
+    evidence, to which what was listed last belongs, quarantines affected routes.
+    Duplicate homes raise an integrity error, and refused home movement leaves the
+    cache unwarmed.
     """
     cache: DriveRouteCache = service._drive_routes
     by_id: dict[str, Any] = {}
     homes_of: dict[str, set[str]] = {}
     failed_nodes: set[str] = set()
+    kept: list[DriveView] = []
     generation = _topology_generation(service)
     asked = service._remotes.items()
-    for node_id, views in await ask_soon(
+    for node_id, said in await say_soon(
         service, [(node, what, partial(call, svc)) for node, svc in asked]
     ):
-        if isinstance(views, NotYetError):
+        if isinstance(said, BaseException):
+            if not isinstance(said, NotYetError):
+                logger.warning(
+                    "drive list fan-out failed on %s", node_id, exc_info=said
+                )
             failed_nodes.add(node_id)
             continue
-        if isinstance(views, BaseException):
-            logger.warning("drive list fan-out failed on %s", node_id, exc_info=views)
+        if said.is_kept:
+            kept.extend(said.value)
             failed_nodes.add(node_id)
             continue
-        for view in views:
+        for view in said.value:
             drive_id = view.record.drive_id
             homes_of.setdefault(drive_id, set()).add(node_id)
             by_id.setdefault(drive_id, view)
+    for view in kept:
+        by_id.setdefault(view.record.drive_id, view)
     connected = list(service._remotes.keys())
     here = getattr(service, "node_id", None)
     record = getattr(service, "_record", None)

@@ -138,7 +138,7 @@ async def _remote_creature_ids(
     by_session: dict[str, list[str]] = {session_id: [] for session_id in session_ids}
     if callable(getattr(service, "list_creatures", None)):
         try:
-            roster = await creatures_in(service, session_ids)
+            roster = await creatures_in(service, session_ids, now=True)
         except Exception as exc:  # noqa: BLE001 - metadata remains a safe fallback
             logger.warning(
                 "Failed to enumerate remote session creatures",

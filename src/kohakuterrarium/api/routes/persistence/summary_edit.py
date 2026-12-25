@@ -36,7 +36,11 @@ from kohakuterrarium.studio.persistence.live import (
 )
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
-from kohakuterrarium.studio.sessions.naming import name_team, show_remote_session_as
+from kohakuterrarium.studio.sessions.naming import (
+    calling,
+    name_team,
+    show_remote_session_as,
+)
 from kohakuterrarium.studio.sessions.summary.edit import (
     regenerate,
     reindex,
@@ -181,9 +185,10 @@ async def put_title(
         return answer
 
     async def change() -> dict:
-        answer = await change_session(
-            service, folders, session_name, live, saved, at_machine
-        )
+        async with calling(service, session_name):
+            answer = await change_session(
+                service, folders, session_name, live, saved, at_machine
+            )
         if title:
             await name_team(service, named, title)
         return answer

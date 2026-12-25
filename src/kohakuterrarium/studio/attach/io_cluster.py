@@ -2,8 +2,8 @@
 
 One stream is opened per member graph. Their frames are merged, with copies of a
 channel message shown once, and input goes to the node that owns its creature. The
-stream of a node that answers late joins when it opens; what is typed for a creature
-there until then waits for that node.
+stream of a node that answers late joins when it opens, and is opened again for as
+long as the node is connected; what is typed for a creature there until then waits.
 Creatures of other sessions on the same nodes take no part.
 """
 
@@ -11,7 +11,8 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any
 
 from fastapi import WebSocket
@@ -31,6 +32,7 @@ from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAME
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -41,6 +43,10 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Between the first two tries to open the stream of a member; longer each time.
+OPEN_AGAIN_SECONDS = 5.0
+OPEN_AGAIN_MOST_SECONDS = 60.0
 
 _INPUTS = ("input", "input_edit", "input_cancel", "input_send")
 
@@ -65,7 +71,7 @@ class _Member:
         return self.place.session_id
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class _Coming:
     """A member graph whose stream is still to open, and the frames for it."""
 
@@ -125,6 +131,47 @@ async def _close_members(members: list[_Member]) -> None:
             logger.warning("cluster mux: aclose failed", exc_info=True)
 
 
+def _open(
+    service: "TerrariumService",
+    node_id: str,
+    place: ChatPlace,
+    authority: CommandAuthority,
+) -> Awaitable[NodeStream]:
+    return service.node_stream(
+        "attach.chat",
+        place.to_args(authority),
+        creature=place.creature_id,
+        node=node_id,
+    )
+
+
+async def _open_at_last(
+    service: Any, one: _Coming, authority: CommandAuthority
+) -> _Member | None:
+    """The stream of a late member, however often it is tried; None once its machine or
+    its graph is gone from the team."""
+    pause = OPEN_AGAIN_SECONDS
+    while True:
+        try:
+            return _Member(one.node_id, one.place, await one.opening)
+        except Exception as exc:  # noqa: BLE001 - the others of the team go on
+            _note_failed(one.node_id, exc)
+        if one.node_id not in service._remotes:
+            return None
+        await asyncio.sleep(pause)
+        pause = min(2 * pause, OPEN_AGAIN_MOST_SECONDS)
+        there = await creatures_in(service, {one.graph_id})
+        members = cluster_members_for(service, one.graph_id)
+        if not there or (one.node_id, one.graph_id) not in members:
+            return None
+        if all(info.creature_id != one.place.creature_id for info in there):
+            one.place = replace(one.place, creature_id=there[0].creature_id)
+        with typing_as(authority):
+            one.opening = asyncio.ensure_future(
+                _open(service, one.node_id, one.place, authority)
+            )
+
+
 async def _open_members(
     service: "TerrariumService",
     members: list[tuple[str, str]],
@@ -145,12 +192,7 @@ async def _open_members(
     ]
 
     def open_one(node_id: str, place: ChatPlace) -> Awaitable[NodeStream]:
-        opening = service.node_stream(
-            "attach.chat",
-            place.to_args(authority),
-            creature=place.creature_id,
-            node=node_id,
-        )
+        opening = _open(service, node_id, place, authority)
         return opening if place.session_id == bound else late.ask(node_id, opening)
 
     with typing_as(authority):
@@ -227,8 +269,9 @@ async def attach_io_cluster(
         raise KeyError(primary_sid)
 
     graph_ids = {graph_id for _, graph_id in members}
-    roster = await creatures_in(service, graph_ids)
-    bound = pick_creature(roster, bound_creature_id)
+    called = partial(pick_creature, name_or_id=bound_creature_id)
+    roster = await creatures_in(service, graph_ids, called)
+    bound = called(roster)
     if bound is None:
         raise KeyError(bound_creature_id)
     entry: dict[str, str] = {}
@@ -278,10 +321,8 @@ async def attach_io_cluster(
 
     async def join(one: _Coming) -> None:
         nonlocal routes
-        try:
-            member = _Member(one.node_id, one.place, await one.opening)
-        except Exception as exc:
-            _note_failed(one.node_id, exc)
+        member = await _open_at_last(service, one, authority)
+        if member is None:
             # The client comes back to what is there then.
             queue.put_nowait(None)
             return
@@ -305,7 +346,8 @@ async def attach_io_cluster(
                 parts.check(frame)
             if frame.get("type") in _INPUTS and _target(frame) not in {"", *routes}:
                 # It may have been added since.
-                roster = await creatures_in(service, graph_ids)
+                called = partial(pick_creature, name_or_id=_target(frame))
+                roster = await creatures_in(service, graph_ids, called)
                 routes = _routes(roster, [*opened, *coming])
             for member in _receivers(frame, routes, default, opened, queue):
                 if isinstance(member, _Member):

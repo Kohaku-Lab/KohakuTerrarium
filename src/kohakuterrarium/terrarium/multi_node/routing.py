@@ -20,6 +20,7 @@ update its caches atomically with worker membership.
 
 import asyncio
 from collections.abc import Callable, Collection
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -48,6 +49,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
 from kohakuterrarium.terrarium.multi_node.soon import (
     ask_soon,
     known_last,
+    list_again,
     list_soon,
     list_until,
 )
@@ -193,13 +195,16 @@ async def resolve_home(
 async def creatures_in(
     service: Any,
     graph_ids: Collection[str],
-    is_there: Callable[[Collection[CreatureInfo]], bool] = bool,
+    is_there: Callable[[Collection[CreatureInfo]], Any] = bool,
+    *,
+    now: bool = False,
 ) -> list[CreatureInfo]:
     """The creatures of these graphs.
 
     Only the machines that have them on record are asked. Every one is for a graph
     that is on no record, or that its machine does not run any more. Those of a late
     machine are as it said last; without what ``is_there`` looks for, it is waited for.
+    Who gives them all an order asks for them ``now``: then every machine is waited for.
     """
     if all(is_here(service, graph_id=graph_id) for graph_id in graph_ids):
         found = await service.service_for(service.node_id).list_creatures()
@@ -209,7 +214,9 @@ async def creatures_in(
         return [one for one in found if one.graph_id in graph_ids]
     homes = machines_of(service, graph_ids)
     asked = set(homes.values()) if len(homes) == len(set(graph_ids)) else None
-    if asked is None:
+    if now:
+        found = await list_again(service, (), asked or set(service._remotes))
+    elif asked is None:
         wanted = set(graph_ids)
         found = await list_until(
             service, lambda listed: wanted <= {one.graph_id for one in listed}
@@ -221,7 +228,7 @@ async def creatures_in(
         if behind := {
             n for g, n in homes.items() if n in late and (is_new or g not in there)
         }:
-            found = (*found, *await service.list_creatures(nodes=behind))
+            found = await list_again(service, found, behind)
             there = {one.graph_id for one in found}
         answered = service._remotes.keys() - service._unanswered.keys()
         if any(node in answered and g not in there for g, node in homes.items()):
@@ -465,7 +472,7 @@ async def resolve_cluster_target(
     members = {sid for _, sid in cluster_members_for(service, graph_id)} | {graph_id}
     named = [
         info
-        for info in await creatures_in(service, members)
+        for info in await creatures_in(service, members, partial(_is_called, target))
         if target in (info.creature_id, info.name, getattr(info, "config_name", None))
     ]
     matches = [info for info in named if info.creature_id == target] or named
@@ -548,6 +555,19 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
             task.cancel()
 
 
+@dataclass(frozen=True)
+class _Graphs:
+    """What one machine tells of its graphs; its version counts what was asked too."""
+
+    graphs: list[dict[str, Any]]
+    version: int = field(compare=False)
+
+
+async def _graphs_of(remote: Any) -> _Graphs:
+    snap = await remote.runtime_graph_snapshot()
+    return _Graphs(snap.get("graphs", []), int(snap.get("version", 0)))
+
+
 async def runtime_graph_snapshot_fanout(
     service: "MultiNodeTerrariumService",
 ) -> tuple[list[dict[str, Any]], int]:
@@ -559,19 +579,19 @@ async def runtime_graph_snapshot_fanout(
     graphs in it as they were known last, see :func:`absent_graphs`; a late one has
     them as it told them last.
     """
-    snaps: list[dict[str, Any]] = []
+    snaps: list[_Graphs] = []
     silent: list[str] = []
     answers = await ask_soon(
         service,
         [
-            (node_id, "runtime graph", svc.runtime_graph_snapshot)
+            (node_id, "runtime graph", partial(_graphs_of, svc))
             for node_id, svc in service._remotes.items()
         ],
     )
     behind = known_last(service)
     for node_id, answer in answers:
         if isinstance(answer, BaseException) or node_id in behind:
-            if not isinstance(answer, (NotYetError, dict)):
+            if not isinstance(answer, (NotYetError, _Graphs)):
                 logger.warning(
                     "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
                 )
@@ -582,8 +602,8 @@ async def runtime_graph_snapshot_fanout(
     engine_graphs: list[dict[str, Any]] = []
     version = 0
     for snap in snaps:
-        engine_graphs.extend(snap.get("graphs", []))
-        version = max(version, int(snap.get("version", 0)))
+        engine_graphs.extend(snap.graphs)
+        version = max(version, snap.version)
     return [*engine_graphs, *absent_graphs(service, silent)], version
 
 

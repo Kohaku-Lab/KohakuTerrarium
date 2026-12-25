@@ -10,6 +10,7 @@ from kohakuterrarium.studio.node.sessions.here import is_session_here
 from kohakuterrarium.studio.sessions import lifecycle, topology
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.tools.across import later_text
 
@@ -61,8 +62,7 @@ async def channel(service: Any, subject: Subject, args: dict[str, Any]) -> str:
     if args["do"] == "remove":
         await topology.remove_channel(service, session_id, name)
         return f"#{name} is gone. If the graph fell apart, kt_look shows its parts."
-    known = {c["name"] for c in await topology.list_channels(service, session_id)}
-    if name not in known:
+    if await channel_named(service, session_id, name, now=True) is None:
         await topology.add_channel(
             service, session_id, name, description=args["description"]
         )

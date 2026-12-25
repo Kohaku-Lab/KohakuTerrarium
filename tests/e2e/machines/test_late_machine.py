@@ -1,11 +1,12 @@
-"""E2E journey: a team has a member on a machine that answers late, and a picture is
-chosen for a creature that runs on another machine.
+"""E2E journeys: a team has a member on a machine that answers late, what is ordered
+meanwhile holds, and a picture is chosen for a creature that runs on another machine.
 
 Host and workers are real; the only seam is the model.
 """
 
 import asyncio
 import json
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -13,7 +14,10 @@ import pytest
 import websockets
 
 from kohakuterrarium.api.routes.catalog.creatures import scan
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.studio.attach import io_cluster
 from kohakuterrarium.terrarium.multi_node import late
+from kohakuterrarium.terrarium.service.node import calls
 from tests.e2e.machines._lab_harness import (
     RealLabHost,
     RealLabWorker,
@@ -36,6 +40,25 @@ def answers_only_when(worker, allowed: asyncio.Event) -> None:
             return await handler(message)
 
         there[name] = held
+
+
+class SlowMachine:
+    """Its answers take ``seconds``; those to a chat that opens come when it ``opens``."""
+
+    def __init__(self, worker) -> None:
+        self.seconds, self.refused = 0.0, 0
+        self.opens = asyncio.Event()
+        there = worker.client._app_extensions
+        for name, handler in list(there.items()):
+            there[name] = partial(self._held, handler)
+
+    async def _held(self, handler, message):
+        if message.type == "stream_start" and not self.opens.is_set():
+            self.refused += 1
+            await self.opens.wait()
+        if self.seconds:
+            await asyncio.sleep(self.seconds)
+        return await handler(message)
 
 
 @pytest.fixture
@@ -180,6 +203,101 @@ async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatc
         [team] = [one for one in await running() if "ant" in await names(one)]
         await ask(http, "DELETE", f"/sessions/active/{team}/creatures/{cat}")
         assert await names(part) == ["ant"]
+
+
+async def test_what_is_ordered_while_a_machine_is_late_holds(home, monkeypatch):
+    monkeypatch.setattr(late, "SOON_SECONDS", 0.1)
+    monkeypatch.setattr(late, "AGAIN_SECONDS", 0.02)
+    monkeypatch.setattr(calls, "STREAM_START_SECONDS", 0.5)
+    monkeypatch.setattr(io_cluster, "OPEN_AGAIN_SECONDS", 0.05)
+    async with (
+        RealLabHost(home) as host,
+        RealLabWorker("quick", host.lab_ws_url, home / "quick"),
+        RealLabWorker("slow", host.lab_ws_url, home / "slow") as slow,
+        httpx.AsyncClient(base_url=host.http_base, timeout=60) as http,
+    ):
+        engine = host.host_engine
+        await host._wait_for(lambda: len(engine.alive_clients()) == 2, "the machines")
+        machine = SlowMachine(slow)
+
+        async def start(name: str, node: str) -> tuple[str, str]:
+            made = await ask(
+                http,
+                "POST",
+                "/sessions/active/creature",
+                config_path=a_creature(home, name),
+                on_node=node,
+            )
+            return made["session_id"], made["creatures"][0]["creature_id"]
+
+        async def channels() -> set[str]:
+            rows = await ask(http, "GET", f"{topology}/channels")
+            return {row["name"] for row in rows}
+
+        async def in_time(fits) -> None:
+            async with asyncio.timeout(PATIENCE):
+                while not await fits():
+                    await asyncio.sleep(0.05)
+
+        (session, ant), (part, cat) = await start("ant", "quick"), await start(
+            "cat", "slow"
+        )
+        named = f"/sessions/active/terrariums/{session}/rename"
+        await ask(http, "POST", named, name="Harbour")
+        topology = f"/sessions/topology/{session}"
+
+        # The team is called as the user called it last, also where that comes late.
+        machine.seconds = 0.3
+        joined = {"sender": ant, "receiver": cat, "channel": "wide"}
+        await ask(http, "POST", f"{topology}/connect", **joined)
+        await ask(http, "POST", named, name="Lighthouse")
+
+        async def is_called_so() -> bool:
+            return slow.engine._session_stores[part].meta["name"] == "Lighthouse"
+
+        await in_time(is_called_so)
+
+        # A creature there that nobody has listed yet is found by its id, and a channel
+        # that only the machine has gets its new name.
+        dog = await slow.engine.add_creature(AgentConfig(name="dog"), graph=part)
+        await slow.engine.connect(cat, dog.creature_id, channel="own")
+        await ask(http, "POST", f"{topology}/channels/own/rename", name="mine")
+        assert {"wide", "mine"} <= set(slow.engine.get_graph(part).channels)
+        assert "own" not in slow.engine.get_graph(part).channels
+
+        async def shows_the_new_name() -> bool:
+            return {"wide", "mine"} <= (
+                there := await channels()
+            ) and "own" not in there
+
+        await in_time(shows_the_new_name)
+        whole = f"/sessions/active/{session}"
+        await ask(http, "DELETE", f"{whole}/creatures/{dog.creature_id}")
+        assert dog.creature_id not in slow.engine._creatures
+
+        # The chat goes on while the stream of the late one does not open.
+        base = host.http_base.replace("http", "ws")
+        chat = f"{base}/ws/sessions/{session}/creatures/{ant}/chat"
+        async with websockets.connect(chat, open_timeout=PATIENCE) as ws:
+
+            async def answers(name: str) -> None:
+                said = {"type": "input", "content": "Hello", "target": ids[name]}
+                await ws.send(json.dumps({**said, "event_id": f"to-{name}"}))
+                while True:
+                    frame = json.loads(await ws.recv())
+                    if frame["type"] == "text" and frame.get("source") == name:
+                        return
+
+            async def was_tried_again() -> bool:
+                return machine.refused > 1
+
+            ids = {"ant": ant, "cat": cat}
+            await in_time(was_tried_again)
+            await asyncio.wait_for(answers("ant"), PATIENCE)
+            machine.opens.set()
+            await asyncio.wait_for(answers("cat"), PATIENCE)
+        assert set(slow.engine._creatures) == {cat}
+        assert (await ask(http, "GET", whole))["name"] == "Lighthouse"
 
 
 @pytest.fixture
