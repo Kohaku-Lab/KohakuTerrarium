@@ -49,6 +49,7 @@ def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch)
         "exit_code": 9,
         "next_try": 612,
         "left_out": ["walk"],
+        "hangs": False,
         "disk_full": False,
     }
     started = []

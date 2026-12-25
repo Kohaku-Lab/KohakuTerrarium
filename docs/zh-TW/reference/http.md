@@ -646,7 +646,8 @@ job 不存在時回傳 404。
 生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（沒有重新開啟的工作階段）和 `next_try`（KT 何時再啟動停下的程序，
-自 1970 年起的秒數，否則為 `null`）。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
+自 1970 年起的秒數，否則為 `null`）。`busy` 的程序沒有回應的時間比 `KT_LOOP_END_SECONDS` 還多
+10 秒時，`hangs` 為 true；頁面這時會提供重新啟動，被結束的輪次等使用者決定。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
