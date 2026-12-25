@@ -1,5 +1,6 @@
 """What both computer tools share: finding the session, and the shape of an answer."""
 
+import base64
 from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -10,8 +11,9 @@ from kohakuterrarium.builtins.tools.waiting import tell_waiting
 from kohakuterrarium.computer.access import ComputerAccess, computer_access
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.protocol import AtWork, Region
+from kohakuterrarium.computer.sound.recording import Heard
 from kohakuterrarium.computer.steps.beside import Tell
-from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.message import ContentPart, FilePart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -148,9 +150,11 @@ class ComputerTool(BaseTool):
         reader: Reader,
         *,
         extra: list[tuple[str, bytes, Region | None]] | None = None,
+        sounds: list[tuple[str, Heard]] | None = None,
     ) -> ToolResult:
-        """``lines``, what the look tells in words, and the pictures of a seeing model."""
-        parts: list[ContentPart] = []
+        """``lines``, what the look tells in words, the sounds as files that are given,
+        and the pictures of a seeing model."""
+        parts: list[ContentPart] = [_file(*one) for one in sounds or ()]
         if reader.sees:
             now = (NOW, look.picture, look.region)
             for name, png, region in [*(extra or []), now]:
@@ -164,6 +168,14 @@ class ComputerTool(BaseTool):
             exit_code=0,
             metadata={METADATA_KEY: MEDIA_POLICY.to_dict()},
         )
+
+
+def _file(step: str, heard: Heard) -> FilePart:
+    return FilePart(
+        name=f"sound of step {step}.wav",
+        mime="audio/wav",
+        data_base64=base64.b64encode(heard.wav).decode("ascii"),
+    )
 
 
 def _in_words(look: "Look") -> list[str]:
