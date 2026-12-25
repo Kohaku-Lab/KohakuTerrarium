@@ -158,13 +158,12 @@ export const raiseAPI = {
   sizes: (name) => run(() => http.get(raised(name, "/sizes"))),
   /** Its skills with their text as `body`. */
   skills: (name) => run(() => http.get(raised(name, "/skills"))),
-  /** What a tool of the creature on trial says of itself: `{description, params, fault}`. */
-  tool: (name, tool) =>
-    run(() =>
-      http.get(raised(name, `/tools/${encodeURIComponent(tool)}`), {
-        timeout: SLOW_READ_TIMEOUT_MS,
-      }),
-    ),
+  /** One part, `kind` is tool, subagent, plugin or skill: `{description, origin, file, own, module, users, …}`. */
+  part: (name, kind, part) =>
+    run(() => http.get(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`))),
+  /** Write `{source}`, `{form}`, `{prompt}` or, of a skill, `{description, body}`; answers with the part. */
+  writePart: (name, kind, part, change) =>
+    run(() => http.put(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), change)),
   /** Call a tool once as the creature on trial: `{ok, output, error, line, seconds}`. */
   tryTool: (name, tool, args) =>
     run(() =>

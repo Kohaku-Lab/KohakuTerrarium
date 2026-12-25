@@ -102,10 +102,16 @@ and how much each adds to what the creature reads every time. **Add** puts it in
 A click on a part opens its page:
 
 - **A tool**: what it is given and what comes back, when to use it, and beside that **Try it alone**,
-  which calls it once with what you fill in, in the folder of the trial. Below stands its code.
+  which calls it once with what you fill in, in the folder of the trial. Below stands its code,
+  which you change right there when it is yours.
 - **A plugin**: where in a turn it steps in, its settings, and **With it and without it**: the
   creature answers the same question twice, and both answers stand beside each other.
-- **A sub-agent**, **a skill**, **an MCP server**: what it says or can do, and its settings.
+- **A sub-agent**: who it is, when it is sent, its tools and its model.
+- **A skill**: its text, and when the creature reads it.
+- **An MCP server**: how it is reached and what it can do.
+
+Each page ends with who else in the project has the part: code that several creatures share changes
+for all of them.
 
 A tool that comes with KT or a package is not changed for everybody: **Make its own one** has the
 keeper write a version that only this creature has.

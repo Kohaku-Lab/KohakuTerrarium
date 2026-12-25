@@ -12,7 +12,7 @@
       <template #design>
         <DesignNotes :copying="copying" @copy="onCopy" />
         <template v-if="creature.saved">
-          <PartPage v-if="part" :row="part" />
+          <PartPage v-if="part" :key="`${creatureNameProp}/${part.kind}:${part.name}`" :row="part" />
           <CreatureDesign v-else />
         </template>
       </template>

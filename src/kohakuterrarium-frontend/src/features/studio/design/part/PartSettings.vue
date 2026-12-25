@@ -1,8 +1,7 @@
 <template>
   <section v-if="kind === 'plugin' || params.length" class="st-part" data-test="design-settings">
     <PartHead icon="i-carbon-settings" :title="t('design.settings.title')" />
-    <p v-if="error" class="kt-text-caption text-coral [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
-    <template v-else-if="row.entry">
+    <template v-if="row.entry">
       <ModuleEditForm v-if="declared && Object.keys(declared).length" part-of-draft :name="row.name" :schema="declared" :values="values" :presentation="presentation" :submit-fn="take" data-test="slot-options" @applied="values = $event.options" />
       <div v-else-if="!declared && params.length" class="flex flex-col gap-3">
         <SchemaFormField v-for="p in params" :key="p.name" :param="p" :model-value="read(p.name)" @change="write(p.name, $event)" />
@@ -33,16 +32,17 @@ const props = defineProps({
   /** "tool" or "plugin". */
   kind: { type: String, required: true },
   row: { type: Object, required: true },
+  /** What the server says a plugin takes, `{params, schema}`; null until it is there. */
+  options: { type: Object, default: null },
 })
 
-/** How far it may go is set where the creature works. */
+/** How far a tool may go, and how it is run, is set where the creature works. */
 const LIMITS = ["timeout", "background_after", "max_output", "notify_controller_on_background_complete"]
 
 const { t, locale } = useI18n()
 const { creature } = useDesign()
 
 const loading = ref(true)
-const error = ref("")
 const params = ref([])
 /** The options a plugin says itself, or null. */
 const declared = ref(null)
@@ -80,18 +80,26 @@ watch(
   { immediate: true },
 )
 watch(
+  () => props.options,
+  (told) => {
+    if (!isPlugin.value) return
+    declared.value = told?.schema || null
+    params.value = told?.params || []
+    loading.value = !told
+  },
+  { immediate: true },
+)
+watch(
   () => [props.row.name, props.row.entry?.type, props.row.entry?.module, props.row.entry?.class],
   async () => {
+    if (isPlugin.value) return
     const { entry, name } = props.row
     loading.value = true
-    error.value = ""
     try {
-      const found = await schemaAPI.moduleSchema({ kind: `${props.kind}s`, name, type: entry?.type || "builtin", module: entry?.module || null, class_name: entry?.class || entry?.class_name || null })
-      declared.value = found?.schema || null
+      const found = await schemaAPI.moduleSchema({ kind: "tools", name, type: entry?.type || "builtin", module: entry?.module || null, class_name: entry?.class || entry?.class_name || null })
       params.value = (found?.params || []).filter((one) => !LIMITS.includes(one.name))
-    } catch (err) {
-      error.value = isPlugin.value ? err?.message || String(err) : ""
-      declared.value = null
+    } catch {
+      // Its page says elsewhere what is wrong with it.
       params.value = []
     } finally {
       loading.value = false

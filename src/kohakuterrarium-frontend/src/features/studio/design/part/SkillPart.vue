@@ -34,7 +34,11 @@ import { useDesign } from "@/features/studio/design/useDesign"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A skill: its text, and when the creature reads it. One of the creature's own is written here. */
-const props = defineProps({ row: { type: Object, required: true } })
+const props = defineProps({
+  row: { type: Object, required: true },
+  /** Of `usePart`; its text is written with the creature. */
+  at: { type: Object, default: undefined },
+})
 
 const { t } = useI18n()
 const { creature, units } = useDesign()
