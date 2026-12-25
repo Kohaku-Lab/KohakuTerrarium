@@ -333,7 +333,7 @@ asyncio.run(main())
 
 頻道（生物決定說不說）和輸出接線（每次自動送）已經夠現在大部分團隊用。kt-biome 的生態瓶兩種都用：固定步驟接線，看情況和團隊聊天用頻道。
 
-還沒定的：畫面上接線事件沒有頻道清楚；接線不能分岔，要不要加條件看實際使用再決定；只送最後回答還是連過程一起送也是。都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+還沒定的：畫面上接線事件沒有頻道清楚；接線不能分岔，要不要加一個小小的 `when:` 條件，看實際使用再決定；只送最後一輪回答（`last_round`）、連前面幾輪一起送（`all_rounds`），還是送摘要，也還沒定。都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 一隻自己就能拆開工作的話，用 **sub-agent** 比較簡單，大部分「只是想把 context 分開」的情況都是。真的需要不同生物合作、每隻也要能單獨跑時才用生態瓶。
 
