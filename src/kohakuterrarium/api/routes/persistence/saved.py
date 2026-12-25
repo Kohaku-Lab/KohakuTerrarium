@@ -367,7 +367,8 @@ async def list_sessions(
     ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
     session, and without ``gems`` the sessions that Gems live in are left out.
     Without ``hidden`` the sessions the user put away are, unless they run or ask, and
-    so are the conversations of Studio; the answer counts them; with ``pinned_first`` the pinned ones stand before the rest.
+    so are the conversations of Studio; the answer counts them. With ``pinned_first``
+    the pinned ones stand before the rest.
     """
     return await saved_rows(
         request.app,
