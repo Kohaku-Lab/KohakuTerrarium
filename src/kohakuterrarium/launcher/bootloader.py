@@ -116,7 +116,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Open the splash window with a scripted progress sequence.",
     )
-    known, _ = parser.parse_known_args(argv)
+    known, rest = parser.parse_known_args(argv)
+    known.command = rest[0] if rest else ""
     return known
 
 
@@ -206,6 +207,8 @@ def _prepare(
         )
         return PrepareResult(exit_code=0, done=True)
 
+    # What was installed here, the newest last.
+    told: list[UpdateResult] = []
     pointer = read_active_pointer()
     if pointer is None:
         # First installation can block on extraction, download, and smoke
@@ -223,14 +226,18 @@ def _prepare(
         if pointer is None:
             log.error("launcher: first_install reported ok but pointer absent")
             return _broken(7, "post-install pointer absent")
+        told.append(install_result)
     else:
         adopted = adopt_newer_bundle(progress)
         if not adopted.ok:
             log.warning("launcher: bundled release not adopted (%s)", adopted.error)
         elif adopted.skipped_reason is None:
             log.info("launcher: adopted bundled release %s", adopted.version)
+            told.append(adopted)
         pointer = read_active_pointer() or pointer
-        update_result = maybe_update(progress)
+        # That command itself decides about the version.
+        updates = args.command != "self-update"
+        update_result = maybe_update(progress) if updates else UpdateResult(ok=True)
         if not update_result.ok:
             log.warning(
                 "launcher: maybe_update reported failure (%s); "
@@ -242,6 +249,7 @@ def _prepare(
                 "launcher: maybe_update installed %s (auto mode)",
                 update_result.version,
             )
+            told.append(update_result)
             pointer = read_active_pointer()
             if pointer is None:
                 log.error("launcher: post-update pointer absent")
@@ -260,9 +268,12 @@ def _prepare(
                 log.error("launcher: no installed release runs: %s", result.error)
                 return _not_started(result)
             version = result.version
+            told.append(result)
         log.warning(
             "launcher: %s does not run here; running %s", pointer.version, version
         )
+    if told and in_terminal():
+        _say_installed(told[-1])
     target = version_dir(version)
     site = site_packages_dir(target)
     if not site.is_dir():
@@ -303,11 +314,14 @@ def _prepare_package(
         return PrepareResult(
             exit_code=5, error=str(e), said=said(trouble_of(e), package)
         )
+    version = str(read_manifest(tree).get("version") or tree.name)
+    if args.reset_runtime:
+        _say_installed(UpdateResult(ok=True, version=version))
     return PrepareResult(
         done=args.reset_runtime or args.no_exec,
         version_root=tree,
         site_packages=site_packages_dir(tree),
-        version=str(read_manifest(tree).get("version") or tree.name),
+        version=version,
     )
 
 

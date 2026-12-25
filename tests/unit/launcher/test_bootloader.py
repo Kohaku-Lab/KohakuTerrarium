@@ -78,7 +78,7 @@ def test_install_mode_installs_with_text_progress_and_exits(
     assert tree_ops.read_active_pointer().version == "9.9.9"
     assert settings.load().channel == "nightly"
     err = capsys.readouterr().err
-    assert "100.0%" in err and "9.9.9 is installed" in err
+    assert "95.0%" in err and err.count("9.9.9 is installed") == 1
 
     # A release that lost a file is put in place again.
     core = paths.site_packages_dir(paths.version_dir("9.9.9")) / "kohakuterrarium"
@@ -88,7 +88,7 @@ def test_install_mode_installs_with_text_progress_and_exits(
     assert again.done and again.exit_code == 0
     assert (core / "__init__.py").is_file()
     err = capsys.readouterr().err
-    assert "100.0%" in err and "9.9.9 is installed" in err
+    assert "95.0%" in err and err.count("9.9.9 is installed") == 1
 
     refused = bootloader.prepare(["--install", "--feed-url", "http://example.com"])
     assert refused.done and refused.exit_code == 2
@@ -96,6 +96,27 @@ def test_install_mode_installs_with_text_progress_and_exits(
     local = bootloader.prepare(["--install", "--feed-url", "http://127.0.0.1:9"])
     assert settings.load().feed.url == "http://127.0.0.1:9"
     assert local.exit_code == 5
+
+
+def test_who_goes_back_to_an_older_version_hears_only_of_that_one(
+    ship, capsys, monkeypatch
+):
+    """The start of the command does not look for a newer one with automatic updates."""
+    ship("9.9.9")
+    monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+    assert bootloader.prepare([]).version == "9.9.9"
+    assert capsys.readouterr().err.count("9.9.9 is installed") == 1
+    chosen = settings.load()
+    chosen.update.mode = "auto-on-launch"
+    settings.save(chosen)
+    asked = []
+    monkeypatch.setattr(
+        update_runner, "resolve_feed", lambda *_a, **_k: asked.append(1) or 1 / 0
+    )
+    assert bootloader.prepare(["self-update", "--rollback"]).version == "9.9.9"
+    assert not asked and "installed" not in capsys.readouterr().err
+    with pytest.raises(ZeroDivisionError):
+        bootloader.prepare(["serve"])
 
 
 def test_progress_of_the_caller_replaces_the_splash(ship, monkeypatch):

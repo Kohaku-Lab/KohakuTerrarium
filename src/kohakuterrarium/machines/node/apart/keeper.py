@@ -300,7 +300,7 @@ class NodeKeeper:
                 order = await self._order(why, left_out)
                 process = NodeProcess(order)
             except Exception:
-                logger.exception("the node process cannot be started")
+                logger.warning("the node process cannot be started", exc_info=True)
                 await self._stay_stopped(pid=None)
                 continue
             self._process, self._boot_id = process, order.boot_id
@@ -312,7 +312,8 @@ class NodeKeeper:
             at_work = await asyncio.to_thread(self._at_work, order.boot_id)
             now = self._clock.now()
             left_out = self._crashes.add(now, now - begun, at_work)
-            logger.error(
+            # Whoever shows the state says it to the user: the page, or the terminal.
+            logger.warning(
                 "the node process ended",
                 pid=process.pid,
                 exit_code=code,
@@ -362,7 +363,7 @@ class NodeKeeper:
             if coming.done():
                 self._change(state=READY)
             elif not process.ended.done():
-                logger.error("the node process does not connect", pid=process.pid)
+                logger.warning("the node process does not connect", pid=process.pid)
                 return await process.stop(0)
             return await asyncio.shield(process.ended)
         finally:
