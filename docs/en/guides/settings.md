@@ -45,7 +45,8 @@ choose on a device afterwards stays there.
 
 Everything else on the settings pages belongs to KT and is the same everywhere.
 
-A browser shows notifications only after you allowed them there. The desktop app
+A browser shows notifications only after you allowed them there. It can also get them
+[while KT is closed](use-from-outside.md#notifications-while-kt-is-closed). The desktop app
 needs no such step.
 
 What waits for you has one count, in all sessions, Gems and agents that manage KT: at **For
