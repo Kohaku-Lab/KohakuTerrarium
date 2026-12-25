@@ -99,6 +99,8 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   let frame = null
   let waiting = null
   let resting = null
+  // When the reader last scrolled.
+  let scrolledAt = 0
   // The offset the view has while far rows leave it; null while none do.
   let still = null
   // How many rows were mounted when it was last looked whether some are far below.
@@ -164,22 +166,30 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     })
   }
 
-  /** Rows came above a reader who scrolls: as many of those far below leave, and some more. */
-  function leaveBelow(el) {
+  /**
+   * Rows came above a reader who scrolls: as many of those far below leave, and some more.
+   * True when that is enough for one frame, as it is on a slow computer.
+   */
+  function leaveBelow() {
+    const el = view()
+    if (!el) return false
     const count = windowEnd.value - windowStart.value
     if (count < counted + LEAVING) {
       counted = Math.min(counted, count)
-      return
+      return false
     }
     counted = count
     const { last } = far(el)
-    if (windowEnd.value - last < LEAVING || inUse(el, windowStart.value, last)) return
+    if (windowEnd.value - last < LEAVING || inUse(el, windowStart.value, last)) return false
     showRows(windowStart.value, Math.max(last, windowEnd.value - 2 * LEAVING))
     counted = windowEnd.value - windowStart.value
+    return slow()
   }
 
   async function tidy() {
     resting = null
+    const left = scrolledAt + REST_MS - performance.now()
+    if (left > 0) return void (resting = setTimeout(tidy, left))
     const el = view()
     if (!el) return
     const { first, last } = far(el)
@@ -214,11 +224,9 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
       if (view()?.scrollTop === still) return
       still = null
     }
-    const el = view()
-    if (el) leaveBelow(el)
     follow()
-    clearTimeout(resting)
-    resting = setTimeout(tidy, REST_MS)
+    scrolledAt = performance.now()
+    resting ??= setTimeout(tidy, REST_MS)
   }
 
   /** Messages came at the end: a reader who rests above keeps no more rows for them. */
@@ -226,5 +234,16 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     if (view()) resting ??= setTimeout(tidy, REST_MS)
   }
 
-  return { arrived, follow, hidesEnd, indexOf, makeRoom, putBack, scrolled, showAround, stop }
+  return {
+    arrived,
+    follow,
+    hidesEnd,
+    indexOf,
+    leaveBelow,
+    makeRoom,
+    putBack,
+    scrolled,
+    showAround,
+    stop,
+  }
 }

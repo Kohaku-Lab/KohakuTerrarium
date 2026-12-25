@@ -47,6 +47,7 @@ import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
 import { takeShow } from "@/platform/device/phoneApp"
 import { installHeardParts } from "@/platform/device/heardParts"
+import { installInStep } from "@/platform/device/inStep"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
@@ -137,6 +138,7 @@ async function bootstrap() {
   installArrowKeys()
   installPlainFields()
   installHeardParts()
+  installInStep()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()

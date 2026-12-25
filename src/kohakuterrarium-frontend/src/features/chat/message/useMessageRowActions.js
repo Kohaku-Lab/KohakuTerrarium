@@ -65,7 +65,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
   let alive = true
   onScopeDispose(() => {
     alive = false
-    clearTimeout(copiedTimer)
+    if (copiedTimer) clearTimeout(copiedTimer)
   })
 
   const { getViewOwner: seamOwner, saverFor, droppedReference } = useMessageActions() || {}
