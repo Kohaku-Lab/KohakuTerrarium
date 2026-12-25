@@ -113,9 +113,12 @@ the other `kt` commands in the test process and returns what they print
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).
-The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
-with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
-machines` for `tests/e2e/machines/`.
+Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)`);
+`scripts/ci_parts.py` puts every test file into one part by its size, and
+`PARTS` in `scripts/ci_matrix.py` says how many there are.
+The e2e tier runs in three Linux jobs (`test-e2e`, Python 3.13): two for `one
+machine` with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and
+`several machines` for `tests/e2e/machines/`.
 Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
 ```bash
