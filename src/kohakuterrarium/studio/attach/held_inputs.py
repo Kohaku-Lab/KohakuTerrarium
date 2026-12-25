@@ -6,7 +6,11 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT
+from kohakuterrarium.studio.node.attach.input_ops import (
+    ANSWERS,
+    CONFIRMS_INPUT,
+    answers_before,
+)
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
@@ -123,6 +127,16 @@ def take_back(service: Any, creature_id: str, event_id: str) -> bool:
     return False
 
 
+def take_answer_back(service: Any, creature_id: str, event_id: str) -> None:
+    """Have no waiting input carry the answer to the question ``event_id`` any more."""
+    for message in _held(service, creature_id):
+        given = answers_before(message.body["frame"])
+        left = [one for one in given if one.get("event_id") != event_id]
+        if len(left) < len(given):
+            message.body["frame"] = {**message.body["frame"], ANSWERS: left}
+            service.messages.keep(message)
+
+
 __all__ = [
     "ChatPlace",
     "addressee",
@@ -130,6 +144,7 @@ __all__ = [
     "input_message",
     "inputs_of_session",
     "saved_addressee",
+    "take_answer_back",
     "take_back",
     "waiting_inputs",
 ]
