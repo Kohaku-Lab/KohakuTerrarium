@@ -121,7 +121,10 @@ every stop and expect nothing.
 - `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
   approvals and refusals do.
 - A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
-  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then, but not while
+  the turn waits for the user.
+- What asks is a group whose name is the question and what its answer waits for, so that whoever comes to its first button
+  hears both.
 - A page has one `main`. What opens over it takes the focus and gives it back.
 
 ## Sizes of text
