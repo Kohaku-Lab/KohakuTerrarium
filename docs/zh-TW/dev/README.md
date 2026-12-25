@@ -17,6 +17,7 @@ tags:
 - [內部結構](internals.md)：執行時各部分怎麼接在一起：事件佇列、控制器、工具、子代理和外掛。
 - [相依圖](dependency-graph.md)：哪個模組可以匯入哪個，以及檢查它的測試。
 - [前端](frontend.md)：Vue 3 網頁介面怎麼分、狀態放在哪裡、怎麼連 WebSocket。
+- [什麼在等使用者](what-waits.md)：頁面、ktui 和外面每一個「有問題沒回答」的標記背後的同一份狀態。
 - [各語言的用詞](../../en/dev/languages.md)（英文）：每種語言用哪些詞、文字放在哪裡。
 - [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼，以及 `ScriptedLLM` 等工具怎麼用。
 - [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面視窗裡試你的修改。

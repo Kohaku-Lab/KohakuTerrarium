@@ -173,12 +173,25 @@ class Desk:
 
     # The book
 
-    def ask(self, text: str) -> None:
+    def ask(self, text: str, version: str) -> None:
         """Ring with a question that stands in its own session; the chat apps get it too."""
-        self._ring(text, [])
+        self._ring(text, [], question=version)
         self._changed()
 
-    def _ring(self, text: str, files: list[str]) -> dict[str, Any]:
+    def note_answers(self) -> None:
+        """Count what rings, or will, for a question as known once that waits no more."""
+        results = self._folder.results
+        asked = [one for one in results if one.get("question") and not one["opened"]]
+        if not asked or self.agent is None:
+            return
+        open_ones = {
+            one.id for one in self.agent.output_router.widgets.questions.open()
+        }
+        for result in asked:
+            if result["question"] not in open_ones:
+                results.opened(result["id"], now=self._now())
+
+    def _ring(self, text: str, files: list[str], question: str = "") -> dict[str, Any]:
         reasons = (self._gem.state.open_wake or {}).get("reasons", [])
         result = self._folder.results.add(
             text,
@@ -186,6 +199,7 @@ class Desk:
             settings=self._gem.settings,
             files=files,
             awaited=GIVEN in reasons or ASKED in reasons,
+            question=question,
         )
         self.places.told(result)
         return result

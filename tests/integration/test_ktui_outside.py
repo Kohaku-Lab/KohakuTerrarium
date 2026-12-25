@@ -15,7 +15,6 @@ from kohakutui import App
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.builtins.ktui import interactions, shell
-from kohakuterrarium.builtins.ktui.asked import managers
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
@@ -119,7 +118,6 @@ def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
     sessions.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
     monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
-    monkeypatch.setattr(managers, "LOOKS_EVERY", 0.1)
     minds = Minds()
     install_llm_seam(monkeypatch, lambda: Mind(minds))
     for name in ("alice", "bob", "jewel"):

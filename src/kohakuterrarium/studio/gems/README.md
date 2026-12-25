@@ -35,6 +35,7 @@ gems/
 - `keep` also names who keeps the session. The API marks its rows `kept_by`, and the
   page shows it in History only: elsewhere the row of the Gems stands for it.
 - `view.py` lists under `questions` what the creature of a Gems asks and nobody answered yet; `user_answers` answers one.
+  The result that rings for it has its id as `question` and counts as opened once it is over (`Desk.note_answers`).
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).

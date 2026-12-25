@@ -122,6 +122,9 @@ class RemoteSession(FrameDispatch):
         self._rejoin_wanted = False
         # whether the server says when the session changed, and when it was looked at last
         self.hears = False
+        # The lists of what waits for the user that the server has news of.
+        self.asked: set[str] = set()
+        self.asked_news = asyncio.Event()
         self._looked_at = 0.0
         # whether the server runs the session
         self.running = True
@@ -405,6 +408,12 @@ class RemoteSession(FrameDispatch):
         """Reads who is in the session, and its channels."""
         async with self._refreshing:
             await self._refresh(announce)
+
+    def tell_asked(self, kinds: Iterable[str]) -> None:
+        """Have the lists of ``kinds`` read again."""
+        if changed := set(kinds):
+            self.asked |= changed
+            self.asked_news.set()
 
     async def _refresh(self, announce: bool) -> None:
         before = self.session_id

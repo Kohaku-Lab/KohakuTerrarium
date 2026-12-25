@@ -10,10 +10,12 @@ import { askedId } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
+import { feedHears, hearHidden, watchKind } from "@/platform/ws/serverChanges/feed"
 
-// While the page is hidden nobody else reads the list, which its title, its icon, the tray
-// and the notifications go by.
+// While the page is hidden nobody else reads the lists, which its title, its icon, the tray
+// and the notifications go by: at the word of the server, and so often without it.
 export const LOOK_MS = 30000
+const LISTS = ["open_sessions", "symbionts"]
 
 export function useWaitingNotices() {
   const conversations = useConversationsStore()
@@ -53,12 +55,33 @@ export function useWaitingNotices() {
     immediate: true,
   })
 
-  const timer = setInterval(() => {
+  /** Whether something outside the page shows what waits. */
+  function isShown() {
     const told = state.notifyWaiting && state.systemNotifications
-    const shown = told || state.dynamicTitle || state.faviconBadge || hasDesktopHost()
-    if (!document.hidden || !shown) return
-    void conversations.fetchAll()
-    void symbionts.load()
+    return told || state.dynamicTitle || state.faviconBadge || hasDesktopHost()
+  }
+  // A phone lets a hidden page sleep; its notifications come from the server.
+  const sleeps = () => !!window.matchMedia?.("(pointer: coarse)").matches && !hasDesktopHost()
+  hearHidden(LISTS, () => isShown() && !sleeps())
+
+  const read = {
+    open_sessions: (told) => conversations.fetchAll({ force: told, told }),
+    symbionts: () => symbionts.load(),
+  }
+  const look = (kind, told = false) => document.hidden && isShown() && void read[kind](told)
+  const stops = LISTS.map((kind) =>
+    watchKind(kind, {
+      watching: (same) => same || look(kind),
+      changed: () => look(kind, true),
+      down: () => {},
+    }),
+  )
+  const timer = setInterval(() => {
+    for (const kind of LISTS) if (!feedHears(kind)) look(kind)
   }, LOOK_MS)
-  onScopeDispose(() => clearInterval(timer))
+  onScopeDispose(() => {
+    clearInterval(timer)
+    hearHidden([], () => false)
+    for (const stop of stops) stop()
+  })
 }

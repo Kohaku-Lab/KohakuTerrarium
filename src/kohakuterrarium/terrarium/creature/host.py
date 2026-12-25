@@ -251,12 +251,12 @@ class Creature:
         return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
 
     def _turn_changed(self) -> None:
-        """Tell ``on_turn`` when the turn or the question is another than it was told."""
+        """Tell ``on_turn`` when the turn or what it asks is other than it was told."""
         in_turn = self._turn_observer.in_turn
         widgets = self.agent.output_router.widgets
         if in_turn:
             widgets.questions.goes_on()
-        asks = widgets.has_pending_reply()
+        asks = widgets.open_asks()
         outage = self.agent.outage.told()
         open_ones = [question["id"] for question in widgets.questions.listed]
         now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
