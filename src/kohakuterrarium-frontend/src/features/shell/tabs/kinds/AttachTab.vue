@@ -39,6 +39,7 @@ import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -228,7 +229,7 @@ async function resumeSaved() {
     await conversations.resume(savedRow.value)
     await loadInstance()
   } catch (err) {
-    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    tellNotResumed(t, err)
   } finally {
     loading.value = false
   }

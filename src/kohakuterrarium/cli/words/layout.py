@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 from unicodedata import east_asian_width
 
@@ -38,4 +39,27 @@ def facts(rows: Iterable[tuple[str, Any]], indent: str = "  ") -> list[str]:
     ]
 
 
-__all__ = ["cells", "facts", "wrapped"]
+def table(head: Iterable[str], rows: Iterable[Iterable[Any]]) -> list[str]:
+    """The lines of a table: its head, a rule, and ``rows`` with their columns aligned."""
+    names = list(head)
+    lines = [names, *([str(value) for value in row] for row in rows)]
+    widths = [max(cells(line[at]) for line in lines) for at in range(len(names))]
+    lines.insert(1, ["-" * width for width in widths])
+    return [
+        "  ".join(
+            text + " " * (width - cells(text)) for text, width in zip(line, widths)
+        ).rstrip()
+        for line in lines
+    ]
+
+
+def moment(written: str | None) -> str:
+    """A time kept as ISO text, to the minute and as the clock here shows it."""
+    return (
+        f"{datetime.fromisoformat(written).astimezone():%Y-%m-%d %H:%M}"
+        if written
+        else "-"
+    )
+
+
+__all__ = ["cells", "facts", "moment", "table", "wrapped"]

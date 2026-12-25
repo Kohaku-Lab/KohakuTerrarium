@@ -22,6 +22,7 @@ from kohakuterrarium.cli.serve import (
     loopback_url,
     start_lock,
 )
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.utils.process_identity import Match, is_running
 
@@ -82,7 +83,8 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         status = _wait_until_bound(pid, timeout=60.0)
         if status == "dead":
             _remove_runtime_files()
-            raise RuntimeError(f"the KT server did not start (log: {log_path()})")
+            failed = "The KT server did not start. Its log: {path}"
+            raise RuntimeError(say(failed, path=log_path()))
         found = _running(_load_state())
         if not found["url"]:
             found["url"] = loopback_url(f"http://{args.host}:{args.port}")
@@ -93,7 +95,8 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
             if not is_running(pid):
                 break
             time.sleep(0.5)
-        raise RuntimeError(f"the KT server is not answering (log: {log_path()})")
+        silent = "The KT server does not answer. Its log: {path}"
+        raise RuntimeError(say(silent, path=log_path()))
 
 
 __all__ = ["ON_DEMAND_IDLE_EXIT", "ensure_server"]

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.studio.persistence.session_index.entry import _max_mtime_with_wal
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex

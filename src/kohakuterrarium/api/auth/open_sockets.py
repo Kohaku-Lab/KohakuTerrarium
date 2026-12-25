@@ -99,7 +99,7 @@ class OpenSockets:
     def of(self, user_id: int | None, login: str = "") -> Iterator[_Socket]:
         """Count a new connection of ``user_id``, or of nobody, as open while inside.
 
-        ``login`` is the browser session it came with, if any.
+        ``login`` names the login of the account that opened it.
         """
         socket = _Socket(login)
         with self._lock:
@@ -113,15 +113,16 @@ class OpenSockets:
                 if not left:
                     del self._open[user_id]
 
-    def end(self, user_id: int) -> None:
-        """End every open connection of ``user_id``."""
+    def end(self, user_id: int, *, but: str = "") -> None:
+        """End every open connection of ``user_id``, except those of the login ``but``."""
         with self._lock:
             sockets = list(self._open.get(user_id, ()))
         for socket in sockets:
-            socket.end()
+            if not but or socket.login != but:
+                socket.end()
 
     def end_login(self, login: str) -> None:
-        """End every open connection that came with the browser session ``login``."""
+        """End every open connection that the login ``login`` has."""
         for socket in self._all():
             if socket.login == login:
                 socket.end()

@@ -9,6 +9,7 @@ returns "unavailable".
 
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     parse_slash_command,
@@ -150,11 +151,16 @@ async def _dispatch_engine_command(
     try:
         result = await cmd.execute(args or "", cmd_context)
     except Exception as exc:
-        tui.add_system_notice(str(exc), command=f"/{name}", error=True, target=target)
+        tui.add_system_notice(
+            reason_of(exc), command=f"/{name}", error=True, target=target
+        )
         return True
     if result is None:
         tui.add_system_notice(
-            f"Unknown command: /{name}", command=f"/{name}", error=True, target=target
+            say("Unknown command: /{name}", name=name),
+            command=f"/{name}",
+            error=True,
+            target=target,
         )
     elif getattr(result, "error", None):
         tui.add_system_notice(

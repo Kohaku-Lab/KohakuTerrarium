@@ -1,7 +1,8 @@
 """``/api/remote-access``: the switch, pairing and devices.
 
 Whoever runs this KT may use them from anywhere. A new device is allowed by somebody KT
-knows: at the computer, on a paired device, or signed in as an administrator.
+knows: at the computer, on a paired device, or signed in as an administrator. Somebody
+with an account lets their own phones in, see :mod:`.own_phones`.
 """
 
 from typing import Any
@@ -25,6 +26,7 @@ from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.agents.routes import router as agents_router
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.own_phones import router as own_phones_router
 from kohakuterrarium.api.remote_access.rules import (
     answers,
     may_answer,
@@ -37,6 +39,7 @@ from kohakuterrarium.api.routing import Router
 
 router = Router()
 router.include_router(agents_router, prefix="/agents")
+router.include_router(own_phones_router, prefix="/mine")
 
 
 class OpenRequest(BaseModel):

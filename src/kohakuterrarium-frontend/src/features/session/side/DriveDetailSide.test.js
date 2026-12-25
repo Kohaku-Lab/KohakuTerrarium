@@ -5,6 +5,7 @@ import { reactive } from "vue"
 
 const store = reactive({
   sessionId: "s1",
+  loaded: true,
   loading: false,
   selectedId: "d1",
   records: {},
@@ -82,6 +83,18 @@ describe("DriveDetailSide", () => {
     store.dismissConflict.mockClear()
     editor.vm.$emit("load-server")
     expect(store.dismissConflict).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes on showing its drive after the store was loaded anew, as when KT starts again", async () => {
+    open()
+    await flushPromises()
+    expect(store.select).not.toHaveBeenCalled()
+    Object.assign(store, { loaded: false, selectedId: null })
+    await flushPromises()
+    expect(store.select).not.toHaveBeenCalled()
+    store.loaded = true
+    await flushPromises()
+    expect(store.select.mock.calls).toEqual([["d1"]])
   })
 
   it("reads progress and deliveries again on a new revision and while shown, until the drive ends", async () => {

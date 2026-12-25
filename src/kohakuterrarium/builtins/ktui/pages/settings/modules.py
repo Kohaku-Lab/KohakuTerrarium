@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.settings.options import (
@@ -47,8 +48,7 @@ def module_service(shell: "KtuiShell") -> Any:
 def _about(module: dict) -> str:
     """What it is, where it comes from, and what it does."""
     kind = say("sub-agent") if module.get("type") == "subagent" else ""
-    origin = module.get("origin")
-    label = origin.get("label", "") if isinstance(origin, dict) else ""
+    label = said_origin(module, say)
     description = plain(ModuleWords(module, system_language()).about, 300)
     return " · ".join(part for part in (kind, label, description) if part)
 

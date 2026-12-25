@@ -39,7 +39,7 @@ async def test_command_answer_uses_existing_reader(monkeypatch, kind, answer):
         assert not prompt.done()
         lines.put(answer)
         result = await asyncio.wait_for(prompt, 1)
-        assert result.output == "Cancelled."
+        assert result.output == "cancelled"
         lines.put("ordinary")
         assert (await asyncio.wait_for(reader, 1)).content == "ordinary"
         assert len(reads) == 2

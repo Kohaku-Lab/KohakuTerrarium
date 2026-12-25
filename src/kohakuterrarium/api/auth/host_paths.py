@@ -23,16 +23,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.db import auth_db_path, connection
 from kohakuterrarium.api.auth.dependencies import (
-    SESSION_COOKIE_NAME,
     USER_SCOPE_KEY,
+    asking_of,
     get_auth_config,
     get_optional_user,
     holds_admin_token,
 )
+from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.kinds import HOST, folders_on
 from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
+from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.packages.locations import (
@@ -111,7 +113,8 @@ class HostPaths:
 
     Nobody but an operator (``everything``) may name KohakuTerrarium's own files,
     except installed packages, the local project, the default work folder and the
-    caller's own folder. A ``limited`` caller works in a folder and a project of
+    caller's own folder. Every account has a project of its own, but the first
+    administrator, who keeps the one the server had before. A ``limited`` caller works in a folder and a project of
     their own and in the ``named`` ones, and reads their saved sessions, installed
     packages, the server's local project and ``readable``; all else is closed.
     """
@@ -152,9 +155,18 @@ class HostPaths:
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
+    @cached_property
+    def has_own_project(self) -> bool:
+        """Whether the caller's project is another one than the server's (blocking)."""
+        if self._user_id is None:
+            return False
+        first = None if self.limited else first_admin()
+        return first is None or first.id != self._user_id
+
     def own_project(self, *, create: bool = False) -> Path:
-        """Where the caller keeps creatures of their own; without limits the local project."""
-        root = self._own_folder / "project" if self.limited else project_dir()
+        """Where the caller keeps creatures of their own (blocking)."""
+        own = self.has_own_project
+        root = self._own_folder / "project" if own else project_dir()
         return ensure_local_project(root) if create else root
 
     def shown(self, path: str) -> str:
@@ -377,7 +389,7 @@ def host_paths_for(conn: HTTPConnection, user: User | None) -> HostPaths:
         or (user is not None and user.role == "admin")
         or holds_admin_token(conn)
     ):
-        return HostPaths(everything=True)
+        return HostPaths(user.id if user is not None else None, everything=True)
     return user_paths(conn.app, user)
 
 
@@ -426,9 +438,10 @@ class HostPathMiddleware:
             paths = await run_in_threadpool(self._paths_of, conn)
             user = scope[USER_SCOPE_KEY]
         if scope["type"] == "websocket":
-            login = conn.cookies.get(SESSION_COOKIE_NAME, "") if user else ""
-            sockets = open_sockets(conn.app)
-            with sockets.of(user.id if user else None, login) as socket:
+            ticket = ticket_of(scope)
+            login = ticket.login if ticket else asking_of(conn).login
+            user_id = user.id if user else None
+            with open_sockets(conn.app).of(user_id, login) as socket:
                 await self._checked(conn, paths, *socket.wrap(receive, send))
             return
         await self._checked(conn, paths, receive, send)

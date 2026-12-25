@@ -11,6 +11,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
+from kohakuterrarium.api.auth.login_routes import router as login_router
 from kohakuterrarium.api.auth.users import create_user
 
 ANN = {"username": "ann", "password": "x"}
@@ -26,6 +27,7 @@ def server(tmp_path, monkeypatch):
     ensure_migrated()
     app = FastAPI()
     app.include_router(auth_router, prefix="/api/auth")
+    app.include_router(login_router, prefix="/api/auth")
 
     def browser(login=None, **auth):
         if auth or not hasattr(app.state, "auth_config"):
@@ -66,6 +68,7 @@ class TestCapabilities:
                 "mode": mode,
                 "registration": "invite_only",
             },
+            "contact": "",
         }
         assert "S1" not in answer.text and "S2" not in answer.text
 

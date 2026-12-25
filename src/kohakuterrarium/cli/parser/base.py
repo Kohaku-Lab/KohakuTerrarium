@@ -68,10 +68,29 @@ class Parser(argparse.ArgumentParser):
         if choice and choice["name"] == "COMMAND":
             self.exit(2, _no_such_command(**choice.groupdict()) + "\n")
         self.print_usage(sys.stderr)
-        said = _wrong_choice(choice) if choice else _in_words(message)
+        said = _wrong_choice(choice) if choice else self._no_command(message)
+        said = said or _in_words(message) + self._what_it_is(message)
         if choice and (meant := _written_apart(self.prog, choice["value"])):
             said += "\n" + say("Perhaps you meant: {command}", command=f"kt {meant}")
         self.exit(2, f"{self.prog}: {said}\n")
+
+    def _what_it_is(self, message: str) -> str:
+        """The help of the one thing that is missing, in parentheses."""
+        missing = values_of(_MISTAKES[1][0], message)
+        for action in self._actions if missing else ():
+            if missing["what"] in (action.dest, *action.option_strings) and action.help:
+                return f" ({say(action.help)})"
+        return ""
+
+    def _no_command(self, message: str) -> str | None:
+        """The commands that can follow, when none was given."""
+        missing = values_of(_MISTAKES[1][0], message)
+        for action in self._actions:
+            if isinstance(action, argparse._SubParsersAction) and missing:
+                if missing["what"] == action.dest:
+                    names = ", ".join(action.choices)
+                    return say("What to do is missing: {names}", names=names)
+        return None
 
 
 def add_home_dir(parser: argparse.ArgumentParser) -> None:

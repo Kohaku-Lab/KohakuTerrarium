@@ -3,6 +3,7 @@ import time
 from textual.message import Message
 from textual.widgets import Static
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui._safe_text import plain
 from kohakuterrarium.builtins.tui.widgets.helpers import _fmt_tokens
 
@@ -41,8 +42,8 @@ class RunningPanel(Static):
     PROMOTE_THRESHOLD = 1.0
 
     def __init__(self, **kwargs):
-        super().__init__("(idle)", **kwargs)
-        self.border_title = "Running"
+        super().__init__(f"({say('idle')})", **kwargs)
+        self.border_title = say("Running")
         # Values carry label, start time, and whether the job supports promotion.
         self._items: dict[str, tuple[str, float, bool]] = {}
         self._ordered_ids: list[str] = []
@@ -95,18 +96,18 @@ class RunningPanel(Static):
 
     def _refresh_display(self) -> None:
         if not self._items:
-            self.update("(idle)")
-            self.border_title = "Running"
+            self.update(f"({say('idle')})")
+            self.border_title = say("Running")
             return
         lines = []
         for item_id in self._ordered_ids:
             label, start, promotable = self._items[item_id]
             elapsed = time.monotonic() - start
             if promotable and elapsed >= self.PROMOTE_THRESHOLD:
-                lines.append(f"○ {label}  ({elapsed:.0f}s)  [→bg]")
+                lines.append(f"○ {label}  ({elapsed:.0f}s)  [→ {say('background')}]")
             else:
                 lines.append(f"○ {label}  ({elapsed:.0f}s)")
-        self.border_title = f"Running ({len(self._items)})"
+        self.border_title = f"{say('Running')} ({len(self._items)})"
         self.update(plain("\n".join(lines)))
 
 
@@ -123,12 +124,12 @@ class ScratchpadPanel(Static):
     """
 
     def __init__(self, **kwargs):
-        super().__init__("(empty)", **kwargs)
-        self.border_title = "Memory"
+        super().__init__(say("(empty)"), **kwargs)
+        self.border_title = say("Memory")
 
     def update_data(self, data: dict) -> None:
         if not data:
-            self.update("(empty)")
+            self.update(say("(empty)"))
             return
         lines = [f"{k}: {str(v)[:60]}" for k, v in data.items()]
         self.update(plain("\n".join(lines)))
@@ -148,7 +149,7 @@ class SessionInfoPanel(Static):
 
     def __init__(self, **kwargs):
         super().__init__("", **kwargs)
-        self.border_title = "Session"
+        self.border_title = say("Session")
         self._start_time = time.monotonic()
         self._input_tokens = 0
         self._output_tokens = 0
@@ -225,25 +226,25 @@ class SessionInfoPanel(Static):
         mins, secs = int(elapsed // 60), int(elapsed % 60)
         lines = []
         if self._config_name:
-            config = f"Config: {self._config_name}"
+            config = f"{say('config')}: {self._config_name}"
             if self._config_ref:
                 config += f" ({self._config_ref})"
             lines.append(config)
         elif self._config_ref:
-            lines.append(f"Config: {self._config_ref}")
+            lines.append(f"{say('config')}: {self._config_ref}")
         elif self._agent_name:
-            lines.append(f"Agent: {self._agent_name}")
+            lines.append(f"{say('creature')}: {self._agent_name}")
         if self._session_id:
             lines.append(f"ID: {self._session_id[:20]}")
         if self._model:
-            lines.append(f"Model: {self._model}")
-        lines.append(f"Runtime: {mins}m {secs}s")
+            lines.append(f"{say('model')}: {self._model}")
+        lines.append(f"{say('running')}: {mins}m {secs}s")
         total = self._input_tokens + self._output_tokens
         if total > 0:
-            in_part = f"In: {_fmt_tokens(self._input_tokens)}"
+            in_part = f"↑ {_fmt_tokens(self._input_tokens)}"
             if self._cached_tokens > 0:
-                in_part += f" (cache {_fmt_tokens(self._cached_tokens)})"
-            lines.append(f"{in_part}  Out: {_fmt_tokens(self._output_tokens)}")
+                in_part += f" ({say('cache {n}', n=_fmt_tokens(self._cached_tokens))})"
+            lines.append(f"{in_part}  ↓ {_fmt_tokens(self._output_tokens)}")
         max_ctx = self._max_context or self._compact_threshold
         if max_ctx > 0:
             ctx_used = (
@@ -260,7 +261,8 @@ class SessionInfoPanel(Static):
             if self._compact_threshold and max_ctx:
                 compact_pct = f"/{int(self._compact_threshold / max_ctx * 100)}%"
             lines.append(
-                f"Context: {ctx_used}/{_fmt_tokens(max_ctx)}" f" ({pct}%{compact_pct})"
+                f"{say('context')}: {ctx_used}/{_fmt_tokens(max_ctx)}"
+                f" ({pct}%{compact_pct})"
             )
         self.update(plain("\n".join(lines)))
 
@@ -281,7 +283,7 @@ class TerrariumPanel(Static):
 
     def __init__(self, **kwargs):
         super().__init__("", **kwargs)
-        self.border_title = "Terrarium"
+        self.border_title = say("Terrarium")
         self._creatures: list[dict] = []
         self._channels: list[dict] = []
 
@@ -294,24 +296,24 @@ class TerrariumPanel(Static):
     def _refresh(self) -> None:
         lines = []
         if self._creatures:
-            lines.append("Creatures:")
+            lines.append(f"{say('Creatures')}:")
             for c in self._creatures:
                 icon = "\u25cf" if c.get("running") else "\u25cb"
                 listen = ", ".join(c.get("listen", []))
                 send = ", ".join(c.get("send", []))
                 lines.append(f"  {icon} {c['name']}")
                 if listen:
-                    lines.append(f"    listen: {listen}")
+                    lines.append(f"    {say('listen: {channels}', channels=listen)}")
                 if send:
-                    lines.append(f"    send: {send}")
+                    lines.append(f"    {say('send:   {channels}', channels=send)}")
         if self._channels:
             if lines:
                 lines.append("")
-            lines.append("Channels:")
+            lines.append(f"{say('channels')}:")
             for ch in self._channels:
                 ctype = ch.get("type", "queue")
-                lines.append(f"  {ch['name']}  ({ctype})")
-        self.update(plain("\n".join(lines) if lines else "(no topology)"))
+                lines.append(f"  {ch['name']}  ({say(ctype)})")
+        self.update(plain("\n".join(lines) if lines else f"({say('none')})"))
 
 
 class LoadOlderButton(Static):
@@ -332,7 +334,7 @@ class LoadOlderButton(Static):
 
     def __init__(self, hidden_count: int, **kwargs):
         super().__init__(
-            f"\u25b2 Load {min(hidden_count, 30)} older messages ({hidden_count} hidden)",
+            "\u25b2 " + say("show older messages ({n} more)", n=hidden_count),
             **kwargs,
         )
         self.hidden_count = hidden_count

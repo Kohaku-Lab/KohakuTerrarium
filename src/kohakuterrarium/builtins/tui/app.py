@@ -6,11 +6,13 @@ from typing import Any
 from textual import events
 from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
+from textual.command import CommandPalette
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.timer import Timer
 from textual.widgets import Footer, Header, Static, Tab, TabbedContent, TabPane
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui._safe_text import plain
 from kohakuterrarium.builtins.tui.widgets import (
     ChatInput,
@@ -65,13 +67,16 @@ class AgentTUI(App):
     """
 
     BINDINGS = [
-        Binding("ctrl+c", "quit", "Quit", show=True),
-        Binding("ctrl+l", "clear_output", "Clear", show=True),
-        Binding("escape", "interrupt", "Interrupt", show=True),
+        Binding("ctrl+c", "quit", say("Quit"), show=True),
+        Binding("ctrl+l", "clear_output", say("empty the page"), show=True),
+        Binding("escape", "interrupt", say("interrupt"), show=True),
         # Priority lets app shortcuts bypass the focused TextArea's key handler.
-        Binding("f2", "open_modules", "Modules", show=True, priority=True),
-        Binding("f3", "open_model_picker", "Model", show=True, priority=True),
-        Binding("f4", "open_drives", "Drives", show=True, priority=True),
+        Binding("f2", "open_modules", say("Modules"), show=True, priority=True),
+        Binding("f3", "open_model_picker", say("Model"), show=True, priority=True),
+        Binding("f4", "open_drives", say("Drives"), show=True, priority=True),
+        Binding(
+            "ctrl+p", "command_palette", say("commands"), show=False, priority=True
+        ),
     ]
 
     def __init__(
@@ -112,11 +117,11 @@ class AgentTUI(App):
             self.stop_thinking_animation()
             self._set_status_text(IDLE_STATUS)
         if pending:
-            self.title = "KohakuTerrarium - Input required"
+            self.title = f"KohakuTerrarium - {say('input required')}"
         elif state.get("processing"):
-            self.title = "KohakuTerrarium - Working"
+            self.title = f"KohakuTerrarium - {say('working')}"
         elif state.get("completed"):
-            self.title = "KohakuTerrarium - Ready"
+            self.title = f"KohakuTerrarium - {say('ready')}"
         else:
             self.title = f"KohakuTerrarium - {self.agent_name}"
         if not self._terrarium_tabs:
@@ -408,11 +413,20 @@ class AgentTUI(App):
             return active
         return self._terrarium_tabs[0] if self._terrarium_tabs else ""
 
+    def action_command_palette(self) -> None:
+        """Show the command palette."""
+        if not CommandPalette.is_open(self):
+            looked_for = say("Search for commands…")
+            self.push_screen(CommandPalette(placeholder=looked_for))
+
     def get_system_commands(self, screen: Screen):
-        """Add the drive panel to the command palette."""
-        yield from super().get_system_commands(screen)
+        """The commands of Textual in the language of the user, and the drive panel."""
+        for command in super().get_system_commands(screen):
+            yield command._replace(title=say(command.title), help=say(command.help))
         yield SystemCommand(
-            "Drives", "Open the Drive record + settings panel", self.action_open_drives
+            say("Drives"),
+            say("The drives and their settings"),
+            self.action_open_drives,
         )
 
     def on_tabbed_content_tab_activated(

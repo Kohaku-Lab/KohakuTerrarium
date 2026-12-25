@@ -354,7 +354,9 @@ async def _sign_in(url: str) -> None:
     terminal = _Terminal(app)
     try:
         asked = asyncio.create_task(sign_in(url, app))
-        await terminal.shows("does not take the host token of before", "Host token of")
+        await terminal.shows(
+            "no longer accepts the earlier host token", "Host token of"
+        )
         terminal.line("something else")
         await terminal.shows("this is not its host token", "Host token of")
         terminal.line(TOKEN)

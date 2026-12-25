@@ -14,7 +14,8 @@ logger = get_logger(__name__)
 
 def chat_apps() -> list[dict[str, Any]]:
     """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``,
-    ``steps_i18n``, ``errors_i18n``, ``token_parts``."""
+    ``steps_i18n``, ``errors_i18n``, ``token_parts``, and ``catches_up``: whether what
+    is written while KT is off still arrives."""
     rows = []
     for name, (package, entry) in sorted(_entries().items()):
         try:
@@ -29,6 +30,7 @@ def chat_apps() -> list[dict[str, Any]]:
                 "package": package,
                 "steps": list(app.steps),
                 "token_parts": list(app.token_parts),
+                "catches_up": app.confirms or app.history is not ChatApp.history,
                 "steps_i18n": {
                     lang: list(said) for lang, said in app.steps_i18n.items()
                 },

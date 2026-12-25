@@ -44,7 +44,7 @@ async def test_on_resume_prints_text_not_repr(capsys):
     await output.on_resume(events)
 
     out = capsys.readouterr().out
-    assert "You: hello from web" in out
+    assert "you: hello from web" in out
     assert "'type': 'text'" not in out
 
 
