@@ -15,7 +15,7 @@ from kohakuterrarium.terrarium.tools.context import (
     engine_is_in_cluster,
 )
 from kohakuterrarium.terrarium.tools.permission import join_refusal
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import SpawnAsked
+from kohakuterrarium.terrarium.tools.spawn.elsewhere import SpawnAsked
 
 
 @asynccontextmanager

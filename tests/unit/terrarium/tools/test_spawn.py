@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.terrarium.tools.spawn`.
+"""Unit tests for :mod:`kohakuterrarium.terrarium.tools.spawn.spawn`.
 
 The caller's context is a ready-made fake: these tests look at what the tool
 asks the engine for (model, working directory, plugin policies, task). The
@@ -14,7 +14,7 @@ import pytest
 
 import kohakuterrarium.terrarium.child_model as child_model_mod
 import kohakuterrarium.terrarium.tools.base as base_mod
-import kohakuterrarium.terrarium.tools.spawn as spawn_mod
+import kohakuterrarium.terrarium.tools.spawn.spawn as spawn_mod
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.spawn.budget import Room

@@ -13,7 +13,7 @@ a finished step, its settings and its notes, and goes on by itself.
 | `give_back.py` | `give_back()`: its last turn, the message to the original, its leaving |
 
 Callers use `Terrarium.bud` and `Terrarium.give_back`. A bud that a creature asks for comes from
-`tools/spawn_bud.py`.
+`tools/spawn/bud.py`.
 
 ## Rules
 

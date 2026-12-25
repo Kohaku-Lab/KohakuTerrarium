@@ -35,7 +35,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyState,
 )
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 
 
 def _creature_row(
