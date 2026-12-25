@@ -139,7 +139,7 @@ describe("two generations side by side", () => {
     await raised.compare()
     late(await asked())
     await looking
-    expect(compare.mock.calls).toEqual([["tea", "0002", ""]])
+    expect(compare.mock.calls).toEqual([["tea", "0002", "", ""]])
     expect(raised.state.value.compared).toEqual(pair)
   })
 

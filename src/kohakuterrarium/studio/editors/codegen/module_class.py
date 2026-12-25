@@ -100,6 +100,28 @@ def class_description(source: str, name: str) -> str:
     return ""
 
 
+def module_description(source: str, name: str = "") -> str:
+    """What a file says the tool, plugin or sub-agent in it is for, else ""."""
+    body = _body(source)
+    first = (ast.get_docstring(ast.Module(body, [])) or "").split("\n")[0].strip()
+    return class_description(source, name) or _configured(body) or first
+
+
+def _configured(body: list[ast.stmt]) -> str:
+    """The ``description`` of the first sub-agent config in the file."""
+    for node in body:
+        match node:
+            case ast.Assign(value=ast.Call() as call) | ast.AnnAssign(
+                value=ast.Call() as call
+            ) if (_name(call.func) == "SubAgentConfig"):
+                for given in call.keywords:
+                    if given.arg == "description" and isinstance(
+                        given.value, ast.Constant
+                    ):
+                        return str(given.value.value or "")
+    return ""
+
+
 def class_constants(source: str, name: str, wanted: Iterable[str]) -> dict[str, Any]:
     """The ``wanted`` attributes that the class ``name`` itself sets to a constant."""
     klass = next((one for one in classes_of(source) if one.name == name), None)
@@ -123,6 +145,7 @@ __all__ = [
     "class_description",
     "class_of_module",
     "classes_of",
+    "module_description",
     "loadable_names",
     "tool_functions",
 ]

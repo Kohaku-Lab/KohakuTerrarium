@@ -9,7 +9,8 @@
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
  * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
- * `viewing` is the session's open file (`viewing.said(tab)`).
+ * `viewing` is the session's open file (`viewing.said(tab)`). `writeTo()` gives what the empty
+ * box says where the page has words of its own, `toldAs()` the step of a guide that a sent message ends.
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -52,6 +53,8 @@ export function useComposerSend({
   answering = null,
   viewing = null,
   named = null,
+  writeTo = () => "",
+  toldAs = () => "session.say",
   onSent,
 }) {
   const { t } = useI18n()
@@ -134,7 +137,7 @@ export function useComposerSend({
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     const machine = chat.machineAwayAt(tab)
     if (machine) return t("machine.composer", { machine })
-    return t(named ? "reference.placeholder" : "chat.messagePlaceholder")
+    return writeTo() || t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })
   const labels = computed(() => ({
     attach: t("touch.attach.title"),
@@ -397,7 +400,7 @@ export function useComposerSend({
         if (sameSession()) {
           clearedDraft = true
           takeSent(sent)
-          did("session.say")
+          did(toldAs())
         }
         if (!isBtw && tabKey.value === sendTab) onSent?.()
         if (viaHttp) {

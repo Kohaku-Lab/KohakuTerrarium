@@ -3,7 +3,7 @@
  * saved here, or written into the files by anybody, acts in the trial.
  */
 
-import { computed, onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue"
 
 import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
@@ -32,7 +32,10 @@ export function useRaised(name, { moved }) {
   const creature = useStudioCreatureStore()
   const catalog = useStudioCatalogStore()
 
-  const side = ref(sides.get(name()) || "try")
+  const side = ref(sides.get(name()) || "build")
+  const forward = ref(0)
+  const words = shallowRef(null)
+  const woken = ref(false)
   const differs = ref(false)
   const saves = ref(0)
   const busy = ref(false)
@@ -40,10 +43,22 @@ export function useRaised(name, { moved }) {
   let chosen = false
   const raising = useRaising(name, { onMoved, onFiles, onFirst })
 
+  watch(
+    () => raising.state.value?.trial?.busy,
+    (_, before) => before && (woken.value = false),
+  )
+
   function show(which) {
     chosen = true
     side.value = which
+    forward.value += 1
     keepSide(name(), which)
+  }
+
+  /** Put `text` into the box of the keeper, in front of the user, who goes on writing. */
+  function tellKeeper(text) {
+    show("build")
+    words.value = { text }
   }
 
   function onFirst({ trial, keeper }) {
@@ -56,6 +71,7 @@ export function useRaised(name, { moved }) {
       sides.get(name()) ||
       (keeper.exists && "build")
     if (at) side.value = at
+    if (keeper.asks || trial.asks || keeper.busy || trial.busy) forward.value += 1
   }
 
   async function onFiles() {
@@ -90,15 +106,24 @@ export function useRaised(name, { moved }) {
     await reload()
   }
 
-  function discard() {
-    if (differs.value) void takeFiles()
-    else creature.discard()
+  /** Where both changed the same thing, what is here counts. */
+  async function keepMine() {
+    await creature.refresh({ mine: true })
+    differs.value = false
+    await save()
   }
 
-  /** Write the creature; whether that worked. */
+  /** Write the creature with what others wrote meanwhile; whether that worked. */
   async function save() {
     if (!creature.dirty) return true
-    if (creature.saving) return false
+    if (creature.saving || differs.value) return false
+    try {
+      differs.value = (await creature.refresh()) === "differs"
+    } catch {
+      // The save itself tells why.
+    }
+    if (differs.value) return false
+    if (!creature.dirty) return true
     const res = await creature.save()
     if (!res?.ok) return false
     saves.value += 1
@@ -132,19 +157,22 @@ export function useRaised(name, { moved }) {
   const wake = (trigger) => {
     show("try")
     return during("trial", async () => {
-      if (await save()) await raising.wake(trigger)
+      if (!(await save())) return
+      woken.value = true
+      await raising.wake(trigger)
     })
   }
 
-  /** Load two generations beside each other: the present one, and the one before unless `left` and `right` say others. */
-  const compare = (left = "", right = "") =>
+  /** Load two generations beside each other: the present one, and the one before unless `left` and
+   *  `right` say others; or the present one with and `without` a plugin. */
+  const compare = (left = "", right = "", without = "") =>
     during("trial", async () => {
       if (!(await save())) return
       const before = async () =>
         (await raiseAPI.generations(name())).generations.find((one) => !one.now)?.id || ""
-      const first = left || (await before())
+      const first = left || without ? left : await before()
       try {
-        await raising.change((asked) => raiseAPI.compare(asked, first, right))
+        await raising.change((asked) => raiseAPI.compare(asked, first, right, without))
       } catch (err) {
         await raising.look()
         throw err
@@ -174,6 +202,13 @@ export function useRaised(name, { moved }) {
     look: raising.look,
     side,
     show,
+    /** Counts how often a conversation came to the front by itself or by a button of the page. */
+    forward,
+    /** `{text}` for the box of the keeper, null once it is there. */
+    words,
+    /** The box has taken them. */
+    wordsTold: () => (words.value = null),
+    tellKeeper,
     /** The files were changed elsewhere while there are changes here. */
     differs,
     /** How often it was saved here. */
@@ -183,13 +218,15 @@ export function useRaised(name, { moved }) {
     errors,
     reload,
     takeFiles,
-    discard,
+    keepMine,
     save,
     beforeTrying,
     open,
     startOver,
     workIn,
     wake,
+    /** Whether what the trial does now began with that. */
+    woken,
     /** Keep what the creature needs from the user: `{[variable]: value}`. */
     give: raising.give,
     compare,

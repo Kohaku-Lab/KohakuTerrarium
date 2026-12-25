@@ -1,7 +1,7 @@
-"""What Studio can tell of a creature it raises, and one call of a tool of it."""
+"""What Studio can tell of a creature it raises and of its parts, and one call of a tool."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -23,6 +23,7 @@ _trials_of = deferred("kohakuterrarium.studio.raising.facts.trials:trials_of")
 
 router = Router()
 
+Kind = Literal["tool", "subagent", "plugin", "skill"]
 # In an address, the creature as its files are now.
 PRESENT = "now"
 
@@ -30,6 +31,20 @@ PRESENT = "now"
 class ArgsBody(BaseModel):
     args: dict[str, Any] = Field(default_factory=dict)
     # Whose tool it is, in a team.
+    creature: str = ""
+
+
+class PartBody(BaseModel):
+    """What to change in a part; only what is given is written."""
+
+    # The whole code, or fields of the form of its module.
+    source: str | None = None
+    form: dict[str, Any] | None = None
+    # The prompt file of a sub-agent.
+    prompt: str | None = None
+    # Of a skill.
+    description: str | None = None
+    body: str | None = None
     creature: str = ""
 
 
@@ -91,6 +106,18 @@ async def skills(
     return await ask_here(service, "raising.skills", at=at, creature=creature)
 
 
+@router.get("/{of}/{name}/tools/{tool}")
+async def tool_of(
+    tool: str,
+    creature: str = "",
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """What a tool of the creature on trial says of itself and takes, which loads the
+    trial: ``{description, params, fault}``."""
+    return await ask_here(service, "raising.tool", at=at, tool=tool, creature=creature)
+
+
 @router.post("/{of}/{name}/tools/{tool}/try")
 async def try_tool(
     tool: str,
@@ -106,6 +133,41 @@ async def try_tool(
         at=at,
         tool=tool,
         args=body.args,
+        creature=body.creature,
+    )
+
+
+@router.get("/{of}/{name}/parts/{kind}/{part}")
+async def read_part(
+    kind: Kind,
+    part: str,
+    creature: str = "",
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """One tool, sub-agent, plugin or skill: what it is for, its code, who uses it."""
+    return await ask_here(
+        service, "raising.part", at=at, kind=kind, name=part, creature=creature
+    )
+
+
+@router.put("/{of}/{name}/parts/{kind}/{part}")
+async def write_part(
+    kind: Kind,
+    part: str,
+    body: PartBody,
+    at: dict[str, str] = Depends(present_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Write a part whose code is in the workspace; the answer is that of the GET."""
+    change = body.model_dump(exclude_none=True, exclude={"creature"})
+    return await ask_here(
+        service,
+        "raising.write_part",
+        at=at,
+        kind=kind,
+        name=part,
+        change=change,
         creature=body.creature,
     )
 

@@ -902,22 +902,6 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} はすでに kohaku.yaml に記載されています`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "プロバイダー",
-  "studio.historySearch.providerHint":
-    "（継承）のままにすると実行時の既定値を使います。`auto` は利用可能な最も軽量なバックエンドを選びます。",
-  "studio.historySearch.providerInherit": "（既定値を継承）",
-  "studio.historySearch.model": "モデル",
-  "studio.historySearch.modelHintPreset":
-    "@preset 形式の省略名、または完全な HuggingFace パスを指定します。",
-  "studio.historySearch.modelHintApi":
-    "リモート埋め込みエンドポイントの識別子（例：text-embedding-3-small）。",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "デバイス",
-  "studio.historySearch.dimensions": "次元数",
-  "studio.historySearch.dimensionsHint": "Matryoshka 切り詰め。対応しているモデルでのみ有効です。",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "名前",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -931,37 +915,12 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "MCP サーバーを追加",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "オプション（JSON）",
-  "studio.plugin.optionsHint":
-    "このプラグインは自由形式のオプション辞書を受け取ります。JSON として編集してください。",
-  "studio.plugin.optionsMustBeObject": "オプションは JSON オブジェクトである必要があります。",
-
-  // ─── 圧縮 ─────────────────────────────────────────────
-  "studio.compact.enable": "圧縮",
-  "studio.compact.enableHint": "会話履歴が大きくなりすぎたとき、古いターンを要約します。",
-  "studio.compact.maxTokens": "最大トークン数",
-  "studio.compact.maxTokensHint":
-    "会話がこの値を超えると圧縮を実行します。自動の場合はモデルから推定します。",
-  "studio.compact.threshold": "しきい値",
-  "studio.compact.thresholdHint": "会話が最大トークン数のこの割合に達すると圧縮します（0～1）。",
-  "studio.compact.atMost": "開始するトークン数",
-  "studio.compact.atMostHint":
-    "この数に先に達したときも圧縮します。空欄ならしきい値だけで決まります。",
-  "studio.compact.target": "目標",
-  "studio.compact.targetHint": "圧縮後の大きさを、最大トークン数に対する割合で指定します（0～1）。",
-  "studio.compact.keepRecentTurns": "最近のターンを保持",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "（既定値を継承）",
   "studio.creature.identity.reasoningHint":
     "モデルの推論の深さ。継承するとモデルの既定値を使います。",
-  "studio.creature.identity.toolFormatHint":
-    "ツール呼び出しの書き方です。現在のモデルには native が適しています。",
   "studio.creature.identity.temperatureHint": "空欄にするとモデルの既定値を使います。",
   "studio.creature.identity.temperatureDefault": "既定値（モデル定義）",
-  "studio.creature.identity.maxMessages": "最大メッセージ数",
-  "studio.creature.identity.maxMessagesPlaceholder": "0（無制限）",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "再読み込み",
@@ -1000,14 +959,7 @@ export default {
   "studio.creature.pool.noTriggers": "カタログにトリガーはありません。",
   "studio.creature.pool.noPlugins": "カタログにプラグインはありません。",
 
-  "studio.creature.identity.name": "名前",
-  "studio.creature.identity.version": "バージョン",
-  "studio.creature.identity.baseConfig": "もとにするクリーチャー",
-  "studio.creature.identity.noBase": "（なし、独立したクリーチャー）",
-  "studio.creature.identity.description": "説明",
-  "studio.creature.identity.noDescription": "（説明なし）",
   "studio.creature.identity.reasoning": "推論の強さ",
-  "studio.creature.identity.toolFormat": "ツール形式",
   "studio.creature.identity.temperature": "温度",
 
   "studio.creature.systemPrompt.title": "システムプロンプト",
@@ -1023,9 +975,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "もとになったクリーチャーから受け継いだものです",
   "studio.creature.modules.expand": "オプションを展開",
   "studio.creature.modules.collapse": "折りたたむ",
-
-  "studio.schema.optional": "任意",
-  "studio.schema.noOptions": "（このモジュールに設定可能なオプションはありません）",
 
   "studio.creature.advanced.historySearch": "履歴検索 / 埋め込み",
   "studio.creature.advanced.mcp": "MCP サーバー",
@@ -1615,7 +1564,7 @@ export default {
   "lab.rail.projects.running": "{n} 件実行中",
   "lab.rail.projects.sessions": "{n} 件のセッション",
   "lab.new.title": "新しいセッション",
-  "lab.new.run": "{name} を実行",
+  "lab.new.run": "{name} と会話を始める",
   "lab.studio.open": "{name} を Studio で開く",
   "lab.studio.edit": "Studio で変更",
   "lab.new.mode.creature": "クリーチャー 1 体",
@@ -1721,7 +1670,5 @@ export default {
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",
   "studioApp.nav.creatures": "クリーチャー",
-  "studioApp.nav.modules": "モジュール",
   "studioApp.nav.noCreatures": "クリーチャーはまだありません。",
-  "studioApp.nav.terrariums": "テラリウム",
 }

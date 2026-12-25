@@ -18,7 +18,6 @@ import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inSight } from "@/platform/device/pageInSight"
-import { useShellKind } from "@/platform/device/useShellKind"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { setAppMode, useAppMode } from "@/state/tabs/useAppMode"
 import { openCreatureInStudio, placeIn } from "@/state/tabs/studioDoor"
@@ -39,7 +38,6 @@ function create() {
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
   const { inStudio } = useAppMode()
-  const { hasStudio } = useShellKind()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -231,9 +229,7 @@ function create() {
   /** The place in Studio of the creature that Studio keeps the session of `item` for; null without one. */
   function studioPlaceOf(item) {
     const row = conversations.rows.find((one) => one.runtime_id === item.sessionId)
-    return hasStudio.value && row?.kept_by?.kind === "studio"
-      ? placeIn({ folder: row.kept_by.id })
-      : null
+    return row?.kept_by?.kind === "studio" ? placeIn({ folder: row.kept_by.id }) : null
   }
 
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */

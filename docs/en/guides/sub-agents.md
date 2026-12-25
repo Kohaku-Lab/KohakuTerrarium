@@ -19,7 +19,7 @@ own substantial delegated work. The parent retains planning and decisions.
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
+| Give a creature sub-agents | **Studio** → the creature → **What it is made of** → **Sub-agents** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Give every creature that works in a project a sub-agent | | | [`.kt/subagents/NAME.md`](#sub-agents-of-a-project) in the project |
 | See them all, switch one off for a creature | **Settings** of the conversation → **Tools & Plugins** → **Sub-agents** | Settings → Tools; `/module disable NAME` | |

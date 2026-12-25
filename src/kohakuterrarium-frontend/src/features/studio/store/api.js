@@ -131,6 +131,8 @@ export const raiseAPI = {
   workIn: (name, folder) => run(() => http.post(raised(name, "/works-in"), { folder })),
   /** Keep what it needs from the user, `{[variable]: value}`; "" forgets one. */
   give: (name, values) => run(() => http.post(raised(name, "/values"), { values })),
+  /** Tell the keeper what of the creature the page has open, "" for all of it. */
+  show: (name, what) => run(() => http.post(raised(name, "/shown"), { what })),
   /** Send the trial what the timer or schedule `trigger` sends when it is due. */
   wake: (name, trigger) =>
     run(() => http.post(raised(name, "/wake"), { trigger }, { timeout: SLOW_READ_TIMEOUT_MS })),
@@ -156,6 +158,12 @@ export const raiseAPI = {
   sizes: (name) => run(() => http.get(raised(name, "/sizes"))),
   /** Its skills with their text as `body`. */
   skills: (name) => run(() => http.get(raised(name, "/skills"))),
+  /** One part, `kind` is tool, subagent, plugin or skill: `{description, origin, file, own, module, users, …}`. */
+  part: (name, kind, part) =>
+    run(() => http.get(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`))),
+  /** Write `{source}`, `{form}`, `{prompt}` or, of a skill, `{description, body}`; answers with the part. */
+  writePart: (name, kind, part, change) =>
+    run(() => http.put(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), change)),
   /** Call a tool once as the creature on trial: `{ok, output, error, line, seconds}`. */
   tryTool: (name, tool, args) =>
     run(() =>
@@ -164,10 +172,15 @@ export const raiseAPI = {
   /** Make it what it was in `generation`; a comparison ends. */
   goBack: (name, generation) =>
     run(() => http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
-  /** Load two generations beside each other; "" is the present one. */
-  compare: (name, left, right) =>
+  /** Load two generations beside each other; "" is the present one. The left one goes
+   *  without the plugin `without`. */
+  compare: (name, left, right, without = "") =>
     run(() =>
-      http.post(raised(name, "/compare"), { left, right }, { timeout: SLOW_READ_TIMEOUT_MS }),
+      http.post(
+        raised(name, "/compare"),
+        { left, right, without },
+        { timeout: SLOW_READ_TIMEOUT_MS },
+      ),
     ),
   sayToBoth: (name, messages) => run(() => http.post(raised(name, "/compare/say"), { messages })),
   endComparison: (name) => run(() => http.delete(raised(name, "/compare"))),

@@ -1,18 +1,30 @@
 <template>
   <div class="h-full w-full">
-    <RaiseFrame v-model:side="side" :name="creature.config.name || creatureNameProp" :description="creature.config.description || ''" :rename="rename" :wide="!!part" :marks="marks" :built="built" @back="goBack">
-      <template #actions>
-        <KButton variant="secondary" icon="i-carbon-play" :disabled="creature.saving || !creature.saved" :title="creature.dirty ? t('studioApp.run.saveFirst') : t('studioApp.run.hint')" data-test="creature-run" @click="onRun">{{ t("studioApp.run.label") }}</KButton>
+    <StudioFrame v-model:side="side" :name="raised.title.value" :within="part?.name || ''" :rename="rename" :forward="raised.forward.value" :marks="marks" :changed="changed" @back="goBack" @up="design.close()">
+      <template #face
+        ><LookFace :id="looks.creature" :size="28" chosen><span :class="CREATURE_ICON" /></LookFace
+      ></template>
+      <template #actions="{ narrow }">
+        <PastButton v-if="!part && creature.saved" :small="narrow" />
+        <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!creature.saved" :title="t('studioApp.run.hint')" :aria-label="t('studioApp.run.label')" data-test="creature-run" @click="onRun"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t(narrow ? "studioApp.run.short" : "studioApp.run.label") }}</button>
       </template>
-      <template v-if="raised.state.value?.compared" #whole><CompareView :name="creatureNameProp" :raised="raised" /></template>
-      <template #build><TalkBody kind="keeper" :raised="raised" /></template>
-      <template #build-tools><TalkTools kind="keeper" :raised="raised" /></template>
-      <template #try><TalkBody kind="trial" :raised="raised" /></template>
-      <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
-      <template #parts>
-        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :wakes="raised.state.value?.trial?.wakes" :waking="raised.busy.value" :save="raised.save" @open="part = $event" @wake="raised.wake" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })"><NeedsPart :needs="raised.state.value?.needs" :give="raised.give" /></PartsAside>
+      <template v-if="raised.state.value?.compared && !raised.state.value.compared.without" #whole><CompareView :name="creatureNameProp" :raised="raised" /></template>
+      <template #design>
+        <DesignNotes :copying="copying" @copy="onCopy" />
+        <template v-if="creature.saved">
+          <PartPage v-if="part" :key="`${creatureNameProp}/${part.kind}:${part.name}`" :row="part" />
+          <CreatureDesign v-else />
+        </template>
       </template>
-    </RaiseFrame>
+      <template #build-face
+        ><LookFace :id="looks.keeper" :size="32" chosen><span class="i-carbon-tools" /></LookFace
+      ></template>
+      <template #try-face
+        ><LookFace :id="looks.creature" :size="32" chosen><span :class="CREATURE_ICON" /></LookFace
+      ></template>
+      <template #build="{ narrow }"><TalkBody kind="keeper" :raised="raised" :seen="part?.name || raised.title.value" :alone="narrow" /></template>
+      <template #try="{ narrow }"><TalkBody kind="trial" :raised="raised" :alone="narrow" /></template>
+    </StudioFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
   </div>
 </template>
@@ -23,19 +35,22 @@ import { ElMessage } from "element-plus"
 
 import { copyTexts } from "@/features/catalog/packageCopy"
 import { wantedQuestions } from "@/state/waiting/wanted"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/state/tabs/useAppMode"
 import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
-import { folderOf } from "@/features/studio/app/studioKinds"
+import { CREATURE_ICON, folderOf } from "@/features/studio/app/studioKinds"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
-import KButton from "@/features/studio/common/KButton.vue"
-import PartsAside from "@/features/studio/raise/anatomy/PartsAside.vue"
+import CreatureDesign from "@/features/studio/design/creature/CreatureDesign.vue"
+import DesignNotes from "@/features/studio/design/DesignNotes.vue"
+import StudioFrame from "@/features/studio/design/frame/StudioFrame.vue"
+import PartPage from "@/features/studio/design/part/PartPage.vue"
+import PastButton from "@/features/studio/design/frame/PastButton.vue"
+import { useAutosave } from "@/features/studio/design/useAutosave"
+import { provideDesign } from "@/features/studio/design/useDesign"
 import CompareView from "@/features/studio/raise/compare/CompareView.vue"
-import RaiseFrame from "@/features/studio/raise/frame/RaiseFrame.vue"
-import NeedsPart from "@/features/studio/raise/needs/NeedsPart.vue"
-import { leavePart, takePart } from "@/features/studio/raise/openPart"
+import { leavePart } from "@/features/studio/raise/openPart"
 import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"
-import TalkTools from "@/features/studio/raise/talk/TalkTools.vue"
 import { useRaised } from "@/features/studio/raise/useRaised"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
@@ -45,7 +60,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
-/** A creature being raised: the talk with it or with the keeper in the middle, what it is made of beside it. */
+/** A creature being raised: what it is made of, and beside it the talk with the keeper or with the creature. What is changed by hand is written at once. */
 const props = defineProps({
   /** The name of its folder. */
   creatureNameProp: { type: String, required: true },
@@ -60,6 +75,10 @@ const catalog = useStudioCatalogStore()
 registerUnsaved("studio", () => creature.dirty)
 
 const raised = useRaised(() => props.creatureNameProp, { moved })
+const design = provideDesign({ name: () => props.creatureNameProp, raised })
+const { part } = design
+useAutosave(raised)
+
 const side = computed({ get: () => raised.side.value, set: raised.show })
 // The conversation with the question that was chosen somewhere else comes forward.
 const TALKS = { keeper: "build", trial: "try" }
@@ -72,19 +91,18 @@ watch(
   },
   { immediate: true },
 )
-const part = ref(takePart(props.creatureNameProp))
-watch(part, (id) => leavePart(props.creatureNameProp, id))
 const run = ref({})
 const copying = ref(false)
 
 const markOf = (talk) => (talk?.asks ? "asks" : talk?.busy ? "busy" : "")
 const marks = computed(() => ({ build: markOf(raised.state.value?.keeper), try: markOf(raised.state.value?.trial) }))
 
-// The keeper has made it what it is, and rests.
-const built = computed(() => Boolean(raised.state.value?.keeper.exists && creature.config.description && !marks.value.build))
+const looks = computed(() => ({ creature: raised.state.value?.looks?.[""] || "", keeper: raised.state.value?.keeper?.look || "" }))
+/** What the last answer of the keeper changed, as one text; null until that is known. */
+const changed = computed(() => (design.units.before.value ? [...design.units.changed.value.keys()].join() : null))
 
 function moved(name) {
-  leavePart(name, part.value)
+  if (part.value) leavePart(name, `${part.value.kind}:${part.value.name}`)
   studioNav.openCreature(name)
 }
 
@@ -101,7 +119,9 @@ async function rename(to) {
   await raised.look()
 }
 
+/** From a part to the creature, from there to the first page. */
 function goBack() {
+  if (part.value) return design.close()
   if (ws.root) studioNav.openWorkspace(ws.root)
   else studioNav.openHome()
 }

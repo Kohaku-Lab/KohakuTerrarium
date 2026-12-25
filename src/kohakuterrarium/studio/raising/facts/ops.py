@@ -44,6 +44,13 @@ async def skills(
     return await asyncio.to_thread(read)
 
 
+@node_op("raising.tool")
+async def tool(
+    service: Any, *, at: dict[str, str], tool: str, creature: str = ""
+) -> dict[str, Any]:
+    return await trial.tool(Raising(service, **at), tool, creature)
+
+
 @node_op("raising.use_tool")
 async def use_tool(
     service: Any,
@@ -56,4 +63,4 @@ async def use_tool(
     return await trial.use_tool(Raising(service, **at), tool, args, creature)
 
 
-__all__ = ["changed", "sizes", "skills", "use_tool"]
+__all__ = ["changed", "sizes", "skills", "tool", "use_tool"]

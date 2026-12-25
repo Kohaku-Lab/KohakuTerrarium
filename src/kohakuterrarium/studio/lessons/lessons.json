@@ -7,8 +7,8 @@
     "steps": [
       {"control": "studio.sentence", "say": "sentence"},
       {"control": "studio.begin", "say": "begin"},
-      {"control": "studio.sides", "say": "try"},
-      {"control": "studio.sides", "say": "back", "done": "next"}
+      {"control": "studio.try", "say": "try"},
+      {"control": "studio.keeper", "say": "back", "done": "next"}
     ]
   },
   "graph": {

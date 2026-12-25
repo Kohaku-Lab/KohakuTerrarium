@@ -1,10 +1,11 @@
 <template>
   <el-popover v-model:visible="open" :width="480" placement="bottom-start" trigger="click" :hide-after="0" popper-class="kt-tap studio-model-picker-popover" @show="fetchModels()">
     <template #reference>
-      <button type="button" class="kt-v2-edge w-full px-2.5 py-1.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-left text-warm-800 dark:text-warm-200 flex items-center gap-2 hover:border-iolite/60 transition-colors" data-test="creature-model">
-        <span class="flex-1 min-w-0 truncate" :title="summary">{{ summary }}</span>
-        <span class="i-carbon-chevron-down text-warm-500 shrink-0" />
-      </button>
+      <slot
+        ><button type="button" class="kt-v2-edge w-full px-2.5 py-1.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-left text-warm-800 dark:text-warm-200 flex items-center gap-2 hover:border-iolite/60 transition-colors" data-test="creature-model">
+          <span class="flex-1 min-w-0 truncate" :title="summary">{{ summary }}</span>
+          <span class="i-carbon-chevron-down text-warm-500 shrink-0" /></button
+      ></slot>
     </template>
 
     <div class="flex flex-col gap-2 p-1 max-h-[60vh]">
@@ -18,8 +19,8 @@
       <button :class="['text-left px-3 py-2 rounded border transition-colors', !hasExplicitModel ? 'border-iolite bg-iolite/10' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="onInherit">
         <div class="flex items-center gap-2">
           <div class="i-carbon-user text-warm-500 shrink-0" />
-          <div class="flex-1 min-w-0 kt-text-body font-medium text-warm-800 dark:text-warm-200">{{ t("studioApp.create.defaultModel") }}</div>
-          <span v-if="defaultModel" class="kt-text-caption text-warm-500 truncate">{{ defaultModel.name }}</span>
+          <div class="flex-1 min-w-0 kt-text-body font-medium text-warm-800 dark:text-warm-200">{{ standard || t("studioApp.create.defaultModel") }}</div>
+          <span v-if="defaultModel && !standard" class="kt-text-caption text-warm-500 truncate">{{ defaultModel.name }}</span>
         </div>
       </button>
 
@@ -43,6 +44,7 @@
           {{ t("switcher.noPresetMatch") }}
         </div>
       </div>
+      <slot name="more" />
     </div>
   </el-popover>
 </template>
@@ -60,6 +62,8 @@ const { t } = useI18n()
 const props = defineProps({
   /** Current creature config — read llm_profile / model fields. */
   config: { type: Object, default: () => ({}) },
+  /** What it says instead of the default model where none is chosen. */
+  standard: { type: String, default: "" },
 })
 
 const emit = defineEmits(["patch"])
@@ -96,6 +100,7 @@ const hasExplicitModel = computed(() => !!(currentLlm.value || currentModel.valu
 const defaultModel = computed(() => models.value.find((m) => m.is_default))
 const summary = computed(() => {
   if (currentLlm.value || currentModel.value) return currentLlm.value || currentModel.value
+  if (props.standard) return props.standard
   const standard = t("studioApp.create.defaultModel")
   return defaultModel.value ? `${standard} (${defaultModel.value.name})` : standard
 })

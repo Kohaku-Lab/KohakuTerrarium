@@ -12,9 +12,11 @@
 </template>
 
 <script setup>
-import { ref, watch } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
+import { changeDraftOf, draftKeyFor } from "@/features/chat/composer/drafts"
+import { provideSpeaker } from "@/features/chat/message/speaker"
 import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import StandingNotes from "@/features/session/StandingNotes.vue"
@@ -27,16 +29,42 @@ const props = defineProps({
   sessionId: { type: String, required: true },
   /** Another one after the session was loaded again. */
   revision: { type: String, default: "" },
+  /** Who answers here, as in `features/chat/message/speaker.js` without the look. */
+  speaker: { type: Object, required: true },
+  /** Whether the answers have the face of the creature that runs. */
+  faced: { type: Boolean, default: false },
+  /** `{text}` that the user goes on writing in the box. */
+  words: { type: Object, default: null },
   /** Offer to have mended what its config says and KT cannot use. */
   mendable: { type: Boolean, default: false },
 })
-defineEmits(["mend"])
+const emit = defineEmits(["mend", "told"])
 
 const { t } = useI18n()
 const focused = ref(false)
 const body = ref(null)
 useShowsSession(props.sessionId, useNearView(body, ref(document), { margin: 0 }))
 const { instance, tab, load } = useRaiseSession(props.sessionId, focused)
+const look = computed(() => (props.faced && instance.value?.creatures?.[0]?.look) || "")
+provideSpeaker(computed(() => ({ ...props.speaker, look: look.value })))
+
+/** What was put into the box last; another one takes its place unless the user went on with it. */
+let put = ""
+watch(
+  [() => props.words, tab],
+  async ([words, key]) => {
+    const draft = draftKeyFor(props.sessionId, key)
+    if (!words || !draft) return
+    emit("told")
+    changeDraftOf(draft, (now) => (now.trim() && now !== put ? `${now.trimEnd()}\n${words.text}` : words.text))
+    put = words.text
+    await nextTick()
+    const area = body.value?.querySelector("textarea")
+    area?.focus()
+    area?.setSelectionRange(area.value.length, area.value.length)
+  },
+  { immediate: true, flush: "post" },
+)
 watch(
   () => props.revision,
   () => void load(),

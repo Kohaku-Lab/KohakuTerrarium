@@ -81,14 +81,22 @@ class CreatureFiles:
             clock_rests=True,
         )
 
-    async def start_copy(self, service: Any, folder: Path, works_in: Path) -> Session:
+    async def start_copy(
+        self, service: Any, folder: Path, works_in: Path, lacks: str = ""
+    ) -> Session:
         """Start the copy of a generation in ``folder``, to be compared by what it
-        answers and not by when it wakes."""
+        answers and not by when it wakes; without the plugin ``lacks``."""
         config = load_agent_config(folder)
         config.triggers = []
+        if lacks:
+            config.plugins = [one for one in config.plugins if _name(one) != lacks]
         return await start_creature(
             service, config=config, pwd=str(works_in), watched=True, comes_back=False
         )
+
+
+def _name(plugin: Any) -> str:
+    return str(plugin.get("name") or "") if isinstance(plugin, dict) else str(plugin)
 
 
 def files_of(folder: Path, workspace: str) -> CreatureFiles | TeamFiles:

@@ -1,4 +1,5 @@
-"""Two generations of one creature, given the same messages side by side.
+"""Two generations of one creature, given the same messages side by side, or one with
+and without a plugin.
 
 Both run as sessions of their own. Each has a copy of the folder the trial works in, so
 that neither meets what the other writes, and nothing there is changed.
@@ -46,6 +47,8 @@ class Pair:
     # The folder of the trial, and whether each has a copy of it.
     works_in: str
     copied: bool
+    # The plugin that the first side lacks, or "".
+    without: str = ""
     saying: set[asyncio.Task] = field(default_factory=set)
 
     def paths(self) -> list[str]:
@@ -53,35 +56,39 @@ class Pair:
 
 
 async def start_pair(
-    raising: Any, keys: tuple[str, str], home: Path, source: Path
+    raising: Any, keys: tuple[str, str], home: Path, source: Path, without: str = ""
 ) -> Pair:
     """Load both generations. ``home`` is where Studio keeps things, ``source`` the
-    folder the trial works in."""
-    if keys[0] == keys[1]:
+    folder the trial works in, ``without`` a plugin that the first one goes without."""
+    if keys[0] == keys[1] and not without:
         raise InvalidRequestError("Choose two different generations")
     generations = raising.files.generations
     base = raising.own_name()
-    places = [home / "trials" / f"{base}-{key}" for key in keys]
+    names = [f"{base}-{key}" for key in keys]
+    if without:
+        names[0] += "-without"
+    places = [home / "trials" / name for name in names]
     copied = await asyncio.to_thread(_copies, source, places)
     sides: list[Side] = []
     try:
-        for key, place in zip(keys, places):
+        for key, name, place in zip(keys, names, places):
             folder = await asyncio.to_thread(
-                generations.copy_to, key, home / COMPARED / f"{base}-{key}"
+                generations.copy_to, key, home / COMPARED / name
             )
             works_in = place if copied else source
-            sides.append(await _start(raising, key, folder, works_in, copied))
+            lacks = without if not sides else ""
+            sides.append(await _start(raising, key, folder, works_in, copied, lacks))
     except BaseException:
         for side in sides:
             await raising.end(side.path)
         raise
-    return Pair((sides[0], sides[1]), str(source), copied)
+    return Pair((sides[0], sides[1]), str(source), copied, without)
 
 
 async def _start(
-    raising: Any, key: str, folder: Path, works_in: Path, copied: bool
+    raising: Any, key: str, folder: Path, works_in: Path, copied: bool, lacks: str
 ) -> Side:
-    session = await raising.files.start_copy(raising.service, folder, works_in)
+    session = await raising.files.start_copy(raising.service, folder, works_in, lacks)
     store = raising.engine._session_stores[session.session_id]
     about = {**raising.mark(), GENERATION: key}
     await mark_started(store, STUDIO, str(raising.folder), COMPARED, about=about)

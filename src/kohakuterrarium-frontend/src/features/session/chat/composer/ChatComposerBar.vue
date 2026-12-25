@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap relative flex flex-col gap-1.5" data-control="session.say">
+  <div class="kt-tap relative flex flex-col gap-1.5" :data-control="speaker?.toldAs === 'studio.say' ? 'studio.say' : speaker?.toldAs === 'studio.try-say' ? 'studio.try-say' : 'session.say'">
     <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <UnheardNote v-if="guest" :name="guest.name" :row="guestRow" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
@@ -88,6 +88,7 @@ import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/composer/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/composer/ComposerModelPicker.vue"
 import AttachmentMark from "@/features/chat/composer/AttachmentMark.vue"
+import { useSpeaker } from "@/features/chat/message/speaker"
 import ComposerAsking from "@/features/session/asking/ComposerAsking.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
@@ -134,6 +135,7 @@ const choosing = defineModel("choosing", { type: Boolean, default: false })
 const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/StickerPicker.vue"))
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
+const speaker = useSpeaker()
 const t = useV2T()
 const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
