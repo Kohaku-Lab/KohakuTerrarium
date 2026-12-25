@@ -62,6 +62,9 @@ class ReopenedFile(Protocol):
 
     def is_there(self) -> bool: ...
 
+    def reaches(self) -> bool:
+        """Whether what is open still gets an answer from the file."""
+
     def prepare(self) -> None:
         """Release what else is open on the file and take its locks again."""
 
@@ -153,7 +156,7 @@ class HeldWrites:
     def _committing(self, how: str | None) -> Iterator[None]:
         before = getattr(self._scope, "how", None)
         if before is None and how is not None:
-            self._look_first()
+            self.look_first()
         self._scope.how = how
         try:
             yield
@@ -240,13 +243,26 @@ class HeldWrites:
             self.away = file_gone(self._file.path)
             raise self.away
 
-    def _look_first(self) -> None:
+    def look_first(self) -> None:
         """Keep rows from now on when the file went away since somebody looked last."""
-        if self.failure is None and elapsed() - self._looked >= _LOOK_SECONDS:
+        if self.failure is not None:
+            return
+        problem = self._cut_off()
+        if problem is not None or elapsed() - self._looked >= _LOOK_SECONDS:
             try:
                 self.look()
+                if problem is not None:
+                    # Until the next attempt has opened it anew.
+                    self.away = problem
+                    raise problem
             except Exception as error:
                 self.begin(error)
+
+    def _cut_off(self) -> Exception | None:
+        """What to say when the file is there, but the open tables stay dead."""
+        if self._file is None or self._file.reaches():
+            return None
+        return file_gone(self._file.path)
 
     def commit(self) -> None:
         """Write everything that waits; a failure propagates."""
@@ -265,15 +281,18 @@ class HeldWrites:
                 self._told(None)
 
     def _write_or_open_anew(self) -> None:
-        try:
-            self._write()
-            return
-        except Exception as error:
-            if not self._is_dead(error):
-                raise
-            # Its frames would hold the connection that is to be let go.
-            problem = error.with_traceback(None)
-        problem.__context__ = problem.__cause__ = None
+        if (problem := self._cut_off()) is not None:
+            self._anew_at = elapsed()
+        else:
+            try:
+                self._write()
+                return
+            except Exception as error:
+                if not self._is_dead(error):
+                    raise
+                # Its frames would hold the connection that is to be let go.
+                problem = error.with_traceback(None)
+            problem.__context__ = problem.__cause__ = None
         self.begin(problem)
         self._open_anew()
         self._write()
@@ -613,6 +632,7 @@ class HeldTable:
 
     def _reach(self, key: Any = None) -> None:
         """Raise when a row, or all of them, would have to come from a file that is away."""
+        self._writes.look_first()
         if self._writes.away is not None:
             if key is None or _key(key) not in self._waiting:
                 raise self._writes.away.with_traceback(None)

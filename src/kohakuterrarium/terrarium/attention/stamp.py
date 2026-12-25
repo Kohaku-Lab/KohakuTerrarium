@@ -8,7 +8,11 @@ from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
 from kohakuterrarium.terrarium.attention.rule import ALL, reads_at_once
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.spawn.answer import creator_ids, note_said
+from kohakuterrarium.terrarium.spawn.answer import (
+    creator_ids,
+    note_heard,
+    note_said,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -25,7 +29,7 @@ def stamp(
     It says so for a channel that is read in the usual way; how each listener reads the
     channel is applied where it listens. A name that only another machine may know is left
     to that one. The sender is known to have written, to its creator too when that one
-    reads it at once.
+    reads it at once, and to those of its own creatures that hear it here.
     """
     sender = engine._creatures.get(message.sender_id or "")
     unread = (message.attention or {}).get(UNREAD)
@@ -36,13 +40,16 @@ def stamp(
         unread = sorted(desk.unread_from(channel))
     if unread:
         message.attention[UNREAD] = unread
+    if message.sender_id:
+        graph = engine._topology.graphs.get(graph_id)
+        edges = graph.listen_edges if graph is not None else {}
+        hears = {cid for cid, on in edges.items() if channel in on}
+        note_heard(engine, message.sender_id, hears)
     if desk is not None:
         desk.wrote_in(channel)
-        graph = engine._topology.graphs[graph_id]
-        hears = {cid for cid, on in graph.listen_edges.items() if channel in on}
         readers = who_reads_at_once(engine, graph_id, channel, message)
         at_once = {one.id for one in readers}
-        note_said(engine, sender, hears, at_once)
+        note_said(engine, sender, at_once)
         link = getattr(engine, "_broadcast_adapter", None)
         if link is not None:
             link.listeners_changed()

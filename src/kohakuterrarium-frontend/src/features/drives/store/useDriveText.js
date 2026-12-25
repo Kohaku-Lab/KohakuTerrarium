@@ -41,6 +41,8 @@ export function useDriveText() {
 
   return {
     t,
+    /** The button that raises a money limit by `more` dollars. */
+    allow: (more) => translate("chat.stopped.goOn", { more }),
     who,
     why,
     stoppedLine,

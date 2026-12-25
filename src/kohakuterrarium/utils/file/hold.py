@@ -46,7 +46,7 @@ class FileHold:
     before the database is closed and :meth:`close` it afterwards. In between it shares
     the locks of the readers, where the system has such a lock. A file without a
     write-ahead log is not locked, for its writers must be alone. Everywhere it can
-    tell whether the open file still :meth:`reaches` its drive.
+    tell whether the open file still :meth:`reaches` its drive and :meth:`is_current`.
     """
 
     def __init__(self, path: str | Path) -> None:
@@ -88,6 +88,23 @@ class FileHold:
         except OSError:
             return False
         return True
+
+    def is_current(self) -> bool:
+        """Whether it answers, and no other file or folder took the place of its own.
+
+        Windows lets nobody exchange an open file.
+        """
+        if not self.reaches():
+            return False
+        main = next(iter(self._handles), None)
+        if main is None or os.name == "nt":
+            return True
+        try:
+            return os.path.samestat(os.fstat(main), os.stat(self._identity))
+        except FileNotFoundError:
+            return os.path.isdir(os.path.dirname(self._identity))
+        except OSError:
+            return False
 
     def _open(self, file: str) -> int:
         handle = open_beside(file)

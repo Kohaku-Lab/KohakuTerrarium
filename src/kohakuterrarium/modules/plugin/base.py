@@ -884,7 +884,8 @@ class BasePlugin(UIOwnerMixin):
         """Called before each request to the model, those of sub-agents too.
 
         A :class:`~kohakuterrarium.modules.plugin.calls.StopTurn` ends the turn instead,
-        and with it the sub-agent that was about to ask.
+        and with it the sub-agent that was about to ask. It is asked between turns too:
+        the drives of the creature rest while it would end one.
         """
 
     def allow_more(self) -> bool:

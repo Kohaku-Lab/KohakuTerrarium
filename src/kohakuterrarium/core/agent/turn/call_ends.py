@@ -44,6 +44,9 @@ class TeamMoney(Protocol):
     def release(self) -> bool:
         """Have those below go on that its limit held; whether it held any."""
 
+    def allowed(self) -> None:
+        """More was allowed: what waited beside its turns goes on."""
+
     def bud_of(self) -> str:
         """The name of the creature it is a bud of, else empty."""
 
@@ -156,6 +159,8 @@ class AgentCallEndsMixin:
     def go_on_beyond(self) -> None:
         """Go on with what a limit stopped, now that more is allowed."""
         self._limit_told = ()
+        if self.team_money is not None:
+            self.team_money.allowed()
         if not self.has_open_work:
             return
         detail = "the user allows more than the limit"

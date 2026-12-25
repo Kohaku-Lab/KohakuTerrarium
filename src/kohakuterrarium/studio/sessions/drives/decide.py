@@ -29,11 +29,17 @@ async def go_on_record(
     """Give a Drive its next turn now, whatever it stopped for.
 
     ``more`` is added to a budget that is used up: runs, tool calls or seconds. An end
-    its creature proposed is turned down by it.
+    its creature proposed is turned down by it, and of a money limit that holds its
+    creature it allows as much again.
     """
     who = {"actor": actor, "is_privileged": is_privileged}
     view = await _view(service, drive_id, graph_id, who)
     stopped = view.stopped or {}
+    if stopped.get("reason") == "money":
+        cid = view.assignee_creature_id
+        asked = {"creature_id": cid, "more": True}
+        await service.node_call("creatures.go_on", asked, creature=cid)
+        return detail(await _view(service, drive_id, graph_id, who), **who)
     if key := BUDGET_OF.get(stopped.get("reason", "")):
         if not more:
             raise DriveValidationError(

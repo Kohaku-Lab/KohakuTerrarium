@@ -260,9 +260,11 @@ async def cross_node_connect(
       1. Resolve / create the channel name (auto if not given).
       2. Ensure both nodes have a channel object of that name in the
          receiver's graph.
-      3. Wire sender's send-side on sender's node.
-      4. Wire receiver's listen-side on receiver's node.
-      5. Cross-subscribe via terrarium.broadcast so sender's local
+      3. Make the two graphs one team, so that the receiver is given what the
+         sender's side has of the channel.
+      4. Wire sender's send-side on sender's node.
+      5. Wire receiver's listen-side on receiver's node.
+      6. Cross-subscribe via terrarium.broadcast so sender's local
          sends forward to receiver's node, where the inject path
          replays into the local channel registry and fires the
          receiver's listener.
@@ -295,38 +297,32 @@ async def cross_node_connect(
             await service.service_for(node_id).add_channel(gid, chan_name)
         except Exception:
             logger.debug("add_channel on %s for %s already present", node_id, chan_name)
+    sender, receiver = (
+        (sender_home, info_send.graph_id),
+        (receiver_home, info_recv.graph_id),
+    )
+    link = frozenset({sender, receiver})
+    if is_new:
+        record_cluster_link(service, link)
     # Per-side wiring.
-    await service.wire_creature(
-        info_send.graph_id, sender_id, chan_name, "send", enabled=True
-    )
-    await service.wire_creature(
-        info_recv.graph_id, receiver_id, chan_name, "listen", enabled=True
-    )
+    try:
+        await service.wire_creature(
+            info_send.graph_id, sender_id, chan_name, "send", enabled=True
+        )
+        await service.wire_creature(
+            info_recv.graph_id, receiver_id, chan_name, "listen", enabled=True
+        )
+    except Exception:
+        if is_new:
+            drop_cluster_link(service, link)
+        raise
     # Cross-subscribe — ask receiver_home to subscribe ITSELF to
     # sender_home so sender's local sends fan out to the receiver.
     # The host can't issue ``subscribe`` directly because the
     # subscribe-side records the *calling* node, and that's the host,
     # not receiver_home.  ``proxy_subscribe`` round-trips so the
     # subscription topology matches the wire direction.
-    await subscribe(
-        service,
-        (receiver_home, info_recv.graph_id),
-        (sender_home, info_send.graph_id),
-        chan_name,
-    )
-    # Cluster-graph linkage: connect() over a cross-site bridge also
-    # makes sender's graph and receiver's graph one logical cluster.
-    # Record it for ``runtime_graph_snapshot``.
-    if is_new:
-        record_cluster_link(
-            service,
-            frozenset(
-                {
-                    (sender_home, info_send.graph_id),
-                    (receiver_home, info_recv.graph_id),
-                }
-            ),
-        )
+    await subscribe(service, receiver, sender, chan_name)
     return ConnectionResult(
         channel=chan_name,
         graph_id=info_send.graph_id,

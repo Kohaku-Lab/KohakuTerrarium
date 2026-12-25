@@ -3,7 +3,8 @@
 The canonical session writer lock excludes framework writers. SQLite's backup API
 then copies one transactionally consistent view into a private temporary database;
 the viewer never opens the saved sidecar as a writable database and never creates
-companions beside it.
+companions beside it. A commit that a kill cut off, as the journal beside a file on a
+share tells, is taken back in a copy.
 """
 
 import sqlite3
@@ -11,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from kohakuterrarium.terrarium.drive.errors import DriveConflictError, DriveError
+from kohakuterrarium.utils.file.beside import read_beside
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.platform.disk_room import is_open_now
 
@@ -42,9 +44,21 @@ class OfflineDriveSnapshot:
                 self._writer_lock.release()
 
 
-def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
+def _with_journal(sidecar: Path, folder: Path) -> Path:
+    """A copy in ``folder`` of a sidecar whose last commit was cut off."""
+    copy = folder / "cut-off.db"
+    for suffix in ("-journal", ""):
+        with open(f"{copy}{suffix}", "wb") as target:
+            target.writelines(read_beside(f"{sidecar}{suffix}"))
+    return copy
+
+
+def _open_source(
+    sidecar: Path, busy_timeout_ms: int, folder: Path
+) -> sqlite3.Connection:
     if not sidecar.is_file():
         raise DriveSidecarMissingError(f"Drive sidecar {str(sidecar)!r} does not exist")
+    cut_off = Path(f"{sidecar}-journal").is_file()
     in_use = is_open_now(sidecar)
     if in_use and not Path(f"{sidecar}-shm").is_file():
         raise DriveConflictError(
@@ -53,6 +67,8 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
         )
     mode = "mode=ro" if in_use else "immutable=1"
     try:
+        if cut_off:
+            sidecar, mode = _with_journal(sidecar, folder), "mode=rw"
         source = sqlite3.connect(
             sidecar.resolve().as_uri() + f"?{mode}",
             uri=True,
@@ -62,7 +78,7 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
         source.execute(f"PRAGMA busy_timeout = {busy_timeout_ms}")
         source.execute("PRAGMA query_only = ON")
         return source
-    except sqlite3.Error as exc:
+    except (OSError, sqlite3.Error) as exc:
         raise DriveConflictError(
             f"Drive sidecar {str(sidecar)!r} is not readable as a stable snapshot: {exc}"
         ) from exc
@@ -71,8 +87,12 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
 def _backup_snapshot(
     sidecar: Path, busy_timeout_ms: int
 ) -> tuple[sqlite3.Connection, tempfile.TemporaryDirectory[str]]:
-    source = _open_source(sidecar, busy_timeout_ms)
     tempdir = tempfile.TemporaryDirectory(prefix="kt-drive-snapshot-")
+    try:
+        source = _open_source(sidecar, busy_timeout_ms, Path(tempdir.name))
+    except BaseException:
+        tempdir.cleanup()
+        raise
     snapshot_path = Path(tempdir.name) / "snapshot.db"
     target: sqlite3.Connection | None = None
     try:
