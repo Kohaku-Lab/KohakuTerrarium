@@ -30,8 +30,10 @@ class KeepsBefore(BasePlugin):
 
     async def on_event(self, event: Any) -> None:
         if event.type == "user_input" and (desk := self._desk()) is not None:
-            await desk.keep()
             agent = self._context.host_agent
+            if told := await desk.went_back():
+                agent.add_slip(told, source=self.name, key="went_back")
+            await desk.keep(event.get_text_content())
             if quote := " ".join(event.get_text_content().split())[:_QUOTED_CHARS]:
                 told = _LANGUAGE.format(quote=quote)
                 agent.add_slip(told, source=self.name, key="language")

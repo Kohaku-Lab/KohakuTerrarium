@@ -9,8 +9,10 @@ Another one makes a creature with a tool of its own in the page, tries the tool 
 it answers, runs the creature, and takes both to a second computer as a package.
 
 A third says in a sentence what they want. The keeper names and builds the creature, and
-they take back one part of what it changed; the rest of the change stays. On a tablet
-they open it with a finger, for which every button is large enough.
+they take back one part of what it changed; the rest of the change stays. What its files
+name and KT does not have is told over the trial, and handed to the keeper. The creature
+before that and the one after answer the same question side by side, and one is kept. On a
+tablet they open it with a finger, for which every button is large enough.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -364,6 +366,40 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         )
         assert "keeps a list" in _read(config)
 
+        # What its files name and KT does not have is told over the trial.
+        config.write_text(first.replace("[read]", "[read, no_such_tool]"), "utf-8")
+        answers = tmp_path / "home" / "script.json"
+        answers.write_text(json.dumps({"script": ["Three minutes."]}), "utf-8")
+        page.get_by_role("button", name="Try", exact=True).click(timeout=SHOWN)
+        page.locator("[data-test=raise-talk-trial] textarea:visible").last.fill(
+            "How long?", timeout=SHOWN
+        )
+        page.keyboard.press("Enter")
+        page.locator("[data-test=raise-mend-notes]").click(timeout=SHOWN)
+        page.locator("[data-test=raise-talk-keeper]", has_text="no_such_tool").wait_for(
+            timeout=SHOWN
+        )
+
+        # The one before the slip answers the same question beside it, and is kept.
+        page.get_by_role("button", name="Try", exact=True).click()
+        page.locator("[data-test=raise-compare-both]:enabled").click(timeout=SHOWN)
+        page.locator("[data-test=raise-compare-said]", has_text="How long?").click(
+            timeout=SHOWN
+        )
+        for place in ("left", "right"):
+            side = page.locator(f"[data-test=raise-compare-{place}]")
+            side.get_by_text("Three minutes.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=raise-compare-keep-left]:enabled").click(timeout=SHOWN)
+        page.locator("[data-test=raise-compare]").wait_for(
+            state="hidden", timeout=SHOWN
+        )
+        wait_until_sync(
+            lambda: "no_such_tool" not in _read(config),
+            what="the creature as it was before",
+            timeout=SHOWN / 1000,
+        )
+        assert "keeps a list" in _read(config)
+
         # On a tablet Studio is in the bar, and every button is large enough for a finger.
         tablet = browser.new_page(**TABLET, locale="en-US")
         tablet.on("pageerror", lambda error: errors.append(str(error)))
@@ -379,6 +415,14 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         does.tap()
         tablet.locator("[data-test=raise-open-does]").wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
+        tablet.locator("[data-test=raise-side-try]").tap()
+        tablet.locator("[data-test=raise-compare-both]:enabled").tap(timeout=SHOWN)
+        tablet.locator("[data-test=raise-compare-keep-right]:enabled").wait_for(
+            timeout=SHOWN
+        )
+        assert tablet.evaluate(TOO_SMALL) == []
+        tablet.locator("[data-test=raise-compare-leave]").tap()
+        does.wait_for(state="visible", timeout=SHOWN)
         tablet.go_back()
         sentence.wait_for(timeout=SHOWN)
         tablet.go_back()

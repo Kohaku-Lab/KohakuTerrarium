@@ -11,7 +11,8 @@
     </header>
     <slot name="note" />
 
-    <div ref="body" class="flex-1 min-h-0 flex flex-col">
+    <div v-if="$slots.whole" class="flex-1 min-h-0"><slot name="whole" /></div>
+    <div v-show="!$slots.whole" ref="body" class="flex-1 min-h-0 flex flex-col">
       <div v-if="narrow" class="kt-v2-line shrink-0 px-3 py-2 flex flex-col gap-2 border-b">
         <Segments :options="tabs" :model-value="tab" :label="t('raise.what')" test-id="raise-tab" class="!w-full [&>button]:flex-1" @update:model-value="pick">
           <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
@@ -54,7 +55,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The page of one creature: a conversation in the middle, with it (`try`) or
  * about it (`build`), and its parts beside it. `wide` gives the parts more room
- * than the conversation. In a narrow place the three are tabs.
+ * than the conversation. In a narrow place the three are tabs. The slot `whole` takes
+ * the place of all three.
  */
 const props = defineProps({
   name: { type: String, required: true },

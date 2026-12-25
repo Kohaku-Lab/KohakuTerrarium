@@ -187,7 +187,7 @@ class LivingSymbiont:
         if not text.strip():
             raise InvalidRequestError("The message is empty.")
         said = {"kind": "user", "wake": True, "text": text}
-        if asked := self.questions.the_only_one():
+        if asked := self.questions.named_open():
             said["may_answer"] = asked
         if seen := await looked_at(self._service):
             said["looked_at"] = seen
