@@ -12,7 +12,7 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
-from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
@@ -682,6 +682,17 @@ async def marks(service: Any, creatures: str) -> dict[str, str]:
     return found
 
 
+async def load_saved(service: Any, path: str) -> bool:
+    """Load the session of that file if it is the trial or the keeper of a creature."""
+    place, key = await Raising(service, path).place(), session_key(path)
+    for known, folder in place.records.sessions().items():
+        if session_key(known) == key:
+            kind = TRIAL if place.records.of(folder).trial == known else KEEPER
+            await Raising(service, folder).open(kind)
+            return True
+    return False
+
+
 async def _unload_unlooked(service: Any, place: _Place) -> None:
     """Unload the sessions of creatures whose page is closed and that no client shows,
     until none is left."""
@@ -707,4 +718,4 @@ async def _unload_unlooked(service: Any, place: _Place) -> None:
                     await raising._unload(path)
 
 
-__all__ = ["KEEPER", "TRIAL", "Raising", "marks"]
+__all__ = ["KEEPER", "TRIAL", "Raising", "load_saved", "marks"]

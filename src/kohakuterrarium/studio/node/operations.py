@@ -138,11 +138,14 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.begun",
             "raising.compare",
             "raising.end_comparison",
             "raising.forget",
             "raising.generations",
+            "raising.give",
             "raising.go_back",
+            "raising.load_saved",
             "raising.look",
             "raising.marks",
             "raising.open",
