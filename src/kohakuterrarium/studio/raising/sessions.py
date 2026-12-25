@@ -127,6 +127,9 @@ class Raising:
             return {"moved_to": record.moved_to}
         self._looked_at(place)
         files = await asyncio.to_thread(state_of_files, self.folder)
+        if record.asked and record.asked != files:
+            async with place.lock:
+                await self._note_change(place, record, files)
         keeper = self.live(record.keeper)
         if keeper is None or not is_at_work(keeper):
             async with place.lock:
@@ -145,7 +148,7 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
-            # Another one for every state the keeper began with; "" when nothing differs.
+            # Another one for every state the keeper changed; "" when nothing differs.
             "before": "" if record.before == files else record.before,
         }
 
@@ -298,14 +301,33 @@ class Raising:
         place, record = await self.place(), await self.record()
         async with place.lock:
             before = self._before(place, record)
-            record.before = await asyncio.to_thread(before.keep)
+            record.asked = await asyncio.to_thread(before.keep)
+            if not record.asked:
+                record.before = ""
             await asyncio.to_thread(place.records.save)
 
+    async def _note_change(self, place: _Place, record: Raised, files: str) -> None:
+        """The files, now of the state ``files``, are others than when the user asked."""
+        if not record.asked or record.asked == files:
+            return
+        await asyncio.to_thread(self._before(place, record).take)
+        record.before, record.asked = record.asked, ""
+        await asyncio.to_thread(place.records.save)
+
     async def note_made(self) -> None:
-        """Note which files the keeper made, once it has answered."""
+        """The keeper has answered: note which files it made, if it changed any."""
         place, record = await self.place(), await self.record()
-        if record.before:
-            await asyncio.to_thread(self._before(place, record).note_made)
+        async with place.lock:
+            before = self._before(place, record)
+            files = await asyncio.to_thread(state_of_files, self.folder)
+            if record.asked == files:
+                record.asked = ""
+                await asyncio.to_thread(before.let_go)
+                await asyncio.to_thread(place.records.save)
+                return
+            await self._note_change(place, record, files)
+            if record.before:
+                await asyncio.to_thread(before.note_made)
 
     async def compared(self) -> dict[str, Any]:
         """The creature as the keeper found it; see :meth:`Before.compared`."""
@@ -326,9 +348,9 @@ class Raising:
             await asyncio.to_thread(before.restore, files)
 
     async def _drop_before(self, place: _Place, record: Raised) -> None:
-        if record.before:
+        if record.before_in:
             await asyncio.to_thread(self._before(place, record).drop)
-        record.before = record.before_in = ""
+        record.asked = record.before = record.before_in = ""
 
     async def tried(self) -> list[dict[str, Any]]:
         """What was said in the trial that the keeper has not heard; now it has."""

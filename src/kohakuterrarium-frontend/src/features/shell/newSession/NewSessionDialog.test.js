@@ -432,6 +432,22 @@ describe("NewSessionDialog: what was started last", () => {
     w.unmount()
   })
 
+  it("lets a path replace the folder that arrives while the field is in use", async () => {
+    const host = deferred()
+    configAPI.getServerInfo.mockReturnValue(host.promise)
+    const w = mount(NewSessionDialog, { attachTo: document.body })
+    const field = pwdInput(w).element
+    field.focus()
+    host.resolve({ cwd: "/host" })
+    await flushPromises()
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe("/host")
+    field.setRangeText("/pasted", field.selectionStart, field.selectionEnd, "end")
+    await pwdInput(w).trigger("input")
+    expect(field.value).toBe("/pasted")
+    expect(field.selectionStart).toBe(field.selectionEnd)
+    w.unmount()
+  })
+
   it("is not overwritten by another machine's late default", async () => {
     let w = await open()
     await w.find('[data-testid="site"]').setValue("worker-1")

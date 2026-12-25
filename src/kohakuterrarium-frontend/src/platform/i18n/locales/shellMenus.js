@@ -6,7 +6,7 @@ export default {
     "shell.leave.teamHint":
       "Its creatures, what each of them is and how they are connected. A new session can start from it.",
     "shell.leave.nameNeeded": "Give it a name.",
-    "shell.leave.taken": "There is a terrarium {name} already.",
+    "shell.leave.taken": "There is a team {name} already.",
     "shell.leave.replace": "Replace it",
     "shell.leave.saved": "Saved as {name}. It is in Studio.",
     "shell.leave.fromTalk":
@@ -47,7 +47,7 @@ export default {
     "shell.leave.creature": "用這個做一隻生物",
     "shell.leave.teamHint": "存下裡面的生物、它們各是什麼、怎麼相連。之後可以用它開新的工作階段。",
     "shell.leave.nameNeeded": "請取個名字。",
-    "shell.leave.taken": "已經有一個生態瓶叫 {name}。",
+    "shell.leave.taken": "已經有一個團隊叫 {name}。",
     "shell.leave.replace": "取代它",
     "shell.leave.saved": "已存成 {name}，在 Studio 裡。",
     "shell.leave.fromTalk":
@@ -87,7 +87,7 @@ export default {
     "shell.leave.creature": "用这个做一只生物",
     "shell.leave.teamHint": "存下里面的生物、它们各是什么、怎么相连。之后可以用它开新的会话。",
     "shell.leave.nameNeeded": "请起个名字。",
-    "shell.leave.taken": "已经有一个生态瓶叫 {name}。",
+    "shell.leave.taken": "已经有一个团队叫 {name}。",
     "shell.leave.replace": "替换它",
     "shell.leave.saved": "已存成 {name}，在 Studio 里。",
     "shell.leave.fromTalk":
@@ -128,7 +128,7 @@ export default {
     "shell.leave.teamHint":
       "中のクリーチャー、それぞれの内容、つながりを保存します。新しいセッションをここから始められます。",
     "shell.leave.nameNeeded": "名前を付けてください。",
-    "shell.leave.taken": "テラリウム {name} はすでにあります。",
+    "shell.leave.taken": "チーム {name} はすでにあります。",
     "shell.leave.replace": "置き換える",
     "shell.leave.saved": "{name} として保存しました。Studio にあります。",
     "shell.leave.fromTalk":
@@ -170,7 +170,7 @@ export default {
     "shell.leave.teamHint":
       "안의 크리처와 각각의 내용, 연결을 저장합니다. 새 세션을 여기서 시작할 수 있습니다.",
     "shell.leave.nameNeeded": "이름을 지어 주세요.",
-    "shell.leave.taken": "테라리움 {name}이(가) 이미 있습니다.",
+    "shell.leave.taken": "팀 {name}이(가) 이미 있습니다.",
     "shell.leave.replace": "바꾸기",
     "shell.leave.saved": "{name}(으)로 저장했습니다. Studio에 있습니다.",
     "shell.leave.fromTalk":
@@ -212,7 +212,7 @@ export default {
     "shell.leave.teamHint":
       "Seine Kreaturen, was jede ist und wie sie verbunden sind. Eine neue Sitzung kann davon ausgehen.",
     "shell.leave.nameNeeded": "Gib ihm einen Namen.",
-    "shell.leave.taken": "Ein Terrarium {name} gibt es schon.",
+    "shell.leave.taken": "Ein Team {name} gibt es schon.",
     "shell.leave.replace": "Ersetzen",
     "shell.leave.saved": "Als {name} gespeichert. Es liegt im Studio.",
     "shell.leave.fromTalk":

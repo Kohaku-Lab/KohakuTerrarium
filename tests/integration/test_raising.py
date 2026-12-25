@@ -320,6 +320,17 @@ def test_the_keeper_builds_a_creature(studio):
     ]
     studio.say("keeper", "A bit longer")
     assert "5 minutes" in made.read_text(encoding="utf-8")
+    # A question changes nothing: what was changed last is still told, and what the
+    # user wrote meanwhile is not taken for the keeper's.
+    changed = studio.raising()["before"]
+    mine = studio.folder() / "notes.md"
+    mine.write_text("mine", encoding="utf-8")
+    _Model.keeper.append(ScriptEntry("Green tea, at 80 degrees."))
+    studio.say("keeper", "Which tea did you think of?")
+    assert studio.raising()["before"] == changed != ""
+    studio.ask("POST", f"{path}/restore", files=["notes.md"])
+    assert mine.exists()
+    mine.unlink()
     studio.ask("POST", f"{path}/restore", files=["tools/brew.py"])
     assert made.read_bytes() == by_keeper
     assert studio.raising()["before"] == ""
@@ -438,6 +449,20 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     # A team that came from the recipe is saved over it.
     found = studio.ask("GET", f"/studio/raise/sessions/{again['terrarium_id']}")
     assert (found["name"], found["there"]) == ("scouts", True)
+
+    # One that came from elsewhere is offered under its own name, whatever was said.
+    recipe = yaml.safe_load(recipe)["terrarium"] | {"name": "Tide desk"}
+    recipe["creatures"][0]["base_config"] = str(folder)
+    other = studio.root / "elsewhere" / "terrarium.yaml"
+    other.parent.mkdir()
+    other.write_text(yaml.safe_dump({"terrarium": recipe}), encoding="utf-8")
+    sid = studio.ask("POST", "/sessions/active/terrariums", config_path=str(other))
+    sid = sid["terrarium_id"]
+    [one] = studio.ask("GET", f"/sessions/active/{sid}")["creatures"]
+    chat = f"/sessions/{sid}/creatures/{one['creature_id']}/chat"
+    studio.ask("POST", chat, message="Look around")
+    found = studio.ask("GET", f"/studio/raise/sessions/{sid}")
+    assert (found["name"], found["there"]) == ("tide-desk", False)
 
 
 def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(studio):
