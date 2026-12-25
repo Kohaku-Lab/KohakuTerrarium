@@ -239,6 +239,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모든 확인을 통과했습니다.",
         "Alle Prüfungen bestanden.",
     ),
+    "Nothing is broken. What is marked with – is not set up yet.": (
+        "沒有東西壞掉。標示 – 的還沒有設定。",
+        "没有东西坏掉。标示 – 的还没有设置。",
+        "壊れているものはありません。– の付いた項目はまだ設定されていません。",
+        "고장 난 것은 없습니다. – 표시가 있는 항목은 아직 설정되지 않았습니다.",
+        "Nichts ist defekt. Was mit – markiert ist, ist noch nicht eingerichtet.",
+    ),
     "Some checks FAILED — see above.": (
         "有檢查沒通過，見上面。",
         "有检查没通过，见上面。",

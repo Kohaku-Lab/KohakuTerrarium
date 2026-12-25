@@ -67,6 +67,7 @@ kt.__version__    # the version of KT
   - `LLMError(KTError)`：供應商建構或呼叫失敗。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺金鑰、profile 不存在)。
   - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的供應商沒有設定。
+  - `NoModelYetError(LLMNotConfiguredError)`：還沒有連接任何模型，也沒有指明模型。
   - `UnusableResponseError(LLMError)`：供應商拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
   - `ResponseStreamError(LLMError)`：回應失敗，或沒有確認完成就結束；`code` 是 `response_unconfirmed`、`response_failed` 或 `response_incomplete`。
   - `ForeignAnswerError(LLMError)`：那個位址回答的不是模型服務；帶有 `address`、`body` 與 `status_code`。

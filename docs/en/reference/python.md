@@ -69,6 +69,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
   - `LLMError(KTError)`: provider construction or call failure.
   - `LLMNotConfiguredError(LLMError, ValueError)`: no usable LLM resolves (missing key, unknown profile).
   - `ProviderMissingError(LLMNotConfiguredError)`: the model names a provider that is not set up.
+  - `NoModelYetError(LLMNotConfiguredError)`: no model is connected and none is named.
   - `UnusableResponseError(LLMError)`: the provider declined the request, or finished a response the turn cannot use (schema never matched, or no answer within the output limit); carries `reason`, `category`, `declined` and `keep_text`.
   - `ResponseStreamError(LLMError)`: a response failed or ended without a confirmed end; `code` is `response_unconfirmed`, `response_failed` or `response_incomplete`.
   - `ForeignAnswerError(LLMError)`: what answered at the address is not a model's service; carries `address`, `body` and `status_code`.
