@@ -1,7 +1,6 @@
-import { openChat, openTab } from "@/ext/sdk"
-
 export function startMainNavigation() {
-  const receive = ({ detail }) => {
+  const receive = async ({ detail }) => {
+    const { openChat, openTab } = await import("@/ext/sdk")
     if (detail?.kind === "attach") void openChat(detail).catch(() => {})
     else if (detail?.kind === "settings") openTab(detail)
     else if (detail?.kind === "extension" && typeof detail.id === "string") openTab(detail.id)

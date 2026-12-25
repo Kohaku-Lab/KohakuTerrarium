@@ -76,18 +76,25 @@ function reveal() {
   if (box.left < el.scrollLeft + 10 || box.right > el.scrollLeft + el.clientWidth - 26) el.scrollLeft = box.left - 60
 }
 
-watch([() => props.tabs.find((row) => row.active)?.key, () => props.tabs.length], () => nextTick(() => (reveal(), mark())))
-watch(
-  () => props.tabs,
-  () => nextTick(mark),
-)
 let sizes = null
-onMounted(() => {
-  reveal()
+let reveals = true
+function measure() {
+  if (reveals) reveal()
+  reveals = false
   mark()
-  if (typeof ResizeObserver === "undefined") return
-  sizes = new ResizeObserver(mark)
-  sizes.observe(scroller.value)
+}
+/** Measure once the page has its layout: asking for a place before that has all of it laid out one more time. */
+async function measureLater() {
+  await nextTick()
+  if (!sizes) return measure()
+  sizes.disconnect()
+  if (scroller.value) sizes.observe(scroller.value)
+}
+watch([() => props.tabs.find((row) => row.active)?.key, () => props.tabs.length], () => (reveals = true))
+watch(() => props.tabs, measureLater)
+onMounted(() => {
+  if (typeof ResizeObserver !== "undefined") sizes = new ResizeObserver(measure)
+  void measureLater()
 })
 onBeforeUnmount(() => sizes?.disconnect())
 </script>

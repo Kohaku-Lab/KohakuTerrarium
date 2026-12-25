@@ -13,7 +13,7 @@ import { claim } from "@/features/attention/store/claim"
 import { onNoticeTapped, readyNotices, showNotice } from "@/features/attention/store/noticeWorker"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
-import { useChatStore } from "@/features/chat/store/chat"
+import { chatStoreOf } from "@/features/chat/store/chatStores"
 import { showActionToast } from "@/features/attention/actionNotification"
 import { attentionTargetLabel, navigateToAttention } from "@/features/attention/attentionNavigation"
 import {
@@ -228,7 +228,7 @@ export function useAttentionEffects() {
         actions: options.map(({ id, label }) => ({ id, label })),
       },
       (id) => {
-        const answered = id && useChatStore(event.scope).submitUIReply(event.tab, event.eventId, id)
+        const answered = id && chatStoreOf(event.scope)?.submitUIReply(event.tab, event.eventId, id)
         if (!answered) show(event)
       },
     )
@@ -302,7 +302,8 @@ export function useAttentionEffects() {
       ? faviconDataUrl(label, summary.pending > 0 ? "#dc2626" : "#2563eb")
       : null
     favicons.forEach((favicon, index) => {
-      favicon.href = badgeUrl ?? originalFavicons[index]
+      const href = badgeUrl ?? originalFavicons[index]
+      if (favicon.getAttribute("href") !== href) favicon.setAttribute("href", href)
     })
   }
 

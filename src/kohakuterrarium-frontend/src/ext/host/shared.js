@@ -9,12 +9,11 @@
 
 import * as Vue from "vue"
 
-import * as Sdk from "@/ext/sdk/index"
 import { SDK_VERSION } from "@/ext/sdk/version"
 
 export const SHARED_MODULE_LOADERS = {
   vue: async () => Vue,
-  "@kohakuterrarium/ui-sdk": async () => Sdk,
+  "@kohakuterrarium/ui-sdk": () => import("@/ext/sdk/index"),
 }
 
 /** Install ``__KT_SHARED__`` on ``target`` (defaults to ``globalThis``). */
