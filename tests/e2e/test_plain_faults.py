@@ -11,6 +11,10 @@ Then they open a session: the tab they are on has one colour with what lies
 under it, however wide the column at the left is, and in no width of the window
 does the bar change by itself or cut the name.
 
+On a tablet they choose the layout of the desktop: in the sidebar, the lab, the tabs,
+the menus and the rows of the tools there is nothing too small for a finger, and what
+a mouse gets by a right-click has a button.
+
 Needs what ``test_page.py`` needs.
 """
 
@@ -21,6 +25,7 @@ import pytest
 from PIL import Image
 
 from tests.e2e._kt import Kt
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -189,3 +194,113 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
                 if turns > 1 or cut:
                     restless[f"{tab}, window of {width}"] = turns, cut
         assert restless == {}
+
+
+# The controls of a part of the page that a finger cannot hit 21 px from their middle.
+TOO_SMALL = """(part) => {
+  const wide = document.documentElement.clientWidth
+  const small = []
+  for (const one of document.querySelectorAll(`${part} :is(button, [role=button], [role=tab], [role=menuitem])`)) {
+    // The whole row opens a project, not only its name.
+    if (one.closest(".vue-flow, [data-test=project-name]") || !one.checkVisibility({ visibilityProperty: true })) continue
+    // A button that lies over a row lets the pointer through to it.
+    const target = one.matches(".kt-row-button") ? one.parentElement : one
+    target.scrollIntoView({ block: "center", behavior: "instant" })
+    const box = target.getBoundingClientRect()
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+    const hits = (dx, dy) => target.contains(document.elementFromPoint(x + dx, y + dy))
+    if (!hits(0, 0) || x < 21 || x > wide - 21 || y > innerHeight - 21) continue
+    if (![[-21, 0], [21, 0], [0, -21], [0, 21]].every((way) => hits(...way)))
+      small.push(one.dataset.test || one.title || one.innerText || one.className)
+    else if (getComputedStyle(one).opacity === "0") small.push(`unseen: ${one.title}`)
+  }
+  return small
+}"""
+
+
+def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):
+    script = [
+        {"match": "Read it", "response": "[/read]\n@@path=config.yaml\n[read/]"},
+        {"response": "I read it."},
+    ]
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\ntool_format: bracket\n"
+        "tools:\n  - { name: read, type: builtin }\n",
+        encoding="utf-8",
+    )
+    small = {}
+    with Kt(tmp_path, script).serve() as server:
+        for ends in (True, False):
+            started = server.post(
+                "/api/sessions/active/creature",
+                {"config_path": str(creature), "pwd": str(creature)},
+            )
+            session, one = started["session_id"], started["creatures"][0]["creature_id"]
+            server.post(
+                f"/api/sessions/{session}/creatures/{one}/input",
+                {"content": "Read it", "event_id": session},
+            )
+
+            def is_done() -> bool:
+                (row,) = server.get(f"/api/sessions/active/{session}")["creatures"]
+                return (row["turn"] or {}).get("state") == "completed"
+
+            wait_until_sync(is_done, what="the creature to read it", timeout=30)
+            if ends:
+                server.post(f"/api/sessions/active/{session}/end", {})
+
+        context = browser.new_context(
+            viewport={"width": 1180, "height": 820},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+            reduced_motion="reduce",
+        )
+        context.add_init_script(
+            "localStorage.setItem('kt.density.override', 'desktop')"
+        )
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+
+        page.goto(server.url)
+        # The bar that lies over the edge for a moment after scrolling takes no finger.
+        page.add_style_tag(content="* { scrollbar-width: none }")
+
+        def look(name: str, *parts: str) -> None:
+            page.wait_for_function(SETTLED)
+            for part in parts:
+                assert page.locator(part).count(), part
+                if found := page.evaluate(TOO_SMALL, part):
+                    small[f"{name}, {part}"] = found
+
+        page.locator("[data-test=rail-nav-lab]").tap()
+        page.locator("[data-test=lab-tile-open]").wait_for()
+        page.locator("[data-test=project-name]").tap()
+        page.locator("[data-test=rested-session-more]").wait_for()
+        look("lab", "[data-test=lab]", "[data-test=rail-projects]")
+
+        # A session that rests tells what can be done with it without a right-click.
+        page.locator("[data-test=rested-session-more]").tap()
+        page.locator("[data-test=session-menu]").wait_for()
+        look("rested session", "[data-test=session-menu]")
+        page.keyboard.press("Escape")
+
+        page.locator("[data-test=lab-tile-open]").tap()
+        call = page.locator("[data-calls]").first
+        call.wait_for()
+        look("conversation", "[data-calls]", "[data-tab-strip]", HEADER)
+
+        # Held, a tab opens its menu, and lifting the finger does nothing more.
+        tab = page.locator("[data-tab-id^=attach]").first
+        box = tab.bounding_box()
+        spot = {"x": box["x"] + 30, "y": box["y"] + 20}
+        finger = context.new_cdp_session(page)
+        press = {"type": "touchStart", "touchPoints": [spot]}
+        finger.send("Input.dispatchTouchEvent", press)
+        page.locator("[role=menu]").wait_for()
+        finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        look("held tab", "[role=menu]")
+        context.close()
+    assert small == {}

@@ -17,7 +17,7 @@ def say_what_files_say(
 
     From its end until the next one has told all it runs, what is known of it was said
     before, and a question may have been answered or declined in the file since. Nobody
-    stands still for one then.
+    stands still for one then. A session that was ended since is left out.
     """
     directory = directory_of(service)
     if directory is None or directory.is_current:
@@ -30,6 +30,9 @@ def say_what_files_say(
     saved = {str(entry.get("name") or ""): entry for entry in index.stored()}
     for row in own:
         entry = saved.get(row["saved_name"] or "") or {}
+        if entry.get("status") == "completed" and entry["conversation_open"] is False:
+            rows.remove(row)
+            continue
         asked = entry.get("questions") or []
         row["questions"] = [{**question, "wait": False} for question in asked]
         row["stopped_drives"] = entry.get("stopped_drives") or []

@@ -17,6 +17,7 @@ import { computed, h, provide } from "vue"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
 import SavedHead from "@/features/chat/column/SavedHead.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { useChatStore } from "@/features/chat/store/chat"
 import { provideSavedFiles } from "@/features/history/viewer/saved/savedFiles"
@@ -25,7 +26,6 @@ import { useLanding } from "@/features/history/viewer/useLanding"
 import { isOpenPrompt } from "@/features/questions/open"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import StripTabs from "@/features/session/touch/StripTabs.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -76,11 +76,12 @@ const rows = computed(() =>
 )
 const pick = (row) => (chat.activeTab = row.key)
 
-function draw(row, message, context) {
+const turnEndedBy = endedTurns(conversation.viewport.messages)
+function draw(row, message) {
   const shown = isOpenPrompt(message) ? unanswered(row) : row
-  const messages = conversation.viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, false)) return shown
-  return [shown, h(TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: creature() })]
+  const turn = turnEndedBy(message)
+  if (!turn) return shown
+  return [shown, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: creature() })]
 }
 
 function unanswered(row) {

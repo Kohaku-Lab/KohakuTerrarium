@@ -85,6 +85,7 @@ them.
 | `Terrarium.remove_channel`      | May split if the channel was the only path | Split-side bookkeeping       |
 | `Terrarium.connect(a, b, ...)`  | If `a`, `b` in different graphs → merge | Merge stores; record `parent_session_ids` |
 | `Terrarium.disconnect(a, b, ...)` | May split                      | Split-side bookkeeping               |
+| One line taken off a channel: the graph page, ktui, `group_channel` | May split: that creature hears or sends no more, the others go on as before | Split-side bookkeeping |
 
 The same mutations are surfaced to the creatures inside the graph as the
 [group tools](../glossary.md#group-tools) (`group_add_node`,

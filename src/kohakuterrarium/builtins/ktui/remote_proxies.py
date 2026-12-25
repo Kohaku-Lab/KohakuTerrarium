@@ -77,6 +77,8 @@ class CommandResult:
     data: Any = None
     consumed: bool = True
     success: bool = True
+    # Under which the server tells all who watch of it.
+    answer_id: str = ""
 
 
 class _Running:
@@ -562,6 +564,7 @@ class RemoteAgent:
             error=body.get("error") or None,
             data=body.get("data"),
             success=bool(body.get("success", True)),
+            answer_id=str(body.get("answer_id") or ""),
         )
 
     async def _switch_model(self, selector: str) -> CommandResult:
@@ -902,12 +905,19 @@ class RemoteEngine:
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """``TerrariumService.wire_creature`` through the server's route."""
-        path = f"/api/sessions/topology/{self.session.session_id}/creatures/{cid}/wire"
         body = {"channel": channel, "direction": direction}
-        call = self.session.post if enabled else self.session.delete
-        await call(path, body)
+        if join:
+            there = self.moved.get(cid)
+            own = there.session_id if there else self.session.session_id
+            path = f"/api/sessions/topology/{graph_id}/merge/{own}"
+            await self.session.post(path, params={**body, "creature": cid})
+        else:
+            here = f"/api/sessions/topology/{self.session.session_id}"
+            call = self.session.post if enabled else self.session.delete
+            await call(f"{here}/creatures/{cid}/wire", body)
         await self.session.refresh_creatures()
 
 

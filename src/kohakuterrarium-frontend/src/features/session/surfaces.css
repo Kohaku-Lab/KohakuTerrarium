@@ -153,3 +153,11 @@ html.dark .kt-v2 .kt-conversation-host {
   height: 56px;
   margin-top: -28px;
 }
+/* A finger meets it beside itself too, around its middle. */
+@media (pointer: coarse) {
+  .kt-v2-grip::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 44px) -10px;
+  }
+}

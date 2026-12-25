@@ -70,6 +70,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
@@ -96,7 +97,6 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
@@ -294,13 +294,15 @@ provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () 
 // The phone has a page for one change, with the others of its turn beside it.
 const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
 
-function draw(drawn, message, context) {
+const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
+
+function draw(drawn, message) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const messages = viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
+  const turn = turnEndedBy(message)
+  if (!turn) return row
+  return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
 
 const {
