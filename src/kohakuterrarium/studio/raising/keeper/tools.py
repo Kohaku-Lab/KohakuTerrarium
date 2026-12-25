@@ -140,7 +140,10 @@ class NameCreature(KeeperTool):
         },
         "description": {
             "type": "string",
-            "description": "One line for the user, in the language of the user",
+            "description": (
+                "What it does in one line, and what it expects in the folder it works in "
+                "when it reads something there; in the language of the user"
+            ),
         },
     }
     required = ("name", "description")

@@ -464,6 +464,24 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
     }
 
 
+async def marks(service: Any, creatures: str) -> dict[str, str]:
+    """Which creatures of the folder ``creatures`` wait for the user or are at work.
+
+    ``{name: "asks" | "busy"}``, by the names of their folders.
+    """
+    found = {}
+    for record in (await Raising(service, creatures).place()).records.under(creatures):
+        raising = Raising(service, record.folder)
+        facts = [
+            _facts(raising.live(one), one) for one in (record.keeper, record.trial)
+        ]
+        for mark in ("asks", "busy"):
+            if any(one[mark] for one in facts):
+                found[raising.folder.name] = mark
+                break
+    return found
+
+
 async def _unload_unlooked(service: Any, place: _Place) -> None:
     """Unload the sessions of creatures whose page is closed, until none is left."""
     now: Callable[[], float] = asyncio.get_running_loop().time
@@ -482,4 +500,4 @@ async def _unload_unlooked(service: Any, place: _Place) -> None:
                     await raising._unload(path)
 
 
-__all__ = ["KEEPER", "TRIAL", "Raising"]
+__all__ = ["KEEPER", "TRIAL", "Raising", "marks"]

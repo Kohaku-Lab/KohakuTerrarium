@@ -57,10 +57,9 @@ describe("what the keeper changed, beside the talk", () => {
     const { w } = await open()
     expect(marked(w)).toEqual(["who", "does"])
     await w.find("[data-test='raise-before-does']").trigger("click")
-    const [was, is] = w
-      .findAll("[data-test='raise-compared-does'] .kt-v2-card")
-      .map((one) => one.text())
-    expect([was.includes("write"), is.includes("write")]).toEqual([false, true])
+    const told = w.find("[data-test='raise-compared-does']").text()
+    expect(told).toContain("write")
+    expect(told, "what stayed is not repeated").not.toContain("read")
 
     await w.find("[data-test='raise-take-back-does']").trigger("click")
     await flushPromises()
