@@ -30,7 +30,7 @@ class SpawnCommand(BaseUserCommand):
         engine = (context.extra or {}).get("engine")
         cid = (context.extra or {}).get("creature_id", "")
         if engine is None or not cid:
-            return UserCommandResult(error=say("no creature context"))
+            return UserCommandResult(error=say("no creature here"))
         try:
             focus = engine.get_creature(cid)
         except Exception:

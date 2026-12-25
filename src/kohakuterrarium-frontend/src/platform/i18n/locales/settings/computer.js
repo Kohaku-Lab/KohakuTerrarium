@@ -1,7 +1,8 @@
 /** The words of the settings of the browser and of computer use. */
 export default {
   en: {
-    "computer.stage.driver": "Downloading what drives the browser: {now} of {of} MB.",
+    "computer.stage.driver":
+      "Downloading the component that controls the browser: {now} of {of} MB.",
     "browser.title": "Browser",
     "browser.hint":
       "Creatures open websites, read them, click and type there. It is a browser of KohakuTerrarium's own, not the one you use.",
@@ -14,13 +15,14 @@ export default {
     "browser.program.system":
       "The program {name} of this computer is used, apart from your own tabs and logins.",
     "browser.program.none": "There is no browser here yet.",
-    "browser.program.driver": "{name} is here. What drives it is still missing, {size} MB.",
+    "browser.program.driver":
+      "{name} is here. The component that controls it is still missing, {size} MB.",
     "browser.program.notHere": "There is no browser for this kind of computer.",
     "browser.program.starting": "Starting.",
     "browser.program.failed": "It did not work: {detail}. What has arrived is kept.",
     "browser.program.lacks":
       "Chromium needs system libraries that are missing. An administrator gets them with: {command}",
-    "browser.program.newer": "A newer one is there.",
+    "browser.program.newer": "A newer version is available.",
     "browser.program.update": "Update",
     "browser.program.goOn": "Go on",
     "browser.program.setUp": "Install ({size} MB)",
@@ -39,7 +41,7 @@ export default {
     "browser.logins.elsewhere":
       "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
     "browser.program.otherPython":
-      "KohakuTerrarium runs on another Python since its update. What drives {name} has to be fetched again, {size} MB.",
+      "KohakuTerrarium runs on another version of Python since its update. The component that controls {name} has to be downloaded again, {size} MB.",
     "browser.program.use": "Browser that is used",
     "browser.logins.noScreen": "This computer has no screen to show a window on.",
     "browser.logins.empty": "Empty it",
@@ -125,7 +127,7 @@ export default {
     "computer.settingUp": "Being set up; this takes some minutes.",
     "computer.stage.step": "Step {now} of {of}.",
     "computer.stage.download": "Downloading {name}: {now} of {of} MB.",
-    "computer.stage.words": "Downloading what reads words: {now} of {of} MB.",
+    "computer.stage.words": "Downloading the component that reads text: {now} of {of} MB.",
     "computer.stage.unpack": "Unpacking {name}.",
     "computer.stage.android": "Android starts for the first time.",
     "computer.stage.debian": "Getting Debian.",
@@ -140,22 +142,22 @@ export default {
     "computer.reason.image_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.driver_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.image_older":
-      "It works, but newer parts are missing, such as better reading of words. Set up again takes about {size} GB; new desktops then have them.",
+      "It works, but newer parts are missing, such as better text recognition. Setting it up again takes about {size} GB; new desktops then have them.",
     "computer.reason.system_older":
-      "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
+      "It works, but newer parts are missing, such as better text recognition. Setting it up again adds them; desktops that run in WSL end first, and their files stay.",
     "computer.reason.runtime_missing":
-      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing. Install it from Microsoft, then start the session again.",
+      "It works, but creatures cannot read text there: Microsoft's Visual C++ runtime is missing. Install it from Microsoft, then start the session again.",
     "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
-      "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
+      "It works, but creatures cannot read text there yet. Setting it up again adds that, about {size} GB.",
     "computer.reason.reader_missing":
-      "It works, but creatures read words there badly or not at all. Set up gets what reads them well, about {size} GB.",
+      "It works, but creatures read text there badly or not at all. Setting it up downloads a component that reads it well, about {size} GB.",
     "computer.reason.no_driver": "There is no driver for this kind of processor.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
       "Not set up yet; takes about {size} GB. WSL is installed first: Windows asks for an administrator and may need a restart.",
     "computer.reason.docker_missing": "Docker is not installed.",
-    "computer.reason.docker_not_running": "Docker does not run. Start it, then refresh.",
+    "computer.reason.docker_not_running": "Docker is not running. Start it, then refresh.",
     "computer.reason.docker_windows_containers":
       "Docker is set to Windows containers; this needs Linux containers.",
     "computer.reason.wsl_missing": "This Windows has no WSL.",
@@ -167,7 +169,7 @@ export default {
     "computer.reason.permissions_missing": "Nearly ready: macOS still has to allow it.",
     "computer.reason.programs_missing": "Something is still missing:",
     "computer.reason.hand_missing":
-      "Does not work until it is set up. Set up gets what moves the mouse, types and reads words there, about {size} GB.",
+      "Does not work until it is set up. Setting it up downloads the component that moves the mouse, types and reads text there, about {size} GB.",
     "computer.reason.sdk_missing":
       "Not set up yet; takes about {size} GB, and 3 to 4 GB more for each phone. An Android SDK that is already here is used and left as it is.",
     "computer.reason.phone_missing":
@@ -183,7 +185,7 @@ export default {
     "computer.new.network.hint": "Programs on the desktop reach the network.",
     "computer.new.project_folder": "Project folder",
     "computer.new.project_folder.hint":
-      "The working folder of the session is there on the desktop, and changes to it are real.",
+      "The working folder of the session is available on the desktop, and changes there change the real files.",
     "computer.desks.title": "Desktops that are kept",
     "computer.desks.hint": "A desktop keeps its programs and files until it is deleted.",
     "computer.desks.running": "running",
@@ -267,23 +269,23 @@ export default {
     "computer.background.fact.programs":
       "由生物打開的 VS Code、Obsidian 這類程式可以完整操作。其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。",
     "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
-    "computer.background.fact.unsaved": "工作階段停止時，有內容沒存檔的程式會留著。",
+    "computer.background.fact.unsaved": "工作階段停止時，有內容還沒儲存的程式會繼續開著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
       "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
     "computer.seat.fact.administrator":
       "Windows 會要求一次系統管理員同意。Windows 家用版沒有這個功能。",
     "computer.seat.fact.password":
-      "每次重新開機後，睡眠後也可能，Windows 會問你的密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
+      "每次重新開機後（睡眠後也可能），Windows 會要你輸入密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
     "computer.seat.fact.one":
       "一台電腦只有一個座位。座位開著時，電腦不能重新開機或關機，要先把座位登出。",
     "computer.seat.fact.startup": "開機自動啟動的程式會在裡面再開一份，會多用記憶體。",
     "computer.seat.open": "開啟座位",
     "computer.seat.off": "關閉功能",
     "computer.seat.off.confirm":
-      "登出座位並關閉這個功能？裡面沒存的東西會不見。Windows 會要求系統管理員同意。",
+      "要登出座位並關閉這個功能嗎？裡面沒儲存的東西會不見。Windows 會要求系統管理員同意。",
     "computer.seat.signOut": "登出座位",
-    "computer.seat.signOut.confirm": "結束座位和裡面所有的程式？沒存的東西會不見。",
+    "computer.seat.signOut.confirm": "要結束座位和裡面所有的程式嗎？沒儲存的東西會不見。",
     "computer.seat.sound": "聽得到座位的聲音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
@@ -305,13 +307,13 @@ export default {
     "computer.stage.download": "正在下載 {name}：{now} / {of} MB。",
     "computer.stage.words": "正在下載讀文字的元件：{now} / {of} MB。",
     "computer.stage.unpack": "正在解壓縮 {name}。",
-    "computer.stage.android": "Android 第一次啟動中。",
+    "computer.stage.android": "正在第一次啟動 Android。",
     "computer.stage.debian": "正在取得 Debian。",
     "computer.stage.wsl": "正在安裝 WSL。",
     "computer.stage.programs": "正在安裝程式。",
     "computer.failed": "安裝沒成功：{detail}",
     "computer.clear": "全部刪除",
-    "computer.clear.confirm": "刪除這個地方的所有桌面和裡面的檔案，以及為它安裝的東西？",
+    "computer.clear.confirm": "要刪除這個地方的所有桌面和裡面的檔案，以及為它安裝的東西嗎？",
     "computer.clear.confirm.open":
       "要關閉生物在這裡打開的程式，並刪除安裝的東西嗎？你的檔案會留著。",
     "computer.reason.image_missing": "還沒安裝，約需 {size} GB。",
@@ -321,7 +323,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新啟動工作階段。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
@@ -359,12 +361,13 @@ export default {
     "computer.new.network": "網路",
     "computer.new.network.hint": "桌面上的程式可以連網。",
     "computer.new.project_folder": "專案資料夾",
-    "computer.new.project_folder.hint": "桌面上看得到工作階段的工作資料夾，在那裡的修改是真的。",
+    "computer.new.project_folder.hint":
+      "桌面上看得到工作階段的工作資料夾，在那裡修改會直接改到真正的檔案。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面會一直保留裡面的程式和檔案，直到刪除為止。",
     "computer.desks.running": "執行中",
     "computer.desks.unknown": "工作階段 {id}",
-    "computer.desks.confirm": "刪除這個桌面和裡面的檔案？",
+    "computer.desks.confirm": "要刪除這個桌面和裡面的檔案嗎？",
   },
   "zh-CN": {
     "computer.stage.driver": "正在下载操作浏览器的组件：{now} / {of} MB。",
@@ -393,7 +396,7 @@ export default {
     "browser.logins": "网站的登录",
     "browser.logins.hint":
       "给需要账号的网站用。在这里登录一次，所有用浏览器的生物就都是登录状态；登录数据留在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上。网站有“保持登录”时请勾选。",
-    "browser.logins.signIn": "开窗口登录",
+    "browser.logins.signIn": "在窗口中登录",
     "browser.logins.here": "在这里登录",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
@@ -443,23 +446,23 @@ export default {
     "computer.background.fact.programs":
       "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
     "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
-    "computer.background.fact.unsaved": "会话停止时，有内容没保存的程序会留着。",
+    "computer.background.fact.unsaved": "会话停止时，有内容还没保存的程序会继续开着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
-      "它没有与你隔离：用的是你的 Windows 账号，生物碰得到你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
+      "它没有与你隔离：用的是你的 Windows 账号，生物能访问你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
     "computer.seat.fact.administrator":
       "Windows 会要求一次管理员同意。Windows 家庭版没有这个功能。",
     "computer.seat.fact.password":
-      "每次重启后，睡眠后也可能，Windows 会问你的密码，不是 PIN。KohakuTerrarium 看不到密码。",
+      "每次重启后（睡眠后也可能），Windows 会要你输入密码，不是 PIN。KohakuTerrarium 看不到密码。",
     "computer.seat.fact.one":
       "一台电脑只有一个座位。座位开着时，电脑不能重启或关机，要先把座位注销。",
     "computer.seat.fact.startup": "开机自动启动的程序会在里面再开一份，会多用内存。",
     "computer.seat.open": "打开座位",
     "computer.seat.off": "关闭功能",
     "computer.seat.off.confirm":
-      "注销座位并关闭这个功能？里面没保存的东西会丢失。Windows 会要求管理员同意。",
+      "要注销座位并关闭这个功能吗？里面没保存的东西会丢失。Windows 会要求管理员同意。",
     "computer.seat.signOut": "注销座位",
-    "computer.seat.signOut.confirm": "结束座位和里面所有的程序？没保存的东西会丢失。",
+    "computer.seat.signOut.confirm": "要结束座位和里面所有的程序吗？没保存的东西会丢失。",
     "computer.seat.sound": "听得到座位的声音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
@@ -472,7 +475,7 @@ export default {
     "computer.stage.notOpened": "密码窗口被关掉了，或密码不对",
     "computer.stage.noAnswer": "没有人输入密码",
     "computer.stage.heldElsewhere": "另一个程序正在显示这个座位，请先在那里关掉",
-    "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
+    "computer.unwalled": "那里的程序能访问你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
     "computer.setUpAgain": "重新安装",
@@ -481,13 +484,13 @@ export default {
     "computer.stage.download": "正在下载 {name}：{now} / {of} MB。",
     "computer.stage.words": "正在下载读文字的组件：{now} / {of} MB。",
     "computer.stage.unpack": "正在解压 {name}。",
-    "computer.stage.android": "Android 第一次启动中。",
+    "computer.stage.android": "正在第一次启动 Android。",
     "computer.stage.debian": "正在获取 Debian。",
     "computer.stage.wsl": "正在安装 WSL。",
     "computer.stage.programs": "正在安装程序。",
     "computer.failed": "安装没成功：{detail}",
     "computer.clear": "全部删除",
-    "computer.clear.confirm": "删除这个地方的所有桌面和里面的文件，以及为它安装的东西？",
+    "computer.clear.confirm": "要删除这个地方的所有桌面和里面的文件，以及为它安装的东西吗？",
     "computer.clear.confirm.open":
       "要关闭生物在这里打开的程序，并删除安装的东西吗？你的文件会留着。",
     "computer.reason.image_missing": "还没安装，约需 {size} GB。",
@@ -497,7 +500,7 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新启动会话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
@@ -535,12 +538,13 @@ export default {
     "computer.new.network": "网络",
     "computer.new.network.hint": "桌面上的程序可以联网。",
     "computer.new.project_folder": "项目文件夹",
-    "computer.new.project_folder.hint": "桌面上看得到会话的工作文件夹，在那里的修改是真的。",
+    "computer.new.project_folder.hint":
+      "桌面上看得到会话的工作文件夹，在那里修改会直接改到真正的文件。",
     "computer.desks.title": "保留中的桌面",
     "computer.desks.hint": "桌面会一直保留里面的程序和文件，直到删除为止。",
     "computer.desks.running": "运行中",
     "computer.desks.unknown": "会话 {id}",
-    "computer.desks.confirm": "删除这个桌面和里面的文件？",
+    "computer.desks.confirm": "要删除这个桌面和里面的文件吗？",
   },
   ja: {
     "computer.stage.driver": "ブラウザーを動かす部品をダウンロードしています：{now} / {of} MB。",
@@ -560,10 +564,11 @@ export default {
     "browser.program.driver": "{name} があります。動かす部品がまだありません（{size} MB）。",
     "browser.program.notHere": "この種類のコンピューターで使えるブラウザーはありません。",
     "browser.program.starting": "開始しています。",
-    "browser.program.failed": "うまくいきませんでした：{detail}。届いた分は残っています。",
+    "browser.program.failed":
+      "うまくいきませんでした：{detail}。ダウンロード済みの分は残っています。",
     "browser.program.lacks":
       "Chromium に必要なシステムライブラリがありません。管理者が次を実行してください：{command}",
-    "browser.program.newer": "新しい版があります。",
+    "browser.program.newer": "新しいバージョンがあります。",
     "browser.program.update": "更新",
     "browser.program.goOn": "続ける",
     "browser.program.setUp": "インストール（{size} MB）",
@@ -571,7 +576,7 @@ export default {
     "browser.program.remove": "Chromium を削除",
     "browser.logins": "サイトへのログイン",
     "browser.logins.hint":
-      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになります。データはこのコンピューターに、あなたのブラウザーとは別に残ります。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。サイトに「ログインしたままにする」があれば選んでください。",
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになります。ログイン情報は、普段のブラウザーとは別にこのコンピューターに保存されます。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。サイトに「ログインしたままにする」があれば選んでください。",
     "browser.logins.signIn": "ウィンドウでログイン",
     "browser.logins.here": "ここでログイン",
     "browser.logins.hereDone": "完了",
@@ -582,7 +587,7 @@ export default {
     "browser.logins.elsewhere":
       "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
     "browser.program.otherPython":
-      "KohakuTerrarium の更新で Python の版が変わりました。{name} を動かす部品をもう一度ダウンロードしてください（{size} MB）。",
+      "KohakuTerrarium の更新で Python のバージョンが変わりました。{name} を動かす部品をもう一度ダウンロードしてください（{size} MB）。",
     "browser.program.use": "使うブラウザー",
     "browser.logins.noScreen": "このコンピューターにはウィンドウを表示する画面がありません。",
     "browser.logins.empty": "空にする",
@@ -598,7 +603,7 @@ export default {
     "computer.place.linux.direct.hint":
       "あなたの画面とは別の見えない画面で、そのコンピューターのプログラムを使います。",
     "computer.place.android.hint":
-      "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
+      "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたのスマートフォンやファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
       "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。",
     "computer.place.windows.seat.hint":
@@ -628,28 +633,28 @@ export default {
     "computer.background.fact.programs":
       "クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作できます。ほかのほとんどではクリックと文字入力が、Chrome と Edge ではクリックだけができます。",
     "computer.background.fact.yours":
-      "あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。",
+      "クリーチャーがあなたのウィンドウを使うのは頼まれたときで、あなたが操作している間は待ちます。",
     "computer.background.fact.unsaved":
       "セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
     "computer.seat.facts": "知っておくこと",
     "computer.seat.fact.account":
-      "あなたから隔離されていません。あなたの Windows アカウントで動くため、クリーチャーはファイル、プログラム、サインイン済みのサイトに触れられます。隔離したいときは Linux デスクトップを使ってください。",
+      "隔離された環境ではありません。あなたの Windows アカウントで動くため、クリーチャーはファイル、プログラム、ログイン済みのサイトに触れられます。隔離したいときは Linux デスクトップを使ってください。",
     "computer.seat.fact.administrator":
       "Windows が管理者の許可を一度だけ求めます。Windows Home では使えません。",
     "computer.seat.fact.password":
-      "再起動のたびに、またスリープ後にも、Windows がパスワード（PIN ではありません）を尋ねることがあります。KohakuTerrarium からは見えません。",
+      "再起動のたびに、場合によってはスリープ後にも、Windows がパスワード（PIN ではありません）を求めます。KohakuTerrarium がパスワードを見ることはありません。",
     "computer.seat.fact.one":
-      "席は 1 台に 1 つです。開いている間はコンピューターを再起動もシャットダウンもできません。先に席をサインアウトしてください。",
+      "席は 1 台に 1 つです。開いている間はコンピューターを再起動もシャットダウンもできません。先に席からログアウトしてください。",
     "computer.seat.fact.startup":
       "Windows と一緒に起動するプログラムは席の中でも起動し、その分メモリを使います。",
     "computer.seat.open": "席を開く",
     "computer.seat.off": "機能をオフにする",
     "computer.seat.off.confirm":
-      "席をサインアウトして機能をオフにしますか？保存していないものは失われます。Windows が管理者の許可を求めます。",
-    "computer.seat.signOut": "席をサインアウト",
+      "席からログアウトして機能をオフにしますか？保存していないものは失われます。Windows が管理者の許可を求めます。",
+    "computer.seat.signOut": "席からログアウト",
     "computer.seat.signOut.confirm":
       "席と中のすべてのプログラムを終了しますか？保存していないものは失われます。",
-    "computer.seat.sound": "席の音を鳴らす",
+    "computer.seat.sound": "席の音を聞く",
     "computer.seat.card":
       "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
     "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
@@ -666,19 +671,19 @@ export default {
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
-      "同時に使えるのは一匹だけです。ほかのクリーチャーには、誰が使用中かが伝わります。",
+      "同時に使えるのは 1 体だけです。ほかのクリーチャーには、誰が使用中かが伝わります。",
     "computer.setUp": "準備する",
     "computer.setUpAgain": "もう一度準備する",
     "computer.settingUp": "準備中です。数分かかります。",
     "computer.stage.step": "{of} 段階中の {now} 段階目です。",
-    "computer.stage.download": "{name} をダウンロード中: {now} / {of} MB。",
-    "computer.stage.words": "文字を読むための部品をダウンロード中: {now} / {of} MB。",
+    "computer.stage.download": "{name} をダウンロード中：{now} / {of} MB。",
+    "computer.stage.words": "文字を読むための部品をダウンロード中：{now} / {of} MB。",
     "computer.stage.unpack": "{name} を展開中です。",
     "computer.stage.android": "Android を初めて起動しています。",
     "computer.stage.debian": "Debian を取得しています。",
     "computer.stage.wsl": "WSL をインストールしています。",
     "computer.stage.programs": "プログラムをインストールしています。",
-    "computer.failed": "準備できませんでした: {detail}",
+    "computer.failed": "準備できませんでした：{detail}",
     "computer.clear": "すべて削除",
     "computer.clear.confirm":
       "この場所のすべてのデスクトップとその中のファイル、準備したものを削除しますか？",
@@ -696,7 +701,7 @@ export default {
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
-      "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると正しく読むための部品を入れます。約 {size} GB 必要です。",
+      "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると、正しく読むための部品が追加されます。約 {size} GB 必要です。",
     "computer.reason.no_driver": "この種類のプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.wsl_not_installed":
@@ -711,15 +716,15 @@ export default {
     "computer.reason.not_windows": "Windows でのみ使えます。",
     "computer.reason.not_macos": "macOS でのみ使えます。",
     "computer.reason.macos_older": "macOS 13 以降が必要です。",
-    "computer.reason.no_desktop": "この Mac の画面にサインインしている人がいません。",
+    "computer.reason.no_desktop": "この Mac の画面にログインしている人がいません。",
     "computer.reason.permissions_missing": "あと少しです。macOS の許可が必要です。",
-    "computer.reason.programs_missing": "まだ足りないものがあります:",
+    "computer.reason.programs_missing": "まだ足りないものがあります：",
     "computer.reason.hand_missing":
-      "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品を入れます。約 {size} GB 必要です。",
+      "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品が追加されます。約 {size} GB 必要です。",
     "computer.reason.sdk_missing":
-      "まだ準備されていません。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。すでにある Android SDK はそのまま使い、変更しません。",
+      "まだ準備されていません。約 {size} GB、さらにスマートフォンごとに 3〜4 GB 必要です。すでにある Android SDK はそのまま使い、変更しません。",
     "computer.reason.phone_missing":
-      "Google のエミュレーターはあります。最初の端末の準備がまだです。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。",
+      "Google のエミュレーターはあります。最初のスマートフォンの準備がまだです。約 {size} GB、さらにスマートフォンごとに 3〜4 GB 必要です。",
     "computer.reason.no_emulator":
       "この種類のコンピューター向けの Android エミュレーターは Google から提供されていません。",
     "computer.licence.title": "Google の Android SDK ライセンス",
@@ -740,7 +745,7 @@ export default {
     "computer.desks.confirm": "このデスクトップと中のファイルを削除しますか？",
   },
   ko: {
-    "computer.stage.driver": "브라우저를 움직이는 구성 요소를 내려받는 중: {now} / {of} MB.",
+    "computer.stage.driver": "브라우저를 제어하는 구성 요소를 내려받는 중: {now} / {of} MB.",
     "browser.title": "브라우저",
     "browser.hint":
       "크리처가 웹사이트를 열어 읽고, 클릭하고, 입력합니다. KohakuTerrarium 전용 브라우저이며 평소에 쓰는 브라우저가 아닙니다.",
@@ -753,12 +758,12 @@ export default {
     "browser.program.system": "이 컴퓨터의 {name} 프로그램을 쓰며, 내 탭과 로그인과는 분리됩니다.",
     "browser.program.none": "아직 브라우저가 없습니다.",
     "browser.program.driver":
-      "{name}이(가) 있습니다. 움직이는 구성 요소가 아직 없습니다({size} MB).",
+      "{name}이(가) 있습니다. 브라우저를 제어하는 구성 요소가 아직 없습니다({size} MB).",
     "browser.program.notHere": "이 종류의 컴퓨터에서 쓸 수 있는 브라우저가 없습니다.",
     "browser.program.starting": "시작하는 중입니다.",
     "browser.program.failed": "실패했습니다: {detail}. 받은 부분은 남아 있습니다.",
     "browser.program.lacks":
-      "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 실행하세요: {command}",
+      "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 다음 명령으로 설치할 수 있습니다: {command}",
     "browser.program.newer": "새 버전이 있습니다.",
     "browser.program.update": "업데이트",
     "browser.program.goOn": "계속",
@@ -777,7 +782,7 @@ export default {
     "browser.logins.elsewhere":
       "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
     "browser.program.otherPython":
-      "KohakuTerrarium 업데이트로 Python 버전이 바뀌었습니다. {name}을(를) 움직이는 구성 요소를 다시 받아야 합니다({size} MB).",
+      "KohakuTerrarium 업데이트로 Python 버전이 바뀌었습니다. {name}을(를) 제어하는 구성 요소를 다시 받아야 합니다({size} MB).",
     "browser.program.use": "사용할 브라우저",
     "browser.logins.noScreen": "이 컴퓨터에는 창을 띄울 화면이 없습니다.",
     "browser.logins.empty": "비우기",
@@ -792,7 +797,7 @@ export default {
     "computer.place.linux.direct.hint":
       "내 화면 옆의 보이지 않는 화면에서 그 컴퓨터의 프로그램을 씁니다.",
     "computer.place.android.hint":
-      "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
+      "크리처마다 Google 에뮬레이터 안에 전용 휴대폰이 생깁니다. 창은 열리지 않으며 내 휴대폰이나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
       "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다.",
     "computer.place.windows.seat.hint":
@@ -827,7 +832,7 @@ export default {
       "세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
     "computer.seat.facts": "알아 둘 점",
     "computer.seat.fact.account":
-      "나와 분리되어 있지 않습니다. 내 Windows 계정으로 돌아가므로 크리처가 내 파일, 프로그램, 로그인한 웹사이트에 접근할 수 있습니다. 분리된 곳이 필요하면 Linux 데스크톱을 쓰세요.",
+      "나와 분리되어 있지 않습니다. 내 Windows 계정으로 실행되므로 크리처가 내 파일, 프로그램, 로그인한 웹사이트에 접근할 수 있습니다. 분리된 곳이 필요하면 Linux 데스크톱을 쓰세요.",
     "computer.seat.fact.administrator":
       "Windows가 관리자 승인을 한 번 요청합니다. Windows Home에는 이 기능이 없습니다.",
     "computer.seat.fact.password":
@@ -845,7 +850,7 @@ export default {
       "자리와 그 안의 모든 프로그램을 끝낼까요? 저장하지 않은 것은 사라집니다.",
     "computer.seat.sound": "자리 소리 듣기",
     "computer.seat.card":
-      "{program}이(가) {card}에서 돌고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 켜는 방법을 알려 주었습니다.",
+      "{program}이(가) {card}에서 실행되고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 실행하는 방법을 알려 주었습니다.",
     "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
     "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 묻습니다.",
     "computer.reason.windows_home": "Windows Home에는 두 번째 자리가 없습니다.",
@@ -892,7 +897,7 @@ export default {
     "computer.reason.no_driver": "이 종류의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
-      "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 허가를 묻고 다시 시작해야 할 수 있습니다.",
+      "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 승인을 요청하며, 다시 시작해야 할 수 있습니다.",
     "computer.reason.docker_missing": "Docker가 설치되어 있지 않습니다.",
     "computer.reason.docker_not_running":
       "Docker가 실행되고 있지 않습니다. 시작한 뒤 새로 고치세요.",
@@ -909,9 +914,9 @@ export default {
     "computer.reason.hand_missing":
       "설치해야 쓸 수 있습니다. 설치하면 그곳에서 마우스를 움직이고 입력하고 글자를 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
     "computer.reason.sdk_missing":
-      "아직 설치되지 않았습니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다. 이미 있는 Android SDK는 바꾸지 않고 그대로 씁니다.",
+      "아직 설치되지 않았습니다. 약 {size} GB, 그리고 휴대폰마다 3~4 GB가 더 필요합니다. 이미 있는 Android SDK는 바꾸지 않고 그대로 씁니다.",
     "computer.reason.phone_missing":
-      "Google 에뮬레이터는 있습니다. 첫 휴대전화를 준비해야 합니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다.",
+      "Google 에뮬레이터는 있습니다. 첫 휴대폰을 준비해야 합니다. 약 {size} GB, 그리고 휴대폰마다 3~4 GB가 더 필요합니다.",
     "computer.reason.no_emulator":
       "Google은 이런 종류의 컴퓨터용 Android 에뮬레이터를 제공하지 않습니다.",
     "computer.licence.title": "Google Android SDK 라이선스",
@@ -924,7 +929,7 @@ export default {
     "computer.new.network.hint": "데스크톱의 프로그램이 네트워크에 연결됩니다.",
     "computer.new.project_folder": "프로젝트 폴더",
     "computer.new.project_folder.hint":
-      "세션의 작업 폴더가 데스크톱에 있으며, 거기서 바꾸면 실제로 바뀝니다.",
+      "세션의 작업 폴더를 데스크톱에서도 쓸 수 있으며, 거기서 변경하면 실제 파일이 바뀝니다.",
     "computer.desks.title": "보관 중인 데스크톱",
     "computer.desks.hint": "데스크톱은 삭제할 때까지 프로그램과 파일을 보관합니다.",
     "computer.desks.running": "실행 중",
@@ -973,14 +978,14 @@ export default {
       "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
     "browser.program.otherPython":
       "KohakuTerrarium läuft seit dem Update mit einem anderen Python. Was {name} steuert, muss neu geladen werden, {size} MB.",
-    "browser.program.use": "Benutzter Browser",
+    "browser.program.use": "Verwendeter Browser",
     "browser.logins.noScreen": "Dieser Computer hat keinen Bildschirm für ein Fenster.",
     "browser.logins.empty": "Leeren",
     "browser.logins.empty.confirm":
       "Alle Anmeldungen und alles, was Websites hier gespeichert haben, vergessen?",
     "computer.places.title": "Wo Kreaturen arbeiten",
     "computer.places.hint":
-      "Ein Bildschirm, auf dem Kreaturen Programme mit Maus und Tastatur benutzen. Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
+      "Ein Bildschirm, auf dem Kreaturen Programme mit Maus und Tastatur benutzen. Jede Kreatur darf die eingeschalteten Orte benutzen. Sind es mehrere, wird normalerweise der zuerst eingeschaltete benutzt.",
     "computer.place.linux.docker.hint":
       "Jede Kreatur bekommt einen Desktop in einem Container, getrennt von deinen Dateien. Braucht Docker.",
     "computer.place.linux.wsl.hint":
@@ -1062,7 +1067,7 @@ export default {
     "computer.settingUp": "Wird eingerichtet; das dauert einige Minuten.",
     "computer.stage.step": "Schritt {now} von {of}.",
     "computer.stage.download": "{name} wird heruntergeladen: {now} von {of} MB.",
-    "computer.stage.words": "Lädt, was Wörter liest: {now} von {of} MB.",
+    "computer.stage.words": "Texterkennung wird heruntergeladen: {now} von {of} MB.",
     "computer.stage.unpack": "{name} wird entpackt.",
     "computer.stage.android": "Android startet zum ersten Mal.",
     "computer.stage.debian": "Debian wird geholt.",
@@ -1073,20 +1078,20 @@ export default {
     "computer.clear.confirm":
       "Alle Desktops dieses Orts samt ihren Dateien und allem, was dafür eingerichtet wurde, löschen?",
     "computer.clear.confirm.open":
-      "Die hier geöffneten Programme der Kreaturen schließen und das Eingerichtete löschen? Deine Dateien bleiben.",
+      "Die Programme schließen, die Kreaturen hier geöffnet haben, und löschen, was eingerichtet wurde? Deine Dateien bleiben.",
     "computer.reason.image_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.driver_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.image_older":
-      "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten braucht etwa {size} GB; neue Desktops haben sie dann.",
+      "Funktioniert, aber neuere Teile fehlen, etwa eine bessere Texterkennung. Erneutes Einrichten braucht etwa {size} GB; neue Desktops haben sie dann.",
     "computer.reason.system_older":
-      "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
+      "Funktioniert, aber neuere Teile fehlen, etwa eine bessere Texterkennung. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
     "computer.reason.runtime_missing":
-      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Es fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+      "Funktioniert, aber Kreaturen können dort keinen Text lesen: Es fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
     "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
-      "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
+      "Funktioniert, aber Kreaturen können dort noch keinen Text lesen. Erneutes Einrichten holt die Texterkennung, etwa {size} GB.",
     "computer.reason.reader_missing":
-      "Funktioniert, aber Kreaturen lesen Wörter dort schlecht oder gar nicht. Einrichten holt, was sie gut liest, etwa {size} GB.",
+      "Funktioniert, aber Kreaturen lesen Text dort schlecht oder gar nicht. Einrichten holt eine gute Texterkennung, etwa {size} GB.",
     "computer.reason.no_driver": "Für den Prozessor dieses Computers gibt es keinen Treiber.",
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
@@ -1104,7 +1109,7 @@ export default {
     "computer.reason.permissions_missing": "Fast fertig: macOS muss es noch erlauben.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
     "computer.reason.hand_missing":
-      "Funktioniert erst nach dem Einrichten. Einrichten holt, was dort die Maus bewegt, tippt und Wörter liest, etwa {size} GB.",
+      "Funktioniert erst nach dem Einrichten. Dabei wird geladen, was dort die Maus bewegt, tippt und Text liest, etwa {size} GB.",
     "computer.reason.sdk_missing":
       "Noch nicht eingerichtet; braucht etwa {size} GB und je Telefon 3 bis 4 GB mehr. Ein vorhandenes Android-SDK wird benutzt und bleibt, wie es ist.",
     "computer.reason.phone_missing":

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.api.routes.persistence.open_sessions import (
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     _attach_turns,
     _fold_turn,
     open_session_rows,

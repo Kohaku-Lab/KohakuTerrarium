@@ -2,7 +2,7 @@
   <ModalShell @close="$emit('close')">
     <template #title>{{ title }}</template>
     <form :id="formId" ref="formEl" class="flex flex-col gap-3" @submit.prevent="submit">
-      <Segments v-model="kind" :options="kinds" />
+      <Segments v-model="kind" :options="kinds" :label="title" />
 
       <div v-if="contextCreature" class="kt-text-caption text-warm-500">{{ contextHint }}</div>
 

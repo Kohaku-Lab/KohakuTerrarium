@@ -23,7 +23,7 @@ def tools() -> list[dict[str, Any]]:
         properties = spec["parameters"]["properties"]
         if spec["name"] == "kt_work":
             spec["description"] = _WORK
-            del properties["wake"]
+            del properties["wake"], properties["figure"]
         elif spec["name"] == "kt_send":
             properties["to"]["description"] = _TO
             properties["files"]["description"] = _FILES

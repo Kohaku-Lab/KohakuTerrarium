@@ -11,8 +11,8 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.core.config.mcp_shapes import server_entries
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.mcp.entry.shapes import server_entries
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.computer import why_unreadable

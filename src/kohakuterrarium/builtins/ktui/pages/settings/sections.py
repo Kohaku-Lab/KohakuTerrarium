@@ -241,7 +241,7 @@ def with_variation(listed: Listed, current: str, group: str, option: str) -> str
 
 def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
-    value = short(current or entry.view.usage.model) or say(NONE)
+    value = short(current or entry.view.usage.model) or say("no model")
     listed = source.shell.models.listed(entry)
     return _model_reading(source, value, listed, current)
 
@@ -338,7 +338,7 @@ def _models(source: Source, entry: "Entry") -> Reading:
         Row(say("Your models"), head=True),
         *_listed(settings.items_of("your models")),
     ]
-    return Reading(short(get_default_model()) or say(NONE), rows)
+    return Reading(short(get_default_model()) or say("no model"), rows)
 
 
 def _behaviour(source: Source, entry: "Entry") -> Reading:
@@ -487,7 +487,7 @@ SECTIONS = (
     Section(
         BEHAVIOUR,
         "Behaviour",
-        "What holds for every creature of this KT.",
+        "Applies to every creature of this KT.",
         YOUR_KT,
         _behaviour,
         listed=BEHAVIOUR,

@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.looks.made.limits import (
+    ACTS,
     FRAMES,
     PACKAGE_BYTES,
     PACKAGE_FILES,
@@ -24,7 +25,7 @@ FAULTS: dict[str, tuple[str, dict[str, int]]] = {
         {"most": PACKAGE_BYTES // _MEGA},
     ),
     "live2d": ("This is a Live2D model. KT cannot show those yet.", {}),
-    "nothing_known": ("No picture in this zip file has one of the names.", {}),
+    "nothing_known": ("There is no PNG, WebP or GIF picture in this zip file.", {}),
     "heavy": (
         "This picture is larger than {most} MB.",
         {"most": PICTURE_BYTES // _MEGA},
@@ -40,6 +41,7 @@ FAULTS: dict[str, tuple[str, dict[str, int]]] = {
         "This picture is too large for its many frames. Make it smaller or shorter.",
         {},
     ),
+    "acts": ("A look has at most {most} acts.", {"most": ACTS}),
     "empty": ("There is nothing to see in this picture.", {}),
 }
 

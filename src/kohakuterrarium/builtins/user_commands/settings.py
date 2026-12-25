@@ -35,9 +35,7 @@ class SettingsCommand(BaseUserCommand):
         # without an overlay and must return an actionable fallback.
         return UserCommandResult(
             output=say(
-                "Settings overlay is only available in the Rich CLI.\n"
-                "Use `kt config` from the shell for the same mutations, or\n"
-                "edit {files} directly.",
+                "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.",
                 files=config_dir() / "*.yaml",
             ),
             data=ui_notify(
