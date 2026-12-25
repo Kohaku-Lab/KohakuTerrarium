@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 
 WINDOW, DIALOG, OTHER, UNKNOWN = "window", "dialog", "other", ""
+# A dialog that hangs on its window and has no frame of its own.
+SHEET = "sheet"
 # What lies on a desk where no window is.
 BACKGROUND = (38, 36, 34)
 

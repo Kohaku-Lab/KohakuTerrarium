@@ -21,6 +21,8 @@ TERMINALS = frozenset(
     {"terminal", "iterm", "iterm2", "ghostty", "wezterm", "warp", "hyper"}
     | {"alacritty", "kitty"}
 )
+# So long a field of a panel is given to say what was written in it.
+WRITTEN_S, ASK_EVERY_S = 0.8, 0.1
 INCOMPLETE = "type_text_incomplete"
 TOO_MUCH = "type_text_synthesis_budget_exceeded"
 
@@ -70,6 +72,29 @@ class Writer:
                     break
                 text = text[done:]
             return said
+
+    async def fill(self, field, window: DeskWindow, text: str) -> Answer:
+        """Write into the field of a panel, which another program draws, and look
+        whether it is there."""
+        before, wanted = field.text, field.with_text(text)
+
+        async def there() -> bool:
+            for _ in range(round(WRITTEN_S / ASK_EVERY_S)):
+                now = field.text
+                # a field may complete what it is given
+                if now == wanted or now != before and now.startswith(wanted):
+                    return True
+                await asyncio.sleep(ASK_EVERY_S)
+            return False
+
+        async with self.plain_letters(window.process):
+            await self.type(window, text, 0)
+        if await there():
+            return Answer(True)
+        if field.text == before and field.insert(text) and await there():
+            return Answer(True)
+        is_there = field.set(wanted) and await there()
+        return Answer(is_there, refused=not is_there)
 
     @asynccontextmanager
     async def plain_letters(
