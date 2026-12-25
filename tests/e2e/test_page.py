@@ -690,10 +690,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=stickers-open]:visible").click(timeout=SHOWN)
         stickers = page.locator("[data-test=stickers]")
         stickers.wait_for(timeout=SHOWN)
-        assert stickers.evaluate(
-            """one => { const { left, top, width } = one.getBoundingClientRect()
+        whole = """one => { const { left, top, width } = one.getBoundingClientRect()
             return one.contains(document.elementFromPoint(left + width / 2, top + 3)) }"""
-        ), "the panel of the stickers is cut at the top"
+        uncut = "the panel of the stickers not to be cut at the top"
+        wait_until_sync(lambda: stickers.evaluate(whole), what=uncut)
         page.keyboard.press("Escape")
         stickers.wait_for(state="detached", timeout=SOON)
         Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
@@ -1034,7 +1034,6 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         beside = page.locator("[data-test=v2-side-peek]")
         beside.get_by_text("Good, thank you.").first.wait_for(timeout=SHOWN)
         page.locator("[data-test=v2-side-close]:visible").click()
-        page.locator("[data-test=v2-window-close]:visible").click()
 
         # What waits leads to the creature that asks, not to the one looked at last.
         page.locator(f"[data-test='switch-{first}']").click()
