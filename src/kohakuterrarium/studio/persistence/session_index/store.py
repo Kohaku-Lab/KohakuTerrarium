@@ -28,7 +28,7 @@ from kohakuterrarium.session.files import (
 from kohakuterrarium.session.given import is_only_a_pearl
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
-from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import read_prefix, scan_keys, write_rows
 from kohakuterrarium.session.vault.library import KVault, TextVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import searched_words, typing_expressions
@@ -50,6 +50,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     with_forks,
     with_stop_reasons,
 )
+from kohakuterrarium.studio.persistence.session_index.older_rows import older_entries
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
 from kohakuterrarium.studio.persistence.session_index.said.place import (
@@ -80,6 +81,8 @@ Counts = dict[tuple[str, str], tuple[int, str]]
 # The key of the mark of one open index in ``meta``: how often it wrote.
 _WRITER = b"writer:"
 _FOLDERS = ("pwd", "config_path")
+# In ``meta`` while rows of an index of another version are among the rows.
+_OLDER_ROWS = "older_rows"
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,7 +145,8 @@ class SessionIndex:
     """Maintain session metadata and full-text search in a derived sidecar.
 
     The parent directory is created on first use. Schema drift discards the
-    sidecar because all indexed data can be reconstructed from session files.
+    sidecar, for all of it can be read from the session files again; its entries
+    are shown until that is done.
     """
 
     def __init__(self, sidecar_path: Path) -> None:
@@ -155,6 +159,8 @@ class SessionIndex:
         self._startup_reconciled = False
         # Set while that first look reads files.
         self.reading: IndexReading | None = None
+        # Whether that look runs beside the lists, which show rows of an older index.
+        self.reads_behind = False
         self._ending = Event()
         self._revision = 0
         self._entry_revisions: dict[str, int] = {}
@@ -172,7 +178,7 @@ class SessionIndex:
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
         self._hold = FileHold(sidecar_path)
-        self.replaces_older = self._purge_if_stale_schema(sidecar_path)
+        self.replaces_older, older = self._purge_if_stale_schema(sidecar_path)
         shrink_pages(sidecar_path)
         self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
         self._entries.enable_auto_pack()
@@ -198,11 +204,41 @@ class SessionIndex:
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
         self._counted: tuple[int, dict[Only, Counts]] | None = None
+        # The rows of ``matching`` without a query and the revision they are of.
+        self._listed: tuple[int, list[dict[str, Any]]] | None = None
         # What ``shown_stamp`` answered and the revision it is of.
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
+        self._take_over(older)
         self._drop_marks()
         self._hold.take()
+
+    def _take_over(self, older: list[SessionIndexEntry]) -> None:
+        """Store the entries of the index that was here before."""
+        if not older:
+            return
+        try:
+            ids = self._search.insert_many(
+                [(entry.to_search_columns(), entry.filename) for entry in older]
+            )
+        except (
+            Exception
+        ) as error:  # noqa: BLE001 - the files are read before a list then
+            logger.warning("Older rows not taken over", error=str(error))
+            return
+        for entry, rowid in zip(older, ids):
+            entry._search_rowid = int(rowid)
+        write_rows(self._entries, [(one.filename, asdict(one)) for one in older])
+        self._meta.put(_OLDER_ROWS, True)
+
+    @property
+    def has_older_rows(self) -> bool:
+        """Whether it lists sessions as an index of another version left them."""
+        return bool(self._meta.get(_OLDER_ROWS, False))
+
+    def all_read(self) -> None:
+        """Every row is now one of this version."""
+        self._meta.delete(_OLDER_ROWS)
 
     @property
     def _tables(self) -> tuple[Any, ...]:
@@ -262,17 +298,19 @@ class SessionIndex:
             self._meta.put("search_columns", list(SEARCH_COLUMNS))
 
     @staticmethod
-    def _purge_if_stale_schema(sidecar_path: Path) -> bool:
+    def _purge_if_stale_schema(
+        sidecar_path: Path,
+    ) -> tuple[bool, list[SessionIndexEntry]]:
         """Delete sidecars whose stored FTS column order is not current.
 
-        ``True`` when the one before was of another version.
+        Tells whether the one before was of another version, with its entries.
 
         A meta-only probe avoids opening the search table. Missing, unreadable,
         reordered, or changed columns, and any schema-version mismatch,
         invalidate the database and its WAL/SHM companions.
         """
         if not sidecar_path.exists():
-            return False
+            return False, []
         stored: Any = None
         stored_version: Any = None
         meta = None
@@ -302,7 +340,9 @@ class SessionIndex:
             and isinstance(stored, list)
             and stored == list(SEARCH_COLUMNS)
         ):
-            return False
+            return False, []
+        replaces = stored_version not in (None, SCHEMA_VERSION)
+        older = older_entries(sidecar_path) if replaces else []
         logger.info(
             "Session index schema drift; purging sidecar",
             stored_version=stored_version,
@@ -321,7 +361,8 @@ class SessionIndex:
                     path=str(target),
                     error=str(exc),
                 )
-        return stored_version not in (None, SCHEMA_VERSION)
+        # Rows of a file that somebody holds are still there.
+        return replaces, [] if sidecar_path.exists() else older
 
     def submit_update(self, entry: SessionIndexEntry) -> Future:
         """Queue a captured entry on the index's single shared writer.
@@ -653,22 +694,21 @@ class SessionIndex:
     ) -> list[dict[str, Any]]:
         """Every row a query selects, for :func:`page_of`.
 
-        A session that was merged into another one is found as that one, and a team on
+        They are not to be changed. A session that was merged into another one is found as that one, and a team on
         several machines as one row, by the words of any of them, and the file of a
         pearl that somebody gave is none, unless ``every_file``. ``reach`` is the last
         row the caller shows; a search reads enough hits for it.
         """
         q = (search or "").strip()
-        rows = every = [
-            row for row in self.rows() if every_file or not is_only_a_pearl(row)
-        ]
-        if q and every_file:
+        if not q:
+            rows = self.rows() if every_file else self._all_listed()
+        elif every_file:
+            every = list(self.rows())
             rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
-        elif q:
+        else:
+            every = [row for row in self.rows() if not is_only_a_pearl(row)]
             words = typing_expressions(q)
             rows = fold_words([self._hits(w, every, reach) for w in words], every)
-        elif not every_file:
-            rows = fold(every, every)
         return [
             row
             for row in rows
@@ -676,6 +716,16 @@ class SessionIndex:
             and self._passes(row, status, config_type, node_id, locations)
             and only.takes(row)
         ]
+
+    def _all_listed(self) -> list[dict[str, Any]]:
+        """Every row of a list, made once for the rows as they are; not to be changed."""
+        with self._write_lock:
+            self._see_others()
+            # Where a moved folder is can change without a change of the rows.
+            if self._listed is None or self._listed[0] != self._revision or has_moved():
+                every = [row for row in self.rows() if not is_only_a_pearl(row)]
+                self._listed = self._revision, fold(every, every)
+            return self._listed[1]
 
     def _hits(
         self, expression: str, every: list[dict[str, Any]], reach: int

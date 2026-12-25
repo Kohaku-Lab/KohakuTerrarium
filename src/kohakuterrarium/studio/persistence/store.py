@@ -102,7 +102,7 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
     groups: list[list[FoundFile]] = []
     try:
         groups = session_file_groups(session_dir)
-        older = {found.path for group in groups for found in group[1:]}
+        older = {found.place for group in groups for found in group[1:]}
         for folder in (session_dir, session_dir / MIRROR_FOLDER):
             for kind, size in _sizes_in(folder, older):
                 sizes[kind] += size
@@ -124,12 +124,13 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
     }
 
 
-def _sizes_in(folder: Path, older: Collection[Path]) -> Iterator[tuple[str, int]]:
+def _sizes_in(folder: Path, older: Collection[str]) -> Iterator[tuple[str, int]]:
     """``(kind, bytes)`` of everything of sessions that lies in ``folder``."""
     if not folder.is_dir():
         return
     with os.scandir(folder) as listed:
         entries = {entry.name: entry for entry in listed}
+    lists, place = sidecar_path_for(folder).name, str(folder)
     for name, entry in entries.items():
         # Windows lists a database that is open with the size it had before.
         in_use = name.endswith("-wal") or f"{name}-wal" in entries
@@ -137,10 +138,11 @@ def _sizes_in(folder: Path, older: Collection[Path]) -> Iterator[tuple[str, int]
         if name.endswith(".artifacts") or name == SEARCH_FOLDER:
             kind = "search" if name == SEARCH_FOLDER else "artifacts"
             yield kind, _size_below(entry.path)
-        elif name.startswith(sidecar_path_for(folder).name):
+        elif name.startswith(lists):
             yield "search", _size_of(file)
         elif session := session_file_of(name):
-            yield "old" if folder / session in older else "session", _size_of(file)
+            older_one = os.path.join(place, session) in older
+            yield "old" if older_one else "session", _size_of(file)
 
 
 def _size_below(folder: str) -> int:

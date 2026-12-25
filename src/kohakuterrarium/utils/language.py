@@ -28,6 +28,7 @@ class _Chosen:
 _chosen = _Chosen()
 
 
+@lru_cache(maxsize=256)
 def _known(name: str | None) -> str | None:
     """The one of ``LANGUAGES`` a system means by ``name``."""
     tag = (name or "").lower()
@@ -72,8 +73,8 @@ def _of_computer() -> str:
     for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
         if value := os.environ.get(name):
             return closest(value)
-    region = locale.getlocale()[0]
-    return _known(_display_language()) or _known(region) or DEFAULT
+    shown = _known(_display_language())
+    return shown or _known(locale.getlocale()[0]) or DEFAULT
 
 
 def prefer(name: str | None) -> None:

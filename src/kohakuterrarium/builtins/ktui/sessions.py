@@ -25,6 +25,7 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import (
     normalize_session_stem,
     same_session,
+    session_key,
 )
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
@@ -48,6 +49,7 @@ from kohakuterrarium.studio.persistence.viewer.export import (
 )
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -72,6 +74,11 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     and how far, on which other machine, when. One that was merged into another is found under
     that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
+    with one_look():
+        return _saved_sessions(limit)
+
+
+def _saved_sessions(limit: int | None) -> list[SavedEntry]:
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
@@ -174,6 +181,19 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
+    """``entries`` but the one of the session at ``current``, if there is one. Blocking."""
+    if not current:
+        return entries
+    named = normalize_session_stem(session_key(current))
+    return [
+        one
+        for one in entries
+        if os.path.normcase(normalize_session_stem(one.action)) != named
+        or not same_session(one.action, current)
+    ]
+
+
 def damage_in(path: str) -> str:
     """How the session file at ``path`` is damaged; "" when it can be read. Blocking."""
     saved = read_entry_from_disk(Path(path))
@@ -220,11 +240,7 @@ class Sessions:
         current = str(getattr(self._store(), "path", None) or "")
 
         def others() -> list[SavedEntry]:
-            return [
-                e
-                for e in saved_sessions()
-                if not current or not same_session(e.action, current)
-            ]
+            return without(current, saved_sessions())
 
         def changed() -> None:
             shell.palette.relist([*search.entries, *search.last_row])
