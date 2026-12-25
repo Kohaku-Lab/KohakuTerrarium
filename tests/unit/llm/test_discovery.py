@@ -291,13 +291,11 @@ async def test_a_failure_is_no_empty_list_and_says_what_was_answered(
     assert not answered or more[0].endswith(answered)
 
 
-async def test_an_address_nobody_reaches_is_not_told():
+async def test_an_address_nobody_reaches_is_told_with_the_reason():
     save_api_key("deepseek", "k")
-    with pytest.raises(
-        ModelDiscoveryError, match="api.deepseek.com cannot be reached"
-    ) as error:
-        await _ask("deepseek", httpx.ConnectError("private address"))
-    assert "private" not in str(error.value)
+    with pytest.raises(ModelDiscoveryError) as error:
+        await _ask("deepseek", httpx.ConnectError("no route"))
+    assert "api.deepseek.com" in str(error.value) and "no route" in str(error.value)
 
 
 async def test_an_empty_list_is_one():

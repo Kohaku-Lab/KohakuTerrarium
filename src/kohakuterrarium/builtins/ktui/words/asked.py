@@ -150,7 +150,7 @@ WORDS = {
         "它先继续做，不等你",
         "回答を待たずに続けています",
         "답을 기다리지 않고 계속합니다",
-        "es macht ohne die Antwort weiter",
+        "sie macht ohne die Antwort weiter",
     ),
     "asked {when}": (
         "{when}提出",

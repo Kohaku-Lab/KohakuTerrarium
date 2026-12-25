@@ -129,6 +129,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
 )
 from kohakuterrarium.studio.sessions.cluster.fold import sid_to_primary
+from kohakuterrarium.studio.sessions.left_out import known_there
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -1040,6 +1041,7 @@ async def _resume_with_workers(
         mirror=service.mirror,
         cut=cut,
         goes_on=goes_on_at(service, normalize_session_stem(path), on_node),
+        known_parts=await known_there(service, path),
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

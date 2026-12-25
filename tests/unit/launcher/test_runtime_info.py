@@ -54,7 +54,9 @@ def test_a_repair_replaces_every_release_with_the_shipped_one(ship, capsys):
     assert repair.main() == 0
 
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert lines[0]["phase"] == "extract" and lines[0]["percent"] > 0
+    percents = [line["percent"] for line in lines[:-1]]
+    assert lines[0]["phase"] == "extract"
+    assert percents == sorted(percents) and percents[-1] == 100
     assert lines[-1] == {"ok": True, "version": "2.2.1.dev11", "error": None}
     assert tree_ops.read_active_pointer().version == "2.2.1.dev11"
     kept = [entry.name for entry in paths.versions_dir().iterdir()]

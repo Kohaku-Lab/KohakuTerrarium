@@ -195,7 +195,7 @@ agent = await Agent.build(
   `found again as e31`。那一列的文字變了、那一列不見了，或有兩列文字相同時，什麼都
   不會按，結果會列出新的 ref。
 - 控制項被別的東西蓋住時，結果會說明那是什麼，以及它有哪些按鈕。
-- `open` 就是寫在一串動作裡的 `browser_navigate`：網路政策、沙箱與下載照樣適用；
+- `open` 就是寫在一串動作裡的 `browser_navigate`：網路政策、沙盒與下載照樣適用；
   `browser_navigate` 屬於 `permgate` 要詢問的工具時，也會詢問；`browser_navigate` 被關掉
   時，含有 `open` 的整串動作會被拒絕。網址被拒絕時，這個動作失敗，後面的動作不執行。
 - 條件是 `text`、`text_gone`、`control`、`control_gone` 之一。被停用的控制項算作
@@ -372,7 +372,7 @@ Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 3. sandbox 外掛啟用時詢問它（見下文）；
 4. 解析主機名稱並拒絕特殊位址：關閉 `allow_loopback` 時的 loopback；關閉
    `allow_private` 時的私有、電信級 NAT 與 IPv6 unique-local；本機上 KohakuTerrarium
-   自己的伺服器埠（關閉 `allow_host_api` 或沙箱不放行時）；而 link-local（包含雲端
+   自己的伺服器埠（關閉 `allow_host_api` 或沙盒不放行時）；而 link-local（包含雲端
    metadata 位址 `169.254.169.254`）、unspecified、multicast 與保留區段一律拒絕。
    包在 IPv6 位址裡的 IPv4 位址，以那個 IPv4 位址判斷；
 5. 連到它檢查過的那個位址，所以第二次 DNS 回應無法指向別處。
@@ -391,7 +391,7 @@ URL 與原因。`browser_act` 的某個動作導向被擋下的頁面（連結�
 
 **本機開發伺服器。** 打開本機應用程式不需要任何 option。KohakuTerrarium
 自己也可以打開：不能執行指令的生物，仍能在瀏覽器裡按它的按鈕。`allow_host_api: false`
-會把它關上。裝了 sandbox 外掛時它是關著的，直到沙箱設了 `host_api: allow`；這樣的生物在
+會把它關上。裝了 sandbox 外掛時它是關著的，直到沙盒設了 `host_api: allow`；這樣的生物在
 保留登入的瀏覽器裡工作時，其他生物也不能在那裡打開 KohakuTerrarium。若要把外部網際網路擋在外面，設定 `allow_hosts`：
 
 ```yaml
@@ -663,7 +663,7 @@ async def summarize_page(url: str, context) -> str:
   的啟動參數。Chromium 以執行生物的使用者身分作為一般程序執行，沒有作業系統層級的
   程序、檔案系統或網路隔離。
 - 瀏覽器是為受信任的本機使用者的 Agent 設計的。[多使用者](#多使用者主機)限制縮小了
-  非管理員的生物能要求的範圍，但它們不是沙箱。多租戶服務，或你不信任的生物，需要在
+  非管理員的生物能要求的範圍，但它們不是沙盒。多租戶服務，或你不信任的生物，需要在
   瀏覽器外再加一層更強的邊界：每個租戶一個獨立的作業系統使用者、容器或虛擬機，並有
   各自的儲存配額與對外網路控制。
 - 不支援：附加到你自己正在執行的 Chrome 或它的預設設定檔；隱匿、規避反機器人
@@ -696,7 +696,7 @@ kt run examples/agent-apps/web_tester --llm <model>
   selector loop 跑重新載入的應用程式），或設定了 `WindowsSelectorEventLoopPolicy`
   的程式碼。請不加 `--reload` 啟動伺服器，或移除那個 policy。
 - **導覽被擋下。** 錯誤訊息會指出 URL 與原因。自己的 KohakuTerrarium
-  伺服器打不開時，看看 `allow_host_api` 是否關著，或沙箱是否沒有 `host_api: allow`；主機不在
+  伺服器打不開時，看看 `allow_host_api` 是否關著，或沙盒是否沒有 `host_api: allow`；主機不在
   `allow_hosts` 裡就把它加進去；也檢查一下 sandbox 的 `network_allowlist`。
   link-local 位址無法放行。
 - **每次呼叫都是「dialog pending」。** 有一個 `confirm` 或 `prompt` 對話框開著。

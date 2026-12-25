@@ -54,8 +54,8 @@ def _fork_to_file(
     place = {"at_event_id": event_id}
     if event_id is None:
         place = {"at_event_id": store.global_max_event_id, "moment": float("inf")}
-    if place["at_event_id"] <= 0:
-        return {}
+        if place["at_event_id"] <= 0:
+            return {}
     child = store.fork(target_path, name=name, **place)
     try:
         return {"path": child.path, **child.load_meta()["lineage"]["fork"]}

@@ -178,14 +178,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service} hat {n} Aufnahmen abgelehnt, darum geht die Nebenfrage ohne sie weiter.",
     ),
     "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up.": (
-        "這個分支裡沒有 {names}。那時牠們在團隊裡，但原本的工作階段沒有記下牠們的設定。",
+        "這個分支裡沒有 {names}。那時它們在團隊裡，但原本的工作階段沒有記下它們的設定。",
         "这个分支里没有 {names}。那时它们在团队里，但原来的会话没有记下它们的设置。",
         "この分岐に {names} はいません。その時点ではチームにいましたが、元のセッションに設定が残っていません。",
         "이 분기에 없음: {names}. 그때는 팀에 있었지만 원래 세션에 설정이 남아 있지 않습니다.",
         "Nicht in diesem Zweig: {names}. Sie waren damals im Team, aber die erste Sitzung weiß nicht, wie sie eingerichtet waren.",
     ),
     "Not in this branch: {names}. They left the team, and the first session does not know when.": (
-        "這個分支裡沒有 {names}。牠們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+        "這個分支裡沒有 {names}。它們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
         "这个分支里没有 {names}。它们已离开团队，但原来的会话没有记下是什么时候。",
         "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
         "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
@@ -308,7 +308,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
         "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
         "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
-        "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+        "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
     ),
     "Your subscription pays for {model}, so nothing of it is counted for the money limit.": (
         "{model} 由你的訂閱支付，所以完全不算進金額上限。",
@@ -322,7 +322,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
         "サブエージェントか圧縮が、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
         "하위 에이전트나 압축이 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
-        "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
+        "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
     ),
     "The plugin “{plugin}” failed, so this call of {tool} went on without its check.": (
         "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",

@@ -80,8 +80,10 @@ def test_a_cut_off_turn_keeps_its_restart_until_the_next_one(tmp_path, monkeypat
     store = SessionStore(str(path))
     store.init_meta("s", "agent", "", ".", ["a"])
     monkeypatch.setattr(rs, "BOOT_ID", "one")
+    rs.set_lifecycle(store, live=True)
     rs.write_run(store, "a", rs.STARTED)
     monkeypatch.setattr(rs, "BOOT_ID", "two")
+    rs.set_lifecycle(store, live=True)
     rs.leave_to_user(store, "a", {"id": "one", "at": 5.0})
 
     def found():

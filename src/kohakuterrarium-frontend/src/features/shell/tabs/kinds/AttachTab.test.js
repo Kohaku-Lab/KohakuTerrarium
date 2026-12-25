@@ -284,19 +284,18 @@ describe("AttachTab while the session's machine is away", () => {
     w.unmount()
   })
 
-  it("asks again what waits when the page is seen again, only while the machine is away", async () => {
-    const seen = () => document.dispatchEvent(new Event("visibilitychange"))
+  it("asks again what waits when another device answered, only while the machine is away", async () => {
     const running = await open()
-    seen()
+    tellChanged("held")
     expect(pending.review).not.toHaveBeenCalled()
     running.unmount()
 
     pending.away = "desk"
     const w = await open()
-    seen()
+    tellChanged("held")
     expect(pending.review).toHaveBeenCalledTimes(1)
     w.unmount()
-    seen()
+    tellChanged("held")
     expect(pending.review).toHaveBeenCalledTimes(1)
   })
 

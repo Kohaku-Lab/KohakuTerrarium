@@ -9,7 +9,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.node.apart.order import (
     AFTER_CRASH,
@@ -18,6 +17,7 @@ from kohakuterrarium.laboratory.node.apart.order import (
     NodeOrder,
 )
 from kohakuterrarium.laboratory.node.apart.process import NodeProcess
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
 from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
@@ -58,21 +58,6 @@ def nobody_at_work(_boot_id: str) -> set[str]:
 
 def nothing_known(_boot_id: str) -> list[str]:
     return []
-
-
-class NodeStoppedError(KTError, RuntimeError):
-    """The node of this computer ended again and again and is stopped for a while.
-
-    ``time`` is the time of day of the next try, empty when there is none.
-    """
-
-    def __init__(self, message: str, *, time: str = "") -> None:
-        super().__init__(message)
-        self.time = time
-
-    def payload(self) -> dict[str, str]:
-        said = {"code": "node_stopped", "time": self.time} if self.time else {}
-        return {"detail": str(self), **said}
 
 
 @dataclass(frozen=True)

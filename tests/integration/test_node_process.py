@@ -1062,7 +1062,13 @@ class TestNodeProcessIntegration:
             return f"[/send_channel]\n@@channel=talk\n@@message={text}\n[send_channel/]"
 
         spawns = f"[/group_add_node]\n{body}[group_add_node/]"
-        world(spawns, "it looks", tells_bob("the first word"), SLOW)
+        # It has a turn of its own when it is told that bob ended without a word.
+        world(
+            {"match": "send somebody", "response": spawns},
+            {"match": "tell bob", "response": tells_bob("the first word")},
+            "it looks",
+            SLOW,
+        )
         node = make_node(tmp_path / "sessions")
 
         async def host_of(_token):

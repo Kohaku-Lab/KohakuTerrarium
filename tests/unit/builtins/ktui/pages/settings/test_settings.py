@@ -317,7 +317,9 @@ async def test_the_keys_move_between_the_list_and_the_rows(tmp_path):
         page.key("up")
         assert page.at == SECTIONS[0].id
         page.key("down")
-        page.picked(0, "plugins")
+        assert page.at == SECTIONS[1].id
+        for _ in range(2):
+            page.picked(0, "plugins")
         assert page.place() == Place(page="settings", area="detail", item="plugins")
         first = page.row()
         page.key("down")

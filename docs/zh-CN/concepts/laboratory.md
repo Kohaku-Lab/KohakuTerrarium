@@ -553,7 +553,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   拥有该图的 worker，正如 `chat` 和 `connect`；host 的镜像事件副本是只读
   的，绝不是可写的 Drive 权威。
 
-## 文件、部署与沙箱
+## 文件、部署与沙盒
 
 - **`terrarium.files`**：通过 Lab APP 的 scope 受限文件
   IO。五个 scope：`workspace://<creature>`、`memory://<creature>`、
