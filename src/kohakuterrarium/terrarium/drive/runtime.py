@@ -524,6 +524,15 @@ class DriveRuntime:
         if manager is not None:
             manager.rouse(creature_id)
 
+    def next_turn_at(self, creature_id: str) -> float | None:
+        """When a drive gives the creature its next turn, in seconds since 1970.
+
+        None while no drive goes on at a known time.
+        """
+        manager = self._manager_for_creature(creature_id)
+        when = manager and manager.dispatcher.rest.expected(creature_id)
+        return when.timestamp() if when else None
+
     async def on_creature_removed(
         self,
         creature_id: str,

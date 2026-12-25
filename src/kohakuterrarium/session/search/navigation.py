@@ -148,7 +148,11 @@ def _event_text(event: dict) -> str:
     if kind in RESULT_TYPES:
         return _tool_result_text(event)
     return _content_to_text(
-        event.get("content") or event.get("error") or event.get("summary") or ""
+        event.get("content")
+        or event.get("error")
+        or event.get("summary")
+        or event.get("slip_text")
+        or ""
     )
 
 

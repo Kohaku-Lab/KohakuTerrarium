@@ -271,6 +271,33 @@ def test_a_front_that_only_seemed_to_go_back_is_given_back_again(api):
     assert api.front_window == 1 and not api.is_minimised(2)
 
 
+@pytest.mark.parametrize("comes_after_s", [0.0, 0.4])
+def test_a_dialog_of_qt_has_time_to_open_before_it_is_minimised(api, comes_after_s):
+    """MuseScore ends when its dialog closes that was minimised while it opened; one
+    that comes late must not keep the front because the click is long over."""
+    now = [0.0]
+    clock = lambda: now[0]  # noqa: E731
+    arrivals = Arrivals(api, clock)
+    desk = desk_of(api, arrivals)
+    guard = FrontGuard(api, desk, clock)
+    api.may_set_front = 0
+    api.open(2, "song - MuseScore", (100, 50, 400, 300), USERS)
+    desk.take_in(2)
+    arrivals.end(arrivals.begin(on=2))
+    now[0] += comes_after_s
+    kind = "Qt6102QWindowIcon"
+    api.open(3, "Properties", (100, 50, 90, 90), USERS, owner=2, kind=kind)
+    api.front_window, came = 3, now[0]
+    while now[0] - came < 0.38:
+        guard.look()
+        assert api.front_window == 3 and not api.is_minimised(3)
+        now[0] += 0.03
+    while now[0] - came < 0.6:
+        guard.look()
+        now[0] += 0.03
+    assert api.front_window == 1
+
+
 def test_a_program_that_keeps_the_front_does_not_flicker(api):
     now = [0.0]
     guard = FrontGuard(api, desk_of(api), lambda: now[0])

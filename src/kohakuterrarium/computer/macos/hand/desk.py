@@ -69,6 +69,11 @@ class MacDesk:
         finally:
             self._owners.end(step)
 
+    def press_in_panel(self, window: DeskWindow, key: str) -> bool:
+        """Answer an Open or Save panel with its button; whether the window is one."""
+        with self.acting_on(window):
+            return self._api.press_in_panel(window, key)
+
     def windows(self) -> list[DeskWindow]:
         """The windows of the desk, the lowest first; new ones are put in their place."""
         seen = {window.id: window for window in self._api.windows()}

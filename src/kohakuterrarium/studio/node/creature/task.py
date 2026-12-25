@@ -1,10 +1,7 @@
-"""The ``creatures.task`` stream: a task that a command gives to a running creature.
-
-Its frames are the ``terrarium.task.news`` of the creature and its team while they work;
-the last one, ``done``, has the facts of an ``Account``.
-"""
+"""The ``creatures.task`` job: a task that a command gives to a running creature."""
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.turn import Activity, TurnResult
@@ -16,8 +13,7 @@ from kohakuterrarium.terrarium.creature.typed_input import (
     run_typed_command,
 )
 from kohakuterrarium.terrarium.service.limited import rights_here
-from kohakuterrarium.terrarium.service.node.registry import node_stream
-from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.task.account import Account
 from kohakuterrarium.terrarium.task.news import News
@@ -29,20 +25,21 @@ from kohakuterrarium.terrarium.task.work import Work
 _LATE_SECONDS = 15.0
 
 
-@node_stream("creatures.task")
+@node_op("creatures.task", job=True)
 async def work_on_task(
     service: LocalTerrariumService,
-    port: NodePort,
     *,
+    progress: Callable[..., None],
     creature_id: str,
     order: dict[str, Any],
     authority: dict[str, Any],
     language: str,
-) -> None:
+) -> dict[str, Any]:
     """Have a creature, started when it is stopped or paused, work on ``order``.
 
-    A command in it runs with ``authority`` and answers in ``language``. The work stops
-    with the stream.
+    A command in it runs with ``authority`` and answers in ``language``. The progress has
+    the ``news`` of ``terrarium.task.news`` so far, from the moment the creature took the
+    task; the answer is the facts of an ``Account``.
     """
     engine, asked = service.engine, Order(**order)
     await engine.until_restored(creature_id)
@@ -51,7 +48,13 @@ async def work_on_task(
     await engine.wake(creature)
     if creature.paused:
         creature.resume()
-    port.ready(takes_input=False)
+    news: list[dict[str, Any]] = []
+
+    def tell(one: dict[str, Any]) -> None:
+        news.append(one)
+        progress(news=list(news))
+
+    progress(news=[])
 
     def team() -> list[Any]:
         members = graph_members(engine, creature.graph_id)
@@ -59,9 +62,7 @@ async def work_on_task(
 
     agent = creature.agent
     account = Account(agent)
-    news = [
-        News(one.agent, port.put_nowait, failures=one is not creature) for one in team()
-    ]
+    listeners = [News(one.agent, tell, failures=one is not creature) for one in team()]
     try:
         if asked.commands and is_typed_command(agent, asked.text):
             answer = await run_typed_command(
@@ -75,12 +76,12 @@ async def work_on_task(
             )
             result = _of_command(answer)
         else:
-            work = Work(creature, team, asked, port.put_nowait)
+            work = Work(creature, team, asked, tell)
             result = await _in_time(work, asked.timeout)
     finally:
-        for one in news:
+        for one in listeners:
             one.leave()
-    port.put_nowait({"done": account.of(result)})
+    return account.of(result)
 
 
 async def _in_time(work: Work, timeout: float | None) -> TurnResult:
