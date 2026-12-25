@@ -13,11 +13,11 @@ from kohakuterrarium.core.memory.model import (
     check_name,
 )
 from kohakuterrarium.core.memory.related import out_of_date
+from kohakuterrarium.core.memory.saved import team_history
 from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.memory.team.board import team_of
 from kohakuterrarium.core.memory.where import move_to_shared, shared_places
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
-from kohakuterrarium.session.resume.memory import team_history
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
