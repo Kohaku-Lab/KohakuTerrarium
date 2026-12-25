@@ -11,12 +11,12 @@ from kohakuterrarium.core.given.played.pcm.wav import PlainWav
 from kohakuterrarium.core.given.played.recording import (
     Loudness,
     NotPlayable,
+    SOUND_BYTES,
     Recording,
 )
 
-# Of one sound at most so much is played at once; the rest with ``read`` and an offset.
+# Of one sound at most so long is played at once; the rest with ``read`` and an offset.
 SOUND_SECONDS = 20 * 60
-SOUND_BYTES = 8_000_000
 # A longer WAV goes as MP3, a tenth of its size.
 _WAV_BYTES = 2_000_000
 _BIT_RATES = (128_000, 96_000, 64_000, 48_000, 32_000)
@@ -78,7 +78,6 @@ def _as_it_is(about: Recording, formats: Collection[str]) -> str:
 
 
 __all__ = [
-    "SOUND_BYTES",
     "SOUND_SECONDS",
     "loudness_of",
     "picture_of",

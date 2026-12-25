@@ -155,8 +155,8 @@ class FollowUpCapture(TurnCapture):
     """Record the turns that follow a driven turn, one reply per turn.
 
     Attach it before the driven turn: it records nothing until ``driven``, the
-    capture of that turn, has ended, and nothing of a turn at whose start
-    ``is_of_others`` is true.
+    capture of that turn, has ended, and keeps nothing of a turn for which
+    ``is_of_others`` was true in the end.
     """
 
     def __init__(
@@ -166,8 +166,11 @@ class FollowUpCapture(TurnCapture):
         self.driven = driven
         self.turns = 0
         self._is_of_others = is_of_others
+        self._in_turn = False
         self._leaves_out = False
         self._turns_said: list[SpokenText] = []
+        # What was recorded before the running turn.
+        self._before: dict[str, Any] = {}
 
     @property
     def replies(self) -> list[str]:
@@ -175,26 +178,52 @@ class FollowUpCapture(TurnCapture):
 
     async def on_processing_start(self) -> None:
         if self.driven.ended:
+            self._drop_of_others()
             self.turns += 1
-            self._leaves_out = self._is_of_others is not None and self._is_of_others()
+            self._in_turn = True
             self._turns_said.append(SpokenText())
+            self._before = {
+                "activities": list(self.activities),
+                "error": self.error,
+                "error_details": self.error_details,
+                "stopped": self.stopped,
+            }
         await super().on_processing_start()
 
+    async def on_processing_end(self) -> None:
+        await super().on_processing_end()
+        self._drop_of_others()
+
     async def write_stream(self, chunk: str) -> None:
-        if not self.driven.ended or self._leaves_out:
+        if not self._takes():
             return
         if self._turns_said:
             self._turns_said[-1].add(chunk)
         await super().write_stream(chunk)
 
     def _record(self, activity: Activity) -> None:
-        if self.driven.ended and not self._leaves_out:
+        if self._takes():
             if self._turns_said:
                 self._turns_said[-1].note(activity.kind, activity.metadata)
             super()._record(activity)
 
+    def _takes(self) -> bool:
+        """Whether to record what comes; a message can join a turn at any time."""
+        if self._in_turn:
+            self._leaves_out = self._is_of_others is not None and self._is_of_others()
+            return True
+        return self.driven.ended and not self._leaves_out
+
+    def _drop_of_others(self) -> None:
+        """End the record of a turn, without it when it was of others."""
+        if self._in_turn and self._leaves_out:
+            self._turns_said[-1] = SpokenText()
+            vars(self).update(self._before)
+        self._in_turn = False
+
     def fold_into(self, first: TurnResult, failure: str | None) -> TurnResult:
         """``first`` extended by the recorded turns; ``failure`` = a timeout."""
+        self._drop_of_others()
         later = self.build_result("timeout" if failure else "ok")
         said = [text for text in (first.text, *self.replies) if text.strip()]
         return replace(

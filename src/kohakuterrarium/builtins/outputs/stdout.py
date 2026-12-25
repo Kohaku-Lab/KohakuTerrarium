@@ -121,6 +121,8 @@ class StdoutOutput(BaseOutputModule):
     """
 
     supports_interactive: bool = False
+    # Whether it writes the questions of ``ask``, or somebody else shows them.
+    writes_questions: bool = True
 
     def __init__(
         self,
@@ -197,6 +199,8 @@ class StdoutOutput(BaseOutputModule):
         asked = event.interactive and (event.payload or {}).get("question_id")
         if not (asked and is_terminal(sys.stdin)):
             await super().emit(event)
+            return
+        if not self.writes_questions:
             return
         await self.flush()
         self._begin()
