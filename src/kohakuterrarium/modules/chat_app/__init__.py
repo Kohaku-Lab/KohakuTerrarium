@@ -4,6 +4,7 @@ from kohakuterrarium.modules.chat_app.abilities import (
     FILES,
     REACT,
     REPLY,
+    STREAM,
     ChatAction,
 )
 from kohakuterrarium.modules.chat_app.base import (
@@ -32,6 +33,7 @@ __all__ = [
     "FILES",
     "REACT",
     "REPLY",
+    "STREAM",
     "ChatAccount",
     "ChatAction",
     "ChatApp",

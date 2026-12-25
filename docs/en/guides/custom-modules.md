@@ -556,7 +556,9 @@ class MyChat(ChatApp):
   the message may have arrived: KT looks for it with `history()` before it sends it
   again. `key` stays the same for the same message.
 - `message.last` and `message.last_at` are the last message of somebody who is heard there and
-  its time, for an app that takes answers only for a while.
+  its time, for an app that takes answers only for a while. For one that takes a last message
+  from the bot there: `message.interim` says that the answer is still to come, and
+  `message.if_last` holds words to put below the text, because more waits in KT.
 - `history()` is optional. Without it a message whose arrival is unclear is sent again, and
   without `confirms` as well the user is told that what is written while KT is off is lost.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
@@ -634,6 +636,11 @@ class MyChat(ChatApp):
   file is only named), `REACT` for `react()`, and `REPLY`, a message that answers another
   one: its id is `message.reply_to` in `send()`. Send the words without it when that
   message is gone.
+- `STREAM` is for an app that can show an answer while it is written: KT calls
+  `write(place, message, draft)` with the text so far, about every half second. Return an id
+  for it, which is `draft` in the next call, or `""` when that place cannot do it. Every text
+  begins with the one before. `send()` with `message.draft` completes the answer; KT calls it
+  also when the answer breaks off.
 - `actions` are your app's own. The second text says when to use it, in half a sentence;
   the creature reads the arguments when it looks the action up. `optional` names those
   that may be left out. KT checks names and arguments before it calls `act()`, whose

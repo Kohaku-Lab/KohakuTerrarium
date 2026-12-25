@@ -347,10 +347,15 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
   a phone (**机器人主动在群聊内发言**).
+- **One message still arrives in a private chat when it is not.** QQ takes one on the day of
+  your last words, one until the third day after, one until the seventh and one until the
+  thirtieth. When there is more, that message says so.
 - **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
   many messages wait and why, and your Gems knows it. They go out in one message after the
   next message there, or as soon as it is switched on; what is older than ten minutes says
   when it was written.
+- In a private chat you see its answer while it is written. The switch for showing that it is
+  typing (`--typing off`) turns this off too.
 - In a group it hears only messages that mention it, unless the owner of the group lets it
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.

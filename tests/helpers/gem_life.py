@@ -72,6 +72,8 @@ class Minds:
         self.silent = False
         # So many calls of the Gem's model are refused from now on.
         self.fails = 0
+        # Seconds between two pieces of an answer.
+        self.pace = 0.0
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
@@ -122,7 +124,8 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
+        said, pace = self._minds.answer(messages), self._minds.pace
+        return ScriptEntry(said, usage=dict(CALL_USAGE), delay_per_chunk=pace)
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold

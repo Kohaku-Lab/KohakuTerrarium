@@ -500,7 +500,8 @@ class MyChat(ChatApp):
 - `ids_differ = True` 用在同一個人在每個群組裡編號都不同的應用。擁有者在群組裡把 KT 的短代碼寫給
   機器人，就連上那個群組。
 - `message.last` 和 `message.last_at` 是那裡會被聽到的人的最後一則訊息和它的時間，給只在一段時間內
-  接受回覆的應用使用。
+  接受回覆的應用使用。有些應用在那之後還收一則：`message.interim` 表示真正的回答還沒來，
+  `message.if_last` 是 KT 裡還有東西在等時，要加在文字下面的話。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
 - `private_place(owner_id)` 開啟只有擁有者的聊天，用於機器人可以先開口的應用。機器人連上時
@@ -559,6 +560,10 @@ class MyChat(ChatApp):
 - `can` 放的是每個應用都用同一個名字的能力：`FILES`（沒有它時只寫出檔名）、`REACT` 對應
   `react()`、`REPLY` 是回覆某一則訊息：在 `send()` 裡，那則訊息的 id 是 `message.reply_to`。
   那則訊息已經不在時，請照樣送出文字。
+- `STREAM` 給能在回答還在寫時就顯示的應用：KT 大約每半秒用目前的文字呼叫一次
+  `write(place, message, draft)`。請回傳它的 id，下一次呼叫時就是 `draft`；那個地點做不到時回傳
+  `""`。每一次的文字都以上一次的開頭。帶有 `message.draft` 的 `send()` 表示回答完成；回答中斷時
+  KT 也會呼叫它。
 - `actions` 是你的應用自己的動作。第二段文字用半句話說什麼時候用；參數等生物查閱這個動作時才會
   讀到。`optional` 列出可以省略的參數。KT 會先檢查名字和參數再呼叫 `act()`，生物會讀到它的
   回傳值。
