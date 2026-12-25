@@ -86,8 +86,9 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash or a silent service cut off. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |
-| `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The inputs that wait until the creature's machine is back, oldest first. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The `inputs` that wait until the creature's machine is back, oldest first, and the `answers` to its questions. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view, by, answers}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/input/answers` | Answer questions of a creature; `waiting` has the answers its machine gets once it is back. | `{answers*}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/answers/{event_id}` | Take the answer to a question out of the inputs that wait. |  |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/{event_id}` | Withdraw an input that waits; `withdrawn` is false when it is on its way. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
