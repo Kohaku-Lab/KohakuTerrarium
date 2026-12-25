@@ -32,6 +32,7 @@ from kohakuterrarium.serving.interpreter import (
     tune_server_interpreter,
 )
 from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -144,7 +145,7 @@ def start_uvicorn_with_port_fallback(
             ws=PageSocket,
             timeout_graceful_shutdown=requests_seconds,
         )
-        server = uvicorn.Server(config)
+        server = QuietServer(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
         server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
@@ -224,7 +225,7 @@ def _publish_actual_port(
     _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
 
 
-class _ListeningServer(uvicorn.Server):
+class _ListeningServer(QuietServer):
     """A server that calls ``listening`` once it accepts connections, and awaits
     ``ending`` before it closes them."""
 

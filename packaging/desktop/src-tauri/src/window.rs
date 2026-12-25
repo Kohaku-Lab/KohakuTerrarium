@@ -1,7 +1,7 @@
 //! The single main window and its navigation policy.
 
 use tauri::webview::{Color, PageLoadEvent};
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::backend::Backend;
 use crate::material::{self, Material};
@@ -140,7 +140,35 @@ pub fn create(app: &App) -> tauri::Result<()> {
     #[cfg(windows)]
     crate::page_drop::listen(&window)?;
     material::apply(&window, material);
+    if hidden {
+        page_is_seen(&window, false);
+    }
     Ok(())
+}
+
+/// Tell the page whether its window is on the screen: a page nobody sees draws nothing and
+/// asks less. WebView2 follows a minimized window by itself, not a hidden one.
+#[cfg_attr(not(windows), allow(unused_variables))]
+fn page_is_seen(window: &WebviewWindow, seen: bool) {
+    #[cfg(windows)]
+    let _ = window.with_webview(move |webview| {
+        // SAFETY: the controller belongs to this live view, on the thread that made it.
+        let _ = unsafe { webview.controller().SetIsVisible(seen) };
+    });
+}
+
+/// Take `window` off the screen; the app goes on in the tray.
+pub fn hide(window: &WebviewWindow) {
+    let _ = window.hide();
+    page_is_seen(window, false);
+}
+
+/// Bring `window` to the front, from wherever it is.
+pub fn show(window: &WebviewWindow) {
+    page_is_seen(window, true);
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
 }
 
 /// Every size of the app icon for the title bar and the taskbar, which would otherwise
@@ -166,9 +194,7 @@ pub fn use_icons_of_every_size() {
 
 pub fn focus(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        show(&window);
     }
 }
 

@@ -141,7 +141,7 @@ A stall that goes on is logged again every 10 seconds, and `Event loop responds 
 
 Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
 
-`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
+`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.1% of one CPU core.
 
 ## Creatures in a process of their own
 
