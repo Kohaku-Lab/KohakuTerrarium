@@ -363,11 +363,13 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result is None:
         view.render("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
-        view.render("error", said_reason(str(result.error)))
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
-        view.render("markdown_notice", f"/{name}", str(result.output), False)
+        if view.takes_answer(getattr(result, "answer_id", "")):
+            view.render("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model

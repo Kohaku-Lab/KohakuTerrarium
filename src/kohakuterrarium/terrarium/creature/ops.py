@@ -280,7 +280,7 @@ async def agent_execute_command(
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
     The answer is in ``language``; for a line ``typed`` into the conversation it stays
-    in the session, under the ``answer_id`` that comes back. Raises ``ValueError`` for
+    in the session and goes to all who watch it, under the ``answer_id`` that comes back. Raises ``ValueError`` for
     an unknown command name.
     """
     say = command_words.Say(language)
@@ -327,7 +327,7 @@ async def agent_execute_command(
     }
     if result.data is not None:
         resp["data"] = result.data
-    if typed and (answer_id := keep_answer(agent, typed, result)):
+    if typed and (answer_id := keep_answer(agent, typed, result, tell=True)):
         resp["answer_id"] = answer_id
     return resp
 
