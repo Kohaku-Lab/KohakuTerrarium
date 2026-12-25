@@ -56,6 +56,8 @@ def main() -> None:
     number, count = args.part
     files = files_of(args.folders, args.without)
     mine = split(files, count)[number - 1]
+    if not mine:
+        parser.error(f"part {number} of {count} has none of the {len(files)} files")
     lines = "".join(f"{file.as_posix()}\n" for file in mine)
     args.to.write_text(lines, encoding="utf-8")
     print(f"{len(mine)} of {len(files)} test files")

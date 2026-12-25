@@ -4,6 +4,7 @@ The records view refreshes from drive events and exposes only service-authorized
 actions; all user-controlled text is escaped before Textual renders it.
 """
 
+import asyncio
 from functools import partial
 from typing import Any
 
@@ -385,11 +386,13 @@ class DriveScreen(ModalScreen[None]):
 
     async def _clear_actions(self) -> None:
         # Await removal before remounting to preserve Textual's unique-ID invariant.
-        await self.query_one("#drive-actions", Horizontal).remove_children()
+        # A removal that is cancelled half way ends the message loop of the app.
+        actions = self.query_one("#drive-actions", Horizontal)
+        await asyncio.shield(actions.remove_children())
 
     async def _render_actions(self, row: dict[str, Any]) -> None:
+        await self._clear_actions()
         actions = self.query_one("#drive-actions", Horizontal)
-        await actions.remove_children()
         # enabled_actions reflects server-projected capabilities; mutations are
         # re-authorized by the service when invoked.
         for action in enabled_actions(row):

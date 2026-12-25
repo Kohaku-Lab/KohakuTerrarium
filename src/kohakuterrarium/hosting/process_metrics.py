@@ -68,7 +68,15 @@ def _percentile(sorted_values: list[float], q: float) -> float:
 
     ``q`` must be between zero and one. Empty input returns zero.
     """
-    return _weighted_percentile([(value, 1.0) for value in sorted_values], q)
+    if not sorted_values:
+        return 0.0
+    wanted = q * (len(sorted_values) - 1)
+    low = int(wanted)
+    value, above = (
+        sorted_values[low],
+        sorted_values[min(low + 1, len(sorted_values) - 1)],
+    )
+    return float(value + (above - value) * (wanted - low))
 
 
 def _weighted_percentile(points: list[tuple[float, float]], q: float) -> float:
@@ -113,9 +121,10 @@ class _RateBucket:
         """The bucket counts within the trailing window, each after how old it is."""
         now = int(time.monotonic())
         newest = now // self.bucket_seconds
+        buckets = list(self.buckets)
         return [
             [newest - int(ts) // self.bucket_seconds, count]
-            for ts, count in self.buckets
+            for ts, count in buckets
             if ts >= now - window_seconds
         ]
 
@@ -238,7 +247,10 @@ class ProcessMetrics:
         return added_up([self.told()])
 
     def told(self) -> dict[str, Any]:
-        """What this process adds to a snapshot; ``process`` names it."""
+        """What this process adds to a snapshot; ``process`` names it.
+
+        Takes a while after many calls, so it runs in a thread beside those who record.
+        """
         return {
             "process": self.key,
             "uptime_s": int(time.time() - self.started_at),
@@ -249,15 +261,16 @@ class ProcessMetrics:
 
     def _snapshot_counters(self) -> dict[str, dict[str, float]]:
         out: dict[str, dict[str, float]] = {}
-        for name, label_map in self._counters.items():
-            out[name] = {"|".join(labels): count for labels, count in label_map.items()}
+        for name, label_map in list(self._counters.items()):
+            series = list(label_map.items())
+            out[name] = {"|".join(labels): count for labels, count in series}
         return out
 
     def _windows(self) -> dict[str, dict[str, dict[str, Any]]]:
         out: dict[str, dict[str, dict[str, Any]]] = {}
-        for name, label_map in self._histograms.items():
+        for name, label_map in list(self._histograms.items()):
             inner: dict[str, dict[str, Any]] = {}
-            for labels, hist in label_map.items():
+            for labels, hist in list(label_map.items()):
                 key = "|".join(labels)
                 inner[key] = {
                     win_label: hist.window(win_seconds)

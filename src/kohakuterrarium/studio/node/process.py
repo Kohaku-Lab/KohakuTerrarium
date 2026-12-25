@@ -24,7 +24,7 @@ LOOKS_EVERY = 1.0
 @node_op("node.metrics")
 async def metrics(service: Any) -> dict[str, Any]:
     """The numbers of this process, for ``added_up`` with those of others."""
-    return get_aggregator().told()
+    return await asyncio.to_thread(get_aggregator().told)
 
 
 @node_op("node.apply_drive_settings")
