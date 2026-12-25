@@ -79,6 +79,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     HostRecord,
     TeamKeeper,
+    changing_teams,
     teams_changed,
 )
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
@@ -672,7 +673,7 @@ class MultiNodeTerrariumService(
         channel: str | None = None,
         into: str | None = None,
     ) -> ConnectionResult:
-        async with self._cluster_lock():
+        async with changing_teams(self):
             sender_home = await self._resolve_home(sender_id)
             receiver_home = await self._resolve_home(receiver_id)
             if sender_home is None:
@@ -710,7 +711,7 @@ class MultiNodeTerrariumService(
         *,
         channel: str | None = None,
     ) -> DisconnectionResult:
-        async with self._cluster_lock():
+        async with changing_teams(self):
             sender_home = await self._resolve_home(sender_id)
             receiver_home = await self._resolve_home(receiver_id)
             if sender_home is None:
@@ -973,7 +974,7 @@ class MultiNodeTerrariumService(
         """
         if join and enabled:
             async with (
-                self._cluster_lock(),
+                changing_teams(self),
                 one_name(self, creature_id, graph=graph_id),
             ):
                 await wire_from_elsewhere(

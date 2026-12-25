@@ -18,7 +18,6 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -29,15 +28,11 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
+from tests.helpers.ports import free_port
+
 pytestmark = pytest.mark.timeout(240)
 
 LONG_REPLY = "Working through the long task step by step. " * 40
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
@@ -100,7 +95,7 @@ def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
 
 class _Server:
     def __init__(self, root: Path, script: Path, *, auto_resume: bool = True) -> None:
-        self.port = _free_port()
+        self.port = free_port()
         env = {
             **os.environ,
             "KT_CONFIG_DIR": str(root / "config"),
