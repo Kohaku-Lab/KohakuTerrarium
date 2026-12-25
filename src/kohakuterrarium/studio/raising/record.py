@@ -28,8 +28,11 @@ class Raised:
     heard: int = 0
     # The folder the trial works in.
     works_in: str = ""
-    # The state of its files when the user last asked the keeper for something, and
-    # the name of the file that has them.
+    # The state of its files when the user asked the keeper for something; it is
+    # ``before`` once a file changed.
+    asked: str = ""
+    # The state of its files before the keeper last changed them, and the name of the
+    # file that has them.
     before: str = ""
     before_in: str = ""
     # The name its folder has now, once it was renamed.
