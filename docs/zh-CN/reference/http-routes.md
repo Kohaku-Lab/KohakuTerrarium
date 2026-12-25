@@ -576,6 +576,15 @@ tags:
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
 | `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
+## KT 关着时的通知
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, preview}` |
+| `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
+| `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+
 ## 机器
 
 | Route | Purpose | Takes |

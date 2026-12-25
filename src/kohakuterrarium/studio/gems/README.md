@@ -36,4 +36,5 @@ gems/
   page shows it in History only: elsewhere the row of the Gems stands for it.
 - `view.py` lists under `questions` what the creature of a Gems asks and nobody answered yet; `user_answers` answers one.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
-  them as notifications (`features/gems/notices`) and remembers which it has shown.
+  them as notifications (`features/gems/notices`) and remembers which it has shown;
+  `api/push` sends them to devices on which no page is open.

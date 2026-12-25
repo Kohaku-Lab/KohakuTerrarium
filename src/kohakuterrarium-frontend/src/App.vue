@@ -70,6 +70,7 @@ import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
+import { usePush } from "@/features/attention/push/usePush"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { useAccess } from "@/platform/hosts/useAccess"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -150,6 +151,7 @@ useDesktopTrayItems()
 useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
+usePush()
 useWaitingNotices()
 useWaitingPearls()
 useFollowSettings()

@@ -10,7 +10,8 @@ export default {
     "gems.tell.app": "Notifications from KT",
     "gems.tell.chat": "A chat app, such as Discord",
     "gems.tell.chatLater": "You set this up right after it starts.",
-    "gems.tell.whereHint": "Notifications need KT to be open or in the tray.",
+    "gems.tell.whereHint":
+      "Notifications come while KT is open or in the tray. Once you switch them on for a closed KT under Settings → Notifications, that device also gets them then.",
     "gems.tell.windowMarks":
       "KT shows no notifications here. When a result comes, the icon of KT calls you.",
     "gems.tell.onlyDiary": "KT shows no notifications here. You find results in the diary.",
@@ -83,7 +84,8 @@ export default {
     "gems.tell.app": "KT 的通知",
     "gems.tell.chat": "聊天軟體，例如 Discord",
     "gems.tell.chatLater": "它一開始，就接著設定這個。",
-    "gems.tell.whereHint": "KT 要開著，或留在系統匣，才會跳出通知。",
+    "gems.tell.whereHint":
+      "KT 開著或留在系統匣時會跳出通知。在設定 → 通知開啟「KT 關著時也通知」的裝置，KT 關著也收得到。",
     "gems.tell.windowMarks": "KT 在這裡不會跳出通知。有結果時，KT 的圖示會提醒你。",
     "gems.tell.onlyDiary": "KT 在這裡不會跳出通知，結果請看日記。",
     "gems.stay.title": "關閉視窗後",
@@ -152,7 +154,8 @@ export default {
     "gems.tell.app": "KT 的通知",
     "gems.tell.chat": "聊天软件，例如 Discord",
     "gems.tell.chatLater": "它一开始，就接着设置这个。",
-    "gems.tell.whereHint": "KT 要开着，或留在系统托盘，才会跳出通知。",
+    "gems.tell.whereHint":
+      "KT 开着或留在系统托盘时会跳出通知。在设置 → 通知开启“KT 关着时也通知”的设备，KT 关着也收得到。",
     "gems.tell.windowMarks": "KT 在这里不会跳出通知。有结果时，KT 的图标会提醒你。",
     "gems.tell.onlyDiary": "KT 在这里不会跳出通知，结果请看日记。",
     "gems.stay.title": "关闭窗口后",
@@ -221,7 +224,7 @@ export default {
     "gems.tell.chat": "チャットアプリ（Discord など）",
     "gems.tell.chatLater": "始めるとすぐに、この設定に進みます。",
     "gems.tell.whereHint":
-      "通知を受け取るには、KT を開いたままにするか、トレイに常駐させておきます。",
+      "通知は KT を開いているとき、またはトレイにあるときに届きます。設定 → 通知で、KT を閉じているときの通知をオンにした端末には、そのときも届きます。",
     "gems.tell.windowMarks":
       "ここでは KT の通知は表示されません。結果が出ると、KT のアイコンが知らせます。",
     "gems.tell.onlyDiary": "ここでは KT の通知は表示されません。結果は日記で確認できます。",
@@ -296,7 +299,8 @@ export default {
     "gems.tell.app": "KT 알림",
     "gems.tell.chat": "채팅 앱(예: Discord)",
     "gems.tell.chatLater": "시작하면 바로 이어서 설정합니다.",
-    "gems.tell.whereHint": "알림을 받으려면 KT가 열려 있거나 트레이에 있어야 합니다.",
+    "gems.tell.whereHint":
+      "알림은 KT가 열려 있거나 트레이에 있을 때 옵니다. 설정 → 알림에서 KT가 닫혀 있을 때의 알림을 켠 기기에는 그때도 옵니다.",
     "gems.tell.windowMarks":
       "여기서는 KT 알림이 표시되지 않습니다. 결과가 나오면 KT 아이콘이 알려 줍니다.",
     "gems.tell.onlyDiary": "여기서는 KT 알림이 표시되지 않습니다. 결과는 일기에서 볼 수 있습니다.",
@@ -370,7 +374,8 @@ export default {
     "gems.tell.app": "Benachrichtigungen von KT",
     "gems.tell.chat": "Eine Chat-App wie Discord",
     "gems.tell.chatLater": "Das richtest du ein, sobald es gestartet ist.",
-    "gems.tell.whereHint": "Für Benachrichtigungen muss KT offen sein oder im Infobereich laufen.",
+    "gems.tell.whereHint":
+      "Mitteilungen kommen, solange KT offen ist oder im Infobereich läuft. Schaltest du sie unter Einstellungen → Mitteilungen auch für ein geschlossenes KT ein, bekommt dieses Gerät sie auch dann.",
     "gems.tell.windowMarks":
       "KT zeigt hier keine Benachrichtigungen. Gibt es ein Ergebnis, macht das Symbol von KT darauf aufmerksam.",
     "gems.tell.onlyDiary":

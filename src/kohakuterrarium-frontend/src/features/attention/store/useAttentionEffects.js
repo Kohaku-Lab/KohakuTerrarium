@@ -8,6 +8,7 @@ import {
   subscribeAttentionEdges,
 } from "@/features/attention/store/attention"
 import { isHeard } from "@/features/attention/heard"
+import { keptPush, pushTells } from "@/features/attention/push/kept"
 import { claim } from "@/features/attention/store/claim"
 import {
   clearNotices,
@@ -32,6 +33,7 @@ import {
 import { say } from "@/platform/announce/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { confirmWords } from "@/features/shell/waiting/approval"
+import { openPlace, placeOf } from "@/features/shell/places/places"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -167,7 +169,7 @@ export function useAttentionEffects() {
 
   function notifyBrowser(event) {
     if (desktopSurface || !mayNotify()) return
-    if (!wanted(event)) return
+    if (!wanted(event) || pushTells(event.kind)) return
 
     const { title, body } = notificationContent(event)
     if (!byFinger()) {
@@ -199,7 +201,7 @@ export function useAttentionEffects() {
       rung.delete(id)
       close()
     }
-    if (!desktopSurface && mayNotify() && byFinger())
+    if (!desktopSurface && ((mayNotify() && byFinger()) || keptPush()))
       clearNotices(waiting.isOver).catch((err) => console.warn("Notifications not cleared:", err))
   }
 
@@ -350,9 +352,12 @@ export function useAttentionEffects() {
     document.addEventListener("keydown", unlockAudio)
     document.addEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady = onHostReady(detectDesktopSurface)
-    stopNotices = onNoticeTapped(({ event, scope, tab, asks }) =>
-      show(event || { scope, tab, asks }),
-    )
+    stopNotices = onNoticeTapped(({ event, scope, tab, asks, page }) => {
+      // Of one that another page or the server showed, only its place is known.
+      const place = event || tab ? null : placeOf(page || "")
+      if (place) openPlace(place)
+      else show(event || { scope, tab, asks })
+    })
     if (mayNotify() && byFinger())
       readyNotices().catch((err) => console.warn("No notifications here:", err))
     window.addEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
