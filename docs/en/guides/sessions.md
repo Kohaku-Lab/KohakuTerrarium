@@ -560,6 +560,9 @@ and ends at the same moment. A creature that joined after that answer is not in 
 There is no button while one of its machines is away, or for the
 session a Gems lives in.
 
+To go on from an answer in the same session, with both creatures in one team, let the creature
+[become two](become-two.md).
+
 ## Projects
 
 A project is a working folder. The sidebar lists them under **Projects**, each with its
