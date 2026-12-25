@@ -38,7 +38,6 @@ class ChildExecutor(Executor):
         self._forked = forked
         self._file_read_state = FileReadState()
         self._agent = getattr(host, "_agent", None)
-        self._path_guard = getattr(host, "_path_guard", None)
 
     @property
     def _execution_plugins(self) -> Any:
@@ -47,6 +46,15 @@ class ChildExecutor(Executor):
     @property
     def _artifact_store(self) -> Any:
         return getattr(self._host, "_artifact_store", None)
+
+    @property
+    def _path_guard(self) -> Any:
+        """The guard of the creature, which it changes with its folder."""
+        return self._own_guard if self._host is None else self._host._path_guard
+
+    @_path_guard.setter
+    def _path_guard(self, guard: Any) -> None:
+        self._own_guard = guard
 
     @property
     def _working_dir(self) -> Path:

@@ -178,7 +178,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 開始；背景子代理已經結束。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已經結束正在進行的回合（它的 `on_turn_end` 在此之前）和背景子代理。接著是 `on_unload`。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的輪次已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |

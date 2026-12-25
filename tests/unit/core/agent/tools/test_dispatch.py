@@ -44,6 +44,7 @@ class _Controller:
 class _SubAgentManager:
     def __init__(self):
         self._results: dict[str, Any] = {}
+        self.job_store = JobStore()
 
     def get_result(self, job_id):
         return self._results.get(job_id)

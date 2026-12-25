@@ -522,7 +522,7 @@ class TestServingIntegration:
         ``ToolResult(output=...)`` (default ``exit_code=None``).
 
         Regression guard for B-serving-1 (FIXED):
-        the end of a call once computed the
+        the end of a call computed the
         metrics status as ``'ok' if exit_code == 0 else 'error'`` —
         ``None != 0``, so a tool returning the default-``exit_code``
         ``ToolResult`` was recorded as a phantom failure. The fix uses

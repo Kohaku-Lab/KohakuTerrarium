@@ -760,7 +760,7 @@ class BasePlugin(UIOwnerMixin):
         """Called after agent.start() completes."""
 
     async def on_agent_stop(self) -> None:
-        """Called before agent.stop() begins."""
+        """Called when agent.stop() has ended the running turn, before on_unload."""
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""
