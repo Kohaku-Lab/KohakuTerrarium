@@ -9,13 +9,13 @@ from typing import Any
 from kohakuterrarium.builtins.command_words.standing import guard_lines, guards_in
 from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.core.agent.standing import standing_of
 from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
 from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
+standing_of = deferred("kohakuterrarium.core.agent.standing:standing_of")
 to_tell = deferred("kohakuterrarium.packages.installed.newer:to_tell")
 updates_for = deferred("kohakuterrarium.packages.installed.newer:updates_for")
 

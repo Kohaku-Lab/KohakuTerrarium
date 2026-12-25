@@ -12,7 +12,6 @@ from kohakuterrarium.builtins.tools.canvas.page import (
     page_fallback,
     page_spec,
 )
-from kohakuterrarium.builtins.tools.canvas.picture import load_picture
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
@@ -48,6 +47,9 @@ from kohakuterrarium.session.pearls.untold import leave_untold, untold
 from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.utils.deferred import deferred
+
+load_picture = deferred("kohakuterrarium.builtins.tools.canvas.picture:load_picture")
 
 
 async def creature_pearls(

@@ -132,12 +132,6 @@
     "reason": "Drive persistence is a Studio-only runtime path; deferring it keeps core Agent imports from pulling the full Studio session graph."
   },
   {
-    "file": "src/kohakuterrarium/cli/entry/daemon.py",
-    "function": "attach_cli",
-    "target": "kohakuterrarium.terrarium.engine.cli.ktui_remote",
-    "reason": "kohakutui is loaded only after kt-ui checked it is installed."
-  },
-  {
     "file": "src/kohakuterrarium/cli/picker.py",
     "function": "pick_runnable",
     "target": "kohakuterrarium.cli.select.cli",

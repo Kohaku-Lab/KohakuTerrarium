@@ -1,5 +1,6 @@
 """The guest's door: codes, keys, accounts and sessions that open and close."""
 
+import ast
 import asyncio
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -213,7 +214,11 @@ class TestCalls:
         client, *_ = server
         answer = client.get("/api/link/kt-link.py")
         assert answer.status_code == 200
-        compile(answer.text, "kt-link.py", "exec")
+        names = []
+        for part in ast.parse(answer.text).body:
+            names += [part.name] if hasattr(part, "name") else []
+            names += [name.id for name in getattr(part, "targets", ())]
+        assert len(names) == len(set(names)), "a part replaces a name of another"
         assert "kohakuterrarium.link" not in answer.text.replace("\\\\", "/")
 
 
