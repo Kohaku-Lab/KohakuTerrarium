@@ -64,13 +64,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "준비됨",
         "bereit",
     ),
-    "btw · side conversation {id}": (
-        "順帶一問 · 旁支對話 {id}",
-        "顺带一问 · 旁支对话 {id}",
-        "ちなみに · 脇の会話 {id}",
-        "그런데 · 곁가지 대화 {id}",
-        "nebenbei · Nebengespräch {id}",
-    ),
     "Card": (
         "卡片",
         "卡片",
@@ -350,13 +343,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "↓ あと {n} 件",
         "↓ {n}개 더",
         "↓ noch {n}",
-    ),
-    "Side conversation started": (
-        "旁支對話開始了",
-        "旁支对话开始了",
-        "脇の会話が始まりました",
-        "곁가지 대화가 시작되었습니다",
-        "Das Nebengespräch hat begonnen",
     ),
     "Search for commands…": (
         "找指令…",

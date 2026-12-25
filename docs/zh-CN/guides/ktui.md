@@ -43,6 +43,8 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 
 **在 Mac 上**，`alt` 就是 Option 键，要终端肯送出来才有用。“终端”原本的设置会改成打出 `™` 之类的符号，`alt` 加方向键也只剩方向键。请在“终端”勾选**设置 > 描述文件 > 键盘 > 将 Option 键用作 Meta 键**；iTerm2 则把 **Settings > Profiles > Keys > Left Option key** 设成 **Esc+**。不改设置的话，`ctrl+k` 一样能前往每个页面和每个对话。
 
+**在 xterm 里**，`alt` 加一个键会打出 `²` 之类的字，直到 `~/.Xresources` 里有 `XTerm*metaSendsEscape: true` 这一行（用 `xrdb -merge ~/.Xresources` 读入，之后打开的窗口才有效）。不改设置的话，`ctrl+k` 一样能用。
+
 | 页面 | 用途 |
 | --- | --- |
 | **聊天** `alt+1` | 对话。 |

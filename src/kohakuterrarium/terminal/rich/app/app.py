@@ -44,6 +44,7 @@ from rich.console import Console, Group
 from rich.markup import escape
 from rich.text import Text
 
+from kohakuterrarium.builtins.command_words.turn_error import beside_title
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
@@ -52,7 +53,7 @@ from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.rich.app.drive import AppDriveMixin
 from kohakuterrarium.terminal.rich.app.multi import AppMultiCreatureMixin
@@ -756,13 +757,14 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         keep_answer(target_agent, text, result)
         if result.error:
             self._commit_text(f"[red]{escape(str(result.error))}[/red]")
+        elif told_by_events(result):
+            pass
         elif result.output and result.consumed:
             data = getattr(result, "data", None) or {}
             if data.get("type") == "side_conversation":
-                job_id = data.get("job_id", "")
                 self.on_notification_event(
                     {
-                        "title": say("btw · side conversation {id}", id=job_id),
+                        "title": beside_title(data),
                         "text": str(result.output),
                         "level": "info",
                     }

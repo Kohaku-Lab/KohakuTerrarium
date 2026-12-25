@@ -11,7 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.textual.session import TUISession
 from kohakuterrarium.terminal.textual.widgets import ChatInput
 from kohakuterrarium.utils.logging import get_logger
@@ -243,6 +243,8 @@ class TUIInput(BaseInputModule):
                         self._tui.add_system_notice(
                             result.error, command=f"/{cmd_name}", error=True
                         )
+                    elif told_by_events(result):
+                        pass
                     elif result.output and result.consumed:
                         self._tui.add_system_notice(
                             result.output, command=f"/{cmd_name}"

@@ -30,6 +30,11 @@ from kohakuterrarium.terminal.ktui.format import (
     stop_line,
     trigger_line,
 )
+from kohakuterrarium.terminal.ktui.history.beside import (
+    side_goes_on,
+    tell_ended,
+    tell_started,
+)
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     files_of,
@@ -200,6 +205,8 @@ class _Replay:
         self.last = since
         self.began: float | None = None
         self.text: list[str] = []
+        # a part of the reply being read is drawn and the rest may follow
+        self.reply_open = False
         # Compactions that ended while that text was written.
         self.compacted: list[tuple[int, str, str, str]] = []
         # the turn and branch of the text being collected: they key its <ui> blocks' state
@@ -224,13 +231,19 @@ class _Replay:
             self.view.render("notice", stopped, "attention", None)
 
     def flush_text(self, goes_on: bool = False) -> None:
-        text = "".join(self.text).strip()
+        """Draws the text read so far. ``goes_on``: more of the same reply may follow."""
+        text = "".join(self.text)
         self.text.clear()
-        if text:
+        text = text if self.reply_open else text.lstrip()
+        text = text if goes_on else text.rstrip()
+        if text and not self.reply_open:
             self.view.render("reply_turn", self.turn)
+        if text:
             self.view.render("text", text)
-            if not goes_on:
-                self.view.render("assistant_end")
+        is_open = self.reply_open or bool(text)
+        self.reply_open = is_open and goes_on
+        if is_open and not goes_on:
+            self.view.render("assistant_end")
         compacted, self.compacted = self.compacted, []
         for ended in compacted:
             self.view.render("compact_end", *ended)
@@ -412,18 +425,27 @@ class _Replay:
                 by = compacted_how(data)
                 self.compacted.append((round_num, shown_summary(data), "", by))
                 self.count_compaction(data)
-                if not self.text:
+                if not self.text and not self.reply_open:
                     self.flush_text()
             case "compact_skipped":
                 self.count_compaction(data)
             case "activity:command_result" if data.get("detail"):
-                self.flush_text()
+                self.flush_text(goes_on=True)
                 said = str(data["detail"])
-                view.render("markdown_notice", str(data.get("command")), said, False)
+                view.aside("markdown_notice", str(data.get("command")), said, False)
+            case "activity:btw_started":
+                if asked := str(data.get("detail") or ""):
+                    self.flush_text(goes_on=True)
+                    tell_started(view, asked, data)
+                else:
+                    side_goes_on(view, data)
+            case "activity:btw_result":
+                self.flush_text(goes_on=True)
+                tell_ended(view, str(data.get("detail") or ""), data)
             case "activity:command_error":
-                self.flush_text()
+                self.flush_text(goes_on=True)
                 said = said_reason(str(data.get("detail") or ""))
-                view.render("error", f"{data.get('command')}: {said}")
+                view.aside("error", f"{data.get('command')}: {said}")
             case "context_cleared":
                 self.flush_text()
                 view.render("notice", cleared_line(data), "accent", None)

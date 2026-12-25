@@ -24,7 +24,11 @@ from kohakuterrarium.terminal.ktui.palette.also import SECTIONS as SECTION_WORDS
 from kohakuterrarium.terminal.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.terminal.ktui.settings.settings import shown_item
-from kohakuterrarium.terminal.ktui.shell.commands import command_list, skill_list
+from kohakuterrarium.terminal.ktui.shell.commands import (
+    command_list,
+    opens_page,
+    skill_list,
+)
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
@@ -241,6 +245,21 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             action=f"fill:{c['name']}",
         )
         for c in skill_list(shell.focused)
+    ]
+
+
+def typed_commands(shell: "KtuiShell") -> list[Entry]:
+    """What a ``/`` in the input box finds: the commands, and the pages by their names."""
+    return commands(shell) + [
+        Entry(
+            name=f"/{page}",
+            about=say(about),
+            kind=COMMAND,
+            action=f"{COMMAND}:{page}",
+            words=f"{name} {say(name)}",
+        )
+        for name, about, page in PAGES
+        if opens_page(shell, page)
     ]
 
 

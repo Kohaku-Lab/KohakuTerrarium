@@ -97,9 +97,9 @@ async def test_default_fork_captures_context_and_btw_does_not_mutate_parent(tmp_
         assert child.iteration_budget is None
         assert agent.executor.job_store.get_result(job_id) is None
         assert agent.executor.job_store.get_status(job_id).preview == ""
-        opened = await BtwCommand().execute(
-            f"--open {job_id}", UserCommandContext(agent=agent)
-        )
+        opened = await BtwCommand().execute("--open", UserCommandContext(agent=agent))
+        listed = await BtwCommand().execute("", UserCommandContext(agent=agent))
+        assert job_id in listed.output and "What bicycle?" in listed.output
         assert "Side answer." in opened.output
         assert "blue bicycle" not in opened.output
         assert "Private context fork instructions" not in opened.output
@@ -116,6 +116,14 @@ async def test_default_fork_captures_context_and_btw_does_not_mutate_parent(tmp_
         assert meta["title"] == "What bicycle?"
         assert meta["status"] == "done"
         assert meta["side_turn"] == 2
+        # A newer one is what the commands mean from now on; an ID names the older.
+        newer = await agent.subagent_manager.start_side("Which wheel?")
+        await agent.subagent_manager.wait_for(newer)
+        for args, title in (("", "Which wheel?"), (f" {job_id}", "What bicycle?")):
+            opened = await BtwCommand().execute(
+                f"--open{args}", UserCommandContext(agent=agent)
+            )
+            assert opened.data["title"] == title
     finally:
         await agent.stop()
 

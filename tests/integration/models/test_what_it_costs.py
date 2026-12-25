@@ -273,7 +273,7 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
                 break
         assert told["stop_parts"]["more"] and told["way_on"] == "more"
         before = len(bill.calls)
-        for command in (f"--more {side}", f"--more {side}"):
+        for command in ("--more", f"--more {side}"):
             went = await BtwCommand().execute(command, UserCommandContext(agent=ann))
             await ann.subagent_manager.wait_for(side)
         assert went.error

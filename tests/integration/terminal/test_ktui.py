@@ -3073,6 +3073,14 @@ class TestKtuiWorkflow:
         )
         app.inject({"key": "esc"})
         await _until(lambda: not shell.palette.covers, "the chat below it")
+        # a page opens by its name among the commands, and the input is empty again
+        app.inject({"text": "/graph"})
+        await _until(lambda: "/graph  " in screen(), "the Graph page in the list")
+        app.inject({"key": "enter"})
+        await _until(lambda: shell.chrome.page == "graph", "the Graph page")
+        app.inject({"key": "alt+1"})
+        await _until(lambda: shell.chrome.chatting, "the chat again")
+        assert "/graph" not in screen()
         await _type(app, "/greet bob")
         await _until(lambda: "bob is greeted" in screen(), "the skill at work")
         assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
@@ -3084,6 +3092,10 @@ class TestKtuiWorkflow:
         body = saved.read_text(encoding="utf-8")
         assert "served answer" in body and "you said blue" in body
         assert "served again" not in body
+        # without a path it goes into the folder ktui was started in
+        monkeypatch.chdir(tmp_path)
+        await _type(app, "/export jsonl")
+        await _until(lambda: list(tmp_path.glob("*.jsonl")), "the file beside it")
 
         # what another client says while the connection is gone is all that is drawn after it
         shown = shell.focused.view.doc

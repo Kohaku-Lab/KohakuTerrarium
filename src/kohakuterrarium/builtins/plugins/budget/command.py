@@ -1,7 +1,7 @@
 """``/more``: go on beyond the money limit that ended the turn."""
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.builtins.command_words.turn_error import ASK_AGAIN
+from kohakuterrarium.builtins.command_words.turn_error import GOES_ON
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -24,8 +24,18 @@ class MoreCommand(BaseUserCommand):
         agent = context.agent
         goes_on = agent is not None and agent.has_open_work
         if agent is not None and agent.allow_more():
-            said = "The creature goes on." if goes_on else ASK_AGAIN
-            return UserCommandResult(output=say(said))
+            if goes_on:
+                return UserCommandResult(output=say("The creature goes on."))
+            manager = agent.subagent_manager
+            newest = next(iter(manager.sides()), {})
+            if newest.get("way_on") == "more":
+                await manager.side_goes_on(newest["job_id"])
+                _, meta = manager.side_conversation(newest["job_id"])
+                return UserCommandResult(
+                    output=say(GOES_ON, title=meta["title"]),
+                    data={"type": "side_conversation", **meta, "told": True},
+                )
+            return UserCommandResult(output=say("More is allowed. Ask again."))
         team = getattr(agent, "team_money", None)
         if team is not None and (name := team.held_by()):
             told = "The money limit of {name} is reached. Allow more there."

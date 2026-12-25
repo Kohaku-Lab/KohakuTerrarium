@@ -117,6 +117,7 @@ creature in it, `kt resume` goes on with a session.
 | `questions.py` | The words of a question to the user and of its answers, for every terminal |
 | `asked/pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view/state.py` | The plain state beside a creature's document: jobs, messages |
+| `history/beside.py` | What was asked with `/btw`: its lines, and which one a money limit holds |
 | `history/spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
 | `view/drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `history/turns.py` | Which turns of a history are drawn: the last ones, those up to a message, or those before the ones shown; read through the session's index, so a long session opens at once |

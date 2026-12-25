@@ -1594,7 +1594,8 @@ class TestModulesIntegration:
                 == side_result.output
             )
 
-            opened = await command.execute(f"--open {side_id}", context)
+            # Without an ID the newest is meant.
+            opened = await command.execute("--open", context)
             assert "What did the logs show?" in opened.output
             assert "Side finding: logs are healthy." in opened.output
             assert "dispatch the worker" not in opened.output
@@ -1605,7 +1606,7 @@ class TestModulesIntegration:
             assert saved_side["meta"]["inherited_message_count"] == len(before.messages)
 
             follow = await command.execute(
-                f"--continue {side_id} What should I inspect next?", context
+                "--continue What should I inspect next?", context
             )
             assert follow.success, follow.error
             assert (
@@ -1634,9 +1635,7 @@ class TestModulesIntegration:
             try:
                 resumed_command = resumed.list_user_commands()["btw"]
                 resumed_context = UserCommandContext(agent=resumed)
-                reopened = await resumed_command.execute(
-                    f"--open {side_id}", resumed_context
-                )
+                reopened = await resumed_command.execute("--open", resumed_context)
                 assert "What did the logs show?" in reopened.output
                 assert "Follow-up: inspect timestamps." in reopened.output
                 assert "dispatch the worker" not in reopened.output

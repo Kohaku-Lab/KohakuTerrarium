@@ -49,6 +49,9 @@ sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Termi
 Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
 **Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
 
+**In xterm**, `alt` with a key writes a letter such as `²` until the line `XTerm*metaSendsEscape: true` is in
+`~/.Xresources` (`xrdb -merge ~/.Xresources` reads it, for windows opened afterwards). `ctrl+k` works without it.
+
 | Page | What it is for |
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |

@@ -32,6 +32,7 @@ SOURCES = [
     *(ROOT / "terrarium/commands").glob("*.py"),
     *(ROOT / "terrarium/drive/goal_plugin").rglob("*.py"),
     ROOT / "builtins/command_words/__init__.py",
+    ROOT / "modules/subagent/side.py",
     ROOT / "terrarium/drive/words.py",
     ROOT / "builtins/command_words/origins.py",
     ROOT / "builtins/command_words/outage.py",

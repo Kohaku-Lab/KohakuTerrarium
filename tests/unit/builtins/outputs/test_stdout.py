@@ -25,11 +25,11 @@ async def test_a_side_answer_does_not_begin_the_running_one_again(capsys):
     output = StdoutOutput(prefix="Assistant: ")
     await output.write_stream("parent before")
     output.on_activity_with_metadata(
-        "btw_result", "side answer", {"job_id": "side-1", "audience": "user"}
+        "btw_result", "side answer", {"job_id": "side-1", "title": "What is it?"}
     )
     await output.write_stream("parent after")
     assert capsys.readouterr().out == (
-        "Assistant: parent before\n[btw side-1 · side conversation]\n"
+        "Assistant: parent before\n[btw · What is it?]\n"
         "side answer\n[/btw]\nparent after"
     )
     output.on_activity_with_metadata("tool_start", "ignored", {})

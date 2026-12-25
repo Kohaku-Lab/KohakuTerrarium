@@ -5,6 +5,7 @@ what the session cost so far, and the installed packages.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.llm.cost import add_cost, made_media, no_cost
+from kohakuterrarium.modules.subagent.side import ROLE
 from kohakuterrarium.packages.installed.newer import Newer
 from kohakuterrarium.terminal.ktui.format import one_line, tokens
 from kohakuterrarium.terminal.ktui.history.spent import (
@@ -58,6 +59,11 @@ def _used(usage: Usage) -> str:
     return f"{money(usage.cost)} · {used}"
 
 
+def _is_side(child: dict[str, Any]) -> bool:
+    """Whether the report is of a question asked with ``/btw``."""
+    return ROLE in (child.get("name"), child.get("subagent"))
+
+
 def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
     """The session's cost, and the share of each creature and of its sub-agents.
 
@@ -72,10 +78,16 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
         if u.tokens_in or u.tokens_out:
             rows.append(Row(name, f"{_used(u)} · {u.model or '?'}"))
         media = cost_together(c for c in u.children.values() if made_media(c))
-        others = [c for c in u.children.values() if not made_media(c)]
+        asked = [c for c in u.children.values() if _is_side(c)]
+        others = [
+            c for c in u.children.values() if not _is_side(c) and not made_media(c)
+        ]
         if others:
             who = many(len(others), "{n} sub-agent", "{n} sub-agents")
             rows.append(Row(f"{name}: {who}", money(cost_together(others))))
+        if asked:
+            what = say("side conversations (/btw)")
+            rows.append(Row(f"{name}: {what}", money(cost_together(asked))))
         if what := made_words(media):
             rows.append(Row(f"{name}: {what}", money(media)))
         add_cost(total, u.whole_cost())
