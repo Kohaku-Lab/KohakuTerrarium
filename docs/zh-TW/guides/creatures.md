@@ -255,7 +255,7 @@ subagents:
 
 所有內建的工具和子代理，見[內建功能參考](../reference/builtins.md)；自己寫，見[自訂模組](custom-modules.md)。
 
-有些供應商自己帶著工具，沒有寫在這裡也會有。例如用 ChatGPT 或 Grok 訂閱的生物會有 `image_gen`；不想要，就寫在 `disable_provider_tools`。
+有些供應商自帶工具，這裡沒寫也會有。例如用 ChatGPT 或 Grok 訂閱的生物會有 `image_gen`；不想要的話，寫進 `disable_provider_tools`。
 
 ## 觸發器
 
