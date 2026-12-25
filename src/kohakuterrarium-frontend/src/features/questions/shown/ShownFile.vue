@@ -73,7 +73,7 @@ const failed = ref(false)
 const error = computed(() => (props.item.url ? failed.value && t("question.fileGone") : t("question.notCopied", { path: props.item.path || props.item.name })))
 const picked = computed(() => props.picking?.view || null)
 
-const read = async (url) => (await api.get(url.replace(/^\/api/, ""), { responseType: "text", transformResponse: (data) => data })).data
+const read = async (url) => (await api.get(url.replace(/^\/api/, ""), { responseType: "text" })).data
 
 async function load() {
   text.value = before.value = null
