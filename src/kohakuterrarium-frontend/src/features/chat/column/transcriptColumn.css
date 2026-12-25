@@ -126,14 +126,14 @@
   .kt-v2-transcript
     :deep(
       .kt-conversation-list
-        > :has(.chat-msg-actions--left)
+        > :has(.has-actions)
         + .kt-transcript-message-anchor
         + :not(:has(> .kt-conversation-user-bubble))
     ),
   .kt-v2-transcript
     :deep(
       .kt-conversation-list
-        > :has(> .chat-msg-actions--right)
+        > .has-actions:has(> .kt-conversation-user-bubble)
         + .kt-transcript-message-anchor
         + :has(> .kt-answer-width > :first-child > .kt-conversation-parts > .is-tool:first-child)
     ) {
