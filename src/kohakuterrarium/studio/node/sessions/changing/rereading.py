@@ -7,10 +7,12 @@ from typing import Any
 
 from kohakuterrarium.core.agent.history.settings import SETTINGS
 from kohakuterrarium.core.config.files import CONFIG_NAMES
+from kohakuterrarium.core.config.foreign.parts import parts_of
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
@@ -79,7 +81,9 @@ async def _load_again(
     manifest = await store.run(load_manifest, store)
     now = await asyncio.to_thread(as_written, manifest, folder)
     await stop_session(service, session_id=session_id)
-    before = await asyncio.to_thread(write_into, path, now, choices=choices)
+    before = await asyncio.to_thread(
+        write_into, path, now, choices=choices, from_files=True
+    )
     try:
         session = await resume_session(service, path)
     except BaseException:
@@ -101,7 +105,7 @@ async def reread_saved(path: Path, folder: str) -> None:
             saved = load_manifest(store)
         finally:
             store.close(update_status=False)
-        write_into(path, as_written(saved, folder), choices=False)
+        write_into(path, as_written(saved, folder), choices=False, from_files=True)
 
     await asyncio.to_thread(rewrite)
 
@@ -161,17 +165,27 @@ def _is_all_of(item: ManifestCreature) -> bool:
 
 
 def write_into(
-    path: Path, manifest: GraphManifest, *, choices: bool = True
+    path: Path,
+    manifest: GraphManifest,
+    *,
+    choices: bool = True,
+    from_files: bool = False,
 ) -> GraphManifest:
     """Put ``manifest`` into a session file that is closed; what it had before.
 
-    Requires blocking.
+    With ``from_files`` the configs that differ come from the files of the user, whose
+    parts may be used. Requires blocking.
     """
     store = SessionStore(path, writer_lock=True)
     try:
         before = load_manifest(store)
         if not choices:
             manifest = replace(manifest, creatures=_unchosen(store, manifest))
+        if from_files:
+            had = {item.creature_id: item.config_snapshot for item in before.creatures}
+            for item in manifest.creatures:
+                if item.config_snapshot != had.get(item.creature_id):
+                    vouch(store, parts_of(item.config_snapshot))
         save_manifest(store, replace(manifest, revision=before.revision + 1))
         return before
     finally:

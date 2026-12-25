@@ -9,11 +9,16 @@ from datetime import datetime
 from typing import Any, Callable, Iterable, Coroutine
 from uuid import uuid4
 
+from kohakuterrarium.core.config.foreign.parts import trigger_parts
 from kohakuterrarium.modules.trigger.base import BaseTrigger, weak_reference
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import Tell, in_steps, part
 
 logger = get_logger(__name__)
+
+_vouch = deferred("kohakuterrarium.session.own.parts:vouch")
 
 # Firings later than this threshold record scheduler backlog in the session.
 SCHEDULE_DRIFT_THRESHOLD_S = 1.0
@@ -75,6 +80,8 @@ class TriggerManager:
         # The agent attaches persistence after session initialization.
         self._session_store: Any = None
         self._agent_name: str = ""
+        # Saved triggers that are not made here and stay in the session.
+        self.only_kept: list[dict[str, Any]] = []
         self._host_agent_ref: Any = None
         # The engine sets this when a Terrarium hosts the agent.
         self._creature_id: str = ""
@@ -201,19 +208,25 @@ class TriggerManager:
         if self._session_store is None or self._restoring:
             return
         try:
+            saved = [
+                {
+                    "trigger_id": tid,
+                    "type": type(t).__name__,
+                    "module": type(t).__module__,
+                    "data": t.to_resume_dict(),
+                }
+                for tid, t in self._triggers.items()
+                if getattr(t, "resumable", False)
+            ]
+            limited = limits_of(self.host_agent) is not None
+            _vouch(self._session_store, trigger_parts(saved), limited=limited)
             self._session_store.save_state(
                 self._agent_name,
                 triggers=[
-                    {
-                        "trigger_id": tid,
-                        "type": type(t).__name__,
-                        "module": type(t).__module__,
-                        "data": t.to_resume_dict(),
-                    }
-                    for tid, t in self._triggers.items()
-                    if getattr(t, "resumable", False)
-                ]
-                + [{"trigger_id": tid, "dropped": True} for tid in self._dropped],
+                    *saved,
+                    *self.only_kept,
+                    *({"trigger_id": tid, "dropped": True} for tid in self._dropped),
+                ],
             )
         except Exception as e:
             logger.warning("Failed to save trigger state", error=str(e), exc_info=True)
