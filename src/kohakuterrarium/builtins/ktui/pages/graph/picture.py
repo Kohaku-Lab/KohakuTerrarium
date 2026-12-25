@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import (
     Spot,
     Team,
 )
+from kohakuterrarium.builtins.ktui.signs import ASKS, IDLE, STOPPED
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -110,7 +111,7 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     if (away := absence_of(entry.creature)) is not None:
         return AWAY, "muted", str(away)
     if any(p.view is entry.view for p in shell.interactions.items):
-        return "!", "attention", say("needs you")
+        return ASKS, "attention", say("needs you")
     if waits_for_service(entry):
         return WAITS, "attention", say("waits for its model")
     if shell.is_busy(entry):
@@ -129,5 +130,5 @@ def resting(entry: "Entry") -> tuple[str, str, str]:
     if (guest := guest_of(entry.creature)) is not None:
         return MARK, "agent", presence(guest)
     if not runs(entry):
-        return "○", "muted", say("stopped")
-    return "●", "attention", say("idle")
+        return STOPPED, "muted", say("stopped")
+    return IDLE, "running", say("idle")

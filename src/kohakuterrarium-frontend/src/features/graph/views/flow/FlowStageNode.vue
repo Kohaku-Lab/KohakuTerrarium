@@ -1,7 +1,7 @@
 <template>
   <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
     <div class="kt-graph-head relative h-full flex rounded-[7px] overflow-hidden" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
-      <span class="w-1.5 shrink-0" :class="status.dot" />
+      <span class="w-1.5 shrink-0" :class="status.bar || status.dot" />
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <StatusSign :creature="c" asks-only />

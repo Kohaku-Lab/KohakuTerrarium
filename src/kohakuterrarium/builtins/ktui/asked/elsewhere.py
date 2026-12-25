@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.format import (
 from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -131,7 +132,7 @@ class Asked:
             about=about,
             kind="" if since is None else waited(max(0.0, since)),
             action=f"far:{self.id}",
-            icon="!" if self.waits else "?",
+            icon=ASKS,
             tone="attention" if self.waits else "accent",
         )
 

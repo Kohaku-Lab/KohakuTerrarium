@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.palette.also import SECTIONS as SECTION_WORDS
 from kohakuterrarium.builtins.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.settings import shown_item
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.utils.language import system_language
@@ -83,7 +84,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
                 else say("needs you")
             ),
             action=f"waiting:{p.id}",
-            icon="!",
+            icon=ASKS,
             tone="attention",
         )
         for p in shell.interactions.items
