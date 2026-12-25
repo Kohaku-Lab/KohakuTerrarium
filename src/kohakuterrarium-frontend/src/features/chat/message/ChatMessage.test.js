@@ -329,9 +329,9 @@ describe("ChatMessage branch operations", () => {
     } finally {
       vi.unstubAllGlobals()
     }
-    await toolbar.get('[aria-label="Previous regen"]').trigger("click")
+    await toolbar.get('[aria-label="Previous version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 1, "main")
-    await wrapper.get('[aria-label="Next regen"]').trigger("click")
+    await wrapper.get('[aria-label="Next version of the reply"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 3, "main")
   })
 
@@ -425,12 +425,12 @@ describe("ChatMessage branch operations", () => {
 
     expect(assistant.parts.map((part) => part.content).join("")).toBe("partial")
     const assistantWrapper = mountTranscriptMessage(pinia, assistant)
-    expect(assistantWrapper.findAll('[aria-label="Previous regen"]')).toHaveLength(1)
-    expect(assistantWrapper.findAll('[aria-label="Next regen"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Previous version of the reply"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Next version of the reply"]')).toHaveLength(1)
     const errorWrapper = mountTranscriptMessage(pinia, error, 1)
     expect(errorWrapper.text()).toContain("APIError")
     expect(errorWrapper.find(".chat-msg-actions").exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Previous regen"]').exists()).toBe(false)
-    expect(errorWrapper.find('[aria-label="Next regen"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Previous version of the reply"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Next version of the reply"]').exists()).toBe(false)
   })
 })

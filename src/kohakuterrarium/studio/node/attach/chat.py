@@ -35,7 +35,7 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.node.find import find_addressed
-from kohakuterrarium.studio.node.sessions.reloading import reloaded
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloaded
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,

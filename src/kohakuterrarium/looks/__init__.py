@@ -1,8 +1,8 @@
 """Looks: which figure stands for a creature or a Gems.
 
 ``looks.json`` names KT's own set: for each id its name in every language, the
-colour behind its face, those it is mistaken for (``like``) and whether it is
-given at random. The pictures belong to the web page: ``features/looks``.
+colour behind its face, those it is mistaken for (``like``), whether it is given
+at random, and its acts of one picture: what each shows and for which mood. The pictures belong to the web page: ``features/looks``.
 """
 
 from kohakuterrarium.looks.choice import pick

@@ -43,7 +43,7 @@ WORDS = {
         " · 供应商已不存在",
         " · プロバイダーがありません",
         " · 제공자가 없습니다",
-        " · ihr Anbieter ist weg",
+        " · sein Anbieter ist weg",
     ),
     "Browse provider models": (
         "瀏覽供應商模型",
@@ -85,7 +85,7 @@ WORDS = {
     "needs a name without spaces": (
         "名稱不能有空格",
         "名称不能有空格",
-        "空白のない名前が必要です",
+        "は空白のない名前にしてください",
         "공백 없는 이름이 필요합니다",
         "braucht einen Namen ohne Leerzeichen",
     ),
@@ -244,7 +244,7 @@ WORDS = {
         "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
-        "Das Modell des Sub-Agent {name}",
+        "Das Modell des Sub-Agenten {name}",
     ),
     "The model of child creatures ({name})": (
         "子生物的模型（{name}）",
@@ -293,14 +293,14 @@ WORDS = {
         "{what}是 {model}，现在不能用：请另选一个。",
         "{what}は {model} ですが、今は使えません。別のものを選んでください。",
         "{what}은(는) {model}인데 지금은 쓸 수 없습니다. 다른 모델을 고르세요.",
-        "{what} ist {model} und funktioniert jetzt nicht: wähle ein anderes.",
+        "{what} ist {model} und funktioniert jetzt nicht: Wähle ein anderes.",
     ),
     "{what} was {model}: choose another one.": (
         "{what}原本是 {model}：請另選一個。",
         "{what}原来是 {model}：请另选一个。",
         "{what}は {model} でした。別のものを選んでください。",
         "{what}은(는) {model}이었습니다. 다른 모델을 고르세요.",
-        "{what} war {model}: wähle ein anderes.",
+        "{what} war {model}: Wähle ein anderes.",
     ),
     "{what} was {model}: it follows the creature's again.": (
         "{what}原本是 {model}：改回使用生物自己的模型。",
@@ -452,7 +452,7 @@ WORDS = {
         "推理强度",
         "推論の強さ",
         "추론 강도",
-        "Reasoning-Aufwand",
+        "Denkaufwand",
     ),
     "model {provider}/{name} saved": (
         "已儲存模型 {provider}/{name}",
@@ -564,7 +564,7 @@ WORDS = {
         "儲存的模型剛剛有變動：請重新選擇",
         "保存的模型刚刚有变动：请重新选择",
         "保存済みのモデルが変わりました。選び直してください",
-        "저장된 모델이 그 사이 바뀌었습니다. 다시 고르세요",
+        "저장된 모델이 그사이 바뀌었습니다. 다시 고르세요",
         "die gespeicherten Modelle haben sich geändert: wähle noch einmal",
     ),
     # MCP servers
@@ -610,13 +610,13 @@ WORDS = {
         "要运行的程序",
         "実行するプログラム",
         "실행할 프로그램",
-        "das Programm, das läuft",
+        "das Programm, das gestartet wird",
     ),
     "Arguments": ("參數", "参数", "引数", "인수", "Argumente"),
     "Variables": ("變數", "变量", "変数", "변수", "Variablen"),
     "Headers": ("標頭", "标头", "ヘッダー", "헤더", "Header"),
     "the working folder if empty": (
-        "空著就用工作資料夾",
+        "留空就用工作資料夾",
         "留空就用工作文件夹",
         "空なら作業フォルダー",
         "비우면 작업 폴더",
@@ -662,7 +662,7 @@ WORDS = {
         "正在啟動 {names}。第一次啟動時可能要先下載。",
         "正在启动 {names}。第一次启动时可能要先下载。",
         "{names} を起動しています。初回はダウンロードすることがあります。",
-        "{names} 시작 중입니다. 처음에는 내려받을 수 있습니다.",
+        "{names} 시작 중입니다. 처음 시작할 때는 내려받느라 시간이 걸릴 수 있습니다.",
         "{names} startet. Beim ersten Mal wird es vielleicht erst heruntergeladen.",
     ),
     "{name} works: {n} tool": (
@@ -712,7 +712,7 @@ WORDS = {
     "{name} has a sign-in of its own: run {command} in a terminal": (
         "{name} 有自己的登入：在終端機執行 {command}",
         "{name} 有自己的登录：在终端运行 {command}",
-        "{name} には独自のサインインがあります：端末で {command} を実行してください",
+        "{name} には独自のログインがあります。ターミナルで {command} を実行してください",
         "{name}에는 자체 로그인이 있습니다: 터미널에서 {command}을(를) 실행하세요",
         "{name} hat eine eigene Anmeldung: Führe {command} in einem Terminal aus",
     ),
@@ -824,9 +824,9 @@ WORDS = {
     "On any device: open {url} and enter **{code}**.": (
         "在任何裝置上：開啟 {url} 並輸入 **{code}**。",
         "在任何设备上：打开 {url} 并输入 **{code}**。",
-        "どの端末でも：{url} を開いて **{code}** を入力してください。",
+        "どのデバイスでも：{url} を開いて **{code}** を入力してください。",
         "아무 기기에서나 {url}을 열고 **{code}**를 입력하세요.",
-        "Auf irgendeinem Gerät: öffne {url} und gib **{code}** ein.",
+        "Auf einem beliebigen Gerät: Öffne {url} und gib **{code}** ein.",
     ),
     "Your browser opens [the sign-in page]({url}).": (
         "瀏覽器會開啟[登入頁面]({url})。",
@@ -845,7 +845,7 @@ WORDS = {
     "Waiting for you to finish there · esc cancels": (
         "等你在那裡完成 · esc 取消",
         "等你在那里完成 · esc 取消",
-        "そのページで済ませるのを待っています · esc でキャンセル",
+        "そのページでの操作が終わるのを待っています · esc でキャンセル",
         "그 페이지에서 마치기를 기다리는 중 · esc로 취소",
         "Wartet, bis du dort fertig bist · esc bricht ab",
     ),

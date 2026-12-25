@@ -16,7 +16,7 @@ from kohakuterrarium.errors import (
     WorkspaceFileError,
 )
 from kohakuterrarium.session.history.records import history_detail, history_page
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.pearls.read import (
     find_version,
     pearl_lists,

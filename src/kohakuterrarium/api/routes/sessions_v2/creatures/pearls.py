@@ -20,7 +20,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.persistence.artifact_source import pearl_source
 from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copies
 from kohakuterrarium.terrarium.multi_node.record import record_of

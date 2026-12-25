@@ -16,7 +16,7 @@
       <DesktopStatusChip icon-only class="w-8 h-8 rounded-md text-warm-600 dark:text-warm-500 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.settings')" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()"><span :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" /></button>
-      <button class="shrink-0 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 py-1" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">{{ locale.current ?? "en" }}</button>
+      <button class="shrink-0 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 py-1" :title="t('shell.rail.cycleLocale')" :aria-label="`${t('shell.rail.cycleLocale')}: ${LOCALE_DISPLAY_NAMES[locale.current ?? 'en']}`" @click="cycleLocale">{{ locale.current ?? "en" }}</button>
     </nav>
     <nav v-else data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
       <!-- Brand + cluster pill + command palette trigger -->
@@ -66,7 +66,7 @@
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <button class="w-9 h-9 sm:w-5 sm:h-5 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 rounded sm:rounded-none" :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()" />
-        <button class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 px-2 -mr-2 py-1 rounded" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">
+        <button class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 px-2 -mr-2 py-1 rounded" :title="t('shell.rail.cycleLocale')" :aria-label="`${t('shell.rail.cycleLocale')}: ${LOCALE_DISPLAY_NAMES[locale.current ?? 'en']}`" @click="cycleLocale">
           {{ locale.current ?? "en" }}
         </button>
       </div>
@@ -103,7 +103,7 @@ import SitePopover from "@/features/cluster/SitePopover.vue"
 import { COLLAPSED_RAIL_WIDTH, useRailWidth } from "@/features/shell/rail/useRailWidth"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useThemeStore } from "@/platform/theme/theme"
-import { useLocaleStore } from "@/platform/i18n/locale"
+import { LOCALE_DISPLAY_NAMES, useLocaleStore } from "@/platform/i18n/locale"
 import { usePaletteStore } from "@/features/shell/palette/palette"
 import { railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"

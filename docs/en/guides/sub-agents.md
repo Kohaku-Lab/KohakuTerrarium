@@ -19,7 +19,7 @@ own substantial delegated work. The parent retains planning and decisions.
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Give a creature sub-agents | **Studio** → the creature → **Sub-agents** | | `subagents:` in its config |
+| Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Watch or stop a running one | Its block in the chat | Work (`alt+3`) | |
 

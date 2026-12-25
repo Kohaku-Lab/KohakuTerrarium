@@ -74,6 +74,10 @@ class Results:
         if fresh:
             self._save()
 
+    def unopened(self) -> list[str]:
+        """What the user has been told and has not opened, newest first."""
+        return [r["text"] for r in reversed(self._results) if not r["opened"]]
+
     def newest(self, limit: int) -> list[dict[str, Any]]:
         return self._results[::-1][: max(0, limit)]
 

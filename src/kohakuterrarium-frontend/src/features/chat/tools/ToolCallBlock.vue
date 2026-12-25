@@ -1,8 +1,8 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="kt-tap flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
-      <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="heardAs" class="kt-tap flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+      <span :class="statusIcon.class" aria-hidden="true">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${name}` : name }}
       </span>
@@ -149,6 +149,9 @@ import GivenFile from "@/features/chat/message/GivenFile.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
 import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
+
+/** As much of its arguments as is said with the name of a call. */
+const SAID_ARGS = 120
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -312,6 +315,22 @@ const failure = computed(() => {
     .split("\n", 1)[0]
 })
 
+/** The row in words: what was called with what, and how it stands. */
+const heardAs = computed(() => {
+  const call = `${t(props.tc.kind === "subagent" ? "chat.call.subagent" : "chat.call.tool")} ${name.value}`
+  const given = argPieces.value
+    .map((piece) => piece.text)
+    .join("")
+    .slice(0, SAID_ARGS)
+  return [call, stateWords.value, failure.value || decision.value, given].filter(Boolean).join(", ")
+})
+const stateWords = computed(() => {
+  if (away.value) return t("machine.awayShort")
+  if (props.tc.notStarted) return t("chat.call.notStarted")
+  if (ended.value) return ended.value
+  const known = { running: "running", error: "error", interrupted: "stopped" }
+  return t(`common.status.${known[props.tc.status] || "done"}`)
+})
 const statusIcon = computed(() => {
   if (away.value) return { icon: "\u25cb", class: "text-warm-500" }
   if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
