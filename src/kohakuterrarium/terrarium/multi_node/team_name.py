@@ -1,6 +1,6 @@
 """Keep the name of a team across machines while others join it."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Protocol
 
@@ -19,7 +19,13 @@ class TeamNamer(Protocol):
         """The name two graphs keep when they join, ``into`` being one or none of them."""
 
     async def keep(self, stays: Named, graph_id: str) -> None:
-        """Call the session of ``graph_id`` so."""
+        """Call the team of ``graph_id`` so."""
+
+    async def give(self, graph_id: str, name: str) -> None:
+        """Call the rest of its team ``name``, which a person called ``graph_id``."""
+
+    async def came_back(self, graph_ids: Iterable[str]) -> None:
+        """Call sessions whose machine is there again as their team is called now."""
 
     def look(self) -> None:
         """See which sessions are not in a team any more."""
