@@ -99,6 +99,7 @@ export default {
   "common.terrarium": "Terrarium",
   "common.theme": "Theme",
   "common.view": "View",
+  "common.showTyped": "Show what is typed",
   "common.more": "More",
 
   "sessions.loading": "Loading sessions...",

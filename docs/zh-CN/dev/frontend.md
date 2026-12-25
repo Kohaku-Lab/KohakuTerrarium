@@ -172,6 +172,11 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 `dir="ltr"`。路径切掉前面、留下结尾：用 `design/PathText.vue`。被切掉的字，全文会是它的提示
 （`design/dom/cutWords.js`）。
 
+## 密钥、令牌和登录
+
+这类输入框一律用 `design/text/SecretInput.vue`：内容显示成圆点，浏览器也不会提议把它存成 KT 的密码。`password` 类型只用在
+用户登录 KT 的地方（`features/accounts/`），别处用了 `npm run lint` 不会通过。
+
 ## 几个里选一个
 
 用哪种样式，看清单会不会变长。两种都在 `design/choice/`，放不下时可以横向滑动，选中的用 `aria-pressed` 表示。

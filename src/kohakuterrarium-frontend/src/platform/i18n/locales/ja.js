@@ -69,6 +69,7 @@ export default {
   "common.terrarium": "テラリウム",
   "common.theme": "テーマ",
   "common.view": "表示",
+  "common.showTyped": "入力した内容を表示",
   "common.more": "その他",
 
   "sessions.loading": "セッションを読み込み中…",
