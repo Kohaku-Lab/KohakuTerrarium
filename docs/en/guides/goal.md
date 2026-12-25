@@ -273,6 +273,12 @@ call it done. A Drive that its creature blocked or reports as done waits for you
 one you blocked yourself does not. One that only waits longer, because nothing got done, reads
 **resting** with the time it goes on.
 
+A money limit of its creature, or of one above it, stops a Drive too
+([`cost_budget`](../reference/builtin-plugins.md#budget)). It gets no turn while that limit is
+reached, says so ("The money limit of $5.00 is reached, $5.10 used"), and goes on by itself as
+soon as more is allowed: with the button there, with the one in the chat, or in the settings of
+the creature.
+
 A program gives it more with `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` and ends
 it with `/finish` ([all routes](../reference/http-routes.md)).
 

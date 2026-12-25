@@ -27,6 +27,7 @@ from kohakuterrarium.session.store.records.plugin_state import (
     plugin_state_prefix,
     stays_when_forked,
 )
+from kohakuterrarium.session.store.records.limit_told import LIMIT_TOLD_KEY
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
@@ -43,6 +44,7 @@ _ITS_OWN = frozenset(
         GRANTED.strip(":"),
         USED_BEFORE_KEY.strip(":"),
         TEAM_MONEY_KEY.strip(":"),
+        LIMIT_TOLD_KEY.strip(":"),
     }
 )
 

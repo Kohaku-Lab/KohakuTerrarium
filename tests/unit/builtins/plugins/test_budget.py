@@ -188,6 +188,13 @@ class TestMoney:
         cost["cost_usd"] = limit
         assert await resumed.on_request() is not None
 
+        # One set in the settings comes only after the plugin was loaded.
+        cost["cost_usd"] = used
+        later = BudgetPlugin()
+        await _of_creature(later, cost, states)
+        later.set_options({"cost_budget": {"soft": 4, "hard": 5}})
+        assert await later.on_request() is None
+
         # Another limit is meant as it is written.
         changed = BudgetPlugin(cost_budget={"hard": used})
         await _of_creature(changed, cost, states)

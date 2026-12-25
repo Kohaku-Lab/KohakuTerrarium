@@ -272,6 +272,12 @@ class MoneyOfTeams:
         self._keep(self._release(top, held))
         return True
 
+    def allowed(self, creature: "Creature") -> None:
+        """The drives of ``creature`` that rested at a limit go on."""
+        drives = getattr(self._engine, "_drive_runtime", None)
+        if drives is not None:
+            drives.on_more_allowed(creature.creature_id)
+
     async def _release(self, top: "Creature", held: list[str]) -> None:
         team = await self.team(top)
         below = {one.creature_id for one in team.below(team.members[top.creature_id])}
@@ -436,6 +442,9 @@ class MoneyOfOne:
 
     def release(self) -> bool:
         return self._teams.release(self._creature)
+
+    def allowed(self) -> None:
+        self._teams.allowed(self._creature)
 
     def bud_of(self) -> str:
         return (bud_of(self._creature) or {}).get("name", "")

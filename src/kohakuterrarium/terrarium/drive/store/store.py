@@ -471,6 +471,8 @@ class SqliteDriveRepository(BaseDriveRepository):
 
     def _on_worker(self, fn: Callable[[sqlite3.Connection], Any]) -> Any:
         try:
+            if self._hold is not None and not self._hold.is_current():
+                raise sqlite3.OperationalError("disk I/O error")
             return fn(self._conn)
         except sqlite3.Error as exc:
             if not self._read_only and is_cut_off(exc, self._path):

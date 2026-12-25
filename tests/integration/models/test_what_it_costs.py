@@ -658,6 +658,98 @@ async def test_a_goal_that_stopped_says_so_until_the_user_decides(
         await wait_until(lambda: not saved(), timeout=20)
 
 
+async def test_a_goal_rests_at_the_money_limit_until_more_is_allowed(bill, tmp_path):
+    """Fault: it went on getting turns that asked no model, and said nothing of it."""
+    budget = [{"name": "budget", "options": {}}]
+    tools = [{"name": "glob", "type": "builtin"}]
+    bill.answers = {"tidy the logs": call("glob", pattern="*.log")}
+    sessions = tmp_path / "sessions"
+    who = {"actor": USER, "is_privileged": True}
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        service = LocalTerrariumService(engine)
+        lead = await engine.add_creature(
+            _creature(tmp_path, "lead", plugins=budget, tools=tools),
+            is_privileged=True,
+        )
+        # What one below it spends counts for the limit of the lead.
+        below = await engine.add_creature(
+            _creature(tmp_path, "below", tools=tools),
+            graph=lead.graph_id,
+            parent_creature_id=lead.creature_id,
+        )
+        path = Path(lead.agent.session_store.path)
+        await lead.run("hello")
+        limit = 8 * paid_usd(await lead.agent.whole_cost())
+        lead.agent.plugin_options.set("budget", {"cost_budget": {"hard": limit}})
+        goals = {}
+        for one in (lead, below):
+            made = await create_record(
+                service,
+                graph_id=lead.graph_id,
+                actor=USER,
+                body={
+                    "kind": "goal",
+                    "title": f"Work of {one.name}",
+                    "scope_type": "graph",
+                    "spec": build_goal_spec(
+                        "tidy the logs", autonomy="continue_when_ready"
+                    ),
+                    "assignee_creature_id": one.creature_id,
+                },
+                is_privileged=True,
+                operator=True,
+            )
+            goals[one.name] = made["drive_id"]
+
+        async def rests(service, name: str, above: bool) -> dict:
+            async def look() -> dict:
+                view = await service.get_drive(goals[name], **who)
+                return view.stopped or {}
+
+            stopped = await look()
+            while stopped.get("reason") != "money":
+                await asyncio.sleep(0.05)
+                stopped = await look()
+            assert ("name" in stopped["money"]) is above
+            assert "money limit of $" in stop_text(stopped)
+            return stopped
+
+        def stops(engine, name: str) -> list[str]:
+            [one] = [c for c in engine.list_creatures() if c.name == name]
+            events = one.agent.session_store.get_events(name)
+            return [e["error"] for e in events if e["type"] == "processing_error"]
+
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        await asyncio.wait_for(rests(service, "below", True), 30)
+        calls = len(bill.calls)
+        ended = [
+            row.acknowledged_at
+            for goal in goals.values()
+            for row in await engine.drives.manager_for(
+                lead.graph_id
+            ).repository.list_deliveries(goal)
+        ]
+        assert sum(at is not None for at in ended) <= calls
+
+        # Allowing more lets the lead and the one below it go on.
+        await go_on_record(service, goals["lead"], **who)
+        await wait_until(lambda: len(bill.calls) >= calls + 2, timeout=30)
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        calls = len(bill.calls)
+        told = stops(engine, "lead")
+        assert len(told) == 2
+
+    # After a restart it still rests.
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(path)
+        service = LocalTerrariumService(engine)
+        await asyncio.wait_for(rests(service, "lead", False), 30)
+        await asyncio.wait_for(rests(service, "below", True), 30)
+        assert len(bill.calls) == calls
+        # The user was told of this limit before, and is not told again.
+        assert stops(engine, "lead") == told
+
+
 def stopped_of(row: dict) -> dict:
     """The stop in a row of a list, as the view of the Drive has it."""
     return {k: v for k, v in row.items() if k in {f.name for f in fields(Stop)}}

@@ -102,9 +102,9 @@ def _alice(folder, output="none", name="alice"):
     return str(config)
 
 
-async def _say(creature, words):
+async def _say(creature, words, within=40):
     turn = inject_typed(creature, words, "web")
-    assert await finish_within(turn, f"the turn of {words!r}", 40)
+    assert await finish_within(turn, f"the turn of {words!r}", within)
 
 
 async def _notes(frames):
@@ -239,18 +239,20 @@ async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
         store.write_artifact("before.txt", b"before")
 
         with drive_away(folder):
+            # SQLite waits ten seconds for a file that is gone; nobody else does.
             for words in ("meanwhile", "and again"):
-                await _say(creature, words)
+                await _say(creature, words, within=8)
             with pytest.raises(ComputerRefusedError) as refused:
                 await asyncio.to_thread(get_session_index_default, folder)
             assert str(folder) in str(refused.value)
-            shelf.put("notes", {"words": "meanwhile"})
+            put = asyncio.to_thread(shelf.put, "notes", {"words": "meanwhile"})
+            await finish_within(put, "a note on the shelf", 8)
             with pytest.raises(ComputerRefusedError):
                 store.write_artifact("later.txt", b"later")
         # Nobody says anything more, and then the process is killed.
         whole = [*("before", "one"), *("meanwhile", "two"), *("and again", "three")]
         await wait_until(
-            lambda: store.unsaved_since is None, what="saving again", timeout=60
+            lambda: store.unsaved_since is None, what="saving again", timeout=8
         )
         assert _on_disk(path) == whole
         [told] = await _notes(frames)

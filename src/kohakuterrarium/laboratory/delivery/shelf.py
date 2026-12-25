@@ -48,9 +48,10 @@ class MessageShelf:
     """The waiting messages of one machine in one SQLite file, in their order.
 
     Each kind of message is on a :meth:`line` of its own. A message is plain JSON data
-    and stays until :meth:`take_off`, also when the process ends. The file is made for the first message. Every call blocks for one
-    small read or write; one that fails is logged and keeps nothing, so that sending
-    never depends on the disk. After :meth:`close` nothing changes any more.
+    and stays until :meth:`take_off`, also when the process ends. The file is made for
+    the first message. Every call blocks for one small read or write; one that fails is
+    logged and keeps nothing, so that sending never depends on the disk. After
+    :meth:`close` nothing changes any more.
     """
 
     def __init__(self, path: Path | str) -> None:
@@ -127,6 +128,9 @@ class MessageShelf:
         Its rows are read under the lock: the same statement of another thread ends it.
         """
         with self._lock:
+            if self._db is not None and not self._hold.is_current():
+                with suppress(OSError, sqlite3.Error):
+                    self._let_go()
             if self._closed or not (self._db or make or self.path.exists()):
                 return None
             try:

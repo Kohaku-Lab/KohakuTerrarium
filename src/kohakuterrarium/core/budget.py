@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+# The codes of a stop whose limit in dollars is reached; the second one names a team.
+COST_REACHED = "cost_reached"
+COST_REACHED_BY_TEAM = f"{COST_REACHED}_team"
+
 
 def dollars(amount: float) -> str:
     """``5.00``, and ``0.0042`` for what is less than ten cents."""

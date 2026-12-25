@@ -37,6 +37,9 @@ class OpenedAnew:
     def is_there(self) -> bool:
         return os.path.exists(self.path)
 
+    def reaches(self) -> bool:
+        return self._store._hold.reaches()
+
     def prepare(self) -> None:
         """Close what else the store has open on the file, and take its locks again."""
         store = self._store
