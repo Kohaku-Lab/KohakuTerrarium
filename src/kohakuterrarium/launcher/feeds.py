@@ -28,6 +28,10 @@ class FeedError(RuntimeError):
     """Report network, manifest, or compatibility resolution failure."""
 
 
+class NotOfferedError(FeedError):
+    """The list has no release for this computer, or not the one that was chosen."""
+
+
 class OtherPythonError(FeedError):
     """The release exists for this system, but not for the Python that runs here."""
 
@@ -168,9 +172,10 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
         data = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
         raise FeedError(f"manifest is not valid JSON: {e}") from e
-    if not isinstance(data, dict) or data.get("schema") != MANIFEST_SCHEMA:
+    schema = data.get("schema") if isinstance(data, dict) else None
+    if schema != MANIFEST_SCHEMA:
         raise FeedError(
-            f"manifest schema mismatch (expected {MANIFEST_SCHEMA}, got {data.get('schema')!r})"
+            f"manifest schema mismatch (expected {MANIFEST_SCHEMA}, got {schema!r})"
         )
     if data.get("channel") != channel:
         log.warning(
@@ -187,7 +192,7 @@ def _pick_release(manifest: dict, pinned: str | None, plat: str) -> dict:
     """The pinned release, or the newest one that has files for ``plat``."""
     releases = manifest.get("releases") or []
     if not isinstance(releases, list) or not releases:
-        raise FeedError("manifest has no releases")
+        raise NotOfferedError("manifest has no releases")
     if pinned is None:
         # the macOS files of a release can follow hours after the others
         for rel in releases:
@@ -197,7 +202,7 @@ def _pick_release(manifest: dict, pinned: str | None, plat: str) -> dict:
     for rel in releases:
         if rel.get("version") == pinned:
             return rel
-    raise FeedError(f"pinned version {pinned!r} not present in channel manifest")
+    raise NotOfferedError(f"pinned version {pinned!r} not present in channel manifest")
 
 
 def _pick_artifact(release: dict, plat: str, abi: str) -> dict:
@@ -207,7 +212,7 @@ def _pick_artifact(release: dict, plat: str, abi: str) -> dict:
             return art
     if any(art.get("platform") == plat for art in artifacts):
         raise OtherPythonError(str(release.get("version")))
-    raise FeedError(
+    raise NotOfferedError(
         f"no artifact for platform={plat!r} py_abi={abi!r} in version {release.get('version')!r}"
     )
 
@@ -285,6 +290,7 @@ def list_available_releases(
 __all__ = [
     "MANIFEST_SCHEMA",
     "FeedError",
+    "NotOfferedError",
     "OtherPythonError",
     "ReleaseTarget",
     "fetch_manifest",

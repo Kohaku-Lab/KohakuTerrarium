@@ -9,7 +9,7 @@ from concurrent.futures import Future
 from typing import Any
 
 from kohakuterrarium.session.search.beside import history_beside
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.navigation import HistoryNavigator
 from kohakuterrarium.session.search.results import (
     HistoryFilter,

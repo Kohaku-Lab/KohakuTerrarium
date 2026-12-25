@@ -99,16 +99,16 @@ describe("a text typed for a question", () => {
     "stays to be read when the question ended without it (%#)",
     async (ending) => {
       const id = JSON.stringify(ending)
-      await card(id).get("input").setValue("use the eu-west bucket")
+      await card(id).get("textarea").setValue("use the eu-west bucket")
       // The conversation is drawn anew when it is back.
-      expect(card(id).get("input").element.value).toBe("use the eu-west bucket")
+      expect(card(id).get("textarea").element.value).toBe("use the eu-west bucket")
       expect(unsent(card(id, ending)).text()).toContain("use the eu-west bucket")
       expect(unsent(card("another", ending)).exists()).toBe(false)
     },
   )
 
   it("is not called unsent once it was given, or given up", async () => {
-    await card("q").get("input").setValue("yes")
+    await card("q").get("textarea").setValue("yes")
     const given = card("q", {
       replied: true,
       repliedActionId: "submit",
@@ -119,7 +119,7 @@ describe("a text typed for a question", () => {
   })
 
   it("stands below the answer that was given on another screen", async () => {
-    await card("both").get("input").setValue("mine")
+    await card("both").get("textarea").setValue("mine")
     const theirs = { repliedActionId: "submit", repliedValues: { text: "theirs" } }
     const ended = card("both", { superseded: true, ...theirs })
     expect(ended.get('[data-test="ui-event-answer"]').text()).toBe("→ theirs")
@@ -134,9 +134,9 @@ describe("a text typed for a question", () => {
   }
 
   it("is there again after a reload, until the server has the answer", async () => {
-    await card("ask_1").get("input").setValue("use eu-west")
-    await card("ask_2").get("input").setValue("no idea")
-    expect((await reloaded("ask_1")).get("input").element.value).toBe("use eu-west")
+    await card("ask_1").get("textarea").setValue("use eu-west")
+    await card("ask_2").get("textarea").setValue("no idea")
+    expect((await reloaded("ask_1")).get("textarea").element.value).toBe("use eu-west")
     expect(unsent(await reloaded("ask_1", { timedOut: true })).text()).toContain("use eu-west")
 
     const chat = useChatStore()
@@ -144,16 +144,16 @@ describe("a text typed for a question", () => {
     chat._onMessage({ type: "ask_text", source: "main", event_id: "ask_1", interactive: true })
     const answer = { type: "ui_reply_ack", source: "main", event_id: "ask_1" }
     chat._onMessage({ ...answer, status: "unknown" })
-    expect((await reloaded("ask_1")).get("input").element.value).toBe("use eu-west")
+    expect((await reloaded("ask_1")).get("textarea").element.value).toBe("use eu-west")
     chat._onMessage({ ...answer, status: "accepted" })
-    expect((await reloaded("ask_1")).get("input").element.value).toBe("")
-    expect((await reloaded("ask_2")).get("input").element.value).toBe("no idea")
+    expect((await reloaded("ask_1")).get("textarea").element.value).toBe("")
+    expect((await reloaded("ask_2")).get("textarea").element.value).toBe("no idea")
   })
 
   it("does not fill the device with what nobody asks about any more", async () => {
-    for (let i = 0; i < 60; i++) await card(`old_${i}`).get("input").setValue(`text ${i}`)
-    expect((await reloaded("old_0")).get("input").element.value).toBe("")
-    expect((await reloaded("old_59")).get("input").element.value).toBe("text 59")
+    for (let i = 0; i < 60; i++) await card(`old_${i}`).get("textarea").setValue(`text ${i}`)
+    expect((await reloaded("old_0")).get("textarea").element.value).toBe("")
+    expect((await reloaded("old_59")).get("textarea").element.value).toBe("text 59")
   })
 })
 

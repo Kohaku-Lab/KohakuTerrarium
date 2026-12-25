@@ -106,6 +106,8 @@ class SessionOutput(
         self._hook_times = HookTimes()
         # Number of the latest routed output handled here; see ``live_tail``.
         self.position: int = 0
+        # The position up to which ``live_tail`` told last.
+        self.read_position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
         self._widget_places: dict[str, tuple[int | None, int | None]] = {}
@@ -352,6 +354,7 @@ class SessionOutput(
         its stream shows only the frames after it.
         """
         turn_index, branch_id = self._current_turn_branch()
+        self.read_position = self.position
         return {
             "position": self.position,
             "text": self.open_text(),

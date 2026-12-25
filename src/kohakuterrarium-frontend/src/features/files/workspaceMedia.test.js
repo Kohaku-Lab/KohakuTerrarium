@@ -17,6 +17,7 @@ import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/markdown/media/MediaPreview"
 import api from "@/platform/api/api"
 
+import { closeImageLightbox } from "@/platform/links/imageLightbox"
 import { provideFileMedia } from "./workspaceMedia"
 
 const SOURCES = JSON.parse(
@@ -185,7 +186,9 @@ describe("files in kt.ui blocks", () => {
     expect(notes[1]).toContain("does not exist")
     expect(notes[2]).toContain("too old to show its files")
     await wrapper.find(".ktui-gallery-open").trigger("click")
-    expect(wrapper.find('[data-test="ktui-gallery-zoom"] img').attributes("src")).toBe(made[0])
+    const large = document.querySelector("[data-kt-image-lightbox] img")
+    expect(large.getAttribute("src")).toBe(made[0])
+    closeImageLightbox()
   })
 
   it("draws a table from a file: formats, sort, filter and a row limit", async () => {

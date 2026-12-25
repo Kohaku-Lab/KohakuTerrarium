@@ -545,7 +545,6 @@ export default {
   "chat.inlineUi.rate": "Rate {n} of {max}",
   "chat.inlineUi.pros": "Pros",
   "chat.inlineUi.cons": "Cons",
-  "chat.inlineUi.closeImage": "Close",
   "chat.subagent.conversation": "Conversation",
   "chat.subagent.empty": "(no messages)",
   "chat.subagent.readOnly": "Read-only — this sub-agent run has finished.",

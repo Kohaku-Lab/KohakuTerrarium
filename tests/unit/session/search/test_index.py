@@ -7,8 +7,8 @@ import pytest
 
 import kohakuterrarium.session.search.index as index_module
 from kohakuterrarium.session.conversation.continuation import persist_branch_view
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.source_events import sourced_events
 from kohakuterrarium.session.search.tables.keywords import facet_tokens

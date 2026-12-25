@@ -126,6 +126,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.wording.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
@@ -1224,8 +1225,11 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        async with status_read(self._engine.list_creatures()):
-            snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
+        with one_look():
+            async with status_read(self._engine.list_creatures()):
+                snap = _build_runtime_graph_snapshot_for(
+                    self._engine, meta_lookup=meta_fn
+                )
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)
         return snap

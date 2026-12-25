@@ -107,7 +107,7 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 999px;
-  animation: kt-transcript-spin 1s steps(30) infinite;
+  animation: kt-transcript-spin 1s linear infinite;
 }
 
 /* Read by screen readers and shown once the keyboard reaches it. */

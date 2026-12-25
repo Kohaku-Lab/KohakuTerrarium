@@ -144,6 +144,20 @@ class LoginStart:
         entry = self.entries.read(self.name) or []
         return [*entry[:1], *self.order().get("command", [])[:1]]
 
+    def follow(self) -> bool:
+        """Have the entry start the KT that runs now, when the one it named is gone;
+        False when nothing had to change."""
+        order = self.order()
+        command = order.get("command", [])
+        if not self.is_on() or "-m" not in command:
+            return False
+        if all(os.path.exists(program) for program in self.programs()):
+            return False
+        environment = order.get("env", {})
+        fresh = start_order(command[command.index("-m") + 2 :], environment)
+        self.add({**order, **fresh, "env": {**environment, **fresh["env"]}})
+        return True
+
     def missing(self) -> str:
         """The first file that the entry needs and that is gone; empty when none is."""
         entry = self.entries.read(self.name) or []

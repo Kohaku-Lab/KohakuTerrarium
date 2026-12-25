@@ -48,7 +48,7 @@
 
 /* A row is laid out and painted by itself, so rows that come above it only move it. What lies
    over the whole page takes its row out of this while it is open. */
-.kt-conversation-row:not(:has(.ktui-gallery-zoom, .app-frame-max)) {
+.kt-conversation-row:not(:has(.app-frame-max)) {
   contain: layout style;
 }
 

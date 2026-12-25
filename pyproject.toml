@@ -54,8 +54,8 @@ dependencies = [
     "aiofiles>=25.1.0",
     "pathspec>=1.1.1,<2",
     "python-dotenv>=1.0.0",
-    # >=1.3.0: use_pickle=False also refuses to read pickles. The floor here
-    # drives the Android wheel URL ref.
+    # >=1.4.0: all tables of a session are written with one commit (Vault.batch).
+    # The floor here drives the Android wheel URL ref.
     "kohakuvault>=1.4.0,<2",
     "textual>=8.0.0",
     "html2text>=2025.0.0",

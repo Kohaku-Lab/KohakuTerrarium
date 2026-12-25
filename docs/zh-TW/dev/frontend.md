@@ -134,9 +134,11 @@ feature 互相 import。如果要顯示排在後面的 feature 的某個部分�
 
 ## 不停的小動畫
 
-轉動的圈或呼吸的線，每畫一次就要花整個視窗畫一次的代價。所以它們每秒都變 30 次，而且在同樣的時刻變：`platform/device/inStep.js`
-讓每一個都從 1/30 秒的拍子上開始。新的動畫用 `steps()`，時長裡每 1/30 秒一步（1 秒：`steps(30)`）；有快有慢的，把曲線寫在
-keyframes 裡。由 JavaScript 移動的東西也在拍子上要影格（`features/looks/figure/clock.js`）。
+轉動的圈或呼吸的線，每畫一次就要花整個視窗畫一次的代價。所以只要有東西在工作就一直都在的，每秒走 30 步，而且全部在同樣的時刻走：
+`platform/device/inStep.js` 讓每一個都從 1/30 秒的拍子上開始。新的動畫用 `steps()`，時長裡每 1/30 秒一步（1 秒：`steps(30)`）。
+只出現一下子的，或要走很多 px 的，保持平滑。
+
+畫好的循環動畫保留每張圖原本的時間：絕不要把它湊到拍子上，看起來會一頓一頓的（`features/looks/figure/clock.js`）。
 
 ## 文字大小
 
@@ -204,6 +206,10 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 | `ChoiceRow`，或帶 `kt-choice` class 的按鈕 | 會變長的清單，或可以同時選幾個：標籤、生物、資料夾 |
 
 圓角藥丸（`chip-warm`、`gem-badge`）是標籤，不能按。
+
+## 放大看一張圖片
+
+凡是把一張圖片放大顯示的地方，看法都一樣：滾輪、雙指、點一下、點兩下、拖曳和按鍵都在 `platform/pictures/pictureZoom.js`。面板裡用 `features/pictures/PictureView.vue`；蓋在整頁上面的是 `platform/links/imageLightbox.js` 的 `openImageLightbox()`。用文字回答的輸入框是 `features/questions/AnswerField.vue`。
 
 ## WebSocket 協定
 

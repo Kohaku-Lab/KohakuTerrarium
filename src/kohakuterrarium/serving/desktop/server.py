@@ -36,6 +36,7 @@ logger = get_logger(__name__)
 refresh_installed_shims = deferred(
     "kohakuterrarium.hosting.installs.shims:refresh_installed_shims"
 )
+refresh_starts = deferred("kohakuterrarium.hosting.at_login.moved:refresh_starts")
 
 
 def _publish_state(path: Path, **fields) -> None:
@@ -136,6 +137,15 @@ def _refresh_shims() -> None:
         logger.warning("shims: refresh failed: %s", exc)
 
 
+def _refresh_starts() -> None:
+    """Point what starts at login at this install when the one it named is gone."""
+    try:
+        for title in refresh_starts():
+            logger.info("The start at login follows the app", start=title)
+    except Exception as exc:
+        logger.warning("The starts at login were not looked at", error=str(exc))
+
+
 def run_server_child(
     port: int,
     log_level: str,
@@ -174,6 +184,7 @@ def _serve_shell(
         mark_startup("desktop_server_ready", surface="desktop", port=actual_port)
         if not source:
             _refresh_shims()
+            _refresh_starts()
         written = _WrittenState(state_path)
         while not server.should_exit:
             thread = getattr(server, "_kt_thread", None)

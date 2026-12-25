@@ -5,6 +5,7 @@ where history and resume find it.
 """
 
 from collections.abc import Mapping
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.creature_ids import name_with_machine
@@ -61,6 +62,15 @@ def persist_session_name(
         write_name(store.meta, name, chosen=chosen)
     except Exception as exc:  # noqa: BLE001 - the live name still applies
         logger.warning("session name persist failed", error=str(exc))
+
+
+def calling(
+    service: "TerrariumService", session_id: str
+) -> AbstractAsyncContextManager[None]:
+    """While a person calls a session something: no earlier name of its team comes after
+    that."""
+    names = getattr(service, "team_names", None)
+    return names.calling(session_id) if names is not None else nullcontext()
 
 
 async def name_team(service: "TerrariumService", session_id: str, name: str) -> None:

@@ -57,6 +57,12 @@ def activate_release(site_packages: str) -> None:
             and not name.startswith("kohakuterrarium.launcher")
         ):
             del sys.modules[name]
+    # The package that is forgotten may have put a finder of its own there, for its tree.
+    sys.meta_path[:] = [
+        finder
+        for finder in sys.meta_path
+        if getattr(finder, "__module__", "") != "kohakuterrarium"
+    ]
 
 
 def activate_package_deps(release_site: str) -> None:

@@ -3,8 +3,9 @@
 from functools import partial
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
-    channels_of,
+    channel_requests,
     cluster_members_for,
 )
 from kohakuterrarium.terrarium.multi_node.channels.replication import (
@@ -15,6 +16,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import (
 )
 from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.settle import change_and_settle
+from kohakuterrarium.terrarium.multi_node.record import record_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -45,11 +47,12 @@ async def wire_from_elsewhere(
     if (home, own) in team:
         await wire()
         return
-    on = await _channels(service, team)
+    on, silent = await _channels(service, team)
     holders = [place for place in team if channel in on[place]]
     if not holders:
-        raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
-    theirs = await _channels(service, await _parts(service, own))
+        missing = KeyError(f"channel {channel!r} not in session {graph_id!r}")
+        raise next(iter(silent), missing)
+    theirs, _silent = await _channels(service, await _parts(service, own))
     both = set().union(*on.values()) & set().union(*theirs.values())
     if both:
         raise ValueError(f"both sessions have a channel named {sorted(both)[0]!r}")
@@ -74,6 +77,7 @@ async def wire_from_elsewhere(
             ),
         )
         return
+    record_of(service).deleted_channels.is_back(own, channel)
     await service.service_for(home).add_channel(own, channel)
     link = frozenset({holders[0], (home, own)})
     record_cluster_link(service, link)
@@ -92,14 +96,18 @@ async def _parts(service: "MultiNodeTerrariumService", graph_id: str) -> list[Pl
 
 async def _channels(
     service: "MultiNodeTerrariumService", parts: list[Place]
-) -> dict[Place, set[str]]:
-    """The names of the channels in each part; none for one that does not answer."""
-    answers = await channels_of(service, parts)
+) -> tuple[dict[Place, set[str]], list[BaseException]]:
+    """The names of the channels in each part, none for one that does not answer, and
+    why these do not."""
+    answers = await ask_each(channel_requests(service, parts))
     found: dict[Place, set[str]] = {place: set() for place in parts}
+    silent = []
     for place, channels in answers:
-        if not isinstance(channels, BaseException):
+        if isinstance(channels, BaseException):
+            silent.append(channels)
+        else:
             found[place] = {one.name for one in channels}
-    return found
+    return found, silent
 
 
 async def members_of(

@@ -157,10 +157,13 @@ message says what to do with a wrong import.
 
 ## Small endless animations
 
-A ring that turns or a line that breathes costs what the window costs each time it is drawn. So all of them change 30
-times a second, and at the same moments: `platform/device/inStep.js` has each one begin on a beat of 1/30 s. A new one
-takes `steps()` with one step for each 1/30 s of its duration (1 s: `steps(30)`); one that eases has its curve in
-the keyframes. What JavaScript moves asks for its frame on a beat too (`features/looks/figure/clock.js`).
+A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as
+something works therefore goes in steps, 30 a second, and all of them step at the same moments:
+`platform/device/inStep.js` has each one begin on a beat of 1/30 s. A new one takes `steps()` with one step for each
+1/30 s of its duration (1 s: `steps(30)`). What is seen only for a moment, or goes a way of many px, stays smooth.
+
+A drawn loop keeps the times its pictures were drawn with: never round them to a beat, one would see it stumble
+(`features/looks/figure/clock.js`).
 
 ## Sizes of text
 
@@ -231,6 +234,13 @@ is chosen by `aria-pressed`.
 | `ChoiceRow`, or a button with the class `kt-choice` | an open list, or several at once: tags, creatures, folders |
 
 A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
+
+## One picture, large
+
+Every place that shows one picture large lets the user look into it in the same way: wheel, pinch, click,
+double tap, drag and keys are in `platform/pictures/pictureZoom.js`. A panel uses
+`features/pictures/PictureView.vue`; over the whole page it is `openImageLightbox()` of
+`platform/links/imageLightbox.js`. A field for an answer in words is `features/questions/AnswerField.vue`.
 
 ## WebSocket protocols
 

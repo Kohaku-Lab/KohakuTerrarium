@@ -215,7 +215,7 @@ button.st-crumb:hover {
 .st-wires path.is-on:not(.is-head) {
   stroke-width: 2.5;
   stroke-dasharray: 7 7;
-  animation: st-go 0.7s steps(21) infinite;
+  animation: st-go 0.7s linear infinite;
 }
 .st-wires .is-head.is-on {
   fill: var(--kg-mark-aquamarine);
@@ -419,36 +419,11 @@ textarea.st-forwhat {
   background: var(--kg-mark-iolite);
 }
 .st-part.is-making::before {
-  animation: st-breathe 2s steps(7) infinite;
+  animation: st-breathe 1s ease-in-out infinite alternate;
 }
-/* Slow at both ends, in 60 steps of 1/30 s: 8 and 7 on the way up, 7 and 8, and the same back. */
 @keyframes st-breathe {
-  0%,
-  100% {
+  from {
     opacity: 0.25;
-    animation-timing-function: steps(8);
-  }
-  13.3333% {
-    opacity: 0.36;
-  }
-  25%,
-  75% {
-    opacity: 0.625;
-  }
-  36.6667% {
-    opacity: 0.89;
-    animation-timing-function: steps(8);
-  }
-  50% {
-    opacity: 1;
-    animation-timing-function: steps(8);
-  }
-  63.3333% {
-    opacity: 0.89;
-  }
-  86.6667% {
-    opacity: 0.36;
-    animation-timing-function: steps(8);
   }
 }
 .st-plus {

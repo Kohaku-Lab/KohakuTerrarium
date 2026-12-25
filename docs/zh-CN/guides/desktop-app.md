@@ -19,6 +19,8 @@ tags:
 | 更新 | 通过启动器的更新流程安装新版本，无需重装（[应用更新](app-update.md)） | `pip install -U` |
 | 平台 | Windows、Apple 芯片的 macOS、Linux（x64、arm64） | Windows、macOS、Linux（尽力支持） |
 
+在 Windows 上 KT 只会安装一份：`.exe` 会取代已安装的 `.msi`，`.msi` 也会取代已安装的 `.exe`。会话、设置、终端命令和可以退回的版本都会保留。
+
 ## 在哪里设置
 
 只有桌面应用才有的东西，在它的窗口里设置，位于 设置 → **桌面应用**：

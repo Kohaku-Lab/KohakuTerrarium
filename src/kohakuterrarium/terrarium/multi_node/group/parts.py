@@ -40,13 +40,16 @@ async def gather_parts(
 
     Each names its ``machine``. One that is away says since when and one that does
     not answer is ``silent``; both hold what is known from before. So does one that is
-    late, unless its machine is ``needed``, as all are without it.
+    late, unless its machine is ``needed``, as all are without it. A graph that is not
+    on record is on one of these.
     """
     wanted, record = sorted(set(graph_ids)), service._record
     homes = graph_homes(service)
     away = {g: node for g in wanted if (node := _absent_worker(service, g))}
     if any(g not in homes and g not in away for g in wanted):
-        await list_until(service, lambda _: graph_homes(service).keys() >= set(wanted))
+        await list_until(
+            service, lambda _: graph_homes(service).keys() >= set(wanted), needed
+        )
         homes = graph_homes(service)
     asked = {g: homes[g] for g in wanted if g in homes}
 

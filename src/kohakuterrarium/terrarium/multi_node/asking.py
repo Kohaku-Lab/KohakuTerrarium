@@ -1,10 +1,13 @@
 """Ask several workers at once, so that a stuck one does not hold up the others."""
 
 import asyncio
-from collections.abc import Awaitable, Hashable, Iterable
+from collections.abc import Awaitable, Callable, Hashable, Iterable
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 async def ask_each(
@@ -33,4 +36,28 @@ async def ask_each(
     return [(key, answer) for (key, _), answer in zip(requests, answers)]
 
 
-__all__ = ["ask_each"]
+async def first_fit(
+    requests: Iterable[tuple[Hashable, Awaitable[Any]]], fits: Callable[[Any], bool]
+) -> Any:
+    """The key of the first answer that fits; None once all are there and none does."""
+
+    async def one(key: Hashable, request: Awaitable[Any]) -> tuple[Any, bool]:
+        return key, fits(await request)
+
+    tasks = [asyncio.ensure_future(one(*each)) for each in requests]
+    try:
+        for ended in asyncio.as_completed(tasks):
+            try:
+                key, does_fit = await ended
+            except Exception as exc:  # noqa: BLE001 - another one may have it
+                logger.debug("no answer", error=str(exc))
+                continue
+            if does_fit:
+                return key
+        return None
+    finally:
+        for task in tasks:
+            task.cancel()
+
+
+__all__ = ["ask_each", "first_fit"]

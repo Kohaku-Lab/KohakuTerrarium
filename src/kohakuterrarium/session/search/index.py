@@ -22,7 +22,7 @@ from kohakuterrarium.session.search.blocks import (
     BlockReader,
     fingerprint,
 )
-from kohakuterrarium.session.search.embedding import (
+from kohakuterrarium.session.search.models.embedding import (
     BaseEmbedder,
     NullEmbedder,
     configured_model,

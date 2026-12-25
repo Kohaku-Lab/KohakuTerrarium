@@ -10,8 +10,9 @@ from kohakuterrarium.terrarium.graph.topology import ChannelInfo, TopologyDelta
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannel
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
-    channels_of,
+    channel_requests,
     cluster_members_for,
+    has,
 )
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import settle
@@ -164,15 +165,23 @@ async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> b
     if name not in {one.name for one in await worker.list_channels(graph_id)}:
         return False
     async with service._cluster_lock():
+        if not record_of(service).deleted_channels.has(note):
+            return False
         homes = graph_homes(service)
         members = cluster_members_for(service, graph_id)
         # A host that was started again may not know the team yet.
         team = {(homes[sid], sid) for sid in note.team if sid in homes}
-        others = [one for one in sorted({*members, *team}) if one[1] != graph_id]
-        for _place, channels in await channels_of(service, others):
+        # Whoever has still to delete it as well does not have it again.
+        deleting = {
+            one.graph_id
+            for one in record_of(service).deleted_channels.of(homes)
+            if one.name == name
+        }
+        others = [one for one in sorted({*members, *team}) if one[1] not in deleting]
+        for _place, channels in await ask_each(channel_requests(service, others)):
             if isinstance(channels, BaseException):
                 raise channels
-            if name in {channel.name for channel in channels}:
+            if has(name, channels):
                 return False
         worker = service.service_for(homes[graph_id])
         if name not in {one.name for one in await worker.list_channels(graph_id)}:

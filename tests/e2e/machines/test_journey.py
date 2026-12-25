@@ -55,7 +55,7 @@ from tests.e2e.machines._lab_harness import (
 )
 from kohakuterrarium.api.deps import get_service_legacy as get_service
 from kohakuterrarium.looks import choice
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.search import search as memory_search
 from kohakuterrarium.terrarium.drive.models import ActorRef

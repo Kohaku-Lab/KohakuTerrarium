@@ -75,7 +75,7 @@ from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.session.search.embedding import NullEmbedder
+from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.attach.workspace import names as file_names
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops

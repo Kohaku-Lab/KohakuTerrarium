@@ -1161,10 +1161,6 @@ input:placeholder-shown {
   animation-timing-function: steps(30, jump-none);
 }
 
-:root .el-icon.is-loading {
-  animation-timing-function: steps(60);
-}
-
 /* A pressed refresh button turns its icon once, also when what it brings is the same as before. */
 button .i-carbon-renew,
 button.i-carbon-renew {

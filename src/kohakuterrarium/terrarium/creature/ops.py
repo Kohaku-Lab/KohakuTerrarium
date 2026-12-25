@@ -494,6 +494,12 @@ def session_attach_policies_for(engine: Terrarium, session_id: str) -> list[str]
 # ---------------------------------------------------------------------------
 
 
+def works_now(creature: Any) -> bool:
+    """Whether a creature is in a turn or has a job that runs."""
+    agent = creature.agent
+    return bool(getattr(agent, "is_processing", False) or agent_live_job_ids(agent))
+
+
 def build_runtime_graph_snapshot_for(
     engine: Terrarium,
     *,
@@ -728,6 +734,7 @@ __all__ = [
     "agent_working_dir",
     "attach_policies_for",
     "build_runtime_graph_snapshot_for",
+    "works_now",
     "chat_branches_for",
     "chat_history_for",
     "normalize_command_args",

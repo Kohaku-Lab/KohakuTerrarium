@@ -33,7 +33,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 On Windows a test over its time limit ends its whole process. Under xdist the
 failure then reads `Timed out after 60 s: <test>` with the place where every
 thread waited; `worker 'gwN' crashed` means that the process ended for another
-reason.
+reason. On Linux and macOS only the test itself fails, and its error output says where
+each task of the event loop waited. Where the limit does not reach, in a library that
+waits, the process ends a minute later on every system, and the failure reads `Stood
+still past its limit: <test>` with the place of every thread
+(`tests/helpers/system/standstill.py`).
 
 ### Parallel runs
 
@@ -413,7 +417,7 @@ Covered by e2e where possible, manual testing otherwise.
 | `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/terminal/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
-| `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
+| `session/search/models/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
 | `laboratory/_internal/transport/ws.py` | `websockets` library: `InProcTransport` is the test transport |
 | `builtins/inputs/cli*.py`, `builtins/inputs/tui*.py`, `builtins/outputs/*` (terminal/audio) | CLI / TUI / audio UI |
 | `serving/web.py` (the pywebview / uvicorn boot path) | Desktop bundling, manual test only |
