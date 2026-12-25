@@ -35,6 +35,7 @@ from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
 from kohakuterrarium.studio.persistence.given_names import show_given
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -651,6 +652,48 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
                 row["turn"].pop(key, None)
 
 
+def _is_waking(service: TerrariumService) -> bool:
+    """Whether the process of this computer has yet to say what its sessions are at."""
+    directory = directory_of(service)
+    return directory is not None and not directory.is_current
+
+
+def _take_from_files(
+    service: TerrariumService,
+    session_dir: Path,
+    facts: dict[str, dict[str, Any]],
+    rows: list[dict],
+) -> None:
+    """Give the running rows the questions and stopped Drives that their files note,
+    and leave out those that were ended meanwhile."""
+    names = {
+        graph: normalize_session_stem(Path(fact["path"]))
+        for graph, fact in facts.items()
+        if fact.get("path")
+    }
+    if not names:
+        return
+    saved = {str(one.get("name")): one for one in _look_again(session_dir).stored()}
+    groups = cluster_groups(service)
+    for row in [row for row in rows if row["is_live"]]:
+        members = groups.get(row["runtime_id"], {row["runtime_id"]})
+        noted = [found for one in members if (found := saved.get(names.get(one, "")))]
+        if noted and all(
+            one.get("status") == "completed" and one.get("conversation_open") is False
+            for one in noted
+        ):
+            rows.remove(row)
+            continue
+        for key, known_by in (("questions", "id"), ("stopped_drives", "drive_id")):
+            there = {one[known_by] for one in row[key]}
+            row[key] += [
+                one
+                for part in noted
+                for one in part.get(key) or ()
+                if one[known_by] not in there
+            ]
+
+
 async def _say_what_waits(
     app: Any, service: TerrariumService, folders: SessionFolders, rows: list[dict]
 ) -> None:
@@ -689,11 +732,12 @@ async def open_session_rows(
     ``running`` leaves out those that are not live. ``app`` is the server, which
     knows what it still brings back after a restart.
     """
+    is_waking, facts = _is_waking(service), await live_facts(service)
     rows = await run_in_persistence_executor(
         build_running_rows if running else build_open_rows_with_projects,
         service,
         folders,
-        await live_facts(service),
+        facts,
         user_id,
     )
     await _say_what_waits(app, service, folders, rows)
@@ -706,6 +750,10 @@ async def open_session_rows(
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
                 row["asked_at"] = None
+    if is_waking:
+        await run_in_persistence_executor(
+            _take_from_files, service, folders.own, facts, rows
+        )
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows

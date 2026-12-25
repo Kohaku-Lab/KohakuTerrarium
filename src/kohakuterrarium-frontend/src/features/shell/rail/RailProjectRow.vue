@@ -1,7 +1,7 @@
 <template>
   <div class="relative" data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
     <span v-if="dropTarget?.zone === 'project'" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
-    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" role="group" :aria-label="projectLabel(project)" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+    <div class="group relative flex items-center gap-1.5 px-3 py-1 [@media(pointer:coarse)]:py-0 [@media(pointer:coarse)]:min-h-11 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" role="group" :aria-label="projectLabel(project)" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click class="min-w-0 truncate kt-text-body" :class="[projectAbove && !editingName ? '' : 'flex-1', project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200']" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
@@ -9,9 +9,9 @@
       <span v-if="isRemoteProject(project)" class="max-w-[45%] truncate kt-text-caption text-warm-500" data-test="project-machine">{{ project.node }}</span>
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
-      <span v-if="project.session_count > (project.running_count || 0)" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
+      <span v-if="project.session_count > (project.running_count || 0)" class="shrink-0 kt-text-caption project-count text-warm-500 tabular-nums" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
       <button v-if="project.hidden" type="button" class="shrink-0 kt-text-micro px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
-      <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button type="button" class="shrink-0 w-4 h-4 project-more [@media(pointer:coarse)]:-ml-1.5 [@media(pointer:coarse)]:-mr-3 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
 
     <WaitingLine v-if="!expanded" :asks="asks" class="max-w-full pl-8 pr-3 pb-1 kt-text-micro" @pick="waiting.show" />
@@ -31,7 +31,7 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
+      <div v-if="menuAt" ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
         <div ref="menuEl" role="menu" :aria-label="projectLabel(project)" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ projectLabel(project) }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
@@ -193,10 +193,16 @@ async function removeSession(name) {
 </script>
 
 <style scoped>
-.group:not(:hover):not(:focus-within) > .project-more {
-  position: absolute;
-  right: 0.75rem;
-  opacity: 0;
-  pointer-events: none;
+/* Under a mouse the button takes the place of the number; for a finger both are there. */
+@media not (pointer: coarse) {
+  .group:not(:hover):not(:focus-within) > .project-more {
+    position: absolute;
+    right: 0.75rem;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .group:is(:hover, :focus-within) > .project-count {
+    display: none;
+  }
 }
 </style>

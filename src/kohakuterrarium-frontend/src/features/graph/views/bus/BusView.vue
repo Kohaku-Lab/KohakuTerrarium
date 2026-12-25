@@ -23,7 +23,7 @@
                   <span v-if="col.creature.privileged" class="i-carbon-security kt-text-micro text-iolite shrink-0" :title="t('graph.node.privileged')" />
                   <GuestMark v-if="col.creature.guest" class="kt-text-micro" />
                   <span class="flex-1" />
-                  <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                  <button class="kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 </div>
                 <div v-if="col.creature.status === 'away'" class="kt-text-micro text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
                 <div v-else-if="asksUser(col.creature)" class="kt-text-micro truncate" :class="statusStyle('asks').text">{{ statusText(col.creature) }}</div>
@@ -43,7 +43,7 @@
                 <span class="i-carbon-flow-stream kt-text-body shrink-0" />
                 <span class="font-mono kt-text-caption font-semibold truncate">{{ row.channel.name }}</span>
                 <span class="flex-1" />
-                <button class="kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'channel', item: row.channel }, row.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                <button class="kt-tap-around kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'channel', item: row.channel }, row.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
               </div>
             </div>
             <div v-if="row.span" class="kt-bus-rail kt-bus-rail--channel" :class="pulsing(row.id) ? 'kt-bus-rail-pulse' : ''" :style="railStyle(row.span)" />

@@ -117,6 +117,10 @@ session, and any other one for reading, with **Resume** below it. The three dots
 Order, project and the machine to resume on are behind the button beside the search line; pulling the
 list down reads it again.
 
+The layout of the desktop can be chosen on a tablet as well (Settings, Appearance). Its lists, tabs and
+menus then have room for a finger. What a mouse does with a right-click, a finger does by holding a tab or
+with the three dots of a row.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

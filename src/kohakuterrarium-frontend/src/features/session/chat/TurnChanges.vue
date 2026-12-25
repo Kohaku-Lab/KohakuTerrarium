@@ -98,6 +98,12 @@ const { undone } = useUndoing(
   flex: 1 1 auto;
   min-height: 2rem;
 }
+@media (pointer: coarse) {
+  .kt-turn-changes__head,
+  .kt-turn-changes__file {
+    min-height: 2.75rem;
+  }
+}
 .kt-turn-changes__file {
   font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
 }

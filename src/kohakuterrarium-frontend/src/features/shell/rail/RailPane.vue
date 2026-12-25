@@ -38,14 +38,14 @@
         <template v-else>
           <RailNav class="shrink-0" />
 
-          <div class="flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
+          <div class="kt-tap flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'projects' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'projects'" data-test="rail-view-projects" @click="setRailView('projects')">{{ t("lab.rail.view.projects") }}</button>
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'running' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'running'" data-test="rail-view-running" @click="setRailView('running')">{{ t("lab.rail.view.running") }}</button>
           </div>
 
           <div class="shrink-0 ml-3 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
-          <UpdateLine class="shrink-0 mx-2 mt-1 rounded" />
+          <UpdateLine class="shrink-0 mx-2 mt-1 rounded [@media(pointer:coarse)]:min-h-11" />
           <RailProjects v-if="railView === 'projects'" />
           <RailRunning v-else class="shrink-0" />
 

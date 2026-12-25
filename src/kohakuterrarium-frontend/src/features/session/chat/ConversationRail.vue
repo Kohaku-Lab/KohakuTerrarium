@@ -1,13 +1,13 @@
 <template>
-  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-region :aria-label="`${t('rail.agents')}, ${t('rail.channels')}`" data-test="conversation-rail">
-    <header class="h-10 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3'">
+  <aside ref="panelEl" class="kt-tap kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-region :aria-label="`${t('rail.agents')}, ${t('rail.channels')}`" data-test="conversation-rail">
+    <header class="h-10 [@media(pointer:coarse)]:h-11 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3 [@media(pointer:coarse)]:pr-1'">
       <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
       </button>
     </header>
-    <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5' : 'px-2'">
+    <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5 [@media(pointer:coarse)]:px-0.5' : 'px-2'">
       <section v-for="group in groups" :key="group.id" class="mb-3">
-        <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 pb-1 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
+        <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 [@media(pointer:coarse)]:pr-0 pb-1 [@media(pointer:coarse)]:pb-0 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
           <h2 class="m-0 flex items-center gap-1 text-[length:inherit] font-[inherit]">
             <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
           </h2>
@@ -40,8 +40,8 @@
             </template>
           </button>
           <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
-          <button v-if="!collapsed && hasMore(o)" type="button" class="kt-v2-rail-more absolute right-1 top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('dock.more')" :aria-label="`${t('dock.more')}: ${labelOf(o)}`" :data-test="`more-${o.key}`" @click="openMenu(o, buttonMenuAnchor($event), $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-          <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" :class="hasMore(o) ? 'right-7' : 'right-1'" class="kt-v2-rail-pair absolute top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
+          <button v-if="!collapsed && hasMore(o)" type="button" class="kt-v2-rail-more absolute right-1 top-1 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:top-0 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('dock.more')" :aria-label="`${t('dock.more')}: ${labelOf(o)}`" :data-test="`more-${o.key}`" @click="openMenu(o, buttonMenuAnchor($event), $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+          <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" :class="hasMore(o) ? 'right-7 [@media(pointer:coarse)]:right-11' : 'right-1 [@media(pointer:coarse)]:right-0'" class="kt-v2-rail-pair absolute top-1 [@media(pointer:coarse)]:top-0 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
         </div>
         <button v-if="collapsed && group.id === 'agents'" type="button" class="w-full h-9 flex items-center justify-center" :title="t('add.title')" data-test="rail-add-collapsed" @click="ctx.openAdd('creature')">
           <span class="w-7 h-7 rounded-full border border-dashed border-warm-400 flex items-center justify-center text-warm-500 hover:text-iolite hover:border-iolite"><span class="i-carbon-add" /></span>
@@ -202,11 +202,11 @@ const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
   .kt-v2-rail-more {
     opacity: 1;
   }
-  :is(.can-pair, .can-more) .kt-v2-rail-pick {
+  :is(.can-pair, .can-more, .is-beside) .kt-v2-rail-pick {
     padding-right: 2rem;
   }
-  .can-more.can-pair .kt-v2-rail-pick {
-    padding-right: 3.5rem;
+  .can-more:is(.can-pair, .is-beside) .kt-v2-rail-pick {
+    padding-right: 4.75rem;
   }
   :is(.can-pair, .can-more):hover .kt-v2-rail-mark {
     display: inline-block;

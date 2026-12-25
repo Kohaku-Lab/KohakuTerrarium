@@ -438,6 +438,17 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
             assert (closed[0], closed[1]["do"]) == (asked, "close")
             assert other.said().count("state=starting") == starts
 
+            # The first look at its own server wakes the process, and no list shows the
+            # question again meanwhile.
+            woken = other.said().count("state=ready")
+
+            def is_awake() -> bool:
+                row = session(other)
+                assert (row["questions"], row["to_decide"]) == ([], 0), row
+                return row["is_live"] and other.said().count("state=ready") > woken
+
+            wait_until_sync(is_awake, what="the node to wake", timeout=60)
+
             # The next turn takes the place of the one before.
             say("Paint more")
             said = heard(3)

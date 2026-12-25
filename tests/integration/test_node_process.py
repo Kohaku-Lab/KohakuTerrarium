@@ -647,6 +647,10 @@ class TestNodeProcessIntegration:
             assert closed.value.code == 1012
             # The page still has its list, and the history as soon as it is back.
             assert sid in [row["session_id"] for row in get("/api/sessions/active")]
+            # Nobody is shown at work by what the ended process said last.
+            _until(lambda: get("/api/node")["crashes"] == 1)
+            (rests,) = get(f"/api/sessions/active/{sid}")["creatures"]
+            assert not rests["is_processing"], rests["turn"]
             history = get(f"{creature}/history?paged=true&limit=100")
             assert "a long story" in json.dumps(history)
             _until(lambda: turn_of(sid).get("cut_off"))
