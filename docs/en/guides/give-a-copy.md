@@ -34,7 +34,7 @@ with your name. The copy starts nothing by itself.
 | --- | --- | --- |
 | The conversation | All of it, also what tools read and wrote | Stays with you |
 | Pictures and files in the messages | Come along | Stay |
-| Pearls | All, with every version | This one, its newest version, with what a page keeps |
+| Pearls | All, with every version. Pictures that they show from the working folder stay; give such a Pearl by itself to bring them. | This one, its newest version, with what a page keeps |
 | The files of the working folder | Stay. The creatures of the copy work in the other person's own folder and are told so. | Stay, except the pictures the Pearl shows |
 | The creatures | Come along with their prompt, tools and model | Stay. What a page sends to its creature goes nowhere, and KT says so there. |
 | A creature of a package | Is the one of the package, which everybody on the server has | |

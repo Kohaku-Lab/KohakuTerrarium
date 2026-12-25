@@ -18,7 +18,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <CreatureLook v-if="lookAsked" />
-    <GiveDialog v-if="give.asking" />
+    <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
