@@ -102,7 +102,7 @@ class ShellInput:
                 self.app.notify(
                     say("no creature named @{name} · not sent", name=name), "error"
                 )
-                self.back_to_input(text)
+                self.back_to_input(text, self.composing.quote)
                 return
             target, text = match, rest.strip()
             if not text:
