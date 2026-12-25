@@ -859,3 +859,4 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |
+| `GET /api/usage/report` | The use of the last `days` days as `text`, as `kt usage` prints it. | `?days, language` |
