@@ -172,6 +172,16 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         shows(wide, "“The lighthouse” was deleted")
         lacks(wide, "I am with beta")
 
+        # One that runs, with its chat open at the desk, goes in the same way.
+        omega = start(ruby, "omega")
+        at(wide, f"session/{omega['session_id']}")
+        shows(wide, "I am with omega")
+        old = saved("I am with omega")
+        for path in (f"active/{omega['session_id']}", old):
+            server.http.delete(f"/api/sessions/{path}").raise_for_status()
+        shows(wide, "“omega” was deleted")
+        lacks(wide, "I am with omega")
+
         # A channel of a team on both machines gets another name at the desk.
         delta = start(ruby, "delta")
         moss = start(reed, "moss", on_node="desk", pwd=str(desk.work))

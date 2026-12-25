@@ -56,6 +56,8 @@ LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves 
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
 
+GUARD_FAILED = "The plugin “{plugin}” failed, so calls are refused until it works again or is switched off."
+
 REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything."
 LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
 
@@ -242,6 +244,11 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
             plugin = part_named(note, hook=False)
             said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+        case "guard_failed":
+            said = [
+                say(GUARD_FAILED, plugin=part_named(note, hook=False)),
+                note["error"],
+            ]
         case "held_up":
             line = (
                 "“{part}” held up everything else in KT for {seconds} s within a minute. "

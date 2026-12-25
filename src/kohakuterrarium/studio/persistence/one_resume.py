@@ -218,16 +218,18 @@ async def giving_way(work: Coroutine[Any, Any, T]) -> T:
 
 
 @asynccontextmanager
-async def one_end(*paths: str | Path, how: str) -> AsyncIterator[None]:
+async def one_end(*paths: str | Path, how: str) -> AsyncIterator[bool]:
     """Hold the sessions of ``paths`` to delete or stop them; their resumes give way.
 
-    ``how`` is what becomes of them: "deleted", "stopped" or "ended".
+    ``how`` is what becomes of them: "deleted", "stopped" or "ended". Gives whether
+    something else held one of them until then.
 
     One that does not end within :data:`CLEAR_UP_SECONDS` is waited for no longer. A
     step inside of a turn may ask for the same files again.
     """
     keys = sorted({session_key(path) for path in paths} - _held_already())
     files = {key: _files.setdefault(key, FileResumes()) for key in keys}
+    waited = any(one.busy for one in files.values())
     for one in files.values():
         one.ends.append(how)
         for step in tuple(one.steps):
@@ -244,7 +246,7 @@ async def one_end(*paths: str | Path, how: str) -> AsyncIterator[None]:
                 continue
             held[key] = one
         with _as_mine(held):
-            yield
+            yield waited
     finally:
         for one in held.values():
             one.give_back()

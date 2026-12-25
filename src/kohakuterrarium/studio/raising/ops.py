@@ -38,6 +38,12 @@ async def open_session(service: Any, *, at: dict[str, str], kind: str) -> dict:
     return await raising.look()
 
 
+@node_op("raising.load_saved")
+async def load_saved(service: Any, *, path: str) -> bool:
+    """Load the trial or the keeper saved in the file ``path``; False when it is neither."""
+    return await sessions.load_saved(service, path)
+
+
 @node_op("raising.start_over")
 async def start_over(service: Any, *, at: dict[str, str], kind: str) -> dict[str, Any]:
     raising = Raising(service, **at)
@@ -49,6 +55,13 @@ async def start_over(service: Any, *, at: dict[str, str], kind: str) -> dict[str
 async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str, Any]:
     raising = Raising(service, **at)
     await raising.work_in(folder)
+    return await raising.look()
+
+
+@node_op("raising.wake")
+async def wake(service: Any, *, at: dict[str, str], trigger: str) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.wake(trigger)
     return await raising.look()
 
 
@@ -133,6 +146,7 @@ __all__ = [
     "generations",
     "give",
     "go_back",
+    "load_saved",
     "look",
     "marks",
     "open_session",
@@ -140,5 +154,6 @@ __all__ = [
     "restore",
     "say_to_both",
     "start_over",
+    "wake",
     "work_in",
 ]

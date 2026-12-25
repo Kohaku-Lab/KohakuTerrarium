@@ -104,17 +104,36 @@ async def test_an_accounts_answer_is_about_its_own_creatures(tmp_path):
     await turn
 
 
-async def test_a_gate_switched_on_by_hand_asks_again(tmp_path):
-    creature = await _creature(_engine(tmp_path / "s"))
+@pytest.mark.parametrize("saved", [True, False])
+async def test_a_gate_switched_on_by_hand_asks_alone_until_never_is_said_anew(
+    tmp_path, saved
+):
+    engine = _engine(tmp_path / "s")
+    creature, other = [
+        await _creature(engine, state={} if saved else None) for _ in range(2)
+    ]
     asking.turn_off(asking.host_file())
-    for by_hand in (False, True):
-        creature.gates.disable("permgate")
-        creature.gates.enable("permgate", by_hand=by_hand)
-        await creature.gates.load_pending()
-        assert asking.is_off(asking.host_file()) is not by_hand
+    creature.gates.enable("permgate", by_hand=False)
+    await creature.call()
+    creature.gates.enable("permgate")
     turn = await _asked(creature)
-    creature.router.answer("allow_once")
-    await turn
+    await other.call()
+    assert other.router.asked == 0
+    asking.turn_off(asking.host_file())
+    await asyncio.wait_for(turn, 5)
+    await creature.call()
+    assert creature.router.asked == 1
+
+
+async def test_a_gate_switched_off_by_hand_lets_through_what_is_asked(tmp_path):
+    creature = await _creature(_engine(tmp_path / "s"), state={})
+    other = await _creature(_engine(tmp_path / "s"), state={})
+    turns = [await _asked(creature), await _asked(other)]
+    creature.gates.disable("permgate")
+    await asyncio.wait_for(turns[0], 5)
+    assert other.router.open
+    other.router.answer("allow_once")
+    await turns[1]
 
 
 @pytest.mark.parametrize("saved", [True, False])

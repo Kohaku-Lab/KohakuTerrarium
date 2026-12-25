@@ -74,26 +74,12 @@ WORDS = {
         "이미지 {n}장",
         "{n} Bild",
     ),
-    "{n} pictures": (
-        "{n} 張圖片",
-        "{n} 张图片",
-        "画像 {n} 枚",
-        "이미지 {n}장",
-        "{n} Bilder",
-    ),
     "{n} video": (
         "{n} 部影片",
         "{n} 个视频",
         "動画 {n} 本",
         "동영상 {n}개",
         "{n} Video",
-    ),
-    "{n} videos": (
-        "{n} 部影片",
-        "{n} 个视频",
-        "動画 {n} 本",
-        "동영상 {n}개",
-        "{n} Videos",
     ),
     "{n} sub-agent": (
         "{n} 個子代理",
@@ -164,7 +150,6 @@ WORDS = {
     "working": ("工作中", "工作中", "作業中", "작업 중", "arbeitet"),
     "stopped": ("已停止", "已停止", "停止", "중지됨", "angehalten"),
     "finished": ("已完成", "已完成", "完了", "완료됨", "fertig"),
-    "failed": ("失敗", "失败", "失敗", "실패", "fehlgeschlagen"),
     "not started": ("未開始", "未开始", "未開始", "시작 안 됨", "nicht gestartet"),
     "interrupted": ("已中斷", "已中断", "中断", "중단됨", "unterbrochen"),
     "cancelled by user": (

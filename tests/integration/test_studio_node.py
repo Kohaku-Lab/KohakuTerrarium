@@ -526,14 +526,22 @@ async def _raise_creatures(
     folder = Path(own) / "creatures" / made["name"]
     at = {"folder": str(folder), "workspace": own, "works_in": ""}
 
+    config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
+    daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
+    text = yaml.safe_dump(config | {"triggers": [daily]})
+    (folder / "config.yaml").write_text(text, encoding="utf-8")
+
     await ask("raising.before", at=at)
-    await ask("raising.open", at=at, kind="trial")
+    [due] = (await ask("raising.open", at=at, kind="trial"))["trial"]["wakes"]
+    await ask("raising.wake", at=at, trigger=due["id"])
+    look = "raising.look", {"at": at}
+    while (await script.service.node_call(*look, node=script.node()))["trial"]["busy"]:
+        await asyncio.sleep(0.01)
     keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
     prompt = folder / "prompts" / "system.md"
     before = prompt.read_text(encoding="utf-8")
     async for _ in script.service.chat(keeper["creature_id"], "Hi"):
         prompt.write_text("You are a bird.", encoding="utf-8")
-    look = "raising.look", {"at": at}
     while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)

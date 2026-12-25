@@ -8,6 +8,10 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const KEY = "kt.sessions.lastRun"
 const MOST = 300
+const movers = []
+
+/** `move(from, to)` hands over what another part of the page keeps under the id of a run. */
+export const alsoHandOver = (move) => void movers.push(move)
 
 /** Remember under which id each running conversation of `rows` is open. */
 export function noteRuns(rows) {
@@ -34,8 +38,7 @@ export function lastRunOf(names) {
 /** Give the run `to` what was open and typed in the run `from`. */
 export async function handOver(from, to) {
   if (!from || from === to) return
-  const { moveDrafts } = await import("@/features/session/chat/drafts")
-  moveDrafts(from, to)
+  await Promise.all(movers.map((move) => move(from, to)))
   // The tab of the last run may still be open and reads its own.
   const tabs = keptTabs(from)
   if (tabs) keepTabs(to, tabs)

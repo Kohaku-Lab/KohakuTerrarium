@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     whole,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
+    BEFORE,
     BY_ID,
     GROUPS,
     MODEL,
@@ -160,6 +161,8 @@ class SettingsPage:
         switched elsewhere) and the installed packages."""
         await self.shell.kept.load()
         self.reload()
+        await self.shell.asks.load(self.entry())
+        self._reread(BEFORE)
         await self.modules.load(self.entry().creature.creature_id)
         if self.source.packages is None:
             try:
@@ -386,6 +389,8 @@ class SettingsPage:
                 self._start(self.modules.options(entry, which))
             case "folder":
                 self._start(self._folder(entry))
+            case "asks":
+                self._start(self.shell.asks.choose(entry, which))
             case "use":
                 self._start(settings.use_model(entry, which))
             case "offer":

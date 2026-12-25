@@ -6,7 +6,7 @@
       <span class="min-w-0 truncate">{{ namesOf(steps[at]) }}</span>
     </button>
     <component :is="() => drawn(round, at)" />
-    <div v-if="working && at === rounds.length - 1" class="kt-transcript-processing !p-0" :class="{ 'is-still': outage.line.value }">
+    <div v-if="working && at === rounds.length - 1" class="kt-transcript-processing !p-0" :class="{ 'is-still': outage.line.value, 'is-quiet': !outage.line.value && silence.line.value }">
       <span class="kt-transcript-processing__dot" aria-hidden="true" />
       <span class="kt-transcript-processing__label">{{ workingLine }}</span>
       <span class="kt-transcript-processing__actions">
@@ -27,6 +27,7 @@ import { summarizeBatch } from "@/features/chat/tools/chatToolGrouping"
 import { provideDecisions } from "@/features/chat/tools/decisions"
 import { holdsTurn } from "@/features/questions/open"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
+import { useSilence } from "@/features/session/chat/outage/useSilence"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
@@ -86,7 +87,11 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
-const workingLine = computed(() => outage.line.value || t(messages.value.some(holdsTurn) ? "chat.processingAsk" : "chat.processingStreaming"))
+const silence = useSilence(
+  () => props.tabKey,
+  () => chat,
+)
+const workingLine = computed(() => outage.line.value || silence.line.value || t(messages.value.some(holdsTurn) ? "chat.processingAsk" : "chat.processingStreaming"))
 const actions = computed(() => (outage.line.value ? outage.actions.value : [{ label: t("chat.stopGeneration"), run: () => chat.interrupt(props.tabKey) }]))
 </script>
 

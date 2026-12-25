@@ -4,10 +4,12 @@ import asyncio
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.core.conversation.continuation import compact_in_flight
 from kohakuterrarium.core.conversation.source import copy_conversation
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store.workspace_move import (
     FAILURE_KEY,
     PENDING_KEY,
@@ -30,6 +32,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     load_manifest,
     manifest_to_dict,
 )
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -344,6 +347,8 @@ def start_live_move(engine, graph_id, store, index, creatures, pwd) -> MoveState
             "pwd_change_pending", "A workspace move is already pending"
         )
     require_changed([_working_dir(c) for c in creatures], pwd)
+    limited = any(limits_of(one.agent) is not None for one in creatures)
+    vouch(store, [folder_part(pwd)], limited=limited)
     store.meta.put_many([(PENDING_KEY, pwd), (FAILURE_KEY, None)])
     try:
         known = index.stored_row(Path(store.path).name)

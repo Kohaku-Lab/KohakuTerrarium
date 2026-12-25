@@ -571,6 +571,16 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
     ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} 的服務收到了請求，還沒有開始回答"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} 的服務正在處理，還沒有開始回答"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} 的模型正在思考，還沒有開始回答"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 的服務沒有回應。",
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",

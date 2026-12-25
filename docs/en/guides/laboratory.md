@@ -22,8 +22,8 @@ To open this KT in the browser of another computer, with the creatures staying h
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Let other machines join | Settings → **Machines** → **Let other machines join** | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Machines** → **Copy command** | | `kt lab-client` on the second machine |
+| Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
@@ -628,8 +628,9 @@ Whether creatures ask before changes, **Allow everything, never ask again** incl
 many creatures others may start are settings of the whole KT. The host has them, and every
 worker follows a change within a second or two; while it is away it keeps what it heard last. The
 same settings on the worker's own computer count only for a KohakuTerrarium that runs there by itself.
-**Allow everything** pressed on a question of a creature on a worker holds everywhere, and
-`permgate` switched on in such a creature has all of them ask again. A host or a worker with an
+**Allow everything** pressed on a question of a creature on a worker holds everywhere. What
+you [choose for one creature](asking-before-changes.md#one-creature) holds for that one, on
+whichever machine it runs. A host or a worker with an
 older KohakuTerrarium leaves the worker with the settings of its own computer.
 
 ## When a worker is away

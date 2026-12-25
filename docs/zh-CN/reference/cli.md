@@ -144,6 +144,7 @@ Positional：
 | `--here` | flag |（无）| 工作节点上的会话改在这台电脑上继续。不加时会在那个工作节点上继续。 |
 | `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在这个会话里交给生物一件任务，工作完成后退出。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
+| `--all-parts` | flag |（无）| 也使用只有[从别处来的会话](../guides/sessions.md#从别处来的会话)的文件提到的程序、代码、地址和文件夹，并随会话记住。不加时，在终端里会询问一次。 |
 | `--llm` | str | | 这次恢复用哪个模型。可以连选项一起写。 |
 
 行为：
@@ -197,7 +198,7 @@ kt ui attach [session] [flags]
 | `--session`、`--no-session`、`--add`、`--channel` | 启动 | 同 `kt run`。 |
 | `--daemon` | 启动 | 在这台电脑后台的 KT server 里运行会话。`/exit` 只会离开，会话继续；用 `kt ui attach` 回来。必须给生物或 recipe，不接受 `--add` 与 `--channel`，并忽略 `--session` 与 `--no-session`。加上 `--url` 时，会话在那个 server 里运行；server 要求登录时会先问你。为此启动的 server 在没有人使用两分钟后会自己停止。 |
 | `--url` | 启动、`attach` | 启动器也会列出它的会话、或 `attach` 要连接的 KT server。默认是 `KT_SERVER_URL`，没有则是这台电脑上的 server。 |
-| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images`、`--all-parts` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 这次运行的布局。 |
 

@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import explained
 from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
+    kept_by_hand,
     passed_on,
     runs_plugin,
 )
@@ -78,6 +79,7 @@ async def spawn_elsewhere(
         "own_model": choice.source == "config" or bool(args["llm"]),
         **args,
         "plugins": _plugins_for(gctx.caller.agent, loaded, asked.pwd),
+        "by_hand": kept_by_hand(gctx.caller.agent),
     }
     if files := config.pop("files", None):
         failed = await link.send_folder(
