@@ -54,7 +54,7 @@ const props = defineProps({
 })
 defineEmits(["close", "act", "read"])
 
-const HINTS = ["crashed", "shutdown", "coming", "away"]
+const HINTS = ["crashed", "shutdown", "coming", "away", "elsewhere"]
 
 const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))

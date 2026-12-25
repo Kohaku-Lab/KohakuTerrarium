@@ -28,7 +28,8 @@ are on, a Gems sees the sessions of its account and the files that account may o
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
-wake that says how late it is.
+wake that says how late it is. When that is within the two hours before its first time of the
+day, it plans the day at once and does not wake again for it.
 
 After a restart of the computer a Gems sleeps until KT runs again. To start KT whenever
 you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
@@ -43,6 +44,7 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
 | See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
+| See about what it uses in a month | Its row → **Settings**, below the rhythms | `/gems` | `kt gems show <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
@@ -51,7 +53,7 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 ## Setting one up
 
 Three short steps, each filled in already, and **Start now** in every one: its name and its
-picture; what it does, its rhythm with a price for a day, and its model; and how it tells you.
+picture; what it does, its rhythm with what that uses in a month, and its model; and how it tells you.
 Everything else is in its settings and has a value that works. Where KT knows no project
 yet, give it a folder to begin with.
 
@@ -61,6 +63,18 @@ minute or two. An entry of the diary opens to what that wake took: minutes, mone
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
 counted; sessions it started count for themselves. The seven days on its page may be more than
 the entries added up, because they hold the sessions it started too.
+
+## What it uses in a month
+
+The setup, its settings, `kt gems show` and `/gems` say it in one line: tokens, and money where
+you pay by the token and KT knows the price. A subscription pays in tokens only, so no money is
+named. Before it has lived for two days and woken five times this is a guess for a
+Gems with a few projects. From then on it goes by the last 14 days, with the sessions it started;
+the other rhythms and another model are worked out from that.
+
+The model and the rhythm decide the most. A wake that finds nothing is one short answer; what
+costs are the sessions it starts. After a pause of an hour, the older tool results and wake texts in
+its conversation are shortened, so that a month does not make each wake dearer.
 
 ## When a Gems wakes
 
@@ -411,6 +425,12 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
 ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
+
+When two KT run on one computer, for example the app and `kt serve`, each Gems lives in the
+one that had it first. Only that one wakes it, connects its chat apps and tells you things. The
+other shows it as living in another KT, and lets it live, with everything it had, within a minute
+after the first one ended. Its session, like every other one that is open in the first, is
+listed there as **open in another KT**.
 
 When the file of its conversation cannot be opened, because another program holds it or the
 drive is away or full, the wake fails, says why and is tried again. Only when the file is

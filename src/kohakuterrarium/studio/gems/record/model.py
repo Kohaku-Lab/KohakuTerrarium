@@ -91,4 +91,9 @@ class Gem:
         )
 
 
-__all__ = ["Gem", "GemState"]
+def keeper_of(gem: Gem) -> dict[str, str]:
+    """A Gem as the one who keeps the file of its session."""
+    return {"kind": "gem", "id": gem.id}
+
+
+__all__ = ["Gem", "GemState", "keeper_of"]

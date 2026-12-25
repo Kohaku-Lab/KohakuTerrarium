@@ -1836,6 +1836,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
             await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
+            assert "17M tokens" in screen(), "and what it uses in a month"
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
             # the former name of the command leads there too
