@@ -15,6 +15,7 @@ from kohakuterrarium.core.tools.switch import (
     subagent_inventory,
     switch_subagent,
 )
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.utils.language import with_words
 
 
@@ -267,9 +268,7 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
-            "group": entry.get("group", ""),
-            "group_order": entry.get("group_order", 0),
-            "settings_at": entry.get("settings_at", ""),
+            **same_place(entry),
             "standing": entry.get("standing", ""),
             "gaps": entry.get("gaps", []),
         }

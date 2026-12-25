@@ -21,6 +21,7 @@ from kohakuterrarium.core.tools.switch import (
     switch_tool,
 )
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.modules.plugin.listing import same_place
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -115,8 +116,7 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "options": entry.get("options", {}) or {},
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
-            "group": entry.get("group", ""),
-            "group_order": entry.get("group_order", 0),
+            **same_place(entry),
             "standing": entry.get("standing", ""),
         }
         for entry in mgr.list_plugins_with_options()
