@@ -3500,7 +3500,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4337,7 +4340,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)

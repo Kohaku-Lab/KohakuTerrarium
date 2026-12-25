@@ -418,7 +418,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.type("The first file, please")
             await screen.shows("F2 to answer")
             cable.pull()
-            await screen.shows("waiting for desk", "answer once desk is back")
+            later = "desk gets the answer once it is back"
+            await screen.shows("waiting for desk", later)
             await screen.type("!python wait.py")
             await screen.shows("not run: desk is away")
             await screen.type("And good night")
@@ -427,9 +428,10 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.type("Are you there?")
             await screen.shows("Noted here.")
             await to(screen, "bay")
+            await answers_the_question(screen)
+            await screen.shows(later)
             (berth / "go").touch()
             cable.plugged = True
-            await answers_the_question(screen)
             await sees((berth / "one.txt").exists, "what was allowed")
             await screen.shows("ended well", "› And good night", "Noted on the desk.")
             assert (berth / "runs").read_text() == "x"

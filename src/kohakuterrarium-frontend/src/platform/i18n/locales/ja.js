@@ -1399,7 +1399,7 @@ export default {
   "shell.tab.suffix.workspace": "ワークスペース",
   "shell.stats.title": "統計",
   "shell.stats.subtitle":
-    "プロセス全体の状態を一目で確認できます。このタブを開いている間、数値は自動で更新されます。",
+    "ほかのマシンも含めた KT 全体の状態を一目で確認できます。このタブを開いている間、数値は自動で更新されます。",
   "shell.stats.refresh": "再読み込み",
   "shell.stats.storage": "ストレージ",
   "shell.stats.savedSessions": "保存済みセッション",

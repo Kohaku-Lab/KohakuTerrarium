@@ -55,6 +55,7 @@ from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
 from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
@@ -210,6 +211,8 @@ async def running_worker(
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
     register_codex_lender(identity_cache.renew_codex_tokens)
+    # What its creatures use counts from the first turn on; the host asks for it.
+    get_aggregator()
     # Preserve the host-local attach event shape across the Lab boundary.
     operations.load()
     parts = NodeParts(

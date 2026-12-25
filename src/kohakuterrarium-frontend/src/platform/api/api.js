@@ -666,7 +666,14 @@ export const terrariumAPI = {
     return data
   },
 
-  /** The inputs that wait until the creature's machine is back. */
+  /** Answer questions of a creature without its chat; `waiting` has the answers held for its machine. */
+  async sendAnswers(id, name, answers) {
+    const path = `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers`
+    const { data } = await api.post(path, { answers })
+    return data
+  },
+
+  /** The `inputs` and the `answers` that wait until the creature's machine is back. */
   async waitingInput(id, name) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
     return data
@@ -686,7 +693,7 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Take the answer to a question out of the messages that wait for a machine. */
+  /** Take back the answer to a question that waits for a machine. */
   async withdrawAnswer(id, name, eventId) {
     const { data } = await api.delete(
       `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,

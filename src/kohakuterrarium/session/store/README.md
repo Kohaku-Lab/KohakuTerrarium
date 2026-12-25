@@ -53,6 +53,7 @@ store/
 │   └── state.py         newest per-creature state under the first name
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
+    ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── subagents.py     SubagentRecordsMixin

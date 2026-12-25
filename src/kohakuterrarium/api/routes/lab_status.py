@@ -28,7 +28,8 @@ async def lab_status(
 
     The host and each client come with ``lab_version``, which decides whether they
     fit, and ``kt_version``, which may differ. A client's ``private`` is False when
-    others on the network between can read what is sent.
+    others on the network between can read what is sent, and ``clock_ahead`` tells how many
+    seconds its clock is ahead of the one here, 0 when it is right.
 
     ``away`` lists the workers that were connected and are not now; of those before
     this host started, the ones with open sessions. Each has ``last_seen`` (seconds
@@ -66,6 +67,7 @@ async def lab_status(
                 "lab_version": lab_version,
                 "kt_version": kt_version,
                 "private": node_id not in readable,
+                "clock_ahead": round(host.clock_ahead(node_id)),
             }
         )
     connected = {row["node_id"] for row in out["clients"]}

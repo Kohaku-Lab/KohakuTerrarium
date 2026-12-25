@@ -1190,7 +1190,7 @@ export default {
   "shell.tab.suffix.workspace": "Arbeitsbereich",
   "shell.stats.title": "Statistik",
   "shell.stats.subtitle":
-    "Der Zustand des gesamten Prozesses auf einen Blick. Die Zahlen aktualisieren sich, solange dieser Tab offen ist.",
+    "Der Zustand von KT auf einen Blick, mit allen Maschinen. Die Zahlen aktualisieren sich, solange dieser Tab offen ist.",
   "shell.stats.refresh": "Neu laden",
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",

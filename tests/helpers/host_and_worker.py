@@ -24,7 +24,9 @@ from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
+    TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -43,6 +45,8 @@ def _serve_as_worker(engine, client, name, folder, *, older=False):
     TerrariumSessionAdapter(engine, client, session_attacher=attacher)
     if not older:
         TerrariumNodeAdapter(engine, client)
+        TerrariumOutputWireAdapter(engine, client)
+        TerrariumGroupAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     StudioDeployAdapter(engine, client)
     return attacher

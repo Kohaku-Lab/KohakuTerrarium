@@ -72,7 +72,7 @@ Without being asked:
 | **[Drives](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
-| **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none |
+| **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none. A [worker](laboratory.md) follows the choice of its host |
 | **Tries after a fault** of the model's service | While it is away | The number of tries of the creature's settings, with growing pauses |
 
 ## Spend less

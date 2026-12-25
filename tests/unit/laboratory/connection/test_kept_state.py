@@ -135,8 +135,8 @@ async def test_every_row_goes_but_those_that_belong_to_one_file(tmp_path, at_hos
 
 def test_every_table_is_sent_or_made_from_what_is_sent():
     """A new table needs a way into the copy, or a session comes back without it."""
-    sent = {"meta", "events", "channels", "subagents", "state"}
-    made_from_events = {"event_paths", "conversation", "messages", "turn_rollup"}
+    sent = {"meta", "events", "channels", "subagents", "state", "messages"}
+    made_from_events = {"event_paths", "conversation", "turn_rollup"}
     assert set(TABLE_NAMES) == sent | made_from_events | {"jobs"}
 
 
