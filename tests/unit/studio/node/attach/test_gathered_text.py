@@ -5,7 +5,10 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.studio.node.attach.gathered_text import GatheredText
+from kohakuterrarium.studio.node.attach.gathered_text import (
+    GATHER_SECONDS,
+    GatheredText,
+)
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.creatures.chat_page import ChatPage
@@ -52,6 +55,8 @@ async def test_a_client_that_reads_while_two_write_has_every_word_once(
             graph = writers[0].graph_id
         page = ChatPage(service, writers[0], groups=groups)
         reads = []
+        clock = asyncio.get_running_loop().time
+        begun = clock()
         async with asyncio.timeout(60):
             while not page.of_type("session_info"):
                 await asyncio.sleep(0.01)
@@ -63,6 +68,7 @@ async def test_a_client_that_reads_while_two_write_has_every_word_once(
                 await asyncio.sleep(0.03)
             while len(page.of_type("processing_end")) < 2:
                 await asyncio.sleep(0.01)
+            spent = clock() - begun
             for one in writers:
                 read = await service.chat_history_page(one.creature_id)
                 reads.append((one.name, read))
@@ -71,8 +77,11 @@ async def test_a_client_that_reads_while_two_write_has_every_word_once(
         assert any(0 < len(read["live"]["text"]) < len(WORDS) for _, read in reads)
         for name, read in reads:
             assert _joined(read, page.frames, name) == WORDS
-        chunks = 2 * len(WORDS) / 5
-        assert len(page.of_type("text")) < chunks / 3
+        # The texts leave some times a second, and before every other frame; a frame of
+        # one writer that is cut by a read of the history has a second part.
+        texts = len(page.of_type("text"))
+        leavings = spent / GATHER_SECONDS + 1 + len(page.frames) - texts
+        assert texts <= 2 * leavings + len(reads)
         if groups:
             assert page.messages < len(page.frames)
 
