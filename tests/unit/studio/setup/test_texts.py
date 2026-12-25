@@ -95,6 +95,7 @@ FAILURES = {
     "tls": (_caused(httpx.ConnectError("CERTIFICATE_VERIFY_FAILED certificate")), {}),
     "proxy_sign_in": (_on_the_way("proxy_sign_in"), {}),
     "proxy_refused": (_on_the_way("proxy"), {}),
+    "not_allowed": (_on_the_way("not_allowed"), {}),
     "server_down": (
         _caused(httpx.ConnectError("refused")),
         {"base_url": "http://127.0.0.1:1/v1"},
