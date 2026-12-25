@@ -26,7 +26,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 - It works while you go on or end your turn. Its prompt tells it to `group_send`
   you its result, which starts your next turn. Its plain text does not reach you.
-- You are told when it fails or ends its work without writing to you.
+- You are told when it fails, ends silently or is cut by a restart.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
 - Refused when you, one above you or the group has as many creatures as may be.

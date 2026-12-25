@@ -335,7 +335,7 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
-最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。
+最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。
 
 加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
 

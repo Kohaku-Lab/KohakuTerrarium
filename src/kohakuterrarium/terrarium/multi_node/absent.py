@@ -92,7 +92,7 @@ def _missed(service: "MultiNodeTerrariumService") -> dict[Place, FailedReturn]:
     running = graph_homes(service).keys()
     return {
         place: why
-        for place, why in record.returns.failed.items()
+        for place, why in list(record.returns.failed.items())
         if place in record.awaited
         and place[1] not in running
         and record.team_of(service, place[1]) & running
@@ -107,7 +107,7 @@ def _coming(
     running = graph_homes(service).keys()
     return {
         place: creatures
-        for place, creatures in record.returns.had.items()
+        for place, creatures in list(record.returns.had.items())
         if place[1] not in running and record.is_expected(place)
     }
 

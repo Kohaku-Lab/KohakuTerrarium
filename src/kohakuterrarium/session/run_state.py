@@ -1,7 +1,8 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at, boot_id,
-boot_at, left_to_user?, stands?, failed?, service_failed?, paused?}; ``state`` is
+boot_at, left_to_user?, stands?, failed?, service_failed?, paused?, owes_answer?,
+failure_told?, answer_heard?}; ``state`` is
 ``started`` / ``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. It
 is in the file with the events around it, that of a stopped creature at once, so the last
 record survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id,
@@ -33,6 +34,9 @@ _running_node_boots: set[str] = set()
 # a web server. Several servers can share one config dir and live list.
 SERVER_KEY: str | None = None
 BEAT_INTERVAL = 5.0
+# What a new turn leaves in a run record: see :func:`set_paused`, :func:`set_first_task`.
+FIRST_TASK = ("owes_answer", "failure_told", "answer_heard")
+LASTING = ("paused", *FIRST_TASK)
 RUN_PREFIX = "run:"
 LIFECYCLE_KEY = "lifecycle"
 
@@ -149,8 +153,7 @@ def write_run(
     for name in ("failed", "service_failed"):
         if known.get(name):
             record[name] = True
-    if prev.get("paused"):
-        record["paused"] = True
+    record.update({name: prev[name] for name in LASTING if name in prev})
     store.state[f"{RUN_PREFIX}{agent}"] = record
     return record
 
@@ -181,6 +184,18 @@ def set_paused(store: Any, agent: str, paused: bool) -> None:
     if is_frozen(store) or bool(record.get("paused")) == paused:
         return
     store.state[f"{RUN_PREFIX}{agent}"] = {**record, "paused": paused}
+
+
+def set_first_task(store: Any, agent: str, known: dict[str, bool | None]) -> None:
+    """Note what :data:`FIRST_TASK` names of ``agent``: whether it owes the creature that
+    spawned it an answer to its first task, whether that one was told that it got stuck,
+    and whether it heard it on a channel.
+    """
+    if is_frozen(store):
+        return
+    record = read_run(store, agent) or {"state": IDLE}
+    told = {name: known[name] for name in FIRST_TASK}
+    store.state[f"{RUN_PREFIX}{agent}"] = {**record, **told}
 
 
 def is_open(record: Any) -> bool:
@@ -371,6 +386,9 @@ class RunTracker:
 
     def paused(self, paused: bool) -> None:
         self._submit(_at_once, self._store, set_paused, self._agent, paused)
+
+    def first_task(self, known: dict[str, bool | None]) -> None:
+        self._submit(set_first_task, self._store, self._agent, known)
 
     def started(self) -> None:
         """The creature runs again: it no longer counts as stopped."""

@@ -130,8 +130,9 @@ the whole graph except other privileged creatures, and it sends on every channel
 without a send edge. How far a team may grow is
 in `spawn/budget.py`: how many creatures may live below one, by its generation.
 `spawn/settings.py` holds the numbers of the whole KT, and `spawn/answer.py` knows
-whether a creature has answered its creator, who is told when it never will
-(what each owes is its `Duty`, `spawn/duty.py`).
+whether a creature has answered its creator, who is told when it never will, or, by
+`spawn/cut_off.py`, that a restart of KT cut its first task off.
+`spawn/duty.py` holds what its creator heard of it on channels.
 
 ## Key entry points
 

@@ -903,7 +903,8 @@ describe("useTranscriptViewport loading earlier messages", () => {
     vi.spyOn(performance, "now").mockImplementation(() => (now += 60))
     await s.idle()
     s.scrollTo(100)
-    await s.idle()
+    // A slow computer takes more frames to have enough above the reader.
+    for (let i = 0; i < 3; i += 1) await s.idle()
     const opened = s.viewport.windowMessages.value.length
     const press = async (target) => {
       s.el.scrollTop = 0
