@@ -1,8 +1,7 @@
 """A table between letting go of its file and having it open again."""
 
 import threading
-from collections.abc import Iterator, Mapping
-from contextlib import AbstractContextManager, nullcontext
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 # How long a read waits for the file to be open again.
@@ -16,12 +15,17 @@ def _key(key: Any) -> bytes:
 class UnopenedTable:
     """Stands for a KVault table whose file is being opened anew.
 
-    ``rows`` are those that wait to be written; they can be read and put. Anything
-    else waits for the table, and fails with ``failure`` when it did not open.
+    ``rows`` and the deleted keys ``gone`` wait to be written; they can be read, put
+    and deleted. Anything else waits for the table, and fails with ``failure`` when it
+    did not open.
     """
 
-    def __init__(self, rows: Mapping[bytes, Any]) -> None:
+    # Of the file it has nothing.
+    closed = True
+
+    def __init__(self, rows: Mapping[bytes, Any], gone: Iterable[bytes] = ()) -> None:
         self.rows = dict(rows)
+        self.gone = set(gone)
         self._decided = threading.Event()
         self._table: Any = None
         self._failure: Exception = OSError("the session file is not open")
@@ -47,34 +51,38 @@ class UnopenedTable:
             raise AttributeError(name)
         return getattr(self._there(), name)
 
+    def waiting_keys(self) -> list[bytes]:
+        return [*self.rows, *self.gone]
+
     def put(self, key: Any, value: Any) -> None:
+        self.gone.discard(_key(key))
         self.rows[_key(key)] = value
 
-    def lock_cache(self) -> AbstractContextManager:
-        return nullcontext()
-
-    def enable_cache(self, **_options: Any) -> None:
-        """Its rows are in memory already."""
-
-    def flush_cache(self) -> int:
-        """Nothing can be written now."""
-        raise self._failure
+    def delete(self, key: Any) -> None:
+        self.rows.pop(_key(key), None)
+        self.gone.add(_key(key))
 
     def close(self) -> None:
         """There is nothing to release."""
 
     def __getitem__(self, key: Any) -> Any:
         found = _key(key)
+        if found in self.gone:
+            raise KeyError(key)
         return self.rows[found] if found in self.rows else self._there()[key]
 
     def get(self, key: Any, default: Any = None) -> Any:
         found = _key(key)
-        return (
-            self.rows[found] if found in self.rows else self._there().get(key, default)
-        )
+        if found in self.gone:
+            return default
+        if found in self.rows:
+            return self.rows[found]
+        return self._there().get(key, default)
 
     def __contains__(self, key: Any) -> bool:
         found = _key(key)
+        if found in self.gone:
+            return False
         return found in self.rows or key in self._there()
 
     def __len__(self) -> int:

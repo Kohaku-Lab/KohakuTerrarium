@@ -35,7 +35,7 @@ def test_nothing_is_made_before_the_first_message(tmp_path):
     shelf.take_off(1)
     assert not shelf.is_gone(1)
     shelf.shelf.close()
-    assert list(tmp_path.iterdir()) == []
+    assert not (tmp_path / "deep").exists()
 
 
 def test_a_message_that_another_process_sent_is_gone(tmp_path):

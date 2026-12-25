@@ -67,6 +67,37 @@ async def test_who_asks_after_a_change_hears_of_it(machine):
     ]
 
 
+async def _waits_for_the_next(machine) -> None:
+    """Somebody read after a change, while a request from before it was under way."""
+    machine.may.set()
+    await machine.read()
+    machine.may.clear()
+    await machine.read()
+    machine.rooms["news"]["new"] = 0
+    assert await machine.read() == {"news": {"new": 2}}
+
+
+async def test_who_waits_hears_of_it_also_when_another_is_answered_first(machine):
+    """The machine is quick again meanwhile: the next reader asks it by itself."""
+    await _waits_for_the_next(machine)
+    before, machine.may = machine.may, asyncio.Event()
+    machine.may.set()
+    await machine.known.ask("far", asyncio.sleep(0))
+    assert await machine.read() == {"news": {"new": 0}}
+    await wait_until(lambda: machine.told)
+    assert machine.told == [({"news": {"new": 0}}, True)]
+    before.set()
+    await wait_until(lambda: len(machine.told) == 2)
+    assert machine.asked == 3
+
+
+async def test_who_waits_hears_of_it_also_when_the_last_answer_became_wrong(machine):
+    await _waits_for_the_next(machine)
+    machine.known.outdate("far", "rooms")
+    machine.may.set()
+    await wait_until(lambda: ({"news": {"new": 0}}, True) in machine.told)
+
+
 async def test_a_reader_that_leaves_takes_the_answer_from_nobody(machine, monkeypatch):
     with pytest.raises(NotYetError):
         await machine.known.ask("far", asyncio.sleep(0.2), within=0.05)

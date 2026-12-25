@@ -12,10 +12,13 @@ from pathlib import Path
 import httpx
 import pytest
 import websockets
+from kohakutui import App
 
 from kohakuterrarium.api.routes.catalog.creatures import scan
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.attach import io_cluster
+from kohakuterrarium.terminal.ktui.remote.servers import running_everywhere
+from kohakuterrarium.terminal.ktui.start.launcher import pick_running
 from kohakuterrarium.terrarium.multi_node import late
 from kohakuterrarium.terrarium.service.node import calls
 from tests.e2e.machines._lab_harness import (
@@ -23,6 +26,7 @@ from tests.e2e.machines._lab_harness import (
     RealLabWorker,
     install_scripted_llm,
 )
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -87,7 +91,22 @@ async def ask(http, verb: str, to: str, /, **body):
     return answer.json()
 
 
+async def terminal_says(url: str) -> str:
+    """The list of what runs, as ``kt attach`` shows it."""
+    app = App(backend="test", size=(100, 24), interrupt="event")
+    picked = asyncio.create_task(pick_running(url, await running_everywhere(url), app))
+    try:
+        await wait_until(lambda: "Attach" in "\n".join(app.screen()), what="the list")
+        shown = "\n".join(app.screen())
+        app.inject({"key": "esc"})
+        assert await asyncio.wait_for(picked, PATIENCE) is None
+        return shown
+    finally:
+        picked.cancel()
+
+
 async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatch):
+    monkeypatch.setattr(late, "CURRENT_SECONDS", 0.5)
     monkeypatch.setattr(late, "SOON_SECONDS", 0.2)
     monkeypatch.setattr(late, "AGAIN_SECONDS", 0.05)
     allowed = asyncio.Event()
@@ -101,6 +120,7 @@ async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatc
         engine = host.host_engine
         await host._wait_for(lambda: len(engine.alive_clients()) == 2, "the machines")
         answers_only_when(slow, allowed)
+        url = host.http_base
 
         async def start(name: str, node: str) -> str:
             config = a_creature(home, name)
@@ -145,6 +165,10 @@ async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatc
                 f"{topology}/channels",
             ):
                 await ask(http, "GET", path)
+            async with asyncio.timeout(PATIENCE):
+                while "slow: last known" not in (said := await terminal_says(url)):
+                    await asyncio.sleep(0.05)
+            assert "is away" not in said
 
             # Its chat opens too: who is there answers, and the other one is waited for.
             base = host.http_base.replace("http", "ws")
@@ -203,6 +227,19 @@ async def test_a_team_is_used_while_one_of_its_machines_is_late(home, monkeypatc
         [team] = [one for one in await running() if "ant" in await names(one)]
         await ask(http, "DELETE", f"/sessions/active/{team}/creatures/{cat}")
         assert await names(part) == ["ant"]
+
+        # A machine that left is away, not late.
+        dog = await start("dog", "slow")
+        [session, *_] = [one for one in await running() if "ant" in await names(one)]
+        joined = {"sender": ant, "receiver": dog, "channel": "wide"}
+        await ask(http, "POST", f"/sessions/topology/{session}/connect", **joined)
+        assert "is away" not in await terminal_says(url)
+        await slow.client.stop()
+        await host._wait_for(
+            lambda: engine.alive_clients() == {"quick"}, "one to leave"
+        )
+        said = await terminal_says(url)
+        assert "slow is away" in said and "last known" not in said
 
 
 async def test_what_is_ordered_while_a_machine_is_late_holds(home, monkeypatch):

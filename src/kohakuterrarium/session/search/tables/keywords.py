@@ -3,7 +3,8 @@
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from kohakuterrarium.session.search.query import join_words, split_words
+from kohakuterrarium.session.search.query import WORDS, storable
+from kohakuterrarium.session.vault.library import Vault
 
 TABLE = "history_blocks"
 COLUMNS = ["content", "facets"]
@@ -41,11 +42,16 @@ class KeywordTable:
         self._vault = vault
         vault.enable_auto_pack()
 
+    @classmethod
+    def of(cls, file: Vault) -> "KeywordTable":
+        """The table in an open file."""
+        return cls(file.text(TABLE, list(COLUMNS), words=WORDS))
+
     def insert(self, rows: Sequence[tuple[str, str, dict]]) -> list[int]:
         """Add rows in one transaction and return their ids, ascending."""
         return self._vault.insert_many(
             [
-                ({"content": split_words(text), "facets": facets}, meta)
+                ({"content": storable(text), "facets": facets}, meta)
                 for text, facets, meta in rows
             ]
         )
@@ -59,7 +65,7 @@ class KeywordTable:
         if not self._vault.exists(row_id):
             return None
         texts, meta = self._vault.get_by_id(row_id)
-        return join_words(texts["content"]), meta
+        return texts["content"], meta
 
     def read(self, first: int, stop: int) -> list[tuple[int, str, dict]]:
         """The rows with ids from ``first`` up to ``stop``, ascending."""

@@ -23,7 +23,12 @@ _CHUNK = 256
 
 def is_damage(error: BaseException) -> bool:
     """Whether a read failed for what the file holds, not for its use just now."""
-    passing = (_errors.DatabaseBusy, _errors.IoError, _errors.NotFound)
+    passing = (
+        _errors.BatchFailed,
+        _errors.DatabaseBusy,
+        _errors.IoError,
+        _errors.NotFound,
+    )
     if not isinstance(error, _errors.KohakuVaultError) or isinstance(error, passing):
         return False
     text = str(error)
@@ -39,10 +44,15 @@ def is_file_damage(error: BaseException) -> bool:
     return is_damage(error) and any(sign in str(error) for sign in _BROKEN_FILE)
 
 
+def is_in_use(error: BaseException) -> bool:
+    """Whether something failed because another program has the file locked."""
+    return isinstance(error, _errors.DatabaseBusy)
+
+
 def is_busy(error: BaseException) -> bool:
-    """Whether something failed because another program uses the file."""
+    """Whether something failed because another program uses the file, or may."""
     # SQLite says the second of a file whose locks it cannot take at all.
-    return isinstance(error, _errors.DatabaseBusy) or "locking protocol" in str(error)
+    return is_in_use(error) or "locking protocol" in str(error)
 
 
 def cannot_write(error: BaseException) -> bool:

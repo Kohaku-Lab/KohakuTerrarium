@@ -104,7 +104,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。负责启动的机器没有回应时，code 为 `start_cut_off` 或 `start_slow`（见 [Response 惯例](#response-惯例)）：如果启动了，机器回来或做完后它就会出现在列表里。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
-| `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`，其中 `creatures` 是数量，`machines` 是会话所在的所有机器。回答得慢、没有回答或不在的机器不会让其他人等：它的会话以最后已知的状态列出，`last_known` 写出那台机器。响应头 `X-KT-Unanswered-Nodes` 写出没有回答的机器。 |
+| `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`，其中 `creatures` 是数量，`machines` 是会话所在的所有机器。回答得慢、没有回答或不在的机器不会让其他人等：它的会话以最后已知的状态列出，`last_known` 写出那台机器，不在的机器也写在 `parts_away` 里。响应头 `X-KT-Unanswered-Nodes` 写出没有回答的机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
