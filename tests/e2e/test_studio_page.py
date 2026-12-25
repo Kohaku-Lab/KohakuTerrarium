@@ -10,7 +10,8 @@ it answers, runs the creature, and takes both to a second computer as a package.
 
 A third says in a sentence what they want. The keeper names and builds the creature, and
 they take back one part of what it changed; the rest of the change stays. What its files
-name and KT does not have is told over the trial, and handed to the keeper.
+name and KT does not have is told over the trial, and handed to the keeper. The creature
+before that and the one after answer the same question side by side, and one is kept.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -356,4 +357,24 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         page.locator("[data-test=raise-talk-keeper]", has_text="no_such_tool").wait_for(
             timeout=SHOWN
         )
+
+        # The one before the slip answers the same question beside it, and is kept.
+        page.get_by_role("button", name="Try", exact=True).click()
+        page.locator("[data-test=raise-compare-both]:enabled").click(timeout=SHOWN)
+        page.locator("[data-test=raise-compare-said]", has_text="How long?").click(
+            timeout=SHOWN
+        )
+        for place in ("left", "right"):
+            side = page.locator(f"[data-test=raise-compare-{place}]")
+            side.get_by_text("Three minutes.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=raise-compare-keep-left]:enabled").click(timeout=SHOWN)
+        page.locator("[data-test=raise-compare]").wait_for(
+            state="hidden", timeout=SHOWN
+        )
+        wait_until_sync(
+            lambda: "no_such_tool" not in _read(config),
+            what="the creature as it was before",
+            timeout=SHOWN / 1000,
+        )
+        assert "keeps a list" in _read(config)
         assert not errors

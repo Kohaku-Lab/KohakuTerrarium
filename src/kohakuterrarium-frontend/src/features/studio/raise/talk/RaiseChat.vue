@@ -3,7 +3,11 @@
     <ConfigNotes v-if="instance" v-slot="{ said }">
       <button v-if="mendable" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend-notes" @click="$emit('mend', said)">{{ t("raise.talk.mend") }}</button>
     </ConfigNotes>
-    <div v-if="instance && tab" class="flex-1 min-h-0"><ChatColumn :strip="false" narrow /></div>
+    <div v-if="instance && tab" class="flex-1 min-h-0">
+      <ChatColumn :strip="false" narrow :listening="listening"
+        ><template #silent><slot name="silent" /></template
+      ></ChatColumn>
+    </div>
     <p v-else class="h-full flex items-center justify-center kt-text-caption text-warm-500">{{ t("studio.common.loading") }}</p>
   </div>
 </template>
@@ -32,6 +36,8 @@ const props = defineProps({
   revision: { type: String, default: "" },
   /** Offer to have mended what its config says and KT cannot use. */
   mendable: { type: Boolean, default: false },
+  /** Without a box of its own; the slot `silent` stands there until something was said. */
+  listening: { type: Boolean, default: false },
 })
 defineEmits(["mend"])
 
