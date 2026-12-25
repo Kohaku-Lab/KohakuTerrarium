@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.drafts import (
     catalog_rows,

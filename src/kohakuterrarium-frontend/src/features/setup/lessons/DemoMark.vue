@@ -7,7 +7,7 @@
 
 <script setup>
 import { LINK } from "@/features/accounts/hosts/fields/styles"
-import { connectModel } from "@/features/setup/state"
+import { connectModel } from "@/state/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Says for as long as the session is open that its answers are not from a model. */

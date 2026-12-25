@@ -16,7 +16,7 @@
 import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import { momentLabel } from "@/features/cluster/away/useMachineTexts"
+import { momentLabel } from "@/state/machines/useMachineTexts"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inPageLanguage } from "@/platform/api/said"

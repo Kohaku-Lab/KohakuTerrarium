@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from kohakuterrarium.mcp_server.records import read_json, write_json
+from kohakuterrarium.hosting.records import read_json, write_json
 from kohakuterrarium.utils.file.atomic import remove_file
 
 

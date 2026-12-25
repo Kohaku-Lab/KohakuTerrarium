@@ -8,7 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 defineEmits(["click"])

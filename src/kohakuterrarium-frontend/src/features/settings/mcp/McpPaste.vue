@@ -22,7 +22,7 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import SecretInput from "@/design/text/SecretInput.vue"
+import SecretInput from "@/design/settings/SecretInput.vue"
 import { LABEL } from "@/features/accounts/hosts/fields/styles"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -11,8 +11,8 @@ from urllib.parse import parse_qsl, urlsplit
 from starlette.datastructures import Headers
 from starlette.types import Scope
 
-from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
-from kohakuterrarium.api.auth.public_requests import (
+from kohakuterrarium.api.auth.gates.asset_token import scope_has_valid_asset_token
+from kohakuterrarium.api.auth.gates.public_requests import (
     host_name,
     is_public_address,
     is_public_name,

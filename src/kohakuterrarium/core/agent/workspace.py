@@ -49,7 +49,7 @@ from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent

@@ -11,7 +11,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER, without_file
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence.artifact_use import count_files
+from kohakuterrarium.studio.persistence.artifacts.use import count_files
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,

@@ -1,7 +1,7 @@
 import { computed, inject, provide } from "vue"
 
 import { decisionLine } from "@/features/chat/widgets/legacy/legacyShared"
-import { widgetFromMessage } from "@/features/chat/widgets/widgetModel"
+import { widgetFromMessage } from "@/state/message/widgetModel"
 
 const KEY = Symbol("tool-decisions")
 const NONE = new Map()

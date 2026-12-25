@@ -13,8 +13,8 @@ from kohakuterrarium.core.termination import (
     TerminationConfig,
     TerminationDecision,
 )
-from kohakuterrarium.utils import work_clock
-from kohakuterrarium.utils.work_clock import WaitGroup
+from kohakuterrarium.utils.timing import work_clock
+from kohakuterrarium.utils.timing.work_clock import WaitGroup
 
 # ── helpers ─────────────────────────────────────────────────────────
 

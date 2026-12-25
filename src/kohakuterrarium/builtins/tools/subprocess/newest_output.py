@@ -9,7 +9,7 @@ from ctypes import wintypes
 from typing import Any
 
 from kohakuterrarium.core.jobs.output import LINES
-from kohakuterrarium.utils.command_output import OutputDecoder
+from kohakuterrarium.utils.process.command_output import OutputDecoder
 
 if sys.platform == "win32":
     import msvcrt

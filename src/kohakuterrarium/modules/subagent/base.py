@@ -11,11 +11,6 @@ from contextlib import aclosing
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.budget_recovery import (
-    apply_context_repair,
-    apply_emergency_drop,
-    picture_note,
-)
 from kohakuterrarium.core.budget import BudgetExhausted, IterationBudget
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
@@ -26,7 +21,12 @@ from kohakuterrarium.core.given.waiting import converter_note
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.known_files.record import KnownFiles
-from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
+from kohakuterrarium.core.recovery.budget import (
+    apply_context_repair,
+    apply_emergency_drop,
+    picture_note,
+)
+from kohakuterrarium.core.recovery.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.gate import router_renderers
@@ -66,8 +66,8 @@ from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text
-from kohakuterrarium.utils.work_clock import within
+from kohakuterrarium.utils.timing.work_clock import within
+from kohakuterrarium.utils.wording.carried import fault_text
 
 refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)

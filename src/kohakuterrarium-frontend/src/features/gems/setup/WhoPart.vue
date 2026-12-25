@@ -14,8 +14,8 @@
 <script setup>
 import { computed, watch } from "vue"
 
-import { LABEL } from "@/features/gems/setup/words"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { LABEL } from "@/design/settings/formText"
+import { useGemsStore } from "@/state/gems/gems"
 import LookChoice from "@/features/looks/choose/LookChoice.vue"
 import { allLooks } from "@/features/looks/store/catalog"
 import { looksShown } from "@/features/looks/store/shown"

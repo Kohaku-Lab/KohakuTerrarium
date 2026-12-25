@@ -28,7 +28,7 @@ import DriveCountBadges from "@/features/drives/DriveCountBadges.vue"
 import DriveDetail from "@/features/drives/DriveDetail.vue"
 import DriveSummaryRow from "@/features/drives/DriveSummaryRow.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useDrivesStore } from "@/features/drives/store/drives"
 import { useDensity } from "@/platform/device/useDensity"
 

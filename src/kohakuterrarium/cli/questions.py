@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
-said_options = deferred("kohakuterrarium.builtins.ktui.questions:said_options")
+said_options = deferred("kohakuterrarium.terminal.ktui.questions:said_options")
 say_question = deferred("kohakuterrarium.builtins.plain_words:say")
-said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
+said_prompt = deferred("kohakuterrarium.terminal.ktui.questions:said_prompt")
 
 _ASKS = ("confirm", "selection", "ask_text", "card")
 _YES_NO = {"y": "allow_once", "yes": "allow_once", "n": "deny", "no": "deny"}

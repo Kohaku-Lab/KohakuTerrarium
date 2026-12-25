@@ -8,14 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from kohakuvault import KohakuVaultError
 
-import kohakuterrarium.api.routes.persistence.preflight_metadata as preflight_metadata
+import kohakuterrarium.api.routes.persistence.resume.preflight_metadata as preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as cluster
 import kohakuterrarium.session.migrations as migrations
 import kohakuterrarium.session.readonly.metadata as readonly_mod
 import kohakuterrarium.session.store.lifecycle.version as version
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_factory
-from kohakuterrarium.api.routes.persistence.preflight_metadata import (
+from kohakuterrarium.api.routes.persistence.resume.preflight_metadata import (
     local_metadata_reader,
 )
 from kohakuterrarium.session.readonly.candidate import (

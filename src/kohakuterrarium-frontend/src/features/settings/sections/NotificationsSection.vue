@@ -47,7 +47,7 @@
 <script setup>
 import { computed } from "vue"
 
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import PushRows from "@/features/settings/sections/PushRows.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -56,7 +56,7 @@ import KButton from "@/design/ActionButton.vue"
 import { push, switchPushOff } from "@/features/attention/push/push"
 import { requestAttentionAudioUnlock } from "@/features/attention/store/useAttentionEffects"
 import { useNotificationAccess } from "@/features/attention/store/useNotificationAccess"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

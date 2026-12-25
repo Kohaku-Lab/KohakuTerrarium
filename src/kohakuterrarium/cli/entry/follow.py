@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+from kohakuterrarium.terminal.launch.ktui_support import (
     take_next_creature,
     take_next_folder,
     take_next_in_server,
@@ -14,10 +14,10 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
 )
 from kohakuterrarium.utils.deferred import deferred
 
-resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
-go_on_in_server = deferred("kohakuterrarium.cli.resume_there:go_on_in_server")
-attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
-run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
+resume_cli = deferred("kohakuterrarium.cli.resume.resume:resume_cli")
+go_on_in_server = deferred("kohakuterrarium.cli.resume.there:go_on_in_server")
+attach_cli = deferred("kohakuterrarium.terminal.launch.ktui_remote:attach_cli")
+run_agent_cli = deferred("kohakuterrarium.cli.run.run:run_agent_cli")
 
 
 @contextmanager

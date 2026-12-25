@@ -19,7 +19,7 @@ from kohakuterrarium.session.building import (
     discard,
     place,
 )
-from kohakuterrarium.session.file_note import WENT_ON
+from kohakuterrarium.core.conversation.file_note import WENT_ON
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.migrations.v4.copying import copy_database

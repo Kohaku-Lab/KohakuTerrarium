@@ -15,7 +15,7 @@ import pytest
 
 from examples.packages.virtual_pet.kt_virtual_pet.atlas import PetFormatError, parse_pet
 from examples.packages.virtual_pet.kt_virtual_pet.store import PetLibrary
-from tests.helpers.pet_archive import pet_archive
+from tests.helpers.packages.pet_archive import pet_archive
 
 
 async def test_shared_mutation_reopen_and_failure_atomicity(tmp_path):
@@ -149,7 +149,7 @@ async def test_failed_import_and_cancelled_commit_preserve_durable_state(tmp_pat
         from pathlib import Path
         from unittest.mock import patch
         from examples.packages.virtual_pet.kt_virtual_pet.store import PetLibrary
-        from tests.helpers.pet_archive import pet_archive
+        from tests.helpers.packages.pet_archive import pet_archive
 
         async def main(root):
             library = await PetLibrary(root).load()

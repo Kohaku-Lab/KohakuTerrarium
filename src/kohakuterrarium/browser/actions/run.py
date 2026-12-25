@@ -29,6 +29,7 @@ from kohakuterrarium.browser.actions.report import (
     Outcome,
 )
 from kohakuterrarium.browser.actions.tick import tick
+from kohakuterrarium.browser.driver.protocol import PageDriver
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     DialogOpenedError,
@@ -38,7 +39,6 @@ from kohakuterrarium.browser.errors import (
     NotFileInputError,
     PageClosedError,
 )
-from kohakuterrarium.browser.protocol import PageDriver
 from kohakuterrarium.browser.tasks import discard
 from kohakuterrarium.errors import KTError
 

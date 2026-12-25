@@ -1,10 +1,10 @@
 import { computed, ref, watch } from "vue"
 
-import { LISTED_IN, LISTS, STUDIO_ROOT, rootOf } from "@/features/shell/touch/model/roots"
-import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { LISTED_IN, LISTS, STUDIO_ROOT, rootOf } from "@/features/shell/touch/roots"
+import { setAppMode, useAppMode } from "@/state/tabs/useAppMode"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { HOME } from "@/platform/navigation/stack"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const isList = (id) => LISTS.includes(id)
 

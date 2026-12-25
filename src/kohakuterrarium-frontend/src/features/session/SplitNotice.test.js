@@ -17,7 +17,7 @@ vi.mock("@/platform/api/api", async (original) => ({
 
 import SplitNotice from "./SplitNotice.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const creature = (name) => ({ name, creature_id: `${name}_1` })
 const session = (id, names, channels) => ({

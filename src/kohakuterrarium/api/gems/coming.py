@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems

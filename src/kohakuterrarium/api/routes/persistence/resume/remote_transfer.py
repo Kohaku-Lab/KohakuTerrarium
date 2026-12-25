@@ -20,8 +20,9 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
-from kohakuterrarium.laboratory.passing import WorkerBusyError
+from kohakuterrarium.machines.passing import WorkerBusyError
 from kohakuterrarium.session.building import building_name
+from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
 from kohakuterrarium.session.migrations.v4.copying import copy_drives
 from kohakuterrarium.session.own.resuming import known_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -33,7 +34,7 @@ from kohakuterrarium.session.run_sync.leave_out import (
     without_runs,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.studio.persistence.one_resume import (
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     GaveWayError,
     giving_way,
 )
@@ -43,7 +44,6 @@ from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.unanswered import told
-from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

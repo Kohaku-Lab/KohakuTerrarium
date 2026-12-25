@@ -14,7 +14,7 @@ import pytest
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import callback
 from kohakuterrarium.mcp.callback import BrowserCallback
-from kohakuterrarium.utils.work_clock import WorkClock, counting
+from kohakuterrarium.utils.timing.work_clock import WorkClock, counting
 
 STATE = "expected-state"
 CODE = "accepted-code"

@@ -8,7 +8,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
-from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
+from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
 
 def brings_python() -> bool:

@@ -3,7 +3,7 @@
 import { watch } from "vue"
 
 import { toggleHud } from "@/ext/hud"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 

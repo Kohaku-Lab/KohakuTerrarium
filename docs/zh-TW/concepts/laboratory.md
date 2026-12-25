@@ -94,7 +94,7 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 執行同一個 `Terrarium` class，工作階段儲存佈局也相同；它們**主動往外連**，
 而不是接受連線。
 
-`laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
+`machines/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳號的伺服器只有一個。啟用
 [使用者帳號](../guides/authentication.md#第-4-層使用者帳戶)時每個帳號有自己的，
 彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；
@@ -214,7 +214,7 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 包括 worker-2 上的 listener，就好像兩隻生物住在同一個程序裡
 一樣。Lab 用兩個機制達成這點：
 
-- **跨節點 connect**（`terrarium/multi_node/replication.py`）。
+- **跨節點 connect**（`terrarium/multi_node/channels/replication.py`）。
   當使用者呼叫 `service.connect(creatureA, creatureB)` 且兩隻
   生物住在不同 worker 時，主機會：
   1. 在兩個 worker 的圖上各加一個頻道物件。
@@ -409,7 +409,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
 衍生的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker
 磁碟的 recipe）通常在這台機器上沒有資料夾可以載入。為了讓那些
 生物可以在任何節點恢復，worker 的 `_ensure_store_meta`
-（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
+（`src/kohakuterrarium/machines/answers/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
 `meta["config_snapshot"]` 下。工作階段的圖清單替每隻生物保存同樣的
 內容，恢復時照它重建。只有沒有清單的工作階段，才在 folder 存在時用
@@ -465,7 +465,7 @@ Cluster member 清單在 `stop_session` 時被持久化到每個 member
 的鏡像 meta，所以 cluster 可以從任何一個 member 的存檔自動
 被探索出來（route 在省略 `members` 時就會這麼做）。
 
-**這個流程被 `tests/e2e/test_multinode_journey.py` 的步驟
+**這個流程被 `tests/e2e/machines/test_journey.py` 的步驟
 *32g CF-6 cluster resume* 做端到端測試**：它在 w1 生 alpha、
 w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推過
 這座橋、刪掉兩個 active session、然後透過 members API resume，

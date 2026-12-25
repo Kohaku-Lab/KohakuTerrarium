@@ -6,9 +6,9 @@ const messages = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("element-plus", () => ({ ElMessage: messages }))
 
 import ResumeBar from "./ResumeBar.vue"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 let create
 beforeEach(() => {

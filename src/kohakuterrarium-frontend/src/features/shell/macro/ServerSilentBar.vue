@@ -11,8 +11,8 @@
 import { computed, ref } from "vue"
 
 import { backendState } from "@/features/shell/desktop/backendState"
-import { useTopBar } from "@/features/shell/macro/useTopBar"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useTopBar } from "@/design/dom/useTopBar"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { appNotice } from "@/platform/desktop/vscode/app"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"

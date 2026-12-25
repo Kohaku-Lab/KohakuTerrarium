@@ -1,7 +1,7 @@
 /** The pages of Studio among the ids that the browser's Back moves through. */
 
-import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { goStudio } from "@/features/shell/rail/useOpenStudio"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { goStudio } from "@/features/studio/app/useOpenStudio"
 import { STUDIO } from "@/platform/navigation/stack"
 
 export const studioPage = (route) => STUDIO + JSON.stringify(route)

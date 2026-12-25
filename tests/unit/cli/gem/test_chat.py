@@ -5,7 +5,7 @@ import io
 import pytest
 
 from kohakuterrarium.cli.gem import chat as chat_module
-from kohakuterrarium.utils.language import LANGUAGES, prefer
+from kohakuterrarium.utils.wording.language import LANGUAGES, prefer
 
 from tests.unit.cli.gem.conftest import run
 

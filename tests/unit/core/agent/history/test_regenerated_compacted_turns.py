@@ -7,7 +7,7 @@ from kohakuterrarium.core.compact.splice import REATTACHED
 from kohakuterrarium.core.compact.words import without_words
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.llm.message import create_message
-from tests.helpers.queued_turns import CALL_GATE, queued_turns
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns
 from tests.unit.core.agent.history.test_regenerated_turns import (
     a_message_that_wakes,
     live,

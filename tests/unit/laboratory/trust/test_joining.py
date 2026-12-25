@@ -18,7 +18,7 @@ from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeKind
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketConnection
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.lab_sockets import Heard, connector, join, laboratory
+from tests.helpers.machines.lab_sockets import Heard, connector, join, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

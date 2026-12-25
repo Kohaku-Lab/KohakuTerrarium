@@ -9,12 +9,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.session.store.events.seq_index import event_seq
-from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
-from kohakuterrarium.terrarium.creature.ids import (
+from kohakuterrarium.session.creature_ids import (
     _decode_creature_name,
     is_minted_key,
 )
+from kohakuterrarium.session.store.events.seq_index import event_seq
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

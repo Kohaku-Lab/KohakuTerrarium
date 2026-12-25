@@ -42,9 +42,9 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
-import { loadSetup, setup, unfinished } from "@/features/setup/state"
+import { loadSetup, setup, unfinished } from "@/state/setup/state"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { useTerminalCommand } from "@/features/shell/desktop/useTerminalCommand"
+import { useTerminalCommand } from "@/platform/desktop/useTerminalCommand"
 import { openDesktopSettings } from "@/features/shell/desktop/desktopSettings"
 import { desktopCapabilities, getAutostart, setAutostart } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"

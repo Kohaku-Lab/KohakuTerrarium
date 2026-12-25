@@ -1,6 +1,6 @@
 /** The one way a number of tokens is said as "in, of it cached, out". */
 
-import { formatTokens } from "@/design/format/usage"
+import { formatTokens } from "@/platform/cost/usage"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A function from `{in, cached, out}` to its text; the cache is named when something came from it. */

@@ -5,7 +5,7 @@
 <script setup>
 import { watch } from "vue"
 
-import { useAuditStore } from "@/features/settings/audit/audit"
+import { useAuditStore } from "@/state/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"

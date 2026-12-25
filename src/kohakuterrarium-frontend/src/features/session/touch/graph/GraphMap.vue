@@ -55,10 +55,10 @@ import { useElementSize } from "@vueuse/core"
 import { computed, ref } from "vue"
 
 import { ASKS_SIGN } from "@/design/signs"
-import CreatureMark from "@/design/CreatureMark.vue"
-import GuestMark from "@/design/GuestMark.vue"
+import CreatureMark from "@/design/marks/CreatureMark.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
-import { statusStyle } from "@/features/session/model/creatureStatus"
+import { statusStyle } from "@/state/sessions/members/creatureStatus"
 import { lastRows } from "@/features/session/touch/graph/phoneGraph"
 import { useI18n } from "@/platform/i18n/i18n"
 

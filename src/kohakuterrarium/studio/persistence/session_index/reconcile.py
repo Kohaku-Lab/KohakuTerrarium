@@ -65,9 +65,9 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
     session_file_groups,
 )
-from kohakuterrarium.utils.fd_limit import soft_fd_limit
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process.fd_limit import soft_fd_limit
 
 logger = get_logger(__name__)
 

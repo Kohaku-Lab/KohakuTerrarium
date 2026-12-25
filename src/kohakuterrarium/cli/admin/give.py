@@ -5,7 +5,7 @@ import asyncio
 import sys
 from pathlib import Path
 
-from kohakuterrarium.api.auth.first_admin import active_users, first_admin
+from kohakuterrarium.api.auth.accounts.first_admin import active_users, first_admin
 from kohakuterrarium.api.auth.namespace import user_session_dir
 from kohakuterrarium.api.given.receiver import folders_of, person_called, tell
 from kohakuterrarium.cli.session_file import resolve_session

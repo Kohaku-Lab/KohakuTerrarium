@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import TabDragAvatar from "@/features/shell/tabs/strip/TabDragAvatar.vue"
 import { _resetForTests, useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const tabEl = (rect = { left: 0, top: 0, width: 100, height: 32 }) => ({
   getBoundingClientRect: () => rect,

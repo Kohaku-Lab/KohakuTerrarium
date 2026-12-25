@@ -28,8 +28,8 @@ import { computed, ref } from "vue"
 import { shownIcon, shownKind, shownLabel, shownName } from "@/features/questions/model"
 import { isLeftOut } from "@/features/questions/remarks"
 import LeaveOut from "@/features/questions/shown/LeaveOut.vue"
-import { baseName } from "@/features/session/model/workspace/languageOf"
-import { pathEnd } from "@/features/shell/waiting/approval"
+import { baseName } from "@/features/files/languageOf"
+import { pathEnd } from "@/state/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What a question gives to look at, a row each, pictures side by side; emits `open(item)`. With the id `version` each can be left out of a yes. */

@@ -7,8 +7,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.absent import folders_of
-from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 

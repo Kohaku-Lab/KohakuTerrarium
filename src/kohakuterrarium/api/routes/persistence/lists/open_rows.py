@@ -4,11 +4,11 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.session_folders import SessionFolders
-from kohakuterrarium.session.open_elsewhere import open_in
-from kohakuterrarium.session.open_words import in_all_languages
+from kohakuterrarium.api.caller.session_folders import SessionFolders
+from kohakuterrarium.session.occupancy.open_elsewhere import open_in
+from kohakuterrarium.session.occupancy.open_words import in_all_languages
 from kohakuterrarium.studio.persistence.session_index.folding import PARTS
-from kohakuterrarium.utils.process_name import process_name
+from kohakuterrarium.utils.process.name import process_name
 
 
 def say_open_elsewhere(folders: SessionFolders, rows: Iterable[dict[str, Any]]) -> None:

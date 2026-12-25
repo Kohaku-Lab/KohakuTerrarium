@@ -12,12 +12,12 @@ import pytest
 
 import kohakuterrarium.core.agent.history.compact as compact_mod
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import TargetUserMessageLineageError
 from kohakuterrarium.session.resume import images
@@ -25,10 +25,10 @@ from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
-from tests.helpers.shown_turns import assert_index_shows_the_same
+from tests.helpers.sessions.shown_turns import assert_index_shows_the_same
 
 NAME = "alice"
 # 38 and 58: results that arrive after their calls were summarized. KT_WINDOW_SEEDS=n

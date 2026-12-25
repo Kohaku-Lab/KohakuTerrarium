@@ -12,7 +12,7 @@ import pytest
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.gitview import changes as changes_mod
 from kohakuterrarium.utils.gitview import file_diff, list_changes
-from tests.helpers.git_tree import Tree
+from tests.helpers.packages.git_tree import Tree
 
 
 def _files(tree, **kwargs):

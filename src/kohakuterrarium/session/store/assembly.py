@@ -22,10 +22,10 @@ from kohakuterrarium.session.store.lifecycle.version import (
 )
 from kohakuterrarium.session.store.meta import StoreMetaMixin
 from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
-from kohakuterrarium.session.store.records.conversation import (
+from kohakuterrarium.session.store.records.conversation.conversation import (
     ConversationRecordsMixin,
 )
-from kohakuterrarium.session.store.records.conversation_rows import (
+from kohakuterrarium.session.store.records.conversation.rows import (
     ConversationRowsMixin,
 )
 from kohakuterrarium.session.store.records.guests import GuestRecordsMixin

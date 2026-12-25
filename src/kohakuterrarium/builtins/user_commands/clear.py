@@ -3,7 +3,9 @@
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.token_ledger import reset_context_tokens
-from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    save_agent_snapshot,
+)
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -12,7 +14,7 @@ from kohakuterrarium.modules.user_command.base import (
     ui_confirm,
     ui_notify,
 )
-from kohakuterrarium.utils.counted import counted
+from kohakuterrarium.utils.wording.counted import counted
 
 
 async def _do_clear(context: UserCommandContext, say: Say) -> str:

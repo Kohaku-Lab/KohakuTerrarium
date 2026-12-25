@@ -8,7 +8,7 @@ agent and without a sandbox.
 The package depends on nothing in the framework except `kohakuterrarium.errors`
 and `kohakuterrarium.utils` (`tests/unit/test_dep_graph_lint.py` enforces it,
 counting imports inside functions and under `TYPE_CHECKING`). Playwright is
-imported lazily by `driver.py` alone; `import kohakuterrarium.browser` loads no
+imported lazily by `driver/playwright.py` alone; `import kohakuterrarium.browser` loads no
 submodule at all (the facade resolves names on first use, PEP 562).
 
 It is built for a trusted local user's agent. Its network confinement is the

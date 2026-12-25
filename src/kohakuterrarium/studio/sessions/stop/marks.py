@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import session_key
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 
 # What a file said before it was marked: whether it was open, and its status.

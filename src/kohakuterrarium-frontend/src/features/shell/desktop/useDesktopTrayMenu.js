@@ -2,11 +2,11 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
 import { toggleHud } from "@/ext/hud"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
-import { bySession, openCount } from "@/features/shell/waiting/model"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
+import { bySession, openCount } from "@/features/waiting/model"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import {
   hasDesktopHost,

@@ -20,8 +20,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { useFileLinks } from "@/features/chat/markdown/fileLinks.js"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { useFileLinks } from "@/features/markdown/fileLinks.js"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { useSharedT } from "@/platform/i18n/sharedT"
 
 /** Built-in body for write / edit / multi_edit: the new file content, then the tool's own output. */

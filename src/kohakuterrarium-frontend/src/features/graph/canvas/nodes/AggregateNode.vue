@@ -33,7 +33,7 @@ import { Handle, Position } from "@vue-flow/core"
 import { ASKS_SIGN } from "@/design/signs"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { groupIcon, groupTitle } from "@/features/graph/graphTheme"
-import { ASKS_FRAME, statusKey, statusStyle } from "@/features/session/model/creatureStatus"
+import { ASKS_FRAME, statusKey, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

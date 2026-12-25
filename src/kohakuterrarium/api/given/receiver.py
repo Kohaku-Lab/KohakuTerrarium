@@ -4,12 +4,12 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.account_folder import account_folder
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import get_user_by_username, list_users
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import HostPaths
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.namespace import user_config_dir, user_session_dir
-from kohakuterrarium.api.auth.users import get_user_by_username, list_users
+from kohakuterrarium.api.caller.account_folder import account_folder
 from kohakuterrarium.api.given.inbox import tell_of
 from kohakuterrarium.studio.persistence.giving.copies import Copy, Receiver
 from kohakuterrarium.studio.persistence.session_index import (

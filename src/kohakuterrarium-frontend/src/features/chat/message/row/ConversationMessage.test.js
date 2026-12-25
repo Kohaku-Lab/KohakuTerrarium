@@ -11,7 +11,7 @@ vi.mock("@/features/chat/tools/chatToolGrouping.js", async (importOriginal) => {
 })
 
 import ConversationMessage from "./ConversationMessage"
-import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
+import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/chat/widgets"
 
 const TextRenderer = defineComponent({
   props: { content: { type: String, default: "" } },

@@ -7,11 +7,11 @@ where history and resume find it.
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.creature_ids import name_with_machine
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.node.sessions.here import HOST_NODE, ask_here
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
-from kohakuterrarium.terrarium.creature.ids import name_with_machine
 from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )

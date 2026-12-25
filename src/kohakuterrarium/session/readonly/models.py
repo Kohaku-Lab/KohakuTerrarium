@@ -4,7 +4,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.agent.history.settings import MODEL_SELECTION_STATE_KEY
+from kohakuterrarium.core.config.settings import MODEL_SELECTION_STATE_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.vault.read import open_read_table_or_absent

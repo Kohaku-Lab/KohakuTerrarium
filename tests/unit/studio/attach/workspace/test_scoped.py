@@ -20,8 +20,8 @@ from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
-from tests.helpers.node_link import WORKER, node_under_test
-from tests.helpers.type_registry import written_types  # noqa: F401
+from tests.helpers.machines.node_link import WORKER, node_under_test
+from tests.helpers.system.type_registry import written_types  # noqa: F401
 from tests.helpers.waiting import wait_until
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")

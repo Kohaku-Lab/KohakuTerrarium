@@ -2,27 +2,27 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/features/settings/audit/auditApi", () => ({
+vi.mock("@/state/audit/auditApi", () => ({
   auditAPI: { read: vi.fn(), ask: vi.fn(), forget: vi.fn(), inviteOnly: vi.fn() },
 }))
-vi.mock("@/features/settings/remote/api", () => ({ remoteAccessAPI: { removeDevice: vi.fn() } }))
+vi.mock("@/state/remote/api", () => ({ remoteAccessAPI: { removeDevice: vi.fn() } }))
 vi.mock("@/platform/links/openLinks", async (original) => ({
   ...(await original()),
   openExternal: vi.fn(),
 }))
 
-vi.mock("@/features/settings/store/settingsNav", async (original) => ({
+vi.mock("@/state/settings/settingsNav", async (original) => ({
   ...(await original()),
   openSettingsSection: vi.fn(),
 }))
 
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { auditAPI } from "@/features/settings/audit/auditApi"
+import { openSettingsSection } from "@/state/settings/settingsNav"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { auditAPI } from "@/state/audit/auditApi"
 import { openExternal } from "@/platform/links/openLinks"
-import { remoteAccessAPI } from "@/features/settings/remote/api"
+import { remoteAccessAPI } from "@/state/remote/api"
 import AuditSection from "./AuditSection.vue"
 
 const finding = (id, more = {}) => ({

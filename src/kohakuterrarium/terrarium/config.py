@@ -11,14 +11,6 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.core.config.check.wording import (
-    A_MAPPING,
-    A_NAME,
-    is_name,
-    told_with,
-    wrong_kind,
-    wrong_list,
-)
 from kohakuterrarium.core.config.load import expanded, parsed
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -26,6 +18,14 @@ from kohakuterrarium.terrarium.recipe.lineage import generations_of
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.config_values import (
+    A_MAPPING,
+    A_NAME,
+    is_name,
+    told_with,
+    wrong_kind,
+    wrong_list,
+)
 
 recipe_notes = deferred("kohakuterrarium.core.config.check.recipe:recipe_notes")
 

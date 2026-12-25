@@ -18,8 +18,8 @@
 import { computed, ref } from "vue"
 
 import AskingChoices from "@/features/session/asking/AskingChoices.vue"
-import { nowKeys } from "@/features/session/model/asking/useAsking"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { nowKeys } from "@/features/session/model/useAsking"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** Whether the creature `name` asks before it changes something, in one row; a tap unfolds the choices. */
 const props = defineProps({

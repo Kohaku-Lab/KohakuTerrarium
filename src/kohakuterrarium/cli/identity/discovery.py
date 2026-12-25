@@ -3,7 +3,7 @@
 import asyncio
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.llm.discovery import discover_models
+from kohakuterrarium.llm.discovery.discovery import discover_models
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 
 

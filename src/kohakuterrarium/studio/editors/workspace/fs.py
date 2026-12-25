@@ -47,7 +47,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
 from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import other_languages
+from kohakuterrarium.utils.wording.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")

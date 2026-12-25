@@ -25,9 +25,9 @@ from kohakuterrarium.core.loader import (
 )
 from kohakuterrarium.core.memory.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.tools.request_replay import validate_request_replay
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, not_a_tool
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
-from kohakuterrarium.modules.tool.request_replay import validate_request_replay
 from kohakuterrarium.modules.tool.runtime_options import ToolOptionUnavailableError
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool

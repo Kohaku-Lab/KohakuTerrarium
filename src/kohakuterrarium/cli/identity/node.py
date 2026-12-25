@@ -2,7 +2,7 @@
 
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.laboratory.node.settings import (
+from kohakuterrarium.studio.identity.node_settings import (
     VARIABLE,
     load_settings,
     process_from_environment,

@@ -13,7 +13,7 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
-from tests.helpers.anthropic_stream import (
+from tests.helpers.models.anthropic_stream import (
     ANSWER,
     MESSAGE,
     anthropic_provider,

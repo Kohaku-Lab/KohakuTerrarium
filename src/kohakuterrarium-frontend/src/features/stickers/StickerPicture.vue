@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { useMediaResource } from "@/features/chat/markdown/mediaResolver"
+import { useMediaResource } from "@/features/markdown/media/mediaResolver"
 import { stickerPicture } from "@/features/stickers/api"
 
 /** The picture of a sticker by its key. */

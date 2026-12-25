@@ -3,8 +3,8 @@
 import pytest
 
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
-from tests.helpers.fake_model_server import Answer
-from tests.helpers.small_server import small_server
+from tests.helpers.models.fake_model_server import Answer
+from tests.helpers.models.small_server import small_server
 
 pytestmark = pytest.mark.real_llm_provider
 

@@ -7,7 +7,7 @@
 
 import { computed, ref, watch } from "vue"
 
-import { creatureNames, defaultTarget } from "@/features/session/model/settings/settingsModel"
+import { creatureNames, defaultTarget } from "@/features/session/settings/settingsModel"
 
 export function useSectionTarget(session) {
   const pick = () =>

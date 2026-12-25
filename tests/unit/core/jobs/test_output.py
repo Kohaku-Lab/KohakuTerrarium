@@ -11,7 +11,7 @@ from kohakuterrarium.core.jobs.job import (
     JobType,
 )
 from kohakuterrarium.core.jobs.output import job_output
-from kohakuterrarium.utils import command_output
+from kohakuterrarium.utils.process import command_output
 
 
 @pytest.fixture

@@ -37,6 +37,18 @@ ROOT = Path("src/kohakuterrarium")
 PKG = "kohakuterrarium"
 PYPROJECT = Path("pyproject.toml")
 ALLOWLIST_PATH = Path("scripts/dep_graph_allowlist.json")
+LAYERS_PATH = Path("scripts/dep_graph_layers.json")
+# More modules than this in one folder need a reason in LAYERS_PATH.
+FOLDER_FILES = 20
+LAYERS_HELP = """
+  An import that goes up:
+    Is the module about the upper package?  Move it there.
+    Is what it needs a plain type or name?  Move that down.
+    Does it only call back?                 Let the upper package pass the function in.
+  A folder with too many files:
+    Which files change together or have the same callers?  Make them a sub-package.
+    Does the new file stand alone?  Raise its number and say why.
+  Order, exceptions and numbers: scripts/dep_graph_layers.json"""
 
 
 # Distribution names do not always match their importable top-level modules.
@@ -226,6 +238,7 @@ def extract_imports(tree: ast.AST, from_mod: str, file_path: Path) -> list[dict]
                     "try_import_error": in_try(node.lineno),
                     "file": file_str,
                     "stmt": f"from {target} import {names}",
+                    "names": [a.name for a in node.names],
                 }
             )
     facts.extend(_deferred_imports(tree, from_mod, file_str))
@@ -417,90 +430,103 @@ def _matches(entry: dict, fact: dict) -> bool:
     return True
 
 
-# Import tiers enforce these architectural separations:
-#
-# - ``packages/`` is a low-tier library (peer to core / bootstrap /
-#   terrarium); it cannot reach into ``studio/``, ``api/``, or ``cli/``.
-# - ``studio/`` is the new orchestration tier; lower tiers (``core``,
-#   ``bootstrap``, ``compose``, ``terrarium``, ``packages``) cannot
-#   import it, and ``studio/`` cannot import ``api/`` or ``cli/``.
-# - ``api/`` and ``cli/`` are top tiers — every other tier is below.
-# - ``browser/`` is the browser runtime library; like ``packages/`` it
-#   cannot reach into ``studio/``, ``api/``, or ``cli/``.
-#
-# Lower tiers below ``studio/`` are peers: the existing dependency
-# edges between e.g. ``core`` and ``bootstrap`` are not regulated
-# here, only the new tier separations.
-
-# Mapping from tier root → set of tier roots it MAY NOT import.
-FORBIDDEN_TIER_TARGETS: dict[str, set[str]] = {
-    "browser": {"studio", "api", "cli"},
-    "computer": {"studio", "api", "cli"},
-    "core": {"studio", "api", "cli"},
-    "bootstrap": {"studio", "api", "cli"},
-    "compose": {"studio", "api", "cli"},
-    "terrarium": {"studio", "api", "cli"},
-    "packages": {"studio", "api", "cli"},
-    "studio": {"api", "cli"},
-}
+# Layers: which package may import which
 
 
-# Mapping from tier root → the only tier roots it MAY import (itself included).
-# Checked on every import: module level, inside functions and under
-# ``TYPE_CHECKING``; importing the package root counts as tier "".
-ALLOWED_TIER_TARGETS: dict[str, set[str]] = {
-    "browser": {"browser", "screen", "errors", "utils"},
-    "computer": {"computer", "screen", "errors", "utils"},
-    "screen": {"screen", "errors", "utils"},
-}
+def load_layers() -> dict:
+    """The order of the packages, its exceptions and the large folders."""
+    return json.loads(LAYERS_PATH.read_text(encoding="utf-8"))
 
 
-def _tier_for(module: str) -> str | None:
-    """Return the tier root for ``module`` or ``None`` if unmanaged."""
-    if not module.startswith(f"{PKG}."):
-        return None
-    parts = module.split(".")
-    if len(parts) < 2:
-        return None
-    return parts[1]
+def _plain(module: str) -> str:
+    return module.removeprefix(PKG).removeprefix(".") or PKG
 
 
-def check_tier_violations(
-    runtime: dict[str, set[str]],
-) -> list[tuple[str, str, str, str]]:
-    """Return (src, dst, src_tier, dst_tier) for each forbidden tier import."""
-    violations: list[tuple[str, str, str, str]] = []
-    for src, targets in runtime.items():
-        src_tier = _tier_for(src)
-        if src_tier is None or src_tier not in FORBIDDEN_TIER_TARGETS:
+def _package_of(module: str, packages: dict[str, int]) -> str | None:
+    """The longest package of the layers that holds ``module``."""
+    if module == PKG:
+        return ""
+    name = _plain(module)
+    while name and name not in packages:
+        name = name.rpartition(".")[0]
+    return name or None
+
+
+def _imported(fact: dict, all_modules: set[str]) -> set[str]:
+    """Modules one import statement reaches; ``from package import module`` too."""
+    named = {f"{fact['target']}.{name}" for name in fact.get("names", ())}
+    found = named & all_modules
+    if not found or named - found:
+        found = found | {_resolve_internal(fact["target"], all_modules) or ""}
+    # The package itself is open to all for its place on disk and its version.
+    if fact["target"] == PKG and fact.get("names", ["__version__"]) == ["__version__"]:
+        found = set()
+    return found - {"", fact["from_mod"]}
+
+
+def check_layers(
+    facts: list[dict], all_modules: set[str], layers: dict | None = None
+) -> list[str]:
+    """What breaks the order of the layers, one sentence each."""
+    layers = layers or load_layers()
+    ranks = {
+        package: rank
+        for rank, layer in enumerate(layers["layers"])
+        for package in layer["packages"]
+    }
+    excused = {(one["from"], one["to"]): False for one in layers["exceptions"]}
+    problems = {
+        f"{_plain(module)} is in no layer: give its package a place in {LAYERS_PATH.as_posix()}"
+        for module in all_modules
+        if _package_of(module, ranks) is None
+    }
+    for fact in facts:
+        source = _package_of(fact["from_mod"], ranks)
+        if source is None:
             continue
-        forbidden = FORBIDDEN_TIER_TARGETS[src_tier]
-        for dst in targets:
-            dst_tier = _tier_for(dst)
-            if dst_tier is None or dst_tier == src_tier:
+        only = layers["only"].get(source)
+        for target in _imported(fact, all_modules):
+            package = _package_of(target, ranks)
+            pair = (_plain(fact["from_mod"]), _plain(target))
+            if package is None or package == source:
                 continue
-            if dst_tier in forbidden:
-                violations.append((src, dst, src_tier, dst_tier))
-    return violations
+            said = f"{fact['file']}:{fact['line']}: {pair[0]} imports {pair[1]}"
+            if only is not None and package not in only:
+                problems.add(f"{said}, but {source} imports only {only or 'itself'}")
+            elif ranks[package] > ranks[source] and not fact["type_checking"]:
+                if pair in excused:
+                    excused[pair] = True
+                    continue
+                problems.add(f"{said}, but {source} is below {package or PKG}")
+    problems |= {
+        f"the exception {source} -> {target} is not used any more"
+        for (source, target), used in excused.items()
+        if not used
+    }
+    return sorted(problems)
 
 
-def check_allowed_tiers(
-    facts: list[dict], all_modules: set[str]
-) -> list[tuple[str, str, str, str]]:
-    """Return (src, dst, src_tier, dst_tier) for each import outside its tier's allowlist."""
-    graph, _ = build_graph(
-        facts, all_modules, include_in_function=True, skip_type_checking=False
-    )
-    violations: list[tuple[str, str, str, str]] = []
-    for src, targets in graph.items():
-        allowed = ALLOWED_TIER_TARGETS.get(_tier_for(src) or "")
-        if allowed is None:
-            continue
-        for dst in targets:
-            dst_tier = _tier_for(dst) or ""
-            if dst_tier not in allowed:
-                violations.append((src, dst, _tier_for(src), dst_tier))
-    return violations
+def check_folders(sizes: dict[str, int], layers: dict | None = None) -> list[str]:
+    """Folders with more files than one can read at a glance, and no reason."""
+    known = (layers or load_layers())["large_folders"]
+    problems = []
+    for folder, count in sorted(sizes.items()):
+        allowed = known.get(folder, {}).get("files", FOLDER_FILES)
+        if count > allowed:
+            problems.append(f"{folder} has {count} files, {allowed} at most")
+    for folder in known:
+        if sizes.get(folder, 0) <= FOLDER_FILES:
+            problems.append(f"{folder} is small now: take it from large_folders")
+    return problems
+
+
+def folder_sizes() -> dict[str, int]:
+    """How many modules each folder of the package holds, ``__init__`` aside."""
+    sizes: dict[str, int] = defaultdict(int)
+    for path in ROOT.rglob("*.py"):
+        if path.name != "__init__.py":
+            sizes[path.parent.relative_to(ROOT).as_posix()] += 1
+    return dict(sizes)
 
 
 def lint_imports(
@@ -643,21 +669,16 @@ def report_cycles(sccs, edges_meta, out=sys.stdout) -> None:
                 print(f"      {fact['file']}:{fact['line']}  {fact['stmt']}", file=out)
 
 
-def report_tier_violations(
-    tier_violations: list[tuple[str, str, str, str]], out=sys.stdout
-) -> None:
+def report_layers(problems: list[str], out=sys.stdout) -> None:
     print("=" * 70, file=out)
-    print("TIER VIOLATIONS", file=out)
+    print("LAYERS", file=out)
     print("=" * 70, file=out)
-    if not tier_violations:
-        print("None — all imports respect the tier order.", file=out)
+    if not problems:
+        print("None: every package imports its own layer and those below.", file=out)
         return
-    for src, dst, src_tier, dst_tier in tier_violations:
-        print(
-            f"  {_short(src)}  ->  {_short(dst)}  "
-            f"({src_tier} importing higher tier {dst_tier})",
-            file=out,
-        )
+    for problem in problems:
+        print(f"  {problem}", file=out)
+    print(LAYERS_HELP, file=out)
 
 
 def report_lint(violations, allowed, out=sys.stdout) -> None:
@@ -863,9 +884,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.lint_imports or args.all or args.fail:
         violations, allowed = lint_imports(facts, required, optional)
 
-    tier_violations = check_tier_violations(runtime) + check_allowed_tiers(
-        facts, all_modules
-    )
+    layer_problems = check_layers(facts, all_modules) + check_folders(folder_sizes())
 
     show_stats = (
         args.stats
@@ -892,7 +911,7 @@ def main(argv: list[str] | None = None) -> int:
         report_cycles(sccs, edges_meta)
     if args.lint_imports or args.all or args.fail:
         report_lint(violations, allowed)
-        report_tier_violations(tier_violations)
+        report_layers(layer_problems)
     if args.dot:
         output_dot(runtime, all_modules)
     if args.plot or args.all:
@@ -917,7 +936,7 @@ def main(argv: list[str] | None = None) -> int:
             return 3
         if violations:
             return 4
-        if tier_violations:
+        if layer_problems:
             return 5
     return 0
 

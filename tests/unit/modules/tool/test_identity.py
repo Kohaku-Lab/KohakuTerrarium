@@ -14,8 +14,8 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.info import InfoTool
 from kohakuterrarium.commands.read import InfoCommand
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.tools.schemas import build_tool_schemas, tool_parameters
 from kohakuterrarium.core.tools.settle import body_arguments
-from kohakuterrarium.llm.tools.build import build_tool_schemas, tool_parameters
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, ToolResult
 from kohakuterrarium.modules.tool.identity import brings_own_schema, takes_builtin_doc

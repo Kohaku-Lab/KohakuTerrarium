@@ -13,12 +13,12 @@ vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
 import { ElMessage } from "element-plus"
 
 import MachineNotice from "./MachineNotice.vue"
-import { momentLabel } from "./useMachineTexts"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { momentLabel } from "@/state/machines/useMachineTexts"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 
 const DESK = { nodeId: "desk", since: Date.now(), sessions: ["g1"] }

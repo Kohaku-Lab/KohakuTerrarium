@@ -6,7 +6,14 @@
  * A value that could mean something else throws ``Unread``, and the component does without it.
  */
 
-import { KEYWORDS, evaluate, freeNames, parse, parseLoose, toDisplay } from "../expr.js"
+import {
+  KEYWORDS,
+  evaluate,
+  freeNames,
+  parse,
+  parseLoose,
+  toDisplay,
+} from "@/features/chat/widgets/ktui/live/expr.js"
 import { decode, guard } from "./inline.js"
 import { nestedEnd } from "./lex.js"
 import { choice } from "./words.js"
