@@ -275,6 +275,13 @@ WORDS = {
         "압축에 쓰는 모델",
         "Das Modell für die Verdichtung",
     ),
+    "The model for pictures": (
+        "圖片用的模型",
+        "图片用的模型",
+        "画像に使うモデル",
+        "이미지에 쓰는 모델",
+        "Das Modell für Bilder",
+    ),
     "The model of the session summaries": (
         "對話摘要的模型",
         "会话摘要的模型",

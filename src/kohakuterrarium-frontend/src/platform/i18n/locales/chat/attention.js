@@ -34,7 +34,7 @@ export default {
   "zh-TW": {
     "attention.title": "頻道裡的訊息",
     "attention.hint":
-      "頻道裡的每隻生物都會收到每則訊息。這裡決定誰立刻讀；其他生物稍後把收到的一起讀，可以省下回合。每個頻道和每個成員都可以另外設定。",
+      "頻道裡的每隻生物都收得到每則訊息。這裡決定誰馬上讀；其他的生物晚一點一起讀，省下幾輪。每個頻道和成員都可以另外設定。",
     "attention.mode": "立刻讀",
     "attention.mode.addressed": "訊息所指的生物",
     "attention.mode.everyone": "所有生物",
@@ -44,12 +44,12 @@ export default {
     "attention.of.named": "只在被點名時",
     "attention.means.addressed":
       "用 @ 點名或回覆到的生物。你沒有點名時，是正在對話的那些；沒有誰在對話就是所有生物。@all 是所有生物。",
-    "attention.means.everyone": "每則訊息都讓每隻在聽的生物開始一個回合。",
-    "attention.means.named": "沒被點名的生物，要等別的事讓它開始回合時才一起讀。",
+    "attention.means.everyone": "每則訊息都讓每隻在聽的生物開始一輪。",
+    "attention.means.named": "沒點到名的生物，要等別的事讓它開始一輪時才順便讀。",
     "attention.quiet_seconds": "其他生物：安靜多久後",
     "attention.messages": "或累積幾則",
     "attention.pause_seconds": "最多每隔",
-    "attention.active_turns": "在對話中：最近幾回合內寫過",
+    "attention.active_turns": "在對話中：最近幾輪內寫過",
     "attention.minutes": "{n} 分鐘",
     "attention.seconds": "{n} 秒",
     "attention.asAbove": "{value}（跟整體一樣）",

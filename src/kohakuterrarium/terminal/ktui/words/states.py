@@ -263,6 +263,27 @@ WORDS = {
         "기본 모델",
         "Standardmodell",
     ),
+    "Model for pictures": (
+        "圖片用的模型",
+        "图片用的模型",
+        "画像に使うモデル",
+        "이미지에 쓰는 모델",
+        "Modell für Bilder",
+    ),
+    "Last pictures": (
+        "最近的圖片",
+        "最近的图片",
+        "直近の画像",
+        "최근 이미지",
+        "Letzte Bilder",
+    ),
+    "How many of the last pictures go along…": (
+        "最近的圖片要一起送幾張…",
+        "最近的图片要一起发几张…",
+        "直近の画像を何枚一緒に送るか…",
+        "최근 이미지를 몇 장 함께 보낼지…",
+        "Wie viele der letzten Bilder mitgehen…",
+    ),
     "Model for compaction": (
         "壓縮用的模型",
         "压缩用的模型",

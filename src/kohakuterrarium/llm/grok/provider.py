@@ -19,7 +19,7 @@ class GrokSubscriptionProvider(OpenAIProvider):
     """Use Grok CLI or OpenCode OAuth access with xAI's compatible chat API."""
 
     provider_name = "grok-subscription"
-    provider_native_tools = frozenset({"grok_image_gen", "video_gen"})
+    provider_native_tools = frozenset({"image_gen", "video_gen"})
     plays = frozenset()
 
     def __init__(

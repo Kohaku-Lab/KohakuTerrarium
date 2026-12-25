@@ -10,7 +10,7 @@ export default {
     "configNotes.of": "{names}：{note}",
     "configNotes.more": "還有 {n} 項",
     "configNotes.less": "收起",
-    "configNotes.close": "在這個工作階段不再顯示",
+    "configNotes.close": "在這段對話不再顯示",
   },
   "zh-CN": {
     "configNotes.of": "{names}：{note}",

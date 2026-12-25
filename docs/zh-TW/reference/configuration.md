@@ -330,7 +330,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 - `trigger`：讓生物可以在執行中自己裝上這種觸發器。`name` 必須與觸發器的 `setup_tool_name` 相符。出廠 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：從 `module` + `class` 載入類別。
 
-供應商原生工具依目前後端的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
+供應商原生工具依目前後端的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是用 ChatGPT 或 Grok 訂閱的生物得到的 `image_gen`（這些 backend 提供的一般工具）。
 
 簡寫：
 
@@ -1003,6 +1003,11 @@ Drive 記錄保持按使用者隔離。
 version: 3
 default_model: <preset name>
 compact_model: <preset name>   # 選用：壓縮用的模型
+picture_model: gemini/gemini-nano-banana-3   # 選用：畫圖的模型；不寫：用已經登入或有金鑰的服務
+last_pictures: 2               # 選用：最近幾張圖片一起送；不寫：由生物決定
+picture_models:                # 選用：你自己加的模型，依供應商；值是格式
+  my-relay:
+    some-painter: gemini       # 或 openai
 compact_when_idle: 100000      # 選用：從這麼多 token 起壓縮閒置的對話；0 或不寫：從不
 
 # 選用：依 subagent 最終名稱精確匹配的預設模型 selector。

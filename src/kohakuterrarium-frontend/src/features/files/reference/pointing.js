@@ -6,7 +6,9 @@
  * what the model reads (`core/incoming/pointing.py`).
  */
 
-export const POINTING_MIME = "application/vnd.kt.pointing+json"
+import { POINTING_MIME } from "@/state/message/answered"
+
+export { POINTING_MIME }
 
 const AREA_OF = ["canvas", "img", "video", "page"]
 const MAX_LABEL = 40

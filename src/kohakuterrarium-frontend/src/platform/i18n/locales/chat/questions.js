@@ -73,7 +73,7 @@ export default {
     "question.listEmpty": "沒有事情在等你。",
     "question.waits": "停下來等你回答",
     "question.goesOn": "它先繼續做，你想到再回答就好",
-    "question.reading": "還沒回答；開啟這段對話就能回答",
+    "question.reading": "還沒回答；打開這段對話就能回答",
     "question.yes": "是",
     "question.yesWith": "是，附上 {n} 則意見",
     "question.no": "不要，或先不要",

@@ -30,7 +30,7 @@ export default {
       "長對話一段時間沒人說話時，在供應商的快取到期前做一次摘要，回來繼續時比較省。只在真的比較省時才做。適用於供應商說明了快取保留多久的模型：Anthropic 或 OpenRouter 的 Claude、使用 API 金鑰的 GPT-5.6 及之後的模型。和每次壓縮一樣，可能會少掉一些細節。",
     "compactIdle.from": "起始 token 數",
     "compactIdle.creatureHint":
-      "從這個 Token 數起，在供應商的快取到期前壓縮。0 = 從不，留空 = 依照設定。",
+      "從這麼多 token 起，在供應商的快取到期前壓縮。0 = 不做，留空 = 照設定。",
   },
   "zh-CN": {
     "modelChoice.another": "另选模型",

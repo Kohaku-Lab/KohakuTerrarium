@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="programs.length" data-test="phone-programs">
+  <SettingsGroup v-if="programs.length" data-place="app-programs" data-test="phone-programs">
     <SettingsRow :title="t('phonePrograms.title')" :hint="names">
       <KButton size="sm" icon="i-carbon-document" data-test="phone-programs-show" @click="open = true">{{ t("phonePrograms.show") }}</KButton>
     </SettingsRow>

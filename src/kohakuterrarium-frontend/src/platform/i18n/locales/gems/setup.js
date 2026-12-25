@@ -79,12 +79,12 @@ export default {
     "gems.setup.steps": "步驟",
     "gems.setup.step1": "它是誰",
     "gems.setup.step1About":
-      "Gems 會自己醒來，每天至少一次，找有用的事，然後去做。常常找不到，那它就不說話。也可以問它 KT 怎麼用，或叫它幫你改設定。",
+      "Gems 會自己醒來，每天至少一次，找些有用的事來做；沒什麼事時，它不會吵你。也可以問它 KT 怎麼用，或叫它幫你改設定。",
     "gems.setup.step2": "它做什麼",
     "gems.setup.reach":
-      "這個 KT 的每個工作階段和專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",
+      "這個 KT 的每段對話和每個專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",
     "gems.setup.reachAccount":
-      "你帳號裡的每個工作階段和專案它都看得到，以後新增的也是。你的帳號能開的檔案，它都能讀。",
+      "你帳號裡的每段對話和每個專案它都看得到，以後新增的也是。你的帳號能開的檔案，它都能讀。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪隻生物為底",
     "gems.setup.ownCreature": "KT 內建的生物",
@@ -96,7 +96,7 @@ export default {
     "gems.setup.connect": "連接模型",
     "gems.setup.standardModel": "預設模型（{name}）",
     "gems.setup.length": "對話留多長",
-    "gems.setup.lengthTokens": "最多 {n}K Token",
+    "gems.setup.lengthTokens": "最多 {n}K token",
     "gems.setup.lengthWhole": "模型裝得下多少就留多少",
     "gems.setup.lengthHint":
       "它每次醒來都會重讀整段對話，短一點比較省。較舊的部分會整理成摘要，模型裝不下這麼多時會更早整理；記憶和清單都留著。",
@@ -124,12 +124,12 @@ export default {
     "gems.rhythm.steady": "一件接一件",
     "gems.rhythm.steadyAbout": "清單上還有事，一小時內就接下一件。",
     "gems.month.usd": "每月約 {usd} 美元",
-    "gems.month.tokens": "每月約 {tokens} 個 Token",
+    "gems.month.tokens": "每月約 {tokens} 個 token",
     "gems.month.guessUsd":
-      "每月約 {tokens} 個 Token、{usd} 美元。這是估計，等它醒過幾次就照實際的算。",
-    "gems.month.guess": "每月約 {tokens} 個 Token。這是估計，等它醒過幾次就照實際的算。",
-    "gems.month.measuredUsd": "照最近幾天算，每月約 {tokens} 個 Token、{usd} 美元。",
-    "gems.month.measured": "照最近幾天算，每月約 {tokens} 個 Token。",
+      "每月約 {tokens} 個 token、{usd} 美元。這是估計，醒過幾次後就改用實際數字。",
+    "gems.month.guess": "每月約 {tokens} 個 token。這是估計，醒過幾次後就改用實際數字。",
+    "gems.month.measuredUsd": "照最近幾天算，每月約 {tokens} 個 token、{usd} 美元。",
+    "gems.month.measured": "照最近幾天算，每月約 {tokens} 個 token。",
     "gems.setup.dotFixed": "固定時間",
     "gems.setup.dotOwn": "它自己定的（舉例）",
     "gems.setup.times": "固定醒來的時間",
@@ -145,7 +145,7 @@ export default {
     "gems.setup.startHint": "它會馬上醒來看一圈。這些以後都能改。",
     "gems.settings.saveHint": "從它下次醒來起生效。",
     "gems.settings.remove": "移除 {name}",
-    "gems.settings.removeHint": "它的日記和清單會刪掉，工作階段都會留著。",
+    "gems.settings.removeHint": "它的日記和清單會刪掉，對話紀錄都留著。",
   },
   "zh-CN": {
     "gems.setup.steps": "步骤",

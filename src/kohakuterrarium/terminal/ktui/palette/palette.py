@@ -115,7 +115,11 @@ class Palette:
         if cid not in modules.loaded:
             await modules.load(cid)
             self.reread()
-        await asyncio.gather(shell.kept.load(), shell.asks.load(shell.focused))
+        await asyncio.gather(
+            shell.kept.load(),
+            shell.asks.load(shell.focused),
+            shell.draws.load(shell.focused),
+        )
         self.reread()
 
     def reread(self) -> None:
@@ -393,6 +397,8 @@ class Palette:
                 shell.spawn(shell.settings.use_model(shell.focused, which))
             case "asks" if which in shell.entries:
                 shell.spawn(shell.asks.open(shell.entries[which]))
+            case "draws" if which in shell.entries:
+                shell.spawn(shell.draws.open(shell.entries[which]))
             case "offer":
                 shell.spawn(shell.models.use(shell.focused, which))
             case "plugin":

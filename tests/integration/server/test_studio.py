@@ -2008,7 +2008,7 @@ class TestStudioIntegration:
             } == set(baseline_backends)
             assert grok["backend_type"] == "grok-subscription"
             assert grok["provider_native_tools"] == [
-                "grok_image_gen",
+                "image_gen",
                 "video_gen",
             ]
             studio.identity.llm.save_backend(

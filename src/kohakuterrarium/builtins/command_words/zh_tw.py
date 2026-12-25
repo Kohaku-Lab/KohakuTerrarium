@@ -52,7 +52,6 @@ WORDS = {
     ),
     "<name>": "<名稱>",
     "<text>": "<內容>",
-    "List models or switch: /model [name]": "列出模型或切換：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 供應商原生工具）。/module enable|disable|set|edit|reset <name> …"
     ),

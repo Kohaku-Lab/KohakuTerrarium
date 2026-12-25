@@ -313,9 +313,10 @@ class TestSidecarFamilyOccupancy:
         real_unlink = os.unlink
 
         def spy_unlink(target):
-            unlinks.append(target)
-            assert GATE.snapshot(main).legacy_active == 1
-            assert GATE.snapshot(main).new_active == 0
+            if Path(target).name == sidecar.name:
+                unlinks.append(target)
+                assert GATE.snapshot(main).legacy_active == 1
+                assert GATE.snapshot(main).new_active == 0
             return real_unlink(target)
 
         monkeypatch.setattr(mut.os, "unlink", spy_unlink)
@@ -501,8 +502,9 @@ class TestEnrollmentOrder:
             return lease
 
         def spy_unlink(target):
-            order.append("unlink")
-            assert GATE.snapshot(path).legacy_active == 1
+            if Path(target).name == path.name:
+                order.append("unlink")
+                assert GATE.snapshot(path).legacy_active == 1
             return real_unlink(target)
 
         monkeypatch.setattr(family, "acquire_legacy", spy_acquire)

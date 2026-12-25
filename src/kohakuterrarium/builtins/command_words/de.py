@@ -62,9 +62,6 @@ WORDS = {
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
-    "List models or switch: /model [name]": (
-        "Modelle auflisten oder wechseln: /model [name]"
-    ),
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "Moduloptionen zur Laufzeit auflisten, ansehen, ein-/ausschalten oder bearbeiten (Plugins, Werkzeuge, Anbieter-Werkzeuge). /module enable|disable|set|edit|reset <name> …"
     ),

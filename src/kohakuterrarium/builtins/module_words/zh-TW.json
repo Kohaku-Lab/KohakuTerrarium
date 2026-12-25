@@ -1,5 +1,5 @@
 {
-  "settings.moduleInfo.native_tool.image_gen": "使用 Codex 產生或編輯圖片。",
+  "settings.moduleInfo.native_tool.image_gen": "用你選的模型產生或修改圖片。",
   "settings.moduleInfo.plugin.browser": "讓生物用 browser_* 工具操作 Chromium 瀏覽器。",
   "settings.moduleInfo.plugin.browser.action_timeout_s.doc": "例如點擊一個還沒出現的按鈕。",
   "settings.moduleInfo.plugin.browser.action_timeout_s.label": "等一個操作（秒）",
@@ -135,7 +135,6 @@
   "settings.moduleInfo.tool.edit": "用 diff 或一次搜尋取代來修改檔案。",
   "settings.moduleInfo.tool.glob": "依路徑樣式尋找檔案，新的在前。",
   "settings.moduleInfo.tool.grep": "用正規表示式搜尋檔案內容。",
-  "settings.moduleInfo.tool.grok_image_gen": "使用 xAI 產生或編輯圖片。",
   "settings.moduleInfo.tool.group_add_node": "在它的團隊裡開一隻幫手，可以直接交代第一件事。",
   "settings.moduleInfo.tool.group_channel": "建立、修改、刪除、加入、離開或讀取頻道。",
   "settings.moduleInfo.tool.group_control_node": "啟動、停止、暫停、繼續或終止團隊裡的生物。",
@@ -144,7 +143,7 @@
   "settings.moduleInfo.tool.group_send": "直接傳訊息給團隊裡的一隻生物。",
   "settings.moduleInfo.tool.group_status": "查看團隊：成員、頻道、連線，以及還能開幾隻。",
   "settings.moduleInfo.tool.group_wire": "把一隻生物每輪最後說的話接給另一隻，或取消。",
-  "settings.moduleInfo.tool.image_gen": "使用 Codex 產生或編輯圖片。",
+  "settings.moduleInfo.tool.image_gen": "用你選的模型產生或修改圖片。",
   "settings.moduleInfo.tool.info": "查工具、sub-agent 和 skill 怎麼用。",
   "settings.moduleInfo.tool.mcp_call": "呼叫已連線的 MCP 伺服器的工具。",
   "settings.moduleInfo.tool.mcp_connect": "連線到 MCP 伺服器。",

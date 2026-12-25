@@ -107,31 +107,32 @@ export default {
   },
   "zh-TW": {
     "remote.agents.unused": "還沒有連線過",
-    "remote.way.openai": "OpenAI 的通道",
+    "remote.way.openai": "OpenAI 的 tunnel",
     "remote.agents.way.openai":
       "只給 ChatGPT 用，沒有公開網址。需要 OpenAI 平台帳號，和 OpenAI 的程式 tunnel-client。",
-    "remote.agents.openai.title": "通道 ID",
-    "remote.agents.openai.open": "已開啟。只有 ChatGPT 能從你的通道進來。",
-    "remote.agents.openai.only": "只有 ChatGPT 能從你的通道進來。",
+    "remote.agents.openai.title": "tunnel ID",
+    "remote.agents.openai.open": "已開啟。只有 ChatGPT 能從你的 tunnel 進來。",
+    "remote.agents.openai.only": "只有 ChatGPT 能從你的 tunnel 進來。",
     "remote.agents.openai.1": "打開 chatgpt.com/plugins，按 +，選「Add custom MCP server」。",
-    "remote.agents.openai.2": "在「Connection」選「Tunnel」，再選你的通道，或貼上上面的 ID。",
+    "remote.agents.openai.2": "在「Connection」選「Tunnel」，再選你的 tunnel，或貼上上面的 ID。",
     "remote.agents.openai.3":
       "按「I understand and want to continue」和「Create as a plugin」，再安裝這個外掛。之後在對話裡輸入 @，選 KT。",
     "remote.agents.setupAgain": "重新設定",
-    "remote.setup.tunnel.hint": "在 OpenAI 建立一條通道和一把金鑰，再下載 tunnel-client 並解壓縮：",
-    "remote.setup.tunnel.id": "通道 ID",
+    "remote.setup.tunnel.hint":
+      "在 OpenAI 建立一條 tunnel 和一把金鑰，再下載 tunnel-client 解壓縮：",
+    "remote.setup.tunnel.id": "tunnel ID",
     "remote.setup.tunnel.program": "tunnel-client 的位置；已在 PATH 裡就留空",
     "remote.setup.tunnel.do": "儲存",
     "remote.reason.tunnel_client_missing":
       "這台電腦沒有 tunnel-client，請到 github.com/openai/tunnel-client 下載。",
     "remote.reason.tunnel_client_silent":
       "tunnel-client 沒有回應。請在終端機執行一次看看原因；macOS 可能要你先允許它執行。",
-    "remote.reason.tunnel_id_invalid": "這不是通道 ID，通道 ID 以 tunnel_ 開頭。",
+    "remote.reason.tunnel_id_invalid": "這不是 tunnel ID，tunnel ID 以 tunnel_ 開頭。",
     "remote.reason.openai_key_invalid": "這看起來不是 OpenAI 的金鑰。",
     "remote.reason.program_not_found": "找不到這個程式，請填完整路徑。",
     "remote.reason.openai_refused":
-      "OpenAI 拒絕了這條通道（{detail}）。請檢查通道 ID、金鑰，和金鑰的權限。",
-    "remote.reason.openai_unreachable": "tunnel-client 連不到 OpenAI，原因請看日誌。",
+      "OpenAI 拒絕了這條 tunnel（{detail}）。請檢查 tunnel ID、金鑰和金鑰的權限。",
+    "remote.reason.openai_unreachable": "tunnel-client 連不到 OpenAI，原因看 log。",
     "remote.part.devices": "手機和裝置",
     "remote.part.agents": "agent",
     "remote.agents.intro": "讓 ChatGPT 這類 agent 在這台電腦的資料夾裡工作：讀寫檔案、執行指令。",
@@ -184,8 +185,7 @@ export default {
       "能看到螢幕、使用滑鼠和鍵盤，範圍是設定的「電腦和瀏覽器」裡選的地方。",
     "remote.agents.screen.none": "要先到設定的「電腦和瀏覽器」選一個地方。",
     "remote.agents.manage": "管理 KT",
-    "remote.agents.manage.hint":
-      "看得到所有工作階段，能啟動和停止生物、傳訊息給它們、回答它們的問題。",
+    "remote.agents.manage.hint": "看得到所有對話，能啟動和停止生物、傳訊息給它們、回答它們的問題。",
     "remote.agents.refresh": "改了之後，要在 ChatGPT 或 Claude 裡重新整理 KT 的工具，它才看得到。",
     "remote.agents.chatgpt.plans":
       "ChatGPT 商務、企業和教育方案確定能用。其他方案按 + 看看：沒有「Add custom MCP server」，就是你的帳號還不能用，不用到設定裡找。",

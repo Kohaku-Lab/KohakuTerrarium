@@ -13,9 +13,9 @@ export default {
     "marks.hideWhenEnded": "結束後隱藏",
     "marks.hidden": "已隱藏",
     "marks.pinned": "已釘選",
-    "marks.show": "顯示隱藏的工作階段",
-    "marks.stopShowing": "不再顯示隱藏的工作階段",
-    "marks.count": "隱藏的工作階段：{n}",
+    "marks.show": "顯示隱藏的對話",
+    "marks.stopShowing": "不再顯示隱藏的對話",
+    "marks.count": "隱藏的對話：{n}",
     "marks.failed": "無法儲存：{message}",
   },
   "zh-CN": {

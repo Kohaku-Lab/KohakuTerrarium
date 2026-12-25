@@ -14,7 +14,7 @@ describe("i18n helpers", () => {
 
   it("interpolates message parameters", () => {
     expect(translate("zh-CN", "sessions.total", { count: 12 })).toBe("共 12 个会话")
-    expect(translate("zh-TW", "sessions.total", { count: 12 })).toBe("共 12 個工作階段")
+    expect(translate("zh-TW", "sessions.total", { count: 12 })).toBe("共 12 段對話")
     expect(translate("ja", "sessions.total", { count: 12 })).toBe("全 12 件のセッション")
     expect(translate("ko", "sessions.total", { count: 12 })).toBe("총 12개 세션")
   })

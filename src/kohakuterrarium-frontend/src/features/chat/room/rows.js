@@ -139,6 +139,12 @@ const withoutUi = (text, word) =>
 /** The text of a message to read outside its row, inline UI as a short word. */
 export const readableOf = (row) => withoutUi(textOf(row), INLINE_UI)
 
+/** What `text` says without its inline UI; one that is only that is named. */
+export const spokenOf = (text) => withoutUi(text, "").trim() || (text.trim() && INLINE_UI)
+
+/** The letters of a `text` in Markdown, by which one is found in another. */
+export const lettersOf = (text) => plainLine(spokenOf(text)).replace(/\s+/g, "")
+
 /** The text of a message to copy, without inline UI; one that is only that stays as written. */
 export function copyableOf(row) {
   const text = textOf(row)
@@ -234,7 +240,7 @@ export function callOf(row, { tool, text }) {
 }
 
 /** The turn of each row; one without a number belongs to the turn that goes on below it. */
-function turnsOf(rows) {
+export function turnsOf(rows) {
   const turns = rows.map((row) => row.turnIndex)
   for (let at = turns.length - 2; at >= 0; at--) turns[at] ??= turns[at + 1]
   return turns

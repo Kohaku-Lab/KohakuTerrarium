@@ -12,7 +12,7 @@ export default {
   },
   "zh-TW": {
     "request.status": "伺服器回傳了錯誤 {status}。",
-    "request.noAnswer": "連不到伺服器。",
+    "request.noAnswer": "連不到伺服器，請確認 KT 還在執行。",
     "request.late": "伺服器太久沒有回應。",
   },
   ja: {

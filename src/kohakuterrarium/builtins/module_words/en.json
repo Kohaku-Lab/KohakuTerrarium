@@ -1,5 +1,5 @@
 {
-  "settings.moduleInfo.native_tool.image_gen": "Generate or edit images with Codex.",
+  "settings.moduleInfo.native_tool.image_gen": "Generate or edit images with the model you chose.",
   "settings.moduleInfo.plugin.browser": "Lets the creature use a Chromium browser with browser_* tools.",
   "settings.moduleInfo.plugin.browser.action_timeout_s.doc": "Such as a click on a button that is not there yet.",
   "settings.moduleInfo.plugin.browser.action_timeout_s.label": "Wait for an action (seconds)",
@@ -108,8 +108,7 @@
   "settings.moduleInfo.plugin.ui.view": "Lets the creature propose another view of the page, which you apply or not.",
   "settings.moduleInfo.plugin.ui.view.timeout_s.doc": "How long a proposal waits for you, from 5 to 600. Leave blank for 120.",
   "settings.moduleInfo.plugin.ui.view.timeout_s.label": "Time to answer (seconds)",
-  "settings.moduleInfo.tool.grok_image_gen": "Generate or edit images with xAI.",
-  "settings.moduleInfo.tool.image_gen": "Generate or edit images with Codex.",
+  "settings.moduleInfo.tool.image_gen": "Generate or edit images with the model you chose.",
   "settings.moduleInfo.tool.video_gen": "Generate videos from a prompt with xAI.",
   "settings.moduleInfo.tool.web_fetch": "Read a known URL and return its content as Markdown.",
   "settings.moduleInfo.tool.web_search": "Search the web for titles, links and summaries.",

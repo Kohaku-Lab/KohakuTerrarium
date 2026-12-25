@@ -334,11 +334,13 @@ ENTRIES = (
     setting(
         "software",
         "version",
-        "The version of KT, updating it and going back.",
+        "The version of KT, updating it and going back. In the app of a phone also which "
+        "programs came with it, and their licences.",
         _version,
         "app-update",
         host=False,
-        words=("update", "rollback"),
+        words=("update", "rollback", "licence", "license"),
+        cards=("app-programs",),
         by_user=NOTHING,
     ),
     setting(
