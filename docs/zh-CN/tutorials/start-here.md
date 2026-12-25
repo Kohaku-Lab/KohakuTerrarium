@@ -25,7 +25,7 @@ KohakuTerrarium 让 AI 模型在你的电脑上做事：读文件、改文件、
 
 1. 按照[快速开始](../guides/getting-started.md)的第 1、2 步安装，并连接一个模型。模型就是回答你的 AI：可以用你的 ChatGPT 或 Claude 等账号，也可以用自己电脑上的。设置时会问你，生物改东西前要不要先问。
 2. 设置完，对话就会打开。请它做一件真的事，例如整理一个文件夹里的文件。
-3. 关掉，再把同一段对话打开。你开的每一段对话，连同里面的生物，叫一个**会话**。[会话与恢复](../guides/sessions.md)有各种打开的方法。
+3. 关掉，再把同一个对话打开。你每开一个对话，聊天记录和里面的生物都一起保存下来，在 KT 里这叫一个**对话**（session）。[对话与继续](../guides/sessions.md)讲了各种打开它的方法。
 
 还没有任何模型的账号？设置时在选项里选演示，在练习文件夹里看五堂短课。那里的回答是事先写好的，可以认识界面，但不能真的替你做事。
 
@@ -41,7 +41,7 @@ KohakuTerrarium 让 AI 模型在你的电脑上做事：读文件、改文件、
 
 1. [从零做一只生物](creature-from-scratch.md)：每次加一样，看它多了什么。
 2. [行为该放在哪里](thinking-in-modules.md)：哪些事由模型决定，哪些事每次都要发生。
-3. [第一个 Trigger](first-trigger.md)：没有人打字，也能让它开始工作。
+3. [第一个触发器](first-trigger.md)：没有人打字，也能让它开始工作。
 
 每一页都有练习：换一个情况，你来回答，后面附参考答案。答得出来就往下走，答不出来就把那一页再看一遍。
 
@@ -53,20 +53,20 @@ KohakuTerrarium 让 AI 模型在你的电脑上做事：读文件、改文件、
 
 需要会写 Python（3.12 以上），看得懂 `async` 和 `await`。不需要先学网页界面。
 
-1. 按照[第一次 Python 嵌入](first-python-embedding.md)的第 1 步，用 `pip` 安装，连接一个模型。
+1. 按照[第一次从 Python 使用](first-python-embedding.md)的第 1 步，用 `pip` 安装，连接一个模型。
 2. 做第 2 步：跑一次，拿到结果。你会看到成功和失败怎么分，以及怎么停止。
 3. 后面几步要用到再做：实时显示、你自己写的工具、保存和恢复。
 
 以后需要时再看：
 
-- 想把几只生物接成一段流程：[组合](../guides/composition.md)。
-- 想让它用你自己写的 Python 函数：[第一次 Python 嵌入](first-python-embedding.md)的“第 4 步”。
+- 想把几只生物接成一段流程：[组合代数](../guides/composition.md)。
+- 想让它用你自己写的 Python 函数：[第一次从 Python 使用](first-python-embedding.md)的第 4 步。
 - 想知道生物的配置文件怎么写：上面的“自己做一只”。
 
 ## 我只是来查东西
 
 - 要完成某件事：[使用指南](../guides/README.md)。
 - 要查某个命令或字段：[参考](../reference/README.md)。
-- 想知道为什么这样设计：[核心概念](../concepts/README.md)。
-- 想先看它适不适合：[边界](../concepts/boundaries.md)。
-- 要改 KohakuTerrarium 本身：[开发](../dev/README.md)。
+- 想知道为什么这样设计：[概念](../concepts/README.md)。
+- 想先看它适不适合：[适用范围](../concepts/boundaries.md)。
+- 要改 KohakuTerrarium 本身：[开发指南](../dev/README.md)。

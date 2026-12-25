@@ -38,7 +38,7 @@ KohakuTerrarium 是一个做 Agent 的框架。用它做出来的是能干活的
 - [从这里开始](tutorials/start-here.md)
 - [从零做一只生物](tutorials/creature-from-scratch.md)
 - [行为该放在哪里](tutorials/thinking-in-modules.md)
-- [第一个 Trigger](tutorials/first-trigger.md)
+- [第一个触发器](tutorials/first-trigger.md)
 - [第一只生物](tutorials/first-creature.md)
 - [第一个生态瓶](tutorials/first-terrarium.md)
 - [第一次从 Python 使用](tutorials/first-python-embedding.md)
