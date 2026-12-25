@@ -288,7 +288,7 @@ export default {
     "room.members": "구성원: {n}",
     "room.waiting": "답을 기다리는 중:",
     "room.stop": "{name} 중지",
-    "room.stopTeam": "여기서 작업 중인 모두 멈추기",
+    "room.stopTeam": "여기서 작업 중인 크리처 모두 중지",
     "room.find": "#{channel}에서 찾기",
     "room.findNone": "찾은 것이 없습니다",
     "room.findMore": "최근 것부터 보여 줍니다. 단어를 더 넣으면 이전 것도 찾습니다.",
