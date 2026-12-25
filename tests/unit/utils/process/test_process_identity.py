@@ -16,12 +16,16 @@ from kohakuterrarium.utils.process.identity import (
     is_running,
     match,
 )
+from tests.helpers.waiting import wait_until_sync
 
 _SLEEP = [sys.executable, "-c", "import time; time.sleep(120)"]
 
 
 @pytest.fixture
 def child():
+    # ``ps`` knows whole seconds only: the child begins in a later one than this process.
+    later = created_at(os.getpid()) + timedelta(seconds=1)
+    wait_until_sync(lambda: datetime.now(timezone.utc) > later, what="the next second")
     before = datetime.now(timezone.utc)
     process = subprocess.Popen(_SLEEP)
     process.started = before
@@ -78,8 +82,9 @@ def test_a_process_that_only_waits_to_be_reaped_has_ended():
     process = subprocess.Popen([sys.executable, "-c", ""], stdout=subprocess.PIPE)
     process.stdout.read()
     try:
-        os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)
-        assert not is_running(process.pid)
+        # Nobody reaps it here, so it stays in the list of processes.
+        wait_until_sync(lambda: not is_running(process.pid), what="its end")
+        assert process.returncode is None
     finally:
         process.communicate()
 
