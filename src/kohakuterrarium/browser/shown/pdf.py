@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from kohakuterrarium.browser.snapshot import Node, normalize
+from kohakuterrarium.utils.pdf.text import page_parts
 
 PDF_TYPE = "application/pdf"
 TYPE_JS = "() => document.contentType"
@@ -77,6 +78,10 @@ def pdf_nodes(encoded: Any) -> list[Node]:
 
 
 def _paragraphs(page: Any) -> list[Node]:
-    blocks = [block[4] for block in page.get_text("blocks") if block[6] == 0]
+    blocks = [
+        text
+        for part in page_parts(page)
+        for text in (part.split("\n") if part.startswith("| ") else [part])
+    ]
     said = [text for text in map(normalize, blocks) if text] or [_NOTHING]
     return [Node(kind="text", role="text", value=text) for text in said]

@@ -125,6 +125,13 @@ def is_deletion(event: dict[str, Any]) -> bool:
     )
 
 
+def is_by_others(event: dict[str, Any]) -> bool:
+    """Whether a session event records a change of a pearl by another than its maker."""
+    return event.get("type") == EVENT_TYPE and (
+        event.get("made_by") == "user" or bool(event.get("by"))
+    )
+
+
 async def publish_version(agent: Any, version: dict[str, Any]) -> None:
     """Send ``version`` to the agent's outputs, whose session output records it.
 

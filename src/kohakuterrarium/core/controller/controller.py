@@ -43,7 +43,7 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.given.reader import GivenFiles
-from kohakuterrarium.core.given.unseen import llm_sees, without_pictures
+from kohakuterrarium.core.given.unseen import llm_hears, llm_sees, without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
@@ -55,6 +55,7 @@ from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.media.sounds import without_sounds
 from kohakuterrarium.llm.message import (
     ContentPart,
     ImagePart,
@@ -718,6 +719,8 @@ class Controller:
             messages = await asyncio.to_thread(
                 without_pictures, messages, self.session_store
             )
+
+        messages = without_sounds(messages, frozenset(llm_hears(self.llm).values()))
 
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []

@@ -17,14 +17,15 @@ _LOOK_S = 2.0
 _LATE_S = 5.0
 
 
+# On a Mac this one goes on while the computer sleeps, unlike ``time.monotonic``.
+_ELAPSED = {"linux": "CLOCK_BOOTTIME", "darwin": "CLOCK_MONOTONIC"}.get(sys.platform)
+
+
 def elapsed() -> float:
     """Seconds since some moment; a sleep counts, a changed clock does not."""
-    if sys.platform == "linux":
-        return time.clock_gettime(time.CLOCK_BOOTTIME)
-    if sys.platform == "darwin":
-        # Unlike ``time.monotonic`` it goes on while the computer sleeps.
-        return time.clock_gettime(time.CLOCK_MONOTONIC)
-    return time.monotonic()
+    if _ELAPSED is None:
+        return time.monotonic()
+    return time.clock_gettime(getattr(time, _ELAPSED))
 
 
 class AwakeTime:
@@ -39,6 +40,8 @@ class AwakeTime:
         self._lock = threading.Lock()
         self._seen: float | None = None
         self._stood = 0.0
+        # Never set: the thread waits for it between two looks.
+        self._over = threading.Event()
 
     def __call__(self) -> float:
         """Now, on a clock that stands still with this process."""
@@ -59,8 +62,7 @@ class AwakeTime:
         return self._stood
 
     def _look_on(self) -> None:
-        while True:
-            time.sleep(_LOOK_S)
+        while not self._over.wait(_LOOK_S):
             self()
 
 

@@ -45,48 +45,63 @@ def _manifest(version="1.5.1", plat="linux-x64", abi="cp313") -> dict:
     }
 
 
-# ── _pick_release / _pick_artifact ──────────────────────────────────
+# ── Which release and archive a system gets ─────────────────────────
 
 
-class TestPickers:
-    def test_pick_release_returns_first_when_no_pin(self):
-        m = _manifest()
-        # Add a second, older release.
-        m["releases"].append(
-            {
-                "version": "1.5.0",
-                "build_id": "b0",
-                "artifacts": m["releases"][0]["artifacts"],
-            }
+def _release(version: str, *platforms: str, abi: str = "cp313") -> dict:
+    artifacts = [
+        _manifest(version, plat, abi)["releases"][0]["artifacts"][0]
+        for plat in platforms
+    ]
+    return {"version": version, "build_id": "b", "artifacts": artifacts}
+
+
+@pytest.mark.parametrize(
+    ("plat", "pinned", "expected"),
+    [
+        ("linux-x64", None, "3.0.0"),
+        # a release goes out before its macOS files are there
+        ("macos-arm64", None, "2.9.0"),
+        ("linux-x64", "2.9.0", "2.9.0"),
+        ("macos-arm64", "3.0.0", _f.FeedError),
+        ("linux-x64", "9.9.9", _f.FeedError),
+        ("macos-x64", None, _f.FeedError),
+        ("win-x64", None, _f.OtherPythonError),
+    ],
+)
+def test_a_system_gets_the_newest_release_with_files_for_it(
+    monkeypatch, cfg_home, plat, pinned, expected
+):
+    manifest = {
+        "schema": 1,
+        "channel": "stable",
+        "releases": [
+            _release("3.0.0", "linux-x64"),
+            _release("2.9.0", "linux-x64", "macos-arm64"),
+        ],
+    }
+    # a newer Python is something to say, not a reason to offer an older release
+    manifest["releases"][0]["artifacts"] += _release("3.0.0", "win-x64", abi="cp314")[
+        "artifacts"
+    ]
+    manifest["releases"][1]["artifacts"] += _release("2.9.0", "win-x64")["artifacts"]
+    settings = _s.AppSettings(channel="stable", pinned_version=pinned)
+    if isinstance(expected, str):
+        target = _f.pick_target(
+            manifest, settings, platform_tag=plat, py_abi_tag="cp313"
         )
-        rel = _f._pick_release(m, pinned=None)
-        assert rel["version"] == "1.5.1"
-
-    def test_pick_release_honours_pin(self):
-        m = _manifest()
-        m["releases"].append(
-            {
-                "version": "1.5.0",
-                "build_id": "b0",
-                "artifacts": m["releases"][0]["artifacts"],
-            }
-        )
-        rel = _f._pick_release(m, pinned="1.5.0")
-        assert rel["version"] == "1.5.0"
-
-    def test_pick_release_missing_pin_raises(self):
-        with pytest.raises(_f.FeedError):
-            _f._pick_release(_manifest(), pinned="9.9.9")
-
-    def test_pick_artifact_matches_plat_and_abi(self):
-        m = _manifest(plat="linux-x64", abi="cp313")
-        art = _f._pick_artifact(m["releases"][0], "linux-x64", "cp313")
-        assert art["sha256"] == "f" * 64
-
-    def test_pick_artifact_no_match_raises(self):
-        m = _manifest(plat="linux-x64", abi="cp313")
-        with pytest.raises(_f.FeedError):
-            _f._pick_artifact(m["releases"][0], "win-x64", "cp313")
+        assert (target.version, target.platform) == (expected, plat)
+        assert target.url == f"https://example.test/{expected}/x.tar.zst"
+    else:
+        with pytest.raises(expected) as raised:
+            _f.pick_target(manifest, settings, platform_tag=plat, py_abi_tag="cp313")
+        assert type(raised.value) is expected
+    # what a package manager's KT is told about
+    monkeypatch.setattr(_f, "current_platform_tag", lambda: plat)
+    _patch_urlopen(monkeypatch, json.dumps(manifest).encode("utf-8"))
+    if pinned is None and plat != "macos-x64":
+        told = {"macos-arm64": "2.9.0"}.get(plat, "3.0.0")
+        assert _f.newest_version(settings) == told
 
 
 # ── Manifest URL composition ────────────────────────────────────────

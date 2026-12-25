@@ -204,6 +204,13 @@ WORDS = {
         "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
         "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     ),
+    "{service} refused the sound, so the work goes on without it.": (
+        "{service} 拒絕了音訊檔，所以略過它，繼續做下去。",
+        "{service} 拒绝了音频文件，所以跳过它，继续做下去。",
+        "{service} が音声を拒否したため、音声なしで続けます。",
+        "{service}에서 오디오를 거부해 오디오 없이 계속합니다.",
+        "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
+    ),
     "This turn was cut off before it was done.": (
         "這一輪還沒做完就中斷了。",
         "这一轮还没做完就中断了。",

@@ -14,7 +14,8 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
-    picture_note,
+    left_out_note,
+    takes_sounds_out,
 )
 from kohakuterrarium.core.budget import BudgetExhausted, IterationBudget
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
@@ -574,9 +575,10 @@ class SubAgent:
             self.llm._overflow_rescue = self.compact_manager.rescue_overflow
 
     def _repair_content(self, repair: ContextRepair) -> None:
+        sounds = takes_sounds_out(self.conversation, repair)
         changed = apply_context_repair(self.conversation, repair)
         if changed and repair.kind == "strip_media" and self.on_note is not None:
-            note = picture_note(self.llm, changed, repair.reason)
+            note = left_out_note(self.llm, changed, repair.reason, sounds=sounds)
             if self.side is not None:
                 note["side"] = True
             self.on_note({**note, "subagent": self.config.name})

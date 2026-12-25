@@ -3,7 +3,7 @@
 
 use semver::Version;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_updater::{Updater, UpdaterExt};
+use tauri_plugin_updater::{Error, Updater, UpdaterExt};
 
 use crate::settings::ShellSettings;
 
@@ -41,6 +41,12 @@ fn can_install_in_place(linux: bool, appimage: bool) -> bool {
     !linux || appimage
 }
 
+/// Whether a newer release is out whose build for this system is still to come, as the macOS
+/// one can be for hours.
+pub fn not_for_this_system_yet(error: &Error) -> bool {
+    matches!(error, Error::TargetNotFound(_) | Error::TargetsNotFound(_))
+}
+
 /// The updater for the chosen channel.
 pub fn for_app(app: &AppHandle) -> tauri_plugin_updater::Result<Updater> {
     let channel = app.state::<ShellSettings>().get_text("updateChannel");
@@ -49,9 +55,7 @@ pub fn for_app(app: &AppHandle) -> tauri_plugin_updater::Result<Updater> {
         return app.updater();
     }
     let own = own.expect("checked by follows_nightly");
-    let endpoint = NIGHTLY_ENDPOINT
-        .parse()
-        .map_err(tauri_plugin_updater::Error::UrlParse)?;
+    let endpoint = NIGHTLY_ENDPOINT.parse().map_err(Error::UrlParse)?;
     app.updater_builder()
         .endpoints(vec![endpoint])?
         .version_comparator(move |_installed, remote| is_newer_build(&own, &remote.version))
@@ -91,6 +95,14 @@ mod tests {
         assert!(can_install_in_place(false, false));
         assert!(can_install_in_place(true, true));
         assert!(!can_install_in_place(true, false));
+    }
+
+    #[test]
+    fn a_release_without_this_system_is_no_failed_check() {
+        assert!(not_for_this_system_yet(&Error::TargetsNotFound(vec![
+            "darwin-aarch64".into()
+        ])));
+        assert!(!not_for_this_system_yet(&Error::ReleaseNotFound));
     }
 
     #[test]
