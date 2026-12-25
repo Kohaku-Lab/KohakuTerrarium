@@ -434,7 +434,7 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
         ScriptEntry(calls=[("look_at_creature", {})]),
         ScriptEntry("It looks around every morning."),
     ]
-    studio.say("keeper", "Like the watcher, but every 5th")
+    studio.say("keeper", "Like the watcher, but every morning")
     told = _Model.read_by_keeper[-1]
     assert "Triggers: schedule" in told
     # What it has from the one it descends from, and its own.
@@ -448,8 +448,8 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     url = f"/configs/creatures/before-start?{urlencode(at)}"
     told = studio.ask("GET", url)
     assert told["description"] == config["description"]
-    assert datetime.fromtimestamp(told["wakes_at"]).strftime("%d %H:%M") == "05 09:00"
-    assert 0 < told["wakes_at"] - time.time() <= 32 * 24 * 3600
+    assert datetime.fromtimestamp(told["wakes_at"]).strftime("%H:%M") == "09:00"
+    assert 0 < told["wakes_at"] - time.time() <= 31 * 86400
     body = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
     run = studio.ask("POST", "/sessions/active/agents", **body)
     place = f"/sessions/{run['session_id']}/creatures/{run['agent_id']}/triggers"
