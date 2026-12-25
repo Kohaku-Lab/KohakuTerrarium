@@ -77,6 +77,8 @@ class CommandResult:
     data: Any = None
     consumed: bool = True
     success: bool = True
+    # Under which the server tells all who watch of it.
+    answer_id: str = ""
 
 
 class _Running:
@@ -562,6 +564,7 @@ class RemoteAgent:
             error=body.get("error") or None,
             data=body.get("data"),
             success=bool(body.get("success", True)),
+            answer_id=str(body.get("answer_id") or ""),
         )
 
     async def _switch_model(self, selector: str) -> CommandResult:

@@ -100,7 +100,8 @@ that needs a row of its own form passes `draw(row, message, context)` instead of
 What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
-saved conversation show it; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
+already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
 
 When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds the text of the page for it
 (`platform/i18n/locales/toolErrors.js`), and the opened call has what the tool said below. Its test reads the sentences in
