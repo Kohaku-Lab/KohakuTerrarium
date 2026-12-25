@@ -268,7 +268,7 @@ picture is put together from the windows of the desk alone.
   Intel: opening beside the user, typing with Pinyin on, menus, the wheel, waiting, Safari,
   and on Apple silicon words and ktui. Not seen yet: the three points above on signs,
   panels and the end, drags, clicks at an exact point, menus of the right button, the live
-  view, macOS 26. No person has used it.
+  view, sound, macOS 26. No person has used it.
 
 ## The program beside a Linux screen
 

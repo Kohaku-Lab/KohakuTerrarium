@@ -277,7 +277,7 @@ opens with `read` in the same way. See [Give a creature files](giving-files.md#s
 | Linux desktop in Docker or WSL, second Windows seat | Everything that plays there |
 | Android phone | What its apps play; an app may forbid it, as some that stream films do |
 | Windows programs in the background | The programs it opened itself, also those from the Microsoft Store. Never yours, not a program in which you have a window too, nor anything else you hear |
-| Mac programs in the background | The same, from macOS 14.2 on. macOS may ask you once whether KohakuTerrarium may record system audio |
+| Mac programs in the background | The same, from macOS 14.2 on. macOS may ask you once whether KohakuTerrarium may record system audio. Not heard from a real Mac yet |
 | Second screen on Linux | Everything that plays there, once `pulseaudio` or your own sound server and `pulseaudio-utils` are there; the settings show the command. Start the desktop again after that |
 
 **You hear it too.** The button with the loudspeaker above the picture of a desktop plays what
