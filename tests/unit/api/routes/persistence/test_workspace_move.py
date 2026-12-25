@@ -738,7 +738,9 @@ async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch
     async def send_text(text):
         await frames.put(json.loads(text))
 
-    websocket = SimpleNamespace(send_text=send_text, receive_json=asyncio.Event().wait)
+    websocket = SimpleNamespace(
+        send_text=send_text, send_json=frames.put, receive_json=asyncio.Event().wait
+    )
     service = LocalTerrariumService(engine)
     attach = asyncio.create_task(
         attach_io(websocket, service, creature.graph_id, creature.creature_id)
