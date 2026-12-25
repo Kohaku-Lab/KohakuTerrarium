@@ -184,8 +184,7 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
         assert page["saving"] and _said(page["events"]) == whole
         assert _unsaved(page["events"]) == []
         killed = tmp_path / "killed"
-        left = shutil.ignore_patterns("*.lock", "*-shm")
-        copy_of_live(tmp_path / "sessions", killed, ignore=left)
+        copy_of_live(tmp_path / "sessions", killed)
 
     async with Terrarium() as engine:
         await engine.adopt_session(str(killed / Path(path).name))

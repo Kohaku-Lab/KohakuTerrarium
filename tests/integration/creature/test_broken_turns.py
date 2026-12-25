@@ -8,7 +8,6 @@ import asyncio
 import contextlib
 import json
 import re
-import shutil
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -35,6 +34,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
 from tests.helpers.models.fed_llm import FedLLM
+from tests.helpers.sessions.live_copy import copy_of_live
 from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until
 
@@ -264,7 +264,6 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     llm = ScriptedLLM([first, child])
     llm.script += [slow, slow]
     copy = tmp_path / "copy"
-    copy.mkdir()
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
         agent = creature.agent
@@ -281,10 +280,7 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
             return {"tool_result", "subagent_result"} <= set(kinds)
 
         await wait_until(lambda: ended() and llm.call_count >= 3, timeout=30)
-        for part in (tmp_path / "sessions").glob("*.kohakutr*"):
-            if part.name.endswith((".lock", "-shm")):
-                continue
-            shutil.copy(part, copy / part.name)
+        copy_of_live(tmp_path / "sessions", copy)
         agent.interrupt()
         await turn
 
@@ -447,7 +443,7 @@ class _Ends(BasePlugin):
 
 
 class _CopiesAtTheEnd(BaseOutputModule):
-    """Copies the session file as the first turn ends, as a cut power line leaves it."""
+    """Copies the folder of the session as the first turn ends, as a cut power line leaves it."""
 
     def __init__(self, path, to) -> None:
         super().__init__()
@@ -457,10 +453,8 @@ class _CopiesAtTheEnd(BaseOutputModule):
         """Only the end matters here."""
 
     async def on_processing_end(self) -> None:
-        if any(self.to.iterdir()):
-            return
-        for part in self.path.parent.glob(f"{self.path.name}*"):
-            shutil.copy2(part, self.to / part.name)
+        if not self.to.exists():
+            copy_of_live(self.path.parent, self.to)
 
 
 async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
@@ -470,8 +464,8 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
     release, begun = asyncio.Event(), asyncio.Event()
     calls = [ScriptEntry(match="go", calls=[("deaf", {})]) for _ in range(2)]
     config = _write_config(tmp_path, tool_format="native")
-    path, cut = tmp_path / "whole.kohakutr", tmp_path / "cut"
-    cut.mkdir()
+    path, cut = tmp_path / "saved" / "whole.kohakutr", tmp_path / "cut"
+    path.parent.mkdir()
     ends = _Ends()
     async with Terrarium() as engine, _set_at_the_end(release):
         creature = await engine.add_creature(

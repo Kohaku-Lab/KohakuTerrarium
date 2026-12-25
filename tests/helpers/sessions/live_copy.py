@@ -5,9 +5,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 TRIES = 10
+#: Shared memory and locks, which a kill leaves worthless and Windows does not let read.
+NOT_LEFT = shutil.ignore_patterns("*-shm", "*.lock")
 
 
-def copy_of_live(source: Path, target: Path, ignore: Callable | None = None) -> None:
+def copy_of_live(source: Path, target: Path, ignore: Callable = NOT_LEFT) -> None:
     """Copy ``source`` to the new folder ``target`` as a kill of KT now would leave it.
 
     A file that goes while it is copied, as the ``-wal`` of a database that is closed,
