@@ -12,6 +12,7 @@ from typing import Any
 from kohakuterrarium.core.config.secrets.home import hidden_config, hidden_options
 from kohakuterrarium.core.config.secrets.marks import hide
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.session.store.team.steps import BEFORE_KEY, CONFIG_PREFIX
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.watched import WatchedTable
@@ -32,18 +33,28 @@ def _of_manifest(manifest: Any, hidden: _Hide) -> Any:
     creatures = manifest.get("creatures") if isinstance(manifest, dict) else None
     if not isinstance(creatures, (list, tuple)):
         return manifest
-    new = [
-        (
-            {**one, CONFIG_KEY: snapshot}
-            if isinstance(one, dict)
-            and (snapshot := hidden(one.get(CONFIG_KEY))) is not one.get(CONFIG_KEY)
-            else one
-        )
-        for one in creatures
-    ]
+    new = [_of_creature(one, hidden) for one in creatures]
     if all(a is b for a, b in zip(new, creatures)):
         return manifest
     return {**manifest, "creatures": new}
+
+
+def _of_creature(record: Any, hidden: _Hide) -> Any:
+    if not isinstance(record, dict):
+        return record
+    config = record.get(CONFIG_KEY)
+    new = hidden(config)
+    return record if new is config else {**record, CONFIG_KEY: new}
+
+
+def _of_before(before: Any, hidden: _Hide) -> Any:
+    graphs = before.get("graphs") if isinstance(before, dict) else None
+    if not isinstance(graphs, (list, tuple)):
+        return before
+    new = [_of_manifest(one, hidden) for one in graphs]
+    if all(a is b for a, b in zip(new, graphs)):
+        return before
+    return {**before, "graphs": new}
 
 
 def _of_options(options: Any, hidden: _Hide) -> Any:
@@ -60,8 +71,10 @@ def _of_options(options: Any, hidden: _Hide) -> Any:
 def is_secret_row(key: Any) -> bool:
     """Whether the row ``key`` of ``meta`` or ``state`` may hold a secret."""
     name = key_text(key) if isinstance(key, (bytes, str)) else ""
-    return name in (CONFIG_KEY, MANIFEST_KEY, EMBEDDING_KEY) or name.endswith(
-        OPTION_SUFFIXES
+    return (
+        name in (CONFIG_KEY, MANIFEST_KEY, EMBEDDING_KEY, BEFORE_KEY)
+        or name.startswith(CONFIG_PREFIX)
+        or name.endswith(OPTION_SUFFIXES)
     )
 
 
@@ -73,6 +86,10 @@ def _changed(key: Any, value: Any, configs: _Hide, options: _Hide) -> Any:
             return configs(value)
         case "live_graph_manifest":
             return _of_manifest(value, configs)
+        case "team_before":
+            return _of_before(value, configs)
+        case name if name.startswith(CONFIG_PREFIX):
+            return _of_creature(value, configs)
         case _:
             return _of_options(value, options)
 

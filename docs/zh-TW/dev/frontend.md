@@ -87,12 +87,15 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
 `draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/session/chat/ChatComposer.vue`。
 
+對話持續幾個小時時，頁面只留最新的一段（`chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在
+那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
+
 一輪改了哪些檔案，在每個地方都是同一張卡片 `features/session/chat/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`
 （圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列
-（`session/command_answers.py`），重新載入和已儲存的對話都看得到；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
+（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
 
-工具失敗時，如果那句話是 KT 自己寫的，`chat/tools/saidErrors.js` 會找到頁面語言的文字（`platform/i18n/locales/toolErrors.js`），
-打開那次呼叫，下面就是工具的原文。它的測試會讀 Python 原始碼裡的句子：在那邊改了一句，這邊也要改。程式或服務說的話不翻譯。
+工具失敗時，如果那句話是 KT 自己寫的，`chat/tools/saidErrors.js` 會找到頁面語言的文字，
+打開那次呼叫，下面就是工具的原文。句子和各語言的文字都在 Python 套件的 `builtins/tool_words/`，終端機介面也讀這裡。測試會對照各工具的原始碼：在工具裡改了一句，這個資料夾也要改。程式或服務說的話不翻譯。
 
 紀錄接替即時串流時，每一列沿用原本的訊息物件（`chat/store/continuedRows.js`），讀者打開或選取的東西都留著。所以列的狀態不要用訊息的
 id 來存。
@@ -182,6 +185,11 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 名字切掉後面、留下開頭：用 `truncate` 或 `line-clamp-*`，從右往左寫的名字也一樣。一行裡用箭頭連著幾個名字時，加上
 `dir="ltr"`。路徑切掉前面、留下結尾：用 `design/PathText.vue`。被切掉的字，全文會是它的提示
 （`design/dom/cutWords.js`）。
+
+## 金鑰、權杖和登入
+
+這類欄位一律用 `design/text/SecretInput.vue`：內容顯示成圓點，瀏覽器也不會提議把它存成 KT 的密碼。`password` 類型只用在
+使用者登入 KT 的地方（`features/accounts/`），別處用了 `npm run lint` 不會通過。
 
 ## 幾個裡選一個
 

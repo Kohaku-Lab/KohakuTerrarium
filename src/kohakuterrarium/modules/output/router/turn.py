@@ -12,6 +12,8 @@ refusal_from = deferred("kohakuterrarium.utils.refusal:Refusal.of")
 
 # Its ``outage`` tells which service a creature waits for, None when it does not.
 OUTAGE_ACTIVITY = "service_outage"
+# Its ``silence`` lists the requests that a service has not begun to answer.
+SILENCE_ACTIVITY = "service_silence"
 
 
 def utc_now() -> str:

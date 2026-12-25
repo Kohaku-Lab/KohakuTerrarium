@@ -2,19 +2,12 @@
 
 WORDS = {
     # what the user and the creature do
-    "to see it: {url}": (
-        "打開看：{url}",
-        "打开看：{url}",
-        "見るには：{url}",
-        "보려면: {url}",
-        "ansehen: {url}",
-    ),
-    "to see it: {command}, then Pearls": (
-        "要看它：{command}，再打開「珍珠」",
-        "要看它：{command}，再打开“珍珠”",
-        "見るには：{command} のあと「パール」を開く",
-        "보려면: {command}, 그다음 진주",
-        "ansehen: {command}, dann Perlen",
+    "to see it: {command}": (
+        "打開看：{command}",
+        "打开看：{command}",
+        "見るには：{command}",
+        "보려면: {command}",
+        "ansehen: {command}",
     ),
     "queued message cancelled": (
         "已取消排隊的訊息",
@@ -522,12 +515,12 @@ WORDS = {
         "○ Von {name} angehalten",
     ),
     "○ interrupted": ("○ 已中斷", "○ 已中断", "○ 中断", "○ 중단됨", "○ unterbrochen"),
-    "⟳ drive turn · {kind} {id}": (
-        "⟳ 驅力的一輪 · {kind} {id}",
-        "⟳ 驱力的一轮 · {kind} {id}",
-        "⟳ ドライブのターン · {kind} {id}",
-        "⟳ 드라이브 턴 · {kind} {id}",
-        "⟳ Runde des Drive · {kind} {id}",
+    "⟳ drive turn": (
+        "⟳ 驅力的一輪",
+        "⟳ 驱力的一轮",
+        "⟳ ドライブのターン",
+        "⟳ 드라이브 턴",
+        "⟳ Durchgang des Drive",
     ),
     "drive": ("驅力", "驱力", "ドライブ", "드라이브", "Drive"),
     "model recovered · {detail}": (

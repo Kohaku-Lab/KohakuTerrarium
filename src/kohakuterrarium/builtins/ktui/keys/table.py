@@ -22,7 +22,12 @@ ESC_STEP = "esc"
 ESC_STOP = "esc esc"
 
 # what enter does on the Work page's list
-WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
+WORK_ENTER = (
+    ("read", "read"),
+    ("answer", "answer"),
+    ("go_on", "continue"),
+    ("menu", "actions"),
+)
 
 # groups of what works in full screen only
 ON_PAGES = (FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
@@ -254,6 +259,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "b",
+        "whether the creature asks before it changes something",
+        GRAPH,
+        (("b", "graph_before"),),
+        _can("before", "before changes"),
+        page="graph",
+    ),
+    Key(
         "t",
         "stop the creature, or start it again",
         GRAPH,
@@ -307,6 +320,14 @@ KEYS = (
         GRAPH,
         (("i", "graph_invite"),),
         _can("invite", "invite agent"),
+        page="graph",
+    ),
+    Key(
+        "p",
+        "another picture for the creature",
+        GRAPH,
+        (("p", "graph_look"),),
+        _can("look", "picture"),
         page="graph",
     ),
     Key(

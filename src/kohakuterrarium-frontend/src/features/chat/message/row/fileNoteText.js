@@ -57,6 +57,10 @@ export function fileNoteText(t, note) {
     const went = t("chat.fileNote.callUnchecked", { plugin, tool: note.tool })
     return [went, note.error].join("\n")
   }
+  if (note.kind === "guard_failed") {
+    const plugin = partNamed({ plugin: note.plugin, package: note.package })
+    return [t("chat.fileNote.guardFailed", { plugin }), note.error].join("\n")
+  }
   if (note.kind === "held_up") {
     return t("chat.fileNote.heldUp", { part: partNamed(note), seconds: note.seconds })
   }
@@ -79,6 +83,16 @@ export function fileNoteText(t, note) {
     return t(`chat.fileNote.${key}`, { ...note, ...sizes })
   }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
+  if (note.kind === "not_in_branch") {
+    const said = []
+    if (note.were?.length)
+      said.push(t("chat.fileNote.notInBranchWere", { names: note.were.join(", ") }))
+    if (note.maybe?.length)
+      said.push(t("chat.fileNote.notInBranchMaybe", { names: note.maybe.join(", ") }))
+    if (note.machines?.length)
+      said.push(t("chat.fileNote.notInBranchMachines", { machines: note.machines.join(", ") }))
+    return said.join("\n")
+  }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
     return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })

@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.part_notes import teller, tell_or_keep
+from kohakuterrarium.core.agent.standing import wire_guards
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
@@ -206,6 +207,7 @@ def wire_plugin_failures(agent: Any) -> None:
 
     agent.plugins.tell_note = teller(agent)
     agent.plugins.set_failure_callback(_tell)
+    wire_guards(agent)
 
 
 def build_session_info(agent: Any, tokens_view: str) -> dict[str, Any]:

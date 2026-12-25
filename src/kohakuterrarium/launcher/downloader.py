@@ -1,18 +1,24 @@
 """Download, verify, and safely extract launcher release archives.
 
 Downloads require HTTPS and are atomically promoted only after SHA-256
-verification. Extraction rejects path traversal and special entries. Zstandard
-support remains optional; gzip and uncompressed tar archives use the standard
-library.
+verification. An archive is read once, from front to back, while several threads write
+its files; path traversal and special entries are refused. Zstandard support remains
+optional; gzip and uncompressed tar archives use the standard library.
 """
 
 import hashlib
+import os
 import shutil
+import stat
 import tarfile
 import urllib.request
 import zlib
+from collections import deque
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable
+from typing import BinaryIO, Callable
 
 from kohakuterrarium.launcher.feeds import USER_AGENT
 from kohakuterrarium.launcher.log import get_logger
@@ -23,6 +29,10 @@ from kohakuterrarium.launcher.urls import allowed_url, landed_url
 class DownloadError(RuntimeError):
     """Report a download, integrity, or extraction failure to callers."""
 
+
+# An antivirus looks at each file as it is closed: several wait for it at once.
+WRITERS = 8
+WAITING_FILES = 64
 
 # A zero total indicates that the server omitted Content-Length.
 ProgressCallback = Callable[[int, int], None]
@@ -102,10 +112,18 @@ def download_to(
     log.info("downloader: wrote %s (%d bytes, sha256 ok)", dest, done)
 
 
-def _open_tarball(path: Path) -> tarfile.TarFile:
-    """Open a supported tar archive, including optional Zstandard streams."""
+@contextmanager
+def _opened_archive(path: Path) -> Iterator[tuple[tarfile.TarFile, BinaryIO]]:
+    """A supported archive to be read from front to back, and the file it lies in."""
     name = path.name.lower()
-    if name.endswith(".tar.zst") or name.endswith(".tzst"):
+    if not name.endswith((".tar.zst", ".tzst", ".tar.gz", ".tgz", ".tar")):
+        raise DownloadError(f"unrecognised tarball extension: {path.name}")
+    with path.open("rb") as packed:
+        if not name.endswith("zst"):
+            mode = "r|" if name.endswith(".tar") else "r|gz"
+            with tarfile.open(fileobj=packed, mode=mode) as tar:
+                yield tar, packed
+            return
         try:
             import zstandard  # noqa: PLC0415 - optional dep
         except ImportError as e:
@@ -113,76 +131,73 @@ def _open_tarball(path: Path) -> tarfile.TarFile:
                 f"{path.name} requires the `zstandard` package "
                 "(install it or use a .tar.gz mirror)"
             ) from e
-        # Streaming avoids materializing a second decompressed archive on disk.
-        dctx = zstandard.ZstdDecompressor()
-
-        src = path.open("rb")
         try:
-            reader = dctx.stream_reader(src)
-            return tarfile.open(fileobj=reader, mode="r|")
-        except Exception:
-            src.close()
-            raise
-    if name.endswith(".tar.gz") or name.endswith(".tgz"):
-        return tarfile.open(str(path), mode="r:gz")
-    if name.endswith(".tar"):
-        return tarfile.open(str(path), mode="r:")
-    raise DownloadError(f"unrecognised tarball extension: {path.name}")
+            with (
+                zstandard.ZstdDecompressor().stream_reader(packed) as plain,
+                tarfile.open(fileobj=plain, mode="r|") as tar,
+            ):
+                yield tar, packed
+        except zstandard.ZstdError as e:
+            raise DownloadError(f"{path.name} is damaged: {e}") from e
 
 
-def _safe_member_path(member: tarfile.TarInfo, root: Path) -> Path:
-    """Resolve an archive member under ``root`` or reject path traversal."""
-    candidate = (root / member.name).resolve()
-    root_resolved = root.resolve()
-    try:
-        candidate.relative_to(root_resolved)
-    except ValueError as e:
-        raise DownloadError(f"tarball member escapes root: {member.name!r}") from e
-    return candidate
+def _place_of(member: tarfile.TarInfo, root: str) -> str:
+    """Where ``member`` goes under ``root``; refuses what would leave it, and links."""
+    if not (member.isreg() or member.isdir()):
+        raise DownloadError(
+            f"tarball contains a link or a device {member.name!r}; refusing"
+        )
+    place = os.path.normpath(os.path.join(root, member.name))
+    if place != root and not place.startswith(root + os.sep):
+        raise DownloadError(f"tarball member escapes root: {member.name!r}")
+    return place
+
+
+def _write(place: str, content: bytes, member: tarfile.TarInfo) -> None:
+    """One file with its time, by which Python knows the bytecode that belongs to it."""
+    with open(place, "wb") as out:
+        out.write(content)
+    if member.mode & stat.S_IXUSR:
+        os.chmod(place, 0o755)
+    os.utime(place, (member.mtime, member.mtime))
 
 
 def extract_tarball(
     tarball: Path, dest_dir: Path, *, progress: ProgressCallback | None = None
 ) -> None:
-    """Validate and extract a release archive into ``dest_dir``.
+    """Unpack a release archive into ``dest_dir``.
 
-    ``progress`` gets how many entries are unpacked, and how many there are.
+    ``progress`` gets how many bytes of the archive are read, and how many it has.
 
-    The validation pass rejects traversal, links, devices, and FIFOs before any
-    member is written. Tar parsing and extraction failures are normalized to
-    :class:`DownloadError`.
+    Links, devices and members that would leave ``dest_dir`` are refused before they are
+    written. Every failure is a :class:`DownloadError`; what was unpacked until then
+    stays in ``dest_dir`` for the caller to remove.
     """
-    count = 0
     try:
         dest_dir.mkdir(parents=True, exist_ok=True)
-        with _open_tarball(tarball) as tar:
-            for count, member in enumerate(tar, 1):
-                if member.islnk() or member.issym():
-                    raise DownloadError(
-                        f"tarball contains link {member.name!r}; refusing"
-                    )
-                if member.isdev() or member.isfifo():
-                    raise DownloadError(
-                        f"tarball contains device/fifo {member.name!r}; refusing"
-                    )
-                _safe_member_path(member, dest_dir)
-    except _UNPACK_ERRORS as e:
-        raise DownloadError(f"tarball validate failed: {e}") from e
-    try:
-        with _open_tarball(tarball) as tar:
-            for done, member in enumerate(tar, 1):
+        root = str(dest_dir.resolve())
+        size = tarball.stat().st_size
+        folders = {root}
+        writing: deque[Future] = deque()
+        with (
+            _opened_archive(tarball) as (tar, packed),
+            ThreadPoolExecutor(WRITERS, thread_name_prefix="kt-unpack") as writers,
+        ):
+            for member in tar:
+                place = _place_of(member, root)
+                folder = place if member.isdir() else os.path.dirname(place)
+                if folder not in folders:
+                    os.makedirs(folder, exist_ok=True)
+                    folders.add(folder)
+                if member.isreg():
+                    content = tar.extractfile(member).read()
+                    writing.append(writers.submit(_write, place, content, member))
+                if len(writing) > WAITING_FILES:
+                    writing.popleft().result()
                 if progress is not None:
-                    progress(done, count)
-                if (
-                    member.islnk()
-                    or member.issym()
-                    or member.isdev()
-                    or member.isfifo()
-                ):
-                    continue  # The validation pass guarantees these are absent.
-                _safe_member_path(member, dest_dir)
-                # The data filter reinforces the explicit traversal and type checks.
-                tar.extract(member, path=str(dest_dir), filter="data")
+                    progress(packed.tell(), size)
+            for written in writing:
+                written.result()
     except _UNPACK_ERRORS as e:
         raise DownloadError(f"tarball extract failed: {e}") from e
 
@@ -194,9 +209,11 @@ def fetch_and_extract(
     extract_dir: Path,
     *,
     progress: ProgressCallback | None = None,
+    unpacking: ProgressCallback | None = None,
 ) -> None:
     """Download a verified archive and replace its extraction directory.
 
+    ``progress`` tells of the download, ``unpacking`` of what follows it.
     The verified archive remains in ``tarball_cache`` for caller-managed retry
     or cleanup. A failed extraction removes the partial destination.
     """
@@ -204,7 +221,7 @@ def fetch_and_extract(
     if extract_dir.exists():
         shutil.rmtree(extract_dir, ignore_errors=True)
     try:
-        extract_tarball(tarball_cache, extract_dir)
+        extract_tarball(tarball_cache, extract_dir, progress=unpacking)
     except Exception:
         if extract_dir.exists():
             shutil.rmtree(extract_dir, ignore_errors=True)

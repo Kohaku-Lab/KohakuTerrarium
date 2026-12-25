@@ -362,9 +362,11 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
         await wait_until(lambda: team(engine)["middle"].status == "idle", what="middle")
 
         # The second one comes before anybody has read of the first.
+        ran = run_state.BOOT_ID
         engine = await restart(await restart(engine))
         members = team(engine)
         assert members["stuck"].turn_status()["cut_off"]
+        assert members["stuck"].turn_status()["restart"]["id"] == ran
 
         await members["lead"].run("How far are they?")
         assert asked() == [3, 2, 1], "the user alone started a turn"

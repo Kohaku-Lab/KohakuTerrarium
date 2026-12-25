@@ -21,6 +21,7 @@ from typing import Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.standing import standing_of
 from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
@@ -48,6 +49,7 @@ from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.session.own.resuming import sifted_config
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
@@ -102,6 +104,8 @@ class CutOff:
 
     text: str
     shown: str = ""
+    # The restart, {id, at}, when it waits for the user to have it go on.
+    restart: dict[str, Any] | None = None
 
     def event(self) -> TriggerEvent:
         detail = "the server restarted"
@@ -244,7 +248,8 @@ class Creature:
             return None
         if self.cut_off is not None:
             if self._turn_observer.started_at is None and turn["state"] == "idle":
-                return {**turn, "state": "interrupted", "cut_off": True}
+                by = {"restart": self.cut_off.restart} if self.cut_off.restart else {}
+                return {**turn, "state": "interrupted", "cut_off": True, **by}
             # Another turn has started since.
             self.cut_off = None
         if turn["state"] == "failed" and self._turn_observer.service_failed:
@@ -272,7 +277,8 @@ class Creature:
         asks = widgets.open_asks()
         outage = self.agent.outage.told()
         open_ones = [question["id"] for question in widgets.questions.listed]
-        now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
+        waits = self.cut_off is not None
+        now = (self._turn_observer.number, in_turn, asks, outage, open_ones, waits)
         if now == self._turn_told:
             return
         self._turn_told = now
@@ -306,6 +312,12 @@ class Creature:
         """Whether it was told to go on with what a restart cut off."""
         return self._going_on is not None
 
+    def stand_cut_off(self, cut_off: CutOff) -> None:
+        """Wait with a turn that was cut off until something has it go on."""
+        self.cut_off = cut_off
+        if self._turn_observer is not None:
+            self._turn_changed()
+
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.
 
@@ -321,6 +333,8 @@ class Creature:
         else:
             return False
         self._going_on = asyncio.create_task(told)
+        if cut_off is not None and observer is not None:
+            self._turn_changed()
         return True
 
     async def _tell_to_go_on(
@@ -939,6 +953,7 @@ class Creature:
         return {
             "agent_id": self.creature_id,
             "creature_id": self.creature_id,
+            "former_ids": list(self.former_ids),
             "turn": self.turn_status(),
             "graph_id": self.graph_id,
             "name": self.name,
@@ -982,6 +997,7 @@ class Creature:
                 {"text": note, "said": in_all_languages(note), "of_recipe": True}
                 for note in self.recipe_notes
             ],
+            "standing": standing_of(agent),
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),
@@ -1208,6 +1224,7 @@ def _build_creature_from_config(
         raise TypeError(
             f"build_creature: unsupported config type {type(config).__name__!r}"
         )
+    agent_config, left_out = sifted_config(agent_config)
     agent_config = _with_terrarium_plugin_defaults(agent_config)
     if llm is None and fallback_llm and not names_own_model(agent_config):
         # Not picked for it: what its config writes about the model still counts.
@@ -1231,6 +1248,7 @@ def _build_creature_from_config(
         tools=tools,
         plugins=plugins,
     )
+    agent.left_out = left_out or agent.left_out
     if io == "hosted":
         leave_terminal(agent.output_router)
     # An input that fails to load falls back to the terminal.

@@ -65,6 +65,8 @@ class _Model(ScriptedLLM):
     keeper: list[ScriptEntry] = []
     read_by_keeper: list[str] = []
     trial: list[ScriptEntry] = []
+    # What stood last before every answer of a creature that is not the keeper.
+    told: list[str] = []
     read_by_trial: list[str] = []
     # The creature of the trial does not answer while this is there.
     held: Path | None = None
@@ -86,6 +88,7 @@ class _Model(ScriptedLLM):
         else:
             self.read_by_trial.append(json.dumps(messages, ensure_ascii=False))
             said = [m for m in messages if m["role"] == "user"]
+            self.told.append(str(said[-1]["content"]) if said else "")
             entry = ScriptEntry(f"{system.splitlines()[0]} ({len(said)})")
             entry = self.trial.pop(0) if self.trial else entry
         self.script = [entry, ScriptEntry(calls=[("none", {})])]
@@ -106,10 +109,10 @@ class _Studio:
         assert answer.status_code == status, answer.text
         return answer.json()
 
-    def raising(self, step: str = "", **body: Any) -> dict[str, Any]:
+    def raising(self, step: str = "", status: int = 200, **body: Any) -> dict[str, Any]:
         """Ask about the creature, and follow it to the name it was given."""
         path = f"/studio/raise/creatures/{self.name}{step}"
-        found = self.ask("POST" if step else "GET", path, **body)
+        found = self.ask("POST" if step else "GET", path, status, **body)
         if "moved_to" not in found:
             return found
         self.name = found["moved_to"]
@@ -171,6 +174,7 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(_Model, "keeper", [])
     monkeypatch.setattr(_Model, "read_by_keeper", [])
     monkeypatch.setattr(_Model, "trial", [])
+    monkeypatch.setattr(_Model, "told", [])
     monkeypatch.setattr(_Model, "read_by_trial", [])
     monkeypatch.setattr(_Model, "held", tmp_path / "held")
     approvals.choose(False)
@@ -581,6 +585,13 @@ def test_two_generations_answer_side_by_side_and_one_is_kept(studio):
     compared = studio.ask("POST", f"{path}/compare", left=bird)["compared"]
     assert compared["copied"] and compared["works_in"] == str(works_in)
     assert compared["sides"][0]["generation"] == bird
+    # The list of open sessions says of each which generation speaks there.
+    sides = {side["session_id"] for side in compared["sides"]}
+    rows = studio.ask("GET", "/sessions/open")
+    told = [one["generation"] for one in rows if one["runtime_id"] in sides]
+    assert len(told) == 2
+    assert [one["now"] for one in told if one["id"] == bird] == [False]
+    assert [one["now"] for one in told if one["id"] != bird] == [True]
     studio.ask("POST", f"{path}/compare/say", messages=["Who are you?", "Sure?"])
 
     def said() -> list[list[str]]:
@@ -669,6 +680,61 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
     place = f"/sessions/{run['session_id']}/creatures/{run['agent_id']}/triggers"
     [trigger] = studio.ask("GET", place)
     assert trigger["next_at"] == told["wakes_at"]
+
+
+def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
+    """A trial that wakes by itself works in the user's folder while nobody looks."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    prompt = "Look at the pond."
+    ticking = {"interval": 0.05, "immediate": True}
+    morning = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
+    timer = {"type": "timer", "options": ticking, "prompt": prompt}
+    studio.save("You watch.", name="heron", triggers=[morning, timer])
+
+    def due() -> dict[str, float]:
+        return {one["id"]: one["at"] for one in studio.raising()["trial"]["wakes"]}
+
+    # The times are told before there is a conversation, and stay the same in it.
+    known = due()
+    [daily] = [one for one in known if one.startswith("schedule")]
+    [often] = [one for one in known if one.startswith("timer")]
+    assert datetime.fromtimestamp(known[daily]).strftime("%H:%M") == "08:00"
+    assert studio.say("trial", "Hello") == "You watch. (1)"
+    assert due()[daily] == known[daily]
+    trial = studio.raising()["trial"]
+    place = f"/sessions/{trial['session_id']}/creatures/{trial['creature_id']}"
+    assert {one["next_at"] for one in studio.ask("GET", f"{place}/triggers")} == {None}
+
+    # Changed files, and a conversation that was unloaded, leave the clock at rest.
+    studio.save("You wait.", name="heron", triggers=[morning, timer])
+    assert studio.say("trial", "Still?").startswith("You wait. (")
+    studio.ask("DELETE", f"/sessions/active/{trial['session_id']}")
+    assert studio.say("trial", "And now?").startswith("You wait. (")
+    assert _Model.told == ["Hello", "Still?", "And now?"]
+
+    studio.raising("/wake", trigger=often)
+    studio.until(lambda: len(_Model.told) == 4)
+    by_hand = _Model.told[-1]
+    studio.raising("/wake", trigger=daily)
+    studio.until(
+        lambda: len(_Model.told) == 5 and not studio.raising()["trial"]["busy"]
+    )
+    assert "Rise." in _Model.told[-1]
+    studio.raising("/wake", status=400, trigger="nobody")
+
+    # A session of it is woken by the clock, with the words the press sent.
+    body = {"config_path": str(studio.folder()), "pwd": str(studio.root)}
+    run = studio.ask("POST", "/sessions/active/agents", **body)
+    studio.until(lambda: len(_Model.told) > 5)
+    assert _Model.told[5] == by_hand
+    studio.ask("DELETE", f"/sessions/active/{run['session_id']}")
+
+    # So is the conversation that was a trial, once the user goes on with it.
+    ended = studio.raising()["trial"]["session_id"]
+    studio.raising("/start-over", kind="trial")
+    before = len(_Model.told)
+    studio.ask("POST", f"/sessions/{ended}/resume")
+    studio.until(lambda: len(_Model.told) > before)
 
 
 def test_a_session_becomes_a_creature_and_a_team(studio):

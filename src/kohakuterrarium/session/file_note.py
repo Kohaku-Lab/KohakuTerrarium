@@ -4,7 +4,7 @@ A note is an event of type ``file_note`` in the log of one creature. Every view 
 the history shows it as a line; the model never reads it.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -59,6 +59,9 @@ PLUGIN_FAILED = "plugin_failed"
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
+# The guard ``plugin`` failed with ``error``, and calls are refused until it works.
+GUARD_FAILED = "guard_failed"
+
 # The part ``part`` of the package ``package`` had the event loop for ``seconds`` within a
 # minute; ``hook`` when it is a plugin. Everything else in the process waited meanwhile.
 HELD_UP = "held_up"
@@ -84,12 +87,18 @@ REQUEST_CUT = "request_cut"
 # model gets its beginning, its end and the place of a file with all of it.
 LONG_MESSAGE = "long_message"
 
+# This session is a fork, and the creatures ``were`` worked in the first one then, though it
+# does not know enough of them to have them here. Those in ``maybe`` left it at a time that it
+# does not know. What the team had on ``machines`` is gone.
+NOT_IN_BRANCH = "not_in_branch"
+
 # What each start of the creature may tell of again.
 AT_EACH_START = frozenset(
     {
         MCP_MISSING,
         KEY_MISSING,
         PLUGIN_FAILED,
+        GUARD_FAILED,
         LITTLE_ROOM,
         CALLS_AS_TEXT,
         HELD_UP,
@@ -231,6 +240,24 @@ def _needs_converter(note: Mapping[str, Any]) -> str:
     )
 
 
+def _not_in_branch(note: Mapping[str, Any]) -> Iterator[str]:
+    if were := note.get("were"):
+        yield (
+            f"Not in this branch: {', '.join(were)}. They were in the team at that "
+            "moment, but the first session does not know how they were set up."
+        )
+    if maybe := note.get("maybe"):
+        yield (
+            f"Not in this branch: {', '.join(maybe)}. They left the team, and the first "
+            "session does not know when."
+        )
+    if machines := note.get("machines"):
+        yield (
+            f"Not in this branch: what the team had on {', '.join(machines)}. The files "
+            "of that are gone."
+        )
+
+
 def part_named(note: Mapping[str, Any], *, hook: bool = True) -> str:
     """The part or plugin a note is about, with its hook and its package."""
     name = str(note.get("part") or note.get("plugin") or "")
@@ -308,6 +335,12 @@ def file_note_text(note: dict) -> str:
                 f"The plugin {part_named(note, hook=False)} failed, so this call of "
                 f"{note['tool']} went on without its check: {why}"
             )
+        case "guard_failed":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The plugin {part_named(note, hook=False)} failed, so calls are refused "
+                f"until it works again or is switched off: {why}"
+            )
         case "held_up":
             return (
                 f"{part_named(note)} held up everything else in KT for "
@@ -350,6 +383,8 @@ def file_note_text(note: dict) -> str:
                 "creature gets its beginning, its end and the place of a file with all "
                 "of it, which it can read in parts."
             )
+        case "not_in_branch":
+            return " ".join(_not_in_branch(note))
         case "folder_gone":
             return (
                 f"The working folder {note['folder']} is not there. What this creature "

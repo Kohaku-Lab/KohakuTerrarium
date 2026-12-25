@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full overflow-y-auto">
+  <div class="kt-v2-canvas h-full overflow-y-auto">
     <div class="container-page max-w-5xl">
       <div class="mb-4">
         <h1 v-if="!compact" class="kt-text-h2 font-bold text-warm-800 dark:text-warm-200">{{ t("admin.portal.title") }}</h1>

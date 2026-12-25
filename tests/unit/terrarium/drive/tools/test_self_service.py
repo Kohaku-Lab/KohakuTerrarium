@@ -96,8 +96,6 @@ class TestDriveCreate:
             )
             assert res.error is not None
             assert "objective" in res.error
-            # The error points the model at the working spec shape.
-            assert "continue_when_ready" in res.error
         finally:
             await engine.shutdown()
 

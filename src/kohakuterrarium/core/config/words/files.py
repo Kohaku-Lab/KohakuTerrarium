@@ -106,6 +106,22 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 계정으로는 이 폴더를 쓸 수 없습니다: {path}",
         "Dein Konto darf diesen Ordner nicht benutzen: {path}",
     ),
+    "Your account cannot use this folder. Choose one of these: {folders}. "
+    "An administrator can name more folders in the account list.": (
+        "你的帳號不能使用這個資料夾。請選其中一個：{folders}。管理員可以在帳號清單裡加上更多資料夾。",
+        "你的账号不能使用这个文件夹。请选其中一个：{folders}。管理员可以在账号列表里加上更多文件夹。",
+        "お使いのアカウントではこのフォルダーを使えません。次のどれかを選んでください: {folders}。管理者はアカウント一覧でフォルダーを追加できます。",
+        "이 계정으로는 이 폴더를 쓸 수 없습니다. 다음 중 하나를 고르세요: {folders}. 관리자가 계정 목록에서 폴더를 더 지정할 수 있습니다.",
+        "Dein Konto darf diesen Ordner nicht benutzen. Wähle einen von diesen: {folders}. Ein Administrator kann in der Kontenliste weitere Ordner nennen.",
+    ),
+    "No folder on {given} is open to your account. "
+    "An administrator can name more folders in the account list.": (
+        "{given} 上沒有你的帳號可以用的資料夾。管理員可以在帳號清單裡加上資料夾。",
+        "{given} 上没有你的账号可以用的文件夹。管理员可以在账号列表里加上文件夹。",
+        "{given} にはお使いのアカウントで使えるフォルダーがありません。管理者はアカウント一覧でフォルダーを追加できます。",
+        "{given}에는 이 계정으로 쓸 수 있는 폴더가 없습니다. 관리자가 계정 목록에서 폴더를 지정할 수 있습니다.",
+        "Auf {given} ist kein Ordner für dein Konto offen. Ein Administrator kann in der Kontenliste Ordner nennen.",
+    ),
     # recipes
     "not a valid terrarium recipe: {said}": (
         "這不是正確的配方：{said}",

@@ -1,5 +1,6 @@
 """Sessions that nobody sits in front of: nothing in them waits for an approval."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.external.types import is_guest
@@ -38,10 +39,16 @@ def mark_of(kind: str, manager: str, call: str, *, name: str = "") -> dict[str, 
 
 
 async def mark_started(
-    store: Any, kind: str, manager: str, call: str, *, name: str = ""
+    store: Any,
+    kind: str,
+    manager: str,
+    call: str,
+    *,
+    name: str = "",
+    about: Mapping[str, Any] | None = None,
 ) -> None:
-    """Write down who started the session of ``store``."""
-    mark = mark_of(kind, manager, call, name=name)
+    """Write down who started the session of ``store``, and what else is ``about`` it."""
+    mark = {**(about or {}), **mark_of(kind, manager, call, name=name)}
     await store.run(store.meta.__setitem__, STARTED_BY, mark)
 
 
@@ -70,7 +77,7 @@ async def ungate(service: Any, session_id: str) -> None:
         plugins = getattr(creature.agent, "plugins", None)
         if plugins is not None and plugins.is_enabled(GATE):
             try:
-                await agent_toggle_plugin(creature.agent, GATE, False)
+                await agent_toggle_plugin(creature.agent, GATE, False, by_hand=False)
             except Exception as exc:  # noqa: BLE001 - it then asks, and nobody answers
                 logger.warning(
                     "Approval gate stays on in a session without a user",

@@ -2,7 +2,7 @@
   <form class="flex flex-col gap-2" data-test="needs-form" @submit.prevent="save">
     <label v-for="need in needs" :key="need.name" class="flex items-center gap-x-3 gap-y-1 flex-wrap">
       <span class="w-56 max-w-full shrink-0 font-mono kt-text-caption text-warm-700 dark:text-warm-200 [overflow-wrap:anywhere]">{{ need.name }}</span>
-      <span class="flex-1 min-w-40"><KInput v-model="values[need.name]" :type="need.secret ? 'password' : 'text'" autocomplete="off" spellcheck="false" :disabled="saving" :data-test="`needs-field-${need.name}`" /></span>
+      <span class="flex-1 min-w-40"><KInput v-model="values[need.name]" :secret="need.secret" autocomplete="off" spellcheck="false" :disabled="saving" :data-test="`needs-field-${need.name}`" /></span>
     </label>
     <div class="flex items-center gap-2 flex-wrap">
       <p class="flex-1 min-w-40 kt-text-caption" :class="error ? 'text-coral' : 'text-warm-500'" :role="error ? 'alert' : undefined">{{ error || t("raise.needs.kept") }}</p>

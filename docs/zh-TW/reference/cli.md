@@ -144,6 +144,7 @@ Positional：
 | `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在這個工作階段裡交給生物一件任務，工作完成後結束。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
+| `--all-parts` | flag |（無）| 也使用只有[從別處來的工作階段](../guides/sessions.md#從別處來的工作階段)的檔案提到的程式、程式碼、位址和資料夾，並隨工作階段記住。不加時，在終端機裡會詢問一次。 |
 | `--llm` | str | | 這次恢復用哪個模型。可以連選項一起寫。 |
 
 行為：
@@ -197,7 +198,7 @@ kt ui attach [session] [flags]
 | `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
 | `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session` 與 `--no-session`。加上 `--url` 時，工作階段在那個 server 裡執行；server 要求登入時會先問你。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
 | `--url` | 啟動、`attach` | 啟動器也會列出它的工作階段、或 `attach` 要連線的 KT server。預設是 `KT_SERVER_URL`，沒有則是這台電腦上的 server。 |
-| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images`、`--all-parts` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 

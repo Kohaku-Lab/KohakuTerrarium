@@ -420,15 +420,15 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
   })
 
-  it("leads recent rows with their summary and the title the user gave", async () => {
+  it("leads recent rows with the name the user gave and their summary below", async () => {
     sessionApi.list.mockResolvedValue({
       total: 1,
       sessions: [{ name: "s_1", title: "Nightly", summary: "Triaging the CI timeout" }],
     })
     const { w } = await mountLab()
     const row = w.find("[data-test='lab-recent-s_1']")
-    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging the CI timeout")
-    expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Nightly")
+    expect(row.find("[data-test='lab-recent-asked']").text()).toBe("Triaging the CI timeout")
   })
 
   it("lists a session no more among the recent ones once it runs", async () => {

@@ -69,7 +69,9 @@ onMounted(async () => {
 
 const nameOf = (id) => {
   const look = lookOf(id)
-  return look ? lookName(look, locale.value) : id === "pets" ? t("stickers.pets") : id
+  if (look) return lookName(look, locale.value)
+  const says = shelf.value?.packs?.find((pack) => pack.names?.[id])?.names[id]
+  return says ? wordsOf({ says }, locale.value) : id
 }
 const figures = computed(() => {
   const found = new Map()

@@ -55,7 +55,6 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
-from kohakuterrarium.terrarium.creature.host_settings import HostSettings
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.events import (
@@ -66,6 +65,7 @@ from kohakuterrarium.terrarium.events import (
     EventKind,
     RootAssignment,
 )
+from kohakuterrarium.terrarium.resume.not_restored import tell_left_out
 from kohakuterrarium.terrarium.resume.restoring import RestoringStores
 from kohakuterrarium.terrarium.runtime_prompt import RuntimeGraphPrompt
 from kohakuterrarium.terrarium.session.precopy import (
@@ -94,6 +94,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
+from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
@@ -160,10 +161,8 @@ class Terrarium:
         self._data_dir = data_dir
         self._host_resources = bool(host_resources)
         self._limits = limits
-        # What the host of a laboratory has set for all creatures; None on the host. The
-        # link tells it when somebody here has creatures ask again.
+        # What the host of a laboratory has set for all creatures; None on the host.
         self.settings_of_host: HostSettings | None = None
-        self.host_link: Any = None
         # Built by default; an explicitly disabled config opts out.
         self._drive_runtime = _drive_runtime.build_drive_runtime(
             self, drive_config, drive_registrations, drive_store
@@ -191,6 +190,10 @@ class Terrarium:
         self._session_dir_swept = False
         # The looks a new creature leaves to others while it can.
         self.looks_taken: Callable[[], Iterable[str]] = tuple
+        # The looks on other machines: in the team of a graph, and in others.
+        self.looks_beyond: Callable[[str], tuple[Iterable[str], Iterable[str]]] = (
+            lambda _graph_id: ((), ())
+        )
         # Told the id of a creature and the look the user chose for it.
         self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
@@ -268,11 +271,13 @@ class Terrarium:
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
         io: str = "none",
+        use_all_parts: bool = False,
     ) -> "Terrarium":
         """Preflight and adopt a saved session into a fresh engine.
 
         ``io`` is the one of :meth:`add_creature`; by default the config's
-        output runs and its input does not. A failed preflight cannot create
+        output runs and its input does not. ``use_all_parts`` is the one of
+        :meth:`adopt_session`. A failed preflight cannot create
         Drive/runtime side effects."""
         return await _resume.resume_new_engine(
             cls,
@@ -286,6 +291,7 @@ class Terrarium:
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
             io=io,
+            use_all_parts=use_all_parts,
         )
 
     async def adopt_session(
@@ -300,12 +306,18 @@ class Terrarium:
         image_repair_confirmation: str | None = None,
         graph_id: str | None = None,
         closed_members: Collection[str] = (),
+        use_all_parts: bool = False,
+        known_parts: Collection[str] = (),
     ) -> str:
         """Adopt a saved session; ``io`` is the one of :meth:`add_creature`.
 
         One that runs here already stays as it is, and its graph id is the answer.
         ``graph_id`` is the id the graph gets unless another live graph has it.
         ``closed_members`` are creatures that may not resume in their saved folder.
+
+        Of a session that this KT did not run, its creatures go without what only the
+        file names: programs, code, addresses, folders. ``use_all_parts`` uses it, from
+        then on; ``known_parts`` are fingerprints that another machine vouches for.
         """
         kwargs = {
             "pwd": pwd,
@@ -321,10 +333,18 @@ class Terrarium:
             kwargs["graph_id"] = graph_id
         if closed_members:
             kwargs["closed_members"] = closed_members
+        if use_all_parts:
+            kwargs["use_all_parts"] = True
+        if known_parts:
+            kwargs["known_parts"] = known_parts
         with under(self.limits_for_new()):
-            return await self.arrivals.run(
+            graph_id = await self.arrivals.run(
                 _resume.resume_into_engine(self, store, **kwargs)
             )
+        if io != "hosted":
+            members = self.get_graph(graph_id).creature_ids
+            tell_left_out(self.get_creature(one) for one in sorted(members))
+        return graph_id
 
     @classmethod
     async def with_creature(
@@ -457,6 +477,7 @@ class Terrarium:
         _generation: int | None = None,
         _creator: Place | None = None,
         _admit: Callable[[], None] | None = None,
+        _look: str = "",
         settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
@@ -497,6 +518,7 @@ class Terrarium:
                 plugins=plugins,
                 identity_reserved=_identity_reserved,
                 admit=_admit,
+                look=_look,
                 settings=settings,
                 builder=build_creature,
                 sync_tools=sync_group_tools,

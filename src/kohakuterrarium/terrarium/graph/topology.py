@@ -536,6 +536,19 @@ def disconnect(
     return _normalize_components(state, g, affected=affected)
 
 
+def drop_edges(
+    state: TopologyState, channel: str, edges: list[tuple[str, str]]
+) -> TopologyDelta:
+    """Remove single ``(creature_id, "listen" | "send")`` edges; the graph may split."""
+    for creature_id, direction in edges:
+        if direction == "listen":
+            set_listen(state, creature_id, channel, listening=False)
+        else:
+            set_send(state, creature_id, channel, sending=False)
+    ids = {creature_id for creature_id, _ in edges}
+    return _normalize_components(state, state.graph_of(edges[0][0]), affected=ids)
+
+
 # ---------------------------------------------------------------------------
 # component computation
 # ---------------------------------------------------------------------------

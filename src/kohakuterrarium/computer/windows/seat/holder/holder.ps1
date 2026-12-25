@@ -1,6 +1,6 @@
-# Keeps the second Windows seat connected. Windows asks for the password in its own dialog,
-# centred on this window; after that the window lies beyond every monitor. Check: builds the
-# window without showing it.
+# Keeps the second Windows seat connected, in a window beyond every monitor. Windows first tries
+# the password of the present sign-in. If that does not open the seat, it asks in its own dialog,
+# centred on this window. Check: builds the window without showing it.
 param(
     [Parameter(Mandatory)][string]$Said,
     [Parameter(Mandatory)][string]$Wish,
@@ -43,9 +43,11 @@ public interface IEventsOfControl {
 [ClassInterface(ClassInterfaceType.None)]
 public class Heard : IEventsOfControl {
     public object Ocx;
+    public static SeatWindow Window;
     public void OnConnected() { }
-    public void OnLoginComplete() { Log.Say("signed in"); }
+    public void OnLoginComplete() { Window.SignedIn(); Log.Say("signed in"); }
     public void OnDisconnected(int reason) {
+        if (Window.AsksNow()) return;
         object more = Ocx.GetType().InvokeMember("ExtendedDisconnectReason", BindingFlags.GetProperty, null, Ocx, null);
         string text = ""; try { text = (string)Ocx.GetType().InvokeMember("GetErrorDescription", BindingFlags.InvokeMethod, null, Ocx, new object[] { (uint)reason, Convert.ToUInt32(more) }); } catch (Exception e) { text = e.Message; }
         Log.Say("ended " + reason + " " + more + " " + text.Trim());
@@ -113,7 +115,54 @@ public class RdpControl : AxHost {
     public object Ocx { get { return GetOcx(); } }
 }
 
+// Two switches of Windows' control that are not open to scripts, by their place in IMsRdpClientNonScriptable5.
+public static class Question {
+    const int BeforeConnecting = 19, IfRefused = 63;
+    delegate int Put(IntPtr control, short on);
+    static void Switch(object ocx, int place, bool on) {
+        Guid kind = new Guid("4F6996D5-D7B1-412C-B0FF-063718566907"); IntPtr any = Marshal.GetIUnknownForObject(ocx), control;
+        int hr = Marshal.QueryInterface(any, ref kind, out control); Marshal.Release(any); Marshal.ThrowExceptionForHR(hr);
+        try {
+            IntPtr code = Marshal.ReadIntPtr(Marshal.ReadIntPtr(control), place * IntPtr.Size);
+            Marshal.ThrowExceptionForHR(((Put)Marshal.GetDelegateForFunctionPointer(code, typeof(Put)))(control, (short)(on ? -1 : 0)));
+        } finally { Marshal.Release(control); }
+    }
+    public static void Allow(object ocx, bool on) { Switch(ocx, BeforeConnecting, on); Switch(ocx, IfRefused, on); }
+}
+
+// Windows leaves the keyboard with the program that has it; a thread that shares its input may pass it on.
+public static class Front {
+    delegate bool Each(IntPtr w, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w, uint which);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint one, uint other, bool on);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, IntPtr process);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    // The visible window that belongs to another one, or none.
+    public static IntPtr DialogOf(IntPtr owner) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr w, IntPtr more) { if (w != owner && IsWindowVisible(w) && GetAncestor(w, 3) == owner) found = w; return found == IntPtr.Zero; }, IntPtr.Zero);
+        return found;
+    }
+    public static bool Give(IntPtr w) {
+        IntPtr front = GetForegroundWindow(); if (front == w) return true;
+        uint own = GetCurrentThreadId(), other = GetWindowThreadProcessId(front, IntPtr.Zero);
+        bool shared = other != 0 && other != own && !IsHungAppWindow(front) && AttachThreadInput(own, other, true);
+        SetForegroundWindow(w);
+        if (shared) AttachThreadInput(own, other, false);
+        return GetForegroundWindow() == w;
+    }
+}
+
 public class SeatWindow : Form {
+    // So many looks Windows gets to let the question have the keyboard.
+    const int GivenIn = 6;
+    // A seat that is connected but not signed in after this long stays at its lock screen.
+    const int LockedMs = 20000;
     readonly RdpControl rdp;
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x40000; return p; } }
@@ -124,22 +173,19 @@ public class SeatWindow : Form {
     static void Set(object o, string name, object value) { o.GetType().InvokeMember(name, BindingFlags.SetProperty, null, o, new object[] { value }); }
 
     public SeatWindow(string clsid, string user, string title, string question, string wish) {
-        Text = title; this.wish = wish;
+        Text = title; this.wish = wish; this.user = user;
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-        // Windows centres its question on this window, so it stands on the pointer's screen until the seat is connected.
-        Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        float scale; using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
-        ClientSize = new Size((int)(560 * scale), (int)(620 * scale));
-        Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
-        TopMost = true; BackColor = Color.FromArgb(34, 31, 29);
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
+        BackColor = Color.FromArgb(34, 31, 29);
         asks = new Label(); asks.Dock = DockStyle.Top; asks.Height = (int)(64 * scale); asks.TextAlign = ContentAlignment.MiddleCenter;
         asks.ForeColor = Color.FromArgb(243, 239, 233); asks.Font = new Font("Microsoft JhengHei UI", 12f);
         asks.Text = question;
         rdp = new RdpControl(clsid);
         ((System.ComponentModel.ISupportInitialize)rdp).BeginInit();
         rdp.Dock = DockStyle.Fill;
-        Controls.Add(rdp); Controls.Add(asks);
+        Controls.Add(rdp);
         ((System.ComponentModel.ISupportInitialize)rdp).EndInit();
+        Heard.Window = this;
         CreateControl();
         rdp.CreateControl();
         object ocx = rdp.Ocx;
@@ -161,26 +207,57 @@ public class SeatWindow : Form {
         timer.Tick += delegate { Look(); };
     }
 
-    public void Start() {
-        rdp.Ocx.GetType().InvokeMember("Connect", BindingFlags.InvokeMethod, null, rdp.Ocx, null);
-        timer.Start();
+    void Call(string what) { rdp.Ocx.GetType().InvokeMember(what, BindingFlags.InvokeMethod, null, rdp.Ocx, null); }
+    public void Start() { Question.Allow(rdp.Ocx, false); Call("Connect"); timer.Start(); }
+
+    bool asked, signedIn, given;
+    int connectedAt, tries;
+    IntPtr users;
+    // The user pressed the button that leads to the question, so the keyboard goes to it, once.
+    void GiveKeyboard() {
+        IntPtr question = Front.DialogOf(Handle);
+        if (question == IntPtr.Zero) return;
+        given = Front.Give(question) || ++tries == GivenIn;
+        // A window that is refused the front can also lose its place above the others.
+        OnTop(Handle); OnTop(question);
+        if (given) Log.Say(tries == GivenIn ? "without the keyboard" : "with the keyboard");
+    }
+    static void OnTop(IntPtr w) { SetWindowPos(w, (IntPtr)(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10); }
+    public void SignedIn() { signedIn = true; }
+    // After a connection ended: whether the user is asked for the password now, which happens once.
+    // The control has forgotten the name when Windows refused its first try.
+    public bool AsksNow() {
+        if (asked || signedIn) return false;
+        asked = true; Log.Say("asks");
+        BeginInvoke((MethodInvoker)delegate { ToFront(); Set(rdp.Ocx, "UserName", user); Question.Allow(rdp.Ocx, true); Call("Connect"); });
+        return true;
     }
 
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint how);
-    readonly string wish;
+    readonly string wish, user;
     bool muted;
-    bool away;
+    readonly float scale;
     readonly Label asks;
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr w, int what);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr w, int what, int value);
     // The entry in the taskbar is only for the question; the window stays shown, as a hidden one gets no pictures.
-    void LeaveTaskbar() {
-        SetWindowLong(Handle, -20, (GetWindowLong(Handle, -20) & ~0x40000) | 0x80);
-        ITaskbarList list = (ITaskbarList)new TaskbarList(); list.HrInit(); list.DeleteTab(Handle);
+    void InTaskbar(bool on) {
+        int style = GetWindowLong(Handle, -20);
+        SetWindowLong(Handle, -20, on ? (style & ~0x08000080) | 0x40000 : (style & ~0x40000) | 0x08000080);
+        ITaskbarList list = (ITaskbarList)new TaskbarList(); list.HrInit(); if (on) list.AddTab(Handle); else list.DeleteTab(Handle);
+    }
+    // Windows centres its question on this window, so it stands on the pointer's screen for it.
+    public void ToFront() {
+        Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Controls.Add(asks); ClientSize = new Size((int)(560 * scale), (int)(620 * scale));
+        Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
+        TopMost = true; InTaskbar(true);
+        if (Visible) { users = Front.GetForegroundWindow(); Front.Give(Handle); }
     }
     // Out of sight, in the size of the seat; its programs draw on.
     public void Away() {
-        away = true; TopMost = false; Controls.Remove(asks); LeaveTaskbar();
+        if (Front.GetForegroundWindow() == Handle) Front.Give(users);
+        TopMost = false; Controls.Remove(asks); InTaskbar(false);
         ClientSize = new Size(1920, 1080); SetWindowPos(Handle, (IntPtr)1, 20000, 0, 0, 0, 0x1 | 0x10);
     }
     // While the sound is off, a sound that starts anew is switched off too.
@@ -195,11 +272,17 @@ public class SeatWindow : Form {
 
     void Look() {
         int now = Convert.ToInt32(Get(rdp.Ocx, "Connected"));
-        if (now == 1 && !away) Away();
         Follow();
+        if (asked && !given && now != 1) GiveKeyboard();
+        if (now == 1 && before == 1 && !signedIn && Environment.TickCount - connectedAt > LockedMs) {
+            connectedAt = Environment.TickCount;
+            if (asked) Log.Say("locked");
+            Call("Disconnect"); return;
+        }
         if (now == before) return;
         before = now;
-        if (now == 1) Log.Say("connected");
+        if (now != 1) return;
+        connectedAt = Environment.TickCount; Away(); Log.Say("connected");
     }
 }
 "@
@@ -208,7 +291,8 @@ Add-Type -Namespace KT -Name Dpi -MemberDefinition '[DllImport("user32.dll")] pu
 [void][KT.Dpi]::SetProcessDPIAware()
 [Log]::Path = $Said
 $window = New-Object SeatWindow '8B918B82-7985-4C24-89DF-C33AD2BBFBCD', "$env:USERDOMAIN\$env:USERNAME", $Title, $Asks, $Wish
-if ($Check) { "$([Sound]::Mute($true)) $([Sound]::Mute($false)) $($window.Bounds)"; $window.Away(); "$($window.Bounds)"; exit }
+$window.Away()
+if ($Check) { "$([Sound]::Mute($true)) $([Sound]::Mute($false)) $($window.Bounds)"; $window.ToFront(); "$($window.Bounds)"; exit }
 $window.add_Shown({ $window.Start() })
 [System.Windows.Forms.Application]::Run($window)
 $window.Unmute()

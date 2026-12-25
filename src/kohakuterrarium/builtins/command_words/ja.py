@@ -137,6 +137,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "イベント {event} で分岐しました → {path}\n再開：kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "分岐にいないもの：{names}。理由は分岐の中にあります。"
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "--continue、--open、--stop の後にはサイド会話のジョブ ID を付けてください"
@@ -528,6 +531,9 @@ WORDS = {
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：今 1 ターン進みます。次は /goal resume で進めます"
     ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "達成するまで自分で続けます。/goal pause で止められます"
+    ),
     "(+{n} more)": "（ほか {n} 件）",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",
     "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・キャンセルできます",
@@ -588,6 +594,16 @@ WORDS = {
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルを接続してから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+    ),
+    # While a service has a request and has not begun to answer
+    "The service of {service} has the request and has not begun to answer": (
+        "{service} のサービスはリクエストを受け取り、まだ答え始めていません"
+    ),
+    "The service of {service} is at work and has not begun to answer": (
+        "{service} のサービスは処理中で、まだ答え始めていません"
+    ),
+    "The model of {service} is thinking and has not begun to answer": (
+        "{service} のモデルは考え中で、まだ答え始めていません"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",
