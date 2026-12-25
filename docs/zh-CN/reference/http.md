@@ -926,7 +926,7 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 #### `POST /api/settings/backends`
 
-- 请求体：`BackendRequest`（`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`）。
+- 请求体：`BackendRequest`（`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`、`api_dialect`、`parallel`）。
 - 响应：`{"status": "saved", "name"}`。
 
 #### `PUT /api/settings/backends/{name}/outage`
@@ -1432,12 +1432,22 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 | `name` | str | 是 | |
 | `model` | str | 是 | |
 | `provider` | str | 否 | `""` |
+| `create_only` | bool | 否 | `false`：同名的预设会被覆盖 |
+| `catalog_model_id` | str \| None | 否 | 用 `create_only` 保存探测到的模型时，它原本的模型 ID |
 | `max_context` | int | 否 | `128000` |
 | `max_output` | int | 否 | `16384` |
+| `context_window` | int \| None | 否 | |
 | `temperature` | float \| None | 否 | |
 | `reasoning_effort` | str | 否 | `""` |
 | `service_tier` | str | 否 | `""` |
 | `extra_body` | dict \| None | 否 | |
+| `provider_native_tools` | list[str] \| None | 否 | |
+| `api_dialect` | str \| None | 否 | 没写：保留已保存的值；`null` 或 `""`：不单独指定 |
+| `variation_groups` | dict | 否 | `{}` |
+| `context_aliases` | dict[str, int] | 否 | `{}` |
+| `background` | bool \| None | 否 | `null`：保留已保存的值 |
+| `takes` | list[str] \| None | 否 | 除了文字，模型还能收什么；`null`：由 KT 自己判断；没写：保留已保存的值 |
+| `price` | dict \| None | 否 | 每百万 Token 多少美元（`input`、`output`、`cached`、`cache_write`）；`null`：用 KT 知道的价格；没写：保留已保存的值 |
 
 ### `BackendRequest`
 
@@ -1449,6 +1459,8 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 | `api_key_env` | str 或 null | 否 | `null`：保留已保存的值，`backend_type` 变了除外 |
 | `provider_name` | str | 否 | `""` |
 | `provider_native_tools` | list[str] | 否 | `[]` |
+| `api_dialect` | str \| None | 否 | 没写：保留已保存的值；`null` 或 `""`：不单独指定 |
+| `parallel` | bool \| None | 否 | `null`：保留已保存的值 |
 
 ### `DefaultModelRequest`
 
@@ -1471,9 +1483,10 @@ KT 过多少天删掉[自己的日志文件](configuration.md#日志文件-logsj
 
 ### `UninstallRequest`
 
-| 字段 | 类型 | 必填 |
-|---|---|---|
-| `name` | str | 是 |
+| 字段 | 类型 | 必填 | 默认值 |
+|---|---|---|---|
+| `name` | str | 是 | |
+| `on_node` | str | 否 | `"_host"`，即主机 |
 
 ### `MCPServerRequest`
 
