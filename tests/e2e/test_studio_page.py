@@ -364,12 +364,13 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         )
         assert "keeps a list" in _read(config)
 
-        # On a tablet with the desktop layout a finger does the same.
+        # On a tablet Studio is in the bar, and every button is large enough for a finger.
         tablet = browser.new_page(**TABLET, locale="en-US")
         tablet.on("pageerror", lambda error: errors.append(str(error)))
-        tablet.add_init_script("localStorage.setItem('kt.density.override', 'desktop')")
-        tablet.goto(f"{server.url}/?open=studio")
-        tablet.locator("[data-test=studio-raise]").wait_for(timeout=SHOWN)
+        tablet.goto(server.url)
+        tablet.locator("[data-test=touch-nav-studio]").tap(timeout=SHOWN)
+        sentence = tablet.locator("[data-test=studio-raise]")
+        sentence.wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
         tablet.locator("[data-test=studio-rail-creature-tea-friend]").tap()
         does = tablet.locator("[data-test=raise-part-does]", has_text="read")
@@ -378,4 +379,8 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         does.tap()
         tablet.locator("[data-test=raise-open-does]").wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
+        tablet.go_back()
+        sentence.wait_for(timeout=SHOWN)
+        tablet.go_back()
+        tablet.locator("[data-test=studio-app]").wait_for(state="detached")
         assert not errors
