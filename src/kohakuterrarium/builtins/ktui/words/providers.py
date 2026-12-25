@@ -568,13 +568,6 @@ WORDS = {
         "die gespeicherten Modelle haben sich geändert: wähle noch einmal",
     ),
     # MCP servers
-    "MCP server {name}": (
-        "MCP 伺服器 {name}",
-        "MCP 服务器 {name}",
-        "MCP サーバー {name}",
-        "MCP 서버 {name}",
-        "MCP-Server {name}",
-    ),
     "Delete MCP server {name}?": (
         "刪除 MCP 伺服器 {name}？",
         "删除 MCP 服务器 {name}？",

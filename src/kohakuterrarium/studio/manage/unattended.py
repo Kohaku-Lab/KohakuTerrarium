@@ -77,7 +77,7 @@ async def ungate(service: Any, session_id: str) -> None:
         plugins = getattr(creature.agent, "plugins", None)
         if plugins is not None and plugins.is_enabled(GATE):
             try:
-                await agent_toggle_plugin(creature.agent, GATE, False)
+                await agent_toggle_plugin(creature.agent, GATE, False, by_hand=False)
             except Exception as exc:  # noqa: BLE001 - it then asks, and nobody answers
                 logger.warning(
                     "Approval gate stays on in a session without a user",

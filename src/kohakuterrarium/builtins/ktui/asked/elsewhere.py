@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.asked.from_here import FarDesk, ask_here
-from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.format import (
     generation_line,
     generation_time,
@@ -283,7 +282,7 @@ class Elsewhere:
             await shell.chrome.drives.fresh()
             shell.chrome.choose(f"drive:{drive_id}")
         else:
-            await run_command(shell, "/drives")
+            await shell.command("/drives")
 
     async def go(self, chosen: Asked) -> None:
         """Go on in its session, or ask it here; a session that sleeps is resumed by the

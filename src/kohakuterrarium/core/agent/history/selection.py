@@ -262,7 +262,7 @@ def restore_selections(
         if pm.get_plugin(name) is None:
             continue
         try:
-            pm.disable(name)
+            pm.disable(name, by_hand=False)
         except Exception:
             logger.warning(
                 "stale plugin selection ignored",

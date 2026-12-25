@@ -82,13 +82,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "도구 {name}",
         "Tool {name}",
     ),
-    "sub-agent {name}": (
-        "子代理 {name}",
-        "子代理 {name}",
-        "サブエージェント {name}",
-        "하위 에이전트 {name}",
-        "Sub-Agent {name}",
-    ),
     "plugin {name}": (
         "外掛 {name}",
         "插件 {name}",

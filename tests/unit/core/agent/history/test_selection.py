@@ -50,7 +50,7 @@ class _PluginManager:
     def default_on_names(self):
         return self._by_default - self._disabled
 
-    def disable(self, name):
+    def disable(self, name, *, by_hand=True):
         self._disabled.add(name)
 
     def list_plugins(self):

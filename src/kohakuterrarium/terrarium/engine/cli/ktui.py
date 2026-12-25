@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     request_creature,
     request_in_server,
     request_session,
+    request_there,
     take_full_screen,
     take_next_draft,
     take_next_note,
@@ -78,12 +79,19 @@ async def run_engine_with_ktui(
                     entry.output.on_saved(part)
         shell.draft, shell.opening_note = take_next_draft(), take_next_note()
         await shell.run(saved=saved)
-        if shell.next_session or shell.next_creature or shell.next_in_server:
+        if (
+            shell.next_session
+            or shell.next_creature
+            or shell.next_in_server
+            or shell.next_there
+        ):
             keep_full_screen(shell.mode == "fullscreen")
         if shell.next_session:
             request_session(shell.next_session)
         if shell.next_in_server:
-            request_in_server(shell.next_in_server)
+            request_in_server(*shell.next_in_server)
+        if shell.next_there:
+            request_there(*shell.next_there)
         if shell.next_creature:
             request_creature(shell.next_creature, shell.draft, shell.next_folder)
     finally:

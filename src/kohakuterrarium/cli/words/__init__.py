@@ -25,7 +25,6 @@ from kohakuterrarium.cli.words import (
     session,
     settings,
     uninstall,
-    usage,
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
@@ -37,6 +36,7 @@ from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session import open_words
 from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.session.repair import words as damage
+from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.sentences import LANGUAGES, Table, speaker
@@ -93,7 +93,7 @@ WORDS: Table = (
     | standing.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
-    | usage.WORDS
+    | usage_words.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (
