@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import api, { settingsAPI } from "@/platform/api/api"
@@ -11,6 +12,7 @@ const originalAdapter = api.defaults.adapter
 let requests
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   _resetProviderModelsForTests()
   requests = []
   api.defaults.adapter = async (config) => {
