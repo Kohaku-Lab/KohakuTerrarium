@@ -366,8 +366,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     A session that is still being resumed is not listed: creatures of it are missing.
     """
     meta_registry = meta_for(service)
-    out = listings_here(service)
-    coming = {one.session_id for one in out if is_coming_here(service, one.session_id)}
+    out, coming = listings_here(service)
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
