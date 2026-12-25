@@ -1,6 +1,6 @@
 """List several saved sessions as one: those merged into it, and those of its team."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 from kohakuterrarium.session import run_state
@@ -119,7 +119,32 @@ def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
         for other, row in by_name.items()
         if other not in parts and _listed_as(other, by_name, teams) == home
     ]
-    return sorted(found, key=lambda row: row.get("last_active") or "", reverse=True)
+    return _last_first(found)
+
+
+def went_into(names: Collection[str], every: Iterable[Row]) -> list[Row]:
+    """The sessions that go on in one of ``names`` since they were merged, also through
+    others; those active last first."""
+    by_name = _named(every)
+
+    def goes_on_there(name: str) -> bool:
+        seen: set[str] = set()
+        while name in by_name and name not in seen:
+            seen.add(name)
+            name = by_name[name].get("merged_into") or ""
+            if name in names:
+                return True
+        return False
+
+    return _last_first(
+        row
+        for name, row in by_name.items()
+        if name not in names and goes_on_there(name)
+    )
+
+
+def _last_first(rows: Iterable[Row]) -> list[Row]:
+    return sorted(rows, key=lambda row: row.get("last_active") or "", reverse=True)
 
 
 def merged_homes(
@@ -291,6 +316,7 @@ __all__ = [
     "merged_under",
     "nodes_of",
     "places_of",
+    "went_into",
     "with_forks",
     "with_stop_reasons",
 ]

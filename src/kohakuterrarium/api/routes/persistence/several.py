@@ -19,7 +19,12 @@ from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved import delete_named, session_names
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.sessions.deleting import describe_several, shared_after
+from kohakuterrarium.studio.persistence.deletion import joined_into_each
+from kohakuterrarium.studio.sessions.deleting import (
+    describe_several,
+    shared_after,
+    with_joined,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 
@@ -81,14 +86,19 @@ async def delete_sessions(
     """Delete these sessions one after the other, as ``DELETE /{session_name}`` does.
 
     One that cannot be deleted does not stop the others: ``deleted`` has the names of
-    those that are gone and ``failed`` the others, each with its ``error``.
+    those that are gone and ``failed`` the others, each with its ``error``. ``joined``
+    has the names of those that went along because they had been joined into one.
     """
     teams = await _teams(req.names, service, folders)
-    shared: list[bool | None] = [None] * len(teams)
+    joined = await run_in_persistence_executor(joined_into_each, list(teams.values()))
+    rows = with_joined(teams.values(), joined)
+    shared: list[bool | None] = [None] * len(rows)
     if req.artifacts:
-        shared = await run_in_persistence_executor(shared_after, list(teams.values()))
+        shared = await run_in_persistence_executor(shared_after, rows)
     done, failed = [], []
-    for (name, (members, folder)), kept in zip(teams.items(), shared, strict=True):
+    for name, (members, folder), more, kept in zip(
+        teams, rows, joined, shared, strict=True
+    ):
         report_progress("deleting", len(done) + len(failed), len(teams))
         try:
             done.append(
@@ -99,6 +109,7 @@ async def delete_sessions(
                     service,
                     req.artifacts,
                     kept,
+                    joined=more,
                     user_id=user_id_of(user),
                 )
             )
@@ -115,6 +126,7 @@ async def delete_sessions(
     waiting = [one["node"] for one in done if one.get("node_waits")]
     return {
         "deleted": [one["name"] for one in done],
+        "joined": [name for one in done for name in one.get("joined", ())],
         "failed": failed,
         "artifacts": next((one for one in ("kept", "deleted") if one in told), "none"),
         "desks_left": sum(one.get("desks_left", 0) for one in done),

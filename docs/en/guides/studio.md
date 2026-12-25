@@ -368,8 +368,9 @@ await studio.sessions.stop(session.session_id)      # a session that runs is not
 deleted_paths = studio.persistence.delete(name)
 ```
 
-With `artifacts=True` its pictures, videos and other files go too, unless another
-saved session may show them; `describe_deletion(name)` tells how many there are.
+The sessions that were joined into it go with it. With `artifacts=True` its pictures,
+videos and other files go too, unless another saved session may show them;
+`describe_deletion(name)` tells how many there are, and in `joined` what goes along.
 
 ## Attach policies
 

@@ -97,6 +97,7 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "desks": 1,
             "shown_elsewhere": False,
             "pearls": 0,
+            "joined": [],
             "node": "w1",
             "node_away": False,
         }

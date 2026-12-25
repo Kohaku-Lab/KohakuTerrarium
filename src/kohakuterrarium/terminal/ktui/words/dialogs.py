@@ -869,6 +869,13 @@ WORDS = {
         "이것들도 함께 삭제",
         "Mit diesen löschen",
     ),
+    "What was joined into it goes too: {names}.": (
+        "併入它的對話也會一起刪除：{names}。",
+        "并入它的对话也会一起删除：{names}。",
+        "ここにまとめた会話も一緒に削除されます：{names}。",
+        "여기에 합친 대화도 함께 삭제됩니다: {names}.",
+        "Was in ihr aufgegangen ist, wird mit gelöscht: {names}.",
+    ),
     "Its pearls go with the session; a fork keeps its own.": (
         "它的珍珠會一起刪除；分支保有自己的。",
         "它的珍珠会一起删除；分支保有自己的。",

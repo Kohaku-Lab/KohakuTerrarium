@@ -262,6 +262,17 @@ describe("deleting a session", () => {
       await ask(about, (question) => expect(part(question, "files").exists()).toBe(false))
   })
 
+  it("names what was joined into it, and closes the tabs of those too", async () => {
+    const tabs = useTabsStore()
+    for (const name of ["a", "b", "other"]) tabs.openTab({ id: name, kind: "session-viewer", name })
+    api.delete.mockResolvedValueOnce({ artifacts: "none", joined: ["a", "b"] })
+    await ask({ joined: ["Cats", "Dogs"] }, (question) =>
+      expect(part(question, "joined").text()).toMatch(/2 .*Cats.*Dogs/),
+    )
+    expect(["a", "b", "other"].filter((id) => tabs.byId[id])).toEqual(["other"])
+    await ask({ joined: [] }, (question) => expect(part(question, "joined").exists()).toBe(false))
+  })
+
   it("deletes nothing when the question is closed, and tells a failure", async () => {
     expect(await ask({ files: 1 }, () => Promise.reject(new Error("cancel")))).toBe(false)
     expect(api.delete).not.toHaveBeenCalled()

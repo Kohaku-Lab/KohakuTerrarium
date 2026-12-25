@@ -11,6 +11,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.folding import went_into
 from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -59,6 +60,14 @@ class CurrentEntries:
         """Whether one of ``names`` was merged into another session."""
         rows = self._rows.values()
         return any(row.get("merged_into") and row.get("name") in names for row in rows)
+
+    def joined_into(self, names: Collection[str]) -> dict[str, str]:
+        """The sessions that were joined into one of ``names``, with what a list calls
+        each."""
+        return {
+            row["name"]: SessionIndexEntry.from_dict(row).shown or row["name"]
+            for row in went_into(names, self._rows.values())
+        }
 
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""
