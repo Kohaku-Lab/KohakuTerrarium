@@ -89,13 +89,19 @@ describe("an error in the chat", () => {
       stop_parts: parts,
     }))
     const asked = { type: "user_message", event_id: 2, content: "and now?" }
-    const saved = _replayEvents([], [first, asked, second]).messages
+    // The turn that a goal is given after it ends without a word.
+    const silent = [
+      { type: "processing_start", event_id: 4 },
+      { type: "processing_end", event_id: 5 },
+    ]
+    const saved = _replayEvents([], [first, asked, second, ...silent]).messages
+    expect(saved.at(-1).role).toBe("assistant")
     const messages = saved.filter((row) => row.role === "error")
     const goOn = vi.spyOn(terrariumAPI, "goOn").mockResolvedValue({})
     const processing = ref(false)
     const creature = ref({ creature_id: "ann-1" })
     const way = useMoreAllowed({
-      messages: ref(messages),
+      messages: ref(saved),
       processing,
       sessionId: () => "s",
       creature,
