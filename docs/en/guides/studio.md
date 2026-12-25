@@ -274,7 +274,7 @@ Built-ins and schemas:
 ```python
 tools = studio.catalog.builtins.list("tools")
 bash_info = studio.catalog.builtins.info("bash")
-schema = studio.catalog.introspect.builtin_schema("tool")
+schema = studio.catalog.introspect.builtin_schema("tools")
 ```
 
 Workspace-backed catalog calls take a workspace, the folder that the web Studio

@@ -4,11 +4,21 @@ from types import SimpleNamespace
 
 import pytest
 from textual.app import App
-from textual.widgets import DataTable, Input, Select, Switch, TabbedContent
+from textual.widgets import (
+    DataTable,
+    Input,
+    Select,
+    Switch,
+    TabbedContent,
+    TextArea,
+)
 
 from kohakuterrarium.core.agent.tools.options import ToolOptions
+from kohakuterrarium.core.agent.tools.plugin_options import PluginOptions
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
@@ -46,6 +56,41 @@ class _Options:
     def set(self, name, values):
         self.values.update(values)
         return dict(self.values)
+
+
+class _Rules(BasePlugin):
+    name = "rules"
+
+    def __init__(self):
+        super().__init__()
+        self.options = {"profiles": [{"name": "one"}]}
+
+    @classmethod
+    def option_schema(cls):
+        return {"profiles": {"type": "list", "item_type": "dict", "default": []}}
+
+
+async def test_a_list_of_objects_is_edited_as_json():
+    plugins = PluginManager()
+    plugins.register(_Rules())
+    agent = SimpleNamespace(
+        plugins=plugins,
+        native_tool_options=None,
+        registry=None,
+        config=SimpleNamespace(name="tui-test"),
+        session=SimpleNamespace(extra={}),
+        session_store=None,
+    )
+    agent.plugin_options = PluginOptions(agent)
+    [module] = _list_modules(agent)
+    app = App()
+    async with app.run_test(size=(110, 48)) as pilot:
+        await app.push_screen(ModuleEditModal(agent, module))
+        await pilot.pause()
+        app.screen.query_one("#f-profiles", TextArea).text = '[{"name": "two"}]'
+        await pilot.click("#btn-save")
+        await pilot.pause()
+    assert plugins.get_plugin("rules").options == {"profiles": [{"name": "two"}]}
 
 
 class TestToolModulesModal:

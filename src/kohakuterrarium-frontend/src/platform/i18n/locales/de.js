@@ -787,7 +787,7 @@ export default {
     "snake_case. Kreaturen führen diesen Namen unter plugins: auf.",
   "studio.module.form.priority": "Priorität",
   "studio.module.form.priorityHint":
-    "0–100. Niedrige Werte laufen vor einem Aufruf zuerst, danach zuletzt.",
+    "0–100. Niedrige Werte laufen zuerst, vor wie nach einem Aufruf.",
   "studio.module.form.optionsSchema": "Optionsschema",
   "studio.module.form.optionsSchemaHint":
     "Schlüssel, die eine Kreatur unter `options:` angeben darf. Gespeichert als <name>.schema.json neben der .py-Datei – der Kreatur-Editor zeigt für jeden Schlüssel ein Formularfeld.",

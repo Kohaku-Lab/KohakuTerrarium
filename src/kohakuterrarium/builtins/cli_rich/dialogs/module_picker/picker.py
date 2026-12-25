@@ -38,7 +38,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.render import (
 )
 from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.utils.language import system_language
@@ -341,7 +341,7 @@ class ModulePicker:
         fields: list[ModuleFormField] = []
         for key, spec in entry.schema.items():
             spec = spec or {}
-            kind = spec.get("type", "string")
+            kind = editor_kind(spec)
             current = entry.options.get(key, spec.get("default"))
             value_text = _stringify(current, kind)
             options = (
