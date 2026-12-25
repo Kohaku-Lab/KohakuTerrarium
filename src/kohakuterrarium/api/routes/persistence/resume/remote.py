@@ -15,7 +15,7 @@ from kohakuterrarium.session.machines.holder import (
     TOLD_KEY,
     given_to,
 )
-from kohakuterrarium.session.machines.told import note_told
+from kohakuterrarium.session.machines.told import note_told, restore_marks
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file
@@ -41,7 +41,6 @@ _MIRROR_KEYS = (
     "pwd",
     *MACHINE_KEYS,
     TEAM_KEY,
-    TOLD_KEY,
     "conversation_open",
     "status",
     "last_active",
@@ -52,6 +51,7 @@ _MIRROR_KEYS = (
 class RemoteMirrorSnapshot:
     path: Path
     meta: dict[str, Any]
+    told: dict[str, str]
     index_row: dict[str, Any] | None
 
 
@@ -65,6 +65,7 @@ def snapshot_mirror(path: Path) -> RemoteMirrorSnapshot:
     return RemoteMirrorSnapshot(
         path=path,
         meta={key: original_meta.get(key, _MISSING) for key in _MIRROR_KEYS},
+        told=original_meta.get(TOLD_KEY) or {},
         index_row=get_session_index_default(listing_folder(path)).get(path.name),
     )
 
@@ -133,6 +134,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
                 store.meta.pop(key, None)
             else:
                 store.meta[key] = value
+        restore_marks(store.meta, snapshot.told, _MIRROR_KEYS)
         store.checkpoint()
         if path != snapshot.path:
             index.delete(snapshot.path.name)

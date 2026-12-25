@@ -6,7 +6,7 @@ meanwhile, such as a new name, stays; the rest is taken.
 """
 
 import json
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Collection, Mapping, MutableMapping
 from hashlib import blake2b
 from typing import Any
 
@@ -27,6 +27,16 @@ def note_told(meta: MutableMapping[str, Any], told: Mapping[str, Any]) -> None:
     known = meta.get(TOLD_KEY) or {}
     marks = known | {key: _mark(value) for key, value in told.items()}
     if marks != known:
+        meta[TOLD_KEY] = marks
+
+
+def restore_marks(
+    meta: MutableMapping[str, Any], before: Mapping[str, str], keys: Collection[str]
+) -> None:
+    """Give ``keys`` of a copy, whose values were put back, their marks of ``before``."""
+    marks = {k: mark for k, mark in (meta.get(TOLD_KEY) or {}).items() if k not in keys}
+    marks |= {key: before[key] for key in keys if key in before}
+    if marks:
         meta[TOLD_KEY] = marks
 
 
@@ -95,4 +105,4 @@ def _mark(value: Any) -> str:
     return blake2b(text.encode("utf-8", "surrogatepass"), digest_size=8).hexdigest()
 
 
-__all__ = ["note_choices", "note_told", "take_news"]
+__all__ = ["note_choices", "note_told", "restore_marks", "take_news"]
