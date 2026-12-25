@@ -57,7 +57,16 @@ from kohakuterrarium.modules.output.questions.model import NO
 from kohakuterrarium.session.command_answers import in_order_given
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.core.conversation.file_note import ANSWERING, NEEDS_CONVERTER
+from kohakuterrarium.session.store.events.digest import (
+    CALL_TYPES,
+    RESULT_TYPES,
+    job_of,
+)
+from kohakuterrarium.core.conversation.file_note import (
+    ANSWERING,
+    CUT_OFF,
+    NEEDS_CONVERTER,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.view.view import CreatureView
@@ -99,7 +108,7 @@ def draw(
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
-    state = _Replay(view, part.since)
+    state = _Replay(view, part.since, _without_end(before, events) - set(background))
     unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
@@ -121,6 +130,12 @@ def draw(
     view.unread = unread
 
 
+def _without_end(calls: list[dict], events: list[dict]) -> set[str]:
+    """The jobs that ``calls`` began and of which ``events`` have no result."""
+    begun = {job_of(e) for e in calls if e.get("type") in CALL_TYPES}
+    return begun - {job_of(e) for e in events if e.get("type") in RESULT_TYPES}
+
+
 def _begin_of_last_turn(events: list[dict]) -> int:
     """Where the events of the newest turn begin."""
     last = max((e.get("turn_index") or 0 for e in events), default=0)
@@ -137,8 +152,10 @@ async def draw_above(
     if above is None:
         return
     above.view.versions = part.versions
-    state = _Replay(above.view, part.since)
-    events = iter(in_order_given(part.events))
+    given = in_order_given(part.events)
+    lost = _without_end(given, given) - {*background, *part.later}
+    state = _Replay(above.view, part.since, lost)
+    events = iter(given)
     while True:
         until = time.monotonic() + _DRAW_SECONDS
         with view.app.batch():
@@ -178,6 +195,8 @@ _WHILE_STOPPING = {
     "widget_close",
     *CHILD_KINDS,
 }
+# What comes after the turn before it is over.
+_BEGINS = {*SPOKEN_KINDS, "processing_start"}
 # How long drawing keeps the event loop at a time.
 _DRAW_SECONDS = 0.02
 
@@ -199,8 +218,15 @@ def _is_line(widget: dict) -> bool:
 
 
 class _Replay:
-    def __init__(self, view: "CreatureView", since: float | None = None):
+    def __init__(
+        self,
+        view: "CreatureView",
+        since: float | None = None,
+        lost: Collection[str] = (),
+    ):
         self.view = view
+        # calls that nothing works on any more; they stand in the turn that made them
+        self.lost = lost
         # when something was last said or done, and when the turn began
         self.last = since
         self.began: float | None = None
@@ -273,6 +299,9 @@ class _Replay:
     def handle(self, event: dict) -> None:
         event = as_shown(event)
         kind = event.get("type") or event.get("etype") or ""
+        cut_off = kind == "file_note" and event.get("kind") == CUT_OFF
+        if cut_off or kind in _BEGINS:
+            self._end_lost()
         if kind not in _WHILE_STOPPING:
             self._tell_stop()
         self._time(kind, event)
@@ -468,6 +497,29 @@ class _Replay:
         at = self.called.get(call_id)
         return at is None or self.began is None or at >= self.began
 
+    def _end_lost(self) -> None:
+        """Draw the calls of the turn before that have no end."""
+        tools = [call_id for call_id in self.calls if call_id in self.lost]
+        runs = [job_id for job_id in self.subagents if job_id in self.lost]
+        if tools or runs:
+            self.flush_text()
+        for call_id in tools:
+            self._end_tool(call_id)
+        for job_id in runs:
+            self._end_subagent(job_id)
+
+    def _end_tool(self, call_id: str) -> None:
+        name, detail, _args = self.calls.pop(call_id)
+        self.view.render("tool_start", call_id, name, detail, False)
+        why = say("no result recorded")
+        self.view.render("tool_end", call_id, name, "", why, 0.0)
+
+    def _end_subagent(self, job_id: str) -> None:
+        name, task = self.subagents.pop(job_id)
+        self.view.render("subagent_start", job_id, name, task, False)
+        why = say("no result recorded")
+        self.view.render("subagent_end", job_id, name, "", why, "")
+
     def finish(
         self,
         running: bool = False,
@@ -479,7 +531,7 @@ class _Replay:
         self.flush_text(running)
         if not running:
             view.render("inbound_end")
-        for call_id, (name, detail, args) in self.calls.items():
+        for call_id, (name, detail, args) in list(self.calls.items()):
             if call_id in later:
                 continue
             beside = call_id in background
@@ -487,14 +539,16 @@ class _Replay:
                 began = self.called.get(call_id)
                 view.render("tool_runs", call_id, name, detail, beside, began, args)
                 continue
-            view.render("tool_start", call_id, name, detail, False)
-            view.render("tool_end", call_id, name, "", say("no result recorded"), 0.0)
-        for job_id, (name, task) in self.subagents.items():
+            self._end_tool(call_id)
+        for job_id, (name, task) in list(self.subagents.items()):
+            if job_id in later:
+                continue
             beside = job_id in background
-            runs = beside or (running and self._is_of_this_turn(job_id))
-            if runs and job_id not in later:
+            if beside or (running and self._is_of_this_turn(job_id)):
                 began = self.called.get(job_id)
                 view.render("subagent_runs", job_id, name, task, beside, began)
+                continue
+            self._end_subagent(job_id)
         self.calls.clear()
         self.subagents.clear()
         self._tell_stop()
