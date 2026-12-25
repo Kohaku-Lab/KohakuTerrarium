@@ -14,6 +14,7 @@ tasks and blocking calls.
 | `log_files.py`  | How long log files are kept, and the daily removal of older ones in the background                                                |
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `let_loop_run`, `cancel_tasks`, `start_in_daemon_thread` |
+| `loop_steps.py` | `part`, `in_steps`, `run_step`: which tool, hook or other part from outside KT has the event loop now, and for how long |
 | `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
 | `text.py` | `clean_text`, `clean_values`: text that UTF-8 can hold; `says_yes`: a yes or no that a model wrote as text; `fault_text`: what an exception says |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |

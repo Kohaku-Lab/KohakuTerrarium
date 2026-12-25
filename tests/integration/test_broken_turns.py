@@ -320,7 +320,11 @@ class _StopsAtOpening(BasePlugin):
 
 
 class _FailingOutput(BaseOutputModule):
-    """An output that breaks once: as a turn starts, or after a tool has started."""
+    """An output that breaks once: as a turn starts, or after a tool has started.
+
+    It counts as one of KT itself; one of a package ends no turn."""
+
+    __module__ = "kohakuterrarium.testing"
 
     def __init__(self) -> None:
         super().__init__()

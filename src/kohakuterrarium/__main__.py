@@ -42,6 +42,9 @@ def main() -> int:
         return 0
 
     from kohakuterrarium.cli import main as cli_main
+    from kohakuterrarium.serving.ending import begin_command
+
+    begin_command()
 
     return cli_main()
 

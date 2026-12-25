@@ -27,11 +27,13 @@ from kohakuterrarium.modules.plugin.docs import PluginDocsMixin
 from kohakuterrarium.modules.plugin.manager.commands import (
     PluginCommandRefreshMixin,
 )
+from kohakuterrarium.modules.plugin.repeats import REPEATED, copies_added, texts_of
 from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
 from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part, run_step
 
 logger = get_logger(__name__)
 
@@ -59,6 +61,10 @@ class PluginManager(
         # Fired after an enable/disable that changes which plugins are active.
         self._on_selection_change: Callable[[], None] | None = None
         self._on_failure: Callable[..., None] | None = None
+        # Hears what else the user has to know of a plugin from outside KT.
+        self.tell_note: Tell | None = None
+        self._parts: dict[tuple[int, str], Part] = {}
+        self._repeating: set[int] = set()
         # (plugin, hook) -> what it said, and which of them the observer knows.
         self._failures: dict[tuple[str, str], str] = {}
         self._told: set[tuple[str, str]] = set()
@@ -116,6 +122,17 @@ class PluginManager(
             # Whoever saves the session already says that its file is out of reach.
             return
         self.note_failure(name, hook, said, unchecked)
+
+    def _part(self, plugin: BasePlugin, hook: str) -> Part | None:
+        """The hook as a part from outside KT; None for one of KT itself."""
+        known = self._parts.get((id(plugin), hook))
+        if known is not None and known.about is plugin:
+            return known
+        name = getattr(plugin, "name", "?")
+        known = part(name, plugin, hook=hook, tell=self.tell_note)
+        if known is not None and self.tell_note is not None:
+            self._parts[(id(plugin), hook)] = known
+        return known
 
     def set_hook_timing_callback(
         self, cb: Callable[[str, str, float, bool], None] | None
@@ -299,7 +316,7 @@ class PluginManager(
         if getattr(plugin, hook, None) is None:
             return default
         try:
-            return _call_now(plugin, hook, *args)
+            return run_step(self._part(plugin, hook), _call_now, plugin, hook, *args)
         except Exception as e:
             self.hook_failed(plugin, hook, e)
             return default
@@ -390,7 +407,7 @@ class PluginManager(
         context = self._plugin_contexts[name] = self._load_context.scoped(name)
         self._loaded.add(id(plugin))
         try:
-            await _call_method(plugin, "on_load", context=context)
+            await self._run(plugin, "on_load", context=context)
         except Exception as e:
             if strict:
                 raise
@@ -426,7 +443,7 @@ class PluginManager(
             if id(plugin) not in self._loaded and not pending:
                 continue
             try:
-                await _call_method(plugin, "on_unload")
+                await self._run(plugin, "on_unload")
             except (Exception, asyncio.CancelledError) as e:
                 if isinstance(e, asyncio.CancelledError) and not strict:
                     raise
@@ -444,6 +461,10 @@ class PluginManager(
         """The plugins that ``hook`` runs in now, in their order."""
         return [p for p in self._applicable_plugins() if _has_override(p, hook)]
 
+    async def _run(self, plugin: BasePlugin, hook: str, *args: Any, **kw: Any) -> Any:
+        of = self._part(plugin, hook)
+        return await in_steps(of, _call_method, plugin, hook, *args, **kw)
+
     async def call(
         self,
         plugin: BasePlugin,
@@ -460,7 +481,7 @@ class PluginManager(
         start = time.perf_counter()
         blocked = False
         try:
-            return _checked(hook, await _call_method(plugin, hook, *args, **kwargs))
+            return _checked(hook, await self._run(plugin, hook, *args, **kwargs))
         except Exception as e:
             if may_block and isinstance(e, PluginBlockError):
                 blocked = True
@@ -524,8 +545,22 @@ class PluginManager(
 
     async def run_pre_hooks(self, hook_name: str, value: Any, **kwargs: Any) -> Any:
         """Run transforming pre-hooks where method wrapping cannot apply."""
-        plugins = self.hooked(hook_name)
-        return await self._change(plugins, hook_name, value, kwargs, may_block=True)
+        for plugin in self.hooked(hook_name):
+            before = texts_of(value) if hook_name == "pre_llm_call" else None
+            value = await self._change(
+                [plugin], hook_name, value, kwargs, may_block=True
+            )
+            if before is not None and copies_added(before, value) >= REPEATED:
+                self.repeats_itself(plugin)
+        return value
+
+    def repeats_itself(self, plugin: BasePlugin) -> None:
+        """Tell the user, once, that ``plugin`` gives the model one text over and over."""
+        if id(plugin) in self._repeating or self.tell_note is None:
+            return
+        if part(plugin.name, plugin) is not None:
+            self._repeating.add(id(plugin))
+            self.tell_note({"kind": "text_repeated", "part": plugin.name}, plugin)
 
     async def rewrite_answer(
         self, messages: list[dict], answer: str, usage: dict, model: str

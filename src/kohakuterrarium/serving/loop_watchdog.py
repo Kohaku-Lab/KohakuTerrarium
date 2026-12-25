@@ -1,8 +1,10 @@
-"""Log what the event loop is doing when it stops responding.
+"""Log what the event loop is doing when it stops responding, and set it free.
 
 A short timer on the loop records that it is alive. A daemon thread checks
 that record and, once it is older than the threshold, logs where the loop
-thread is. Records hold code positions, thread names, and durations only.
+thread is and whose code that is. Code of a package that never gives the loop
+back is ended (``loop_ending.py``). Records hold code positions, names of
+threads, parts and packages, and durations only.
 """
 
 import asyncio
@@ -11,17 +13,26 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from types import FrameType
+from typing import TypeVar
 
+from kohakuterrarium.packages.installed.at_fault import package_among, package_of
+from kohakuterrarium.serving.loop_ending import StepEnding
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import KT_FOLDER, step_of
 
 logger = get_logger(__name__)
 
+T = TypeVar("T")
+
 THRESHOLD_ENV = "KT_LOOP_STALL_MS"
 LOG_EVERY_ENV = "KT_LOOP_STALL_LOG_SECONDS"
+END_ENV = "KT_LOOP_END_SECONDS"
 THRESHOLD_MS = 500.0
 LOG_EVERY_SECONDS = 10.0
+END_SECONDS = 60.0
 
 _MIN_THRESHOLD_MS = 20.0
 _LOOP_FRAMES = 20
@@ -46,18 +57,26 @@ _WAITING = frozenset(
 
 @dataclass(frozen=True)
 class WatchdogSettings:
-    """When a stall is logged, and how often. A threshold of 0 turns it off."""
+    """When a stall is logged, how often, and when code of a package is ended.
+
+    A threshold of 0 turns all of it off, ``end_after`` of 0 the ending.
+    """
 
     threshold: float = THRESHOLD_MS / 1000
     log_every: float = LOG_EVERY_SECONDS
+    end_after: float = END_SECONDS
 
     @classmethod
     def from_env(cls) -> "WatchdogSettings":
-        """Settings from ``KT_LOOP_STALL_MS`` and ``KT_LOOP_STALL_LOG_SECONDS``."""
+        """Settings from the ``KT_LOOP_`` variables."""
         threshold = _number(THRESHOLD_ENV, THRESHOLD_MS)
         if threshold:
             threshold = max(threshold, _MIN_THRESHOLD_MS)
-        return cls(threshold / 1000, _number(LOG_EVERY_ENV, LOG_EVERY_SECONDS))
+        return cls(
+            threshold / 1000,
+            _number(LOG_EVERY_ENV, LOG_EVERY_SECONDS),
+            _number(END_ENV, END_SECONDS),
+        )
 
 
 def _number(name: str, default: float) -> float:
@@ -80,6 +99,7 @@ class LoopWatchdog:
     def __init__(self, settings: WatchdogSettings | None = None) -> None:
         self._settings = settings or WatchdogSettings.from_env()
         self._period = min(max(self._settings.threshold / 4, 0.005), 0.25)
+        self._ending = StepEnding(self._settings.end_after)
         self._stopped = threading.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._timer: asyncio.TimerHandle | None = None
@@ -153,6 +173,7 @@ class LoopWatchdog:
             if late > self._settings.threshold:
                 stalled_since = beat
                 logged |= self._report(late, running=True)
+                self._ending.look(self._loop_thread, self._period)
             elif self._missed:
                 missed, self._missed = self._missed, 0.0
                 if not self._report(missed, running=False):
@@ -168,7 +189,10 @@ class LoopWatchdog:
             return False
         self._next_log = now + self._settings.log_every
         frames = sys._current_frames()
-        stack = _stack(frames.get(self._loop_thread), _LOOP_FRAMES)
+        loop_frame = frames.get(self._loop_thread)
+        stack = _stack(loop_frame, _LOOP_FRAMES)
+        held_by = _held_by(self._loop_thread, loop_frame)
+        del loop_frame
         busy = self._busy_threads(frames)
         # Held frames would keep the local variables of every thread alive.
         frames.clear()
@@ -181,7 +205,10 @@ class LoopWatchdog:
         self._unlogged, self._gc_longest = 0, 0.0
         if running:
             logger.warning(
-                "Event loop is not responding", loop_stack=" > ".join(stack), **fields
+                "Event loop is not responding",
+                held_by=held_by or "unknown",
+                loop_stack=" > ".join(stack),
+                **fields,
             )
         else:
             # This thread was held up as well, so the loop has already moved on.
@@ -205,6 +232,31 @@ class LoopWatchdog:
             places = dict.fromkeys([*own[-1:], stack[-1]])
             busy.append(f"{names.get(ident, 'unnamed')}: {' > '.join(places)}")
         return "; ".join(busy[:_OTHER_THREADS]) or "none"
+
+
+async def watched(work: Awaitable[T]) -> T:
+    """What ``work`` gives, with a watchdog on the loop until then."""
+    watchdog = LoopWatchdog()
+    watchdog.start()
+    try:
+        return await work
+    finally:
+        watchdog.stop()
+
+
+def _held_by(thread: int, frame: FrameType | None) -> str:
+    """The part whose code ``thread`` runs and its package, as far as they are known."""
+    step = step_of(thread)
+    if step is not None:
+        part = step.part
+        name = f"{part.name} in {part.hook}" if part.hook else part.name
+        package = package_of(part.about)
+        return f"{name} ({package})" if package else name
+    files = []
+    while frame is not None:
+        files.append(frame.f_code.co_filename)
+        frame = frame.f_back
+    return package_among(file for file in files if not file.startswith(KT_FOLDER))
 
 
 def _stack(frame: FrameType | None, limit: int) -> list[str]:

@@ -11,6 +11,7 @@ from kohakuterrarium.session.file_note import (
     PICTURE_LEFT_OUT,
     away_times,
     other_branch,
+    part_named,
 )
 from kohakuterrarium.utils.language import system_language
 
@@ -204,10 +205,27 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [_without_key(note)]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
-            said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+            plugin = part_named(note, hook=False)
+            said = [say(line, plugin=plugin, hook=note["hook"]), note["error"]]
         case "call_unchecked":
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
-            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
+            plugin = part_named(note, hook=False)
+            said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+        case "held_up":
+            line = (
+                "“{part}” held up everything else in KT for {seconds} s within a minute. "
+                "Its author can change that: long work belongs behind `await`."
+            )
+            said = [say(line, part=part_named(note), seconds=note["seconds"])]
+        case "output_failed":
+            line = "The output “{part}” failed, so something is missing there."
+            said = [say(line, part=part_named(note)), note["error"]]
+        case "text_repeated":
+            line = (
+                "The plugin “{part}” gives the model the same text again with every "
+                "request, which costs more each time."
+            )
+            said = [say(line, part=part_named(note))]
         case _:
             parts = [
                 many(note[key], *words)
