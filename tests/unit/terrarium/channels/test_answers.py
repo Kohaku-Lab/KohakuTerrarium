@@ -3,7 +3,7 @@
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from tests.helpers.fed_llm import FedLLM
+from tests.helpers.models.fed_llm import FedLLM
 from tests.helpers.waiting import wait_until
 
 

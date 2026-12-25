@@ -2,14 +2,14 @@
 
 from fastapi import Depends, HTTPException, Request
 
-from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.auth.dependencies import (
     User,
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.page_mark import page_of
+from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.page_mark import page_of
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
 

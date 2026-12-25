@@ -22,6 +22,7 @@ from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
+from kohakuterrarium.core.host_resources import host_resources_allowed
 from kohakuterrarium.core.tools.gate import all_put_aside
 from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.plugin.base import (
@@ -31,7 +32,6 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
-from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy

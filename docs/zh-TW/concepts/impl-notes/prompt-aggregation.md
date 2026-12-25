@@ -92,7 +92,7 @@ tools:
 
 ### schema 的建構
 
-`llm/tools/build.py` 只陳述一次框架語意，而不是每個工具各說一次：
+`core/tools/schemas.py` 只陳述一次框架語意，而不是每個工具各說一次：
 
 - `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理；為背景啟動的指令也走這條路，啟動後才轉，所以模型讀得到它最初的輸出。
 - 子代理的上下文隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
@@ -122,7 +122,7 @@ tools:
 - **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的提示詞。
 - **兩份內容不重複。** 供應商已經以 schema 傳送的東西，不在文字裡再說一次。
 - **條件是雙向的。** 每個區段的出現*與*不出現，都在 `tests/unit/prompt/test_aggregator.py` 中斷言。
-- **有預算。** 參考生物的框架內容超過目標時，`tests/integration/test_prompt_budget.py` 會讓建置失敗。
+- **有預算。** 參考生物的框架內容超過目標時，`tests/integration/creature/test_prompt_budget.py` 會讓建置失敗。
 - **文件不會脫節。** `tests/unit/test_tool_doc_shape.py` 斷言每個工具類別的描述等於它檔案裡的描述，並且每個有 schema 的工具都有文件檔案，反之亦然。
 
 ## 程式碼中的位置
@@ -130,7 +130,7 @@ tools:
 - `src/kohakuterrarium/prompt/aggregator.py`：組合函式。
 - `src/kohakuterrarium/prompt/framework_hints.py`：標準區塊。
 - `src/kohakuterrarium/prompt/tool_contributions.py`：`## Tool guidance`。
-- `src/kohakuterrarium/llm/tools/build.py`：建構原生 schema。
+- `src/kohakuterrarium/core/tools/schemas.py`：建構原生 schema。
 - `src/kohakuterrarium/modules/tool/doc_mode.py`：決定層級。
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：即時的圖區塊。
 - `src/kohakuterrarium/builtin_skills/`：分層的文件。

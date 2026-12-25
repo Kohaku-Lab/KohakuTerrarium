@@ -3,7 +3,7 @@
  * values. ``table.json`` is written from the backend by ``scripts/kt_ui_table.py``.
  */
 
-import table from "../table.json"
+import table from "./table.json"
 
 /** An own value of a table, or undefined; a name is whatever a model wrote. */
 export const own = (record, key) => (Object.hasOwn(record, key) ? record[key] : undefined)

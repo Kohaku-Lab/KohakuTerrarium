@@ -6,6 +6,7 @@ from fastapi import Depends
 
 from kohakuterrarium.api.auth.dependencies import may_change_host
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog.bring import (
     bring_creature,
@@ -13,7 +14,6 @@ from kohakuterrarium.api.routes.catalog.bring import (
 )
 from kohakuterrarium.api.routes.catalog.creatures.scan import creatures_here
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.studio.manage.afar.brought import Brought
 
 

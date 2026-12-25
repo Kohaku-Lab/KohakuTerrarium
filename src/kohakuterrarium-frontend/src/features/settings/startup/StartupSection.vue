@@ -21,7 +21,7 @@ import { storeToRefs } from "pinia"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"

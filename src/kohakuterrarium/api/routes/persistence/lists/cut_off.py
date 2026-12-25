@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.restore.setting import auto_resume_enabled
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.studio.sessions.creature.cut_off import cut_off_id

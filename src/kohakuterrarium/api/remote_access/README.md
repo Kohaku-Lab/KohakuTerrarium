@@ -29,7 +29,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
-| `serving/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
+| `hosting/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
 | `routes.py` | `/api/remote-access`, for whoever runs this KT (`require_operator`), from anywhere |
 | `own_phones.py` | `/api/remote-access/mine`, for an account that does not run this KT: its own phones and nothing else |
 | `control.py` | the same routes for `kt serve tunnel`, signed with a key file in the config folder, from this computer only |
@@ -47,7 +47,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - An address is shown as a QR code only after the outside check was refused by the gate.
   The check runs again after every new connection and every 30 minutes. If it gets in, the
   way is closed.
-- A tunnel program ends when KT does, also when KT crashes: `serving/tunnel/owner.py` holds
+- A tunnel program ends when KT does, also when KT crashes: `hosting/tunnel/owner.py` holds
   a pipe to KT and, on Windows, a job object. It gets a short list of environment names.
 - A downloaded program is started only when its fingerprint is the one in `release.py`.
 - A user's key or login is never returned by a route, put on a command line or logged.
@@ -91,7 +91,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - Behind Cloudflare Access only `/agents/*` and `/.well-known/*` have to be public.
 
 A newer cloudflared: change version, sizes and fingerprints in
-`serving/tunnel/cloudflared/release.py` together. `gh api
+`hosting/tunnel/cloudflared/release.py` together. `gh api
 repos/cloudflare/cloudflared/releases/latest` lists the fingerprints of the files; the
 release notes list those of the macOS programs.
 

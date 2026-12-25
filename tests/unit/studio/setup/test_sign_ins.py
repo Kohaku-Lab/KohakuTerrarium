@@ -11,7 +11,7 @@ from kohakuterrarium.studio.setup.connect import openrouter
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest, Target
 from kohakuterrarium.studio.setup.problems import SetupProblem, problem
-from tests.helpers.fake_codex_issuer import fake_codex_issuer, query_of, visit
+from tests.helpers.logins.fake_codex_issuer import fake_codex_issuer, query_of, visit
 
 
 @pytest.fixture

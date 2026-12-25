@@ -18,9 +18,12 @@ from typing import Any
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
@@ -31,7 +34,7 @@ from kohakuterrarium.studio.persistence.live import (
     ask_live,
     written_elsewhere,
 )
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.naming import name_team, show_remote_session_as
 from kohakuterrarium.studio.sessions.summary.edit import (

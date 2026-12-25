@@ -12,7 +12,7 @@ vi.mock("@/platform/api/api", async (original) => ({
   settingsAPI: { getLogs: async () => ({ keep_days: 9 }) },
   configAPI: { getDiagnostics: () => Promise.reject(new Error("none")) },
 }))
-vi.mock("@/features/shell/update/appUpdateApi", () => ({
+vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => server.state,
     probeFeed: async () => server.probe,

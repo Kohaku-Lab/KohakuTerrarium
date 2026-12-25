@@ -20,12 +20,12 @@ import ConversationError from "@/features/chat/column/ConversationError.vue"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { creatureNames } from "@/features/session/model/creatureNames"
-import { tabLabel } from "@/features/session/model/creatureKeys"
-import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
+import { tabLabel } from "@/state/sessions/members/creatureKeys"
+import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/canvas/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
-import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
+import { provideSessionScreens } from "@/features/chat/tools/screen/sessionScreens"
 
 /** Another conversation (`payload.key`, a creature or `ch:<name>`) to read beside the chat. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })

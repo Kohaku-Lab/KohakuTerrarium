@@ -11,12 +11,12 @@ from kohakuterrarium.computer.behind.hand.words import WordReader
 from kohakuterrarium.computer.sound.live import Listeners
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
-from kohakuterrarium.computer.windows.hand.documents import Documents
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.desk.documents import Documents
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.hand import Hand
-from kohakuterrarium.computer.windows.hand.leaving import close_programs
+from kohakuterrarium.computer.windows.hand.programs.leaving import close_programs
 from kohakuterrarium.computer.windows.hand.menus import Menus, WindowsMenus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener
 from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
@@ -26,10 +26,10 @@ from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
 from kohakuterrarium.computer.windows.hand.own.popups import Popups
 from kohakuterrarium.computer.windows.hand.playing import Playing
 from kohakuterrarium.computer.windows.hand.prints import Print
-from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.programs.scripts import run_script
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.tabs import WindowTabs
-from kohakuterrarium.computer.windows.hand.user import (
+from kohakuterrarium.computer.windows.hand.desk.user import (
     FrontGuard,
     UserWatch,
     keep_looking,

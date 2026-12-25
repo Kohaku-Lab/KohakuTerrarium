@@ -10,6 +10,8 @@ from uuid import uuid4
 
 from kohakuterrarium.builtins.tools.canvas.page import page_spec
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.session.conversation.written_by import named_event
 from kohakuterrarium.session.given import GIVEN_KEY, given_by
 from kohakuterrarium.session.pearls.record import (
     EVENT_TYPE,
@@ -20,9 +22,7 @@ from kohakuterrarium.session.pearls.record import (
 )
 from kohakuterrarium.session.pearls.shelf import pearl_of_file, version_of_file
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
-from kohakuterrarium.session.written_by import named_event
-from kohakuterrarium.studio.persistence.artifact_source import artifact_source
+from kohakuterrarium.studio.persistence.artifacts.source import artifact_source
 from kohakuterrarium.studio.persistence.giving.copies import (
     Copy,
     addresses_in,

@@ -32,10 +32,10 @@ on:
     paths:
       - "packaging/android/**"
       - ".github/workflows/android.yml"
-      - "src/kohakuterrarium/utils/mobile_sandbox.py"
+      - "src/kohakuterrarium/utils/platform/mobile_sandbox.py"
       - "src/kohakuterrarium/builtins/tools/bash/bash.py"
       - "tests/unit/packaging/**"
-      - "tests/unit/utils/test_mobile_sandbox.py"
+      - "tests/unit/utils/platform/test_mobile_sandbox.py"
   workflow_dispatch:
     inputs:
       sign:
@@ -180,7 +180,7 @@ jobs:
       - name: Run sandbox + tool-catalog tests (sanity)
         run: |
           python -m pytest \
-            tests/unit/utils/test_mobile_sandbox.py \
+            tests/unit/utils/platform/test_mobile_sandbox.py \
             tests/unit/builtins/test_tool_catalog_mobile.py \
             tests/unit/packaging/test_fetch_sandbox.py \
             -q

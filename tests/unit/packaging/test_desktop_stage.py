@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.at_login.worker import LoginStart
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.worker import LoginStart
 from tests.helpers.scripts import load_script
 
 stage = load_script("packaging/desktop/stage_runtime.py")

@@ -45,8 +45,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
-import GuestMark from "@/design/GuestMark.vue"
-import UnheardNote from "@/features/guests/UnheardNote.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
+import UnheardNote from "@/features/symbionts/guests/UnheardNote.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { presenceText } from "@/features/symbionts/model/presence"
@@ -56,8 +56,8 @@ import WorkList from "@/features/symbionts/page/WorkList.vue"
 import { useQuestions } from "@/features/symbionts/page/useQuestions"
 import { useForget } from "@/features/symbionts/store/useForget"
 import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { dateText } from "@/platform/time/dateText"
 

@@ -4,20 +4,20 @@ import argparse
 import time
 from typing import Any
 
-from kohakuterrarium.cli.version import get_package_version
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.hosting.desktop_launch import PAGE_PATH, home_url, launch_url
+from kohakuterrarium.hosting.installs.version import get_package_version
 from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import START_LOCK, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.desktop_launch import PAGE_PATH, home_url, launch_url
 from kohakuterrarium.utils.file.computer import cannot_lock
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
-from kohakuterrarium.utils.host_api import ports
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.network.host_api import ports
 
 httpx = deferred_module("httpx")
-_ask = deferred("kohakuterrarium.builtins.ktui.servers:ask")
+_ask = deferred("kohakuterrarium.terminal.ktui.remote.servers:ask")
 
 logger = get_logger(__name__)
 

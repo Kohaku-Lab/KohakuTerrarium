@@ -23,7 +23,7 @@ from kohakuterrarium.computer.behind import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
 from kohakuterrarium.utils.policies import FolderLimits
-from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
+from tests.helpers.computer.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
 HAND = """

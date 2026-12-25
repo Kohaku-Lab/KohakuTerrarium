@@ -20,9 +20,9 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { formatTokens } from "@/design/format/usage"
+import { formatTokens } from "@/platform/cost/usage"
 import { hudRows, sessionsToFetch } from "@/ext/hud/hudModel"
-import { OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
+import { OVERLAY_MODE_INJECT_KEY } from "@/ext/kinds/keys"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { sessionAPI } from "@/platform/api/api"
 import { focusSession } from "@/platform/desktop/hostBridge"

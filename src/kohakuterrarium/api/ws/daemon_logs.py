@@ -26,7 +26,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.dependencies import require_operator
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.utils.config_dir import server_run_dir

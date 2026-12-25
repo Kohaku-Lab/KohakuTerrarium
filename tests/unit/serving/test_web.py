@@ -13,10 +13,10 @@ import kohakuterrarium.serving.web as web_mod
 from kohakuterrarium.api import account_mode
 from kohakuterrarium.api import started
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.first_admin import COMMAND, MissingAdmin
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
-from kohakuterrarium.api.auth.first_admin import COMMAND, MissingAdmin
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.serving.web import find_free_port
 
 

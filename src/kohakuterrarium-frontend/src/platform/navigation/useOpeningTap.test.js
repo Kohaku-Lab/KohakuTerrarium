@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import TouchPage from "@/features/phone/TouchPage.vue"
 
 beforeEach(() => {
   vi.useFakeTimers()

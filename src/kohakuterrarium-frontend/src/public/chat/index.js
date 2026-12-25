@@ -1,5 +1,5 @@
 /** The parts of the chat that the other pages of the app draw. */
-export { default as MarkdownRenderer } from "../../features/chat/markdown/MarkdownRenderer.vue"
+export { default as MarkdownRenderer } from "../../features/markdown/MarkdownRenderer.vue"
 export { default as ChatComposer } from "../../features/chat/composer/ChatComposer.vue"
 export { shouldSendOnEnter } from "../../features/chat/composer/chatInput.js"
 export {

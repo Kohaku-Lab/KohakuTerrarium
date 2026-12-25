@@ -6,7 +6,7 @@
 <script setup>
 import { computed } from "vue"
 
-import SecretInput from "@/design/text/SecretInput.vue"
+import SecretInput from "@/design/settings/SecretInput.vue"
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: "" },

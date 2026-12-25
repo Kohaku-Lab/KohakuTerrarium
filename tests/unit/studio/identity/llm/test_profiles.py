@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.identity.llm import ProfileRequest, create_profile
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import catalog_rows
 from kohakuterrarium.llm.profiles.resolve import list_all, save_profile
 from kohakuterrarium.llm.profiles.types import LLMPreset

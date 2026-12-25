@@ -19,7 +19,7 @@ from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.pearls import save_pearl
 from kohakuterrarium.testing.output import OutputRecorder
-from tests.helpers.pearl_agents import PageOutput, RecordedAgent
+from tests.helpers.creatures.pearl_agents import PageOutput, RecordedAgent
 
 DOC = "<!doctype html><h1>Planner</h1><p id='n'>0</p>"
 PAGE = {"action": "make", "kind": "page", "title": "Planner", "content": DOC}

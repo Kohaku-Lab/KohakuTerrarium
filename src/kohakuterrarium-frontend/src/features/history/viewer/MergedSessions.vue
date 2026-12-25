@@ -17,9 +17,9 @@
 <script setup>
 import { computed } from "vue"
 
-import { historyRow, whenLabel } from "@/features/history/list/historyRows"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { historyRow, whenLabel } from "@/state/sessions/saved/historyRows"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 

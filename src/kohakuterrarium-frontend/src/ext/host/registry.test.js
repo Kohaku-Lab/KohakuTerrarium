@@ -10,16 +10,13 @@ import {
   registeredContributionKeys,
   unregisterAllContributions,
 } from "@/ext/host/registry"
-import { dockPanels } from "@/ext/kinds/dockPanels"
-import { toolRenderers, triggerRenderers } from "@/ext/kinds/renderers"
-import { contributionComponents, extState, parseContributionKey } from "@/ext/host/state"
-import {
-  settingsSections,
-  visibleSettingsSections,
-} from "@/features/settings/store/settingsSectionRegistry"
-import { railGroups, tabKinds } from "@/features/shell/tabs/store/tabKindRegistry"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { parseTabId } from "@/features/shell/tabs/store/tabsUrl"
+import { dockPanels } from "@/ext/kinds/panels/dockPanels"
+import { toolRenderers, triggerRenderers } from "@/ext/kinds/chat/renderers"
+import { contributionComponents, extState, parseContributionKey } from "@/ext/kinds/state"
+import { settingsSections, visibleSettingsSections } from "@/state/settings/settingsSectionRegistry"
+import { railGroups, tabKinds } from "@/state/tabs/tabKindRegistry"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { parseTabId } from "@/state/tabs/tabsUrl"
 
 const C = { template: "<div />" }
 

@@ -11,9 +11,9 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.process_job import (
+from kohakuterrarium.utils.platform.long_path import program_folder
+from kohakuterrarium.utils.process.job import (
     CREATE_SUSPENDED,
     ProcessJob,
     resume_in_job,

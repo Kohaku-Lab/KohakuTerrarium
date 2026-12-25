@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/api/api"
+import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 
 import PartsAside from "./PartsAside.vue"

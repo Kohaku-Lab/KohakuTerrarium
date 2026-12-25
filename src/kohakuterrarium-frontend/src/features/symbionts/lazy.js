@@ -2,7 +2,7 @@
 
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-export const SymbiontRows = lazyView(() => import("@/features/symbionts/row/SymbiontRows.vue"), {
+export const SymbiontRows = lazyView(() => import("@/features/symbionts/SymbiontRows.vue"), {
   early: true,
   beside: true,
   quiet: true,

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const server = vi.hoisted(() => ({ mine: null, asked: [] }))
-vi.mock("@/features/settings/remote/api", () => {
+vi.mock("@/state/remote/api", () => {
   const act = (name, change) =>
     vi.fn(async (...args) => {
       server.asked.push([name, ...args])

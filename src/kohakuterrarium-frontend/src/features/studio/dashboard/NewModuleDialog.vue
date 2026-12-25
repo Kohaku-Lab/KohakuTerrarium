@@ -39,7 +39,7 @@ import KButton from "@/features/studio/common/KButton.vue"
 import KField from "@/features/studio/common/KField.vue"
 import KInput from "@/features/studio/common/KInput.vue"
 import KSelect from "@/features/studio/common/KSelect.vue"
-import { moduleAPI } from "@/features/studio/api/api"
+import { moduleAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

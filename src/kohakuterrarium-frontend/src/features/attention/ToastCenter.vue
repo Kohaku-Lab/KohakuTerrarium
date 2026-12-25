@@ -21,7 +21,7 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from "vue"
 
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 import { aboveBars } from "@/features/pointing/where"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"

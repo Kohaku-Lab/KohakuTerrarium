@@ -22,7 +22,7 @@ from kohakuterrarium.studio.manage.views import (
 )
 from kohakuterrarium.studio.persistence.ended import end_saved
 from kohakuterrarium.studio.persistence.projects import mark_sessions
-from kohakuterrarium.studio.persistence.teams import parts_of
+from kohakuterrarium.studio.persistence.teams.teams import parts_of
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,

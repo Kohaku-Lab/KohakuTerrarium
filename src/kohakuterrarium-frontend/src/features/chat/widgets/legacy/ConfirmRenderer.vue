@@ -27,7 +27,7 @@ import { ElButton } from "element-plus"
 import { ASKS_SIGN } from "@/design/signs"
 import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { approvalOf, confirmWords } from "@/features/shell/waiting/approval"
+import { approvalOf, confirmWords } from "@/state/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

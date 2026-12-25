@@ -1,6 +1,6 @@
 /** The words for a cost: the amount to pay, what was made, what a subscription pays, and what has no known price. */
 
-import { formatTokens } from "@/design/format/usage"
+import { formatTokens } from "@/platform/cost/usage"
 import { costParts } from "@/platform/cost/cost"
 import { useI18n } from "@/platform/i18n/i18n"
 

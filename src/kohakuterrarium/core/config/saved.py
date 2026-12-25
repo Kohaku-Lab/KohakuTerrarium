@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.packages.resolve import package_ref
 from kohakuterrarium.utils.env_interp import KEY_SETTINGS, without_env_vars
 from kohakuterrarium.utils.limits import current_limits

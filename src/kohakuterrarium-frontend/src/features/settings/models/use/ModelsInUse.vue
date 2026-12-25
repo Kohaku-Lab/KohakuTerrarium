@@ -23,7 +23,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import ModelPick from "@/features/models/choice/ModelPick.vue"
 import CompactWhenIdle from "@/features/settings/models/use/CompactWhenIdle.vue"
 import { presetKey } from "@/features/settings/models/presetModel"
-import { connectModel } from "@/features/setup/state"
+import { connectModel } from "@/state/setup/state"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -24,7 +24,7 @@ from kohakuterrarium.packages.resolve import (
 )
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
-from kohakuterrarium.utils.language import with_words
+from kohakuterrarium.utils.wording.language import with_words
 
 # Framework plumbing is not part of the user-editable constructor surface.
 _HIDDEN_PARAMS = {"config", "self"}

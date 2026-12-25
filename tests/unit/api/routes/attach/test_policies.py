@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.attach import policies
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 import httpx
 
 

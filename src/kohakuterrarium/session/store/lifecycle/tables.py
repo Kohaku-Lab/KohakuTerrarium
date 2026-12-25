@@ -7,13 +7,13 @@ from typing import Any
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.session.store.records.conversation.storage import ConversationTable
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
     SettingsTable,
     WatchedSettingsTable,
     move_secrets,
 )
-from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.library import KVault

@@ -8,21 +8,24 @@ from typing import Literal
 from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.file_answer import file_answer
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
     place_to_read,
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.studio.persistence.artifact_source import pearl_source
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copies
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copies
+from kohakuterrarium.studio.persistence.artifacts.source import pearl_source
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
 from kohakuterrarium.terrarium.service.service import TerrariumService

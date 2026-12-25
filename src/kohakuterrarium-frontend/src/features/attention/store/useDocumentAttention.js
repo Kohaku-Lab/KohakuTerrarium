@@ -1,8 +1,8 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { attentionOverview, subscribeAttention } from "@/features/attention/store/attention"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { attentionOverview, subscribeAttention } from "@/state/attention/attention"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
+import { useWaiting } from "@/features/waiting/useWaiting"
 
 const BASE_TITLE = "KohakuTerrarium"
 

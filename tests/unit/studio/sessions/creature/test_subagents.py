@@ -19,7 +19,7 @@ from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.studio.sessions.creature import subagents as acc
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 
 class _Config:

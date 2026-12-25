@@ -14,7 +14,7 @@ const { bridge } = vi.hoisted(() => ({
 vi.mock("@/platform/desktop/hostBridge", () => bridge)
 
 import { startKeepingApp } from "@/features/gems/stay/keepApp"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { gemRow } from "@/features/gems/testing"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 import { useHostsStore } from "@/platform/hosts/hosts"

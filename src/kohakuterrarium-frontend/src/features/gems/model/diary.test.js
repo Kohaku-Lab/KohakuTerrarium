@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { deeds, diaryDays, quietText } from "@/features/gems/model/diary"
-import { whyText } from "@/features/gems/model/why"
+import { whyText } from "@/state/gems/why"
 import { translate } from "@/platform/i18n/i18n"
 
 const t = (key, params) => translate("en", key, params)

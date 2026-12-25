@@ -6,13 +6,13 @@
 
 import { onBeforeUnmount } from "vue"
 
-import { hydrateAttentionPrefs } from "@/features/attention/store/attentionPrefs"
-import { readTellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
+import { hydrateAttentionPrefs } from "@/state/attention/attentionPrefs"
+import { readTellsOpenFile } from "@/features/files/reference/tellsOpenFile"
 import { onHostReady } from "@/platform/desktop/hostBridge"
 import { syncDesktopChoices } from "@/platform/desktop/sharedChoices"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { onPrefsReplaced, refreshPrefs } from "@/platform/prefs/uiPrefs"
-import { useThemeStore } from "@/platform/theme/theme"
+import { useThemeStore } from "@/platform/prefs/theme"
 import { watchKind } from "@/platform/ws/serverChanges/feed"
 
 export function useFollowSettings() {

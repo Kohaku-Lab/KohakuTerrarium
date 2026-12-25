@@ -8,11 +8,11 @@ import sys
 
 import pytest
 
-from kohakuterrarium.cli.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.cli.uninstall import command, commands
-from kohakuterrarium.utils import user_path
+from kohakuterrarium.hosting.installs.shims import apply_plan, build_plan, shim_path
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.process_identity import identity
+from kohakuterrarium.utils.platform import user_path
+from kohakuterrarium.utils.process.identity import identity
 
 
 @pytest.fixture

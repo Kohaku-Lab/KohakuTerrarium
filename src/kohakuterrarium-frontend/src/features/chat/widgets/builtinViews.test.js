@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { LEGACY_RENDERER_IDS, findWidgetRenderer } from "@/ext/kinds/widgets"
+import { LEGACY_RENDERER_IDS, findWidgetRenderer } from "@/ext/kinds/chat/widgets"
 
 import { BUILTIN_KEY, ensureBuiltinWidgetRenderers } from "./builtin"
 import "./WidgetBlock.vue"

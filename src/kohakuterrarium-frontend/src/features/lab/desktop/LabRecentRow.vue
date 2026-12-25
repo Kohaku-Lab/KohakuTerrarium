@@ -38,10 +38,10 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { computed, useId } from "vue"
 
 import RowButton from "@/design/RowButton.vue"
-import { recentUnder } from "@/features/lab/model/recentRow"
+import { recentUnder } from "@/features/history/list/touch/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"
 import { statusText } from "@/features/history/list/statusText"
 import { useI18n } from "@/platform/i18n/i18n"
 

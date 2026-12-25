@@ -28,8 +28,8 @@ from kohakuterrarium.launcher.paths import (
     site_packages_dir,
     version_dir,
 )
-from kohakuterrarium.launcher.splash_server import SplashServer
-from kohakuterrarium.launcher.splash_window import run_with_splash
+from kohakuterrarium.launcher.splash.server import SplashServer
+from kohakuterrarium.launcher.splash.window import run_with_splash
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     highest_runnable,

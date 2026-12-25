@@ -15,7 +15,7 @@ const { NewSessionDialog } = vi.hoisted(() => ({
       '<div data-test="dialog" :data-pwd="initialPwd"><button @click="$emit(\'close\')" /></div>',
   },
 }))
-vi.mock("@/features/shell/newSession/lazyDialog", () => ({ NewSessionDialog }))
+vi.mock("@/features/newSession/lazyDialog", () => ({ NewSessionDialog }))
 
 function mountHost() {
   return mount(DesktopOpenHost)

@@ -20,20 +20,20 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import CreatureMark from "@/design/CreatureMark.vue"
+import CreatureMark from "@/design/marks/CreatureMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { allStopped, besideSoleName, creatureState, sessionWork } from "@/features/session/model/creatures"
-import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
-import StatusItems from "@/ext/kinds/StatusItems.vue"
+import { allStopped, besideSoleName, creatureState, sessionWork } from "@/state/sessions/members/creatures"
+import WaitingLine from "@/features/waiting/WaitingLine.vue"
+import StatusItems from "@/ext/kinds/panels/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { studioLink } from "@/features/shell/rail/studioDoor"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { studioLink } from "@/state/tabs/studioDoor"
 
 /** The desktop session bar (chrome): status and name, the session tabs fused into the page below, who waits for the user while the chat is not shown, the status items of extensions, stop. While its machine is away the session cannot be stopped. */
 defineEmits(["stop"])

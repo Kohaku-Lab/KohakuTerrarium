@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, replace
 from urllib.parse import unquote
 
-from kohakuterrarium.browser.snapshot import (
+from kohakuterrarium.browser.page.snapshot import (
     Node,
     collapse_wrappers,
     normalize,

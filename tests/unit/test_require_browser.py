@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.helpers.browser_site import (
+from tests.helpers.browser.site import (
     PAGE_NOT_BUILT,
     REQUIRE_BROWSER_ENV,
     enforce_browser,

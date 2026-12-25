@@ -22,7 +22,7 @@ import { computed } from "vue"
 import Segments from "@/design/choice/Segments.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { UPDATE_CHANNELS, UPDATE_MODES } from "@/features/shell/update/useAppUpdate"
+import { UPDATE_CHANNELS, UPDATE_MODES } from "@/features/update/useAppUpdate"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({ update: { type: Object, required: true } })

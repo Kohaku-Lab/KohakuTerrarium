@@ -5,7 +5,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
 from kohakuterrarium.packages.words import Said, said_by_package
-from kohakuterrarium.utils.language import with_words
+from kohakuterrarium.utils.wording.language import with_words
 
 FRAMEWORK_TOOL_EFFECTS: dict[str, str] = {
     "info": "the agent can no longer read tool and skill documentation",

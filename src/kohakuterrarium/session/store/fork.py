@@ -18,19 +18,19 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
-from kohakuterrarium.session.file_note import NOT_IN_BRANCH
+from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
-from kohakuterrarium.session.store.records.artifacts import is_incoming
-from kohakuterrarium.session.store.records.forked import carry_checkpoints
+from kohakuterrarium.llm.media.stored import is_incoming
+from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import (
     OPEN_QUESTIONS,
     STOPPED_DRIVES,
 )
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
     saved_agents,

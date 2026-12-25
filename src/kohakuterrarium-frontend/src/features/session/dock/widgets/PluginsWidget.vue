@@ -35,9 +35,9 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { focusedCreature, moduleGroups } from "@/features/session/model/widgets/widgetData"
 import ModuleGroupHead from "@/features/settings/modules/ModuleGroupHead.vue"
 import { moduleEntries, partName, standingText } from "@/features/settings/modules/moduleEntries"

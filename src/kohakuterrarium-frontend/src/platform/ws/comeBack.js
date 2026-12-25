@@ -7,7 +7,7 @@
 import { effectScope } from "vue"
 
 import { useAuthStore } from "@/platform/hosts/auth"
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 import { linkChecks } from "@/platform/ws/serverSilent"
 
 /** One that ends sooner, without a word, was not good: the next one waits longer. */

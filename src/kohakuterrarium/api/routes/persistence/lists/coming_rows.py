@@ -4,8 +4,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.errors import said_in_all
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.answers.errors import said_in_all
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.lifecycle.lock import is_open_elsewhere

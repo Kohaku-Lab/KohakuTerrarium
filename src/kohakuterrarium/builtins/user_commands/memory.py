@@ -5,6 +5,12 @@ from datetime import datetime
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.core.memory.as_user import (
+    agent_change_memory,
+    agent_earlier,
+    agent_take_memory_over,
+    read_memory,
+)
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, TOOL_NAME, USER
 from kohakuterrarium.core.memory.render import author_name
 from kohakuterrarium.core.memory.store import notes_of
@@ -13,12 +19,6 @@ from kohakuterrarium.modules.user_command.base import (
     CommandLayer,
     UserCommandContext,
     UserCommandResult,
-)
-from kohakuterrarium.terrarium.creature.memory import (
-    agent_change_memory,
-    agent_earlier,
-    agent_take_memory_over,
-    read_memory,
 )
 
 # How much of a note stands in the list of all.

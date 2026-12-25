@@ -27,17 +27,17 @@ from kohakuterrarium.modules.tool.base import (
     refusal_metadata,
 )
 from kohakuterrarium.modules.tool.folder import command_place
-from kohakuterrarium.utils.command_output import output_text
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import (
+from kohakuterrarium.utils.platform.mobile_sandbox import (
     bundled_sh_command,
     is_mobile_profile,
     sandbox_bin_dir,
     sandbox_binary,
 )
-from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.process.command_output import output_text
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
 

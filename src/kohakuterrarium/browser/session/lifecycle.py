@@ -10,6 +10,14 @@ from typing import Any
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.downloads import Downloads
+from kohakuterrarium.browser.driver.launch import plan_launch
+from kohakuterrarium.browser.driver.profiles import claim_profile, forget_if_released
+from kohakuterrarium.browser.driver.protocol import (
+    DialogDriver,
+    Driver,
+    LaunchedProcesses,
+    PageDriver,
+)
 from kohakuterrarium.browser.errors import (
     BrowserClosedError,
     BrowserError,
@@ -21,19 +29,15 @@ from kohakuterrarium.browser.errors import (
     NoTabError,
     PageClosedError,
 )
-from kohakuterrarium.browser.launch import plan_launch
-from kohakuterrarium.browser.observe import Observation
-from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ExternalCheck, NetworkPolicy, ReachNow
-from kohakuterrarium.browser.profiles import claim_profile, forget_if_released
-from kohakuterrarium.browser.protocol import (
-    DialogDriver,
-    Driver,
-    LaunchedProcesses,
-    PageDriver,
+from kohakuterrarium.browser.network.policy import (
+    ExternalCheck,
+    NetworkPolicy,
+    ReachNow,
 )
-from kohakuterrarium.browser.proxy import EgressRecord, FilteringProxy
-from kohakuterrarium.browser.refs import RefBook
+from kohakuterrarium.browser.network.proxy import EgressRecord, FilteringProxy
+from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.page.observe import Observation
+from kohakuterrarium.browser.page.refs import RefBook
 from kohakuterrarium.browser.session.live import USED
 from kohakuterrarium.browser.session.sink import LaunchSink
 from kohakuterrarium.browser.session.types import (
