@@ -10,6 +10,8 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.session.own.parts import Known
+from kohakuterrarium.session.own.resuming import building_known, readable
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
@@ -35,31 +37,32 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-async def rebuild_lost_manifest(path: Path, meta: dict[str, Any]) -> bool:
+async def rebuild_lost_manifest(path: Path, meta: dict[str, Any], known: Known) -> bool:
     """Give a team that no recipe describes a manifest made from its records.
 
     Such a file names the config of its first creature only. Returns whether the
     session has a manifest now, in a new file if this one is of an older format; one
     of a recipe, or without any config, is left alone.
-    ``meta`` is the file's metadata as read before.
+    ``meta`` is the file's metadata as read before; a config on a computer that is not
+    ``known`` is not read.
     """
     if meta.get("config_type") != "terrarium":
         return False
-    if await asyncio.to_thread(_first_config, meta) is None:
+    if await asyncio.to_thread(_first_config, meta, known) is None:
         return False
     store = await open_owned_store(_open_store_with_migration, path, writer_lock=True)
     try:
-        return await store.run(_rebuild, store)
+        return await store.run(_rebuild, store, known)
     finally:
         store.close(update_status=False)
 
 
-def _rebuild(store: SessionStore) -> bool:
+def _rebuild(store: SessionStore, known: Known) -> bool:
     meta = store.load_meta()
     if meta.get(MANIFEST_KEY) is not None:
         return True
     names = list(dict.fromkeys(meta.get("agents") or ()))
-    first = _first_config(meta)
+    first = _first_config(meta, known)
     if first is None or not names or not meta.get("pwd"):
         return False
 
@@ -114,9 +117,10 @@ def _rebuild(store: SessionStore) -> bool:
     return True
 
 
-def _first_config(meta: dict[str, Any]) -> dict[str, Any] | None:
+def _first_config(meta: dict[str, Any], known: Known) -> dict[str, Any] | None:
     """The config of the creature that began the session; None for a recipe."""
-    source = meta.get("config_path")
+    with building_known(known):
+        source = readable(meta.get("config_path"))
     if not source:
         return meta.get("config_snapshot") or None
     try:

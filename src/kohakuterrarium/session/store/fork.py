@@ -15,6 +15,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.allowed import GRANTED
@@ -523,6 +524,7 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
+    goes_on_as(source.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)

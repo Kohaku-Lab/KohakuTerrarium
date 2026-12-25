@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.session.moved import followed_meta
+from kohakuterrarium.session.own.parts import OWN_PARTS, saved_parts, seals_with
 from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
@@ -13,6 +14,7 @@ from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.storage import SEGMENTS_SINCE
+from kohakuterrarium.utils.limits import current_limits
 
 
 class StoreMetaMixin:
@@ -38,6 +40,8 @@ class StoreMetaMixin:
         terrarium_creatures: list[dict] | None = None,
     ) -> None:
         """Initialize session metadata. Called once when session is created.
+
+        What it names is from this KT, and the session says so.
 
         ``config_type`` must be a supported resume discriminator.
         """
@@ -74,6 +78,11 @@ class StoreMetaMixin:
             values["terrarium_channels"] = terrarium_channels
         if terrarium_creatures:
             values["terrarium_creatures"] = terrarium_creatures
+        own = [part.fingerprint for part in saved_parts(values)]
+        limited = current_limits() is not None
+        said = self.meta.get(OWN_PARTS)
+        if seals := seals_with(said, own, limited=limited):
+            values[OWN_PARTS] = seals
         # One commit: every commit rewrites whole pages.
         self.meta.update(values)
 
