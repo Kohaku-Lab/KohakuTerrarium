@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.branch_index import BranchIndex
 
 
 class ObservedTable:
@@ -550,3 +551,26 @@ def test_a_digest_that_missed_a_row_does_not_supply_maxima(tmp_path):
     finally:
         store.events = table
         store.close()
+
+
+def test_a_row_the_digest_does_not_know_yet_counts():
+    """A row is written before the digest hears of it; a read in between must not hand
+    its branch out again."""
+    index, rows = BranchIndex(), {}
+    index.append(rows, "alice:e1", "alice", {"turn_index": 1, "branch_id": 2})
+    assert index.maximum(rows, "alice", 1, seed=lambda: {1: 1}) == 2
+    assert index.maximum(rows, "alice", 1) == 2
+
+
+def test_what_was_known_before_a_failed_write_counts():
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("disk full")
+
+    index, rows = BranchIndex(), {}
+    index.append(rows, "alice:e1", "alice", {"turn_index": 1, "branch_id": 1})
+    assert index.maximum(rows, "alice", 1, seed=dict) == 1
+    index.append(rows, "alice:e2", "alice", {"turn_index": 1, "branch_id": 2})
+    with pytest.raises(OSError):
+        index.append(Full(), "alice:e3", "alice", {"turn_index": 1, "branch_id": 3})
+    assert index.maximum(rows, "alice", 1, seed=lambda: {1: 1}) == 2

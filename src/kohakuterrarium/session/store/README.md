@@ -16,6 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
+├── latecomers.py        meta_without            creatures that joined after a fork's cut are not in it
 ├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations

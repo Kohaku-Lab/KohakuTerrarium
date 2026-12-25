@@ -678,7 +678,7 @@ def resumed_on(
     process = record.processes.get(node_id, "")
     record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
-    record.returns.settle_graphs({graph_id})
+    record.returns.begin((node_id, graph_id))
     record.links = {
         link: refs
         for link, refs in record.links.items()

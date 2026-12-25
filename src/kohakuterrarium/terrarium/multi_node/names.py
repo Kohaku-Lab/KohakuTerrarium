@@ -34,11 +34,14 @@ class NodeNames:
 
 
 def places(service: Any) -> Iterator[Place]:
-    """Every creature of the connected nodes; one may come more than once."""
+    """Every creature of the connected nodes; one may come more than once.
+
+    A thread may ask while the nodes report, so each part is copied before it is read.
+    """
     here = getattr(service, "node_id", None) if _runs_creatures(service) else None
     cache = getattr(service, "_creature_name_cache", None) or {}
-    for entries in cache.values():
-        for place in entries:
+    for entries in list(cache.values()):
+        for place in tuple(entries):
             if place[1] != here:
                 yield place
     for creature in _here(service):
