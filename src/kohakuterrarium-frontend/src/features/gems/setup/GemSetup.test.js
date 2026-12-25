@@ -266,25 +266,28 @@ it("says in an app without a tray that KT goes on without its window", async () 
   expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gems sleeps.*Quit\?/))
 })
 
-it("says what each rhythm costs, or how often it wakes when the price is not known", async () => {
+it("says what a month uses, without money where nothing is paid by the token", async () => {
   await open()
   await step(2)
-  expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
-  expect(wrapper.text()).not.toContain("subscription")
+  expect(part("gem-rhythm-day").text()).toContain("about $22 a month")
+  expect(part("gem-month").text()).toBe(
+    "About 17M tokens and $22 a month. A guess, until it has woken a few times.",
+  )
   await flushPromises()
   wrapper.unmount()
-  config.model = "codex/gpt-6-sol"
+  const day = { tokens: 1.6e6, usd: null }
+  gems.month.mockResolvedValueOnce({ measured: true, rhythms: { patrol: day, day, steady: day } })
   await open()
   await step(2)
-  expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
-  expect(wrapper.text()).toContain("Part of your subscription")
+  expect(part("gem-rhythm-day").text()).toContain("about 1.6M tokens a month")
+  expect(part("gem-month").text()).toBe("About 1.6M tokens a month, by its last days.")
   await flushPromises()
   wrapper.unmount()
-  config.model = "local/some-model"
+  // An older KT does not know it.
+  gems.month.mockRejectedValueOnce(new Error("404"))
   await open()
   await step(2)
-  expect(part("gem-rhythm-day").text()).toContain("about 5 wakes a day")
-  expect(wrapper.text()).not.toContain("$")
+  expect(part("gem-month").exists()).toBe(false)
   await flushPromises()
 })
 

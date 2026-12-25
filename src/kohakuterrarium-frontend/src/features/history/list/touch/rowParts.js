@@ -119,6 +119,9 @@ export function standingOf(row) {
   if (row.status === "coming") {
     return { id: "coming", text: "lab.history.status.coming", dot: "bg-warm-400", words: "" }
   }
+  if (row.status === "elsewhere") {
+    return { id: "elsewhere", text: "lab.history.status.elsewhere", dot: "bg-warm-400", words: "" }
+  }
   if (row.status === "away") {
     return {
       id: "away",

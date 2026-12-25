@@ -13,7 +13,7 @@
       </nav>
 
       <div class="flex flex-col min-h-0">
-        <h2 v-if="given" class="shrink-0 px-5 pt-4 kt-text-title font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="new-given">{{ title }}</h2>
+        <h2 v-if="given" class="shrink-0 px-5 pt-4 kt-text-title font-semibold text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" :title="title" data-test="new-given">{{ title }}</h2>
         <p v-if="told.description" class="shrink-0 px-5 pt-1 kt-text-body text-warm-600 dark:text-warm-300 [overflow-wrap:anywhere]" data-test="new-description">{{ told.description }}</p>
         <fieldset class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="starting">
           <label class="flex flex-col gap-1">

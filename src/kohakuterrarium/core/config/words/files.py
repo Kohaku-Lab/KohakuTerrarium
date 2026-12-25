@@ -36,13 +36,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "올바른 YAML이 아닙니다({line}행 {column}열): {cause}",
         "kein gültiges YAML in Zeile {line}, Spalte {column}: {cause}",
     ),
-    "{context}\nfound duplicate key {key} with value {value} (original value: {other})\n  in {where}, line {line}, column {column}\n{rest}": (
-        "鍵 {key} 寫了兩次（第 {line} 行第 {column} 欄）",
-        "键 {key} 写了两次（第 {line} 行第 {column} 列）",
-        "キー {key} が二つあります（{line} 行 {column} 桁）",
-        "키 {key}이(가) 두 번 있습니다({line}행 {column}열)",
-        "Der Schlüssel {key} steht zweimal da (Zeile {line}, Spalte {column})",
-    ),
     "parse failed: {said}": (
         "無法解讀：{said}",
         "无法解读：{said}",
