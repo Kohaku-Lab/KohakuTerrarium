@@ -61,7 +61,7 @@ async def change(
         ready["was"] = member.model
     subject = Subject(view.id, view.word, member.graph_id, member.id, member.name)
     if name in RUNNING_ONLY:
-        book.unfollow(view)
+        book.unfollow(view, ends=name != "interrupt")
     if view.far:
         text = await link.ask(
             as_engine(service),

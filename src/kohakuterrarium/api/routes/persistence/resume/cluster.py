@@ -33,11 +33,11 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
-from kohakuterrarium.session.unanswered import cut_short
 from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import home_member

@@ -9,7 +9,7 @@ export default {
   },
   "zh-TW": {
     "point.next": "下一步",
-    "point.first": "先打開這個",
+    "point.first": "先開啟這個",
     "point.done": "完成",
     "point.wait": "下一步準備好後，會從這裡繼續",
     "point.gone": "這些步驟已經不在了，請再問一次。",

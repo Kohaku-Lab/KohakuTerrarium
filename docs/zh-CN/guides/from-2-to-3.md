@@ -89,6 +89,7 @@ subagents:
 
 改了名字的工具，在生物里用的是新名字，配置写旧名字时也一样。比对名称的代码要两个都认得：
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # 之前
 if kwargs.get("tool_name") == "search_memory":
@@ -120,6 +121,7 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
 
 在 3.0，生物有自己的进程，除非设置改成别的。router 用了 `current_engine`，或它的模块导入 `LocalTerrariumService` 时，也会在那个进程里运行，所以 2.2 接触引擎的两种写法都还能用。请用比较短的那种：
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # 之前
 @router.get("/bots")
@@ -129,6 +131,7 @@ async def bots(service=Depends(current_service)):
     return [c.name for c in service.engine.list_creatures()]
 ```
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # 之后，2.2 和 3.0 都能用
 @router.get("/bots")
@@ -142,6 +145,7 @@ async def bots(engine=Depends(current_engine)):
 
 2.2.7 有十二个不需要 Discord 机器人的示例程序，在 3.0 用同样的调用都能跑，其中一个要先做这里的第一项修改：
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # 之前
 alice = await engine.add_creature("@kt-biome/creatures/general")

@@ -19,7 +19,7 @@ export default {
     "side.screen.seatClosed":
       "The second Windows seat is not open. Open it in the settings; Windows asks for your password.",
     "side.screen.card": "{program} runs on {card}, not on the stronger {better}.",
-    "side.screen.slow": "The live picture moves less smoothly here. The creature works as usual.",
+    "side.screen.slow": "The live picture is less smooth here. The creature works as usual.",
     "side.screen.then": "This is what was on the screen then. It is not running now.",
     "side.screen.start": "Start it now",
     "side.screen.starting": "The desktop starts…",
@@ -80,7 +80,7 @@ export default {
     "side.screen.closed": "沒有連上畫面。",
     "side.screen.again": "再試一次",
     "side.screen.none": "這隻生物還沒有電腦。先選擇生物可以在哪裡工作。",
-    "side.screen.settings": "打開設定",
+    "side.screen.settings": "開啟設定",
     "side.screen.noCreature": "這個工作階段裡沒有生物。",
     "side.screen.limited": "你的帳號在這台伺服器上受限，沒有電腦。",
     "side.screen.doing": "{name}：{what}",
@@ -88,7 +88,7 @@ export default {
     "side.screen.beforeOf": "{name} 剛才：{what}",
     "side.screen.browserOff": "瀏覽器沒有在執行，生物要用時會自己啟動。",
     "side.screen.browserStarting": "瀏覽器啟動中…",
-    "side.screen.page.address": "網址或搜尋的字",
+    "side.screen.page.address": "網址或搜尋內容",
     "side.screen.page.wantsFile": "網頁要你從這台裝置選一個檔案。",
     "side.screen.page.wantsFiles": "網頁要你從這台裝置選檔案，可以選好幾個。",
     "side.screen.page.pick": "選檔案…",
@@ -108,7 +108,7 @@ export default {
     "side.screen.page.cancel": "取消",
     "side.screen.page.choose": "選一項",
     "side.screen.page.openLine":
-      "這條到 KohakuTerrarium 的連線沒有加密，在這裡打的密碼路上可能被別人看到。",
+      "到 KohakuTerrarium 的這條連線沒有加密，在這裡輸入的密碼，途中可能被別人看到。",
   },
   "zh-CN": {
     "side.screen.title": "画面",
@@ -141,7 +141,7 @@ export default {
     "side.screen.beforeOf": "{name} 刚才：{what}",
     "side.screen.browserOff": "浏览器没有在运行，生物要用时会自己启动。",
     "side.screen.browserStarting": "浏览器启动中…",
-    "side.screen.page.address": "网址或搜索的内容",
+    "side.screen.page.address": "网址或搜索内容",
     "side.screen.page.wantsFile": "网页要你从这台设备选一个文件。",
     "side.screen.page.wantsFiles": "网页要你从这台设备选文件，可以选多个。",
     "side.screen.page.pick": "选文件…",
@@ -161,7 +161,7 @@ export default {
     "side.screen.page.cancel": "取消",
     "side.screen.page.choose": "选一项",
     "side.screen.page.openLine":
-      "到 KohakuTerrarium 的这条连接没有加密，在这里输入的密码路上可能被别人看到。",
+      "到 KohakuTerrarium 的这条连接没有加密，在这里输入的密码，途中可能被别人看到。",
   },
   ja: {
     "side.screen.title": "画面",
@@ -196,13 +196,13 @@ export default {
       "このサーバーではアカウントが制限されており、コンピューターは使えません。",
     "side.screen.doing": "{name}：{what}",
     "side.screen.before": "直前：{what}",
-    "side.screen.beforeOf": "{name} 直前：{what}",
+    "side.screen.beforeOf": "{name} の直前の操作：{what}",
     "side.screen.browserOff":
       "ブラウザーは動いていません。クリーチャーが使うときに自動で起動します。",
     "side.screen.browserStarting": "ブラウザーを起動中…",
     "side.screen.page.address": "アドレスまたは検索語",
-    "side.screen.page.wantsFile": "ページがこの端末のファイルを求めています。",
-    "side.screen.page.wantsFiles": "ページがこの端末のファイルを求めています。複数選べます。",
+    "side.screen.page.wantsFile": "ページがこのデバイスのファイルを求めています。",
+    "side.screen.page.wantsFiles": "ページがこのデバイスのファイルを求めています。複数選べます。",
     "side.screen.page.pick": "選択…",
     "side.screen.page.sending": "{name} を送信中：{percent}%",
     "side.screen.page.saved": "{name} を {path} にダウンロードしました",
@@ -239,7 +239,8 @@ export default {
     "side.screen.off": "데스크톱이 실행 중이 아닙니다. 크리처가 쓸 때 저절로 시작됩니다.",
     "side.screen.seatClosed":
       "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 묻습니다.",
-    "side.screen.card": "{program}이(가) 더 강한 {better}가 아니라 {card}에서 돌고 있습니다.",
+    "side.screen.card":
+      "{program}이(가) 더 강력한 {better}이(가) 아니라 {card}에서 실행되고 있습니다.",
     "side.screen.slow":
       "여기서는 실시간 화면이 덜 매끄럽습니다. 크리처의 작업에는 영향이 없습니다.",
     "side.screen.then": "그때의 화면입니다. 지금은 실행 중이 아닙니다.",
@@ -269,7 +270,7 @@ export default {
     "side.screen.page.savedOpen": "열기",
     "side.screen.page.back": "뒤로",
     "side.screen.page.forward": "앞으로",
-    "side.screen.page.reload": "새로 고침",
+    "side.screen.page.reload": "새로고침",
     "side.screen.page.newTab": "새 탭",
     "side.screen.page.closeTab": "탭 {name} 닫기",
     "side.screen.page.says": "페이지가 묻습니다",

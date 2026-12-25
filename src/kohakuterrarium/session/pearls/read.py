@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
-from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import (
     PICTURES,

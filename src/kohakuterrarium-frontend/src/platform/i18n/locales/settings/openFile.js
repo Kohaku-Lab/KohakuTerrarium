@@ -8,12 +8,12 @@ export default {
   "zh-TW": {
     "settings.workspace.openFile": "讓生物知道開著哪個檔案",
     "settings.workspace.openFileHint":
-      "訊息會附上你正在看的檔案和標起來的行。說過一次就不再說，有變動才會再說。",
+      "訊息會附上你正在看的檔案和標記的行。只附一次，有變動才會再附上。",
   },
   "zh-CN": {
     "settings.workspace.openFile": "让生物知道开着哪个文件",
     "settings.workspace.openFileHint":
-      "消息会附上你正在看的文件和标起来的行。说过一次就不再说，有变动才会再说。",
+      "消息会附上你正在看的文件和标记的行。只附一次，有变动才会再附上。",
   },
   ja: {
     "settings.workspace.openFile": "開いているファイルをクリーチャーに伝える",

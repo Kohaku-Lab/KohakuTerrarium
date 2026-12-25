@@ -31,7 +31,8 @@ class FakeKeyboard:
 
     def __init__(self, devices) -> None:
         self._devices, self.takes_keys = devices, True
-        self.is_slow = False
+        self.is_slow = self.in_the_way = False
+        self.goes_on = lambda: None
 
     def __enter__(self):
         self._devices.said.append("letters")
@@ -44,10 +45,11 @@ class FakeKeyboard:
         self._devices.said.append("plain")
 
     def moved_on(self):
-        pass
+        self.goes_on()
 
     def stroke(self, char):
-        return Key(char) if self.takes_keys and char.isascii() else None
+        takes = self.takes_keys and not self.in_the_way and char.isascii()
+        return Key(char) if takes else None
 
 
 class FakeDevices:
@@ -272,3 +274,19 @@ def test_a_shift_that_may_be_late_is_told(seat):
     assert "Shift" in note("aB", True)["text"]
     assert note("ab", True) is None
     assert note("aB", False) is None
+
+
+def test_nothing_is_typed_into_an_input_method_that_would_change_it(seat):
+    hand, _, devices, _ = seat
+    keyboard = devices.letters
+    keyboard.in_the_way = True
+    note = hand.do(do="type", text="print(1)", ms=0)["note"]["text"]
+    assert note.startswith("not typed:") and "Set-Clipboard" in note
+    assert devices.said == ["letters", "as before"]
+
+    # enter goes from a field for text to a part that reads keys
+    keyboard.in_the_way, keyboard.takes_keys = False, False
+    keyboard.goes_on = lambda: setattr(keyboard, "in_the_way", True)
+    note = hand.do(do="type", text="ab\ncd", ms=0)["note"]["text"]
+    assert "not typed from 'cd' on" in note
+    assert [one for one in devices.said if one in ("a", "b", "c", "d")] == ["a", "b"]

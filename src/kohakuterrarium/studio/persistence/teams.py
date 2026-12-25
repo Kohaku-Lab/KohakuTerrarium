@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem

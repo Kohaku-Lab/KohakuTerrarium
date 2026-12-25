@@ -9,21 +9,17 @@
  * routes return 409 with a hint the UI surfaces verbatim.
  */
 
-import axios from "axios"
-
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
+import { createClient } from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { openSocket } from "@/platform/ws/wsUrl"
 
-// Same dynamic-baseURL treatment as platform/api/api.js — the launcher-
+// Finds its host as does platform/api/api.js — the launcher-
 // aware endpoints live under ``/api/app`` on the active host (or
 // same-origin when no remote host is selected).
-const api = axios.create({
-  baseURL: "",
-  timeout: 30000,
-})
+const api = createClient({ timeout: 30000 })
 
 api.interceptors.request.use((config) => {
   let hosts = null

@@ -199,6 +199,14 @@ function confirmPrompt(event) {
   }
 }
 
+/** The answers a question of `ask` offers, as `{ choices, takesYes }`. */
+function answersOf(event) {
+  const spec = questionOf(event)
+  if (!spec) return {}
+  const choices = (spec.options || []).map(({ label }) => label).filter(Boolean)
+  return { choices, takesYes: Boolean(spec.takes_yes) }
+}
+
 /** Reduce and report only genuine attention edges. */
 export function reduceAttentionEdge(state, event, target = {}) {
   const next = reduceAttention(state, event)
@@ -220,7 +228,7 @@ export function reduceAttentionEdge(state, event, target = {}) {
         kind,
         ...(eventId ? { eventId } : {}),
         ...(target.summary ? { summary: target.summary } : {}),
-        ...(kind === "waiting-input" ? confirmPrompt(event) : {}),
+        ...(kind === "waiting-input" ? { ...confirmPrompt(event), ...answersOf(event) } : {}),
       }
     : null
   if (edge?.scope && edge?.tab) {

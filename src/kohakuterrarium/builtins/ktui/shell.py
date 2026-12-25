@@ -91,12 +91,10 @@ def wide_lines(env: Mapping[str, str]) -> str:
     """What to do about a terminal that draws lines two columns wide."""
     if env.get("STY") and not env.get("TMUX"):
         return say(
-            "GNU screen counts lines and dots as two columns, so nothing stands in its "
-            "place. Put `cjkwidth off` into ~/.screenrc and start screen again."
+            "GNU screen counts lines and dots as two columns, so everything is out of place. Put `cjkwidth off` into ~/.screenrc and start screen again."
         )
     return say(
-        "This terminal draws lines and dots two columns wide, so nothing stands in its "
-        "place. Set its characters of ambiguous width to narrow."
+        "This terminal draws lines and dots two columns wide, so everything is out of place. Set its characters of ambiguous width to narrow."
     )
 
 

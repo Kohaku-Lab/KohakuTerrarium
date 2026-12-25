@@ -19,7 +19,7 @@ from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.files import session_file_of
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.search.index_files import FOLDER as SEARCH_FOLDER
 from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store import SessionStore

@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING
 from kohakuterrarium.session.search.query import searched_words
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
@@ -33,9 +33,9 @@ async def rows_of(url: str) -> list[Row] | None:
     try:
         async with client_of(url) as http:
             patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
-            response = await http.get(
-                "/api/sessions", params={"limit": MOST}, timeout=patience
-            )
+            # what runs on a worker is in the list once its copy was looked at
+            asked = {"limit": MOST, "refresh": "true"}
+            response = await http.get("/api/sessions", params=asked, timeout=patience)
             listed = response.raise_for_status().json()["sessions"]
     except (httpx.HTTPError, ValueError, KeyError):
         return None

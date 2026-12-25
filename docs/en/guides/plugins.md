@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module

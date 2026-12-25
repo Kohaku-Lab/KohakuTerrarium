@@ -16,7 +16,7 @@ from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
-from kohakuterrarium.studio.node.sessions.rereading import (
+from kohakuterrarium.studio.node.sessions.changing.rereading import (
     is_at_work,
     renew_prompts,
     reread_saved,
@@ -38,10 +38,10 @@ logger = get_logger(__name__)
 
 TRIAL, KEEPER = "trial", "keeper"
 KEEPER_CREATURE = Path(__file__).parent / "keeper" / "creature"
-# A session that nobody looks at is unloaded after this many seconds.
 # How many exchanges of the trial the keeper is told, and how much of each side.
 TRIED = 3
 SAID_CHARS = 1500
+# A session that nobody looks at is unloaded after this many seconds.
 UNLOOKED_S = 600.0
 LOOK_EVERY_S = 60.0
 
@@ -412,7 +412,8 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "busy": is_at_work(creature),
         # Whether it waits for an answer of the user.
-        "asks": any(job.waiting_for == WAITS_FOR_USER for job in running),
+        "asks": creature.agent.output_router.widgets.has_pending_reply()
+        or any(job.waiting_for == WAITS_FOR_USER for job in running),
     }
 
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 
 import api, { sessionAPI } from "@/platform/api/api"
+import { withParams } from "@/platform/api/client"
 
 const originalAdapter = api.defaults.adapter
 
@@ -59,7 +60,7 @@ describe.each(REQUESTS)("%s", (call, body, method, path, former) => {
 it("sends each event type as its own parameter", async () => {
   let sent
   api.defaults.adapter = async (config) => {
-    sent = api.getUri(config)
+    sent = withParams(config.url, config.params)
     return { data: {}, status: 200, statusText: "", headers: {}, config }
   }
   await sessionAPI.searchHistory("s1", { q: "a b", agent: "x", types: ["user", "text"] })

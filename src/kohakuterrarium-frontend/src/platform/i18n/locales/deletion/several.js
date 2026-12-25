@@ -76,12 +76,12 @@ export default {
     "sessionDelete.several.filesAway":
       "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.several.filesAndDesks":
-      "画像、動画、その他のファイルも削除する（{n} 件、{size}）、クリーチャーのデスクトップ（{desks} 件）も",
+      "画像、動画、その他のファイル（{n} 件、{size}）と、クリーチャーのデスクトップ（{desks} 件）も削除する",
     "sessionDelete.several.desks": "クリーチャーのデスクトップも削除する（{n} 件）",
     "sessionDelete.several.shared":
       "残るセッションが一部の画像や動画を表示する可能性があるため、それらのファイルはディスクに残ります。",
     "sessionDelete.several.pearls":
-      "中にあるパール {n} 個も一緒に削除されます。分岐したセッションは自分のパールを保ちます。",
+      "中にあるパール {n} 個も一緒に削除されます。分岐したセッションのパールは残ります。",
     "sessionDelete.several.machine": "{machine} にあるコピーも削除されます。",
     "sessionDelete.several.machineAway":
       "{machine} は接続されていません。そこにあるコピーは、再び接続したときに削除されます。",
