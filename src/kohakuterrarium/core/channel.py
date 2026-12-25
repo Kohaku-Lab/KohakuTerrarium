@@ -13,6 +13,7 @@ import asyncio
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -170,7 +171,8 @@ class BaseChannel(ABC):
         """Register a callback fired on every send (before queue consumption).
 
         Callback signature: callback(channel_name: str, message: ChannelMessage)
-        Works for both queue and broadcast channels.
+        Works for both queue and broadcast channels. A broadcast is sent once the
+        ``concurrent.futures.Future`` that a callback returns is done.
         """
         self._on_send_callbacks.append(callback)
 
@@ -180,13 +182,18 @@ class BaseChannel(ABC):
             cb for cb in self._on_send_callbacks if cb is not callback
         ]
 
-    def _fire_on_send(self, message: ChannelMessage) -> None:
-        """Fire all send callbacks."""
+    def _fire_on_send(self, message: ChannelMessage) -> list[Future]:
+        """Fire all send callbacks; the writes that they began."""
+        begun = []
         for cb in self._on_send_callbacks:
             try:
-                cb(self.name, message)
+                write = cb(self.name, message)
             except Exception as e:
                 logger.warning("on_send callback error", error=str(e), exc_info=True)
+                continue
+            if isinstance(write, Future):
+                begun.append(write)
+        return begun
 
     @abstractmethod
     async def send(self, message: ChannelMessage) -> None: ...
@@ -359,25 +366,33 @@ class AgentChannel(BaseChannel):
     def __init__(self, name: str, description: str = ""):
         super().__init__(name, description=description)
         self._subscribers: dict[str, asyncio.Queue[ChannelMessage]] = {}
+        # Called at once when a message is in the queue of that subscriber.
+        self._arrived: dict[str, Callable[[], None]] = {}
 
     @property
     def channel_type(self) -> str:
         return "broadcast"
 
     async def send(self, message: ChannelMessage) -> None:
-        """Broadcast a message to all subscribers except the sender."""
+        """Broadcast a message to all subscribers except the sender.
+
+        They have it before it is recorded, and it is on disk when this returns.
+        """
         message.channel = self.name
         await self._attach_quote(message)
         self.history.append(message)
         if len(self.history) > self._max_history:
             self.history = self.history[-self._max_history :]
-        self._fire_on_send(message)
         delivered = 0
-        for sub_id, queue in self._subscribers.items():
+        for sub_id, queue in list(self._subscribers.items()):
             if sub_id == message.sender:
                 continue  # Don't echo back to sender
-            await queue.put(message)
+            queue.put_nowait(message)
             delivered += 1
+            if (arrived := self._arrived.get(sub_id)) is not None:
+                arrived()
+        for write in self._fire_on_send(message):
+            await asyncio.shield(asyncio.wrap_future(write))
         logger.debug(
             "Broadcast on '%s' to %d/%d subscribers from '%s'",
             self.name,
@@ -386,15 +401,20 @@ class AgentChannel(BaseChannel):
             message.sender,
         )
 
-    def subscribe(self, subscriber_id: str) -> ChannelSubscription:
+    def subscribe(
+        self, subscriber_id: str, arrived: Callable[[], None] | None = None
+    ) -> ChannelSubscription:
         """Subscribe to this channel. Returns existing subscription if already subscribed.
 
         Args:
             subscriber_id: Unique identifier for the subscriber.
+            arrived: Called at once whenever a message is there for it.
 
         Returns:
             A ChannelSubscription for receiving messages.
         """
+        if arrived is not None:
+            self._arrived[subscriber_id] = arrived
         if subscriber_id in self._subscribers:
             return ChannelSubscription(
                 self, subscriber_id, self._subscribers[subscriber_id]
@@ -410,6 +430,7 @@ class AgentChannel(BaseChannel):
         Args:
             subscriber_id: The subscriber to remove.
         """
+        self._arrived.pop(subscriber_id, None)
         if self._subscribers.pop(subscriber_id, None) is not None:
             logger.debug("Subscriber '%s' left channel '%s'", subscriber_id, self.name)
 

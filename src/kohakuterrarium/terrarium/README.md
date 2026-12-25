@@ -128,7 +128,8 @@ itself and on everything below it (`graph/ownership.py`), a privileged one on
 the whole graph except other privileged creatures, and it sends on every channel
 without a send edge. How far a team may grow is
 in `spawn/budget.py`: how many creatures may live below one, by its generation.
-`spawn/settings.py` holds the numbers of the whole KT.
+`spawn/settings.py` holds the numbers of the whole KT, and `spawn/answer.py` knows
+whether a creature has answered its creator, who is told when it never will.
 
 ## Key entry points
 

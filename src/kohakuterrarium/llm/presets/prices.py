@@ -28,8 +28,8 @@ class Rates:
     output: float
     cached: float | None = None
     cache_write: float | None = None
-    # Writing into a cache that lasts an hour.
-    cache_write_hour: float | None = None
+    # Writing for the longer of two lifetimes: an hour at Anthropic, 12 at OpenAI.
+    cache_write_long: float | None = None
     # Sound that the model hears, where that has a price of its own.
     audio: float | None = None
 
@@ -43,7 +43,7 @@ class Rates:
                     self.output,
                     self.cached,
                     self.cache_write,
-                    self.cache_write_hour,
+                    self.cache_write_long,
                     self.audio,
                 )
             )
@@ -106,7 +106,8 @@ def _gpt(
     input_: float, cached: float, output: float, *, long: bool = True, write=False
 ) -> Price:
     """Over 272,000 tokens of input, input costs twice and output 1.5 times as much."""
-    rates = Rates(input_, output, cached, input_ * 1.25 if write else None)
+    writes = (input_ * 1.25, input_ * 2.5) if write else ()
+    rates = Rates(input_, output, cached, *writes)
     doubled = replace(rates.times(2), output=output * 1.5)
     return Price(
         rates,
