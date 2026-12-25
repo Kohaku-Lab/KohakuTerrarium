@@ -25,8 +25,8 @@ from kohakuterrarium.api.auth.gates.entrance_mark import (
 )
 from kohakuterrarium.api.auth.logins import begin_login
 
-from tests.helpers.local_server import serving
-from tests.helpers.push_service import PushService, Subscription
+from tests.helpers.network.local_server import serving
+from tests.helpers.network.push_service import PushService, Subscription
 
 WORDS = {"testTitle": "It works", "testBody": "Like this."}
 

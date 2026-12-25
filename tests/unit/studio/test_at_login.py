@@ -14,7 +14,7 @@ from kohakuterrarium.cli.worker.lab_client import running_worker
 from kohakuterrarium.hosting.at_login.here import RunningHere, set_worker
 from kohakuterrarium.hosting.at_login.worker import LoginStart
 from kohakuterrarium.laboratory import ClientConfig
-from tests.helpers.login_starts import SYSTEMS, open_host, use_system
+from tests.helpers.system.login_starts import SYSTEMS, open_host, use_system
 from tests.helpers.waiting import wait_until
 
 OFF = {"supported": True, "on": False, "gone": ""}

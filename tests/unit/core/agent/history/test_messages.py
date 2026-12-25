@@ -21,7 +21,7 @@ from kohakuterrarium.core.incoming.inbox import EventInbox, TurnOutcome
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.shown_branch import show_branch
+from tests.helpers.sessions.shown_branch import show_branch
 
 # ── fake agent harness (mirrors production surface) ──────────────
 

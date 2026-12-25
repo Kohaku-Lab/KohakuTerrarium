@@ -14,7 +14,7 @@ from kohakuterrarium.api.auth.gates.launch_token import LAUNCH_ENV, QUERY_PARAM
 from kohakuterrarium.api.mcp import tools as mcp_tools
 from kohakuterrarium.mcp_server.config import MCPToolsConfig
 
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 BASE = "/api/remote-access"
 SITE = "https://kt.example.com"

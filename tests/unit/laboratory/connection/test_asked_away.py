@@ -21,7 +21,7 @@ from kohakuterrarium.studio.attach.held_inputs import (
 from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

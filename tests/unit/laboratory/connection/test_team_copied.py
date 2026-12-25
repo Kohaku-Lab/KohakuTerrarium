@@ -14,8 +14,8 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.spawn import budget
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, save_settings
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
-from tests.helpers.host_and_worker import host_and_worker
-from tests.helpers.two_workers import read_by
+from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.machines.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(90)

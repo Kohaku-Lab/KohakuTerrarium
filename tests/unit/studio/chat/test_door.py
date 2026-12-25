@@ -11,7 +11,7 @@ from kohakuterrarium.modules.chat_app.base import ChatRefused
 from kohakuterrarium.studio.chat import connections
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
-from tests.helpers.fake_chat import until
+from tests.helpers.managers.fake_chat import until
 
 
 async def _away(_app, *_more):

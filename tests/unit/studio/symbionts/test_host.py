@@ -12,7 +12,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
 from kohakuterrarium.studio.symbionts.symbiont import AWAY_AFTER, SymbiontGoneError
 
-from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.managers.gem_life import MONDAY, new_life
 from tests.helpers.waiting import wait_until
 
 

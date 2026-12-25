@@ -175,14 +175,14 @@ than written by hand, so they cannot drift from what the parser accepts.
 ## Invariants preserved
 
 - **The sent beginning stays.** What was sent once goes out byte for byte again until
-  the prompt is built anew (`tests/integration/test_sent_prompt.py`).
+  the prompt is built anew (`tests/integration/creature/test_sent_prompt.py`).
 - **Deterministic.** Same config plus registry plus plugin set yields a
   byte-stable prompt.
 - **No duplication across payloads.** Anything the provider already carries as
   schema is not repeated in prose.
 - **Gates are two-way.** Each section's presence *and* absence is asserted in
   `tests/unit/prompt/test_aggregator.py`.
-- **Budgeted.** `tests/integration/test_prompt_budget.py` fails the build if the
+- **Budgeted.** `tests/integration/creature/test_prompt_budget.py` fails the build if the
   framework payload for the reference creature exceeds its target.
 - **Documentation cannot drift.** `tests/unit/test_tool_doc_shape.py` asserts
   each tool's class description equals its file's, and that every schema-backed

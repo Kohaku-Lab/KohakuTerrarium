@@ -14,8 +14,8 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
-from tests.helpers.event_copy import copy_events_into
-from tests.helpers.session_formats import store_whole
+from tests.helpers.sessions.event_copy import copy_events_into
+from tests.helpers.sessions.session_formats import store_whole
 
 
 @pytest.fixture

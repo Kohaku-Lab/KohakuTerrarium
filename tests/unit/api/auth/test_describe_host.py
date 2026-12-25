@@ -21,7 +21,7 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.deps import set_service
 
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 HOST = "/api/auth/host"
 TOKEN = {"X-KT-Host-Token": "host"}

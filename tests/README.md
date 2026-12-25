@@ -51,7 +51,7 @@ What keeps tests independent across workers:
   `XDG_*`, `TMP`/`TEMP`/`TMPDIR` and `tempfile.tempdir` point inside it,
   and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
   inherit all of it. The operator's real home is only readable through
-  `tests/helpers/kt_biome.real_home()` (captured before redirection).
+  `tests/helpers/packages/kt_biome.real_home()` (captured before redirection).
 - Home is a temporary folder before KT is imported, so a path computed at
   import stays out of the real one. A write of the test process into the real
   `~/.kohakuterrarium`, `~/.codex`, `~/.grok` or OpenCode folder raises
@@ -62,14 +62,14 @@ What keeps tests independent across workers:
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
   `browser` (real Chromium:
-  `tests/integration/test_browser.py`, `tests/unit/browser/test_driver.py` and
-  the Chromium probe tests in `tests/unit/browser/test_hidden.py`).
+  `tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and
+  the Chromium probe tests in `tests/unit/browser/page/test_hidden.py`).
   Everything else is distributed per test, e2e too: each journey has servers,
   folders and ports of its own.
 - A connect to a closed port of this computer is refused at once on Windows too
-  (`tests/helpers/closed_ports.py`); by itself Windows takes two seconds.
+  (`tests/helpers/network/closed_ports.py`); by itself Windows takes two seconds.
 - On Windows every event loop uses two of the machine's 16,000 temporary TCP
-  ports. `tests/helpers/windows_runs.py` closes them so that they are free at
+  ports. `tests/helpers/system/windows_runs.py` closes them so that they are free at
   once; otherwise several runs together use them all up, and a new loop waits
   for ever.
 - "The event loop was not blocked" is witnessed by
@@ -81,10 +81,10 @@ What keeps tests independent across workers:
 
 ### Browser-backed tests
 
-`tests/integration/test_browser.py`, `tests/unit/browser/test_driver.py` and
-the page-probe tests in `tests/unit/browser/test_hidden.py` run real Chromium
+`tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and
+the page-probe tests in `tests/unit/browser/page/test_hidden.py` run real Chromium
 through Playwright against a loopback fixture site
-(`tests/helpers/browser_site.py`, pages in `tests/fixtures/browser/site/`).
+(`tests/helpers/browser/site.py`, pages in `tests/fixtures/browser/site/`).
 They need the `browser-use` extra and Playwright's Chromium:
 
 ```bash
@@ -94,37 +94,37 @@ playwright install chromium
 
 Without Playwright or Chromium they skip; any other launch failure fails.
 With `KT_TEST_REQUIRE_BROWSER=1` that skip is reported as a failure instead
-(`enforce_browser` in `tests/helpers/browser_site.py`, applied by
+(`enforce_browser` in `tests/helpers/browser/site.py`, applied by
 `tests/conftest.py`), so a run that installed Chromium cannot pass on skips.
 They read Playwright's browser cache from the operator's real home
 (`KT_TEST_REAL_HOME`; `%LOCALAPPDATA%` on Windows) unless
 `PLAYWRIGHT_BROWSERS_PATH` is set. CI's `test` matrix installs no Playwright,
 so there they skip; the `test-browser` job (Ubuntu, Python 3.13) installs
 Chromium with its system libraries and runs `tests/unit/browser/` and
-`tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
-driver in `tests/helpers/browser_driver.py` and needs no browser.
+`tests/integration/screen/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
+driver in `tests/helpers/browser/driver.py` and needs no browser.
 
-The terminal is driven without a terminal: `tests/helpers/screens.py` types into
+The terminal is driven without a terminal: `tests/helpers/terminal/screens.py` types into
 and reads the full-screen TUI and the inline CLI of `kt run` and `kt resume`
-(`tests/integration/test_terminal_run.py`), and `tests/helpers/kt_here.py` runs
+(`tests/integration/terminal/test_terminal_run.py`), and `tests/helpers/terminal/kt_here.py` runs
 the other `kt` commands in the test process and returns what they print
-(`tests/integration/test_settings.py`).
+(`tests/integration/models/test_settings.py`).
 
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).
 The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
 with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
-machines` for the files with `multinode` or `cross_node` in their name.
+machines` for `tests/e2e/machines/`.
 Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
 ```bash
-pytest tests/e2e/ --ignore-glob="*multinode*" --ignore-glob="*cross_node*" -q
-pytest tests/e2e/*multinode* tests/e2e/*cross_node* -q
+pytest tests/e2e/ --ignore=tests/e2e/machines -q
+pytest tests/e2e/machines -q
 ```
 
-`tests/e2e/test_page.py` opens the built page (`npm run build` in
-`src/kohakuterrarium-frontend/`); without it, it skips. `tests/e2e/test_full_disk.py` fills a
+`tests/e2e/page/test_page.py` opens the built page (`npm run build` in
+`src/kohakuterrarium-frontend/`); without it, it skips. `tests/e2e/server/test_full_disk.py` fills a
 small disk of its own, which `KT_TEST_SMALL_DISK` names (CI mounts one); without it, it skips.
 
 ### Commands in the documentation
@@ -146,7 +146,7 @@ A marker that no wrong command needs fails the test too.
 
 ### Code in the documentation
 
-`tests/integration/test_pages.py` uses the English pages, `README.md` and the
+`tests/integration/packages/test_pages.py` uses the English pages, `README.md` and the
 READMEs of `examples/` as a reader does, with kt-biome installed and a scripted
 model. The Python blocks of a page run from its top to its end in one folder and
 one session, so a block may go on with the names of those above it. A YAML block
@@ -282,56 +282,61 @@ not the behaviour: rewrite it against the behaviour, or delete it.
 
 ## Integration tier: one test-class per folder
 
-`tests/integration/test_<folder>.py`, each a single test-class whose
+`tests/integration/<what it is about>/test_<workflow>.py`: `creature`, `models`,
+`sessions`, `work`, `teams`, `machines`, `server`, `terminal`, `screen`, `managers`,
+`outside`, `packages`, and `says_no` for services and computers that refuse. A file
+with the name of a folder of KT holds a single test-class whose
 methods are **full feature workflows** (one workflow = one function).
 Each mirrors how the **real consumer** drives that folder.
 
 | File | Folder | The workflow it runs | Real consumer it mirrors |
 |---|---|---|---|
-| `test_core.py` | `core/` | build an `Agent` → inject input → controller loop → direct + background tool dispatch → sub-agent dispatch → output routing → compaction → termination → interrupt → history ops | `terrarium/creature/host.py`, `bootstrap/agent_init.py` |
-| `test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/factory.py`, `core/agent.py.__init__` |
-| `test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/persistence.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
-| `test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
-| `test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
-| `test_studio.py` | `studio/` | `Studio` façade → catalog → editors create workspace creature → sessions start+chat → persistence save/resume/fork → identity → attach | `api/routes/*`, `cli/*` |
-| `test_api.py` | `api/` | `create_app()` + `TestClient` → create session → WS chat → settings → history → hot-plug → save/resume → delete | frontend `platform/api/api.js` call sequence |
-| `test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent_*` invokes |
-| `test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `core/agent_init`, `bootstrap` |
-| `test_parsing.py` | `parsing/` | feed real streamed LLM output through `StreamParser` across chunk boundaries → exact tool-call/command/text events | `core/controller/controller.py` |
-| `test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller`, `core/agent_handlers` |
-| `test_mcp.py` | `mcp/` | real in-process stdio MCP server → connect → list → call → disconnect, cross-task as `core/agent/mcp.py` drives it | `core/agent/mcp.py` |
-| `test_compose.py` | `compose/` | build real `>>` / `&` / `\|` / `*` pipelines over engine-backed runnables and run them | user code (compose is a public API) |
-| `test_serving.py` | `serving/` | `KohakuManager` + `AgentSession` → create session → stream chat → lifecycle | `api/`, `compose/` |
-| `test_packages.py` | `packages/` | install a local package → list → info → resolve a `pkg:` ref → uninstall | `cli/packages/packages.py`, `terrarium/config.py` |
-| `test_browser.py` | `browser/` | a real `Agent` from an on-disk config with the `browser` plugin and a native-tool-call `ScriptedLLM`, against the loopback fixture site through real Chromium and the real proxy → navigate → snapshot → act batch + delta → dialog → new tab → upload → download → screenshot → eval → blocked egress → stale ref → interrupt → runtime disable / enable → stop, no Chromium left; and a second workflow with no plugin and no agent: a session reads pages under an external check → refused redirect and loopback URL → download-only URL → `async with` exit, no Chromium left → the one-shot `read_page` | `builtins/plugins/browser/plugin.py` + the `browser_*` tools, toggled via `terrarium/creature/ops.py`; a component such as `web_fetch` using `kohakuterrarium.browser` directly |
-| `test_llm.py` | `llm/` | define profiles/presets → save/load the store → resolve a provider config → build tool schemas + messages → api-key round-trip (live providers excluded) | `bootstrap/llm.py` |
+| `creature/test_core.py` | `core/` | build an `Agent` → inject input → controller loop → direct + background tool dispatch → sub-agent dispatch → output routing → compaction → termination → interrupt → history ops | `terrarium/creature/host.py`, `bootstrap/agent_init.py` |
+| `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/factory.py`, `core/agent.py.__init__` |
+| `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/persistence.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
+| `teams/test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
+| `machines/test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
+| `server/test_studio.py` | `studio/` | `Studio` façade → catalog → editors create workspace creature → sessions start+chat → persistence save/resume/fork → identity → attach | `api/routes/*`, `cli/*` |
+| `server/test_api.py` | `api/` | `create_app()` + `TestClient` → create session → WS chat → settings → history → hot-plug → save/resume → delete | frontend `platform/api/api.js` call sequence |
+| `creature/test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent_*` invokes |
+| `creature/test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `core/agent_init`, `bootstrap` |
+| `creature/test_parsing.py` | `parsing/` | feed real streamed LLM output through `StreamParser` across chunk boundaries → exact tool-call/command/text events | `core/controller/controller.py` |
+| `creature/test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller`, `core/agent_handlers` |
+| `creature/test_mcp.py` | `mcp/` | real in-process stdio MCP server → connect → list → call → disconnect, cross-task as `core/agent/mcp.py` drives it | `core/agent/mcp.py` |
+| `teams/test_compose.py` | `compose/` | build real `>>` / `&` / `\|` / `*` pipelines over engine-backed runnables and run them | user code (compose is a public API) |
+| `server/test_serving.py` | `serving/` | `KohakuManager` + `AgentSession` → create session → stream chat → lifecycle | `api/`, `compose/` |
+| `packages/test_packages.py` | `packages/` | install a local package → list → info → resolve a `pkg:` ref → uninstall | `cli/packages/packages.py`, `terrarium/config.py` |
+| `screen/test_browser.py` | `browser/` | a real `Agent` from an on-disk config with the `browser` plugin and a native-tool-call `ScriptedLLM`, against the loopback fixture site through real Chromium and the real proxy → navigate → snapshot → act batch + delta → dialog → new tab → upload → download → screenshot → eval → blocked egress → stale ref → interrupt → runtime disable / enable → stop, no Chromium left; and a second workflow with no plugin and no agent: a session reads pages under an external check → refused redirect and loopback URL → download-only URL → `async with` exit, no Chromium left → the one-shot `read_page` | `builtins/plugins/browser/plugin.py` + the `browser_*` tools, toggled via `terrarium/creature/ops.py`; a component such as `web_fetch` using `kohakuterrarium.browser` directly |
+| `models/test_llm.py` | `llm/` | define profiles/presets → save/load the store → resolve a provider config → build tool schemas + messages → api-key round-trip (live providers excluded) | `bootstrap/llm.py` |
 
 `utils/` has no standalone cross-folder workflow; its helpers are
 exercised *through their consumers* (`file_guard` / `file_walk` via real
-tool calls in `test_core.py` / `test_modules.py`).
+tool calls in `creature/test_core.py` / `creature/test_modules.py`).
 
 ## E2E tier: whole sessions of a user
 
-`tests/e2e/test_<journey>.py`, each a user's session from start to end.
+`tests/e2e/<how the user comes in>/test_<journey>.py`, each a user's session from
+start to end: `page` (the browser), `command` (`kt`), `python`, `server` (HTTP and
+WebSocket), and `machines` for more than one computer.
 `tests/e2e/_kt.py` starts the `kt` command, a server or a worker as a process
 with a home of its own.
 
 | File | Journey (one fat test) |
 |---|---|
-| `test_prog_creature.py` | programmatic: one creature: multi-turn chat → tool calls → sub-agent dispatch → change model → toggle plugin → adjust setting → interrupt → resume → branch/regenerate → memory search |
-| `test_prog_terrarium.py` | programmatic: recipe apply → multi-creature graph → channel broadcast → privileged node mutates the team → hot-plug → auto-split → stop → resume |
-| `test_prog_studio.py` | programmatic: Studio: catalog → create workspace creature → start → chat → save → list → resume → fork → viewer → delete |
-| `test_api_creature.py` | HTTP+WS: `TestClient`: create session → WS chat stream → model/plugin endpoints → interrupt → history/branch → resume |
-| `test_api_terrarium.py` | HTTP+WS: create terrarium → runtime-graph WS → channel send → hot-plug via API → topology endpoints |
-| `test_api_studio.py` | HTTP+WS: workspace CRUD → catalog → saved-session list/viewer/diff/resume/fork → attach |
-| `test_api_settings.py` | HTTP+WS: the configuration surface: identity/profiles/keys, MCP registry, default-model, UI prefs, native-tool & plugin options |
-| `test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → connection ends with a message under way → server killed and started again under the open page |
-| `test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
-| `test_machines_page.py` | the page Machines in Chromium: a Gems frames the switch → a port in use → another port → the copied command run by a second `kt` → off → on, at the width of a phone too |
-| `test_machines_join.py` | multi-node, real processes: machines join by the switch, are away while it is off with their creatures at work, come back, also after a restart; `--mode lab-host` wins |
-| `test_multinode_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |
-| `test_multinode_journey.py` | multi-node: lab-host + subprocess lab-client → spawn-on-worker → cross-node chat streaming → remote ops → session sync → resume on a different node |
-| `test_multinode_real.py` | multi-node: real uvicorn + WebSocket Lab transport API journeys, including worker spawn/chat/control, identity sync, resume, and topology |
+| `python/test_creature.py` | programmatic: one creature: multi-turn chat → tool calls → sub-agent dispatch → change model → toggle plugin → adjust setting → interrupt → resume → branch/regenerate → memory search |
+| `python/test_terrarium.py` | programmatic: recipe apply → multi-creature graph → channel broadcast → privileged node mutates the team → hot-plug → auto-split → stop → resume |
+| `python/test_studio.py` | programmatic: Studio: catalog → create workspace creature → start → chat → save → list → resume → fork → viewer → delete |
+| `server/test_creature.py` | HTTP+WS: `TestClient`: create session → WS chat stream → model/plugin endpoints → interrupt → history/branch → resume |
+| `server/test_terrarium.py` | HTTP+WS: create terrarium → runtime-graph WS → channel send → hot-plug via API → topology endpoints |
+| `server/test_studio.py` | HTTP+WS: workspace CRUD → catalog → saved-session list/viewer/diff/resume/fork → attach |
+| `server/test_settings.py` | HTTP+WS: the configuration surface: identity/profiles/keys, MCP registry, default-model, UI prefs, native-tool & plugin options |
+| `page/test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → connection ends with a message under way → server killed and started again under the open page |
+| `command/test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
+| `page/test_machines_page.py` | the page Machines in Chromium: a Gems frames the switch → a port in use → another port → the copied command run by a second `kt` → off → on, at the width of a phone too |
+| `machines/test_join.py` | multi-node, real processes: machines join by the switch, are away while it is off with their creatures at work, come back, also after a restart; `--mode lab-host` wins |
+| `machines/test_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |
+| `machines/test_journey.py` | multi-node: lab-host + subprocess lab-client → spawn-on-worker → cross-node chat streaming → remote ops → session sync → resume on a different node |
+| `machines/test_real.py` | multi-node: real uvicorn + WebSocket Lab transport API journeys, including worker spawn/chat/control, identity sync, resume, and topology |
 | `test_multinode_*audit*.py` / probe files | multi-node regression probes for cross-node forwarding, orphan tool calls, and API/local-vs-remote parity |
 
 ## Coverage
@@ -345,21 +350,21 @@ Coverage is a map for finding code that no journey runs, never a goal.
 
 Three small state graphs say what may happen when a background job, a
 compaction and a change of the history meet. `edge_cover`
-(`tests/helpers/edge_cover.py`) walks each graph in a few runs that together
+(`tests/helpers/protocols/edge_cover.py`) walks each graph in a few runs that together
 take every transition, and an adapter plays each run against the real runtime.
 Barriers (`asyncio.Event`) hold the tool, the summary, the flush and the model
 reply; nothing sleeps.
 
 | Graph | Holds | Played in |
 |---|---|---|
-| `helpers/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `core/conversation/test_continuation.py -k history_model` |
-| `helpers/two_job_protocol.py` | two background jobs, their results taken together or one by one | `core/conversation/test_continuation.py -k two_job` |
-| `helpers/compact_protocol.py` | two compactions, the second one also started while the first is being cancelled | `core/compact/test_manager.py -k compact_model` |
+| `helpers/protocols/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `core/conversation/test_continuation.py -k history_model` |
+| `helpers/protocols/two_job_protocol.py` | two background jobs, their results taken together or one by one | `core/conversation/test_continuation.py -k two_job` |
+| `helpers/protocols/compact_protocol.py` | two compactions, the second one also started while the first is being cancelled | `core/compact/test_manager.py -k compact_model` |
 
 After every step the adapter compares the state, the events, the stored history
 and the next request with what the graph says; a failure names the shortest
 beginning of the run that goes wrong. A few runs of each graph are played with
-stop, close and resume in `tests/integration/test_core.py` (`-k history_ops`,
+stop, close and resume in `tests/integration/creature/test_core.py` (`-k history_ops`,
 `-k compaction_and_termination`). The graphs do not hold crashes, more than two
 jobs or compactions, or other orders of the event loop.
 
@@ -372,7 +377,7 @@ Covered by e2e where possible, manual testing otherwise.
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
 | `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
-| `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/test_terminal_run.py` |
+| `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/terminal/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
 | `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |

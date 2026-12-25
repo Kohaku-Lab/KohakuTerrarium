@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
-from tests.helpers.node_link import node_under_test
+from tests.helpers.machines.node_link import node_under_test
 
 JOB = "agent_explore_11111111"
 

@@ -28,7 +28,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
-from tests.helpers.shown_turns import assert_index_shows_the_same
+from tests.helpers.sessions.shown_turns import assert_index_shows_the_same
 
 NAME = "alice"
 # 38 and 58: results that arrive after their calls were summarized. KT_WINDOW_SEEDS=n

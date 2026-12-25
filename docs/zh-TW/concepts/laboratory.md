@@ -465,7 +465,7 @@ Cluster member 清單在 `stop_session` 時被持久化到每個 member
 的鏡像 meta，所以 cluster 可以從任何一個 member 的存檔自動
 被探索出來（route 在省略 `members` 時就會這麼做）。
 
-**這個流程被 `tests/e2e/test_multinode_journey.py` 的步驟
+**這個流程被 `tests/e2e/machines/test_journey.py` 的步驟
 *32g CF-6 cluster resume* 做端到端測試**：它在 w1 生 alpha、
 w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推過
 這座橋、刪掉兩個 active session、然後透過 members API resume，

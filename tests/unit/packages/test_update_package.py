@@ -29,8 +29,8 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_all_packages_op,
     update_and_tell,
 )
-from tests.helpers.git_tree import Tree
-from tests.helpers.market import announce, offers
+from tests.helpers.packages.git_tree import Tree
+from tests.helpers.packages.market import announce, offers
 
 CONFIG = "creatures/bob/config.yaml"
 

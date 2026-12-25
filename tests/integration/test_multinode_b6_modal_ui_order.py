@@ -18,7 +18,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DIALOG = (
     REPO_ROOT
-    / "src" / "kohakuterrarium-frontend" / "src" / "features" / "newSession" / "NewSessionDialog.vue"
+    / "src"
+    / "kohakuterrarium-frontend"
+    / "src"
+    / "features"
+    / "newSession"
+    / "NewSessionDialog.vue"
 )
 
 # Anchor strings are i18n keys — robust against renaming the visible text.

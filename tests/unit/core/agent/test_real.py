@@ -51,7 +51,7 @@ from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from tests.helpers.response_stream import InterruptedResponseLLM
+from tests.helpers.models.response_stream import InterruptedResponseLLM
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 from kohakuterrarium.modules.tool.base import (
     BaseTool,

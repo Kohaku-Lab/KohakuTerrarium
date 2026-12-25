@@ -51,8 +51,8 @@ from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
-from tests.helpers.host_and_worker import host_and_worker
-from tests.helpers.lab_sockets import laboratory
+from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.machines.lab_sockets import laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

@@ -26,7 +26,7 @@ from kohakuterrarium.session.sync import (
     _is_file_name,
     withdraw_session,
 )
-from tests.helpers.wal import wal_commits
+from tests.helpers.sessions.wal import wal_commits
 from tests.helpers.waiting import wait_until
 
 

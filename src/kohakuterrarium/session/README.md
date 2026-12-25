@@ -144,7 +144,7 @@ Beside the session file, pictures and other files are sent (`artifact_sync/`), a
 Drives (`<file>.drives`) are sent row by row. The copy only keeps them: a Drive wakes a
 creature on the machine that runs the session and nowhere else. Files that are true of one
 machine only (locks, a division under way) stay. A new kind of file needs a line in
-`tests/helpers/session_files.py`, which two journeys compare with what is there.
+`tests/helpers/machines/session_files.py`, which two journeys compare with what is there.
 
 A machine that is alive but cut off goes on with its sessions, their Drives too. When the
 user resumes one elsewhere meanwhile, it runs at both until the machine is back; then its

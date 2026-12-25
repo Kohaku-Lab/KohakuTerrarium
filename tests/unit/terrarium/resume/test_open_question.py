@@ -10,7 +10,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terminal.ktui.history.replay import replay
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.unit.builtins.ktui.test_messages import _View
+from tests.unit.terminal.ktui.test_messages import _View
 
 LIVE = {"live": True, "boot_id": "of the desk"}
 CLOSED = {"live": False, "stop_reason": "user"}

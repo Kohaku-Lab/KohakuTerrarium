@@ -9,7 +9,7 @@ from kohakuterrarium.cli.resume.there import resume_there
 from kohakuterrarium.cli.session_file import resolve_session, row_of, session_dir
 from kohakuterrarium.session.store import SessionStore
 
-from tests.helpers.old_sessions import OLD_FORMAT
+from tests.helpers.sessions.old_sessions import OLD_FORMAT
 
 
 @pytest.fixture

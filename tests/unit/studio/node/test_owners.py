@@ -20,7 +20,7 @@ from kohakuterrarium.modules.ui_owner import (
 )
 from kohakuterrarium.studio.node.owners import BUS
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 class Counter(BasePlugin):

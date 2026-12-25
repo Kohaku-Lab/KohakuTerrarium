@@ -34,7 +34,7 @@ from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
-from tests.helpers.login_starts import use_system
+from tests.helpers.system.login_starts import use_system
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = (

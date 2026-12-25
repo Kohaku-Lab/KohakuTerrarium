@@ -21,7 +21,7 @@
 
 **Files:** `src/kohakuterrarium/session/history/branch_paths.py`, `src/kohakuterrarium/session/history/replay.py`, `tests/unit/session/history/test_branch_paths.py`, `tests/unit/session/history/test_replay.py`, `tests/unit/session/history/test_selection.py`.
 
-Also share the raw projection's index in `src/kohakuterrarium/session/conversation/message_history.py` (`replay_with_settled_tools` and `snapshot_needs_settled_tool_replay`), covered by `tests/unit/core/agent/history/test_message_history.py`. Normalization still creates a separate replay projection and therefore requires its own index.
+Also share the raw projection's index in `src/kohakuterrarium/session/conversation/message_history.py` (`replay_with_settled_tools` and `snapshot_needs_settled_tool_replay`), covered by `tests/unit/session/conversation/test_message_history.py`. Normalization still creates a separate replay projection and therefore requires its own index.
 
 1. Add a replay work budget requiring one parent index for the deduplicated event projection; assert exact branch and compaction output.
 2. Run the focused file and confirm the budget fails.
@@ -30,10 +30,10 @@ Also share the raw projection's index in `src/kohakuterrarium/session/conversati
 
 ## Task 3: Workflow verification and audit
 
-**Files:** `tests/integration/test_session.py` and the touched source/tests above.
+**Files:** `tests/integration/sessions/test_session.py` and the touched source/tests above.
 
 1. Extend the existing session workflow with a nested branch resume and compacted-prefix check if its current assertions do not cover the changed consumers.
-2. Run `.venv/bin/python -m pytest -n0 tests/integration/test_session.py -q` with one worker.
+2. Run `.venv/bin/python -m pytest -n0 tests/integration/sessions/test_session.py -q` with one worker.
 3. Run Black and Ruff on touched files, then the targeted file-size/dependency guards. Run full tiers, frontend, and fork CI before publication, within the machine's resource budget.
 4. Audit clear, integrity, and behavior risks; any newly found defect gets a failing regression test before its fix. Obtain independent review and commit the branch with exact validation results.
 

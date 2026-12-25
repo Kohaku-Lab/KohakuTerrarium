@@ -24,7 +24,7 @@ from kohakuterrarium.terrarium.creature.pearls import (
     save_pearl,
 )
 from kohakuterrarium.testing.output import OutputRecorder
-from tests.helpers.pearl_agents import RecordedAgent
+from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 FIRST = "<h1>一</h1>"
 

@@ -23,7 +23,7 @@ from kohakuterrarium.session.store.records.state_rows import rows_for_copy
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.session.vault.io import key_text
 from kohakuterrarium.terrarium import Terrarium
-from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.test_artifacts import running
 

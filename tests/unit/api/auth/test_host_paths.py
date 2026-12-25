@@ -42,7 +42,7 @@ from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.packages import locations
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 ROUNDS = 4
 PASSED = 418

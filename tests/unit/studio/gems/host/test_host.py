@@ -16,7 +16,7 @@ from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 
-from tests.helpers.gem_life import CREATURE, HOUR, MONDAY, call
+from tests.helpers.managers.gem_life import CREATURE, HOUR, MONDAY, call
 
 
 async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):

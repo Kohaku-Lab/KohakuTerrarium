@@ -19,8 +19,8 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
-from tests.helpers.browser_driver import ScriptedDownload, ScriptedDriver
-from tests.helpers.browser_plugin import call, plugin_context, scripted_plugin
+from tests.helpers.browser.driver import ScriptedDownload, ScriptedDriver
+from tests.helpers.browser.plugin import call, plugin_context, scripted_plugin
 
 URL = "http://shop.test/page"
 FAST = {"action_timeout_s": 0.3, "nav_timeout_s": 0.5}

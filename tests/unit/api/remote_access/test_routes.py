@@ -17,7 +17,7 @@ from kohakuterrarium.utils.network.remote_control_key import (
     sign_request,
 )
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 BASE = "/api/remote-access"
 

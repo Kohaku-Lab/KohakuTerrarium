@@ -470,7 +470,7 @@ POST /api/sessions/{primary_sid}/resume
 meta 里，因此一个集群可以从任何成员的保存文件自动发现（当省
 略 `members` 时，该路由就会这么做）。
 
-**这一切由 `tests/e2e/test_multinode_journey.py` 中的步骤 *32g
+**这一切由 `tests/e2e/machines/test_journey.py` 中的步骤 *32g
 CF-6 cluster resume* 端到端测试**：它在 w1 上生成 alpha、在
 w2 上生成 bravo，在它们之间建立一条跨节点通道，驱动跨桥的聊
 天流量，删除两个 active session，然后通过 members API resume，

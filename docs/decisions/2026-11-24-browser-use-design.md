@@ -526,9 +526,9 @@ The existing `browser` extra keeps meaning Crawl4AI for `web_fetch`.
   session state machine against a scripted driver that implements the real
   driver protocol, plugin lifecycle (lazy launch, close on unload and
   disable, closed refuses relaunch, restart) and the sandbox wiring.
-- **Browser-backed.** `tests/unit/browser/test_driver.py` (the driver behind a
+- **Browser-backed.** `tests/unit/browser/driver/test_driver.py` (the driver behind a
   real session, crash recovery), the hidden-text probe, and one integration
-  workflow (`tests/integration/test_browser.py`): an agent with the plugin and
+  workflow (`tests/integration/screen/test_browser.py`): an agent with the plugin and
   a scripted LLM against a loopback fixture site navigates, snapshots, acts,
   answers a dialog, works in a new tab, uploads, downloads, screenshots,
   evaluates, hits the network policy, is interrupted mid-action, is disabled

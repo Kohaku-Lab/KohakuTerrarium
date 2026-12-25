@@ -11,7 +11,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.deps import set_service
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 ACCOUNT = {"username": "ada", "password": "right"}
 ON, OFF = "/api/auth/accounts/on", "/api/auth/accounts/off"

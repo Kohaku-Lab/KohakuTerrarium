@@ -16,7 +16,7 @@ from kohakuterrarium.api.auth.nodes.scopes import Scopes, user_is_admin
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
-from tests.helpers.gem_life import CREATURE
+from tests.helpers.managers.gem_life import CREATURE
 
 URL = "/api/symbionts"
 

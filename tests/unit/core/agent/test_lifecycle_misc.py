@@ -36,7 +36,7 @@ from kohakuterrarium.core.conversation.conversation import (
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
-from tests.helpers.queued_turns import CALL_GATE, queued_turns
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns
 from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────

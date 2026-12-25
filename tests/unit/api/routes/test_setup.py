@@ -24,7 +24,7 @@ from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 KEY = "sk-canary-0123456789"
 CHANGES = (

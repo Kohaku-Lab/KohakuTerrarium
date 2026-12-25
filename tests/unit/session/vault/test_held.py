@@ -6,7 +6,7 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.held import HeldWrites
-from tests.helpers.other_process import run_elsewhere
+from tests.helpers.system.other_process import run_elsewhere
 
 REFUSE = """
 import sqlite3, sys

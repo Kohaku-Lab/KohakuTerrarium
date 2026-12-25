@@ -13,7 +13,7 @@ from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.source_events import sourced_events
 from kohakuterrarium.session.store import SessionStore
 
-from .former_index import write_former_index
+from tests.unit.session.search.former_index import write_former_index
 
 MODES = ("fts", "semantic", "hybrid", "auto")
 

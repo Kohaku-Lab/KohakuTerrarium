@@ -35,7 +35,7 @@ try:
     import kohakutui  # noqa: F401  (ktui's renderer, in the ``ktui`` extra)
 except ImportError:
     # without the extra the ktui suites cannot import, so they are not collected
-    collect_ignore = ["integration/test_ktui.py", "unit/builtins/ktui"]
+    collect_ignore = ["integration/terminal/test_ktui.py", "unit/terminal/ktui"]
 
 # Ensure ``src/`` is on the import path even outside the editable
 # install — some CI configurations don't run ``pip install -e .`` first.
@@ -104,10 +104,11 @@ from kohakuterrarium.hosting.at_login import entries as login_entries  # noqa: E
 from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
-from tests.helpers import resume_shadow, windows_runs  # noqa: E402
-from tests.helpers.closed_ports import ask_once  # noqa: E402
-from tests.helpers.browser_site import enforce_browser  # noqa: E402
-from tests.helpers.fake_winreg import FakeWinreg  # noqa: E402
+from tests.helpers.sessions import resume_shadow
+from tests.helpers.system import windows_runs
+from tests.helpers.network.closed_ports import ask_once  # noqa: E402
+from tests.helpers.browser.site import enforce_browser  # noqa: E402
+from tests.helpers.system.fake_winreg import FakeWinreg  # noqa: E402
 
 if sys.platform == "win32":
     # A test that is killed or over its time limit runs no cleanup; the servers it
@@ -588,7 +589,7 @@ def native_image_gen(monkeypatch):
     """
     from kohakuterrarium.builtins import tool_catalog
     from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
-    from tests.helpers.native_image_gen import (
+    from tests.helpers.models.native_image_gen import (
         NativeImageGenTool,
         translate_image_gen_tool,
     )

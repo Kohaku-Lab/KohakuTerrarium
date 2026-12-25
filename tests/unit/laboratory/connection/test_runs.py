@@ -19,7 +19,7 @@ from kohakuterrarium.studio.persistence.artifacts.use import count_files
 from kohakuterrarium.studio.persistence.deletion import delete_saved
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
-from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.machines.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.test_artifacts import running
 

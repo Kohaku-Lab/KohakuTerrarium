@@ -24,8 +24,8 @@ from kohakuterrarium.studio.sessions.registry import (
 )
 from kohakuterrarium.studio.sessions.stop.marks import host_copies
 
-from tests.helpers.gem_life import MONDAY, new_life
-from tests.helpers.old_sessions import start_in_old_format
+from tests.helpers.managers.gem_life import MONDAY, new_life
+from tests.helpers.sessions.old_sessions import start_in_old_format
 
 
 @pytest.fixture

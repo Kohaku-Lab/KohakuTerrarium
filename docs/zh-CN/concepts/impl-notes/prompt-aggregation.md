@@ -122,7 +122,7 @@ tools:
 - **具确定性。** 相同的设置、registry 与插件集合，生成逐字节稳定的提示词。
 - **两份内容不重复。** 供应商已经以 schema 传送的东西，不在文字里再说一次。
 - **条件是双向的。** 每个区段的出现*与*不出现，都在 `tests/unit/prompt/test_aggregator.py` 中断言。
-- **有预算。** 参考生物的框架内容超过目标时，`tests/integration/test_prompt_budget.py` 会让构建失败。
+- **有预算。** 参考生物的框架内容超过目标时，`tests/integration/creature/test_prompt_budget.py` 会让构建失败。
 - **文档不会脱节。** `tests/unit/test_tool_doc_shape.py` 断言每个工具类的描述等于它文件里的描述，并且每个有 schema 的工具都有文档文件，反之亦然。
 
 ## 代码中的位置

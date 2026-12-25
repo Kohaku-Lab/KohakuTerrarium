@@ -13,7 +13,7 @@ from kohakuterrarium.session.conversation.message_history import (
 from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.search.index import HistoryIndex
-from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents
+from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns, typed_contents
 from tests.helpers.waiting import wait_until
 from tests.unit.core.agent.history.test_regenerated_compacted_turns import compact
 from tests.unit.core.agent.history.test_regenerated_turns import (

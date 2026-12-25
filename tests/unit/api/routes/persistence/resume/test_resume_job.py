@@ -21,7 +21,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.progress import progress_sink
-from tests.helpers.lab_sockets import laboratory
+from tests.helpers.machines.lab_sockets import laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

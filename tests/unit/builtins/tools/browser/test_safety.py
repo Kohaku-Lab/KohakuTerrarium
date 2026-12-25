@@ -1,6 +1,6 @@
 """What a hostile page can reach through the browser tools' results.
 
-The tool-level counterpart of ``tests/unit/browser/test_session_safety.py``:
+The tool-level counterpart of ``tests/unit/browser/session/test_session_safety.py``:
 page-chosen text appears only inside ``page_content`` wrappers (in the output
 and in error results), never in ``metadata`` or an error's plain text, and a
 configured secret appears nowhere.
@@ -12,14 +12,14 @@ import pytest
 
 from kohakuterrarium.browser.driver.protocol import NavResponse
 from kohakuterrarium.browser.errors import DriverError
-from tests.helpers.browser_driver import ScriptedDialog, ScriptedDownload
-from tests.helpers.browser_plugin import (
+from tests.helpers.browser.driver import ScriptedDialog, ScriptedDownload
+from tests.helpers.browser.plugin import (
     call,
     plugin_context,
     scripted_plugin,
     tool_context,
 )
-from tests.unit.browser.test_session_safety import (
+from tests.unit.browser.session.test_session_safety import (
     SECRET,
     WRAPPED,
     assert_no_secret,

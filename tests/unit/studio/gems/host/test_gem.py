@@ -39,7 +39,7 @@ from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 from kohakuterrarium.utils.wording.language import prefer
 
-from tests.helpers.gem_life import DAY, HOUR, call
+from tests.helpers.managers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
 from tests.unit._fakes.package_backend import (
     install_harness_package,

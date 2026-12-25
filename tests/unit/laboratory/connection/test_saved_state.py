@@ -28,7 +28,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
-from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.machines.lab_sockets import join, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

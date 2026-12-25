@@ -15,7 +15,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.laboratory._internal import client as client_module
 from kohakuterrarium.laboratory._internal.protocol import HelloPayload
 from kohakuterrarium.laboratory._internal.transport import ws
-from tests.helpers.lab_sockets import Heard, Wire, join, laboratory
+from tests.helpers.machines.lab_sockets import Heard, Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

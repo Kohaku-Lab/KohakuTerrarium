@@ -19,7 +19,7 @@ from kohakuterrarium.computer.windows.hand.hand import (
 from kohakuterrarium.computer.windows.hand.menus import Entry, Menus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener
 from kohakuterrarium.computer.windows.hand.desk.user import FrontGuard, UserWatch
-from tests.helpers.fake_windows import (
+from tests.helpers.computer.fake_windows import (
     LOST,
     REFUSED,
     USERS,

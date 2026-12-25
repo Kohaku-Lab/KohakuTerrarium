@@ -11,7 +11,7 @@ from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.utils.network.host_api import ports
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 
 async def _app(scope, receive, send):

@@ -27,8 +27,8 @@ from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
-from tests.helpers.gem_life import CREATURE
-from tests.helpers.look_files import EXAMPLE, drawing
+from tests.helpers.managers.gem_life import CREATURE
+from tests.helpers.packages.look_files import EXAMPLE, drawing
 
 GEMS = "/api/gems"
 LOOKS = "/api/looks"

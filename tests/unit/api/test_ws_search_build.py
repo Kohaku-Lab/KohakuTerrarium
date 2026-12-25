@@ -22,7 +22,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions import searching
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from tests.helpers.node_link import remote_service
+from tests.helpers.machines.node_link import remote_service
 
 
 class _Build:

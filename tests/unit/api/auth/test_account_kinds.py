@@ -72,7 +72,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
-from tests.helpers.links import link_folder
+from tests.helpers.system.links import link_folder
 from tests.helpers.waiting import wait_until_sync
 from tests.unit.api.auth.test_host_paths import _inputs, _routes
 

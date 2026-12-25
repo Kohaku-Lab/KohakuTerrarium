@@ -42,7 +42,7 @@ from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import acting_as, addressed
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.utils.limits import Limits
-from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.machines.lab_sockets import join, laboratory
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

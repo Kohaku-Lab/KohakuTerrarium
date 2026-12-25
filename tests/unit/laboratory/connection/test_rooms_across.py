@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import rooms
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

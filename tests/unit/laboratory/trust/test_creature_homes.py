@@ -10,7 +10,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.routing import GraphHomeIntegrityError
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.wire import pack_creature_info
-from tests.helpers.lab_sockets import Heard, laboratory
+from tests.helpers.machines.lab_sockets import Heard, laboratory
 
 pytestmark = pytest.mark.timeout(60)
 

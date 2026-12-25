@@ -122,7 +122,7 @@ tools:
 - **具確定性。** 相同的設定、registry 與外掛集合，產生逐位元組穩定的提示詞。
 - **兩份內容不重複。** 供應商已經以 schema 傳送的東西，不在文字裡再說一次。
 - **條件是雙向的。** 每個區段的出現*與*不出現，都在 `tests/unit/prompt/test_aggregator.py` 中斷言。
-- **有預算。** 參考生物的框架內容超過目標時，`tests/integration/test_prompt_budget.py` 會讓建置失敗。
+- **有預算。** 參考生物的框架內容超過目標時，`tests/integration/creature/test_prompt_budget.py` 會讓建置失敗。
 - **文件不會脫節。** `tests/unit/test_tool_doc_shape.py` 斷言每個工具類別的描述等於它檔案裡的描述，並且每個有 schema 的工具都有文件檔案，反之亦然。
 
 ## 程式碼中的位置

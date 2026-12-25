@@ -14,8 +14,8 @@ from kohakuterrarium.api.auth.gates.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
 
-from tests.helpers.entrance import Entrance
-from tests.helpers.served_routes import served_routes
+from tests.helpers.network.entrance import Entrance
+from tests.helpers.network.served_routes import served_routes
 
 REACHED = 299
 PAIR_FIRST = {

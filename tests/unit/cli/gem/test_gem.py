@@ -12,7 +12,7 @@ from kohakuterrarium.studio.gems.record import refusals
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.wording.language import LANGUAGES, prefer
-from tests.helpers.login_starts import use_system
+from tests.helpers.system.login_starts import use_system
 
 from tests.unit.cli.gem.conftest import run as _run
 

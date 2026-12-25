@@ -210,7 +210,7 @@ Two payloads reach the model each turn: the system prompt and the native tool sc
 4. **NEVER add a framework section without asserting its gate in both directions.**
 5. **NEVER introduce a tool by its prohibitions.** Text that only says when a tool is *allowed* ("only when", "sparingly") teaches the model that not calling it is safest. Lead with a positive trigger; a "Not for X - use Y" comes last and names one wrong use.
 
-`tests/integration/test_prompt_budget.py` fails when the framework payload of the reference creature exceeds its target.
+`tests/integration/creature/test_prompt_budget.py` fails when the framework payload of the reference creature exceeds its target.
 
 ## Server rules
 

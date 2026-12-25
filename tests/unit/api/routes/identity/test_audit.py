@@ -19,7 +19,7 @@ from kohakuterrarium.api.deps import set_service, shared_node
 from kohakuterrarium.api.routes.identity.audit import login_findings, machine_findings
 from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.studio.setup import approvals
-from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.machines.lab_sockets import join, laboratory
 
 
 def _ids(*args):

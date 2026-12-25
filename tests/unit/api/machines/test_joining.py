@@ -18,7 +18,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
 from kohakuterrarium.api.routes.identity.audit import joining_findings
-from tests.helpers.ports import free_port
+from tests.helpers.network.ports import free_port
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

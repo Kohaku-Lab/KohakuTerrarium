@@ -12,7 +12,7 @@ Four optional, independent gates that stack at the API server boundary:
 In `required` mode `login_gate.UserLoginMiddleware` closes every `/api/*` and
 `/ws/*` path to anonymous callers, in standalone and lab-host mode alike. A route
 that must work before login is added to `PUBLIC_PATHS` there and to the table in
-`tests/unit/api/auth/test_login_gate.py`. Each account has a node of its own in every
+`tests/unit/api/auth/gates/test_login_gate.py`. Each account has a node of its own in every
 mode (`nodes/scopes.py`), and workers of its own: `nodes/worker_tokens.py` finds the account of
 the token a worker shows.
 

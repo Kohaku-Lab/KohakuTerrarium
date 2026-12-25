@@ -13,7 +13,7 @@ from kohakuterrarium.core.session import Session
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.schemas import tool_parameters
 from kohakuterrarium.modules.tool.base import ToolContext
-from tests.helpers.team import join_team
+from tests.helpers.creatures.team import join_team
 
 
 @pytest.fixture

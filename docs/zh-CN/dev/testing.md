@@ -11,7 +11,7 @@ tags:
 测试都在 `tests/` 下，分为 **三层**（`tests/unit/`、
 `tests/integration/`、`tests/e2e/`）。详见下文的
 [三层纪律](#三层纪律)。`src/kohakuterrarium/testing/`（以及
-`tests/e2e/_lab_harness.py`）中提供了一套可复用的 harness，
+`tests/e2e/machines/_lab_harness.py`）中提供了一套可复用的 harness，
 覆盖假 LLM、真实 lab 工作节点和 journey 脚手架。
 
 ## 三层纪律
@@ -74,18 +74,18 @@ pytest --no-header -q                     # 输出更精简
 ## 依赖真实浏览器的测试
 
 大多数浏览器测试不需要浏览器：会话由一个实现了真实 driver 协议的脚本化 driver
-（`tests/helpers/browser_driver.py`）驱动。少数测试会通过 Playwright 运行真正的
-Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browser_site.py`，
+（`tests/helpers/browser/driver.py`）驱动。少数测试会通过 Playwright 运行真正的
+Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browser/site.py`，
 页面放在 `tests/fixtures/browser/site/`）：
 
-- `tests/integration/test_browser.py`：`browser/` 的工作流。一个启用了 `browser`
+- `tests/integration/screen/test_browser.py`：`browser/` 的工作流。一个启用了 `browser`
   插件、配有脚本化 LLM 的真实 Agent 依次完成导航、快照、批量操作、回答对话框、在新
   标签页中操作、上传、下载、截图、执行脚本、触发网络策略、在动作中途被中断、运行时
   停用再启用、最后停止；测试检查 fixture 服务器的状态、磁盘上的文件，以及没有任何
   Chromium 进程残留。
-- `tests/unit/browser/test_driver.py`：真实会话背后的 Playwright driver。
+- `tests/unit/browser/driver/test_driver.py`：真实会话背后的 Playwright driver。
   `browser/driver/playwright.py` 的覆盖率来自它。
-- `tests/unit/browser/test_hidden.py`：在真实页面中运行的隐藏文字探测。
+- `tests/unit/browser/page/test_hidden.py`：在真实页面中运行的隐藏文字探测。
 
 它们需要 Playwright 及其 Chromium：
 
@@ -105,7 +105,7 @@ playwright install chromium
 并行运行时它们会被放到同一个 worker 上依次执行。
 
 ```bash
-pytest tests/integration/test_browser.py tests/unit/browser/test_driver.py -n 0
+pytest tests/integration/screen/test_browser.py tests/unit/browser/driver/test_driver.py -n 0
 ```
 
 ## 测试 harness
@@ -283,22 +283,22 @@ er.assert_before("tool_complete", "channel_message")
 | `session/store/` | `tests/unit/session/store/` |
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `test_core.py`、
-`test_session.py` 和 `test_terrarium.py`。同一个流程的下一步，加进原来的函数。
+每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `creature/test_core.py`、
+`sessions/test_session.py` 和 `teams/test_terrarium.py`。同一个流程的下一步，加进原来的函数。
 
 完整的用户 journey 放到 `tests/e2e/`，一个 journey 对应一
 个胖函数。例子：
 
-- `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
+- `machines/test_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
   lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
   connect、热插拔、关闭、列出已保存、恢复、cluster resume。
-- `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
+- `python/test_studio.py`、`python/test_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
-- `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
-- `test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
-- `test_multinode_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
-- `test_api_creature.py`：单生物的网页界面 HTTP+WS 面。
+- `page/test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
+- `command/test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
+- `machines/test_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
+- `server/test_creature.py`：单生物的网页界面 HTTP+WS 面。
 
 ## 测试多节点代码
 
@@ -310,7 +310,7 @@ er.assert_before("tool_complete", "channel_message")
 
 在测试工作节点侧的适配器或 `IdentityCache` 时，使用一个实现
 了 `LabSender` / `LabRegistrar` 的小型 fake。例：
-`tests/unit/laboratory/test_worker_session_snapshot.py` 用 `_RecordingNode`
+`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode`
 代替连到 host 的线路，直接驱动真实引擎的 attacher。
 
 ### 集成：`InProcTransport`
@@ -321,11 +321,11 @@ response），使用
 `InProcTransport`。它实现了与 WebSocket 传输相同的
 `Transport` Protocol，但把一切都保留在同一个 event loop
 里。规范的 setup helper 请见
-`tests/unit/laboratory/test_client_host.py::_start_host`。
+`tests/unit/laboratory/wire/test_client_host.py::_start_host`。
 
 ### E2E：`RealLabWorker`
 
-journey 层使用 `tests/e2e/_lab_harness.RealLabWorker`。它就是
+journey 层使用 `tests/e2e/machines/_lab_harness.RealLabWorker`。它就是
 `kt lab-client` 的 worker，带着全部的适配器，通过真实的 WebSocket
 传输连到真实的 `HostEngine`。
 虽然是 "真实 lab"，它共享测试的 event loop，所以断点能正常
@@ -340,7 +340,7 @@ Win32 进程边界与信号处理。
 - 用 `--home-dir` 指向某个 `tmp_path` 子目录来生成工作节
   点，让每个测试都有自己独立的凭据存储。
 - 用 `_BugLog` 累积失败的 pattern（见
-  `test_multinode_journey.py`）来跑那些应该在一次运行中报告
+  `machines/test_journey.py`）来跑那些应该在一次运行中报告
   多个失败、而不是在第一个红色断言就退出的 journey。
 - 多节点测试与单节点测试放在一起，没有单独的
   `tests/multinode/` 目录。用描述性的测试函数名打标签（例如

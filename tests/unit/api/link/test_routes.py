@@ -29,7 +29,7 @@ from kohakuterrarium.terrarium import (
 )
 from kohakuterrarium.utils.limits import current_limits
 
-from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.network.one_loop_client import one_loop_client
 
 
 def _config(name, folder):

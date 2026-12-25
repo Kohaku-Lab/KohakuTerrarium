@@ -240,7 +240,7 @@ picture is put together from the windows of the desk alone.
 `macos.background` is made like `windows.background`: one process for each desk,
 `macos/hand/`, the same lines, the same driver. `hand/system/` holds every call into macOS
 (ctypes) and loads only there; the rest is tested with a Mac made of plain values
-(`tests/helpers/fake_mac.py`).
+(`tests/helpers/computer/fake_mac.py`).
 
 - **Permissions.** macOS counts Accessibility and Screen Recording for the app that answers
   for a process: KohakuTerrarium.app, or the terminal `kt` was started in. A running

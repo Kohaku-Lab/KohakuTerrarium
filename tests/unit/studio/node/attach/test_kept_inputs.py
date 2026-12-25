@@ -13,7 +13,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.power_cut import Disk
+from tests.helpers.system.power_cut import Disk
 from tests.helpers.waiting import wait_until
 
 

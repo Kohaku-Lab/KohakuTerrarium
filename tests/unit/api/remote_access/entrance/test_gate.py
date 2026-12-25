@@ -14,7 +14,7 @@ from kohakuterrarium.api.remote_access.entrance.gate import (
 )
 from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 PUBLIC = Address("https://kt.example", "https://kt.example")
 # The test client asks another host for sockets.

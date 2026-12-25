@@ -520,7 +520,7 @@ each member's mirror meta, so a cluster can be auto-discovered from
 any member's saved file (the route does this when `members` is
 omitted).
 
-**This is tested end-to-end** by `tests/e2e/test_multinode_journey.py`
+**This is tested end-to-end** by `tests/e2e/machines/test_journey.py`
 step *32g CF-6 cluster resume*: it spawns alpha on w1 + bravo on w2,
 forms a cross-node channel between them, drives chat traffic across
 the bridge, deletes both active sessions, then resumes via the

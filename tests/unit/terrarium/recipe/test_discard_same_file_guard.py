@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.terrarium.recipe import discard as discard_module
-from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
+from tests.unit.machines.files.file_mutation_enrollment_helpers import assert_idle
 from tests.unit.terrarium.recipe.test_discard_enrollment import (
     _OwnedEngine,
     _closed_store,

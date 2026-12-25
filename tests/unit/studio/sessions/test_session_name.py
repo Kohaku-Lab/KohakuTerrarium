@@ -6,7 +6,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
-from tests.helpers.two_workers import team_of_two, two_workers
+from tests.helpers.machines.two_workers import team_of_two, two_workers
 
 
 def _recipe(tmp_path, creature_dir):

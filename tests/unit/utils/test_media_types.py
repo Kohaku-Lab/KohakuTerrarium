@@ -8,7 +8,7 @@ import pytest
 import kohakuterrarium
 from kohakuterrarium.utils import media_types
 from kohakuterrarium.utils.media_types import UNKNOWN, media_type
-from tests.helpers.type_registry import written_types  # noqa: F401
+from tests.helpers.system.type_registry import written_types  # noqa: F401
 
 SOURCE = Path(kohakuterrarium.__file__).parent
 

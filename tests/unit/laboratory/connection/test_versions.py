@@ -29,8 +29,8 @@ from kohakuterrarium.machines.answers import TerrariumEventsAdapter
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from tests.helpers.lab_sockets import join, laboratory, make_older
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.lab_sockets import join, laboratory, make_older
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

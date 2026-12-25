@@ -40,9 +40,9 @@ from kohakuterrarium.studio.sessions import deleting, lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
-from tests.helpers.fake_computer import FakePlace
-from tests.helpers.host_and_worker import host_and_worker
-from tests.helpers.old_sessions import OLD_FORMAT
+from tests.helpers.computer.fake_computer import FakePlace
+from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.sessions.old_sessions import OLD_FORMAT
 from tests.helpers.waiting import wait_until
 
 PICTURE = "generated_images/cat.png"
