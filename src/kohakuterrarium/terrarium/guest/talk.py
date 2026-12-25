@@ -11,6 +11,7 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import in_full
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import (
@@ -160,6 +161,7 @@ async def _to_creature(
         )
         _awaited.add(answer)
         answer.add_done_callback(_awaited.discard)
+    await until_kept(target.agent)
     await _show(guest, f"@{target.name}", text)
     return {"id": message_id, "to": target.name}
 

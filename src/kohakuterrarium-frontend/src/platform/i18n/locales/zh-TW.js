@@ -1109,7 +1109,7 @@ export default {
   "shell.tab.suffix.workspace": "工作區",
 
   "shell.stats.title": "統計",
-  "shell.stats.subtitle": "KT 整體狀態一覽。這個分頁開著時，數字會即時更新。",
+  "shell.stats.subtitle": "KT 整體狀態一覽，包括其他機器。這個分頁開著時，數字會即時更新。",
   "shell.stats.refresh": "重新整理",
   "shell.stats.storage": "儲存",
   "shell.stats.savedSessions": "已儲存的工作階段",

@@ -1,7 +1,10 @@
 """A server with many sessions: the page reads them once, hears what changed, and the
 user deletes several after one question."""
 
+import sys
+from contextlib import contextmanager
 from pathlib import Path
+from subprocess import PIPE, Popen
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +39,31 @@ def save(folder: Path, name: str, picture: str = "") -> SessionStore:
         shown = f"![](/api/sessions/{name}/artifacts/{picture})"
         store.append_event("alice", "assistant", {"content": shown})
     return store
+
+
+HOLD = """
+import sys
+from kohakuterrarium.utils.file.lock import FileLock
+lock = FileLock(sys.argv[1])
+lock.acquire()
+print("held", flush=True)
+sys.stdin.read()
+"""
+
+
+@contextmanager
+def held_elsewhere(lock: Path):
+    """Another process has the session of ``lock`` open."""
+    command = [sys.executable, "-c", HOLD, str(lock)]
+    with Popen(command, stdin=PIPE, stdout=PIPE, text=True) as other:
+        assert other.stdout.readline() == "held\n"
+        yield
+        other.stdin.close()
+
+
+def listed(client: TestClient) -> dict[str, dict]:
+    rows = client.get("/api/sessions", params={"limit": 20}).json()["sessions"]
+    return {row["name"]: row for row in rows}
 
 
 class Page:
@@ -99,6 +127,15 @@ def test_the_sidebar_is_read_once_and_then_told_only_what_changed(client, tmp_pa
     ).json()
     (runs,) = page.look()
     assert page.rows[runs]["runtime_id"] == begun["session_id"]
+
+    # The next session is offered the folder of this one.
+    told = client.get("/api/configs/server-info").json()["last_workdir"]
+    assert Path(told) == tmp_path / "work"
+
+    # Another program has a session open: the list says so while it does.
+    with held_elsewhere(tmp_path / "s0.kohakutr.lock"):
+        assert "open_in" in listed(client)["s0"]
+    assert not any("open_in" in row for row in listed(client).values())
 
     assert client.put("/api/sessions/s1/title", json={"title": "Cats"}).is_success
     (named,) = page.look()

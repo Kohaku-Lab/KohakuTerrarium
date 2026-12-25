@@ -15,6 +15,7 @@ from kohakuterrarium.packages.fingerprint import fingerprint
 from kohakuterrarium.packages.installed.record import read_record, write_record
 from kohakuterrarium.packages.locations import _packages_dir, get_package_root
 from kohakuterrarium.packages.manifest import _install_python_deps, _validate_package
+from kohakuterrarium.utils.file.atomic import move_to
 
 BUNDLE = Path(__file__).resolve().parents[1] / "bundled_packages"
 
@@ -44,7 +45,7 @@ def ensure_bundled(name: str) -> bool:
             archive.extractall(staging)
         _validate_package(staging, name)
         write_record(staging, **_origin(name), brought=fingerprint(staging))
-        staging.rename(target)
+        move_to(staging, target)
     except (OSError, zipfile.BadZipFile) as error:
         shutil.rmtree(staging, ignore_errors=True)
         if get_package_root(name) is not None:

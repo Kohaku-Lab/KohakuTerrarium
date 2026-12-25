@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from kohakuterrarium.mcp_server.records import read_json, write_json
+from kohakuterrarium.utils.file.atomic import remove_file
 
 
 class RememberedWay:
@@ -26,7 +27,7 @@ class RememberedWay:
 
     def forget(self) -> None:
         """Nothing opens by itself any more."""
-        self._path.unlink(missing_ok=True)
+        remove_file(self._path)
 
 
 __all__ = ["RememberedWay"]

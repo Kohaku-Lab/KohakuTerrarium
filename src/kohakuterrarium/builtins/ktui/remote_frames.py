@@ -7,7 +7,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.remote_outbox import (
     BLOCK_STATE,
     CANCEL,
@@ -104,7 +104,16 @@ class FrameDispatch:
         )
         self.on_state("warning", said)
 
-    def _answer_settled(self, frame: dict) -> None:
+    def answer_waits(self, machine: str, why: str = "") -> None:
+        """An answer waits at the server; ``why`` when its machine is there."""
+        said = (
+            say("{why} · the answer waits for it", why=why)
+            if why
+            else say("{machine} gets the answer once it is back", machine=machine)
+        )
+        self.on_state("warning", said)
+
+    def answer_settled(self, frame: dict) -> None:
         """An answer arrived; what was typed for one that did not is shown again."""
         typed = self.typed_answers.pop(frame.get("event_id"), "")
         if frame.get("status") in (None, "accepted", "ok"):
@@ -197,7 +206,7 @@ class FrameDispatch:
             self.input_waits(frame.get("machine", ""))
             return
         if kind == "ui_reply_ack":
-            self._answer_settled(frame)
+            self.answer_settled(frame)
             return
         if kind == "widget_ack":
             self._click_settled(frame)

@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.llm.cache_lifetime import chose_longer
 from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.presets.media_prices import media_price_of
 from kohakuterrarium.llm.presets.prices import Rates, price_of
@@ -77,18 +78,21 @@ def add_cost(total: dict[str, Any], part: Mapping[str, Any]) -> None:
         total[name] = (total.get(name) or 0) + value
 
 
-def _dollars(rates: Rates, usage: Mapping[str, Any], hour_cache: bool) -> float:
+def cached_in(usage: Mapping[str, Any]) -> tuple[int, int]:
+    """Of the prompt of ``usage``, the tokens read from the cache and written to it."""
+    prompt = _count(usage, "prompt_tokens")
+    read = min(_count(usage, "cached_tokens", "cache_read_input_tokens"), prompt)
+    written = _count(usage, "cache_creation_input_tokens", "cache_write_tokens")
+    return read, min(written, prompt - read)
+
+
+def _dollars(rates: Rates, usage: Mapping[str, Any], long_cache: bool) -> float:
     """Cached, cache-writing and audio tokens are part of ``prompt_tokens``."""
     prompt = _count(usage, "prompt_tokens")
-    cached = min(
-        _count(usage, "cached_tokens", "cache_read_input_tokens"),
-        prompt,
-    )
-    written = min(
-        _count(usage, "cache_creation_input_tokens", "cache_write_tokens"),
-        prompt - cached,
-    )
-    write_rate = rates.cache_write_hour if hour_cache else rates.cache_write
+    cached, written = cached_in(usage)
+    write_rate = rates.cache_write
+    if long_cache and rates.cache_write_long is not None:
+        write_rate = rates.cache_write_long
     fresh = prompt - cached - written
     heard = min(_count(usage, "audio_tokens"), fresh)
     parts = (
@@ -165,7 +169,7 @@ def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     rates = price and price.at(_count(usage, "prompt_tokens"), tier=str(tier))
     dollars = None
     if rates:
-        dollars = _dollars(rates, usage, extra.get("prompt_cache_ttl") == "1h")
+        dollars = _dollars(rates, usage, chose_longer(model, extra))
     return _shape(usage, dollars, covered)
 
 
@@ -197,6 +201,7 @@ def provider_of(model: str) -> str:
 __all__ = [
     "COST_FIELDS",
     "add_cost",
+    "cached_in",
     "call_cost",
     "cost_fields",
     "estimated_cost",

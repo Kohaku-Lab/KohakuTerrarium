@@ -1,6 +1,7 @@
 // Texts of the numbers on the Stats page.
 export default {
   en: {
+    "shell.stats.notCounted": "Not in these numbers, because they do not answer: {machines}",
     "shell.stats.last24h": "Last 24h",
     "shell.stats.last7d": "Last 7d",
     "shell.stats.last30d": "Last 30d",
@@ -55,6 +56,7 @@ export default {
     "shell.stats.daysAgo": "{n}d ago",
   },
   "zh-TW": {
+    "shell.stats.notCounted": "以下機器沒有回應，沒有算進這些數字：{machines}",
     "shell.stats.last24h": "最近 24 小時",
     "shell.stats.last7d": "最近 7 天",
     "shell.stats.last30d": "最近 30 天",
@@ -107,6 +109,7 @@ export default {
     "shell.stats.daysAgo": "{n} 天前",
   },
   "zh-CN": {
+    "shell.stats.notCounted": "以下机器没有回应，没有算进这些数字：{machines}",
     "shell.stats.last24h": "最近 24 小时",
     "shell.stats.last7d": "最近 7 天",
     "shell.stats.last30d": "最近 30 天",
@@ -159,6 +162,7 @@ export default {
     "shell.stats.daysAgo": "{n} 天前",
   },
   ja: {
+    "shell.stats.notCounted": "応答がないため、次のマシンは含まれていません: {machines}",
     "shell.stats.last24h": "直近 24 時間",
     "shell.stats.last7d": "直近 7 日",
     "shell.stats.last30d": "直近 30 日",
@@ -212,6 +216,7 @@ export default {
     "shell.stats.daysAgo": "{n} 日前",
   },
   ko: {
+    "shell.stats.notCounted": "응답이 없어 다음 컴퓨터는 이 숫자에 들어 있지 않습니다: {machines}",
     "shell.stats.last24h": "최근 24시간",
     "shell.stats.last7d": "최근 7일",
     "shell.stats.last30d": "최근 30일",
@@ -265,6 +270,7 @@ export default {
     "shell.stats.daysAgo": "{n}일 전",
   },
   de: {
+    "shell.stats.notCounted": "Nicht in diesen Zahlen, weil sie nicht antworten: {machines}",
     "shell.stats.last24h": "Letzte 24 Std.",
     "shell.stats.last7d": "Letzte 7 Tage",
     "shell.stats.last30d": "Letzte 30 Tage",

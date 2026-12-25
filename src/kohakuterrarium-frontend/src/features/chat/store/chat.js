@@ -8,6 +8,7 @@ import {
   readSummary,
   rowFor,
   runningRow,
+  whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
@@ -1670,6 +1671,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const fields = {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
+      ...whyOf(evt),
       status,
       over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
@@ -2199,7 +2201,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt), ...whyOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -2549,6 +2551,8 @@ const _chatStoreOptions = {
     subagentUsageByJob: {},
     /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
     savedSubagentUsage: null,
+    /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
+    leftUsage: [],
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2803,14 +2807,21 @@ const _chatStoreOptions = {
       if (!saved || saved.total < seen.total) return seen
       return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
+    /** `tokenUsage` without those the server counts as having left. */
+    presentUsage: (state) => {
+      const left = new Set((state.leftUsage || []).map((one) => one.name))
+      const here = ([tab]) => !left.has(tab === "root" ? state._rootSourceName : tab)
+      return Object.fromEntries(Object.entries(state.tokenUsage || {}).filter(here))
+    },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
-     * sub-agents. The two are disjoint on the backend, so this counts each
-     * exactly once (UXI-03).
+     * Session token totals INCLUDING sub-agents and creatures that left:
+     * every creature's own usage (parent-controller LLM only) plus that of
+     * the sub-agents. The two are disjoint on the backend, so this counts
+     * each exactly once (UXI-03).
      */
     sessionTokenTotals() {
-      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
+      const own = [...Object.values(this.presentUsage), ...(this.leftUsage || [])]
+      return sumUsage([...own, this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -3032,6 +3043,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -3500,7 +3512,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4337,7 +4352,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)
@@ -4792,6 +4811,7 @@ const _chatStoreOptions = {
           existing.summary = ""
           existing.status = "running"
           existing.messagesCompacted = 0
+          Object.assign(existing, whyOf(data))
         } else {
           msgs.push({
             id: "compact_" + round + "_" + Date.now(),
@@ -4800,6 +4820,7 @@ const _chatStoreOptions = {
             summary: "",
             status: "running",
             messagesCompacted: 0,
+            ...whyOf(data),
             timestamp: new Date().toISOString(),
           })
         }
@@ -4824,7 +4845,7 @@ const _chatStoreOptions = {
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data), ...whyOf(data) })
         }
         return
       }
@@ -4835,6 +4856,7 @@ const _chatStoreOptions = {
           round,
           ...readSummary(data),
           ...writerOf(data),
+          ...whyOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }
@@ -7351,6 +7373,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}

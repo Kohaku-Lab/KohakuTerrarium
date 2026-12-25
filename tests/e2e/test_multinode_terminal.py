@@ -8,6 +8,7 @@ deleted, and one that runs is stopped. While the machine is away, or no KT runs,
 and the session can go on on the host instead. Where a folder is gone, another one is asked
 for, and only who worked there moves. In a team on both machines one is added on the worker,
 and the person goes on while that is away, comes back, is started again, or has lost a folder.
+A task from a script waits for the machine that works on it.
 """
 
 import asyncio
@@ -239,6 +240,16 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             assert homes(server) == {}
             idle = host.run("attach", "Pier plan")
             assert idle.returncode == 1 and f"kt resume {bay}" in idle.stderr
+            # A script has its work done there, whether the session runs or not.
+            for given in ({"lines": "Hello\n"}, {}):
+                task = () if given else ("--task", "Hello")
+                done = host.run("resume", "Pier plan", *task, **given)
+                assert (done.returncode, done.stdout) == (
+                    0,
+                    "Noted on the desk.\n",
+                ), done.stderr
+                assert homes(server) == {bay: "desk"}
+            stop(server, bay)
         finally:
             worker.kill()
         wait_until_sync(lambda: not machines(server), what="desk to be away")
@@ -257,6 +268,87 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         line for line in host.run("resume").stdout.splitlines() if "Pier plan" in line
     ]
     assert "on desk" not in row
+
+
+def test_a_task_waits_for_the_machine_that_works_on_it(tmp_path):
+    def asks(about: str) -> dict:
+        call = ["ask", {"title": f"Which {about}?", "wait": True}]
+        return {"match": f"Book the {about}", "response": "", "calls": [call]}
+
+    host = Kt(tmp_path / "host", ["Noted here."])
+    desk = Kt(
+        tmp_path / "desk", [asks("room"), "The small room is booked.", asks("hall")]
+    )
+    folder = tmp_path / "bay"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: bay\nsystem_prompt: You help.\ntools: [ask]\n", encoding="utf-8"
+    )
+    door = free_port()
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN)
+    lab += ("--lab-bind", f"127.0.0.1:{door}")
+    with host.serve("--dev", *lab) as server, Cable(door) as cable:
+        host.env["KT_SERVER_URL"] = server.url
+        join = ("--host", f"ws://127.0.0.1:{cable.port}", "--token", TOKEN)
+
+        def connected() -> bool:
+            return bool(server.get("/api/lab/status")["clients"])
+
+        def comes(on: bool) -> None:
+            cable.plugged = on
+            if not on:
+                cable.pull()
+            what = "the desk" if on else "the desk to be away"
+            wait_until_sync(lambda: connected() is on, what=what, timeout=90)
+
+        def question(title: str) -> str:
+            """The id of the open question with this title, once it is asked."""
+
+            def asked() -> str | None:
+                rows = server.get("/api/sessions/open", running=True)
+                open_ones = [one for row in rows for one in row.get("questions") or ()]
+                return next((q["id"] for q in open_ones if q["text"] == title), None)
+
+            return wait_until_sync(asked, what=title, timeout=60)
+
+        with desk.start("lab-client", *join, "--name", "desk"):
+            comes(True)
+            body = {"config_path": str(folder), "pwd": str(desk.work)}
+            path = "/api/sessions/active/creature"
+            session = server.post(path, {**body, "on_node": "desk"})["session_id"]
+            given = ("resume", session, "--task")
+
+            with host.start(*given, "Book the room") as booking:
+                answer = {
+                    "type": "ui_reply",
+                    "event_id": question("Which room?"),
+                    "action_id": "submit",
+                    "values": {"text": "The small one"},
+                }
+                comes(False)
+                wait_until_sync(
+                    lambda: "no connection to desk" in booking.said(),
+                    what="a word about the machine",
+                )
+                creature = f"/api/sessions/{session}/creatures/bay"
+                held = server.post(f"{creature}/input/answers", {"answers": [answer]})
+                assert held["waiting"]
+                comes(True)
+                assert booking.process.wait(60) == 0, booking.said()
+                assert "desk is back." in booking.said()
+                assert "The small room is booked." in booking.said()
+
+            # Who gives up meanwhile has its work stopped there, too.
+            with host.start(*given, "Book the hall"):
+                question("Which hall?")
+                comes(False)
+            comes(True)
+
+            def rests() -> bool:
+                [row] = server.get("/api/sessions/open", running=True)
+                return not row.get("questions") and row["turn"]["state"] != "running"
+
+            wait_until_sync(rests, what="the end of the work", timeout=60)
 
 
 def test_a_team_goes_on_though_a_folder_is_gone_on_one_machine(
@@ -418,7 +510,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.type("The first file, please")
             await screen.shows("F2 to answer")
             cable.pull()
-            await screen.shows("waiting for desk", "answer once desk is back")
+            later = "desk gets the answer once it is back"
+            await screen.shows("waiting for desk", later)
             await screen.type("!python wait.py")
             await screen.shows("not run: desk is away")
             await screen.type("And good night")
@@ -427,9 +520,10 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.type("Are you there?")
             await screen.shows("Noted here.")
             await to(screen, "bay")
+            await answers_the_question(screen)
+            await screen.shows(later)
             (berth / "go").touch()
             cable.plugged = True
-            await answers_the_question(screen)
             await sees((berth / "one.txt").exists, "what was allowed")
             await screen.shows("ended well", "› And good night", "Noted on the desk.")
             assert (berth / "runs").read_text() == "x"

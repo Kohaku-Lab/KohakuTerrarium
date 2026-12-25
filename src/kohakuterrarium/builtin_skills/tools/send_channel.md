@@ -21,7 +21,8 @@ Publishes onto a named group channel.
 
 ## Behavior
 
-- Broadcast: every listener receives it, and it is not echoed back to you.
+- Broadcast: every listener receives it, and it is not echoed back to you. Each one
+  that is idle takes a turn for it, so write what the others need, not that you are done.
 - The channels you may send on are listed in your group section. A privileged
   creature sends on every channel of the group, also one that only creatures
   on another machine use.

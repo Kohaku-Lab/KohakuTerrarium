@@ -27,6 +27,7 @@ from kohakuterrarium.cli.piped_input import (
     stdin_is_piped,
 )
 from kohakuterrarium.cli.notes import packages_watched, tell_config_notes, warn
+from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
 from kohakuterrarium.cli.recipe_terminal import (
     let_person_talk,
     person_at_terminal,
@@ -36,7 +37,6 @@ from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.cli.stopped import StoppedRun
 from kohakuterrarium.cli.task.given import Task
-from kohakuterrarium.cli.task.work import TaskRun
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -47,7 +47,6 @@ from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     disable_stderr_logging,
@@ -55,6 +54,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
@@ -66,6 +66,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 
 watched = deferred("kohakuterrarium.serving.loop_watchdog:watched")
+TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 
 logger = get_logger(__name__)
@@ -129,7 +130,7 @@ def run_agent_cli(
     every creature as both listener and sender.
     """
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     set_level(log_level or "INFO")
     # Stderr logging would corrupt prompt-toolkit's redraw region —
     # only enable it when the chosen surface leaves the terminal free.
@@ -277,10 +278,13 @@ async def _run(
     surface = io_mode or "configured"
     mark_startup("engine_create_begin", surface=surface)
     plain = task is None and io_mode == "plain"
-    piped = task is None and (plain or io_mode in (None, "none")) and stdin_is_piped()
+    lines = task is None and io_mode in (None, "none", "plain")
+    piped = lines and stdin_is_piped()
+    typed = lines and not piped and person_at_terminal()
+    answers: asyncio.Task[None] | None = None
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
-    task_run: TaskRun | None = None
+    task_run: "TaskRun | None" = None
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
         RunEnd(notes) as run_end,
@@ -299,8 +303,7 @@ async def _run(
                     part.config_data = {**part.config_data, "background_jobs": False}
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            typed = io_mode is None and task is None
-            talk = plain or (typed and (piped or person_at_terminal()))
+            talk = plain or (io_mode is None and (piped or typed))
             member_ids: list[str] = []
             graph = await engine.apply_recipe(
                 cfg,
@@ -346,11 +349,11 @@ async def _run(
                 # a task has nobody to repair it.
                 strict=task is not None,
                 # Terminal-owning surfaces must replace CLIInput before startup;
-                # otherwise both consumers race for stdin. Configured I/O modes
-                # require the creature to start immediately.
+                # otherwise both consumers race for stdin. A person at the terminal
+                # can answer its questions from the first one on.
                 # Piped lines are all there at once: read them when the team is complete.
                 # A task starts below, when its notes have somebody who prints them.
-                start=not (on_screen or piped or plain or task is not None),
+                start=not (on_screen or piped or plain or typed or task is not None),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
@@ -382,13 +385,15 @@ async def _run(
                 )
 
         await approvals.apply_to_graph(engine, graph_id)
+        if typed and answers_by_typing(focus := engine.get_creature(focus_creature_id)):
+            answers = asyncio.create_task(TypedAnswers(engine, focus).follow())
         if from_recipe and (talk or on_screen or task is not None):
             if piped:
                 waiting_members = member_ids
             else:
                 for member in member_ids:
                     await engine.start(member)
-        elif plain and not piped:
+        elif not from_recipe and (plain or typed) and not piped:
             await engine.start(focus_creature_id)
 
         await _apply_cli_topology(
@@ -476,6 +481,8 @@ async def _run(
                         break
                     await asyncio.sleep(1)
         finally:
+            if answers is not None:
+                answers.cancel()
             if store is not None:
                 removable = session == "__auto__"
                 await run_end.leave(engine, graph_id, store, removable)
@@ -493,7 +500,7 @@ async def _apply_cli_topology(
     extra_creatures: list[str],
     extra_channels: list[str],
     approvals: "TerminalApprovals | None" = None,
-    task_run: TaskRun | None = None,
+    task_run: "TaskRun | None" = None,
 ) -> None:
     """Compose the on-the-fly team described by ``--add`` / ``--channel``.
 

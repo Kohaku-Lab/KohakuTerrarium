@@ -152,8 +152,10 @@ Positional：
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
-  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不接任務，也不讀標準輸入。`--pwd` 是 worker 上的資料夾。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
   worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
+- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
+  工作階段會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`
 
@@ -575,6 +577,14 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
 ```
 
+### `kt config compaction`
+
+顯示或設定由誰摘要長對話，以及閒置的對話從多少 token 起在供應商的快取到期前摘要（[壓縮](../guides/sessions.md#壓縮)）。`on` 是 100,000 token。
+
+```
+kt config compaction {show | set model <供應商/名稱|default> | set when_idle <token 數|on|off>}
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[日誌](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
@@ -764,7 +774,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在終端機裡執行網頁伺服器，直到你按 Ctrl+C。
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，在終端機裡不加 `--host`、`--port`、`--dev` 的
+`kt web` 會說出它在哪裡、打開它的頁面，然後結束。
 
 ```
 kt web [flags]
@@ -773,7 +784,7 @@ kt web [flags]
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 在哪個位址上等連線。 |
-| `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
+| `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。指定後，會在執行中的 KT 旁邊再開一個。 |
 | `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | `INFO`，寫進日誌檔 | 指定後，日誌也會顯示在終端機裡。 |
 

@@ -569,7 +569,12 @@ describe("HistoryPage: what each session is", () => {
     api.list.mockResolvedValue({
       sessions: [
         labelled,
-        { name: "probe_aa11bb22", agents: ["probe"], last_user: "hello" },
+        {
+          name: "probe_aa11bb22",
+          agents: ["probe"],
+          last_user: "hello",
+          open_in: { text: "open in kt run", said: {} },
+        },
         { ...solo, name: "solo_1" },
         { ...solo, name: "solo_2", config_path: "/c/swe", last_user: "" },
       ],
@@ -586,6 +591,7 @@ describe("HistoryPage: what each session is", () => {
     const bare = row(w, "probe_aa11bb22")
     expect(bare.find('[data-test="history-label"]').text()).toBe("probe")
     expect(bare.text()).not.toContain("aa11bb22")
+    expect(bare.find('[data-test="history-status-elsewhere"]').text()).toBe("open in kt run")
     expect(bare.find('[data-test="history-label"]').attributes("title")).toBe("probe")
     expect(bare.find('[data-test="history-line"]').text()).toBe("hello")
     const once = row(w, "solo_1")

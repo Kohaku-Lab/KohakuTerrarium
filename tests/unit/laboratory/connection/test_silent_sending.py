@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException, WebSocketDisconnect
+from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
     TypedInput,
@@ -29,11 +29,11 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 )
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import version_id
-from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.chat_page import ChatPage
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
@@ -41,48 +41,6 @@ from tests.helpers.waiting import wait_until
 pytestmark = pytest.mark.timeout(60)
 
 BEAT = 0.5
-
-
-class _Page:
-    """A browser page that is connected to a creature's chat."""
-
-    def __init__(self, service, info) -> None:
-        self.frames: list[dict] = []
-        self.closed_with = None
-        self._typed: asyncio.Queue = asyncio.Queue()
-        self._serving = asyncio.create_task(
-            attach_io(self, service, info.graph_id, info.creature_id)
-        )
-
-    async def send_json(self, frame) -> None:
-        self.frames.append(frame)
-
-    async def receive_json(self) -> dict:
-        frame = await self._typed.get()
-        if frame is None:
-            raise WebSocketDisconnect()
-        return frame
-
-    async def close(self, code=1000, reason="") -> None:
-        self.closed_with = code
-
-    def type(self, text: str, event_id: str) -> None:
-        self._typed.put_nowait({"type": "input", "content": text, "event_id": event_id})
-
-    def cancel(self, event_id: str) -> None:
-        self._typed.put_nowait({"type": "input_cancel", "event_id": event_id})
-
-    def answer(self, question: str, text: str) -> None:
-        said = {"type": "ui_reply", "target": "alice", "event_id": question}
-        frame = {**said, "action_id": "submit", "values": {"text": text}}
-        self._typed.put_nowait(frame)
-
-    def of_type(self, kind: str) -> list[dict]:
-        return [frame for frame in self.frames if frame.get("type") == kind]
-
-    async def leave(self) -> None:
-        self._typed.put_nowait(None)
-        await asyncio.gather(self._serving, return_exceptions=True)
 
 
 @asynccontextmanager
@@ -188,7 +146,7 @@ async def test_an_older_machine_gets_a_channel_message_only_once(monkeypatch):
 
 async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
     async with _creature_far_away(monkeypatch) as far:
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         page.type("one", "e1")
         await wait_until(lambda: page.of_type("idle"), timeout=10)
         assert far.heard() == ["one"]
@@ -210,7 +168,7 @@ async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
         await wait_until(lambda: page.closed_with is not None)
         assert page.closed_with == 1012
 
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         page.type("four", "e5")
         await wait_until(lambda: "four" in far.heard(), timeout=15)
         assert far.heard() == ["one", "two", "three", "four"]
@@ -222,14 +180,14 @@ async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
 
 async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
     async with _creature_far_away(monkeypatch) as far:
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         await wait_until(lambda: page.frames, timeout=5)
         # Closed at once: it arrives over the chat or after it, never twice.
         page.type("one", "e1")
         await page.leave()
         await wait_until(lambda: far.heard() == ["one"], timeout=5)
 
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         await wait_until(lambda: page.frames, timeout=5)
         far.wire.go_dead()
         page.type("two", "e2")
@@ -251,7 +209,7 @@ async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tm
                 for one in shelf.everything()
             ]
 
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         await wait_until(lambda: page.frames, timeout=5)
         page.type("zero", "e0")
         await wait_until(lambda: far.heard() == ["zero"], timeout=5)
@@ -326,6 +284,39 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         assert await waiting() == []
 
 
+@pytest.mark.parametrize("then", ["comes back", "it is taken back"])
+async def test_an_answer_arrives_although_its_page_was_closed(monkeypatch, then):
+    async with _creature_far_away(monkeypatch) as far:
+        here = (far.info.graph_id, "alice")
+        version = version_id("q_c01056", 1)
+        question = OutputEvent(
+            type="ask_text",
+            id=version,
+            interactive=True,
+            payload={"prompt": "Which colour?", "wait": True},
+        )
+        asking = asyncio.create_task(far.router.emit_and_wait(question))
+        page = ChatPage(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        far.wire.go_dead()
+        page.answer(version, "green")
+        await asyncio.sleep(0.1)
+        await page.leave()
+        # It is no message, so the chat shows none that waits.
+        assert (await list_waiting_input(*here, far.service))["inputs"] == []
+        if then == "it is taken back":
+            await take_answer_of_input_back(*here, version, far.service)
+        await far.come_back()
+        if then == "comes back":
+            reply = await asyncio.wait_for(asking, 15)
+            assert reply.values == {"text": "green"}
+            assert far.heard() == []
+        else:
+            await asyncio.sleep(1)
+            assert not asking.done()
+            asking.cancel()
+
+
 @pytest.mark.parametrize("gap", ["silent", "away", "away, and it is taken back"])
 async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap):
     """The line typed later is no answer to the question that the user had answered."""
@@ -339,7 +330,7 @@ async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap)
             payload={"prompt": "Which colour?", "wait": True},
         )
         asking = asyncio.create_task(far.router.emit_and_wait(question))
-        page = _Page(far.service, far.info)
+        page = ChatPage(far.service, far.info)
         await wait_until(lambda: page.frames, timeout=5)
         if gap == "silent":
             far.wire.go_dead()

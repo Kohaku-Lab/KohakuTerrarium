@@ -74,7 +74,7 @@ Flags:
 | `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call, or one that a teammate asks, is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
@@ -188,8 +188,10 @@ Behaviour:
 - A session that a worker has is in the list with its machine (`on bay`). It is resumed on
   that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
   as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
-  in full screen; it takes no task and no lines of standard input. `--pwd` is a folder of the worker.
+  in full screen. A task and lines of standard input are done there too. `--pwd` is a folder of the worker.
   When the worker is away or no KT runs, a sentence says so with exit code 1.
+- A session that a KT on this computer has open gets its `--task` or the lines of standard input
+  there, with the output and the exit codes of `kt run`. The session stays open; Ctrl+C stops the work.
 
 ### `kt list`
 
@@ -697,6 +699,15 @@ starts. `idle_minutes 0` never ends the process.
 kt config node {show | set process <same|separate|default> | set idle_minutes <minutes|default>}
 ```
 
+### `kt config compaction`
+
+Show or set who summarizes long conversations, and from how many tokens on an idle one is summarized before
+the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). `on` is 100,000 tokens.
+
+```
+kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files
@@ -922,7 +933,8 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-Run the web server (blocking, single process).
+Run the web server (blocking, single process). In a terminal, when a KT of yours runs on this
+computer already, `kt web` without `--host`, `--port` or `--dev` says where, opens its page and ends.
 
 ```
 kt web [flags]
@@ -931,7 +943,7 @@ kt web [flags]
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
-| `--port` | int | `8001` | Bind port. Auto-increments if busy. |
+| `--port` | int | `8001` | Bind port. Auto-increments if busy. Giving one starts another KT beside one that runs. |
 | `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
 | `--log-level` | as `kt run` | `INFO`, in the log file | Shows the log in the terminal too. |
 

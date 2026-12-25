@@ -13,8 +13,10 @@ MCP servers, and package manifests. File formats: YAML (preferred),
 JSON, TOML; a terrarium recipe is YAML.
 
 `${VAR}` and `${VAR:default}` are replaced by environment variables when a
-creature config or a recipe is loaded. A variable that is not set and has no
-default becomes empty text. In an MCP server this holds for `command`, `args`,
+creature config or a recipe is loaded. A value given in Studio
+([What only you have](../guides/raising-creatures.md#what-only-you-have)) comes
+first; it is kept in `api_keys.yaml` as `variable:<name>`. A variable that is not
+set and has no default becomes empty text. In an MCP server this holds for `command`, `args`,
 `env`, `url` and `headers`; in `mcp_servers.yaml` a variable that is not set and
 has no default is an error, and that server is not connected. In
 `llm_profiles.yaml` it holds for `base_url`, in `api_keys.yaml` for the keys.
@@ -681,6 +683,7 @@ A creature that shall set its own times gets the setup tool: a `tools` entry wit
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
+| `when_idle` | int | the setting | From how many tokens on the conversation is compacted once while the creature is idle, shortly before the provider's cache of it runs out and only if that is cheaper ([Compact while idle](../guides/sessions.md#compact-while-idle)). `0` is never. Without it the setting for all creatures (`compact_when_idle:` in `llm_profiles.yaml`), which is off at first. |
 
 ### Output wiring
 
@@ -1259,6 +1262,7 @@ version: 3
 default_model: <preset name>
 
 compact_model: <preset name>   # optional: model for compaction
+compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:

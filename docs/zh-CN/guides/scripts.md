@@ -9,7 +9,7 @@ tags:
 
 # 在脚本里使用 KT
 
-`kt run --task` 交给生物一件任务，等它的工作全部做完就退出。`kt resume --task` 在已经有的会话里做同样的事。
+`kt run --task` 交给生物一件任务，等它的工作全部做完就退出。`kt resume --task` 在已经有的会话里做同样的事；那个会话在 KT 里开着时（例如网页），任务就在那里做，那里也看得到。会话在另一台机器上、而那台机器断线时，命令会等它回来。
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
@@ -307,6 +307,9 @@ fi
 
 想自己看看：`kt resume diary.kohakutr`。
 
+它也可以一直在这台电脑运行中的 KT 里开着，例如在网页里：这时由那个 KT 做这件任务，你在那里看得到，脚本照样拿到回答。
+问题会在那里等你回答，和其他开着的会话一样；可能没有人来时，请加上 `--task-timeout`。
+
 ## JSON 格式的回答
 
 ```bash
@@ -335,7 +338,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | 给 `kt resume` 用的；`--no-session` 时是 `null`。 |
 | `questions` | 留在会话里等待回答的问题。 |
 | `tools` | 已结束的工具调用，按结束顺序，各附上错误。 |
-| `tokens` | 回答的那只生物为这件任务用掉的。价格不明时 `cost_usd` 是 `null`。 |
+| `tokens` | 回答的那只生物为这件任务用掉的，不含任务开始前就在进行的压缩。价格不明时 `cost_usd` 是 `null`。 |
 
 无法启动或被中断的运行什么都不打印。要在文字写出来的同时就读到，或看工具怎么运行，请用 [Python](programmatic-usage.md)。
 

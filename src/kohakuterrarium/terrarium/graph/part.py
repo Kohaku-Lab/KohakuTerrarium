@@ -1,5 +1,6 @@
 """The part of a graph that one machine runs, as plain data, and several parts joined."""
 
+import time
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -7,6 +8,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moment import moment
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -28,6 +30,7 @@ def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
             "description": info.description,
             "creator": info.creator,
             "closed": info.closed,
+            "last_message_ago": _last_message_ago(engine, graph.graph_id, name),
             "listeners": sorted(
                 c for c, on in graph.listen_edges.items() if name in on
             ),
@@ -48,6 +51,13 @@ def graph_part(engine: "Terrarium", graph: GraphTopology) -> dict[str, Any]:
     }
 
 
+def _last_message_ago(engine: "Terrarium", graph_id: str, channel: str) -> float | None:
+    """Seconds since the last message on a channel; None without one since the start."""
+    registry = getattr(engine._environments.get(graph_id), "shared_channels", None)
+    history = getattr(registry and registry.get(channel), "history", None)
+    return time.time() - history[-1].timestamp.timestamp() if history else None
+
+
 def _output_wires(engine: "Terrarium", creature_id: str) -> list[dict[str, Any]]:
     try:
         return engine.list_output_wiring(creature_id)
@@ -62,6 +72,8 @@ def _member(creature: Any) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "name": creature.name,
         "status": creature.status,
+        "idle_for": _idle_for(creature),
+        "owes_answer": bool(getattr(creature, "owes_answer", False)),
         "paused": getattr(creature, "paused", False),
         "killed": getattr(creature, "killed", False),
         "is_privileged": creature.is_privileged,
@@ -76,6 +88,12 @@ def _member(creature: Any) -> dict[str, Any]:
         "former_ids": list(getattr(creature, "former_ids", None) or ()),
         "is_guest": is_guest(creature),
     }
+
+
+def _idle_for(creature: Any) -> float | None:
+    """Seconds since the last turn of an idle creature ended."""
+    since = moment(getattr(creature, "idle_since", None))
+    return None if since is None else time.time() - since
 
 
 def part_from_infos(graph_id: str, infos: "Iterable[CreatureInfo]") -> dict[str, Any]:
@@ -126,6 +144,9 @@ def join_parts(parts: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
             for key, value in channel.items():
                 if key in ("listeners", "senders"):
                     known[key] = sorted({*known.get(key, ()), *value})
+                elif key == "last_message_ago":
+                    told = [ago for ago in (known.get(key), value) if ago is not None]
+                    known[key] = min(told, default=None)
                 else:
                     known[key] = known.get(key) or value
     return {

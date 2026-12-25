@@ -47,7 +47,7 @@ defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { totals, totalTokens, rows, subagentTokens, anyUsed } = useUsage(ctx)
+const { totals, totalTokens, rows, left, subagentTokens, anyUsed } = useUsage(ctx)
 const { contexts, activeContext } = useContextFill(ctx)
 
 const shares = computed(() => {
@@ -57,6 +57,7 @@ const shares = computed(() => {
     total: r.total,
     sub: false,
   }))
+  for (const one of left.value.filter((r) => r.total)) out.push({ key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), total: one.total, sub: false })
   if (subagentTokens.value > 0) out.push({ key: "__subagents", label: t("widget.usage.subagents"), total: subagentTokens.value, sub: true })
   return out.map((r) => ({ ...r, pct: percentOf(r.total, totalTokens.value) }))
 })
