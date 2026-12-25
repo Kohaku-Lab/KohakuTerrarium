@@ -140,7 +140,7 @@ async def rename_session_op(
     """Rename a session; ``in_team`` is what a host with an older KT may add."""
     renamed = await asyncio.to_thread(rename_session, service, session_id, name)
     service.engine._runtime_prompt.name_changed(session_id)
-    await show_in_lists(session_id)
+    await show_in_lists(service.engine, session_id)
     return renamed.to_dict()
 
 
@@ -154,7 +154,7 @@ async def rename_creature_op(
     engine = service.engine
     graph_id = engine.get_creature(creature_id).graph_id
     engine._runtime_prompt.name_changed(graph_id)
-    await show_in_lists(graph_id)
+    await show_in_lists(engine, graph_id)
     return status
 
 
