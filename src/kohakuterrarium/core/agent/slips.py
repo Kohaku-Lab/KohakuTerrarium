@@ -22,13 +22,10 @@ from kohakuterrarium.core.slips.model import (
     Slip,
     slip_from_info,
 )
-from kohakuterrarium.core.slips.saved import saved_rows, slip_row, slips_key
+from kohakuterrarium.core.slips.saved import save_rows, slip_row, unread_rows
 from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
 from kohakuterrarium.modules.plugin.repeats import Repeats
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 class AgentSlipsMixin:
@@ -101,15 +98,12 @@ class AgentSlipsMixin:
         rows = [slip_row(slip) for slip in self._waiting_slips if slip.lasting]
         if store is None or rows == self._saved_slips:
             return
-        try:
-            store.state[slips_key(self.config.name)] = rows
-            self._saved_slips = rows
-        except Exception as e:  # noqa: BLE001 - it still reaches a running agent
-            logger.warning("Waiting slips not saved", error=str(e))
+        self._saved_slips = rows
+        store.submit(save_rows, store, self.config.name, rows)
 
     def load_waiting_slips(self) -> None:
         """Let the slips wait again that ``session_store`` holds."""
-        self._saved_slips = saved_rows(self.session_store, self.config.name)
+        self._saved_slips = unread_rows(self.session_store, self.config.name)
         known = {slip.id for slip in self._waiting_slips}
         for row in self._saved_slips:
             slip = replace(

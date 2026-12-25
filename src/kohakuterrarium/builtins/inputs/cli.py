@@ -67,6 +67,8 @@ class CLIInput(BaseInputModule):
         # Takes a line as the answer to a question of a creature, if one is asked; it gets
         # None once no more lines come.
         self.asked: Callable[[str | None], bool] | None = None
+        # Whether such a question stands there now, with a prompt of its own.
+        self.is_asked: Callable[[], bool] = lambda: False
         self._stopped = asyncio.Event()
         self._asking: asyncio.Task[None] | None = None
 
@@ -93,10 +95,15 @@ class CLIInput(BaseInputModule):
 
         async def once_idle() -> None:
             await idle()
-            if not self.exit_requested:
+            if not (self.exit_requested or self.is_asked()):
                 self._write_prompt(prompt)
 
         self._asking = asyncio.create_task(once_idle())
+
+    def ask_again(self) -> None:
+        """Show the prompt again, where a question of a creature stood instead."""
+        self._asked()
+        self._ask()
 
     def _asked(self) -> None:
         """The prompt is not needed any more."""

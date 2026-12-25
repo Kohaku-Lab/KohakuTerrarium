@@ -20,7 +20,12 @@ from kohakuterrarium.cli.words import reason, say, told
 from kohakuterrarium.cli.words.serving import serve as sentences
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
-from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
+from kohakuterrarium.utils.config_dir import (
+    START_LOCK,
+    config_path,
+    server_run_dir,
+    with_home,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import open_to_read, remove_file
 from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
@@ -95,7 +100,7 @@ def start_lock() -> Iterator[None]:
     Raises :class:`StartBusy` when another start does not finish in time.
     """
     server_run_dir().mkdir(parents=True, exist_ok=True)
-    lock = FileLock(server_run_dir() / "start.lock")
+    lock = FileLock(server_run_dir() / START_LOCK)
     deadline = time.monotonic() + START_LOCK_SECONDS
     while True:
         try:

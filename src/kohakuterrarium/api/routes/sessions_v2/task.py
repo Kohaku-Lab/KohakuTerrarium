@@ -10,13 +10,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import get_command_authority, get_service
-from kohakuterrarium.api.routes.sessions_v2._helpers import machine_of
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import error_text
+from kohakuterrarium.studio.attach.given_task import GivenTask
 from kohakuterrarium.studio.attach.session_creature import find_spoken_to
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.service.limited import typing_as
-from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
@@ -53,53 +51,51 @@ async def give_task(
 
     The answer is lines of JSON: the ``news`` of the work, ``{"ping": true}`` while there
     is none, and last ``done`` with the answer and what the task used, or ``lost`` with the
-    reason. The work stops when the caller leaves.
+    reason. While the machine of the creature is away, the answer waits for it. The work
+    stops when the caller leaves.
     """
     creature = await find_spoken_to(service, session_id)
     if creature is None:
         raise HTTPException(404, f"session {session_id!r} not found")
-    rights = authority.on(await machine_of(service, creature.creature_id))
-    args = {
-        "creature_id": creature.creature_id,
-        "order": order.model_dump(exclude={"language"}),
-        "authority": rights.identity(),
-        "language": order.language,
-    }
-    with typing_as(authority):
-        stream = await service.node_stream(
-            "creatures.task", args, creature=creature.creature_id
-        )
+    given = await GivenTask.give(
+        service,
+        session_id,
+        creature.creature_id,
+        order.model_dump(exclude={"language"}),
+        authority,
+        order.language,
+    )
     return StreamingResponse(
-        _lines(stream, request),
+        _lines(given, request),
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
 
 
-async def _lines(stream: NodeStream, request: Request) -> AsyncIterator[str]:
+async def _lines(given: GivenTask, request: Request) -> AsyncIterator[str]:
     coming: asyncio.Task[dict[str, Any] | None] | None = None
-    silent = 0.0
-    async with stream:
-        try:
-            while not await request.is_disconnected():
-                coming = coming or asyncio.ensure_future(anext(stream, None))
-                await asyncio.wait({coming}, timeout=_LOOK_SECONDS)
-                if not coming.done():
-                    silent += _LOOK_SECONDS
-                    if silent >= _SIGN_SECONDS:
-                        silent = 0.0
-                        yield _line({"ping": True})
-                    continue
-                frame, coming, silent = coming.result(), None, 0.0
-                if frame is None:
-                    return
-                yield _line(frame)
-        except Exception as exc:  # noqa: BLE001 - the answer has begun already
-            logger.warning("a task broke off", error=str(exc))
-            yield _line({"lost": error_text(exc)})
-        finally:
-            if coming is not None:
-                coming.cancel()
+    frames, silent = given.frames(), 0.0
+    try:
+        while not await request.is_disconnected():
+            coming = coming or asyncio.ensure_future(anext(frames, None))
+            await asyncio.wait({coming}, timeout=_LOOK_SECONDS)
+            if not coming.done():
+                silent += _LOOK_SECONDS
+                if silent >= _SIGN_SECONDS:
+                    silent = 0.0
+                    yield _line({"ping": True})
+                continue
+            frame, coming, silent = coming.result(), None, 0.0
+            if frame is None:
+                return
+            yield _line(frame)
+    except Exception as exc:  # noqa: BLE001 - the answer has begun already
+        logger.warning("a task broke off", error=str(exc))
+        yield _line({"lost": text_of(exc)})
+    finally:
+        if coming is not None:
+            coming.cancel()
+        given.take_back()
 
 
 def _line(frame: dict[str, Any]) -> str:
