@@ -843,6 +843,12 @@ how many there are (0: no end) and the sub-agent that waits, or an empty text. `
 (or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
 
+A request that a service has had for 20 seconds without beginning to answer is no such wait. The
+chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
+"job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
+`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+the sub-agent that asks, or an empty text for the creature itself.
+
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
