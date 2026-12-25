@@ -1,8 +1,8 @@
 """What a user sees of a creature's browser: KT's own Chromium, Chrome and Edge.
 
 The user writes in TextEdit meanwhile, then opens their own Chrome or Edge, follows a link
-from another program and quits it. Each browser is tried as it is started today, and Chrome
-and Edge also as an app of another name (``own_app.py``).
+from another program and quits it. While a hidden Chrome or Edge runs, macOS opens no second
+one: that is checked too, so a change of it is noticed.
 
 With ``--here`` it runs on a Mac of a person, in the desktop of whoever starts it, and ends
 only programs it opened. Without the permissions of macOS nobody writes meanwhile, and the
@@ -27,7 +27,6 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-import own_app
 import psutil
 from local_server import LocalServer
 from questions import answer_all
@@ -51,11 +50,6 @@ INSTALLED = {
 PROFILES = {
     "chrome": "Library/Application Support/Google/Chrome",
     "msedge": "Library/Application Support/Microsoft Edge",
-}
-WAYS = {
-    "linked": own_app.linked,
-    "linked and signed": own_app.linked_signed,
-    "whole copy": own_app.whole,
 }
 TEXTEDIT = Path("/System/Applications/TextEdit.app")
 TYPED = "abcdefghijklmnopqrstuvwxyz"
@@ -293,9 +287,13 @@ class Trial:
 
     # ── one browser ──────────────────────────────────────────────────
 
-    async def browser(self, name: str, way: str, path: Path) -> None:
-        creature, app = Creature(self.work / name, One(name, path)), INSTALLED.get(name)
-        called = f"{name}, {way}"
+    async def browser(self, name: str, path: Path) -> None:
+        creature, clashes = (
+            Creature(self.work / name, One(name, path)),
+            name in INSTALLED,
+        )
+        beside = (INSTALLED[one] for one in INSTALLED if INSTALLED[one].is_dir())
+        app, called = INSTALLED[name] if clashes else next(beside, None), name
 
         async def hidden() -> dict:
             await self.picture("before")
@@ -309,13 +307,14 @@ class Trial:
         async def opens_their_own() -> dict:
             """Their icon is clicked while the creature's browser runs."""
             await asyncio.to_thread(self.user.opens, app)
-            shown, took = await until(lambda: self.user.windows_of(app), WINDOW_S)
+            wait = LINK_S if clashes else WINDOW_S
+            shown, took = await until(lambda: self.user.windows_of(app), wait)
             found = {"their windows": shown, "after s": took, "front": front()}
-            assert shown, found
+            assert bool(shown) is not clashes, found
             return found
 
         async def follows_link() -> dict:
-            return await self.link(app)
+            return await self.link(app, hidden=clashes)
 
         async def both() -> dict:
             """The creature works while the user's own browser is open."""
@@ -360,7 +359,8 @@ class Trial:
                 await asyncio.to_thread(self.user.end, app)
             self.report.facts.setdefault("asked", []).extend(answer_all())
 
-    async def link(self, app: Path) -> dict:
+    async def link(self, app: Path, hidden: bool = False) -> dict:
+        """Whether it opens in theirs, or ``hidden`` from them in the creature's."""
         path = f"/from-mail-{len(self.site.asked)}"
         await asyncio.to_thread(self.user.opens, app, self.site.address + path)
 
@@ -370,7 +370,8 @@ class Trial:
         browsers, took = await until(came, LINK_S)
         shown = self.user.windows_of(app)
         found = {"came from": browsers, "after s": took, "their windows": shown}
-        assert browsers and shown and "Headless" not in browsers[0], found
+        assert browsers and ("Headless" in browsers[0]) is hidden, found
+        assert bool(shown) is not hidden, found
         return found
 
     @staticmethod
@@ -472,20 +473,7 @@ class Trial:
         }
         self.report.write()
         for name, path in there.items():
-            await self.browser(name, "as it is", path)
-        for name in there.keys() & INSTALLED.keys():
-            for way, make in WAYS.items():
-                folder = self.work / f"app-{name}-{way.replace(' ', '-')}"
-
-                async def makes(make=make, name=name, folder=folder) -> str:
-                    began = time.monotonic()
-                    made = await asyncio.to_thread(make, INSTALLED[name], folder)
-                    self.made = made
-                    return f"{made} in {time.monotonic() - began:.1f} s"
-
-                if await self.check(f"{name}, {way}: made", makes):
-                    await self.browser(name, way, self.made)
-                await asyncio.to_thread(_discard, folder)
+            await self.browser(name, path)
         for name, path in there.items():
             await self.beside_a_window(name, path)
             await self.signs_in(name, path)
@@ -512,10 +500,6 @@ def _close_tabs(port: int) -> list[str]:
     for tab in tabs:
         urllib.request.urlopen(f"{address}/close/{tab}", timeout=10).close()
     return tabs
-
-
-def _discard(folder: Path) -> None:
-    subprocess.run(["/bin/rm", "-rf", str(folder)], timeout=120)
 
 
 def main() -> None:

@@ -20,8 +20,8 @@ secret and no model is used.
 - `hidden_browser.py` lets a creature browse while the user writes in TextEdit, with
   KohakuTerrarium's own Chromium, Chrome and Edge, and writes down each window, each icon
   in the Dock and each program in front meanwhile (`watching.py`). The user then opens
-  their own Chrome or Edge, follows a link and quits it. Chrome and Edge are also tried as
-  an app of another name (`own_app.py`), so that macOS does not take both for one.
+  their own Chrome or Edge, follows a link and quits it. `--here` runs it on a Mac of a
+  person, in the desktop of whoever starts it.
 - `questions.py` answers what macOS asks in front of everything with no.
 - `local_server.py` serves the page and the update without a question of macOS.
 - `app.py` takes the app in two versions, built with a key made for the run. It installs the
