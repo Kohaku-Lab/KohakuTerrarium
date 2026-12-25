@@ -1304,10 +1304,11 @@ class TestStudioIntegration:
                 if replies and replies[-1] == "Rerunning the sleeper.":
                     break
                 await asyncio.sleep(0.05)
+            # Told beside the message, so that it stands in the log and not in the chat.
             nudges = [
-                m["content"]
-                for m in history["messages"]
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                e["content"]
+                for e in history["events"]
+                if e["type"] == "slip" and "were killed" in str(e["content"])
             ]
             assert len(nudges) == 1
             assert "tool `bash` (command=" in nudges[0]
