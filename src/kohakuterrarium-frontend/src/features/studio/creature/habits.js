@@ -1,5 +1,6 @@
 /** What the plugins of KT make of a creature, said as its habits. */
 
+import { inARow, standingText } from "@/features/settings/modules/moduleEntries"
 import { listText } from "@/platform/i18n/listText"
 
 const firstSentence = (text) =>
@@ -16,6 +17,11 @@ function asking(options, t) {
   if (gated.length && !gated.includes("*"))
     return t("raise.habit.permgate.named", { names: listText(gated) })
   return t(options?.skip_unchanging ? "raise.habit.permgate.changes" : "raise.habit.permgate")
+}
+
+/** What a plugin of the catalog gives a creature, after what it would do here now. */
+export function habitNow(plugin, options, t) {
+  return inARow([standingText(plugin, t), habitText(plugin, options, t)])
 }
 
 /** `plugin` is the row of the catalog; one that is not of KT says its own first sentence. */

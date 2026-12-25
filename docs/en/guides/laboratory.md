@@ -643,6 +643,11 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- That team keeps its id, its name and its place in the lists, also when the machine of
+  its first part is the one that is away. Its chat, its channels and the graph show the
+  rest of it, and it can be renamed and stopped as before. `going_on` in
+  `GET /api/lab/status` has the ids of such teams. A new name, notes and what you mark as
+  a decision in a channel meanwhile reach the machine when it is back.
 - The channels of the team go on, also when the team was started on the machine that is
   away: the others read and write there, and you can add, change and remove channels.
 - Creatures that you parted from each other stay parted when their machine or the host is

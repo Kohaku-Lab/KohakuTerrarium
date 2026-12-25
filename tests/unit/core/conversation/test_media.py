@@ -154,7 +154,7 @@ async def test_stale_preview_and_busy_history_leave_context_untouched(history_ag
     with pytest.raises(ConflictError, match="changed"):
         await repair_history_images(agent, token)
     async with agent._processing_lock:
-        with pytest.raises(ConflictError, match="active"):
+        with pytest.raises(ConflictError, check=lambda e: e.code == "turn_active"):
             await repair_history_images(agent)
     assert agent.controller.conversation.snapshot_messages() == before
 

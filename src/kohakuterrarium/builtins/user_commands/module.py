@@ -11,7 +11,7 @@ import yaml
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.origins import said_origin
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
@@ -115,6 +115,9 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "options": entry.get("options", {}) or {},
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            "group": entry.get("group", ""),
+            "group_order": entry.get("group_order", 0),
+            "standing": entry.get("standing", ""),
         }
         for entry in mgr.list_plugins_with_options()
     ]
@@ -192,12 +195,21 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     if plugins:
         out.append(say("Plugins"))
         for label, want in (("Enabled", True), ("Disabled", False)):
-            group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
-            if not group:
+            # an entry of several plugins is on while one of them is
+            entries = [
+                entry
+                for entry in together(sorted(plugins, key=_sort_key))
+                if any(m["enabled"] for m in entry) is want
+            ]
+            if not entries:
                 continue
             out.append(f"  {say(label)}:")
-            for m in group:
-                out.append(_format_row(say, m))
+            for entry in entries:
+                if entry[0].get("group"):
+                    out.append(f"    {ModuleWords(entry[0], say.language).group}:")
+                for m in entry:
+                    indent = "  " if m.get("group") else ""
+                    out.append(indent + _format_row(say, m))
 
     if native_tools:
         if plugins:
@@ -262,8 +274,12 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
     if origin := said_origin(m, say):
         out.append("  " + say("from {origin}", origin=origin))
     words = ModuleWords(m, say.language)
+    if words.group:
+        out.append("  " + say("part of {name}", name=words.group))
     if words.about:
         out.append(f"  {words.about}")
+    if words.standing:
+        out.append(f"  {words.standing}")
 
     if not schema:
         out.append("")

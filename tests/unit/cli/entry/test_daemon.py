@@ -19,9 +19,13 @@ def older_server(monkeypatch):
 
 
 def _answer(monkeypatch, status, body):
-    monkeypatch.setattr(
-        daemon.httpx, "get", lambda *a, **k: httpx.Response(status, json=body)
-    )
+    _answered_by(monkeypatch, lambda _: httpx.Response(status, json=body))
+
+
+def _answered_by(monkeypatch, answer):
+    way = httpx.MockTransport(answer)
+    ask = lambda url, seconds: httpx.Client(base_url=url, transport=way)  # noqa: E731
+    monkeypatch.setattr(daemon._servers, "ask", ask)
 
 
 def test_an_idle_older_server_is_restarted(older_server, monkeypatch):
@@ -47,6 +51,6 @@ def test_an_unreachable_listing_does_not_stop_the_server(older_server, monkeypat
     def fail(*args, **kwargs):
         raise httpx.ReadTimeout("slow")
 
-    monkeypatch.setattr(daemon.httpx, "get", fail)
+    _answered_by(monkeypatch, fail)
     assert daemon.server_for_daemon()[1]
     assert older_server == []

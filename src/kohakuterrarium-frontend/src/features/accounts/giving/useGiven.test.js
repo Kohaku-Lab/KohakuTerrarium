@@ -74,6 +74,18 @@ it("tells of what came while the user was away, until they open or close it", as
   expect(server.given.every((one) => one.seen)).toBe(true)
 })
 
+it("does not tell of a copy whose tab is open, and calls it seen", async () => {
+  const pearl = copy("p", { kind: "pearl", creature: "alice", pearl: "p1" })
+  server.given = [pearl, copy("s"), copy("other")]
+  const tabs = useTabsStore()
+  // As after a tap on their notifications, before the page knows of any copy.
+  tabs.openTab({ kind: "session-viewer", id: "session:alice_s", name: "alice_s" })
+  tabs.openTab({ kind: "pearl", id: "pearl:alice_p/alice/p1" })
+  await signIn({ id: 1 })
+  expect(toasts().map((one) => one.body)).toEqual(["Copy other"])
+  expect(server.given.map((one) => one.seen)).toEqual([true, true, false])
+})
+
 it("shows nothing of one account to the next, and calls nothing seen", async () => {
   await signIn({ id: 1 })
   expect(useGivenStore().possible).toBe(true)

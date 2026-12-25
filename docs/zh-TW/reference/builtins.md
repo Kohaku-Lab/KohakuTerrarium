@@ -173,7 +173,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`ask`**：問使用者：一個問題、一個選擇，或把做好的東西交給使用者點頭。使用者按按鈕或用自己的話回答。有 `wait` 時答案就是結果；沒有時呼叫返回一個 id，答案以訊息送來。`ask_user` 是它的舊名，在設定與呼叫中仍然有效；設定裡的 `show_card` 會被略過。見[提案](../guides/proposals.md)。
 
-- 參數：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`。
+- 參數：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`、`folder`。
 
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 

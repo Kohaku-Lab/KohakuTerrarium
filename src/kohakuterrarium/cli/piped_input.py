@@ -60,7 +60,7 @@ class TurnNotes(News):
     def _note(self, news: dict[str, Any]) -> None:
         match news["news"]:
             case "question" if not news["answered"]:
-                tell_unanswered(news["question"])
+                tell_unanswered(news)
             case "failed":
                 self.failed = True
                 tell_trouble(news)

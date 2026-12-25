@@ -147,12 +147,27 @@ def nodes_of(row: Row) -> set[str]:
 
 
 def judge(row: Row) -> None:
-    """Say of a listed team how it stands: it runs when one of its parts does."""
-    for part in row.get(PARTS) or ():
+    """Say of a listed team how it stands: it runs when one of its parts does.
+
+    One whose leading part was cut off, and whose rest the user stopped later, was
+    stopped by the user.
+    """
+    parts = row.get(PARTS) or ()
+    for part in parts:
         live = (part.get("lifecycle") or {}).get("live")
         if live and part.get("stop_reason") is None:
             row["stop_reason"], row["lifecycle"] = None, part["lifecycle"]
             return
+    if row.get("stop_reason") == run_state.STOP_CRASH and any(
+        part.get("stop_reason") == run_state.STOP_USER
+        and _changed_at(part) > _changed_at(parts[0])
+        for part in parts[1:]
+    ):
+        row["stop_reason"] = run_state.STOP_USER
+
+
+def _changed_at(part: Row) -> float:
+    return (part.get("lifecycle") or {}).get("updated_at") or 0.0
 
 
 def with_stop_reasons(row: Row) -> Row:

@@ -19,17 +19,31 @@ _STOPPED = {
     CREATURE_STOPPED: "Stopped by the creature.",
     USER_STOPPED: "Stopped by you.",
 }
+# What stands instead when the user of then was another person.
+_BY_OTHERS = {
+    _REFUSED[refusal.DENIED]: "{name} said no to {tool}.",
+    _STOPPED[USER_STOPPED]: "Stopped by {name}.",
+}
 
 
-def plain_end(error: str) -> str:
-    """``error`` as one line for the user, or empty when it is a real error."""
+def plain_end(error: str, user: str = "") -> str:
+    """``error`` as one line for the user, or empty when it is a real error.
+
+    ``user`` is the name of the person who was the user then, if that is not the reader.
+    """
     if refused := refusal.read(error):
         kind, tool = refused
-        return say(_REFUSED[kind], tool=tool)
+        return _said(_REFUSED[kind], user, tool=tool)
     for label in filter(None, FINAL_STATE_LABELS.values()):
         error = error.removeprefix(label)
     known = _STOPPED.get(error.strip())
-    return say(known) if known else ""
+    return _said(known, user) if known else ""
+
+
+def _said(text: str, user: str, **values: str) -> str:
+    if user and text in _BY_OTHERS:
+        return say(_BY_OTHERS[text], name=user, **values)
+    return say(text, **values)
 
 
 __all__ = ["plain_end"]
