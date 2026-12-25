@@ -25,11 +25,14 @@ class KeepsBefore(BasePlugin):
     name = "keeps_before"
     description = "Keeps the creature as it was, so that a change can be taken back."
 
+    # None until the plugin is loaded, which is after the tools were first asked for.
+    _context: PluginContext | None = None
+
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
 
     def _desk(self) -> KeeperDesk | None:
-        agent = self._context.host_agent
+        agent = self._context.host_agent if self._context is not None else None
         environment = agent.environment if agent is not None else None
         return environment.get(DESK_KEY) if environment is not None else None
 
