@@ -19,7 +19,7 @@ from tests.e2e._kt import SOURCE, Kt
 pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
-CLIENT = SOURCE / "kohakuterrarium" / "link" / "client.py"
+CLIENT = SOURCE / "kohakuterrarium" / "link" / "client" / "__main__.py"
 
 
 def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browser):

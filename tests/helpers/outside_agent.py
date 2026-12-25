@@ -7,9 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kohakuterrarium.link import client as link_client
+from kohakuterrarium.link.client import __main__ as link_program
 
-CLIENT = str(Path(link_client.__file__))
+CLIENT = str(Path(link_program.__file__))
 
 
 def kt_link(machine: "Machine", *words: str) -> str:

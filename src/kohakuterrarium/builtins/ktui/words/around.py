@@ -179,7 +179,7 @@ WORDS = {
     ),
     "let no other join": (
         "不再讓別台加入",
-        "不再让别的加入",
+        "不再让别的机器加入",
         "参加を止める",
         "더 참여하지 못하게",
         "niemanden mehr beitreten lassen",
@@ -637,7 +637,7 @@ WORDS = {
         "已经问了，它先继续做",
         "質問済み、その間も続けます",
         "물어봤고, 그동안 계속합니다",
-        "gefragt, es macht solange weiter",
+        "gefragt, sie macht solange weiter",
     ),
     "Ended with code {code}": (
         "結束代碼 {code}",
@@ -1064,7 +1064,7 @@ WORDS = {
         "重新做过",
         "作り直し",
         "다시 만듦",
-        "Ersetzt",
+        "Neu geschrieben",
     ),
     "Updated": (
         "更新",

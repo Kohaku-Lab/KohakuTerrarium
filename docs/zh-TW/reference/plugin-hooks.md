@@ -177,7 +177,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 
 用 `group_add_node` 衍生的生物有自己的外掛。`options_for_child(configured, working_dir, *, active) -> dict | None` 回傳它執行此外掛時必須使用的選項，在它啟動前套用並存進它的工作階段；`configured` 是子生物設定裡的項目，`active` 表示該設定是否啟用此外掛。預設的 `None` 不傳遞任何設定。`sandbox` 與 `permgate` 實作了它。
 
-這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙箱，也不會自動限制任意的自訂工具程式碼。
+這是針對檢查函式所理解的工具的授權約定，不是作業系統層級的沙盒，也不會自動限制任意的自訂工具程式碼。
 
 ---
 

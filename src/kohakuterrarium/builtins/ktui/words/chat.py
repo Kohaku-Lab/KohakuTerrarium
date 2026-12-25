@@ -134,7 +134,7 @@ WORDS = {
         "看它说过的话",
         "会話を読む",
         "대화 읽기",
-        "lesen, was es gesagt hat",
+        "lesen, was sie gesagt hat",
     ),
     "{name} finished": (
         "{name} 完成了",
@@ -520,7 +520,7 @@ WORDS = {
         "⟳ 驱力的一轮",
         "⟳ ドライブのターン",
         "⟳ 드라이브 턴",
-        "⟳ Durchgang des Drive",
+        "⟳ Runde des Drive",
     ),
     "drive": ("驅力", "驱力", "ドライブ", "드라이브", "Drive"),
     "model recovered · {detail}": (

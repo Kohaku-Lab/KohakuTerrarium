@@ -7,7 +7,7 @@ WORDS = {
         "运行命令或改东西之前，会不会先问你。",
         "コマンドの実行や変更の前に、あなたに確認するかどうか。",
         "명령을 실행하거나 무언가를 바꾸기 전에 물을지 여부.",
-        "Ob es dich fragt, bevor es einen Befehl ausführt oder etwas ändert.",
+        "Ob sie dich fragt, bevor sie einen Befehl ausführt oder etwas ändert.",
     ),
     "Before {name} changes something": (
         "{name} 要更動東西之前",
@@ -30,7 +30,7 @@ WORDS = {
         "运行命令或改东西之前等你回答",
         "コマンドの実行や変更の前に答えを待つ",
         "명령을 실행하거나 무언가를 바꾸기 전에",
-        "bevor es einen Befehl ausführt oder etwas ändert",
+        "bevor sie einen Befehl ausführt oder etwas ändert",
     ),
     "what waits for your answer now goes on too": (
         "不再問，正在等你回答的也會繼續做",

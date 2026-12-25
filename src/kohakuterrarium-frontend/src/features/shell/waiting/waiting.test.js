@@ -307,10 +307,14 @@ describe("what waits", () => {
   })
 
   it("drops a creature from a list that is older than its answer", () => {
-    const at = (time) =>
-      waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })
+    const at = (time, readAt) => {
+      const rows = [row("g1", ["lead"], time)]
+      return waitingItems({ targets: [], rows, chatOf, settledAt: () => 10, readAt })
+    }
     expect(at(10)).toEqual([])
     expect(at(11)).toHaveLength(1)
+    // It asked again at once: the row stays the same, and the next list says that it holds.
+    expect(at(9, 11)).toHaveLength(1)
   })
 
   it("counts every open question of a session that is not open here", () => {

@@ -47,7 +47,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |
 | `entry/`         | Console-script entry points: `kt-ui` (ktui: launcher, start, resume, attach, `--daemon`), `kt-cli` / `kt-tui` (ktui inline / full screen; the old front ends as `legacy-cli` / `legacy-tui` and without kohakutui) |
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
-| `link.py`        | `kt link`: which of the three ways; `add` (`connect/as_creature.py`), `invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client.py`)                   |
+| `link.py`        | `kt link`: which of the three ways; `add` (`connect/as_creature.py`), `invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client/`)                   |
 | `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
 | `login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`serving/at_login/`) |
 | `self_update.py` | Launcher-managed self-update                                                                                             |

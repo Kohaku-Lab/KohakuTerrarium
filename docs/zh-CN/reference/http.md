@@ -845,7 +845,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 返回文件的原始字节与 media type。Query 参数与错误同 `GET /api/files/read`，生物的文件上限为 32 MB，
 带 `download=true` 时没有上限。
-响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
+响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙盒化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 返回。
 
 - `conversation` 与 `speaker` 指出显示该文件的会话和生物，文件便在该会话所在的机器上

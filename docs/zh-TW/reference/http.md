@@ -135,7 +135,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
-| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把牠留在工作階段裡的生物，會在自己的工作階段裡繼續。 |
+| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。頻道上的其他生物照舊；沒有其他東西把它留在工作階段裡的生物，會在自己的工作階段裡繼續。 |
 | `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
 | `POST {topology}/disconnect` | 接收的一方不再聽到傳送的一方，內容相同。還有其他生物在收聽的頻道，傳送的一方會留著。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一隻生物）和 `direction`（`send` 或 `listen`），就只把這隻生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一隻生物相連。返回 `{"session_id", "merged"}`。 |
@@ -329,7 +329,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 - Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
 - 跨好幾台機器的團隊會整個複製：每一部分留在自己的機器上，都到同一時刻為止。`at_event_id` 指的是所問工作階段裡的事件。回答說的是那個工作階段的副本。
 - 新的工作階段裡是那一處當時的團隊：之後才加入的不在，之後才離開的在；頻道、接線、名稱和建立者也都是當時的。
-- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對牠們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
+- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對它們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
 - 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處，或另一台機器最後寫的還沒送到這裡）。
 
 ### `GET /api/sessions/open`
@@ -848,7 +848,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，
 帶 `download=true` 時沒有上限。
-回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
+回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙盒化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 傳回。
 
 - `conversation` 與 `speaker` 指出顯示該檔案的工作階段和生物，檔案便在該工作階段所在的機器上
