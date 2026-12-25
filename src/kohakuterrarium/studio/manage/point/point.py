@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.lessons.lessons import Lesson, lessons, texts
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
@@ -78,6 +79,29 @@ _NOT_OPEN = (
     "there say the steps in words, with the names the page has."
 )
 
+
+_LESSONS = """\
+KT has short lessons of its own, in the language of the page. When the user wants to know how
+one of these works, and not only where a button is, begin it with kt_point(lesson=ID), without
+steps. After it they can do this:"""
+_LESSON_SHOWN = (
+    "The lesson has begun in the page the user has open. They do it themselves there, step by "
+    "step, with the words of KT; do not repeat them. One sentence that it is there is "
+    "enough. kt_look(at='page') says how far they are."
+)
+_IN_KTUI = (
+    " In ktui the user types /lesson, which has lessons for its own pages: work, graph, palette."
+)
+_MISSING = {
+    "model": (
+        "It needs a model that works, and KT has none yet: show them first how to connect "
+        "one, with the controls setup.way: ... of kt_look(at='page')."
+    ),
+    "session": "It needs a running session: begin one with them first.",
+    "two": "It needs a session with two creatures: lesson graph shows how to add one.",
+    "pearl": "It needs something a creature has made, and there is nothing yet.",
+    "place": "The page on this device does not have that part of KT.",
+}
 
 _NOTHING_YET = "Nothing is marked yet: call kt_point again with all steps"
 
@@ -231,6 +255,8 @@ def _named(here: Here, number: int, name: Any) -> Control:
 async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     """Show the user where to do something, in the page they have open."""
     here = Here(service, reach)
+    if args.get("lesson"):
+        return await _teach(here, str(args["lesson"]))
     try:
         steps = await asyncio.to_thread(_steps, here, args.get("steps"))
     except InvalidRequestError as exc:
@@ -248,9 +274,59 @@ async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     return Outcome(text, did=did)
 
 
+async def _teach(here: Here, name: str) -> Outcome:
+    """Begin one of KT's own lessons in the page the user has open."""
+    lesson = lessons().get(name)
+    if lesson is None or not await asyncio.to_thread(_has_lesson, here, lesson):
+        known = [
+            one.id
+            for one in lessons().values()
+            if await asyncio.to_thread(_has_lesson, here, one)
+        ]
+        raise InvalidRequestError(
+            f"There is no lesson {name!r} for this user. There are: {', '.join(known)}"
+        )
+    pages = pages_of(as_engine(here.service))
+    page = pages.front()
+    said = texts("en")
+    steps = [
+        {"control": step["control"], "text": said[f"lesson.{name}.{step['say']}"]}
+        for step in lesson.steps_on(page.layout if page else "")
+    ]
+    shown = await pages.show(steps, name)
+    if shown.shown:
+        text = _LESSON_SHOWN if page.visible else _BEHIND
+    elif shown.missing:
+        text = f"Not shown: {_MISSING.get(shown.missing, shown.missing)}"
+    else:
+        text = _NOT_OPEN.format(link=_link(shown)) + _IN_KTUI
+    words = [step["text"] for step in steps]
+    title = texts(page.language if page else "en")[f"lesson.{name}.title"]
+    did = {"do": "point", "text": title, "steps": words}
+    return Outcome(text, did={**did, "shown": shown.shown})
+
+
+def _has_lesson(here: Here, lesson: Lesson) -> bool:
+    if lesson.needs == "host" and not here.runs_host:
+        return False
+    return all(_is_there(here, control_of(s["control"])) for s in lesson.steps[:1])
+
+
+async def _lessons_there(here: Here) -> list[str]:
+    """The lessons this user has, for the answer to ``kt_look at='page'``."""
+    lines = [
+        f"- {one.id}: {one.after}"
+        for one in lessons().values()
+        if await asyncio.to_thread(_has_lesson, here, one)
+    ]
+    return ["", _LESSONS + _IN_KTUI, *lines]
+
+
 def _link(guide: Guide) -> str:
     """The page of the first step, without its card, which settings would frame, too."""
     first = guide.steps[0]
+    if guide.lesson:
+        first = {**first, "place": lessons()[guide.lesson].place}
     place = (first.get("place") or control_of(first["control"]).place).split("/")
     return f"/?open={'/'.join(place[:2])}&point={guide.id}"
 
@@ -328,6 +404,7 @@ async def look_at_page(service: Any, reach: Reach, search: str = "") -> str:
     how = _in_language(_HOW, page)
     in_view, words = await page.look() if page else (None, {})
     lines = [*_open_page(page, in_view, words), *_last(pages.last_guide()), "", how]
+    lines += await _lessons_there(here)
     there = [
         control
         for control in controls().values()

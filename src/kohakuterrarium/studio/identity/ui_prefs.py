@@ -91,14 +91,31 @@ def save_prefs(
     """
     path = ui_prefs_path(user_id)
     with _alone(path):
-        merged = {**_to_change(path), **(values or {})}
-        if everywhere:
-            stamps = set_everywhere(merged)
-            now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])
-            merged[EVERYWHERE] = {**stamps, **dict.fromkeys(values, now)}
-        merged = {k: v for k, v in merged.items() if v is not None}
-        text = json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True)
-        write_atomic(path, text.encode("utf-8"), keep_access=True)
+        return _change(path, values or {}, everywhere)
+
+
+def keep_first(key: str, value: Any, *, user_id: int | None = None) -> bool:
+    """Keep ``value`` for ``key`` unless there is one; whether it is the one kept now."""
+    path = ui_prefs_path(user_id)
+    with _alone(path):
+        if key in _to_change(path):
+            return False
+        _change(path, {key: value})
+        return True
+
+
+def _change(
+    path: Path, values: dict[str, Any], everywhere: bool = False
+) -> dict[str, Any]:
+    """Write ``values`` into ``path``; the caller holds its lock."""
+    merged = {**_to_change(path), **values}
+    if everywhere:
+        stamps = set_everywhere(merged)
+        now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])
+        merged[EVERYWHERE] = {**stamps, **dict.fromkeys(values, now)}
+    merged = {k: v for k, v in merged.items() if v is not None}
+    text = json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True)
+    write_atomic(path, text.encode("utf-8"), keep_access=True)
     return merged
 
 

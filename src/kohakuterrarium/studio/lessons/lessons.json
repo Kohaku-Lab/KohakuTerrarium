@@ -1,0 +1,100 @@
+{
+  "studio": {
+    "place": "studio",
+    "needs": "model",
+    "after": "They can raise a creature of their own from one sentence, try it, and have it changed by saying what was wrong",
+    "phone": false,
+    "steps": [
+      {"control": "studio.sentence", "say": "sentence"},
+      {"control": "studio.begin", "say": "begin"},
+      {"control": "studio.sides", "say": "try"},
+      {"control": "studio.sides", "say": "back", "done": "next"}
+    ]
+  },
+  "graph": {
+    "place": "graph",
+    "needs": "session",
+    "after": "They can give a creature a colleague, draw a line so that what one has finished goes to the other by itself, and talk to any of them inside the graph",
+    "steps": [
+      {"control": "graph.add-creature", "say": "add"},
+      {"control": "graph.create", "say": "create"},
+      {"control": "graph.port:", "say": "line"},
+      {"control": "graph.node:", "say": "talk"}
+    ],
+    "phone": [
+      {"control": "session.add-creature", "say": "add", "place": "session"},
+      {"control": "session.create", "say": "create"},
+      {"control": "graph.pick:", "say": "pick", "place": "session"},
+      {"control": "graph.links", "say": "links"},
+      {"control": "graph.gets:", "say": "gets"}
+    ]
+  },
+  "channels": {
+    "place": "session",
+    "needs": "two",
+    "after": "They can write to several creatures at once in a channel and read what these tell each other there",
+    "steps": [
+      {"control": "session.add-channel", "say": "add", "unless": "channel.open:"},
+      {"control": "session.create", "say": "create", "unless": "channel.open:"},
+      {"control": "channel.open:", "say": "open"},
+      {"control": "session.say", "say": "write"}
+    ]
+  },
+  "canvas": {
+    "place": "pearls",
+    "needs": "pearl",
+    "after": "They can show a creature the very place they mean in what it made, have that changed, and go back to any earlier version",
+    "steps": [
+      {"control": "pearl.open:", "say": "tile", "unless": ["canvas.point", "canvas.session"]},
+      {"control": "canvas.session", "say": "session", "unless": "canvas.point", "place": "pearls"},
+      {"control": "canvas.point", "say": "point", "place": "pearls"},
+      {"control": "canvas.page", "say": "place", "place": "pearls"},
+      {"control": "session.say", "say": "write", "place": "pearls"},
+      {"control": "canvas.versions", "say": "versions", "place": "pearls"}
+    ]
+  },
+  "library": {
+    "place": "library/browse",
+    "needs": "host",
+    "after": "They can add creatures and tools that others made, and begin a session with one",
+    "steps": [
+      {"control": "package.install:", "say": "choose"},
+      {"control": "package.confirm", "say": "install"},
+      {"control": "package.done", "say": "done"},
+      {"control": "session.new", "say": "begin"}
+    ]
+  },
+  "machines": {
+    "place": "settings/sites",
+    "needs": "host",
+    "after": "They can let a creature work on another computer of theirs, with the files and programs there",
+    "steps": [
+      {"control": "machine.switch", "say": "switch", "opens": true},
+      {"control": "machine.add", "say": "copy", "unless": "machine.menu:"},
+      {"control": "machine.menu:", "say": "here", "done": "next"}
+    ]
+  },
+  "outside": {
+    "place": "settings/remote",
+    "needs": "host",
+    "after": "They can use this KT from their phone: read along, answer, begin something new",
+    "phone": false,
+    "steps": [
+      {"control": "way.open:home", "say": "open", "unless": ["pair.show", "pair.code"], "opens": true},
+      {"control": "pair.show", "say": "code", "unless": "pair.code"},
+      {"control": "pair.code", "say": "scan"},
+      {"control": "device.remove:", "say": "device", "done": "next"}
+    ]
+  },
+  "computer": {
+    "place": "settings/computer",
+    "needs": "host",
+    "after": "They can let a creature use websites with their logins in a browser of its own, and know where it works in other programs",
+    "steps": [
+      {"control": "browser.switch", "say": "switch", "unless": ["browser.program", "browser.sign-in"]},
+      {"control": "browser.program", "say": "program", "unless": "browser.sign-in"},
+      {"control": "browser.sign-in", "say": "login"},
+      {"control": "setting:computer-places", "say": "places", "place": "settings/computer", "done": "next"}
+    ]
+  }
+}
