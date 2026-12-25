@@ -53,9 +53,10 @@ class Records:
         home = studio_folder(session_dir)
         saved = read_json(home / FILE)
         rows = saved.get("creatures") if isinstance(saved, dict) else None
-        names = {one.name for one in fields(Raised)}
+        kinds = {one.name: type(one.default) for one in fields(Raised)}
+        kinds["folder"] = str
         known = [
-            Raised(**{key: str(value) for key, value in row.items() if key in names})
+            Raised(**{key: kinds[key](row[key]) for key in kinds.keys() & row.keys()})
             for row in rows or []
             if isinstance(row, dict) and row.get("folder")
         ]
