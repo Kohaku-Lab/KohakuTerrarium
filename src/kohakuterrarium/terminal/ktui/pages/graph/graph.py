@@ -15,6 +15,11 @@ from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.keys.stack import MAIN, Place
 from kohakuterrarium.terminal.ktui.pages.graph import facts
 from kohakuterrarium.terminal.ktui.pages.graph import picture
+from kohakuterrarium.terminal.ktui.pages.graph.budding import (
+    become_two,
+    bud_of,
+    take_back,
+)
 from kohakuterrarium.terminal.ktui.pages.graph.edits import GraphEdit
 from kohakuterrarium.terminal.ktui.pages.graph.growth import growth
 from kohakuterrarium.terminal.ktui.pages.graph.picture import runs
@@ -200,12 +205,14 @@ class GraphPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do where it is: ``send`` ``listen`` ``name`` ``add`` ``remove``
-        ``edit`` ``limits`` ``model`` ``before`` ``look`` ``stop`` ``start`` ``undo``
-        ``invite`` ``scroll``.
+        ``edit`` ``limits`` ``model`` ``before`` ``look`` ``two`` ``back`` ``stop``
+        ``start`` ``undo`` ``invite`` ``scroll``.
         """
         at, can = self.at, {"name", "add", "invite", "scroll"}
         if at.channel is not None and at.column is not None:
             can |= {"send", "listen"}
+            if self._team.does(at.column, LISTEN, at.channel):
+                can.add("edit")
         if at.row is None and at.column is not None:
             entry = self.shell.entries[at.column]
             if (away := absence_of(entry.creature)) is not None:
@@ -219,6 +226,10 @@ class GraphPage:
                 can |= {"model", "before", "stop" if runs(entry) else "start"}
             if absence_of(entry.creature) is None:
                 can.add("look")
+                if guest_of(entry.creature) is None:
+                    can.add("two")
+                if bud_of(entry.creature) is not None:
+                    can.add("back")
             if growth(entry.creature) is not None:
                 can.add("limits")
             if len(self.shell.entries) > 1:
@@ -256,6 +267,8 @@ class GraphPage:
                 edits.start(edits.remove_channel(at.channel, members))
             case "remove":
                 edits.start(edits.remove_creature(at.column, self._team))
+            case "edit" if at.column is not None:
+                edits.start(edits.edit_listener(at.column, at.channel))
             case "edit":
                 edits.start(edits.edit_channel(at.channel))
             case "limits":
@@ -266,6 +279,10 @@ class GraphPage:
                 shell.spawn(shell.asks.open(shell.entries[at.column]))
             case "look":
                 shell.spawn(change_look(shell, shell.entries[at.column]))
+            case "two":
+                edits.start(become_two(shell, at.column))
+            case "back":
+                edits.start(take_back(shell, at.column))
             case "stop":
                 edits.start(edits.stop_creature(at.column))
             case "start":

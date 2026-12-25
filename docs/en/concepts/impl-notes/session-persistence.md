@@ -285,13 +285,13 @@ search is a single FTS5 query.
 Three independent paths keep entries in sync with the files on
 disk; none of them is load-bearing on its own:
 
-1. **Push hook** (`session_index/hooks.py`). When the API server
+1. **Push hook** (`studio/persistence/session_index/hooks.py`). When the API server
    itself owns a `SessionStore`, a `SessionIndexHook` subscribes to
    its event stream and re-upserts the entry on a debounce
    (every 20 events or 5 seconds, whichever first). The same store
    instance both writes events and updates the index, so there is no lag.
 
-2. **Pull reconcile** (`session_index/reconcile.py`). Walks the
+2. **Pull reconcile** (`studio/persistence/session_index/reconcile.py`). Walks the
    session directory, fingerprints every file, opens only the ones
    whose `(mtime, size)` differs from the stored entry (or that have
    no entry yet), and re-reads their meta + preview. Files that

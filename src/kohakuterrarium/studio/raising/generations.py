@@ -56,7 +56,11 @@ class Generation:
 
 
 class Generations:
-    """Those of the creature in ``creature``."""
+    """Those of the creature in ``creature``.
+
+    What a generation is made of is in the methods under "its files"; everything else
+    goes by the names these give to the files.
+    """
 
     def __init__(self, creature: Path) -> None:
         self.creature = creature
@@ -85,6 +89,35 @@ class Generations:
             raise InvalidRequestError(f"There is no generation {key!r}")
         return self.home / key
 
+    # ── its files ────────────────────────────────────────────────
+
+    def files(self, key: str = "") -> dict[str, Path]:
+        """The files of one by their names, "" for the present ones."""
+        return _files(self.folder(key) if key else self.creature)
+
+    def place(self, name: str) -> Path:
+        """Where the file with that name lies now."""
+        return self.creature / name
+
+    def state(self) -> str:
+        """A mark of what the files say now; another one after every change."""
+        return state_of_files(self.creature)
+
+    def _is_blank(self) -> bool:
+        """Whether nobody has written anything yet; raises :class:`InvalidConfig`."""
+        _, prompts = creature_texts(self.creature)
+        files = render_creature(self.creature.name, None, starter="blank")
+        blank = {path: text for path, text in files.items() if path != "config.yaml"}
+        return prompts == blank
+
+    def _texts(self, key: str) -> tuple[dict[str, Any], dict[str, str]]:
+        return creature_texts(self.folder(key) if key else self.creature)
+
+    def _told_apart(self, name: str) -> bool:
+        """Whether a file is part of what :meth:`_texts` says."""
+        prompt = name.startswith("prompts/") and name.lower().endswith((".md", ".txt"))
+        return prompt or name in ("config.yaml", "config.yml")
+
     # ── keeping ──────────────────────────────────────────────────
 
     def keep(self, by: str, why: str = "", *, unreadable: bool = False) -> str:
@@ -95,17 +128,17 @@ class Generations:
         """
         if not self.creature.is_dir():
             return ""
-        state, rows = state_of_files(self.creature), self.rows()
+        state, rows = self.state(), self.rows()
         if rows and rows[-1].state == state:
             return "" if rows[-1].by == UNREADABLE else state
         try:
-            _, prompts = creature_texts(self.creature)
+            blank = self._is_blank()
         except InvalidConfig:
             if not unreadable:
                 return ""
             by = UNREADABLE
         else:
-            if not rows and prompts == self._blank():
+            if not rows and blank:
                 by = START
         key = f"{int(rows[-1].id) + 1 if rows else 1:04}"
         self._copy(self.home / key, self.home / rows[-1].id if rows else None)
@@ -115,17 +148,13 @@ class Generations:
         write_json(self.home / f"{key}.json", row)
         return "" if by == UNREADABLE else state
 
-    def _blank(self) -> dict[str, str]:
-        files = render_creature(self.creature.name, None, starter="blank")
-        return {path: text for path, text in files.items() if path != "config.yaml"}
-
     def _copy(self, target: Path, earlier: Path | None) -> None:
         """Copy the files; one that did not change is the same file as in ``earlier``."""
         if target.exists():
             shutil.rmtree(target)
         target.mkdir(parents=True)
         (self.home / ".gitignore").write_text("*\n", encoding="utf-8")
-        for path, source in _files(self.creature).items():
+        for path, source in self.files().items():
             place = target / path
             place.parent.mkdir(parents=True, exist_ok=True)
             was = earlier / path if earlier is not None else None
@@ -144,48 +173,94 @@ class Generations:
 
         Each of ``files`` has its text ``before`` and ``now``, None where it was not.
         """
-        folder = self.folder(key)
-        config, prompts = creature_texts(folder)
-        before, now = _files(folder), _files(self.creature)
-        differ = {
-            path: {"before": _text(before.get(path)), "now": _text(now.get(path))}
-            for path in sorted(before.keys() | now.keys())
-            if not _same(before.get(path), now.get(path))
-            and path not in prompts
-            and not self._apart(path)
-        }
+        config, prompts = self._texts(key)
+        differ = self._differing(self.files(key), self.files())
         return {"config": config, "prompts": prompts, "files": differ}
+
+    def changed(self, key: str, since: str | None = None) -> dict[str, Any]:
+        """What is different in ``key`` from ``since``; "" is the present state.
+
+        Without ``since`` it is the one before it, and nothing at all before the first.
+        ``before`` and ``now`` are ``{id, config, prompts}``; ``files`` as in
+        :meth:`compared`.
+        """
+        since = self._one_before(key) if since is None else since
+        before = self.files(since) if since is not None else {}
+        return {
+            "before": self._side(since),
+            "now": self._side(key),
+            "files": self._differing(before, self.files(key)),
+        }
+
+    def _side(self, key: str | None) -> dict[str, Any]:
+        """The config and the prompts of one; empty for None."""
+        try:
+            config, prompts = self._texts(key) if key is not None else ({}, {})
+        except InvalidConfig as exc:
+            raise InvalidRequestError(f"The config cannot be read: {exc}") from exc
+        return {"id": key, "config": config, "prompts": prompts}
+
+    def _differing(
+        self, before: dict[str, Path], now: dict[str, Path]
+    ) -> dict[str, dict[str, str | None]]:
+        """The text ``before`` and ``now`` of each file that is not the same in both, but
+        for those that are told apart and those too large to be compared."""
+        return {
+            name: {"before": _text(before.get(name)), "now": _text(now.get(name))}
+            for name in sorted(before.keys() | now.keys())
+            if not _same(before.get(name), now.get(name))
+            and not self._told_apart(name)
+            and not _is_large(before.get(name), now.get(name))
+        }
+
+    def _one_before(self, key: str) -> str | None:
+        rows = [one for one in self.rows() if one.by != UNREADABLE]
+        if key:
+            earlier = [one for one in rows if one.id < key]
+        else:
+            state = self.state()
+            earlier = [one for one in rows if one.state != state]
+        return earlier[-1].id if earlier else None
 
     def restore(self, key: str, paths: Iterable[str]) -> None:
         """Make files what they were in ``key``.
 
         One that came with the generation after it goes, unless it was written since.
         """
-        before, now = _files(self.folder(key)), _files(self.creature)
+        before, now = self.files(key), self.files()
         after = next((one.id for one in self.rows() if one.id > key), None)
-        made = _files(self.home / after) if after is not None else {}
+        made = self.files(after) if after is not None else {}
         for path in paths:
             if path in before:
-                write_user_file(self.creature / path, before[path].read_bytes())
+                write_user_file(self.place(path), before[path].read_bytes())
             elif path in now and _same(made.get(path), now[path]):
-                remove_file(self.creature / path)
+                self._remove(now[path])
+
+    def _remove(self, file: Path) -> None:
+        remove_file(file)
 
     def go_back(self, key: str) -> None:
         """Make the creature what it was in ``key``; its name stays, and what it is
         now is a generation too."""
-        one = next((one for one in self.rows() if one.id == key), None)
-        before = _files(self.folder(key))
+        before = self.files(key)
         self.keep(HAND, unreadable=True)
         name = _name(self.creature)
-        for path, file in _files(self.creature).items():
-            if path not in before:
-                remove_file(file)
-        for path, file in before.items():
-            if not _same(file, self.creature / path):
-                write_user_file(self.creature / path, file.read_bytes())
+        self._make(before, self.files())
         if name and name != _name(self.creature):
             save_creature_merged(self.creature / "config.yaml", {"name": name})
-        self.keep(BACK, one.why if one is not None else "")
+        self.keep(BACK, self._why(key))
+
+    def _why(self, key: str) -> str:
+        return next((one.why for one in self.rows() if one.id == key), "")
+
+    def _make(self, before: dict[str, Path], now: dict[str, Path]) -> None:
+        """Give the files ``now`` what ``before`` had; those that were not there go."""
+        for path, file in now.items():
+            if path not in before:
+                self._remove(file)
+        for path, file in before.items():
+            if not _same(file, now.get(path)):
+                write_user_file(self.place(path), file.read_bytes())
 
     def copy_to(self, key: str, place: Path) -> Path:
         """A creature of its own in ``place`` that is what this one was in ``key``."""
@@ -193,15 +268,6 @@ class Generations:
         if (place / name).exists():
             shutil.rmtree(place / name)
         return fork_creature(place, name, self.folder(key), lay_in=self.creature)
-
-    def _apart(self, path: str) -> bool:
-        """Whether ``path`` is the config, a prompt, or too large to be compared."""
-        file = self.creature / path
-        return (
-            path in ("config.yaml", "config.yml")
-            or (path.startswith("prompts/") and file.suffix.lower() in (".md", ".txt"))
-            or (file.is_file() and file.stat().st_size > LARGEST)
-        )
 
     # ── what it was tried with ───────────────────────────────────
 
@@ -220,6 +286,10 @@ class Generations:
 
 def _files(folder: Path) -> dict[str, Path]:
     return {path.relative_to(folder).as_posix(): path for path in own_files(folder)}
+
+
+def _is_large(*files: Path | None) -> bool:
+    return any(file.stat().st_size > LARGEST for file in files if file is not None)
 
 
 def _same(one: Path | None, other: Path | None) -> bool:
@@ -247,4 +317,4 @@ def _text(file: Path | None) -> str | None:
         return f"({file.stat().st_size} bytes)"
 
 
-__all__ = ["BACK", "HAND", "KEEPER", "Generation", "Generations"]
+__all__ = ["BACK", "HAND", "KEEPER", "START", "Generation", "Generations"]

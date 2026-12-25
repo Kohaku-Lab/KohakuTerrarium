@@ -9,6 +9,8 @@ import { inject, provide } from "vue"
 const MENTIONS_KEY = Symbol("kt-mentions")
 // How creatures address the user.
 const USER = "human"
+/** The word after an `@` that means every creature of a channel. */
+export const EVERYBODY_WORD = "all"
 
 /** `names()` gives the creatures, `me()` what the user is called, `open(name)` follows a click. */
 export function provideMentions(mentions) {
@@ -26,19 +28,25 @@ export function mentionTarget(element) {
 
 const escaped = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/** Splits `text` into `{ text }` and `{ name, me }` pieces; the longest name wins. */
+/** Splits `text` into `{ text }`, `{ name, me }` and `{ name, everybody }` pieces; the longest name wins. */
 export function splitMentions(text, names) {
   if (!text.includes("@")) return [{ text }]
-  const known = [...names, USER].filter(Boolean).sort((a, b) => b.length - a.length)
+  const known = [...names, USER, EVERYBODY_WORD].filter(Boolean).sort((a, b) => b.length - a.length)
   const pattern = new RegExp(
     `(?<![A-Za-z0-9._@/])@(${known.map(escaped).join("|")})(?![A-Za-z0-9_-])`,
-    "g",
+    "gi",
   )
+  const written = (word) =>
+    known.find((name) => name === word) ||
+    known.find((name) => name.toLowerCase() === word.toLowerCase())
   const out = []
   let from = 0
   for (const match of text.matchAll(pattern)) {
     if (match.index > from) out.push({ text: text.slice(from, match.index) })
-    out.push({ name: match[1], me: match[1] === USER && !names.includes(USER) })
+    const name = written(match[1])
+    const creature = names.includes(name)
+    if (creature) out.push({ name, me: false })
+    else out.push({ name, me: name === USER, everybody: name === EVERYBODY_WORD })
     from = match.index + match[0].length
   }
   if (from < text.length) out.push({ text: text.slice(from) })
@@ -75,6 +83,7 @@ function pieceTokens(state, piece, level, mentions) {
   const close = new state.Token("mention_close", "span", -1)
   open.level = close.level = level
   open.attrs = [["class", piece.me ? "kt-mention kt-mention--me" : "kt-mention"]]
-  if (!piece.me) open.attrs.push(["role", "link"], ["tabindex", "0"], ["data-mention", piece.name])
+  if (!piece.me && !piece.everybody)
+    open.attrs.push(["role", "link"], ["tabindex", "0"], ["data-mention", piece.name])
   return [open, text, close]
 }

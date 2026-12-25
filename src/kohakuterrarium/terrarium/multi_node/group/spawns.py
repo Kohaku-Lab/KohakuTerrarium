@@ -168,7 +168,7 @@ class HostSpawns:
     ) -> dict[str, Any]:
         """Start a child of a creature of ``machine`` on the machine ``to``.
 
-        ``order`` was made there by ``terrarium/tools/spawn_elsewhere.py``. The
+        ``order`` was made there by ``terrarium/tools/spawn/elsewhere.py``. The
         answer is what the tool says, or ``refused``. With an ``order_id`` it can be
         called off.
         """
@@ -314,7 +314,7 @@ class HostSpawns:
     ) -> dict[str, Any]:
         """Join the new creature to its team, wire it, and give it its task."""
         service = self._group.service
-        await service.list_creatures()
+        await service.list_creatures(nodes={machine, to})
         await self._group.kin.settled()
         async with service._cluster_lock():
             parts, gctx = await self._group._joined(machine, creature_id)
@@ -328,6 +328,7 @@ class HostSpawns:
                             channel,
                             direction,
                             caller_id=creature_id,
+                            task_follows=bool(order["task"]),
                         )
                     except (KTError, KeyError) as exc:
                         raise SpawnRefused(

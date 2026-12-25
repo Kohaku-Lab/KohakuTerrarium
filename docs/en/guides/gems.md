@@ -96,6 +96,9 @@ It also wakes when
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and
   reaches them with `group_send`;
+- a message in a channel it listens to names it with `@`, answers it, or has no other
+  listener. What others talk about there does not wake it: it reads that at its next wake.
+  While it rests, only its name, an answer to it or `@all` wakes it;
 - you wake it.
 
 A session you started yourself does not wake it, and neither does an answer it has
@@ -164,7 +167,8 @@ Keys, tokens and passwords it only knows as set or not set.
 
 It can also show you: a frame goes around the button or field in the page you have open,
 with a line of text, and moves on when you have done that step, into another part of the
-page too. Try "show me how to add my own provider". You do every step yourself; Esc,
+page too. Try "show me how to add my own provider".
+Ask "how does Studio work?" or "how do channels work?", and it starts the lesson of that page. You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
 begins it. Your Gems sees which part of KT is open and which of these controls are in
 view, never what you type, and which session you had open last: "is this one expensive?"

@@ -660,6 +660,8 @@ class RemoteCreature:
         # whose chat is shown first
         self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
+        # the creature it came out of as its second, while that is here
+        self.bud_of = info.get("bud_of")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
         # set while its machine is away
@@ -741,6 +743,7 @@ class RemoteEngine:
                 closed=bool(c.get("closed", False)),
                 former=tuple(c.get("former_names") or ()),
                 attendance=[Attendance(**line) for line in c.get("attendance") or []],
+                attention=c.get("attention"),
             )
             for c in session.channels
         }
@@ -796,6 +799,29 @@ class RemoteEngine:
         await self.session.refresh_creatures()
         return (body or {}).get("waiting") or []
 
+    async def bud_before(self, cid: str) -> dict[str, Any]:
+        """What to know before a creature becomes two; an older server cannot do it."""
+        session = self.session
+        try:
+            return await session.get(
+                f"/api/sessions/{session.session_id}/creatures/{cid}/bud"
+            )
+        except RemoteError as exc:
+            if exc.status in (404, 405):
+                return {"cannot": "older"}
+            raise
+
+    async def bud(self, cid: str, **asked: Any) -> dict[str, Any]:
+        """Let a creature become two, which copies its project first."""
+        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/bud"
+        made = await self.session.post(path, asked, timeout=None)
+        await self.session.refresh_creatures()
+        return made
+
+    async def give_back(self, cid: str) -> dict[str, str]:
+        path = f"/api/sessions/{self.session.session_id}/creatures/{cid}/give-back"
+        return await self.session.post(path)
+
     async def set_look(self, cid: str, look: str) -> None:
         """Another picture for a creature."""
         await self.session.post(
@@ -821,7 +847,7 @@ class RemoteEngine:
         await self.session.refresh_creatures()
 
     async def update_channel(self, graph_id: str, name: str, **changes: Any) -> None:
-        """``description`` and ``closed``, those that are given."""
+        """``description``, ``closed`` and ``attention``, those that are given."""
         await self.session.patch(
             f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}",
             changes,

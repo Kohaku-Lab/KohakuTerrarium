@@ -84,8 +84,10 @@ result with `group_send`. Its creator need not ask or wait in a call: it ends it
 turn, and the answer starts the next one. A creator is also told
 
 - when the first task of a creature ended without an answer, with the last text of
-  that creature's own chat, once nothing below it works any more and nobody who
-  could still write to it on a channel does;
+  that creature's own chat, once nothing below it works any more and nobody may
+  still write to it on a channel. One that asked a question on a channel waits, also
+  over a restart of KT, for those who work, who wait for the user, or whom the restart
+  cut off, and up to a minute for one on a machine that is away;
 - when a turn of it fails or reaches a limit, once until a turn ends well again;
 - when KT ended in the middle of the first task and the creature waits for the user to
   have it go on. This starts no turn of the creator: it reads it with its next one. The

@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.file_note import file_note_text
 from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.packages.gone import lost_limits
@@ -15,6 +16,8 @@ logger = get_logger(__name__)
 def tell_or_keep(agent: Any, note: dict[str, Any]) -> None:
     """Show ``note`` in the session; before the first event it is a note of the config."""
     text = file_note_text(note)
+    if said := in_all_languages(str(note.get("error") or "")):
+        note = {**note, "said": said}
     if agent._consumer_task is not None:
         tell_note(agent.output_router, note)
     elif text not in agent.config_notes:

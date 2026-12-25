@@ -11,6 +11,7 @@ from kohakuterrarium.terrarium.multi_node.channels.replication import (
     guard_names_across,
     record_cluster_link,
 )
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.settle import change_and_settle
 
 if TYPE_CHECKING:
@@ -56,6 +57,8 @@ async def wire_from_elsewhere(
         await ensure_channel_replicated(
             service, home, here, channel, direction=direction
         )
+        if direction == "listen":
+            await send_earlier(service, graph_id, creature_id, channel, home)
         await change_and_settle(
             service,
             (creature_id, *await members_of(service, home, here)),

@@ -74,7 +74,7 @@ class _Service:
     def connected_nodes(self):
         return self.nodes
 
-    async def list_creatures(self):
+    async def list_creatures(self, *, nodes=None):
         resumed = self.host.of("resume")
         self._home |= {f"cid-{node}": node for node, _body in resumed}
         if resumed and self.roster_error:

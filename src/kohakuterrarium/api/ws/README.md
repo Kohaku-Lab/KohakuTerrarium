@@ -20,7 +20,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | `logs.py`          | `/ws/logs`                                                  | The log of this server process                                                                                |
 | `daemon_logs.py`   | `/ws/daemon/logs`                                           | The log of the background server, as `kt serve logs --follow`                                                 |
 
-`/ws/app/update` is in `routes/app_update.py` and `/ws/extensions/owner` in
+`/ws/app/update` is in `routes/app/update.py` and `/ws/extensions/owner` in
 `ext/owner_routes.py`, beside their HTTP routes.
 
 ## Dependency direction

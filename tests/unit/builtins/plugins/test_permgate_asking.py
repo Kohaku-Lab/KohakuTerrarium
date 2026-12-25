@@ -293,7 +293,7 @@ async def test_a_tool_without_a_clear_answer_is_asked_about(tmp_path, answer):
     """Only a plain True lets a call pass that the gate would ask about."""
 
     class Many(BashTool):
-        def only_reads(self, args):
+        def only_reads(self, args, context=None):
             if isinstance(answer, Exception):
                 raise answer
             return answer

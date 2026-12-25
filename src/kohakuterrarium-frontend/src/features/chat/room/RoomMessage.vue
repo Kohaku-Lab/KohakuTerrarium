@@ -9,7 +9,7 @@
           <RoomFace v-if="touch" class="room-name-face" :name="message.sender" />
           <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
           <span v-else class="truncate">{{ message.sender }}</span>
-          <SiteChip v-if="site" :node-id="site" />
+          <SiteChip v-if="site && namesSite" :node-id="site" />
         </div>
         <div v-if="decided" class="room-decided" data-test="room-decided"><span class="i-carbon-checkmark-outline" />{{ t("room.decided") }}</div>
         <RoomQuote v-if="message.quote" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
@@ -26,6 +26,13 @@
     </div>
     <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+    <div v-if="later.length" class="room-answered room-later" data-test="room-later">
+      <button type="button" class="room-more kt-tap-around" :title="it('attention.readNowAll')" data-test="room-read-now" @click="room.readNow(later)">{{ it("attention.later") }}</button>
+      <template v-for="(member, i) in later" :key="member.id"
+        ><span v-if="i">{{ t("room.and") }}</span
+        ><button type="button" class="room-more kt-tap-around" :title="it('attention.readNow', { name: member.name })" @click="room.readNow([member])">{{ member.name }}</button></template
+      >
+    </div>
     <div v-if="apart.length" class="room-answered" data-test="room-answered">
       {{ t("room.answered") }}
       <template v-for="(name, i) in apart" :key="name"
@@ -80,7 +87,10 @@ const time = computed(() => (opensTime(props.message, props.prevMessage) ? momen
 const comings = computed(() => room?.comings.value.get(id.value) || [])
 const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
 const opens = computed(() => fresh.value || parted.value || opensRun(props.message, props.prevMessage))
+// Another machine is named with its creatures, the computer of the server once in the room.
+const namesSite = computed(() => props.site !== "_host" || !room || room.firstFromServer.value === id.value)
 const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
+const later = computed(() => room?.laterOf(props.message) || [])
 const apart = computed(() => room?.answeredApart(props.message) || [])
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
@@ -371,6 +381,12 @@ function onContextMenu(event) {
   overflow-wrap: anywhere;
   text-align: inherit;
   font-size: inherit;
+}
+.room-later .room-more {
+  color: inherit;
+}
+.room-later .room-more:first-child {
+  margin-inline-end: 0.25em;
 }
 .room-unheard {
   padding-top: 0.25rem;

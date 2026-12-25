@@ -10,8 +10,8 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
-from kohakuterrarium.api.routes.persistence.lists.cut_off import noted_in
 from kohakuterrarium.modules.output.widgets.question import summarize_question
+from kohakuterrarium.studio.persistence.listed.waiting import noted_in
 
 WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
 # Stands in ``Item.side`` for the word that a device has for it.
@@ -21,7 +21,7 @@ OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
 STOPPED_BY_USER = "interrupted"
 # How a turn ended that waits for the user since a restart of KT.
-CUT_OFF = "cut_off"
+CUT_OFF, CRASHED = "cut_off", "crashed"
 _GOES_ON = ("running", "waiting")
 
 
@@ -129,7 +129,7 @@ def _cut_off(row: dict[str, Any], names: tuple[str, ...]) -> Iterable[Item]:
             session=_name_of(row),
             who=", ".join(who),
             called=", ".join(_called(row, name) or name for name in who),
-            how=CUT_OFF,
+            how=CRASHED if one.get("crashed") else CUT_OFF,
             here=bool(row.get("is_live")),
             saved=str(row.get("saved_name") or ""),
         )
@@ -321,6 +321,7 @@ def given_items(given: list[dict[str, Any]]) -> dict[str, Item]:
 
 
 __all__ = [
+    "CRASHED",
     "CUT_OFF",
     "ENDED",
     "GEMS",

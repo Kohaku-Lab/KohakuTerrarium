@@ -30,8 +30,10 @@ from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.spawn import elsewhere
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.tools.lifecycle import (
@@ -39,8 +41,8 @@ from kohakuterrarium.terrarium.tools.lifecycle import (
     GroupRemoveNodeTool,
 )
 from kohakuterrarium.terrarium.tools.permission import own_ids
-from kohakuterrarium.terrarium.tools.send import GroupSendTool
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
@@ -198,6 +200,42 @@ async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch)
         assert "TOO EARLY" not in read_by(lead)
 
 
+async def test_who_waits_for_one_on_another_machine_is_not_called_done(
+    scout, monkeypatch
+):
+    """Fault: the creator was told of an end while the one that was asked still worked."""
+    go_on = asyncio.Event()
+    monkeypatch.setattr(elsewhere, "ASK_FIRST", 0.05)
+
+    async def says(messages, **kwargs):
+        yield "NOBODY ANSWERED"
+
+    async def takes_long(messages, **kwargs):
+        await go_on.wait()
+        yield "not for me"
+
+    async with lead_on_w1() as (_service, engines, lead):
+        await use(lead, GroupChannelTool(), action="create", channel="pair")
+        there = await child_of(
+            engines, lead, "w1", scout, name="there", channels=["pair"]
+        )
+        waits = await child_of(
+            engines, lead, "w2", scout, name="waits", channels=["pair"]
+        )
+        monkeypatch.setattr(there.agent.llm, "chat", takes_long)
+        monkeypatch.setattr(waits.agent.llm, "chat", says)
+        kin = partial(kin_elsewhere, engines["w2"], waits.creature_id)
+        await wait_until(lambda: kin().get("creator"))
+        await use(waits, SendChannelTool(), channel="pair", message="anybody?")
+        await wait_until(lambda: there.status == "busy")
+        await use(lead, GroupSendTool(), to="waits", message="find the logs")
+        await wait_until(lambda: waits.duty.held is not None)
+        assert "NOBODY ANSWERED" not in read_by(lead)
+        go_on.set()
+        await wait_until(lambda: "NOBODY ANSWERED" in read_by(lead), timeout=15)
+        assert read_by(lead).count("NOBODY ANSWERED") == 1
+
+
 async def test_a_cut_off_task_is_told_over_machines_up_to_who_waits(scout):
     """Fault: only the next creator heard of it, or the note started a turn of one."""
     async with lead_on_w1() as (_service, engines, lead):
@@ -206,13 +244,13 @@ async def test_a_cut_off_task_is_told_over_machines_up_to_who_waits(scout):
         for one, there in ((child, "w2"), (below, "w1")):
             kin = partial(kin_elsewhere, engines[there], one.creature_id)
             await wait_until(lambda: kin().get("creator"))
-            one.owes_answer = True
+            one.duty.owes = True
         await wait_until(
             lambda: kin_elsewhere(engines["w2"], child.creature_id).get("has_team")
         )
         below.cut_off = CutOff("go on")
         await tell_creator(engines["w1"], below)
-        await wait_until(lambda: child.failure_told, timeout=15)
+        await wait_until(lambda: child.duty.failure_told, timeout=15)
         await wait_until(lambda: lead.agent.waiting_slip("restart", child.creature_id))
         assert not child.agent.llm.call_log and not lead.agent.llm.call_log
         for one, member in ((child, "below"), (lead, "child")):

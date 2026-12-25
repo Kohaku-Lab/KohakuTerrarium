@@ -100,6 +100,8 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | `await conversation()` | `list[ConversationRecord]`: what happened on the creature's current branch, oldest first. Empty when the session is not saved. |
 | `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, a path as a whole one that stays the same after a move KT was told of; else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
 | `await memory()` | `list[MemoryNote]`: the notes the creature has now, those of the session, of its team and the kept ones, each with `name`, `text`, `where`, `changed` and `whole`. `whole` is `False` when the creature gets only the name or the beginning of the note at the start of a session and after a compaction. |
+| `await sessions(ids)` | `dict[str, SessionInfo]`: what became of the sessions whose ids the plugin kept, one for each id. See [below](#sessions-that-a-plugin-remembers). |
+| `await drives()` | `list[DriveInfo]`: the goals and other Drives the creature works on, oldest first, ended ones too. Each has `drive_id`, `kind` (`goal` for a goal), `title`, `status`, `objective` (what a goal asks for), `stopped` (why an active or blocked one has no next turn, else empty), `created` and `changed`. |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
 | `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
@@ -116,9 +118,40 @@ A `ConversationRecord` has these fields:
 | `source` | Who added a slip: the name of a plugin or a part of KT. For a memory entry its place: `session`, `team` for a note the whole graph shares, or `kept` for a note that later sessions have too; each may have an entry of the same name. The records of a creature hold the team notes it or its user changed. For a user's message, where it came in: `chat`, `cli`, `mcp`, `programmatic`, or the name another frontend gave. `unknown` in sessions that did not record it. |
 | `ok` | `False` for a call that failed or was stopped. |
 | `visible` | Whether the creature still has it in its context: not compacted away and not cleared. |
+| `written_by` | For a message with the sender `user`: the name of the person who wrote it, when that is not the user here but somebody who gave them the session. Else empty. |
+| `pearls` | The Pearls that a call of a tool made or changed, each a `PearlRef` with `pearl_id`, `number` (the version, as the page shows it), `kind` and `title`. Without those the user has deleted. Calls recorded before KT 3.0 have only the pictures they showed. |
 
 A message of another creature is the exact text this creature read. Sessions
 recorded before KT 3.0 have only a shortened one.
+
+### Sessions that a plugin remembers
+
+A plugin with files in `data_dir()` may know a session longer than the user keeps it. Ask before
+you quote one:
+
+```python
+known = await context.sessions(self.notes)          # the ids it kept, by session
+for session_id, info in known.items():
+    if info.state == "deleted":
+        self.forget(session_id)
+```
+
+The id of the session a creature is in is `context.session_store.load_meta()["session_id"]`.
+A `SessionInfo` has:
+
+| Field | Meaning |
+|---|---|
+| `session_id` | The id you asked for. |
+| `state` | `saved`; `deleted`: the user deleted it, so forget what you know from it; or `unknown`. |
+| `hidden` | Whether the user has put it away in the list. Do not name it by yourself then; the user may show it again, so keep what you know. |
+| `given_by` | The name of the person who gave the user a copy of it, else empty. What that person wrote has `written_by` in the conversation. |
+
+`unknown` is not a deletion. KT says it of a session that was deleted in the file manager or before
+KT 3.0, that lies in a folder KT does not list, and of every session while a worker does not reach its host.
+A session that was joined with another one, or divided, is `saved` for as long as one with its content is.
+A fork is a session of its own: its original can be `deleted` while the fork is `saved`.
+On a worker the host answers, because it has the list. A session file from another computer that
+nobody gave through KT says nothing of who wrote it.
 
 `project_key` is the same for every subfolder and every Git worktree of a
 project, and can be used as a folder name.
@@ -131,7 +164,12 @@ KT knows for that provider and vendor, else the creature's own with the least
 reasoning (`is_own`). `parallel` is `False` when the server should not get a
 request beside the creature's own; wait for the end of the turn then.
 
-`examples/plugins/turn_journal.py` uses all of them but `memory()`.
+When a creature [becomes two](../guides/become-two.md), the second one begins with a copy of what
+the plugin keeps in the session with `set_state`. Name the keys that are true of the first one alone, such as
+a count of what it spent, in the class attribute `not_for_buds = frozenset({"spent"})`.
+
+`examples/plugins/turn_journal.py` uses all of them but `memory()`,
+`sessions()` and `drives()`.
 
 ---
 

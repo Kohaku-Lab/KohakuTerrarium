@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginContext,
+    ToolVisibility,
+)
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, KeeperDesk
 
 _LANGUAGE = (
@@ -11,6 +15,7 @@ _LANGUAGE = (
     "of a tool you write for it.]"
 )
 _QUOTED_CHARS = 80
+_FOR_TEAMS = ToolVisibility(hidden_tools=frozenset({"add_creature", "remove_creature"}))
 
 
 class KeepsBefore(BasePlugin):
@@ -20,13 +25,20 @@ class KeepsBefore(BasePlugin):
     name = "keeps_before"
     description = "Keeps the creature as it was, so that a change can be taken back."
 
+    # None until the plugin is loaded, which is after the tools were first asked for.
+    _context: PluginContext | None = None
+
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
 
     def _desk(self) -> KeeperDesk | None:
-        agent = self._context.host_agent
+        agent = self._context.host_agent if self._context is not None else None
         environment = agent.environment if agent is not None else None
         return environment.get(DESK_KEY) if environment is not None else None
+
+    def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
+        desk = self._desk()
+        return None if desk is not None and desk.may_have_teams else _FOR_TEAMS
 
     async def on_event(self, event: Any) -> None:
         if event.type == "user_input" and (desk := self._desk()) is not None:

@@ -7,6 +7,9 @@ from kohakuterrarium.utils.media_types import media_type
 
 # Of one sound at most so much goes to a model at once.
 SOUND_BYTES = 8_000_000
+# Of one recording at most so long is played at once; the rest with ``read`` and an offset.
+SOUND_SECONDS = 20 * 60
+VIDEO_SECONDS = 3 * 60
 
 
 class NotPlayable(ValueError):
@@ -56,6 +59,8 @@ def may_be_played(path: Path) -> bool:
 
 __all__ = [
     "SOUND_BYTES",
+    "SOUND_SECONDS",
+    "VIDEO_SECONDS",
     "Loudness",
     "NeedsConverter",
     "NotPlayable",

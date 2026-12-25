@@ -5,6 +5,7 @@ fencing tokens, home resolution (including the duplicate-home integrity error an
 home-loss unavailability), stale-route repair-once, and fan-out list dedupe.
 """
 
+import asyncio
 import itertools
 import types
 
@@ -117,6 +118,21 @@ class TestResolveDriveHome:
         svc.add("B", {"d1": _view("d1")})
         with pytest.raises(DriveRouteIntegrityError):
             await resolve_drive_home(svc, "d1")
+
+    async def test_all_workers_are_asked_at_once(self):
+        asked, both = [], asyncio.Event()
+
+        class _Waits(_FakeRemote):
+            async def get_drive(self, drive_id, *, actor, is_privileged=False):
+                asked.append(self.node_id)
+                if len(asked) == 2:
+                    both.set()
+                await asyncio.wait_for(both.wait(), 5)
+                return await super().get_drive(drive_id, actor=actor)
+
+        svc = _FakeService()
+        svc._remotes = {"A": _Waits("A", {"d1": _view("d1")}), "B": _Waits("B")}
+        assert await resolve_drive_home(svc, "d1") == "A"
 
     async def test_missing_drive_raises_not_found(self):
         svc = _FakeService()

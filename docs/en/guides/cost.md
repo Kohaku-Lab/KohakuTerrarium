@@ -45,7 +45,7 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 or an outside agent that manages this KT, tells you the same when you ask. What [raising creatures](raising-creatures.md)
 in Studio used is one line, **Studio**.
 
-Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
+Sub-agents, side conversations (`/btw`), session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
 Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
 maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
 embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
@@ -71,7 +71,7 @@ Without being asked:
 |---|---|---|
 | **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
 | **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
-| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends, and no creature or background job it gave work to still works | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
 | **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
@@ -99,14 +99,17 @@ plugins:
       cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
-`cost_budget` is what the whole session may cost: the creature, its sub-agents and its compactions, also after the
-session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
+`cost_budget` is what the whole session may cost: the creature, its sub-agents, your `/btw` questions and its
+compactions, also after the session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
 more** below that line allows as much again and the creature takes up where it was; `alt+m` does it in ktui, `/more` in
 the other terminals and in chat apps.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
 the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount
 can be a little above it.
+
+A creature run by a program of its own (see [external creatures](external-creatures.md)) does a whole turn before KT
+looks at the limit again, so one long turn can go well beyond it. The plugin's settings and its panel say so.
 
 Each creature has a limit of its own. One for everything is set at the provider, for example a monthly limit on the
 key.

@@ -1,9 +1,10 @@
 """Who is on which channel, and who messages whom without one, read from the engine's graph."""
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terminal.ktui.frame.data as data
+from kohakuterrarium.core.config.attention import without_time
 from kohakuterrarium.terminal.ktui.channels import open_channels
 
 if TYPE_CHECKING:
@@ -51,6 +52,8 @@ class Team:
     # channel → the creature that created it; channels others may not add members to
     creators: dict[str, str] = field(default_factory=dict)
     closed: frozenset[str] = frozenset()
+    # channel → who reads its messages at once, where something of its own is said of it
+    reading: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def rows(self) -> list[str]:
@@ -147,4 +150,9 @@ def read(shell: "KtuiShell") -> Team:
         parents={c: links[c] for c in entries if c in links},
         creators={c: who for c in known if (who := graph.channels[c].creator)},
         closed=frozenset(c for c in known if graph.channels[c].closed),
+        reading={
+            c: said
+            for c in known
+            if (said := without_time(graph.channels[c].attention))
+        },
     )

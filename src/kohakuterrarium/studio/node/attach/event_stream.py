@@ -10,6 +10,7 @@ from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
 )
+from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -511,6 +512,7 @@ _STREAM_METADATA_KEYS = (
     "completion_tokens",
     "total_tokens",
     "cached_tokens",
+    *COST_FIELDS,
     # Running per-creature totals and context fill (token_usage, compaction, clear).
     "totals",
     "context_tokens",

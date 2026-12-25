@@ -11,6 +11,18 @@ export const asksOf = (items, sessionId, scope) =>
 export const waitersOf = (asks) => [...new Set(asks.flatMap(creaturesOf))]
 
 /**
+ * What the mark of a creature in `state` says: "waiting" while it stands still for the user
+ * (`waits`), "asked" while it rests with a question left open (`asked`), else its state.
+ */
+export function markOf(state, { waits, asked }) {
+  if (waits) return "waiting"
+  return asked && state === "idle" ? "asked" : state
+}
+
+/** Whether `mark` is a question mark. */
+export const isAsking = (mark) => mark === "waiting" || mark === "asked"
+
+/**
  * The one question the dock shows, and how: `{ ask, as: "card" | "line" }` or
  * null. An approval of the open conversation comes first and gets the card;
  * `opened` names a question the user opened, `closed` those put away. In

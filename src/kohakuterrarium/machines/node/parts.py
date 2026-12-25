@@ -6,6 +6,8 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers import (
     StudioDeployAdapter,
+    StudioForkLink,
+    StudioSessionsLink,
     StudioSettingsAdapter,
     TeamNotesLink,
     TerrariumBroadcastAdapter,
@@ -42,6 +44,8 @@ class NodeParts:
         TerrariumEventsAdapter(engine, link)
         self._operations = TerrariumNodeAdapter(engine, link)
         TeamNotesLink(engine, link)
+        StudioForkLink(engine, link)
+        StudioSessionsLink(engine, link)
         # What creatures here send to those on other machines.
         self._senders = (
             TerrariumBroadcastAdapter(engine, link),

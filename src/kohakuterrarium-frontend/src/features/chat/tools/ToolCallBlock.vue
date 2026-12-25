@@ -27,6 +27,7 @@
     </div>
 
     <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
+    <p v-if="held" class="m-0 px-3 pb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light bg-sapphire/8 dark:bg-sapphire/12" data-testid="tool-held">{{ t("machine.sentWhileAway", { machines: held }) }}</p>
     <WorkWindowLine v-if="running && atWork" :title="atWork.title" :users="atWork.users" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5 bg-sapphire/8 dark:bg-sapphire/12" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
@@ -144,7 +145,7 @@ import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
-import { exitCode, plainEnd } from "./callEnd.js"
+import { exitCode, heldFor, plainEnd } from "./callEnd.js"
 import RefusedRow from "@/features/chat/message/refused/RefusedRow.vue"
 import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/refused/refusal.js"
 import { saidError } from "./saidErrors.js"
@@ -331,6 +332,8 @@ const failure = computed(() => {
     .split("\n", 1)[0]
 })
 
+const held = computed(() => heldFor(props.tc))
+
 /** The row in words: what was called with what, and how it stands. */
 const heardAs = computed(() => {
   const call = `${t(props.tc.kind === "subagent" ? "chat.call.subagent" : "chat.call.tool")} ${name.value}`
@@ -338,7 +341,7 @@ const heardAs = computed(() => {
     .map((piece) => piece.text)
     .join("")
     .slice(0, SAID_ARGS)
-  return [call, stateWords.value, failure.value || decision.value, given].filter(Boolean).join(", ")
+  return [call, stateWords.value, failure.value || decision.value || (held.value && t("machine.sentWhileAway", { machines: held.value })), given].filter(Boolean).join(", ")
 })
 const stateWords = computed(() => {
   if (away.value) return t("machine.awayShort")

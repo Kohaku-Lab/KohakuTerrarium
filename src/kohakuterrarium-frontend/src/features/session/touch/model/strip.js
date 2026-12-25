@@ -1,13 +1,20 @@
 /** The conversations of a session as tabs in the strip, and what lies outside its visible part. Pure functions. */
 
 import { conversationRows } from "@/features/session/model/phone/phoneModel"
+import { creatureState } from "@/state/sessions/members/creatures"
+import { markOf } from "@/state/waiting/asks"
 
-/** Every conversation with what its tab shows; `waiting` holds the names of the creatures that wait for the user. */
-export function stripTabs(instance, chat, waiting = []) {
-  return conversationRows(instance, chat).map((row) => ({
-    ...row,
-    waits: row.kind === "creature" && waiting.includes(row.name),
-  }))
+/**
+ * Every conversation with what its tab shows; `waiting` holds the names of the creatures that
+ * stand still for the user, `asked` of those with a question left open. `mark` is that of a creature.
+ */
+export function stripTabs(instance, chat, waiting = [], asked = []) {
+  return conversationRows(instance, chat).map((row) => {
+    if (row.kind !== "creature") return { ...row, waits: false }
+    const waits = waiting.includes(row.name)
+    const state = creatureState(row.status, row.busy)
+    return { ...row, waits, mark: markOf(state, { waits, asked: asked.includes(row.name) }) }
+  })
 }
 
 /**

@@ -135,13 +135,14 @@ it("matches the indexed project across a project mismatch and distinguishes unkn
 })
 
 it("says of a session at rest how its turn ended and when, not how long it took", () => {
-  const shown = (state) => {
+  const shown = (state, parts_away = []) => {
     const wrapper = mount(RailItem, {
       props: {
         instance: {
           id: "a",
           is_live: true,
           runtime_id: "a",
+          parts_away,
           turn: {
             state,
             started_at: "2025-05-01T00:00:00Z",
@@ -165,6 +166,10 @@ it("says of a session at rest how its turn ended and when, not how long it took"
   expect(shown("stopped")).toEqual([`Stopped${when}`, "text-amber-shadow"])
   expect(shown("failed")).toEqual([`Failed${when}`, "text-coral-shadow"])
   expect(shown("idle")[0]).toBe(when)
+  // The part of the team over there may still be at work.
+  for (const state of ["idle", "completed"])
+    expect(shown(state, ["quarry"])).toEqual([`quarry away${when}`, "text-warm-500"])
+  expect(shown("failed", ["quarry"])[0]).toBe(`Failed${when}`)
 })
 
 it("keeps a session whose machine is away among the live ones", () => {

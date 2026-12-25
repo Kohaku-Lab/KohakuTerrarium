@@ -133,7 +133,7 @@ def _search_session_sync(
 
             history = history_beside(path, store)
             stack.callback(history.close)
-            names = store.load_meta().get("agents", [])
+            names = store.with_originals(store.load_meta().get("agents", []))
             reading = None if wait is None else _index_saved(history, names, wait)
 
             # FTS does not need an embedder, avoiding unnecessary model downloads.
@@ -229,7 +229,7 @@ def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
         stack.callback(store.close, update_status=False)
         history = history_beside(path, store)
         stack.callback(history.close)
-        names = store.load_meta().get("agents", [])
+        names = store.with_originals(store.load_meta().get("agents", []))
         return _index_saved(history, names, seconds)
 
 

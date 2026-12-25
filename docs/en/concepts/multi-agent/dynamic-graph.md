@@ -81,6 +81,7 @@ them.
 |---------------------------------|----------------------------------|--------------------------------------|
 | `Terrarium.add_creature`        | New singleton component (default), or join named graph | Attaches when the graph has a store |
 | `Terrarium.remove_creature`     | May split if the creature was a bridge | Split-side bookkeeping (duplicate) |
+| `Terrarium.bud`: a creature [becomes two](../../guides/become-two.md) | A second creature in the same graph, on the same channels, without the output wires | None: the shared past is stored once |
 | `Terrarium.add_channel`         | No connectivity change           | None directly                        |
 | `Terrarium.remove_channel`      | May split if the channel was the only path | Split-side bookkeeping       |
 | `Terrarium.connect(a, b, ...)`  | If `a`, `b` in different graphs → merge | Merge stores; record `parent_session_ids` |

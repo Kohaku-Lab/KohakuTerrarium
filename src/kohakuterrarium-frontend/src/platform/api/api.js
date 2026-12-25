@@ -431,7 +431,7 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Change a channel's `description`, or whether it is `closed`. */
+  /** Change a channel's `description`, whether it is `closed`, or its `attention`. */
   async updateChannel(id, name, changes) {
     const { data } = await api.patch(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(name)}`,
@@ -780,6 +780,21 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Tell a creature `body.prompt` at set times; `id` names the check it replaces. */
+  async setCheck(session, target, body, id = "") {
+    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const { data } = id
+      ? await api.put(`${at}/${encodeURIComponent(id)}`, body)
+      : await api.post(at, body)
+    return data
+  },
+
+  async removeCheck(session, target, id) {
+    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const { data } = await api.delete(`${at}/${encodeURIComponent(id)}`)
+    return data
+  },
+
   async getSystemPrompt(id, target) {
     const { data } = await api.get(
       `/sessions/${id}/creatures/${encodeTarget(target)}/system-prompt`,
@@ -796,6 +811,7 @@ export const agentAPI = {
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (name && opts.nameSuggested) body.name_suggested = true
+    if (opts.llm) body.llm = opts.llm
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
     const { data } = await detached.post("/sessions/active/agents", body)
     return data
@@ -1749,6 +1765,15 @@ export const settingsAPI = {
     const { data } = await api.put("/settings/spawn", values)
     return data
   },
+  /** When channel messages are read: `{mode, quiet_seconds, messages, pause_seconds, active_turns}`. */
+  async getAttention() {
+    const { data } = await api.get("/settings/attention")
+    return data
+  },
+  async saveAttention(values) {
+    const { data } = await api.put("/settings/attention", values)
+    return data
+  },
   /** Where creatures run: `{process, can_separate, from_environment}`. */
   async getNode() {
     const { data } = await api.get("/settings/node")
@@ -2183,7 +2208,7 @@ export const extensionsAPI = {
 
 /** Process-wide stats surface (Stats tab). */
 export const statsAPI = {
-  /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
+  /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
     return data

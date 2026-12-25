@@ -31,6 +31,7 @@ from kohakuterrarium.session.resume.images import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.terrarium.budding.descent import read_descent
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
@@ -245,6 +246,7 @@ async def _resume_reserved_manifest(
             creature.former_ids = item.former_ids
             creature.unsettled = item.unsettled
             creature.look = item.look or creature.look
+            creature.follows_team = item.follows_team
             if item.output_log_size is not None:
                 creature.keep_output_log(item.output_log_size)
             created.append(creature)
@@ -262,6 +264,7 @@ async def _resume_reserved_manifest(
                 creator=channel.creator or channel.creator_elsewhere,
                 closed=channel.closed,
                 attendance=channel.attendance,
+                attention=channel.attention,
             )
             _channels.register_channel_in_environment(
                 environment.shared_channels,
@@ -310,6 +313,7 @@ async def _resume_reserved_manifest(
                 keep_model=llm is not None,
             )
             creature.agent.left_out.tell_model(creature.agent)
+            creature.descent = await store.run(read_descent, store, item.name)
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
             if item.display_name is not None:

@@ -80,6 +80,10 @@ _MODULES: tuple[ModuleType, ...] = (
 # By the module that defines them, its operations and its streams. A module that
 # another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kohakuterrarium.studio.node.sessions.changing.budding": (
+        ("sessions.bud", "sessions.bud_before", "sessions.give_back"),
+        (),
+    ),
     "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),
     "kohakuterrarium.studio.manage.afar.there": (
         (
@@ -137,6 +141,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.raising.ops": (
         (
+            "raising.add_creature",
+            "raising.back_to_one",
             "raising.before",
             "raising.begun",
             "raising.compare",
@@ -149,12 +155,22 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.look",
             "raising.marks",
             "raising.open",
+            "raising.remove_creature",
             "raising.rename",
             "raising.restore",
             "raising.say_to_both",
             "raising.start_over",
             "raising.wake",
             "raising.work_in",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.raising.facts.ops": (
+        (
+            "raising.changed",
+            "raising.sizes",
+            "raising.skills",
+            "raising.use_tool",
         ),
         (),
     ),
@@ -228,6 +244,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
+    "kohakuterrarium.studio.node.programs": (
+        ("programs.look", "programs.prepare"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.asking": (
         ("approvals.choose_for_one", "approvals.of_one"),
         (),
@@ -250,10 +270,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "kohakuterrarium.studio.node.sessions.rooms": (
         (
+            "rooms.attention_join",
+            "rooms.attention_read",
             "rooms.decide",
             "rooms.decisions",
             "rooms.find",
             "rooms.read",
+            "rooms.read_now",
             "rooms.states",
             "rooms.stop",
             "rooms.team_join",

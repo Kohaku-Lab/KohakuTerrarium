@@ -17,6 +17,7 @@ SESSION = "kt"
 # Names of the driver's own tools and values, which no step of a creature has.
 OF_THE_DRIVER = re.compile(
     r"delivery_mode|element_token|window_id|type_text|set_value|hotkey|press_key"
+    r"|bring_to_front|invoke_menu|get_window_state"
 )
 SENTENCE_ENDS = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 

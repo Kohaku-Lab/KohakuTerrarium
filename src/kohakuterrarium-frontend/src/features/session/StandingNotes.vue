@@ -4,7 +4,7 @@
       <span class="i-carbon-warning-alt shrink-0 mt-0.5 text-coral-shadow dark:text-coral-light" />
       <div class="min-w-0 flex-1 break-words text-warm-700 dark:text-warm-200">
         <p class="m-0">{{ failed(guard) }}</p>
-        <p class="m-0 mt-0.5 font-mono kt-text-caption text-warm-600 dark:text-warm-400 max-h-[20vh] overflow-y-auto">{{ guard.error }}</p>
+        <p class="m-0 mt-0.5 font-mono kt-text-caption text-warm-600 dark:text-warm-400 max-h-[20vh] overflow-y-auto">{{ inPageLanguage(guard, "error") }}</p>
         <p v-if="guard.within || guard.locked" class="m-0 mt-0.5 kt-text-caption text-warm-600 dark:text-warm-400">{{ guard.within ? t("standing.within", { agent: guard.within }) : t("standing.locked", { setting: UNLOCK }) }}</p>
       </div>
       <button v-if="!guard.within && !guard.locked" type="button" :class="ACT" :disabled="busy" data-test="standing-off" @click="switchOff(guard)">{{ t("standing.off") }}</button>
@@ -34,6 +34,7 @@ import { useStanding } from "@/features/session/model/useStanding"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { moduleAPI, sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { inPageLanguage } from "@/platform/api/said"
 
 /**
  * What stands over the creatures of a session until the user acts: a plugin that guards calls

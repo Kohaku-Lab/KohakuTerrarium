@@ -286,12 +286,13 @@ parameter receives the `ToolContext`.
 What the function returns becomes text. Return an `ImagePart`, or a list with
 parts in it (`["Here it is:", ImagePart(url=...)]`), to show the model a picture.
 
-- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`:
+- `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False) -> FunctionTool | decorator`:
   works as `@tool`, `@tool(name=..., description=...)`, or a direct
   call `tool(existing_fn)`. The network keywords set the same-named
   `BaseTool` attributes the sandbox plugin gates on (see
   [Custom modules](../guides/custom-modules.md#network-use)).
-- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False)`: the class behind it.
+  `changes_nothing` is `True`, or a function of the arguments, for calls that need no approval.
+- `FunctionTool(fn, *, name=None, description=None, execution_mode=..., url_arguments=(), network_hosts=(), network_access=False, changes_nothing=False)`: the class behind it.
 
 ```python
 import kohakuterrarium as kt
@@ -436,6 +437,15 @@ Creature CRUD:
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove; may
   auto-split the graph (`split=False` keeps it one). Its children and channels go to its
   creator; `subtree=True` removes everything below it too.
+- `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`:
+  a second creature with the same conversation, settings and notes, in the same
+  graph; the first one is not interrupted. It needs a session. It begins after
+  `turn`, else with everything up to now. `folder` is `"own"` (a worktree of the
+  Git project), `"same"`, or empty for the first where there can be one. `task`
+  is said to the new one, `word` to the first. See
+  [One creature becomes two](../guides/become-two.md).
+- `await engine.give_back(bud) -> Creature`: it writes down what its original should
+  know and leaves. Returns the original, before that turn is over.
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`:
   change how many creatures may live below it (`limit`), or below each one of its
   whole line (`first`, `ratio`). `"unlimited"` removes a limit, `"default"` clears

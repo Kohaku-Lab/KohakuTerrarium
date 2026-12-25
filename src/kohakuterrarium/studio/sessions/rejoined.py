@@ -56,6 +56,7 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
         if node_id not in service.unanswered_nodes():
             if await carry_out(service):
                 creatures = await service.list_creatures()
+            _leave_taken(service, node_id)
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             if service.team_names is not None:
@@ -81,7 +82,8 @@ async def stop_returned(
         forget_graphs(service, [session_id])
         return
     if session_id not in meta:
-        await _enter(service, node_id, await service.list_creatures())
+        there = await service.list_creatures(nodes={node_id})
+        await _enter(service, node_id, there)
     await stop_members(service, [session_id], **how)
 
 
@@ -173,6 +175,19 @@ async def _facts_of(
     except Exception as exc:  # noqa: BLE001 - a worker without the operation
         logger.info("worker does not describe its sessions", error=str(exc))
         return {session_id: {} for session_id in session_ids}
+
+
+def _leave_taken(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Give up the sessions of a worker that somebody took while it was away without
+    asking this host, as ``kt resume --here`` in a terminal does."""
+    known, homes = meta_for(service), graph_homes(service)
+    for graph_id, meta in list(known.items()):
+        if meta.get("on_node") != node_id or homes.get(graph_id) != node_id:
+            continue
+        if is_being_resumed(service, graph_id):
+            continue
+        if retire_taken(service, node_id, graph_id):
+            del known[graph_id]
 
 
 async def _enter(

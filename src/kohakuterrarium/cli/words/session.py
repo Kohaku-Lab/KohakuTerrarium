@@ -132,6 +132,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Auf {node} ist kein Arbeitsordner bekannt",
     ),
     # Resume
+    "No session fits '{query}'. All of them: {command}": (
+        "找不到符合「{query}」的工作階段。全部列表：{command}",
+        "找不到符合“{query}”的会话。全部列表：{command}",
+        "「{query}」に合うセッションがありません。一覧: {command}",
+        "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
+        "Keine Sitzung passt zu „{query}“. Alle: {command}",
+    ),
+    "{n} picture of this session is no longer there:": (
+        "這個工作階段有 {n} 張圖片已經不在了：",
+        "这个会话有 {n} 张图片已经不在了：",
+        "このセッションの画像が {n} 枚なくなっています：",
+        "이 세션의 그림 {n}개가 더 이상 없습니다:",
+        "{n} Bild dieser Sitzung ist nicht mehr da:",
+    ),
+    "{n} pictures of this session are no longer there:": (
+        "這個工作階段有 {n} 張圖片已經不在了：",
+        "这个会话有 {n} 张图片已经不在了：",
+        "このセッションの画像が {n} 枚なくなっています：",
+        "이 세션의 그림 {n}개가 더 이상 없습니다:",
+        "{n} Bilder dieser Sitzung sind nicht mehr da:",
+    ),
+    "turn {n}": ("第 {n} 回合", "第 {n} 回合", "ターン {n}", "턴 {n}", "Runde {n}"),
     "Resume cancelled.": (
         "已取消，沒有繼續工作階段。",
         "已取消，没有继续会话。",
@@ -146,19 +168,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "\n중단됨",
         "\nUnterbrochen",
     ),
-    "The folder of this session is gone: {path}. Name another one with --pwd.": (
-        "這個工作階段的資料夾不見了：{path}。用 --pwd 指定另一個。",
-        "这个会话的文件夹不见了：{path}。用 --pwd 指定另一个。",
-        "このセッションのフォルダーがありません: {path}。--pwd で別のものを指定してください。",
-        "이 세션의 폴더가 없습니다: {path}. --pwd로 다른 폴더를 지정하세요.",
-        "Den Ordner dieser Sitzung gibt es nicht mehr: {path}. Nenne einen anderen mit --pwd.",
+    "The folder of this session is not on this computer: {path}. Name another one with --pwd.": (
+        "這台電腦上沒有這個工作階段的資料夾：{path}。用 --pwd 指定另一個。",
+        "这台电脑上没有这个会话的文件夹：{path}。用 --pwd 指定另一个。",
+        "このセッションのフォルダーはこのコンピューターにありません: {path}。--pwd で別のものを指定してください。",
+        "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}. --pwd로 다른 폴더를 지정하세요.",
+        "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}. Nenne einen anderen mit --pwd.",
     ),
-    "The folder of this session is gone: {path}": (
-        "這個工作階段的資料夾不見了：{path}",
-        "这个会话的文件夹不见了：{path}",
-        "このセッションのフォルダーがありません: {path}",
-        "이 세션의 폴더가 없습니다: {path}",
-        "Den Ordner dieser Sitzung gibt es nicht mehr: {path}",
+    "The folder of this session is not on this computer: {path}": (
+        "這台電腦上沒有這個工作階段的資料夾：{path}",
+        "这台电脑上没有这个会话的文件夹：{path}",
+        "このセッションのフォルダーはこのコンピューターにありません: {path}",
+        "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}",
+        "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}",
     ),
     "Go on in which folder? (Enter leaves) ": (
         "要在哪個資料夾繼續？（按 Enter 離開）",

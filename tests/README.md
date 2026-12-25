@@ -135,7 +135,7 @@ small disk of its own, which `KT_TEST_SMALL_DISK` names (CI mounts one); without
 `tests/unit/cli/documented/` reads every `kt` command line in `README*`,
 `docs/` and `examples/` (code blocks, inline code, comments of example
 files) and checks its words against the parser; nothing is run. It also
-checks that each language's `reference/cli.md` covers every command and flag.
+checks that the reference of `kt` in each language covers every command and flag.
 
 A line that shows something else on purpose, such as a command of an older
 version, takes the words `kt-docs: skip` and a reason, in a comment at its end
@@ -189,6 +189,15 @@ same places as the marker above:
 ```markdown
 <!-- docs-link: skip: a page of the next release -->
 ```
+
+### Paths in the documentation
+
+`tests/unit/docs/paths/` reads every path in backticks: in the READMEs, in
+`docs/<language>/dev` and `concepts`, and elsewhere those that begin with a
+folder of the repository. Each has to name a file or folder, seen from the
+root, `src/kohakuterrarium`, the page's `src`, `tests` and its tiers, or the
+folder of the document or one above it; a README may shorten what lies below
+it. What a build or a KT that runs makes is listed as `MADE` in `reading.py`.
 
 ## The three tiers: what each one actually is
 
@@ -295,16 +304,16 @@ Each mirrors how the **real consumer** drives that folder.
 | File | Folder | The workflow it runs | Real consumer it mirrors |
 |---|---|---|---|
 | `creature/test_core.py` | `core/` | build an `Agent` → inject input → controller loop → direct + background tool dispatch → sub-agent dispatch → output routing → compaction → termination → interrupt → history ops | `terrarium/creature/host.py`, `bootstrap/agent_init.py` |
-| `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/factory.py`, `core/agent.py.__init__` |
-| `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/persistence.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
+| `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/creature/host.py`, `core/agent/construct.py` |
+| `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/session/autosession.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
 | `teams/test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
 | `machines/test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
 | `server/test_studio.py` | `studio/` | `Studio` façade → catalog → editors create workspace creature → sessions start+chat → persistence save/resume/fork → identity → attach | `api/routes/*`, `cli/*` |
 | `server/test_api.py` | `api/` | `create_app()` + `TestClient` → create session → WS chat → settings → history → hot-plug → save/resume → delete | frontend `platform/api/api.js` call sequence |
-| `creature/test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent_*` invokes |
-| `creature/test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `core/agent_init`, `bootstrap` |
+| `creature/test_modules.py` | `modules/` | load real plugin/tool/trigger/subagent/output/user_command modules into a real `Agent` → exercise each protocol through a real turn | `bootstrap/*` loads, `core/agent/` invokes |
+| `creature/test_prompt.py` | `prompt/` | assemble a real agent's system prompt through the aggregator → on-demand `##info##` skill load → template rendering | `bootstrap/agent_init.py` |
 | `creature/test_parsing.py` | `parsing/` | feed real streamed LLM output through `StreamParser` across chunk boundaries → exact tool-call/command/text events | `core/controller/controller.py` |
-| `creature/test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller`, `core/agent_handlers` |
+| `creature/test_commands.py` | `commands/` | a real controller turn emits `##info##` / `##read##` → command resolves docs/skills into the conversation | `core/controller/controller.py` |
 | `creature/test_mcp.py` | `mcp/` | real in-process stdio MCP server → connect → list → call → disconnect, cross-task as `core/agent/mcp.py` drives it | `core/agent/mcp.py` |
 | `teams/test_compose.py` | `compose/` | build real `>>` / `&` / `\|` / `*` pipelines over engine-backed runnables and run them | user code (compose is a public API) |
 | `server/test_serving.py` | `serving/` | `KohakuManager` + `AgentSession` → create session → stream chat → lifecycle | `api/`, `compose/` |
@@ -378,7 +387,7 @@ Covered by e2e where possible, manual testing otherwise.
 | Path | Reason |
 |---|---|
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
-| `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
+| `terminal/rich/`, `terminal/textual/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
 | `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/terminal/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |

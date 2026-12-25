@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import WHOSE
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
@@ -83,7 +84,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 20 has the words of a message with pictures, or their names, without marks.
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
-SCHEMA_VERSION = 23
+# Version 24 has who gave a session, and the answer to a question by its option alone.
+SCHEMA_VERSION = 24
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
@@ -117,11 +119,14 @@ def _given(meta: dict[str, Any], turn: int) -> dict[str, Any]:
 
 
 def _raised_in(meta: dict[str, Any]) -> dict[str, str]:
-    """The ``folder`` of the creature that Studio raised there, and as which ``part``."""
+    """The ``folder`` of the creature that Studio raised there, its id as ``creature``, and
+    as which ``part``."""
     mark = meta.get("started_by")
     if not isinstance(mark, dict) or mark.get("kind") != STUDIO:
         return {}
-    return {"folder": str(mark.get("id") or ""), "part": str(mark.get("call") or "")}
+    whose = {WHOSE: str(mark[WHOSE])} if mark.get(WHOSE) else {}
+    part = str(mark.get("call") or "")
+    return {"folder": str(mark.get("id") or ""), "part": part, **whose}
 
 
 def _cut_off_in(meta: dict[str, Any], runs: Mapping[str, dict]) -> list[dict]:
@@ -474,6 +479,7 @@ class SessionIndexEntry:
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,
+            "given_by": str(self.given.get("by") or ""),
         }
         return {name: split_words(text) for name, text in columns.items()}
 

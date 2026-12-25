@@ -31,6 +31,14 @@ class EventIdMap:
         self._ids[source] = destination
         self._order.append(source)
 
+    def up_to(self, event_id: int) -> "EventIdMap":
+        """The part for the source events with an id of at most ``event_id``."""
+        found = EventIdMap()
+        for source in self._order:
+            if source <= event_id:
+                found.add(source, self._ids[source])
+        return found
+
     def exact(self, event_id: Any) -> int | None:
         """The copy of one event, or None when it was not copied."""
         return self._ids.get(event_id) if _is_id(event_id) else None

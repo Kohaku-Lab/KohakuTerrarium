@@ -173,6 +173,14 @@ def test_a_session_is_found_by_part_of_a_sentence(idx, typed, found):
     assert names == (["a"] if found else [])
 
 
+def test_a_session_is_found_by_who_gave_it(idx):
+    given = _entry(filename="a.kohakutr", preview="Plan the trip")
+    given.given = {"kind": "session", "by": "mira", "asked": ""}
+    idx.upsert(given)
+    idx.upsert(_entry(filename="b.kohakutr", preview="Plan the trip"))
+    assert [row["name"] for row in idx.list(search="mira").rows] == ["a"]
+
+
 class TestMutations:
 
     def test_the_same_text_is_not_indexed_again(self, idx, monkeypatch):

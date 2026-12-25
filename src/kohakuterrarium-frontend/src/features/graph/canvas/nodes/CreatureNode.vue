@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']" :data-control="`graph.node:${c.name}`">
     <NodePorts :node-id="id" kind="creature" :name="c.name" :direction="data.direction" :lit="data.litPort" />
 
     <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />

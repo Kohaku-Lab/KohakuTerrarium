@@ -46,6 +46,8 @@ class _World:
         self.started: list[NodeOrder] = []
         self.current = None
         self.at_work: set[str] = set()
+        # The boot ids of the processes that did not end in order.
+        self.broke_off: list[str] = []
         self.fails = self.no_order = False
         # Set while a process takes as long to end as a test wants.
         self.slow: asyncio.Event | None = None
@@ -55,16 +57,21 @@ class _World:
         self.keeper = NodeKeeper(
             self.laboratory,
             self._order,
-            at_work=lambda _boot: set(self.at_work),
+            at_work=self._work_of,
             clock=self.clock,
         )
         self.seen = []
         self.keeper.on_change.append(lambda status: self.seen.append(status.state))
 
+    def _work_of(self, boot_id):
+        self.broke_off.append(boot_id)
+        return set(self.at_work)
+
     async def _order(self, why, left_out):
         if self.no_order:
             raise RuntimeError("no place to connect to")
-        return NodeOrder("folder", why=why, left_out=left_out)
+        boot = f"boot-{len(self.started) + 1}"
+        return NodeOrder("folder", why=why, left_out=left_out, boot_id=boot)
 
     def _start(self, order):
         if self.fails:
@@ -360,3 +367,29 @@ async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch, tro
 async def test_the_order_reaches_the_process_as_it_was():
     order = NodeOrder("s", port=5, token="t", why=AGAIN, left_out=("x",))
     assert NodeOrder.from_line(order.to_line()) == order
+
+
+async def test_a_process_that_hangs_is_restarted_only_when_asked(monkeypatch):
+    """Its turn does not begin again by itself: the same step would hold it up again."""
+    monkeypatch.setenv("KT_LOOP_END_SECONDS", "60")
+    world = _World(monkeypatch)
+    keeper = world.keeper
+    keeper.start()
+    await asyncio.wait_for(keeper.ready(), 5)
+    await wait_until(lambda: keeper.status.state == "ready")
+    world.laboratory.silence = 30
+    assert (keeper.status.state, keeper.status.hangs) == ("busy", False)
+    world.laboratory.silence = 75
+    assert (keeper.status.state, keeper.status.hangs) == ("busy", True)
+    assert len(world.started) == 1
+    restart = asyncio.create_task(keeper.restart())
+    await wait_until(lambda: len(world.started) == 2)
+    world.laboratory.silence = 0
+    await restart
+    await wait_until(lambda: keeper.status.state == "ready")
+    assert not keeper.status.hangs and world.started[-1].why == AFTER_CRASH
+    # What it cut off is told as the end of this process, that of a restart in order not.
+    await keeper.restart()
+    await wait_until(lambda: len(world.started) == 3)
+    assert world.broke_off == ["boot-1"]
+    await keeper.stop()

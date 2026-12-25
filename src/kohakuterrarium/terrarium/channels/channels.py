@@ -28,6 +28,9 @@ from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
+from kohakuterrarium.terrarium.attention.earlier import give_earlier
+from kohakuterrarium.terrarium.attention.stamp import stamp
+from kohakuterrarium.terrarium.attention.watch import follow_rule
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -42,7 +45,6 @@ from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
-from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -52,9 +54,6 @@ if TYPE_CHECKING:
     )
 
 logger = get_logger(__name__)
-
-HOW_TO_READ = "read them with `group_channel`, action `read`"
-
 
 # Environment registration key for the Drive runtime handle. Registered
 # only on a Drive-enabled engine's graph environments; the self-service
@@ -196,7 +195,14 @@ def _ensure_channel_persistence(
         found = await store.run(store.find_channel_message, channel.name, message_id)
         return found[1] if found else None
 
+    def _stamp(message: Any) -> None:
+        live = engine_ref()
+        gid = getattr(channel, "_terrarium_graph_id", None)
+        if live is not None and gid:
+            stamp(live, gid, channel.name, message)
+
     channel.on_send(_persist)
+    channel.before_send = _stamp
     channel.find_recorded = _find_recorded
     channel._terrarium_persistence_installed = True
 
@@ -279,6 +285,7 @@ def inject_channel_trigger(
         ignore_sender_id=ignore_sender_id,
         registry=registry,
     )
+    follow_rule(agent, trigger)
     trigger_id = f"channel_{subscriber_id}_{channel_name}"
 
     _teardown_existing_trigger(agent, trigger_id)
@@ -294,33 +301,6 @@ def inject_channel_trigger(
         trigger_id=trigger_id,
     )
     return trigger_id
-
-
-def tell_of_earlier(engine: "Terrarium", creature: Any, channel_name: str) -> None:
-    """Have the first message a new listener gets say that there are earlier ones."""
-    trigger = creature.agent.trigger_manager._triggers.get(
-        f"channel_{record_key(creature)}_{channel_name}"
-    )
-    if trigger is None:
-        return
-    store = readable_store(engine, creature.graph_id)
-    if store is not None:
-        count = len(store.get_channel_message_keys(channel_name))
-    else:
-        registry = engine._environments[creature.graph_id].shared_channels
-        count = len(registry.get(channel_name).history)
-
-    def note() -> str:
-        # Another machine may have more than is recorded here.
-        adapter = getattr(engine, "_broadcast_adapter", None)
-        links = adapter.links_of(creature.graph_id) if adapter is not None else {}
-        if any(channel_name in shared for shared in links.values()):
-            return f"(The channel may have earlier messages; {HOW_TO_READ}.)"
-        if not count:
-            return ""
-        return f"(Earlier messages in the channel: {count}; {HOW_TO_READ}.)"
-
-    trigger.first_note = note
 
 
 def restore_listen_triggers(creature: Any) -> list[str]:
@@ -580,7 +560,7 @@ def _connect(
         )
     if channel_name not in receiver_creature.listen_channels:
         receiver_creature.listen_channels.append(channel_name)
-        tell_of_earlier(engine, receiver_creature, channel_name)
+        give_earlier(engine, receiver_creature, channel_name)
     if channel_name not in sender_creature.send_channels:
         sender_creature.send_channels.append(channel_name)
 

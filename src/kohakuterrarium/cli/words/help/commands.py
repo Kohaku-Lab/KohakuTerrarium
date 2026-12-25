@@ -75,12 +75,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "폴더나 세션 파일을 데스크톱 앱에서 열기",
         "Ordner oder Sitzungsdateien in der Desktop-App öffnen",
     ),
-    "Invite an agent outside KT (Claude Code, Codex, ...) into a session": (
-        "邀請 KT 外面的 agent（如 Claude Code、Codex）加入工作階段",
-        "邀请 KT 外面的 Agent（如 Claude Code、Codex）加入会话",
-        "KT の外のエージェント（Claude Code、Codex など）をセッションに招待",
-        "KT 밖의 에이전트(Claude Code, Codex 등)를 세션에 초대",
-        "Einen Agenten außerhalb von KT (Claude Code, Codex, ...) in eine Sitzung einladen",
+    "Connect Claude Code, Codex, agy and others": (
+        "連接 Claude Code、Codex、agy 等",
+        "连接 Claude Code、Codex、agy 等",
+        "Claude Code、Codex、agy などをつなぐ",
+        "Claude Code, Codex, agy 등 연결",
+        "Claude Code, Codex, agy und andere verbinden",
     ),
     "Run KT tools as an authenticated remote MCP server": (
         "把 KT 的工具開成要驗證的遠端 MCP 伺服器",

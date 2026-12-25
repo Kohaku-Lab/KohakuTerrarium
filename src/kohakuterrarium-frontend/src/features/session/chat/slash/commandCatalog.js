@@ -35,7 +35,7 @@ const GROUPS = [
       stop: "more",
       start: "more",
       memory: "more",
-      triggers: "nothing",
+      triggers: "more",
       exit: "nothing",
     },
   },

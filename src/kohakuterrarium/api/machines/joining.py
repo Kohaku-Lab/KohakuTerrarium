@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.nodes.worker_tokens import (
 )
 from kohakuterrarium.api.deps import awake_services, node_of
 from kohakuterrarium.api.machines.choice import HERE, HOME, Choice, ChoiceFile
+from kohakuterrarium.api.machines.former_address import FormerAddress
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.handshake import NotYetError
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -80,6 +81,7 @@ class Joining:
         self.version = 0
         self._app = app_state
         self._file = ChoiceFile(path)
+        self._former = FormerAddress(path.with_name(f"{path.stem}_address.json"))
         self._choice = Choice()
         self._find_address = find_address
         self._is_here = is_here
@@ -90,13 +92,15 @@ class Joining:
 
     async def start(self) -> None:
         """Open what the start command says, which may raise, or what was open last."""
+        await asyncio.to_thread(self._former.read)
         if self.given:
             await self._listen(*parse_bind(self._app.lab_bind))
-            return
-        self._choice = await asyncio.to_thread(self._file.read)
-        if self._choice.on:
-            async with self._changing:
-                await self._follow()
+        else:
+            self._choice = await asyncio.to_thread(self._file.read)
+            if self._choice.on:
+                async with self._changing:
+                    await self._follow()
+        await self._note_address()
         self._watching = asyncio.create_task(self._watch())
 
     async def stop(self) -> None:
@@ -124,6 +128,7 @@ class Joining:
             await asyncio.to_thread(self._file.write, choice)
             self._choice = choice
             await self._follow()
+            await self._note_address()
 
     @property
     def address(self) -> str | None:
@@ -159,6 +164,7 @@ class Joining:
             "port": self._choice.port,
             "own_address": self._choice.address,
             "home_address": self._find_address(),
+            "former_addresses": self._former.told(),
             "machines": machines,
             "creatures": creatures,
         }
@@ -175,15 +181,26 @@ class Joining:
         return machines, creatures
 
     async def _watch(self) -> None:
-        """Try again what did not open, and leave an address this computer lost."""
+        """Try again what did not open, and leave an address this computer lost.
+
+        One given at the start stays open where it is; only what it is called is noted.
+        """
         while True:
             await asyncio.sleep(self._look_seconds)
             async with self._changing:
                 try:
-                    if self.state == "waiting" or self._is_lost():
+                    if not self.given and (self.state == "waiting" or self._is_lost()):
                         await self._follow(anew=True)
+                    await self._note_address()
                 except Exception:
                     logger.exception("The address for machines was not looked at")
+
+    async def _note_address(self) -> None:
+        # Open everywhere while there is no network: nobody joins at the loopback.
+        if self._bound and self._bound[0] in WILDCARDS and not self._find_address():
+            return
+        if await asyncio.to_thread(self._former.note, self.address):
+            self.version += 1
 
     def _is_lost(self) -> bool:
         if self._bound is None or self._bound[0] in WILDCARDS:

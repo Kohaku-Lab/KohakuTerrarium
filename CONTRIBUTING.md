@@ -225,7 +225,7 @@ Before opening the PR:
 
 We removed the inline code snippets from this document on purpose; they drift from reality every release. Use the existing implementations as the source of truth:
 
-- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `files/glob.py` or `files/grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
+- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `src/kohakuterrarium/builtins/tools/files/glob.py` or `src/kohakuterrarium/builtins/tools/files/grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
 - **A built-in sub-agent**: read [`src/kohakuterrarium/builtins/subagents/README.md`](src/kohakuterrarium/builtins/subagents/README.md) and use an existing config such as `explore.py` or `summarize.py` as the template. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/subagents/`](src/kohakuterrarium/builtin_skills/subagents/).
 - **An LLM preset**: see `src/kohakuterrarium/llm/presets/README.md`, or use `kt config llm add` to register a user preset.
 - **An example agent or terrarium**: copy an existing folder under `examples/agent-apps/` or `examples/terrariums/` and adapt the config + system prompt.

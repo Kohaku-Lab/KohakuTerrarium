@@ -183,6 +183,11 @@ def _step_back(s: KeyState) -> str:
     return "clear" if s.draft else ""
 
 
+def _node(s: KeyState) -> str:
+    words = {"hangs": "restart the creatures", "stopped": "start again"}
+    return words.get(s.node, "") if _free(s) else ""
+
+
 def _stop(s: KeyState) -> str:
     base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
     return "stop" if base and s.stops else ""
@@ -190,6 +195,14 @@ def _stop(s: KeyState) -> str:
 
 # in the order the key line fills up: what fits is shown from the first on
 KEYS = (
+    Key(
+        "alt+n",
+        "when all creatures of the server do not answer: restart them",
+        EVERYWHERE,
+        (("alt+n", "restart_node"),),
+        _node,
+        rare=True,
+    ),
     Key(
         "alt+t",
         "while the service of a model does not answer: ask it now",
@@ -284,7 +297,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "change the channel, or how many the creature may spawn",
+        "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
@@ -324,10 +337,10 @@ KEYS = (
     ),
     Key(
         "i",
-        "invite an agent outside KT; who was invited",
+        "connect Claude Code, Codex, agy …; who is here",
         GRAPH,
         (("i", "graph_invite"),),
-        _can("invite", "invite agent"),
+        _can("invite", "connect agent"),
         page="graph",
     ),
     Key(
@@ -336,6 +349,22 @@ KEYS = (
         GRAPH,
         (("p", "graph_look"),),
         _can("look", "picture"),
+        page="graph",
+    ),
+    Key(
+        "d",
+        "let the creature become two, with the same past",
+        GRAPH,
+        (("d", "graph_two"),),
+        _can("two", "become two"),
+        page="graph",
+    ),
+    Key(
+        "g",
+        "have the second one tell the first what it learned, and leave",
+        GRAPH,
+        (("g", "graph_back"),),
+        _can("back", "give back"),
         page="graph",
     ),
     Key(
@@ -600,6 +629,13 @@ KEYS = (
         "ctrl+c",
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
+    ),
+    Key(
+        "alt+l",
+        "end the short lesson above the input",
+        EVERYWHERE,
+        (("alt+l", "end_lesson"),),
+        rare=True,
     ),
     Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(

@@ -58,6 +58,8 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生的事，由旧到新。会话没有保存时为空。 |
 | `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用；路径会写成完整的，KT 知道文件夹搬过家时也不变；没有就是设置的名字）、`project_key`、`working_dir`、`called`（现在的名字）。 |
 | `await memory()` | `list[MemoryNote]`：生物现在有的笔记，包括会话的、团队的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 为 `False` 表示在会话开始和压缩之后，生物只拿到笔记的名字或开头。 |
+| `await sessions(ids)` | `dict[str, SessionInfo]`：插件记着的那些会话后来怎么样了，每个 id 一项。见[下文](#插件记着的会话)。 |
+| `await drives()` | `list[DriveInfo]`：生物正在做的目标与其他 Drive，由旧到新，已结束的也在内。各有 `drive_id`、`kind`（目标为 `goal`）、`title`、`status`、`objective`（目标要达成什么）、`stopped`（进行中或受阻的为什么没有下一轮，否则为空）、`created`、`changed`。 |
 | `data_dir()` | 插件放文件的文件夹，比会话活得久：`<账户数据>/plugins/<插件名>`，不存在就创建。没有账号时在设置目录里。UI owner 用 `context.data_dir` 拿到同一个文件夹。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物没有可用的模型时为 `None`。由调用者关闭 `llm`。 |
 | `record_usage(role, usage, llm=None)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名义算进会话总量，不算作生物的上下文。`llm` 是所问的模型：给了它，这些 Token 才有费用。 |
@@ -74,14 +76,40 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `source` | slip 是谁加的：插件或 KT 某部分的名字。记忆项目则是它的位置：`session`、`team`（整个图共享的笔记）或 `kept`（以后的会话也有的笔记）；各处可以各有一条同名的。生物的记录里只有它自己或它的用户改过的团队笔记。用户的消息则是从哪里来：`chat`、`cli`、`mcp`、`programmatic`，或其他前端给的名字。没有记录的会话为 `unknown`。 |
 | `ok` | 调用失败或被停止时为 `False`。 |
 | `visible` | 生物的上下文里是否还有它：没有被压缩掉，也没有被清除。 |
+| `written_by` | `sender` 为 `user` 的消息：写的人不是这里的用户，而是把会话送给他的人时，是那个人的名字；否则为空。 |
+| `pearls` | 一次工具调用做出或修改的珍珠，各是一个 `PearlRef`：`pearl_id`、`number`（版本，和页面上显示的一样）、`kind`、`title`。用户删掉的不在内。KT 3.0 之前记录的调用只有当时显示的图片。 |
 
 其他生物的消息就是这只生物读到的原文。KT 3.0 之前记录的会话只有缩短过的内容。
+
+### 插件记着的会话
+
+在 `data_dir()` 里有文件的插件，可能比用户更久地记得一个会话。引用之前先问：
+
+```python
+known = await context.sessions(self.notes)          # 它记下的 id，按会话
+for session_id, info in known.items():
+    if info.state == "deleted":
+        self.forget(session_id)
+```
+
+生物所在会话的 id 是 `context.session_store.load_meta()["session_id"]`。`SessionInfo` 的字段：
+
+| 字段 | 意思 |
+|---|---|
+| `session_id` | 你问的 id。 |
+| `state` | `saved`；`deleted`：用户删掉了，请忘掉从它知道的一切；或 `unknown`。 |
+| `hidden` | 用户是否在列表里把它收起来了。这时不要主动提起它；用户可能再把它放回来，所以留着你知道的。 |
+| `given_by` | 把副本送给用户的人的名字，否则为空。那个人写的消息在对话里有 `written_by`。 |
+
+`unknown` 不代表已删除。以下情况 KT 都会这样回答：会话是在文件管理器里或 KT 3.0 之前删掉的、放在 KT 不列出的文件夹里，以及工作节点连不到主机时的每一个会话。与别的会话合并过或拆分过的会话，只要还有一个带着它内容的会话在，就是 `saved`。分叉是独立的会话：分叉还是 `saved` 时，原来的可以是 `deleted`。在工作节点上由主机回答，因为列表在主机上。从别的电脑拿来、不是通过 KT 赠送的会话文件，不会说明是谁写的。
 
 同一个项目的所有子文件夹与 Git worktree 的 `project_key` 都相同，可以当文件夹名。
 
 把用户在选项里选的 `provider/model` 交给 `background_model()`，它就用那一个，不能用时会抛出错误。没有给的时候只用生物自己的供应商，所以内容不会送给还没看过它的人。顺序是：你标了 `background: true` 的模型（[设置](configuration.md)）、KT 所知该供应商与厂商的小模型、生物自己的模型并用最少的推理（`is_own`）。`parallel` 为 `False` 表示服务器不该同时收到另一个请求，请等轮次结束。
 
-`examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
+生物[分化成两只](../guides/become-two.md)时，新的那只一开始就有插件用 `set_state` 存在会话里的数据副本。只属于原来那只的 key（例如它花了多少），写在类属性 `not_for_buds = frozenset({"spent"})` 里。
+
+`examples/plugins/turn_journal.py` 用到 `memory()`、`sessions()`、`drives()` 以外的全部。
 
 ---
 

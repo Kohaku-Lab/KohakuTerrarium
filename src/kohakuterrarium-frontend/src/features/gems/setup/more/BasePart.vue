@@ -4,7 +4,7 @@
       <span :class="LABEL">{{ t("gems.setup.creature") }}</span>
       <el-select v-model="draft.creature" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.creature')" data-test="gem-creature">
         <el-option value="" :label="t('gems.setup.ownCreature')" />
-        <el-option v-for="one in creatures" :key="one.path" :value="one.path" :label="one.name" />
+        <el-option v-for="one in offered" :key="one.path" :value="one.path" :label="one.name" />
       </el-select>
       <span :class="HINT">{{ t("gems.setup.creatureHint") }}</span>
     </div>
@@ -21,13 +21,21 @@
 <script setup>
 import { computed } from "vue"
 
+import { nameOf } from "@/features/gems/model/diary"
 import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is made from, and how much of its conversation it keeps. */
-defineProps({ creatures: { type: Array, required: true } })
+const props = defineProps({ creatures: { type: Array, required: true } })
 const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
+
+// The one it has stays in the list, also before the others are there.
+const offered = computed(() => {
+  const path = draft.value.creature
+  if (!path || props.creatures.some((one) => one.path === path)) return props.creatures
+  return [...props.creatures, { path, name: nameOf(path) }]
+})
 
 const SIZES = [200_000, 400_000, 600_000]
 // One set elsewhere stays in the list; 0 is as much as the model holds.

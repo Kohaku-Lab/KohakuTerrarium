@@ -151,7 +151,7 @@ You do not need to declare these.
 
 ## How channels connect
 
-For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to. For a privileged creature the latter is every channel of the graph.
+For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that brings each message to the creature ([who reads it at once](#who-reads-at-once)). The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to. For a privileged creature the latter is every channel of the graph.
 
 Every creature has the `send_channel` tool. It takes `channel` and `message`; `reply_to` answers one message and
 quotes its beginning. Each message carries a short id for that.
@@ -161,11 +161,13 @@ quotes its beginning. Each message carries a short id for that.
 On the web page a channel is a chat room. Choose it under **Channels** in the list on the left of the session.
 
 - What you write reaches every creature that listens there. Your messages are on the right.
-- **@** picks a name to write into the message. It is text only: the others read the message as well.
+- **@** picks a name to write into the message. That creature reads it at once; the others get the message as well. `all` is everyone.
 - **Reply** on a message quotes it.
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
-- A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- A new member gets the earlier messages that are still open: of the last 200 those that nobody answered with
+  **Reply** and that name nobody else. One that names it, it reads at once; of the others the last 20 come with its next
+  turn. It can read all earlier messages itself with `group_channel`.
 - The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 - While somebody works there, a red stop stands beside the text field. It stops all of them at once, also a team that
   goes on answering itself. What they told each other until then stays, and they read it with your next message.
@@ -179,6 +181,19 @@ message with `decision` in `send_channel`; you mark any message with **Mark as d
 
 In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it, and `/find` shows its decisions and
 finds its messages. See [ktui](ktui.md#several-creatures).
+
+### Who reads at once
+
+Write `@name` to have one creature read your message at once, `@all` for everyone.
+Without a name those answer who are in the conversation; when nobody is, everyone
+reads it, and each of them is told who reads it too. To give work to one creature, name
+it: without a name, several may take it up. What creatures say without a name the others read a little later, together.
+Under a message, **Reads later** names them; press a name, or the line for all, and
+they read it now. In `kt ui`, `n` on a picked message or `/now` does the same.
+
+When it reads is set for a channel under its members, for one creature there with
+**When it reads...**, and for the whole KT in Settings → **Behaviour**. See
+[When a channel message is read](../reference/configuration.md#when-a-channel-message-is-read).
 
 ## Running a terrarium
 
@@ -257,6 +272,8 @@ The joined session keeps the name a person gave one of the two. If they gave non
 Routing operations such as channel wiring, group messaging, and output wiring resolve targets inside the caller's current logical graph. Prefer an exact runtime creature ID. A display or config name is accepted only when it is unique in that graph; ambiguous, stale, and foreign-graph targets are rejected. These operations never merge disconnected graphs implicitly: call `connect()` first with exact endpoints.
 
 The same mutations are available to the creatures inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_control_node`, `group_channel`, `group_wire`. A creature evolves its own team with them, a privileged node the whole graph. How far a team may grow is limited; see [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
+
+When the new member should know what a creature of the team already knows, let that creature [become two](become-two.md).
 
 Hot-plug is useful for provisioning ad-hoc specialists without restarting. Existing channels pick up the new listener; the new creature receives its channel topology in its system prompt.
 
@@ -362,7 +379,7 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
   - Add `output_wiring:` for the deterministic pipeline edge; the framework can't forget.
   - Strengthen the sender's prompt about the channel obligation (for conditional edges that must remain channel-based).
   Open the channel in ktui or on the web page to see the traffic live.
-- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its conversation prints the wiring).
+- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its conversation prints the wiring). **Reads later** under a message says that the creature has it and reads it with the next ones; `@name` has it read at once.
 - **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_channel`, add `{to: root, with_content: false}` to `output_wiring`.
 - **Wiring target doesn't receive anything.** Check that the target creature exists in the same terrarium and is running. Wiring resolves by creature name (or the magic `root` token); unknown / stopped targets are logged and skipped.
 - **Slow startup with many creatures.** Each creature starts its own LLM provider and trigger manager; expect roughly linear startup time.

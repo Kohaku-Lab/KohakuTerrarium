@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.multi_node.channels.reading import (
 )
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
 from kohakuterrarium.terrarium.multi_node.channels.replication import (
@@ -128,7 +129,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     TerrariumService,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
@@ -609,10 +610,16 @@ class MultiNodeTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_update_channel(
-            self, graph_id, name, description=description, closed=closed
+            self,
+            graph_id,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
@@ -1032,6 +1039,10 @@ class MultiNodeTerrariumService(
             await self._ensure_channel_replicated(
                 target_home, target_graph, channel, direction=direction
             )
+            if direction == "listen" and self._cluster_members_for(target_graph):
+                await send_earlier(
+                    self, target_graph, creature_id, channel, target_home
+                )
         await self._route_per_creature(
             creature_id,
             lambda svc: svc.wire_creature(

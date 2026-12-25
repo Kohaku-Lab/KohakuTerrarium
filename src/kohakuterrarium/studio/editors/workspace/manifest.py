@@ -243,15 +243,18 @@ def _entry_of(seq: Any, kind: str, name: str) -> dict | None:
     return None
 
 
-def list_creature(root_path: Path, name: str, *, listed: bool = True) -> None:
+def list_creature(
+    root_path: Path, name: str, *, listed: bool = True, kind: str = "creatures"
+) -> None:
     """Keep the creature list of the manifest true after one is made or deleted.
 
     A manifest without such a list needs none: every folder below ``creatures/`` counts.
+    With ``kind`` "terrariums" it is the list of the recipes.
     """
     manifest_path = _manifest_path(root_path)
     try:
         doc = load_manifest(manifest_path)
-        entries = doc.get("creatures")
+        entries = doc.get(kind)
     except Exception as e:
         logger.warning(
             "Cannot read the manifest", path=str(manifest_path), error=str(e)
@@ -262,12 +265,12 @@ def list_creature(root_path: Path, name: str, *, listed: bool = True) -> None:
     here = [
         entry
         for entry in entries
-        if manifest_entry_rel_path(entry, "creatures") == f"creatures/{name}"
+        if manifest_entry_rel_path(entry, kind) == f"{kind}/{name}"
     ]
     if listed == bool(here):
         return
     if listed:
-        append_entry(ensure_list(doc, "creatures"), {"name": name})
+        append_entry(ensure_list(doc, kind), {"name": name})
     for entry in here:
         entries.remove(entry)
     save_manifest(manifest_path, doc)

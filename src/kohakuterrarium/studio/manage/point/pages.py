@@ -31,9 +31,12 @@ class Guide:
 
     id: str
     steps: list[dict[str, Any]]
+    lesson: str = ""
     shown: bool = False
     at: int = 0
     ended: str = ""
+    # What the page says a lesson needs first, such as "session".
+    missing: str = ""
 
 
 @dataclass
@@ -71,6 +74,10 @@ class Page:
             self.asked.pop(number, None)
 
 
+def _told(guide: Guide) -> dict[str, Any]:
+    return {"guide": guide.id, "steps": guide.steps, "lesson": guide.lesson}
+
+
 class Pages:
     """The open pages of one account, and the last guides made for its user."""
 
@@ -87,17 +94,19 @@ class Pages:
     def last_guide(self) -> Guide | None:
         return next(reversed(self._guides.values()), None)
 
-    async def show(self, steps: list[dict[str, Any]]) -> Guide:
-        """Keep a guide and show it in the front page, if one is open."""
-        guide = Guide(secrets.token_urlsafe(6), steps)
+    async def show(self, steps: list[dict[str, Any]], lesson: str = "") -> Guide:
+        """Keep a guide and show it in the front page, if one is open.
+
+        The page has the words of a ``lesson`` itself, in its language.
+        """
+        guide = Guide(secrets.token_urlsafe(6), steps, lesson)
         self._guides[guide.id] = guide
         while len(self._guides) > KEPT:
             self._guides.popitem(last=False)
         if (page := self.front()) is not None:
-            answer = await page.ask(
-                {"type": "point", "guide": guide.id, "steps": steps}
-            )
+            answer = await page.ask({"type": "point", **_told(guide)})
             guide.shown = bool(answer and answer.get("shown"))
+            guide.missing = str((answer or {}).get("missing") or "")
         return guide
 
     async def follow(self, port: NodePort) -> None:
@@ -135,10 +144,8 @@ class Pages:
                     guide.ended = ended if ended in ("done", "closed") else ""
             case "take":
                 guide = self._guides.get(frame.get("guide"))
-                steps = [] if guide is None else guide.steps
-                page.port.put_nowait(
-                    {"type": "point", "guide": frame.get("guide"), "steps": steps}
-                )
+                told = _told(guide or Guide(str(frame.get("guide")), []))
+                page.port.put_nowait({"type": "point", **told})
                 if guide is not None:
                     guide.shown = True
 

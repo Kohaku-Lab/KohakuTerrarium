@@ -7,4 +7,3 @@ export const SymbiontRows = lazyView(() => import("@/features/symbionts/Symbiont
   beside: true,
   quiet: true,
 })
-export const SymbiontTab = lazyView(() => import("@/features/symbionts/page/SymbiontTab.vue"))

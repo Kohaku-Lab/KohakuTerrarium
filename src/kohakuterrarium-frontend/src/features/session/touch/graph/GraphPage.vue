@@ -1,7 +1,8 @@
 <template>
   <TouchPage :title="t('touch.lab.graph')" :sub="counts" :scroll="false" test-id="phone-tab-graph" @back="$emit('back')">
     <template v-if="columns === 1" #actions>
-      <button type="button" :class="ACTION" :aria-label="t('touch.graph.add')" data-test="graph-add" @click="ctx.openAdd('creature')"><span class="i-carbon-add text-xl" /></button>
+      <LessonEntry id="graph" />
+      <button type="button" :class="ACTION" :aria-label="t('touch.graph.add')" data-test="graph-add" data-control="session.add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add text-xl" /></button>
     </template>
     <GraphSurface v-if="columns === 2" class="flex-1 min-h-0" :store-key="`v2:${ctx.sessionId.value}`" :session-id="ctx.sessionId.value" lock-session />
     <template v-else>
@@ -10,14 +11,14 @@
       </div>
       <p v-if="!graph.columns.length" :class="NOTE">{{ live.error || t("touch.session.loading") }}</p>
       <GraphWords v-else-if="view === 'list'" class="flex-1 min-h-0" :graph="graph" @open="openLinks" />
-      <GraphMap v-else class="flex-1 min-h-0" :graph="graph" :selected="selected" :waiting="waiters" @select="selected = $event" />
+      <GraphMap v-else class="flex-1 min-h-0" :graph="graph" :selected="selected" :waiting="waiters" :asked="asked" @select="selected = $event" />
       <footer v-if="view === 'map' && picked" :class="FOOT" class="gap-1 min-h-14" data-test="graph-picked">
         <span class="flex-1 min-w-0 pl-2">
           <span class="block truncate text-[15px] leading-5 font-semibold text-warm-800 dark:text-warm-100">{{ picked.kind === "channel" ? `# ${picked.name}` : picked.name }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ picked.line }}</span>
         </span>
         <button v-if="picked.kind === 'creature'" type="button" :class="ACTION" :aria-label="t('touch.session.aboutCreature', { name: picked.name })" data-test="graph-about" @click="ctx.openSheet('agent', { name: picked.name })"><span class="i-carbon-information text-xl" /></button>
-        <button type="button" :class="ACTION" :aria-label="t('touch.graph.linksOf', { name: picked.name })" data-test="graph-links" @click="openLinks(selected)"><span class="i-carbon-connect text-xl" /></button>
+        <button type="button" :class="ACTION" :aria-label="t('touch.graph.linksOf', { name: picked.name })" data-test="graph-links" data-control="graph.links" @click="openLinks(selected)"><span class="i-carbon-connect text-xl" /></button>
         <button type="button" class="shrink-0 h-11 px-4 ml-1 rounded-xl bg-iolite text-white active:bg-iolite-shadow text-[15px] font-medium whitespace-nowrap" data-test="graph-chat" @click="openChat">{{ t("touch.graph.chat") }}</button>
       </footer>
       <footer v-else-if="view === 'map'" :class="FOOT" class="flex-wrap gap-x-4 gap-y-1 min-h-14 !px-4 text-[13px] text-warm-600 dark:text-warm-400" data-test="graph-legend">
@@ -43,6 +44,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
 import GraphMap from "@/features/session/touch/graph/GraphMap.vue"
@@ -72,7 +74,7 @@ const { columns } = useShellKind()
 const { t } = useI18n()
 const { absentLine } = useMachineTexts()
 const live = useGraphLiveStore()
-const { asks } = useSessionWaits(ctx)
+const { asks, left } = useSessionWaits(ctx)
 
 const view = ref("map")
 const selected = ref(null)
@@ -86,13 +88,14 @@ const graph = computed(() => phoneGraph(live.model, live.model.memberToSession?.
 const channels = computed(() => graph.value.rows.filter((row) => row.kind === "channel"))
 const counts = computed(() => (graph.value.columns.length ? `${t("touch.session.creatures")} ${graph.value.columns.length} · ${t("touch.session.channels")} ${channels.value.length}` : ""))
 const waiters = computed(() => waitersOf(asks.value))
+const asked = computed(() => waitersOf(left.value))
 const both = computed(() => channels.value.some((row) => row.cells.some((cell) => cell.send && cell.listen)))
 const legend = computed(() => [{ id: "sends", tone: AQUA }, { id: "listens", tone: AQUA }, ...(both.value ? [{ id: "both", tone: AQUA }] : []), ...["direct", "wire"].filter((kind) => graph.value.rows.some((row) => row.kind === kind)).map((id) => ({ id, arrow: true, tone: id === "wire" ? "text-sapphire dark:text-sapphire-light" : "text-sage" }))].filter((item) => item.arrow || channels.value.length))
 
 const picked = computed(() => {
   const creature = graph.value.columns.find((column) => column.id === selected.value)?.creature
   if (creature) {
-    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : creature.outage ? "outage.state" : STATES[creature.status] || "touch.session.idle"
+    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : creature.outage ? "outage.state" : STATES[creature.status] || (asked.value.includes(creature.name) ? "question.list" : "touch.session.idle")
     const line = creature.status === "away" ? absentLine(creature) : [t(state), creature.model].filter(Boolean).join(" · ")
     return { kind: "creature", name: creature.name, line }
   }

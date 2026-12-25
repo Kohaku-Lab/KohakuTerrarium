@@ -99,6 +99,7 @@ _GREETER_SERVER = '''\
 import os
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 mcp = FastMCP(
     "kt-greeter",
@@ -140,7 +141,7 @@ def card(name: str) -> str:
     return f"Dear {name}"
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
 def shout(text: str) -> str:
     """Return text uppercased."""
     if text == "crash":
@@ -769,6 +770,14 @@ class TestMcpIntegration:
         assert connected.output == (
             "Connected to greeter, 3 tools: greet, shout, explode"
         )
+
+        # --- approvals hear which tools the server calls read-only ------
+        reads = {
+            name: mcp_call.only_reads({"server": "greeter", "tool": name}, ctx)
+            for name in ("greet", "shout", "ghost")
+        }
+        assert reads == {"greet": False, "shout": True, "ghost": False}
+        assert not mcp_call.only_reads({"server": "ghost", "tool": "shout"}, ctx)
 
         # --- mcp_list overview is bounded: servers only, no tool dump ---
         overview = await mcp_list._execute({}, context=ctx)

@@ -21,13 +21,14 @@ from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.session.sync import SAVED_PATHS_FILE
+from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
 from kohakuterrarium.studio.persistence.artifacts.use import (
     count_files,
     has_files,
     is_shared,
     shown_elsewhere,
 )
+from kohakuterrarium.studio.persistence.deleted import note_deleted
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -42,6 +43,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _LINE = "deletions"
+_PARENTS = "parent_session_ids"
 
 
 @dataclass(frozen=True)
@@ -107,10 +109,31 @@ def session_ids(targets: Collection[Path]) -> set[str]:
     }
 
 
+def _every_id(targets: Collection[Path], copies: Collection[WorkerCopy]) -> set[str]:
+    """Every id that something may know the session by.
+
+    With it go those of the sessions that were joined in it, or that it was a part of.
+    """
+    ids = {one for copy in copies for one in copy.session_ids}
+    for path in targets:
+        ids.add(normalize_session_stem(path))
+        try:
+            meta = _meta(path)
+        except Exception as exc:  # noqa: BLE001 - its name is known all the same
+            logger.info("a deleted session is known by its name only", error=str(exc))
+            continue
+        ids |= {
+            str(one)
+            for one in (meta.get("session_id"), *(meta.get(_PARENTS) or ()))
+            if one
+        }
+    return ids
+
+
 def _meta(path: Path) -> dict[str, Any]:
-    """The id of a session and its machines; empty when its file is damaged."""
+    """What a session is and was called, and its machines; empty of a damaged file."""
     try:
-        return read_session_meta(path, keys=("session_id", *MACHINE_KEYS))
+        return read_session_meta(path, keys=("session_id", _PARENTS, *MACHINE_KEYS))
     except Exception as exc:
         if not shows_damage(exc):
             raise
@@ -173,6 +196,8 @@ def delete_saved(
     if artifacts and copies and shared is None:
         shared = is_shared(targets)
     also = artifacts and bool(copies) and not shared
+    if targets:
+        note_deleted(session_dir, _every_id(targets, copies))
     folders = [folder for p in targets if has_files(folder := artifacts_folder(p))]
     files = delete_session_files(
         session_name, session_dir, artifacts=artifacts, shared=shared

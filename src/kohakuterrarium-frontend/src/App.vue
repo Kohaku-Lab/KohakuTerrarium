@@ -19,10 +19,11 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <CreatureLook v-if="lookAsked" />
+    <BudDialog v-if="budAsked" />
     <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
-    <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
+    <HostsSheet v-if="hostPickerOpen" :first="hostPage" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
     <AdminTokenModal v-if="auth.pendingAdminPrompt" />
@@ -47,6 +48,7 @@ import UpdateProgress from "@/features/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/features/shell/macro/DesktopOpenHost.vue"
+import { budAsked } from "@/features/budding/asked"
 import { lookAsked } from "@/features/looks/choose/asked"
 import MacroShell from "@/features/shell/macro/MacroShell.vue"
 import ResumeImagesDialog from "@/features/shell/resume/ResumeImagesDialog.vue"
@@ -90,6 +92,7 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
+const BudDialog = lazyView(() => import("@/features/budding/BudDialog.vue"), { prefetch: false, beside: true, quiet: true })
 const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
@@ -167,11 +170,14 @@ useBuiltinCommands()
 
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell
-// component.  The chip dispatches ``kt-open-host-picker`` on click.
+// component.  The chip dispatches ``kt-open-host-picker`` on click;
+// ``detail.page`` names the page it opens on.
 const hostPickerOpen = ref(false)
+const hostPage = ref("list")
 const tabs = useTabsStore()
 
-function openHostPicker() {
+function openHostPicker(event) {
+  hostPage.value = event.detail?.page || "list"
   hostPickerOpen.value = true
 }
 
