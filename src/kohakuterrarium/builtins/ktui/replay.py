@@ -206,7 +206,8 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    view.render("user_message", content, pending_id, turn)
+                    by = [name] if (name := data.get("written_by")) else []
+                    view.render("user_message", content, pending_id, turn, *by)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
             case "text" | "text_chunk":

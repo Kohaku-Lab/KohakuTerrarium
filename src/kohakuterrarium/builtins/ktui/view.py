@@ -424,16 +424,20 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
 
     def _user_message(
-        self, text: str, pending_id: str | None = None, turn: int | None = None
+        self,
+        text: str,
+        pending_id: str | None = None,
+        turn: int | None = None,
+        by: str | None = None,
     ) -> None:
         self._assistant_end()
         if pending_id:
             self._queue_remove(pending_id)
         if turn is not None:
             self._turn = turn
-        node = self.doc.add(self._user_cell(text, turn))
+        node = self.doc.add(self._user_cell(text, turn, by))
         node.seal()
-        self.messages[node.id] = Message("user", text, turn, node)
+        self.messages[node.id] = Message("user", text, turn, node, by)
 
     def mark_versions(self, versions: dict[int, tuple[int, int]]) -> None:
         """Full screen: the messages in place say which version of their turn is shown."""
@@ -445,7 +449,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     def _redraw_message(self, message: Message) -> None:
         """A message of the user again in its place, with what its turn has now."""
         before = message.node
-        node = self.doc.replace(before, self._user_cell(message.text, message.turn))
+        cell = self._user_cell(message.text, message.turn, message.by)
+        node = self.doc.replace(before, cell)
         if node is None:
             return
         node.seal()
@@ -454,8 +459,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             node.id if i == before.id else i: m for i, m in self.messages.items()
         }
 
-    def _user_cell(self, text: str, turn: int | None) -> Cell:
-        """A message of the user, its keys, and which version of its turn it is."""
+    def _user_cell(self, text: str, turn: int | None, by: str | None) -> Cell:
+        """A message of the user, its keys, and which version of its turn it is.
+
+        ``by`` names somebody else who was the user then.
+        """
         actions = list(USER_ACTIONS) if turn is not None else USER_ACTIONS[:1]
         trailer = None
         shown, count = self.versions.get(turn, (0, 0)) if turn is not None else (0, 0)
@@ -466,6 +474,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             )
         return Cell(
             role="user",
+            title=by,
             children=message_body(shown_message(text)),
             actions=named(actions),
             trailer=trailer,

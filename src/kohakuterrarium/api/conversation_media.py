@@ -10,10 +10,14 @@ from fastapi import Depends
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.errors import WorkspaceFileError
+from kohakuterrarium.errors import KTError, WorkspaceFileError
+from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
-    carried_name,
+    carried_file,
+    resolve_artifact_file,
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import find_file
@@ -58,6 +62,28 @@ class ConversationMedia:
         files = NodeFiles(service, node, private_closed=not self._paths.everything)
         return await files.open(path)
 
+    async def kept(self, session: str, path: str) -> FileSource | None:
+        """The file ``path`` that came along with a session, or an artifact of it."""
+        found = await asyncio.to_thread(self._kept, session, path)
+        return found and await asyncio.to_thread(file_here, found)
+
+    def _kept(self, session: str, path: str) -> Path | None:
+        saved = self._folders.exact(session)
+        if saved is None:
+            return None
+        own = artifacts_folder(saved)
+        try:
+            reference = artifact_reference(path)
+            if reference is not None:
+                return resolve_artifact_file(own, reference[1])
+        except (KTError, ValueError):
+            return None
+        if found := carried_file(own, path):
+            return found
+        if is_only_a_pearl(read_session_meta(saved, keys=(GIVEN_KEY,))):
+            raise WorkspaceFileError("missing", f"{path} did not come with this copy")
+        return None
+
     async def _place(
         self, service: Any, session: str, creature: str
     ) -> tuple[str, str]:
@@ -81,8 +107,7 @@ class ConversationMedia:
         saved = self._folders.exact(graph_id)
         if saved is None:
             return None
-        found = artifacts_folder(saved) / carried_name(path)
-        return found if found.is_file() else None
+        return carried_file(artifacts_folder(saved), path)
 
 
 def get_conversation_media(

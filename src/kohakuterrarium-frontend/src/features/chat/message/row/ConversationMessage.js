@@ -289,7 +289,7 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, t("chat.you")),
+              h("div", { class: "kt-conversation-author" }, message.writtenBy || t("chat.you")),
               userContent,
             ])
       } else if (role === "clear") {
