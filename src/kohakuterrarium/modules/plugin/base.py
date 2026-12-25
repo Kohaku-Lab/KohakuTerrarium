@@ -580,6 +580,7 @@ class BasePlugin(UIOwnerMixin):
         """What this plugin guards and yet cannot hold back, shown beside its switch.
 
         Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        One with ``first`` is shown without being asked for.
         """
         return []
 

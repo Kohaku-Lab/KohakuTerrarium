@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.memory.ids import split_id
 from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.memory.model import (
     KEPT,
@@ -15,7 +16,11 @@ from kohakuterrarium.core.memory.model import (
 from kohakuterrarium.core.memory.related import out_of_date
 from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.memory.team.board import team_of
-from kohakuterrarium.core.memory.where import move_to_shared, shared_places
+from kohakuterrarium.core.memory.where import (
+    move_to_session,
+    move_to_shared,
+    shared_places,
+)
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.session.resume.memory import team_history
 from kohakuterrarium.utils.logging import get_logger
@@ -161,12 +166,16 @@ async def agent_change_memory(
 
     ``base`` is the change the user edited, empty for a new note. When the note
     has changed since, nothing is saved and ``conflict`` holds what it says now.
-    A session note saved as ``kept`` or ``team`` moves there. ``stale`` names the
-    other notes that still say what the new text replaced.
+    A session note saved as ``kept`` or ``team`` moves there, and one of these saved
+    as ``session``, with its change as ``base``, into this session. ``stale`` names
+    the other notes that still say what the new text replaced.
     """
     if where not in (SESSION, TEAM, KEPT):
         raise ValueError(f"Unknown place for a note: {where}")
-    shared = shared_places(agent).get(where)
+    places = shared_places(agent)
+    shared = places.get(where)
+    # Where a note that moves into the session is now.
+    leaves = places.get(split_id(base or "")[0]) if where == SESSION else None
     if where != SESSION and shared is None:
         raise ValueError("The memory of this creature is off")
     pad = agent.scratchpad
@@ -174,7 +183,7 @@ async def agent_change_memory(
     if where == SESSION and pad.is_code_entry(name):
         raise ValueError(f"A plugin keeps its own data under the name '{name}'")
     conflict, stale = None, []
-    before = (shared or pad.notes).get(name)
+    before = (shared or leaves or pad.notes).get(name)
     try:
         if shared is not None and text is None:
             await shared.delete(name, USER, base=base)
@@ -182,6 +191,8 @@ async def agent_change_memory(
             await move_to_shared(pad.notes, shared, name, text, USER, base=base)
         elif text is None:
             pad.notes.delete(name, USER, base=base)
+        elif leaves is not None:
+            await move_to_session(pad.notes, leaves, name, text, USER, base=base)
         else:
             pad.notes.write(name, text, USER, base=base)
         now = (shared or pad.notes).get(name)
