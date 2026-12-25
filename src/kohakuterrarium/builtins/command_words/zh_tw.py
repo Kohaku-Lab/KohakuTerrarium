@@ -31,9 +31,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "某一輪有好幾個版本時，列出或切換（由 regen / edit 產生）"
     ),
-    "Ask a context-aware side question; --continue/--more/--open/--stop JOB_ID": (
-        "就目前的對話順便問一個問題；--continue/--open/--stop JOB_ID"
-    ),
     "List channels the focused creature participates in": "列出目前這隻生物參與的頻道",
     "Clear conversation context (history preserved in session)": (
         "清除對話上下文（聊天記錄仍保留在工作階段中）"
@@ -134,17 +131,21 @@ WORDS = {
     ),
     "Not in the fork: {names}. It says why.": ("分支裡沒有：{names}。原因寫在分支裡。"),
     # /btw, /channels, /jobs
-    "Use --continue, --more, --open, or --stop with a side conversation job ID": (
-        "--continue、--more、--open 或 --stop 後面要接旁支對話的工作編號"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "在對話旁邊另外問一件事；--continue 問題、--more、--open、--stop 都接著最新的那一段",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': "已在旁邊問了「{title}」。用 /btw --open 檢視。",
+    '"{title}" goes on beside the conversation.': "「{title}」在旁邊繼續。",
+    "Asked here, the newest first; every command also takes one of the IDs:": "在這裡問過的，最新的在前；每個指令也可以接其中一個編號：",
+    "Nothing was asked with /btw here yet": "這裡還沒有用 /btw 問過",
+    "{command} allows more and takes the question up again.": "{command} 會放寬上限，並接著回答這個問題。",
+    "Context forks and /btw are disabled (fork_enabled: false)": "上下文分支和 /btw 已停用（fork_enabled: false）",
+    "The fork sub-agent is unavailable": "沒有 fork 這個子代理",
+    "Not a /btw conversation": "這不是 /btw 的對話",
+    "Side conversation not found for this creature": "這隻生物沒有這段旁支對話",
+    "Side conversation has no saved context": "這段旁支對話沒有儲存內容",
+    "Side conversation is still running; wait or stop it before following up": "旁支對話還在回答；先等它，或停止它，再接著問",
     "Side conversation stopped": "旁支對話已停止",
     "Side conversation is not running": "旁支對話沒有在執行",
     "A follow-up question is required": "請寫下要接著問的問題",
-    "Continuing side conversation {id}": "繼續旁支對話 {id}",
-    "Side conversation is starting": "旁支對話正在開始",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "旁支對話 {id} 已開始。用 /btw --open {id} 檢視。"
-    ),
     "{name}: no channels (single-creature setup?)": "{name}：沒有頻道（只有一隻生物？）",
     "Channels for {name}:": "{name} 的頻道：",
     "listen: {channels}": "收聽：{channels}",
@@ -558,7 +559,6 @@ WORDS = {
     "The creature goes on.": "生物繼續做下去。",
     "The money limit of {name} is reached. Allow more there.": "已達 {name} 的金額上限。請到那裡允許更多。",
     "The money limit is not reached, so nothing was changed.": "還沒到金額上限，所以什麼都沒有改。",
-    "{command} allows more; then ask again.": "{command} 會放寬上限；之後再問一次。",
     "More is allowed. Ask again.": "上限已放寬，請再問一次。",
     "{command} goes on.": "{command} 可以繼續。",
     "Stopped": "已停止",

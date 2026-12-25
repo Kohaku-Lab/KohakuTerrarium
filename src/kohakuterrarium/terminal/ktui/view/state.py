@@ -10,9 +10,6 @@ from kohakutui.ui import Node
 from kohakuterrarium.builtins.command_words.silence import silence_line
 from kohakuterrarium.terminal.ktui.words import say
 
-# what ``CreatureView.more`` is when the limit ended only a side conversation
-MORE_BESIDE = "beside"
-
 # keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
@@ -37,8 +34,8 @@ def named(actions: list[dict]) -> list[dict]:
 class AtLimit:
     """What a conversation knows of the limit its creature stopped at, live and in a replay."""
 
-    # a limit ended its last turn, or only a side conversation (MORE_BESIDE), and the
-    # user can allow more
+    # a limit ended its last turn (True) or only the side conversation with this ID, and
+    # the user can allow more
     more: bool | str = False
 
     def went_on(self) -> None:

@@ -127,11 +127,13 @@ subagents:
 
 ```text
 /btw What does the error we just saw mean?
-/btw --continue JOB_ID Which file should I inspect next?
-/btw --more JOB_ID
-/btw --open JOB_ID
-/btw --stop JOB_ID
+/btw --continue Which file should I inspect next?
+/btw --more
+/btw --open
+/btw --stop
 ```
+
+后面四个都接着最新的那一段。只打 `/btw` 会列出全部，每段有一个编号；要指较早的一段，就把编号接在命令后面（`/btw --open agent_fork_1a2b3c4d`）。
 
 `/btw` 是另外开的一段小对话。问题和答案都不会进到原本的对话，回答完也不会叫醒生物；生物正在忙的时候也能用。再问下去会接着这段小对话，不会重新读一次原本对话的最新内容。上一个还没回答完时，先等它，或停止它。它花的算在生物身上：`kt usage` 里自成一行，也计入生物的[费用上限](cost.md)。问题被上限停下时，用 `--more` 或按它窗口里的按钮，就会放宽上限，并接着回答同一个问题。
 

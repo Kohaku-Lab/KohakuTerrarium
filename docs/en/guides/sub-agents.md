@@ -169,11 +169,15 @@ subagents:
 
 ```text
 /btw What does the error we just saw mean?
-/btw --continue JOB_ID Which file should I inspect next?
-/btw --more JOB_ID
-/btw --open JOB_ID
-/btw --stop JOB_ID
+/btw --continue Which file should I inspect next?
+/btw --more
+/btw --open
+/btw --stop
 ```
+
+The last four go on with the newest side conversation. A plain `/btw` lists all of them
+with an ID each; put the ID behind the command (`/btw --open agent_fork_1a2b3c4d`) to
+mean an older one.
 
 `/btw` is a user-facing side conversation, not a new parent turn. Neither its
 question nor its answer becomes parent LLM input, and completion does not wake

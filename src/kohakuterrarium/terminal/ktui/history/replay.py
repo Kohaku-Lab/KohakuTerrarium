@@ -30,6 +30,7 @@ from kohakuterrarium.terminal.ktui.format import (
     stop_line,
     trigger_line,
 )
+from kohakuterrarium.terminal.ktui.beside import side_goes_on, tell_ended
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     files_of,
@@ -420,6 +421,11 @@ class _Replay:
                 self.flush_text()
                 said = str(data["detail"])
                 view.render("markdown_notice", str(data.get("command")), said, False)
+            case "activity:btw_started":
+                side_goes_on(view, data)
+            case "activity:btw_result":
+                self.flush_text()
+                tell_ended(view, str(data.get("detail") or ""), data)
             case "activity:command_error":
                 self.flush_text()
                 said = said_reason(str(data.get("detail") or ""))

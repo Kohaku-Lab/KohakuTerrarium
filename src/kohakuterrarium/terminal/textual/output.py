@@ -10,6 +10,8 @@ from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import (
+    beside_started,
+    beside_title,
     said_beside,
     said_error,
     said_service_error,
@@ -503,11 +505,15 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
 
         match activity_type:
             case "btw_started":
-                pass  # the answer to /btw tells it
+                self._tui.add_system_notice(
+                    beside_started(name_detail),
+                    command=beside_title(metadata),
+                    target=t,
+                )
             case "btw_result":
                 self._tui.add_system_notice(
                     said_beside(name_detail, metadata),
-                    command=say("btw · side conversation {id}", id=job_id),
+                    command=beside_title(metadata),
                     error=bool(metadata.get("error")),
                     target=t,
                 )

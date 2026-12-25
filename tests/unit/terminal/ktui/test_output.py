@@ -27,6 +27,8 @@ def _shell():
 
 class _View(AtLimit):
     tell_wait = CreatureView.tell_wait
+    may_allow_more = CreatureView.may_allow_more
+    processing = False
 
     def __init__(self):
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
@@ -217,3 +219,32 @@ async def test_resumed_history_shows_how_a_turn_failed():
     await output.on_resume(events)
     drawn = [args[:2] for args in view.rendered if args[0] in ("text", "error")]
     assert drawn == [("text", "trying"), ("error", "Stopped: refused [10] times")]
+
+
+def test_a_question_beside_the_conversation_is_named_by_what_was_asked():
+    view = _View()
+    output = KtuiOutput(_shell(), view)
+    asked = {"job_id": "agent_fork_1", "title": "What is it?"}
+    held = {"code": "cost_reached", "more": True}
+
+    def tell(kind, detail="", **data):
+        output.on_activity_with_metadata(kind, detail, {**asked, **data})
+        return " ".join(str(part) for part in view.rendered.pop())
+
+    said = [tell("btw_started"), tell("btw_result", "A stone.", status="done")]
+    assert not view.more
+    said += [tell("btw_result", "", error="the limit", stop_parts=held)]
+    assert view.more == "agent_fork_1" and view.may_allow_more
+    said += [tell("btw_started")]
+    assert not view.more
+    assert all("What is it?" in line and "agent_fork_1" not in line for line in said)
+    # Where the turn itself ended at the limit, that is what goes on.
+    view.more = True
+    tell("btw_result", "", error="the limit", stop_parts=held)
+    tell("btw_started")
+    assert view.more is True
+    assert view.rendered == [] and list(view.jobs) == [
+        "bash_6ebd80",
+        "read_fbce44",
+        "keep_1",
+    ]

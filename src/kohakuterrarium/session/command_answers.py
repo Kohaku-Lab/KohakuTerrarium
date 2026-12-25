@@ -47,6 +47,12 @@ def keep_answer(agent: Any, line: str, result: Any, tell: bool = False) -> str:
     return answer_id
 
 
+def told_by_events(result: Any) -> bool:
+    """Whether who watches the creature reads the answer in the events of what it did."""
+    data = getattr(result, "data", None)
+    return isinstance(data, dict) and bool(data.get("told"))
+
+
 def in_order_given(events: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """``events`` with every answer before what its command did, as a view shows them."""
     shown: list[dict[str, Any]] = []
@@ -66,4 +72,5 @@ __all__ = [
     "COMMAND_RESULT",
     "in_order_given",
     "keep_answer",
+    "told_by_events",
 ]

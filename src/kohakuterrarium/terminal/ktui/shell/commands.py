@@ -9,7 +9,7 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.around.looks import change_look
 from kohakuterrarium.terminal.ktui.around.machines import show_machines
 from kohakuterrarium.terminal.ktui.around.space import show_space
@@ -151,6 +151,9 @@ SECTION_OF = {
     "mode": LOOK,
 }
 
+# in full screen the name of a page opens it, unless the creature has such a command
+PAGES = frozenset({"graph", "work", "debug"})
+
 
 def registry_of(entry: Any) -> dict:
     """The creature's user commands (name → command)."""
@@ -220,6 +223,15 @@ def help_text(entry: Any, remote: bool = False) -> str:
     return "\n".join([*lines, "", say("F1 lists every key.")])
 
 
+def opens_page(shell: Any, name: str) -> bool:
+    if name not in PAGES or shell.mode != "fullscreen":
+        return False
+    entry = shell.focused
+    return name not in registry_of(entry) and all(
+        s["name"].lower() != name for s in skill_list(entry)
+    )
+
+
 async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
@@ -276,6 +288,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
         shell.chrome.go(Place(page="settings", area=area, item=section))
+        return
+    if opens_page(shell, name):
+        shell.chrome.go(Place(page=name))
         return
     # A skill comes back as a message of its own, which shows the line.
     if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
@@ -428,6 +443,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif getattr(result, "error", None):
         if view.takes_answer(getattr(result, "answer_id", "")):
             view.render("error", said_reason(str(result.error)))
+    elif told_by_events(result):
+        pass
     elif result.output and result.consumed:
         if name == "more":
             view.more = False

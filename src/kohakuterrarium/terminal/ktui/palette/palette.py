@@ -24,7 +24,7 @@ from kohakuterrarium.terminal.ktui.palette.entry import (
     row,
 )
 from kohakuterrarium.terminal.ktui.palette.rank import SLASH, found
-from kohakuterrarium.terminal.ktui.palette.sources import commands, entries
+from kohakuterrarium.terminal.ktui.palette.sources import entries, typed_commands
 from kohakuterrarium.terminal.ktui.words import say
 
 if TYPE_CHECKING:
@@ -199,7 +199,7 @@ class Palette:
         elif draft == SLASH and not before:
             self.close(refocus=False)
             self._choose = self._act
-            self._entries = commands(self.shell)
+            self._entries = typed_commands(self.shell)
             self.query, self.at = draft, 0
             self._mount(index=1)
             self.shell.chrome.clear_below(True)

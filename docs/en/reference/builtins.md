@@ -499,7 +499,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
 | `/btw <question>` | | Ask a side question with the context of the conversation. Neither question nor answer enters it. |
-| `/btw --continue\|--more\|--open\|--stop <job_id>` | | Go on with a side question (`--continue <job_id> <question>`), allow more after the money limit stopped it and take it up again (`--more`), show it again, or stop it. |
+| `/btw --continue <question>`, `/btw --more\|--open\|--stop` | | Go on with the newest side question, allow more after the money limit stopped it and take it up again (`--more`), show it again, or stop it. An ID after the word (`--open <id>`) means an older one; a plain `/btw` lists them. |
 | `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `here <name>` (a kept or team note for this session alone), `delete <name>`, `before <name>` (what it said before), `back <name> [number]` (save such a text, or a deleted note, again), `clear`, `from <project>` (the notes of a project whose folder was renamed). |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | List plugins or switch them. |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | Plugins and tools with their options: list, switch, change. |
