@@ -215,6 +215,7 @@ class AgentSessionMixin:
             _vouch_search(store, embedding)
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
+        self.follow_session()
         load_known_files(self)
         if self.environment is not None:
             self.environment.team_notes.bind(store)

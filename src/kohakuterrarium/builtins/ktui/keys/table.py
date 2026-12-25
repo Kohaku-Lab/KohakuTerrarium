@@ -267,14 +267,6 @@ KEYS = (
         page="graph",
     ),
     Key(
-        "b",
-        "whether the creature asks before it changes something",
-        GRAPH,
-        (("b", "graph_before"),),
-        _can("before", "before changes"),
-        page="graph",
-    ),
-    Key(
         "t",
         "stop the creature, or start it again",
         GRAPH,
@@ -292,10 +284,18 @@ KEYS = (
     ),
     Key(
         "e",
-        "change the channel, or how many the creature may spawn",
+        "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
+        page="graph",
+    ),
+    Key(
+        "b",
+        "whether the creature asks before it changes something",
+        GRAPH,
+        (("b", "graph_before"),),
+        _can("before", "before changes"),
         page="graph",
     ),
     Key(

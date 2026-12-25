@@ -139,7 +139,7 @@ WORDS = {
         "Gems · 哪一只？",
         "Gems · どれにしますか？",
         "Gems · 어느 것?",
-        "Gems · welche?",
+        "Gems · welches?",
     ),
     "older": (
         "更早的",
@@ -174,7 +174,7 @@ WORDS = {
         "它的会话",
         "セッション",
         "그 세션들",
-        "ihre Sitzungen",
+        "seine Sitzungen",
     ),
     "{n} open": (
         "{n} 件未完成",
@@ -258,7 +258,7 @@ WORDS = {
         "新的 Gems",
         "新しい Gems",
         "새 Gems",
-        "Eine neue Gems",
+        "Ein neues Gems",
     ),
     "It wakes at once and looks around. All of this can be changed later.": (
         "它會馬上醒來看一圈。這些之後都能改。",

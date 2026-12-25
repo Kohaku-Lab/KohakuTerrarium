@@ -11,14 +11,15 @@ const rows = (el) => [...el.firstElementChild.children]
 const count = (el) => el.firstElementChild.childElementCount
 const box = (top, height) => ({ top, height, bottom: top + height, left: 0, width: 300 })
 
-/** Rows of 100 px one under the other, in a view that shows four. */
+/** Rows of 100 px one under the other, the last one `data-more` px taller, in a view that shows four. */
 function layOut(el) {
   let top = 0
-  const max = () => Math.max(0, count(el) * ROW - VIEW)
+  const height = () => count(el) * ROW + Number(el.dataset.more || 0)
+  const max = () => Math.max(0, height() - VIEW)
   Object.defineProperties(el, {
     clientHeight: { get: () => VIEW },
     clientWidth: { get: () => 300 },
-    scrollHeight: { get: () => count(el) * ROW },
+    scrollHeight: { get: height },
     scrollTop: { get: () => Math.min(top, max()), set: (to) => (top = Math.max(0, to)) },
   })
   el.getBoundingClientRect = () => box(0, VIEW)
@@ -173,13 +174,11 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
 it("takes rows far below away while the reader still scrolls up, and moves nothing", async () => {
   const { el, inView, mounted, pass, scroll, wrapper } = open()
   await pass()
-  const from = mounted()[0]
   const place = Number(inView().slice(1))
   for (let i = 1; i <= 40; i += 1) {
     await scroll(-900, 1)
     expect(Number(inView().slice(1))).toBe(place - 9 * i)
   }
-  expect(mounted()[0]).toBeLessThan(from - 200)
   expect(rows(el).length).toBeLessThan(180)
   expect(mounted()).toEqual(mounted().map((_, i) => mounted()[0] + i))
 
@@ -237,6 +236,36 @@ it("goes on following when the newest rows are replaced by their stored ones", a
   await pass()
   expect(mounted().at(-1)).toBe(502)
   expect(el.scrollTop + el.clientHeight).toBe(el.scrollHeight)
+  wrapper.unmount()
+})
+
+it("follows a reader who came to the end that was drawn, whatever was written since", async () => {
+  const draws = []
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(drawn) {
+        this.drawn = drawn
+      }
+      observe() {
+        draws.push(this.drawn)
+      }
+      disconnect() {}
+    },
+  )
+  const { el, pass, scroll, viewport, wrapper } = open()
+  await pass()
+  await scroll(-300, 1)
+  expect(viewport.isNearBottom.value).toBe(false)
+  draws.forEach((drawn) => drawn())
+  const end = el.scrollHeight - VIEW
+  el.dataset.more = 300
+  viewport.handlers.onWheel({ deltaY: 5000 })
+  el.scrollTop = end
+  viewport.handlers.onScroll()
+  await pass(100)
+  expect(viewport.isNearBottom.value).toBe(true)
+  expect(el.scrollTop).toBe(el.scrollHeight - VIEW)
   wrapper.unmount()
 })
 

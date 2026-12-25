@@ -59,7 +59,7 @@ tags:
 | `POST /api/sessions/topology/{session_id}/channels` | Declare a shared channel in a local or worker-hosted session. | `{name*, channel_type, description}` |
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, close or open it, or change when its messages are read; of `attention` only the fields named. | `{description, closed, attention}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel of a running session, on every machine that has it. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
@@ -86,7 +86,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/events/{event_id}` | Lazy single-event fetch: full tool/subagent output on expand. |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash or a silent service cut off. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash, a silent service or a limit cut off. | `{more}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The `inputs` that wait until the creature's machine is back, oldest first, and the `answers` to its questions. |  |
@@ -181,7 +181,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
+| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, studio, pinned_first` |
 | `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
 | `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
@@ -200,6 +200,7 @@ tags:
 | `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find` | The newest messages of a channel with every word of `q` in them or their sender. | `?q*, limit` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | Have creatures read now what waits for them in a channel; `readers` are the names of those who had something to read. | `{creatures}` |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `POST /api/sessions/{session_id}/go-on` | Have every creature of a session go on that one restart of KT cut off. | `{id*}` |
@@ -447,6 +448,8 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/settings/attention` |  |  |
+| `PUT /api/settings/attention` | Store `mode` and any of the numbers; null brings a default back. |  |
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
@@ -733,7 +736,7 @@ tags:
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
+| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, studio, pinned_first` |
 | `GET /api/persistence/saved/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |

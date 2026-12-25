@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import clock, headed, one_line, tokens
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph import growth
+from kohakuterrarium.builtins.ktui.pages.graph.attention import mode_words
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.builtins.ktui.pages.sections import Section
@@ -143,7 +144,18 @@ def channel_rows(team: Team, name: str) -> Rows:
         (say("listens"), _list(team.on(name, LISTEN))),
         (say("created by"), _maker(team, team.creators.get(name))),
     ]
+    rows += _reading(team, name)
     return rows + ([(say("closed"), say(CLOSED))] if name in team.closed else [])
+
+
+def _reading(team: Team, name: str) -> Rows:
+    """Who reads its messages at once, where the channel or a member of it says so."""
+    said = team.reading.get(name) or {}
+    found = [mode_words(said["mode"])] if "mode" in said else []
+    for who, one in (said.get("members") or {}).items():
+        if "mode" in one:
+            found.append(f"{team.names.get(who, who)}: {mode_words(one['mode'])}")
+    return [(say("read at once"), " · ".join(found))] if found else []
 
 
 def _maker(team: Team, cid: str | None) -> str:

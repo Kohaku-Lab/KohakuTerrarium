@@ -358,6 +358,8 @@ async def test_a_first_task_that_a_restart_cut_off_is_told_once(
         lead = await engine.add_creature(
             lead_config(tmp_path), llm=model, is_privileged=True
         )
+        # The server notes so of every session it runs.
+        run_state.set_lifecycle(*engine._session_stores.values(), live=True)
         await lead.run("too much for one")
         await wait_until(
             lambda: "stuck" in models and asked() == [2, 2, 1], what="the first tasks"

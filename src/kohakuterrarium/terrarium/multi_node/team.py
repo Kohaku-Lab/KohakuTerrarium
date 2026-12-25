@@ -7,6 +7,7 @@ called decisions in its channels.
 import asyncio
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.config.attention import newer_block
 from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.memory.team.record import TeamRecord
 from kohakuterrarium.session.store.records.rooms import newer_mark
@@ -85,6 +86,7 @@ class TeamSync:
             self._share_notes(members),
             self._share_approvals(members),
             self._share_decisions(members),
+            self._share_attention(members),
         )
 
     async def _share_decisions(self, members: list[tuple[str, str]]) -> None:
@@ -95,6 +97,16 @@ class TeamSync:
                 newest[message_id] = newer_mark(newest.get(message_id, mark), mark)
         behind = [one for one, marks in parts.items() if marks != newest]
         await self._ask(behind, "rooms.team_join", {"marks": newest})
+
+    async def _share_attention(self, members: list[tuple[str, str]]) -> None:
+        """Have each channel say everywhere what was said last of when it is read."""
+        parts = await self._ask(members, "rooms.attention_read", {})
+        newest: dict[str, Any] = {}
+        for channels in parts.values():
+            for name, block in channels.items():
+                newest[name] = newer_block(newest.get(name), block)
+        behind = [one for one, channels in parts.items() if channels != newest]
+        await self._ask(behind, "rooms.attention_join", {"channels": newest})
 
     async def _share_approvals(self, members: list[tuple[str, str]]) -> None:
         parts = await self._ask(members, "approvals.team_read", {})

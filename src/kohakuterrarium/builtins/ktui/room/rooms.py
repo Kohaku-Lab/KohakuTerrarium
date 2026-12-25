@@ -4,6 +4,7 @@ The session keeps both, so they are the same here, on the web page and after a r
 """
 
 import asyncio
+import time
 from collections import Counter
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
@@ -187,6 +188,20 @@ class Rooms:
         except RemoteError as exc:
             self.shell.app.notify(str(exc), "error")
 
+    async def read_now(self, name: str) -> None:
+        """Have those read what waits for them in a channel who would later."""
+        if self._server() is None:
+            service, args = self._args(name)
+            found = await here.read_now(service, **args)
+        else:
+            path = self._path(name, "read-now")
+            found = (await self._ask(self._server().post(path, {})) or {}).get(
+                "readers"
+            )
+        if not found:
+            said = say("nobody has anything left to read here")
+            self.shell.app.notify(said, "info")
+
     async def decisions(self, name: str) -> list[dict[str, Any]]:
         """The messages that settled something, newest first."""
         if self._server() is not None:
@@ -201,7 +216,13 @@ class Rooms:
             return
         if self._server() is None:
             service, args = self._args(name)
-            await here.decide(service, **args, message_id=message_id, decided=decided)
+            await here.decide(
+                service,
+                **args,
+                message_id=message_id,
+                decided=decided,
+                at=time.time(),
+            )
             self.again()
             return
         path = self._path(name, f"decisions/{quote(message_id, safe='')}")

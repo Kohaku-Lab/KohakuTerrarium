@@ -303,6 +303,18 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert (told["running"], told["stopped"]) == (False, True)
     assert not (root / "work" / "started").exists()
 
+    # When it wakes, and whether it asks before it changes something.
+    rise = {"creature_id": alice, "name": "rise"}
+    set_to = await ask(
+        "creatures.set_time", **rise, when={"daily_at": "08:00"}, prompt="Rise."
+    )
+    assert set_to["when"] == "daily at 08:00"
+    await ask("creatures.drop_time", **rise)
+    one = {"creature_id": alice, "settings": {"ask": False, "options": {}}}
+    await ask("approvals.of_one", **one)
+    for choice in ("ask", "free", "settings"):
+        await ask("approvals.choose_for_one", **one, choice=choice)
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -370,6 +382,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     decided = await ask("approvals.team_read", graph_id=sid)
     await ask("approvals.team_join", graph_id=sid, parts=[decided])
 
+    # Nothing was left out of it, as nobody else made it.
+    assert await ask("sessions.allow_parts", session_id=sid) == {"left_out": False}
+    assert await ask("sessions.sealed_parts", said={}) == []
+    assert await ask("sessions.use_all_parts", session_id=sid) == {"session_id": sid}
+
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
     assert await ask("sessions.move_target", pwd=str(root / "elsewhere"))
@@ -404,6 +421,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert set_to["creatures"] == ["alice"]
     turn = {"agent": "alice", "turn": 1, "branch": None}
     assert await ask("sessions.turn_end", name=sid, **turn) >= asked["event_id"]
+    assert await ask("sessions.last_event", name=sid) >= asked["event_id"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -414,8 +432,14 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         pwd=str(root / "work"),
         name="second",
     )
-    # What the group tools of another machine ask of this one.
     member = team["creatures"][0]["creature_id"]
+    answer = {"line": "/status", "output": "fine", "error": None}
+    assert await ask("creatures.keep_answer", creature_id=member, **answer)
+    order = {"text": "Count the tiles.", "background_wait": 0}
+    task = {"order": order, "authority": asker, "language": "en"}
+    done = await ask("creatures.task", creature_id=member, **task)
+    assert done["status"] == "ok"
+    # What the group tools of another machine ask of this one.
     part = await ask("group.part", creature_id=member)
     assert member in {creature["creature_id"] for creature in part["creatures"]}
     assert await ask("group.part", graph_id="nowhere") is None
@@ -451,6 +475,14 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("rooms.team_join", graph_id=part["graph_id"], marks=marks)
         kept = await ask("rooms.decisions", **room)
         assert [m["message_id"] for m in kept] == left
+    # What another machine said last of when a channel is read holds here too.
+    graph_id = part["graph_id"]
+    for at, mode, holds in ((2.0, "named", "named"), (1.0, "everyone", "named")):
+        channels = {"talk": {"mode": mode, "changed_at": at}}
+        await ask("rooms.attention_join", graph_id=graph_id, channels=channels)
+        kept = await ask("rooms.attention_read", graph_id=graph_id)
+        assert kept["talk"]["mode"] == holds
+    assert await ask("rooms.read_now", **room) == []
     assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
@@ -532,6 +564,8 @@ async def _raise_creatures(
     (folder / "config.yaml").write_text(text, encoding="utf-8")
 
     await ask("raising.before", at=at)
+    await ask("raising.begun", at=at, wish="A bird that sings")
+    assert await ask("raising.load_saved", path=str(folder / "none.kohakutr")) is False
     [due] = (await ask("raising.open", at=at, kind="trial"))["trial"]["wakes"]
     await ask("raising.wake", at=at, trigger=due["id"])
     look = "raising.look", {"at": at}

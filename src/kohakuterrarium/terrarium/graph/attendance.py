@@ -4,6 +4,7 @@ from collections.abc import Container, Mapping
 from dataclasses import asdict, replace
 from typing import Any
 
+from kohakuterrarium.core.config.attention import newer_block
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.topology import (
     Attendance,
@@ -60,9 +61,13 @@ def forget_attendance(graph: GraphTopology) -> None:
 
 
 def joined_info(info: ChannelInfo, other: ChannelInfo) -> ChannelInfo:
-    """``info`` with what the same channel has on another machine: its lines, and its
-    description where ``info`` has none."""
-    info = replace(info, description=info.description or other.description)
+    """``info`` with what the same channel has on another machine: its lines, its
+    description where ``info`` has none, and what was said last of when it is read."""
+    info = replace(
+        info,
+        description=info.description or other.description,
+        attention=newer_block(info.attention, other.attention),
+    )
     if other.attendance is None:
         return info
     lines = dict.fromkeys((*(info.attendance or ()), *other.attendance))

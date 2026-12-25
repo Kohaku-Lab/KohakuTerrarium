@@ -126,9 +126,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {topology}/channels` | 会话的频道。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
+| `GET {topology}/channels` | 会话的频道。`attention` 是为它设置的[消息什么时候读](configuration.md#频道消息什么时候读)，没有就是 `null`；`members` 用生物的 id。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一个。内容：[`ChannelAdd`](#channeladd)。 |
-| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description` 或 `closed`；删除。删除或切断可能把会话分成两个。 |
+| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description`、`closed` 或 `attention`；删除。删除或切断可能把会话分成两个。 |
 | `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`，团队的每台机器上都会改，离线的机器回来后再改。名字已被其他频道或生物使用时返回 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 发送消息。内容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是当前离线、回来后会收到的机器，`not_delivered_to` 是没有送达的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听频道，或在频道上发言。内容：[`WireChannel`](#wirechannel)。 |
@@ -262,6 +262,7 @@ Query 参数：
 | `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `hidden` | bool | `true` | `false` 会略过用户隐藏、而且没有在运行也没有在提问的会话。 |
+| `studio` | bool | `false` | `true` 也列出 Studio 养生物用的会话。 |
 | `pinned_first` | bool | `false` | 置顶的会话排在前面，其中的顺序照要求的排序。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -292,7 +293,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
 
-`hidden=false` 时，响应带有 `hidden`：因此略过了几个会话。
+响应的 `hidden` 是符合、但被略过的会话有几个：没有 `studio=true` 时是 Studio 的，`hidden=false` 时再加上用户隐藏的。项目、`stats` 和 `choices` 一律不算 Studio 的会话。
 
 ### `GET`、`PUT /api/sessions/marks`
 
@@ -332,7 +333,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial` 或 `keeper`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -503,10 +504,11 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。回应中的 `waiting` 列出要等机器回来才会移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description`、`closed` 与／或 `attention`。`attention` 只改写到的字段，成员也是；`null` 拿掉一个。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 用户读到了 `message_id`；不给就是全部已读。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 让生物现在就读在频道里等着它们的消息：body 为 `creatures`（它们的 id）；没写就是所有生物。返回 `readers`，也就是有东西可读的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成员。它们在那之前互相说的话，会等到下一条不是队友写的消息才读。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 决定了事情的消息，新的在前。对 `…/decisions/{message_id}` 用 `PUT` 加上标记，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 内容或写的人含有 `q` 每个词的最新消息，最多 `limit` 条。 |
@@ -842,7 +844,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 返回文件的原始字节与 media type。Query 参数与错误同 `GET /api/files/read`，生物的文件上限为 32 MB，
 带 `download=true` 时没有上限。
-响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
+响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙盒化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 返回。
 
 - `conversation` 与 `speaker` 指出显示该文件的会话和生物，文件便在该会话所在的机器上
@@ -1082,6 +1084,12 @@ Response：`{"status": "deleted", "name"}`。
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
 的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/attention`、`PUT /api/settings/attention`
+
+整个 KT 里[频道消息什么时候读](configuration.md#频道消息什么时候读)：
+`{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`。body 放要改的值，
+`null` 回到默认。设了管理 token 时，`PUT` 需要它。
 
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 

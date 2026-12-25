@@ -236,6 +236,8 @@ def _on(machine: str | None) -> str:
 def _running(views: list[SessionView]) -> str:
     lines = []
     for view in views:
+        if view.is_studios:
+            continue
         states = "; ".join(map(member_line, view.members))
         home = f", home of the Gems {view.home_of}" if view.home_of else ""
         title = f'"{cut(view.title, 60)}"{home}{_place(view)}'
@@ -261,7 +263,8 @@ def _asked_in_closed(reach: Reach, running: Collection[str]) -> list[str]:
     """The open questions of saved sessions that do not run."""
     index = saved_sessions(reach)
     _, locations = session_scope(index, None, user_id=reach.user_id)
-    page = index.list(limit=CLOSED_READ, locations=locations)
+    only = Only(studio=True)
+    page = index.list(limit=CLOSED_READ, locations=locations, only=only)
     return [
         f'{row["name"]}/{one["id"]} from {one["creature"]} in {row["name"]} '
         f'"{cut(row.get("title"), 60)}" (does not run)'

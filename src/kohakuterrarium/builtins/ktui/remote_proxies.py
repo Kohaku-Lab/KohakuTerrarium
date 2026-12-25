@@ -738,6 +738,7 @@ class RemoteEngine:
                 closed=bool(c.get("closed", False)),
                 former=tuple(c.get("former_names") or ()),
                 attendance=[Attendance(**line) for line in c.get("attendance") or []],
+                attention=c.get("attention"),
             )
             for c in session.channels
         }
@@ -818,7 +819,7 @@ class RemoteEngine:
         await self.session.refresh_creatures()
 
     async def update_channel(self, graph_id: str, name: str, **changes: Any) -> None:
-        """``description`` and ``closed``, those that are given."""
+        """``description``, ``closed`` and ``attention``, those that are given."""
         await self.session.patch(
             f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}",
             changes,

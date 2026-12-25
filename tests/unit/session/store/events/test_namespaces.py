@@ -4,11 +4,11 @@ Every correctness test compares the answer with the complete key list.
 """
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.workspace_move import commit_workspace_move
 from kohakuterrarium.terrarium.session.coord import (
     merge_session_stores,
@@ -34,12 +34,11 @@ def _check(store):
 
 
 @pytest.fixture
-def store(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
+def store(open_store):
+    store = open_store()
     store.init_meta("s", "agent", "", "", ["alice"])
     _write(store, *reversed(NAMES))
-    yield store
-    store.close()
+    return store
 
 
 def test_a_writing_store_answers_without_the_key_list(store, monkeypatch):
@@ -66,56 +65,43 @@ def test_a_view_of_a_store_open_here_answers_without_the_key_list(store, monkeyp
         assert "late" in view.load_meta()["agents"]
 
 
-def test_order_is_the_order_of_the_keys(store):
-    assert set(_check(store)) == set(NAMES)
-
-
-def test_a_reopened_store_knows_its_namespaces(store):
+def test_a_reopened_store_knows_its_namespaces(store, open_store):
     before = _check(store)
+    assert set(before) == set(NAMES)
     store.close()
-    again = SessionStore(store.path)
-    try:
-        assert _check(again) == before
-        _write(again, "new")
-        assert "new" in _check(again)
-    finally:
-        again.close()
+    again = open_store()
+    assert _check(again) == before
+    _write(again, "new")
+    assert "new" in _check(again)
 
 
-def test_a_read_only_store_sees_what_another_writer_adds(store):
+def test_a_read_only_store_sees_what_another_writer_adds(store, open_store):
     store.flush()
-    reader = SessionStore.open_readonly(store.path)
-    try:
-        assert reader.event_namespaces() == listed_namespaces(store)
-        _write(store, "added-elsewhere")
-        names = _check(store)
-        assert "added-elsewhere" in names
-        assert reader.event_namespaces() == names
-    finally:
-        reader.close()
+    reader = open_store(read_only=True)
+    assert reader.event_namespaces() == listed_namespaces(store)
+    _write(store, "added-elsewhere")
+    names = _check(store)
+    assert "added-elsewhere" in names
+    assert reader.event_namespaces() == names
 
 
 def test_a_fork_has_only_the_namespaces_it_copied(store, tmp_path):
     _, last = store.append_event("bob", "text_chunk", {"content": "kept"})
     _write(store, "after-the-fork")
-    child = store.fork(str(tmp_path / "fork.kohakutr"), at_event_id=last)
-    try:
-        names = _check(child)
-        assert "after-the-fork" not in names
-        assert set(names) == set(NAMES)
+    fork = store.fork(str(tmp_path / "fork.kohakutr"), at_event_id=last)
+    with closing(fork) as child:
+        assert set(_check(child)) == set(NAMES)
         _write(child, "in-the-child")
         assert "in-the-child" in _check(child)
         assert "in-the-child" not in _check(store)
-    finally:
-        child.close()
 
 
-def test_merged_and_split_files_know_their_namespaces(store, tmp_path):
-    other = SessionStore(tmp_path / "other.kohakutr")
+def test_merged_and_split_files_know_their_namespaces(store, open_store, tmp_path):
+    other = open_store("other.kohakutr")
     other.init_meta("other", "agent", "", "", ["carol"])
     _write(other, "carol", "carol:attached:helper:1")
     merged = merge_session_stores([store, other], str(tmp_path / "merged.kohakutr"))
-    try:
+    with closing(merged):
         names = _check(merged)
         assert {"alice", "carol", ATTACHED, "carol:attached:helper:1"} <= set(names)
         halves = split_session_store(
@@ -126,9 +112,6 @@ def test_merged_and_split_files_know_their_namespaces(store, tmp_path):
             _write(half, "after-the-split")
             assert "after-the-split" in _check(half)
             half.close()
-    finally:
-        merged.close()
-        other.close()
 
 
 @pytest.mark.parametrize("rows_before", [0, 2])
@@ -145,11 +128,10 @@ def test_a_deleted_row_leaves_no_namespace_behind(store, monkeypatch, rows_befor
     assert ("mover" in _check(store)) is bool(rows_before)
 
 
-def test_an_old_file_with_shorter_keys_is_read_right(store):
+def test_an_old_file_with_shorter_keys_is_read_right(store, open_store):
     """Keys whose number has another width than the one written today."""
-    path = store.path
     store.close()
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(store.path)) as db, db:
         db.execute(
             "UPDATE events SET key = CAST('bob:e' || "
             "SUBSTR(CAST(key AS TEXT), LENGTH('bob:e') + 3) AS BLOB) "
@@ -158,10 +140,5 @@ def test_an_old_file_with_shorter_keys_is_read_right(store):
         [(count,)] = db.execute(
             "SELECT COUNT(*) FROM events WHERE CAST(key AS TEXT) LIKE 'bob:e0000'"
         )
-    db.close()
     assert count == 1
-    again = SessionStore(path)
-    try:
-        assert "bob" in _check(again)
-    finally:
-        again.close()
+    assert "bob" in _check(open_store())

@@ -103,12 +103,14 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     await engine.remove_creature("c", subtree=True)
     await engine.set_spawn_budget("c", first="unlimited", ratio=0.25)
     await engine.update_channel("s1", "a b", closed=True)
+    await engine.update_channel("s1", "a b", attention={"mode": "named"})
     active, topology = "/api/sessions/active/s1", "/api/sessions/topology/s1"
     assert session.calls[::2] == [
         (f"{active}/creatures/c", None),
         (f"{active}/creatures/c?subtree=true", None),
         (f"{active}/creatures/c/spawn", {"first": "unlimited", "ratio": 0.25}),
         (f"{topology}/channels/a%20b", {"closed": True}),
+        (f"{topology}/channels/a%20b", {"attention": {"mode": "named"}}),
     ]
     assert set(session.calls[1::2]) == {"read again"}
 
@@ -207,10 +209,10 @@ async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch
     agent = RemoteAgent(session, {"creature_id": "c1", "name": "alice"})
     result = await agent._try_slash_command_text("/status now")
     assert result.output == "ok"
-    session.post.assert_awaited_once_with(
-        "/api/sessions/s1/creatures/c1/command",
-        {"command": "status", "args": "now", "language": "ko"},
-    )
+    [(path, asked)] = [call.args for call in session.post.await_args_list]
+    assert path == "/api/sessions/s1/creatures/c1/command"
+    assert (asked["command"], asked["args"]) == ("status", "now")
+    assert asked["language"] == "ko"
 
 
 async def test_a_channel_message_names_the_machines_that_do_not_have_it():

@@ -135,6 +135,7 @@ async def push_and_resume_member(
     bring: Callable[[], Awaitable[None]] | None = None,
     cut: Mapping[str, Any] | None = None,
     goes_on: bool = False,
+    known_parts: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -145,6 +146,7 @@ async def push_and_resume_member(
     ``bring`` puts pictures that the sent history names beside the saved store.
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
+    ``known_parts`` are those of the session that other workers of this host vouch for.
     Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
     has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
@@ -172,7 +174,7 @@ async def push_and_resume_member(
                 "cut": dict(cut or {}),
                 "goes_on": goes_on,
                 "use_all_parts": known.whole,
-                "known_parts": sorted(known.fingerprints),
+                "known_parts": sorted({*known.fingerprints, *known_parts}),
                 "guard_defaults": defaults,
             },
             member_id,

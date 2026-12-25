@@ -1,4 +1,4 @@
-"""Fixtures for the browser unit tests: a synchronous Chromium page for probe tests.
+"""Fixtures of the browser unit tests: scripted sessions, and a real Chromium page.
 
 Browser-backed tests skip cleanly when Playwright or its Chromium is missing.
 """
@@ -7,7 +7,36 @@ import os
 
 import pytest
 
+from kohakuterrarium.browser.session import lifecycle, reading, tab_ops
+from tests.helpers.browser_session import make, shop, show
 from tests.helpers.browser_site import browsers_env
+
+
+@pytest.fixture
+async def new(tmp_path, monkeypatch):
+    """Makes sessions over the scripted driver: ``new(setup, **options)``.
+
+    Each is closed after the test and must leave no browser running.
+    """
+    for module in (lifecycle, reading, tab_ops):
+        monkeypatch.setattr(module, "CALL_MARGIN_S", 0.05)
+    monkeypatch.setattr(lifecycle, "PROBE_TIMEOUT_S", 0.05)
+    made = []
+
+    def start(setup=shop, **options):
+        made.append(make(tmp_path, setup, **options))
+        return made[-1]
+
+    yield start
+    for session, driver in made:
+        await session.close()
+        assert driver.alive() == []
+
+
+@pytest.fixture
+async def shown(new):
+    """A session that has shown ``PAGE`` to the agent, and that page."""
+    return await show(new)
 
 
 @pytest.fixture

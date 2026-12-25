@@ -246,7 +246,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **/** in an empty input lists the commands under the input box, which keeps what is typed.
   enter runs the one the list is on; one that needs a name or a path is filled in first.
   `/resume` lists the saved sessions the same way, the pinned ones first, and finds them by
-  words said in them; the ones put away are there only when they are found.
+  words said in them; the ones put away are there only when they are found, and those in
+  which Studio raises creatures never.
 - **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
   page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
   creature (or the `!` command, when that began last), and only pressed twice: the first press shows `esc again stops <name>` for two
@@ -319,6 +320,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `t` | stop the creature, or start it again |
 | `x` | remove the creature or the channel whose name is selected |
 | `e` | change the channel, or how many the creature may spawn |
+| `b` | whether the creature asks before it changes something |
 | `a` | add a creature |
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |

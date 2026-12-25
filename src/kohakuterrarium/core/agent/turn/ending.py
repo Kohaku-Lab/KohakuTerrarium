@@ -112,6 +112,7 @@ class AgentEndingMixin:
         return not (
             self.is_processing
             or not self.settled
+            or self.reads_later.will_read
             or self.paused
             or self._restore_hold is not None
             or self.executor.get_running_jobs()

@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
+from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
@@ -38,6 +39,12 @@ async def spawn_settings_changed(service: Any) -> None:
     service.engine.spawn_settings_changed()
 
 
+@node_op("node.attention_settings_changed")
+async def attention_settings_changed(service: Any) -> None:
+    """Read what waits in channels by the settings that are saved now."""
+    service.engine.attention_settings_changed()
+
+
 @node_op("node.take_settings")
 async def take_settings(service: Any, *, settings: dict[str, Any]) -> None:
     """Work with what the host has set for all creatures."""
@@ -45,20 +52,26 @@ async def take_settings(service: Any, *, settings: dict[str, Any]) -> None:
     before, engine.settings_of_host = engine.settings_of_host, now
     if before is None or before.spawn != now.spawn:
         engine.spawn_settings_changed()
+    if before is None or before.attention != now.attention:
+        engine.attention_settings_changed()
     if now.never_asks:
         asking.let_through()
 
 
 async def follow_settings(engine: Any) -> None:
-    """Take up what another process set: the spawn limits, and that nobody asks."""
+    """Take up what another process set: the spawn limits, when channels are read, and
+    that nobody asks."""
     limits, answer = spawn.settings_path(), asking.host_file()
-    seen = await asyncio.to_thread(_stamps, limits, answer)
+    channels = attention.settings_path()
+    seen = await asyncio.to_thread(_stamps, limits, answer, channels)
     while True:
         await asyncio.sleep(LOOKS_EVERY)
-        now = await asyncio.to_thread(_stamps, limits, answer)
+        now = await asyncio.to_thread(_stamps, limits, answer, channels)
         try:
             if now[limits] != seen[limits]:
                 engine.spawn_settings_changed()
+            if now[channels] != seen[channels]:
+                engine.attention_settings_changed()
             if now[answer] != seen[answer]:
                 asking.let_through()
         except Exception:
@@ -87,6 +100,7 @@ async def set_peers(service: Any, *, has_peers: bool) -> None:
 
 
 __all__ = [
+    "attention_settings_changed",
     "follow_settings",
     "know_peers",
     "set_peers",

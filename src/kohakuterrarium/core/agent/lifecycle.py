@@ -98,6 +98,7 @@ class AgentLifecycleMixin:
         answers somebody else goes on. False when nothing was stopped.
         """
         self._event_inbox.set_aside(is_from_teammate)
+        self.reads_later.leave_to_next()
         run = getattr(self, "_active_event_run", None) or []
         others = any(not is_from_teammate(env.event) for env in run)
         if not run or (only_that and others):
@@ -146,14 +147,17 @@ class AgentLifecycleMixin:
     def hold_turns(self, store: Any) -> None:
         """Queue every event until :meth:`release_turns`; ``store`` attaches later.
 
-        Meanwhile plugins read their state from ``store`` and their writes wait.
+        Meanwhile plugins read their state from ``store`` and their writes wait, and
+        it says whether the clock wakes the creature.
         """
         self._restore_hold = RestoreHold(store)
+        self.trigger_manager.returns_to = store
         self._consumer_resume.clear()
 
     def release_turns(self) -> None:
         """Store the held plugin state and process the queued events."""
         hold, self._restore_hold = self._restore_hold, None
+        self.trigger_manager.returns_to = None
         if hold is None:
             return
         hold.commit()

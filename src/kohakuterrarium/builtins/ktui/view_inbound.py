@@ -250,7 +250,7 @@ class InboundCells:
         else:
             messages = _messages(items)
             spec = Cell(
-                role="system", detail=say("queued"), tone="faint", **_folded(messages)
+                role="system", detail=_waits(items), tone="faint", **_folded(messages)
             )
             node = self.app.live.add(spec)
             body = node.add(Text(listing(messages), tone="faint"))
@@ -263,9 +263,14 @@ class InboundCells:
 
 
 def _waiting_rows(waiting: Iterable[dict]) -> Iterable[list[dict]]:
-    """The events of each row: messages that follow each other share one."""
-    for together, items in groupby(waiting, lambda w: w.get("kind") in MESSAGES):
-        if together:
+    """The events of each row: messages that follow each other share one, those that are
+    read later another."""
+
+    def together(item: dict) -> tuple[bool, bool]:
+        return item.get("kind") in MESSAGES, bool(item.get("later"))
+
+    for (messages, _later), items in groupby(waiting, together):
+        if messages:
             yield list(items)
         else:
             yield from ([item] for item in items)
@@ -273,6 +278,10 @@ def _waiting_rows(waiting: Iterable[dict]) -> Iterable[list[dict]]:
 
 def _key(items: list[dict]) -> tuple[str, bool]:
     return str(items[0].get("id", "")), len(items) > 1
+
+
+def _waits(items: list[dict]) -> str:
+    return say("reads later") if items[0].get("later") else say("queued")
 
 
 def _messages(items: list[dict]) -> list[Inbound]:

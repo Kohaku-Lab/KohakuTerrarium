@@ -222,7 +222,9 @@ def _has_more_to_do(creature: Any) -> bool:
     """Whether something waits for its turn, or it for the answer of the user."""
     agent = creature.agent
     asks = agent.output_router.widgets.questions.listed
-    return bool(agent.has_pending_mid_turn_inputs or asks)
+    return bool(
+        agent.has_pending_mid_turn_inputs or agent.reads_later.will_read or asks
+    )
 
 
 def _team_works(engine: Any, creature: Any) -> bool:
@@ -279,7 +281,9 @@ def is_working(creature: Any) -> bool:
     """Whether a creature is in a turn that is not over, or has something to read."""
     agent = creature.agent
     return creature.is_running and (
-        not agent.turn_over or agent.has_pending_mid_turn_inputs
+        not agent.turn_over
+        or agent.has_pending_mid_turn_inputs
+        or agent.reads_later.will_read
     )
 
 

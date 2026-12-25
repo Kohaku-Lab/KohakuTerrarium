@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import ChannelRenameError, error_text
+from kohakuterrarium.errors import ChannelRenameError, ConfigError, error_text
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_connect_target_id,
@@ -199,7 +199,8 @@ async def update_session_channel(
     req: ChannelUpdate,
     service: TerrariumService = Depends(get_service),
 ):
-    """Change a shared channel's description, or close or open it."""
+    """Change a shared channel's description, close or open it, or change when its
+    messages are read; of ``attention`` only the fields named."""
     if await service.get_graph(session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     try:
@@ -209,9 +210,12 @@ async def update_session_channel(
             channel,
             description=req.description,
             closed=req.closed,
+            attention=req.attention,
         )
     except KeyError as e:
         raise HTTPException(404, error_text(e))
+    except ConfigError as e:
+        raise HTTPException(400, str(e))
 
 
 @router.delete("/{session_id}/channels/{channel}")

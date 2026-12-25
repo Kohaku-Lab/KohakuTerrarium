@@ -22,6 +22,8 @@ from starlette.websockets import WebSocketDisconnect
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.builtins.ktui.sessions import saved_sessions
+from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -242,13 +244,20 @@ def test_a_change_acts_in_the_running_trial(studio):
     # the user, and no work in a project.
     rows = studio.ask("GET", "/sessions/open")
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
-    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    listed = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
     folder = str(studio.folder())
     raised = {"creature": studio.name, "folder": folder, "part": "trial"}
     assert [row["studio"] for row in listed] == [{**raised, "now": True}]
     counted = studio.ask("GET", "/projects")
     assert not counted["projects"] and not counted["unassigned"]["session_count"]
+    assert studio.ask("GET", "/sessions/stats")["count"] == 0
+    # A search finds it only for who asks for those of Studio.
+    for more, count in (("", 0), ("&studio=true", 1)):
+        found = studio.ask("GET", f"/sessions?search=Hello&read=true{more}")
+        assert (found["total"], found["hidden"]) == (count, 1 - count)
+    # No terminal offers it, not even as the last one.
+    assert not saved_sessions() and resolve_session(None, last=True) is None
 
     # Unloaded meanwhile, it comes back with what its files say then.
     sid = studio.raising()["trial"]["session_id"]
@@ -260,7 +269,7 @@ def test_a_change_acts_in_the_running_trial(studio):
     studio.raising("/start-over", kind="trial")
     assert studio.say("trial", "Hello") == "You are a bird. (1)"
     assert studio.raising()["trial"]["works_in"] == str(pond)
-    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    listed = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
     assert sorted(row["studio"]["now"] for row in listed) == [False, True]
     assert {row["studio"]["creature"] for row in listed} == {studio.name}
 
@@ -338,7 +347,8 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
     # What was said while raising it is no work of the user in the History of KT.
     seen = studio.ask("GET", "/sessions?hidden=false&refresh=true")
     assert (seen["sessions"], seen["hidden"]) == ([], 2)
-    assert len(studio.ask("GET", "/sessions")["sessions"]) == 2
+    assert not studio.ask("GET", "/sessions")["sessions"]
+    assert studio.ask("GET", "/sessions?studio=true")["total"] == 2
 
 
 def test_a_creature_gets_what_only_its_user_has(studio):
@@ -730,7 +740,8 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     studio.ask("DELETE", f"/sessions/active/{run['session_id']}")
 
     # So is the conversation that was a trial, once the user goes on with it.
-    ended = studio.raising()["trial"]["session_id"]
+    saved = studio.ask("GET", "/sessions?refresh=true&studio=true")["sessions"]
+    [ended] = [row["name"] for row in saved if row["studio"]]
     studio.raising("/start-over", kind="trial")
     before = len(_Model.told)
     studio.ask("POST", f"/sessions/{ended}/resume")

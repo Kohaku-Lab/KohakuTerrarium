@@ -245,6 +245,7 @@ async def _resume_reserved_manifest(
             creature.former_ids = item.former_ids
             creature.unsettled = item.unsettled
             creature.look = item.look or creature.look
+            creature.follows_team = item.follows_team
             if item.output_log_size is not None:
                 creature.keep_output_log(item.output_log_size)
             created.append(creature)
@@ -262,6 +263,7 @@ async def _resume_reserved_manifest(
                 creator=channel.creator or channel.creator_elsewhere,
                 closed=channel.closed,
                 attendance=channel.attendance,
+                attention=channel.attention,
             )
             _channels.register_channel_in_environment(
                 environment.shared_channels,

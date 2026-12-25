@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.core.config.attention import members_called, without_time
 from kohakuterrarium.core.config.secrets.marks import as_variables
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.config import CreatureConfig
@@ -106,6 +107,8 @@ def _channel(channel: ManifestChannel, called: Mapping[str, str]) -> Any:
         said["creator"] = called[channel.creator]
     if channel.closed:
         said["closed"] = True
+    if attention := without_time(members_called(channel.attention, called)):
+        said["attention"] = attention
     return channel.description if [*said] == ["description"] else said
 
 

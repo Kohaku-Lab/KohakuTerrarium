@@ -173,15 +173,15 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         # Commands: one of the creature whose tab it is, one of the engine, and one
         # that opens a window in front, as a key does.
         await screen.type("/system_prompt")
-        await screen.shows("## Execution model")
+        await screen.shows("## Your place in the group")
         await screen.open_tab("root")
         await screen.type("/drives list")
         await screen.shows("No drives in this graph.")
         await screen.type("/module")
-        await screen.shows("permgate")
+        await screen.shows("sandbox")
         await screen.press("escape")
         await screen.press("f2")
-        await screen.shows("permgate")
+        await screen.shows("sandbox")
         await screen.press("escape")
 
         # Escape ends a turn, and the next message is answered.

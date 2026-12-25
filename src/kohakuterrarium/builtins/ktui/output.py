@@ -218,6 +218,7 @@ class KtuiOutput(BaseOutputModule):
         before, now = self.view.waiting_ids, {str(w.get("id", "")) for w in waiting}
         self._take_held(before - now)
         self.view.wait_for(waiting)
+        self.shell.refresh()
 
     def _take_held(self, taken: Collection[str]) -> None:
         for pending_id in [one for one in self._held if one in taken]:

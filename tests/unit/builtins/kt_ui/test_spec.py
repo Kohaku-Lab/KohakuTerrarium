@@ -1,4 +1,4 @@
-"""kt.ui spec validation, generated JSON schema, scope building."""
+"""kt.ui specs: what is refused and where, the order of computed values, the JSON schema."""
 
 import json
 from pathlib import Path
@@ -13,8 +13,9 @@ from kohakuterrarium.builtins.kt_ui.spec import (
     validate_spec,
 )
 
-SOURCES = Path(__file__).parents[3] / "fixtures" / "kt_ui_sources.json"
-
+SOURCES = json.loads(
+    (Path(__file__).parents[3] / "fixtures" / "kt_ui_sources.json").read_text("utf-8")
+)
 BILL = {
     "title": "Bill {{ people }}",
     "state": {"total": 120, "people": 3, "tip": 10, "note": ""},
@@ -25,19 +26,8 @@ BILL = {
     "root": {
         "type": "stack",
         "children": [
-            {"type": "number", "label": "Total", "bind": "total"},
             {"type": "slider", "label": "Tip", "bind": "tip", "min": 0, "max": 30},
             {"type": "stat", "label": "Each", "value": "{{ fmt(each, 2) }}"},
-            {
-                "type": "chart",
-                "kind": "bar",
-                "labels": ["a"],
-                "series": [{"data": [1]}],
-            },
-            {
-                "type": "tabs",
-                "children": [{"type": "tab", "label": "One", "children": []}],
-            },
             {
                 "type": "each",
                 "items": "range(people)",
@@ -68,281 +58,168 @@ def _errors(spec):
     return dict(info.value.errors)
 
 
-class TestValidSpec:
-    def test_good_spec_reports_sends_order_and_defaults(self):
-        validated = validate_spec(BILL)
-        assert validated.send_names == {"note", "result"}
-        assert validated.interactive is True
-        assert validated.computed_order == ["subtotal", "each"]
-        assert validated.spec["version"] == 1 and validated.layout == "inline"
-
-    def test_display_only_spec_is_not_interactive(self):
-        validated = validate_spec({"root": {"type": "text", "value": "hi"}})
-        assert validated.interactive is False and validated.send_names == set()
-
-    def test_every_toned_component_takes_the_same_tones(self):
-        tones = ["neutral", "info", "tip", "success", "warning", "danger"]
-        nodes = [
-            {"type": kind, "value": 1 if kind == "progress" else "x", "tone": tone}
-            for kind in ("callout", "badge", "stat", "progress")
-            for tone in tones
-        ]
-        assert validate_spec({"root": {"type": "stack", "children": nodes}})
-
-    def test_build_scope_evaluates_computed_with_state_override(self):
-        validated = validate_spec(BILL)
-        assert build_scope(validated)["each"] == 44
-        scope = build_scope(validated, {"people": 0})
-        assert scope["each"] is None, "a runtime error yields null"
-        assert scope["subtotal"] == 132
+def _stack(*nodes, **spec):
+    return {**spec, "root": {"type": "stack", "children": list(nodes)}}
 
 
-class TestErrors:
-    def test_each_kind_of_problem_has_its_path(self):
-        spec = {
-            "version": 2,
-            "layout": "wide",
-            "extra": 1,
-            "state": {"and": 1, "x": 1},
-            "computed": {"x": "1", "y": 3, "z": "nope +"},
-            "root": {
-                "type": "stack",
-                "children": [
-                    {"type": "widget"},
-                    {"type": "number", "bind": "missing"},
-                    {"type": "slider", "bind": "x", "min": "a", "max": 1},
-                    {"type": "grid", "columns": 20, "children": []},
-                    {"type": "button", "label": "b", "send": "bad name"},
-                    {"type": "text", "value": "{{ ghost }}", "colour": "red"},
-                    {"type": "image", "src": "https://tracker.example/x.png"},
-                    {"type": "tabs", "children": [{"type": "text", "value": "x"}]},
-                    {"type": "select", "bind": "x", "options": [3]},
-                    {"type": "button", "label": "b", "set": {"nope": "1"}},
-                    {"type": "each", "items": "range(", "as": "if", "child": {}},
-                ],
-            },
-        }
-        errors = _errors(spec)
-        assert "must be 1" in errors["version"]
-        assert "inline" in errors["layout"] and "line" in errors["layout"]
-        assert errors["extra"] == "unknown top-level key"
-        assert "identifier" in errors["state.and"]
-        assert "already a key" in errors["computed.x"]
-        assert "expression string" in errors["computed.y"]
-        assert "bad expression" in errors["computed.z"]
-        assert "unknown component" in errors["root.children[0].type"]
-        assert "not a key of 'state'" in errors["root.children[1].bind"]
-        assert "number" in errors["root.children[2].min"]
-        assert "<= 12" in errors["root.children[3].columns"]
-        assert "message name" in errors["root.children[4].send"]
-        assert "unknown name 'ghost'" in errors["root.children[5].value"]
-        assert errors["root.children[5].colour"] == "unknown prop for text"
-        assert "path of an image file" in errors["root.children[6].src"]
-        assert "'tab' nodes" in errors["root.children[7].children[0]"]
-        assert "option" in errors["root.children[8].options[0]"]
-        assert "not a key" in errors["root.children[9].set.nope"]
-        assert "bad expression" in errors["root.children[10].items"]
-
-    def test_file_sources_are_paths_and_nothing_else(self):
-        sources = json.loads(SOURCES.read_text(encoding="utf-8"))
-        for src in sources["files"]:
-            nodes = [
-                {"type": "image", "src": src},
-                {"type": "gallery", "items": [src, {"src": src}]},
-                {"type": "table", "src": src},
-                {"type": "chart", "kind": "bar", "src": src, "x": "a", "y": ["b"]},
-            ]
-            validate_spec({"root": {"type": "stack", "children": nodes}})
-        for src in sources["refused"]:
-            nodes = [
-                {"type": "image", "src": src},
-                {"type": "gallery", "items": [src]},
-                {"type": "table", "src": src},
-                {"type": "chart", "kind": "bar", "src": src},
-            ]
-            errors = _errors({"root": {"type": "stack", "children": nodes}})
-            assert list(errors) == [
-                "root.children[0].src",
-                "root.children[1].items[0]",
-                "root.children[2].src",
-                "root.children[3].src",
-            ], src
-
-    def test_data_files_replace_rows_and_series(self):
-        nodes = [
-            {"type": "table"},
-            {"type": "chart", "kind": "bar"},
-            {"type": "table", "src": "data:text/csv,a"},
-            {"type": "table", "src": "data/{{ region }}.csv"},
-            {"type": "chart", "kind": "bar", "src": "data/{{ ghost }}.csv"},
-        ]
-        errors = _errors(
-            {
-                "state": {"region": "eu"},
-                "root": {"type": "stack", "children": nodes},
-            }
-        )
-        assert "unknown name 'ghost'" in errors.pop("root.children[4].src")
-        assert errors == {
-            "root.children[0].columns": "is required",
-            "root.children[0].rows": "is required",
-            "root.children[1].series": "is required",
-            "root.children[2].src": "must be the path of a file in the working directory",
-        }
-
-    def test_new_component_shapes_have_their_paths(self):
-        deep = {"label": "d"}
-        for _ in range(14):
-            deep = {"label": "d", "children": [deep]}
-        nodes = [
-            {"type": "steps", "items": [{"title": "a", "status": "later"}, 3]},
-            {"type": "timeline", "items": [{"date": "2026"}]},
-            {"type": "tree", "items": [{"children": []}]},
-            {"type": "tree", "items": [{"label": "x", "children": "nope"}]},
-            {"type": "tree", "items": [deep]},
-            {"type": "tree", "items": ["leaf"] * 501},
-            {
-                "type": "table",
-                "columns": [
-                    {"key": "a", "format": "money"},
-                    {"key": "b", "digits": 11},
-                ],
-                "rows": [],
-            },
-            {"type": "callout", "value": "x", "tone": "error"},
-            {"type": "progress", "value": 1, "style": "pie"},
-            {"type": "chart", "kind": "funnel", "series": []},
-            {"type": "accordion", "children": []},
-        ]
-        errors = _errors({"root": {"type": "stack", "children": nodes}})
-        assert "status is one of" in errors["root.children[0].items[0]"]
-        assert "a step is" in errors["root.children[0].items[1]"]
-        assert "timeline entry" in errors["root.children[1].items[0]"]
-        assert "tree node is" in errors["root.children[2].items[0]"]
-        assert "array of nodes" in errors["root.children[3].items[0]"]
-        assert "levels deep" in errors["root.children[4].items[0]"]
-        assert "at most 500 nodes" in errors["root.children[5].items"]
-        assert "format is one of" in errors["root.children[6].columns[0]"]
-        assert "digits" in errors["root.children[6].columns[1]"]
-        assert "one of" in errors["root.children[7].tone"]
-        assert "one of" in errors["root.children[8].style"]
-        assert "one of" in errors["root.children[9].kind"]
-        assert errors["root.children[10].title"] == "is required"
-
-    def test_media_link_and_widget_rules_have_their_paths(self):
-        nodes = [
-            {"type": "link", "href": "javascript:alert(1)"},
-            {"type": "link", "href": "ftp://x.org/{{ q }}"},
-            {"type": "gallery", "items": ["https://cdn.example/a.png", {"alt": "x"}]},
-            {"type": "gallery", "items": ["/a.png"] * 49},
-            {"type": "compare", "items": []},
-            {"type": "compare", "items": [{"title": "A", "pros": "fast"}]},
-            {"type": "quiz", "question": "Q", "options": ["a", "b"], "answer": "c"},
-            {"type": "timer", "label": "t"},
-            {"type": "icon", "name": "unicorn"},
-            {"type": "html", "source": "x" * (48 * 1024 + 1)},
-            {"type": "rating", "bind": "score", "max": 11},
-            {"type": "link", "href": "{{ q }}/path"},
-        ]
-        spec = {
-            "state": {"q": "", "score": 1, "__ui": {}},
-            "root": {"type": "stack", "children": nodes},
-        }
-        errors = _errors(spec)
-        assert "http://" in errors["root.children[0].href"]
-        assert "http://" in errors["root.children[1].href"]
-        assert "path of an image file" in errors["root.children[2].items[0]"]
-        assert "src string" in errors["root.children[2].items[1]"]
-        assert "at most 48" in errors["root.children[3].items"]
-        assert "1-6 items" in errors["root.children[4].items"]
-        assert "list of strings" in errors["root.children[5].items[0]"]
-        assert "one of the options" in errors["root.children[6].answer"]
-        assert "needs 'seconds'" in errors["root.children[7].seconds"]
-        assert "one of" in errors["root.children[8].name"]
-        assert "the limit is" in errors["root.children[9].source"]
-        assert "<= 10" in errors["root.children[10].max"]
-        assert "http://" in errors["root.children[11].href"]
-        assert "reserved" in errors["state.__ui"]
-
-    def test_media_link_and_widget_rules_accept_good_nodes(self):
-        nodes = [
-            {"type": "link", "href": "https://example.org/a?b=1", "label": "Docs"},
-            {"type": "link", "href": "https://example.org/s?q={{ q }}"},
-            {"type": "link", "href": "{{ url }}"},
-            {
-                "type": "gallery",
-                "items": ["/a.png", {"src": "data:image/png;base64,AA"}],
-            },
-            {"type": "compare", "items": [{"title": "A", "pros": ["p"], "cons": []}]},
-            {
-                "type": "quiz",
-                "question": "Q",
-                "options": [{"value": "b"}],
-                "answer": "b",
-            },
-            {"type": "timer", "mode": "stopwatch"},
-            {"type": "html", "source": "<b>{{ raw }}</b>"},
-            {"type": "math", "value": "\\frac{a}{b}"},
-            {"type": "copy", "value": "pip install {kt}"},
-        ]
-        spec = {
-            "state": {"q": "", "url": ""},
-            "root": {"type": "stack", "children": nodes},
-        }
-        assert (
-            validate_spec(spec).spec["root"]["children"][7]["source"]
-            == "<b>{{ raw }}</b>"
-        )
-
-    def test_errors_are_capped(self):
-        nodes = [{"type": "nope"} for _ in range(50)]
-        errors = _errors({"root": {"type": "stack", "children": nodes}})
-        assert len(errors) == 20
-
-    def test_required_and_root(self):
-        assert _errors({})["root"] == "is required"
-        assert _errors({"root": {"type": "heading"}})["root.value"] == "is required"
-        assert _errors([])["spec"] == "must be an object"
-
-    def test_computed_cycle(self):
-        errors = _errors(
-            {
-                "computed": {"a": "b + 1", "b": "a + 1"},
-                "root": {"type": "text", "value": "{{ a }}"},
-            }
-        )
-        assert "dependency cycle" in errors["computed.a"]
-
-    def test_each_scope_does_not_leak(self):
-        spec = {
-            "root": {
-                "type": "stack",
-                "children": [
-                    {
-                        "type": "each",
-                        "items": "[1]",
-                        "child": {"type": "text", "value": "{{ item }}"},
-                    },
-                    {"type": "text", "value": "{{ item }}"},
-                ],
-            }
-        }
-        errors = _errors(spec)
-        assert list(errors) == ["root.children[1].value"]
-
-    def test_size_limit(self):
-        big = {"root": {"type": "text", "value": "x" * (MAX_SPEC_BYTES + 1)}}
-        assert "limit" in _errors(big)["spec"]
+def test_a_good_spec_says_what_it_sends_and_in_which_order_it_computes():
+    validated = validate_spec(BILL)
+    assert validated.send_names == {"note", "result"}
+    assert validated.interactive is True
+    assert validated.computed_order == ["subtotal", "each"]
+    assert validated.spec["version"] == 1 and validated.layout == "inline"
+    assert build_scope(validated)["each"] == 44
+    scope = build_scope(validated, {"people": 0})
+    assert (scope["each"], scope["subtotal"]) == (None, 132)
+    text = validate_spec({"root": {"type": "text", "value": "hi"}})
+    assert text.interactive is False and text.send_names == set()
 
 
-class TestJsonSchema:
-    def test_schema_matches_the_validator(self):
-        jsonschema = pytest.importorskip("jsonschema")
-        schema = json_schema()
-        jsonschema.Draft202012Validator.check_schema(schema)
-        validator = jsonschema.Draft202012Validator(schema)
-        assert not list(validator.iter_errors(BILL))
-        bad = {"root": {"type": "text", "value": "x", "colour": "red"}}
-        assert list(validator.iter_errors(bad))
-        assert list(validator.iter_errors({"root": {"type": "unknown"}}))
-        json.dumps(schema)
+GOOD = [
+    *(
+        {"type": kind, "value": 1 if kind == "progress" else "x", "tone": tone}
+        for kind in ("callout", "badge", "stat", "progress")
+        for tone in ("neutral", "info", "tip", "success", "warning", "danger")
+    ),
+    {"type": "tabs", "children": [{"type": "tab", "label": "One", "children": []}]},
+    {"type": "chart", "kind": "bar", "labels": ["a"], "series": [{"data": [1]}]},
+    {"type": "chart", "kind": "bar", "src": "a.csv", "x": "a", "y": ["b"]},
+    {"type": "table", "src": "data/{{ q }}.csv"},
+    {"type": "link", "href": "https://example.org/s?q={{ q }}", "label": "Docs"},
+    {"type": "link", "href": "{{ q }}"},
+    {"type": "gallery", "items": ["/a.png", {"src": "data:image/png;base64,AA"}]},
+    {"type": "compare", "items": [{"title": "A", "pros": ["p"], "cons": []}]},
+    {"type": "quiz", "question": "Q", "options": [{"value": "b"}], "answer": "b"},
+    {"type": "timer", "mode": "stopwatch"},
+    {"type": "math", "value": "\\frac{a}{b}"},
+    {"type": "copy", "value": "pip install {kt}"},
+]
+
+
+def test_good_components_are_taken_as_they_are():
+    raw = {"type": "html", "source": "<b>{{ raw }}</b>"}
+    validated = validate_spec(_stack(*GOOD, raw, state={"q": ""}))
+    assert validated.spec["root"]["children"][-1]["source"] == raw["source"]
+
+
+DEEP = {"label": "d"}
+for _ in range(14):
+    DEEP = {"label": "d", "children": [DEEP]}
+
+WRONG = [
+    # the component, where in it the fault is, words of the reason
+    ({"type": "widget"}, ".type", "unknown component"),
+    ({"type": "number", "bind": "missing"}, ".bind", "not a key of 'state'"),
+    ({"type": "slider", "bind": "x", "min": "a", "max": 1}, ".min", "number"),
+    ({"type": "grid", "columns": 20, "children": []}, ".columns", "<= 12"),
+    ({"type": "button", "label": "b", "send": "bad name"}, ".send", "message name"),
+    ({"type": "button", "label": "b", "set": {"no": "1"}}, ".set.no", "not a key"),
+    ({"type": "text", "value": "{{ ghost }}"}, ".value", "unknown name 'ghost'"),
+    ({"type": "text", "value": "a", "colour": "red"}, ".colour", "unknown prop"),
+    ({"type": "tabs", "children": [{"type": "divider"}]}, ".children[0]", "'tab'"),
+    ({"type": "select", "bind": "x", "options": [3]}, ".options[0]", "option"),
+    ({"type": "each", "items": "range(", "child": {"type": "divider"}}, ".items", ""),
+    ({"type": "steps", "items": [{"title": "a", "status": "z"}]}, ".items[0]", ""),
+    ({"type": "steps", "items": [3]}, ".items[0]", "a step is"),
+    ({"type": "timeline", "items": [{"date": "2026"}]}, ".items[0]", "timeline entry"),
+    ({"type": "tree", "items": [{"children": []}]}, ".items[0]", "tree node is"),
+    ({"type": "tree", "items": [{"label": "x", "children": "no"}]}, ".items[0]", ""),
+    ({"type": "tree", "items": [DEEP]}, ".items[0]", "levels deep"),
+    ({"type": "tree", "items": ["leaf"] * 501}, ".items", "at most 500 nodes"),
+    ({"type": "table"}, ".rows", "is required"),
+    ({"type": "table", "columns": [{"key": "a", "format": "money"}], "rows": []},)
+    + (".columns[0]", "format is one of"),
+    ({"type": "table", "columns": [{"key": "b", "digits": 11}], "rows": []},)
+    + (".columns[0]", "digits"),
+    ({"type": "table", "src": "data:text/csv,a"}, ".src", "in the working directory"),
+    ({"type": "chart", "kind": "bar"}, ".series", "is required"),
+    ({"type": "chart", "kind": "bar", "src": "{{ ghost }}.csv"}, ".src", "'ghost'"),
+    ({"type": "chart", "kind": "funnel", "series": []}, ".kind", "one of"),
+    ({"type": "callout", "value": "x", "tone": "error"}, ".tone", "one of"),
+    ({"type": "progress", "value": 1, "style": "pie"}, ".style", "one of"),
+    ({"type": "icon", "name": "unicorn"}, ".name", "one of"),
+    ({"type": "accordion", "children": []}, ".title", "is required"),
+    ({"type": "link", "href": "javascript:alert(1)"}, ".href", "http://"),
+    ({"type": "link", "href": "ftp://x.org/{{ x }}"}, ".href", "http://"),
+    ({"type": "link", "href": "{{ x }}/path"}, ".href", "http://"),
+    ({"type": "gallery", "items": [{"alt": "x"}]}, ".items[0]", "src string"),
+    ({"type": "gallery", "items": ["/a.png"] * 49}, ".items", "at most 48"),
+    ({"type": "compare", "items": []}, ".items", "1-6 items"),
+    ({"type": "compare", "items": [{"title": "A", "pros": "f"}]}, ".items[0]", "list"),
+    ({"type": "quiz", "question": "Q", "options": ["a", "b"], "answer": "c"},)
+    + (".answer", "one of the options"),
+    ({"type": "timer", "label": "t"}, ".seconds", "needs 'seconds'"),
+    ({"type": "html", "source": "x" * (48 * 1024 + 1)}, ".source", "the limit is"),
+    ({"type": "rating", "bind": "x", "max": 11}, ".max", "<= 10"),
+]
+
+
+@pytest.mark.parametrize("node, place, why", WRONG, ids=lambda part: str(part)[:40])
+def test_what_is_wrong_is_named_with_its_place(node, place, why):
+    errors = _errors(_stack({"type": "divider"}, node, state={"x": 1}))
+    assert why in errors[f"root.children[1]{place}"]
+    assert all(path.startswith("root.children[1]") for path in errors)
+
+
+@pytest.mark.parametrize(
+    "spec, place, why",
+    [
+        ([], "spec", "must be an object"),
+        ({}, "root", "is required"),
+        ({"version": 2}, "version", "must be 1"),
+        ({"layout": "wide"}, "layout", "inline"),
+        ({"extra": 1}, "extra", "unknown top-level key"),
+        ({"state": {"and": 1}}, "state.and", "identifier"),
+        ({"state": {"__ui": {}}}, "state.__ui", "reserved"),
+        ({"state": {"x": 1}, "computed": {"x": "1"}}, "computed.x", "already a key"),
+        ({"computed": {"y": 3}}, "computed.y", "expression string"),
+        ({"computed": {"z": "nope +"}}, "computed.z", "bad expression"),
+        ({"computed": {"a": "b + 1", "b": "a"}}, "computed.a", "dependency cycle"),
+        ({"title": "x" * (MAX_SPEC_BYTES + 1)}, "spec", "limit"),
+    ],
+    ids=lambda part: str(part)[:40],
+)
+def test_what_is_wrong_with_the_block_itself(spec, place, why):
+    assert why in _errors(spec)[place]
+
+
+def test_the_variable_of_each_is_known_only_inside():
+    text = {"type": "text", "value": "{{ item }}"}
+    errors = _errors(_stack({"type": "each", "items": "[1]", "child": text}, text))
+    assert list(errors) == ["root.children[1].value"]
+
+
+def test_not_more_than_twenty_faults_are_told():
+    assert len(_errors(_stack(*[{"type": "nope"}] * 50))) == 20
+
+
+def _with_source(src):
+    return [
+        {"type": "image", "src": src},
+        {"type": "gallery", "items": [src]},
+        {"type": "table", "src": src},
+        {"type": "chart", "kind": "bar", "src": src},
+    ]
+
+
+def test_a_file_is_a_path_and_nothing_else():
+    for src in SOURCES["files"]:
+        validate_spec(_stack(*_with_source(src)))
+    for src in SOURCES["refused"]:
+        assert list(_errors(_stack(*_with_source(src)))) == [
+            "root.children[0].src",
+            "root.children[1].items[0]",
+            "root.children[2].src",
+            "root.children[3].src",
+        ], src
+
+
+def test_the_schema_agrees_with_the_validator():
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads(json.dumps(json_schema()))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    validator = jsonschema.Draft202012Validator(schema)
+    assert not list(validator.iter_errors(BILL))
+    bad = {"root": {"type": "text", "value": "x", "colour": "red"}}
+    assert list(validator.iter_errors(bad))
+    assert list(validator.iter_errors({"root": {"type": "unknown"}}))

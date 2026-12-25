@@ -73,6 +73,18 @@ observe channel messages without competing with consumers: every
 send emits a `CHANNEL_MESSAGE` `EngineEvent`. That's how dashboards
 watch traffic without participating in it.
 
+## Who reads a message at once
+
+Every listener gets every message, but it need not take a turn for each. A
+message with `@name`, or an answer, is for that creature, which reads it at once.
+One of the user without a name is for those in the conversation. One of a creature
+without a name waits for the others, so that two of them do not thank each other for
+ever; only a sole listener reads it at once, as a pipeline needs it. What waits is
+read together when the channel is quiet, or along with the next turn. It is no
+second queue: the messages are events of the creature from the moment they arrive.
+How it is set is in
+[When a channel message is read](../../reference/configuration.md#when-a-channel-message-is-read).
+
 ## What you can therefore do
 
 - **Terrarium wiring.** Every listen/send line in a terrarium config

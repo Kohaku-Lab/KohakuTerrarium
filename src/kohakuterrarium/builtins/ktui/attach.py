@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.given.part import by_path, not_given, part_of
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.llm.message import FilePart, TextPart
+from kohakuterrarium.terrarium.attention.named import EVERYBODY
 from kohakuterrarium.utils.logging import get_logger
 
 try:  # optional: alt+v reads an image from the clipboard
@@ -334,6 +335,9 @@ class ComposerHelper:
                     items.append(
                         {"label": name, "value": name, "detail": say("creature")}
                     )
+            if shell.chrome.channel is not None and EVERYBODY.startswith(query.lower()):
+                detail = say("everyone reads it at once")
+                items.append({"label": EVERYBODY, "value": EVERYBODY, "detail": detail})
         there = getattr(shell.focused.agent, "files", None)
         word = f"{ask.get('trigger') or '@'}{query}"
         if there is not None:

@@ -33,7 +33,8 @@ Manages channels, who listens or sends on them, and reads what was said.
 - A creature's own inbox channel is closed.
 - `create` puts you on it too. `wire` needs an existing channel. For one
   member use `group_send`.
-- A new listener gets messages from then on; `read` shows earlier ones.
+- A new listener gets messages from then on; `read` shows earlier ones. It need not read
+  each at once: see `send_channel`.
 - Cutting the group in two is refused, unless you are privileged.
 
 ## Reference

@@ -3,15 +3,17 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import (
     AgentChannel,
+    ChannelMessage,
     ChannelRegistry,
     ChannelSubscription,
     short_id,
 )
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import LATER, EventType, TriggerEvent
 from kohakuterrarium.core.session import get_channel_registry
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 from kohakuterrarium.modules.trigger.base import BaseTrigger
@@ -112,6 +114,8 @@ class ChannelTrigger(BaseTrigger):
         self.on_arrival: Callable[["ChannelTrigger"], None] | None = None
         # Gives a line to add to the first message that is read.
         self.first_note: Callable[[], str] | None = None
+        # Says whether a message waits and opens no turn by itself.
+        self.reads_later: Callable[[ChannelMessage], bool] | None = None
 
     async def _on_start(self) -> None:
         """Resolve registry on start."""
@@ -221,6 +225,23 @@ class ChannelTrigger(BaseTrigger):
             events.append(self._message_to_event(msg))
         return events
 
+    def recorded_event(self, row: dict[str, Any]) -> TriggerEvent:
+        """The event of a message as the session recorded it."""
+        return self._message_to_event(
+            ChannelMessage(
+                sender=row.get("sender") or "",
+                content=row.get("content") or "",
+                metadata=dict(row.get("metadata") or {}),
+                timestamp=datetime.fromtimestamp(row.get("ts") or 0),
+                message_id=row.get("message_id") or "",
+                reply_to=row.get("reply_to"),
+                channel=self.channel_name,
+                sender_id=row.get("sender_id"),
+                quote=row.get("quote"),
+                attention=row.get("attention"),
+            )
+        )
+
     def _should_skip(self, msg: Any) -> bool:
         """Return whether sender filters exclude a delivered message."""
         if self.filter_sender and msg.sender != self.filter_sender:
@@ -247,6 +268,7 @@ class ChannelTrigger(BaseTrigger):
         answered = self._answered(msg)
         if answered:
             content = f"{answered}\n{content}" if content else answered
+        later = self.reads_later is not None and self.reads_later(msg)
         note = self.first_note() if self.first_note is not None else ""
         self.first_note = None
         if note:
@@ -268,6 +290,7 @@ class ChannelTrigger(BaseTrigger):
                 "answered": answered,
                 "note": note,
                 **msg.metadata,
+                LATER: later,
             },
         )
         if event_prompt is not None:

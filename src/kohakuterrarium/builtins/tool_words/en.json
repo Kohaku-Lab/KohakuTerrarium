@@ -59,7 +59,7 @@
   "chat.said.notInTeam": "{name} is not in the team of the creature.",
   "chat.said.onlyYou": "{name} is privileged: only you can do that.",
   "chat.said.notRunning": "{name} is not running.",
-  "chat.said.teamFull": "The team is full: {count} of {most} creatures.",
+  "chat.said.teamFull": "The team is full. Creatures: {count} of {most}.",
   "chat.said.noTeam": "This creature may not make creatures of its own.",
   "chat.said.noChannel": "There is no channel {name}.",
   "chat.said.channelThere": "There is a channel {name} already.",

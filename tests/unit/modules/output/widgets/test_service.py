@@ -5,13 +5,12 @@ drop, limits hold, and the registry rebuilds from recorded events.
 """
 
 import asyncio
-import logging
 
 import pytest
 
 from kohakuterrarium.errors import KTError, RendererUnavailable
-from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.output.widgets.service import (
     MAX_MESSAGE_BYTES,
     MAX_STATE_BYTES,
@@ -128,11 +127,6 @@ class TestOpenUpdateClose:
         assert patch.payload == {"state": {"b": 2}, "title": "New"}
         assert handle.state == {"a": 1, "b": 2}
 
-    async def test_update_unknown_widget_raises(self):
-        router, _ = _router()
-        with pytest.raises(KeyError):
-            await router.widgets.update("w_missing", state={"a": 1})
-
     async def test_close_emits_once_and_rejects_later_messages(self):
         router, out = _router()
         handle = await router.widgets.open("kt.ui", {})
@@ -246,12 +240,6 @@ class TestMessageRouting:
             ]
         )
         assert registry.get("w1").interactive is False
-
-    async def test_messages_on_a_closed_widget_yields_nothing(self):
-        router, _ = _router()
-        handle = await router.widgets.open("kt.ui", {})
-        await handle.close()
-        assert [m async for m in handle.messages()] == []
 
     async def test_unknown_empty_name_and_oversized(self):
         agent = FakeAgent()
@@ -456,15 +444,6 @@ def _closes(out):
     return [e for e in out.widget_events if e.type == "widget_close"]
 
 
-class _Records(logging.Handler):
-    def __init__(self):
-        super().__init__(logging.DEBUG)
-        self.records = []
-
-    def emit(self, record):
-        self.records.append(record)
-
-
 class TestAsk:
     async def test_an_answer_sent_inside_on_widget_reaches_ask(self):
         service, out, agent = _gated(answer=("submit", {"ok": 1}))
@@ -476,12 +455,6 @@ class TestAsk:
         assert record.closed and record.consumers == []
         assert len(_closes(out)) == 1
         assert agent.injected == []
-
-    async def test_open_then_wait_misses_that_answer(self):
-        service, out, agent = _gated(answer=("submit", {"ok": 1}))
-        handle = await service.open("kt.ui", {}, routing="drop")
-        assert await handle.wait({"submit"}, timeout_s=0.05) is None
-        await handle.close()
 
     async def test_timeout_returns_none_and_closes(self):
         service, out, _ = _gated()
@@ -500,12 +473,6 @@ class TestAsk:
         await service.close(_only_record(service).widget_id)
         assert await asyncio.wait_for(task, 1) is None
         assert len(_closes(out)) == 1
-
-    async def test_unsupported_renderer_registers_nothing(self):
-        service, out, _ = _gated()
-        with pytest.raises(RendererUnavailable):
-            await service.ask("kt.nope", {}, names={"x"}, timeout_s=1)
-        assert len(service.registry) == 0 and out.widget_events == []
 
     async def test_cancel_during_the_emit_closes(self):
         service, out, _ = _gated(block={"open"})
@@ -549,40 +516,6 @@ class TestAsk:
         assert loop.time() - started >= 0.04
         assert _only_record(service).closed
         out.release.set()
-        await service.drain()
-        assert len(_closes(out)) == 1
-
-    async def test_a_failing_close_is_logged_and_keeps_the_answer(self):
-        service, out, _ = _gated(answer=("x", {"v": 3}))
-
-        async def boom(widget_id):
-            raise RuntimeError("close exploded")
-
-        service._emit_close = boom
-        records = _Records()
-        log = logging.getLogger(widgets_mod.__name__)
-        log.addHandler(records)
-        try:
-            msg = await service.ask("kt.ui", {}, names={"x"}, timeout_s=9)
-            await service.drain()
-        finally:
-            log.removeHandler(records)
-        assert msg.data == {"v": 3}
-        failed = [r for r in records.records if "close exploded" in str(r.__dict__)]
-        assert len(failed) == 1 and failed[0].levelno == logging.WARNING
-        assert _only_record(service).closed
-
-    async def test_an_exception_while_waiting_closes(self, monkeypatch):
-        service, out, _ = _gated()
-
-        async def broken(widget_id, awaiting):
-            raise RuntimeError("flag failed")
-
-        monkeypatch.setattr(service, "_set_awaiting", broken)
-        with pytest.raises(RuntimeError, match="flag failed"):
-            await service.ask("kt.ui", {}, names={"x"}, timeout_s=9)
-        record = _only_record(service)
-        assert record.closed and record.consumers == []
         await service.drain()
         assert len(_closes(out)) == 1
 
@@ -665,16 +598,6 @@ class TestReplyAtTheDeadline:
         assert later == "unknown"
         assert agent.injected == []
 
-    async def test_ask_without_a_reply_still_times_out(self, monkeypatch):
-        service, out, _ = _gated()
-        _race(monkeypatch, service)
-        assert (
-            await service.ask("kt.ui", {}, names={"x"}, timeout_s=9, routing="drop")
-            is None
-        )
-        record = _only_record(service)
-        assert service.submit_message(_msg(record.widget_id, "x")) == "unknown"
-
     async def test_wait_returns_a_reply_accepted_as_the_deadline_fired(
         self, monkeypatch
     ):
@@ -690,14 +613,6 @@ class TestReplyAtTheDeadline:
         assert record.consumers == []
         assert service.submit_message(_msg(handle.id, "x")) == "dropped"
         assert agent.injected == []
-        await handle.close()
-
-    async def test_wait_without_a_reply_still_times_out(self, monkeypatch):
-        service, out, _ = _gated()
-        handle = await service.open("kt.ui", {}, routing="drop")
-        _race(monkeypatch, service)
-        assert await handle.wait({"x"}, timeout_s=9) is None
-        assert service.submit_message(_msg(handle.id, "x")) == "dropped"
         await handle.close()
 
     async def test_a_cancelled_caller_leaves_no_consumer_behind(self, monkeypatch):

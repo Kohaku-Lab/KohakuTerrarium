@@ -268,6 +268,26 @@ async def test_a_channel_is_changed_and_changed_back(edits):
     assert (channels["review"].description, channels["review"].closed) == ("", False)
 
 
+async def test_who_reads_at_once_is_changed_for_a_channel_and_for_one_creature(edits):
+    channels = edits.shell.engine.graph.channels
+    _filled(edits, mode="addressed", messages="4")
+    await edits._run(edits.edit_channel("review"))
+    _filled(edits, mode="named")
+    await edits._run(edits.edit_listener("a", "review"))
+    apart = {"members": {"a": {"mode": "named"}}}
+    whole = {"mode": "addressed", "messages": 4}
+    assert channels["review"].attention == {**whole, **apart}
+    await edits._run(edits.undo())
+    assert channels["review"].attention == whole
+    # An emptied field goes back to what holds for all.
+    _filled(edits, mode="", messages="")
+    await edits._run(edits.edit_channel("review"))
+    assert channels["review"].attention is None
+    _filled(edits, messages="many")
+    await edits._run(edits.edit_channel("review"))
+    assert channels["review"].attention is None and "messages" in edits.shell.said[-1]
+
+
 async def test_only_the_limits_that_changed_are_sent():
     edits, _, _ = _family()
     edits.shell.entries["lead"].creature.is_privileged = True

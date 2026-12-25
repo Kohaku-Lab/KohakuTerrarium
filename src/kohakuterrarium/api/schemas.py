@@ -1,6 +1,6 @@
 """Pydantic request/response models for the HTTP API."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
@@ -135,6 +135,8 @@ class ChannelUpdate(BaseModel):
 
     description: str | None = None
     closed: bool | None = None
+    # Fields of a rule; one of null goes back to what holds without it.
+    attention: dict[str, Any] | None = None
 
 
 class SpawnBudget(BaseModel):

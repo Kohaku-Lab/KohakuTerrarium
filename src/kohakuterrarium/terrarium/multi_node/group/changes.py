@@ -188,9 +188,14 @@ class ClusterChanges:
         self, graph_id: str, name: str, **settings: Any
     ) -> dict[str, Any]:
         part = self._part_of(self._gctx.caller.creature_id)
-        return await self._ask(
+        done = await self._ask(
             part, "create_channel", graph_id=graph_id, name=name, **settings
         )
+        # A creature may be wired to it in the same call.
+        part["channels"].append(
+            {"name": name, **settings, "listeners": [], "senders": []}
+        )
+        return done
 
     async def update_channel(
         self, _graph_id: str, name: str, **settings: Any
