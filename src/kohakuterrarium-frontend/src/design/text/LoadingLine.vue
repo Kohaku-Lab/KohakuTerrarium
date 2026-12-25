@@ -8,5 +8,5 @@ import { useSharedT } from "@/platform/i18n/sharedT"
 /** Stands where something loads that takes a moment; what comes at once is there before it. */
 defineProps({ text: { type: String, default: "" } })
 
-const { t } = useSharedT()
+const t = useSharedT()
 </script>
