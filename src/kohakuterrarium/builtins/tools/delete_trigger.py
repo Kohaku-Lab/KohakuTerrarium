@@ -18,6 +18,12 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _there(agent: Any) -> str:
+    """What could be removed instead."""
+    names = [one.trigger_id for one in agent.trigger_manager.list()]
+    return f"There are: {', '.join(names)}" if names else "There is none now."
+
+
 @register_builtin("delete_trigger")
 class DeleteTriggerTool(BaseTool):
     """Stop and remove a trigger by id."""
@@ -47,9 +53,7 @@ class DeleteTriggerTool(BaseTool):
                 "trigger_id": {
                     "type": "string",
                     "description": (
-                        "Trigger id returned by add_timer / add_schedule / "
-                        "watch_channel, or any id surfaced by the /triggers "
-                        "listing."
+                        "The id its start returned, or the one its message names"
                     ),
                 },
             },
@@ -83,7 +87,7 @@ class DeleteTriggerTool(BaseTool):
             return ToolResult(error=f"Failed to remove trigger: {exc}", exit_code=1)
         if not removed:
             return ToolResult(
-                error=f"Trigger not found: {trigger_id}",
+                error=f"Trigger not found: {trigger_id}. {_there(agent)}",
                 exit_code=1,
             )
         logger.info("Trigger removed", trigger_id=trigger_id)

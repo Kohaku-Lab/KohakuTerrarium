@@ -122,6 +122,15 @@ def mentioned(messages: list[Any], word: str) -> bool:
     )
 
 
+def still_holds(messages: list[Any], source: str, text: str) -> bool:
+    """Whether a slip of ``source`` with this ``text`` is on one of ``messages``."""
+    return any(
+        slip.source == source and slip.text == text
+        for message in reversed(messages)
+        for slip in placed_slips(message.metadata)
+    )
+
+
 def replay_slip(messages: list[dict[str, Any]], slip: Slip) -> None:
     """Put a recorded slip where it was placed; with no message, let it wait."""
     if not messages:
