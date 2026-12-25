@@ -50,6 +50,7 @@ from kohakuterrarium.core.config.resolve import (
     resolve_pwd_guard,
     resolve_tool_doc_mode,
 )
+from kohakuterrarium.core.config.secrets.given import value_of
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
 from kohakuterrarium.llm.recovery.outage import outage_fields
@@ -68,6 +69,7 @@ except ImportError:  # pragma: no cover - Python <3.11 fallback
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
+    named_env_vars,
     without_env_vars,
 )
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
@@ -104,11 +106,24 @@ def _find_config_file(agent_path: Path) -> Path | None:
     return None
 
 
+def _sees_variables(folder: Path) -> bool:
+    """Under limits only installed packages do."""
+    return current_limits() is None or package_ref(folder) is not None
+
+
 def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
-    """Fill in ``${VAR}``; under limits only installed packages see the environment."""
-    if current_limits() is not None and package_ref(folder) is None:
+    """Fill in ``${VAR}`` with what the user gave KT for it, else the environment."""
+    if not _sees_variables(folder):
         return without_env_vars(data)
-    return _interpolate_env_vars(data)
+    return _interpolate_env_vars(data, value_of)
+
+
+def variables_of(folder: Path) -> list[str]:
+    """The ``${VAR}`` without a default that the config in ``folder`` names and gets."""
+    path = _find_config_file(folder)
+    if path is None or not _sees_variables(folder):
+        return []
+    return named_env_vars(_load_config_file(path))
 
 
 def _load_config_file(path: Path) -> dict[str, Any]:

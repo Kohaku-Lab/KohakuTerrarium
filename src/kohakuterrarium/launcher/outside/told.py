@@ -32,6 +32,8 @@ _CERTIFICATE = (
     # Of git on Windows, by either of its libraries.
     *("openssl verify result", "sec_e_untrusted_root", "cert_e_untrustedroot"),
     "certificate verification failed",
+    # Of git on Linux, whose library is GnuTLS.
+    *("certificate signer not trusted", "server verification failed"),
     "self-signed certificate",
     "self signed certificate",
     "unable to get local issuer",

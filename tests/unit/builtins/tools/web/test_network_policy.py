@@ -202,6 +202,9 @@ def ddgs_backends(monkeypatch):
     chosen = []
 
     class Recorder:
+        def __init__(self, proxy=None, verify=True):
+            """As the package takes them."""
+
         def __enter__(self):
             return self
 

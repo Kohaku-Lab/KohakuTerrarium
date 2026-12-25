@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.computer import HELD
-from tests.helpers.drive_away import drive_away
+from tests.helpers.drive_away import drive_away, errors_as_text
 from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
 
@@ -65,6 +65,12 @@ for name in names:
     db.execute(f'DROP TRIGGER "full_{name}"')
 db.close()
 """
+
+
+@pytest.fixture(autouse=True)
+def _nothing_held_by_the_log():
+    with errors_as_text():
+        yield
 
 
 @contextmanager
@@ -112,6 +118,9 @@ async def _notes(frames):
     await finish_within(read(), "saving again", 40)
     notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
     assert [note["kind"] for note in notes] == ["not_saved"]
+    # Under a turn, a page that shows an older version of that turn would not tell them.
+    told = [f for f in sent if f.get("activity_type") in ("file_note", "session_saved")]
+    assert not any("turn_index" in frame or "branch_id" in frame for frame in told)
     return notes
 
 

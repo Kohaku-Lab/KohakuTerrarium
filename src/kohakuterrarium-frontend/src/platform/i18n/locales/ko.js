@@ -1617,9 +1617,6 @@ export default {
   "lab.history.status.elsewhereHint":
     "다른 KT(예: 터미널)에서 이 세션을 열고 있습니다. 거기서 이어 가거나 먼저 닫으세요.",
   "lab.history.status.coming": "복원 중",
-  "lab.history.status.elsewhere": "다른 KT에서 열려 있음",
-  "lab.history.status.elsewhereHint":
-    "이 컴퓨터의 다른 KT가 이 세션을 열고 있습니다. 그쪽에서 계속하세요",
   "lab.history.status.comingHint": "서버가 다시 시작되어 이 세션을 복원하고 있습니다",
   "lab.history.turns": "{n}턴",
   "lab.history.showQuote": "최근 대화 보기",
