@@ -9,6 +9,8 @@ from kohakuterrarium.utils.sentences import LANGUAGES, Table
 from kohakuterrarium.utils.template import values_of
 
 OPEN = "This session is open in {name} (process {pid}). Go on with it there, or close it there first. Its file: {path}"
+# The same in a list.
+OPEN_IN = "open in {name}"
 
 # What has it open: ``utils.process_name``, or a command such as `kt run`.
 HOLDERS: Table = {
@@ -42,6 +44,13 @@ HOLDERS: Table = {
     ),
 }
 WORDS: Table = {
+    OPEN_IN: (
+        "開在{name}",
+        "开在{name}",
+        "{name}で開いています",
+        "{name}에서 열려 있음",
+        "offen in {name}",
+    ),
     OPEN: (
         "這個工作階段正在{name}（程序 {pid}）裡開著。請在那裡接著做，或先在那裡關掉它。",
         "这个会话正在{name}（进程 {pid}）里开着。请在那里接着做，或先在那里关掉它。",
@@ -74,4 +83,4 @@ def in_all_languages(text: str) -> dict[str, str]:
     return said if all(said.values()) else {}
 
 
-__all__ = ["HOLDERS", "OPEN", "WORDS", "in_all_languages", "translated"]
+__all__ = ["HOLDERS", "OPEN", "OPEN_IN", "WORDS", "in_all_languages", "translated"]

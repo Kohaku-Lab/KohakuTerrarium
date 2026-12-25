@@ -10,7 +10,9 @@
         <p v-else-if="row.asked && !open" class="m-0 truncate kt-text-caption leading-4 text-warm-500" data-test="lab-recent-asked">{{ row.asked }}</p>
         <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 kt-text-caption leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
         <div v-if="title || chip || machine || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
-          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
+          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"
+            ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(row, t) }}</span></span
+          >
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
           <span v-if="machine" class="shrink-0 kt-text-caption text-warm-500" data-test="lab-recent-machine">{{ machine }}</span>
           <span v-if="title" class="truncate kt-text-caption text-warm-500" data-test="lab-recent-title">{{ title }}</span>
@@ -37,6 +39,7 @@ import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { statusText } from "@/features/history/list/statusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -53,6 +56,7 @@ const props = defineProps({
 defineEmits(["toggle", "view", "resume"])
 
 const STATUS_CHIP = {
+  elsewhere: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",

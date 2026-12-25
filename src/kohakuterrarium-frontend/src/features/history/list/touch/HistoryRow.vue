@@ -15,7 +15,7 @@
               ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span>
             </template>
             <template v-else-if="standing"
-              ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ t(standing.text) }}</span>
+              ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ standing.text ? t(standing.text) : statusText(row, t) }}</span>
             </template>
             <template v-if="row.failed && standing.id !== 'failed' && !asks.length && !resuming">
               · <span class="text-coral" data-test="history-failed">{{ t("history.failed") }}</span>
@@ -38,6 +38,7 @@ import { computed } from "vue"
 
 import { machineText } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
+import { statusText } from "@/features/history/list/statusText"
 import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"

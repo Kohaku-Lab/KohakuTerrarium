@@ -85,6 +85,8 @@ export default {
     "lab.history.status.shutdown": "server stopped",
     "lab.history.status.crashedHint": "The server went down while this session was running",
     "lab.history.status.shutdownHint": "The server was stopped while this session was running",
+    "lab.history.status.elsewhereHint":
+      "Another KT, such as a terminal, has this session open. Go on with it there, or close it there first.",
     "lab.history.status.coming": "coming back",
     "lab.history.status.comingHint":
       "The server has started again and is bringing this session back",
@@ -238,6 +240,8 @@ export default {
     "lab.history.status.shutdown": "伺服器已停止",
     "lab.history.status.crashedHint": "這個工作階段執行時伺服器中斷了",
     "lab.history.status.shutdownHint": "這個工作階段執行時伺服器被停止",
+    "lab.history.status.elsewhereHint":
+      "另一個 KT（例如終端機）正開著這個工作階段。請在那裡接著做，或先在那裡關掉它。",
     "lab.history.status.coming": "正在恢復",
     "lab.history.status.comingHint": "伺服器已重新啟動，正在恢復這個工作階段",
     "lab.history.turns": "{n} 輪",
@@ -383,6 +387,8 @@ export default {
     "lab.history.status.shutdown": "服务器已停止",
     "lab.history.status.crashedHint": "这个会话运行时服务器中断了",
     "lab.history.status.shutdownHint": "这个会话运行时服务器被停止",
+    "lab.history.status.elsewhereHint":
+      "另一个 KT（例如终端）正开着这个会话。请在那里接着做，或先在那里关掉它。",
     "lab.history.status.coming": "正在恢复",
     "lab.history.status.comingHint": "服务器已重新启动，正在恢复这个会话",
     "lab.history.turns": "{n} 轮",

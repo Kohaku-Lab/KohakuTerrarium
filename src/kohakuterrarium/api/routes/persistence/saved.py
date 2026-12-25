@@ -47,6 +47,7 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import running_n
 from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
+from kohakuterrarium.api.routes.persistence.lists.open_rows import say_open_elsewhere
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -403,6 +404,7 @@ async def saved_rows(
     show_given(rows, "name")
     await run_in_persistence_executor(say_coming, app, folders, rows)
     await run_in_persistence_executor(say_gems_coming, app, folders, rows)
+    await run_in_persistence_executor(say_open_elsewhere, folders, rows)
     return found
 
 
