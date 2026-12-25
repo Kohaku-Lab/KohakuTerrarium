@@ -189,6 +189,12 @@ def own_index() -> str:
     return next(filter(None, given), "") or pip_setting("index-url")
 
 
+def _asks_no_index() -> bool:
+    """Whether pip or uv is told to ask no index at all; blocks."""
+    told = os.environ.get("UV_NO_INDEX") or pip_setting("no-index")
+    return told.lower() in ("1", "true", "yes", "on")
+
+
 def _has_own_index() -> bool:
     if any(name.startswith("UV_") and "INDEX" in name for name in os.environ):
         return True
@@ -395,6 +401,8 @@ def _not_reached(stderr: str) -> str:
     if not lines and not refused and _FOUND_NONE not in stderr:
         return ""
     named = _ADDRESS.search("\n".join([*lines, *refused]))
+    if not named and _asks_no_index():
+        return ""
     address = named[0] if named else own_index() or INDEX
     if not pip_is_set("proxy") and (way := way_to(address)):
         return refusal_by(way).plain()

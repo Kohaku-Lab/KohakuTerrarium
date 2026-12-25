@@ -13,7 +13,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "這台機器",
         "这台机器",
         "このマシン",
-        "이 기기",
+        "이 컴퓨터",
         "dieser Maschine",
     ),
     "the file": ("這個檔案", "这个文件", "このファイル", "이 파일", "Die Datei"),

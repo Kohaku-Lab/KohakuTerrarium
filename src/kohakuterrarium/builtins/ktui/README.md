@@ -320,6 +320,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `t` | stop the creature, or start it again |
 | `x` | remove the creature or the channel whose name is selected |
 | `e` | change the channel, or how many the creature may spawn |
+| `b` | whether the creature asks before it changes something |
 | `a` | add a creature |
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |

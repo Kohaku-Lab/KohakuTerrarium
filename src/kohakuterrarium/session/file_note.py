@@ -66,6 +66,11 @@ CALL_UNCHECKED = "call_unchecked"
 # The guard ``plugin`` failed with ``error``, and calls are refused until it works.
 GUARD_FAILED = "guard_failed"
 
+# What stands over a creature until the user acts: a guard that fails, parts left out of a
+# session from elsewhere.
+GUARD = "guard"
+LEFT_OUT = "left_out"
+
 # The part ``part`` of the package ``package`` had the event loop for ``seconds`` within a
 # minute; ``hook`` when it is a plugin. Everything else in the process waited meanwhile.
 HELD_UP = "held_up"

@@ -74,7 +74,7 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
             await _one_that_is_broken(terminal, http)
             await wait_until(lambda: len(apps) > 1 or run.done(), what="the keeper")
             keeper = Terminal(apps[1])
-            await keeper.shows("It does not start any more", "config.yaml")
+            await keeper.shows("It does not start any more", "not valid YAML at line 2")
             await keeper.line("/exit")
             assert await asyncio.wait_for(run, 20) == 0
         finally:
@@ -181,6 +181,6 @@ async def _one_that_is_broken(terminal: Terminal, http: httpx.AsyncClient) -> No
     assert [one["given"] for one in given] == ["kt", "kt"]
     await _found(terminal, "raise", "/studio")
     await terminal.shows("! gull", "Its files cannot be read.")
-    terminal.keys("enter")
+    await terminal.line("gull")
     await terminal.shows("let the keeper mend it")
     terminal.text("m")

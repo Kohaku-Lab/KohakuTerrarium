@@ -17,6 +17,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.profiles.resolve import get_profile, set_default_model
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.utils.file import atomic
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
 
 
@@ -28,15 +29,13 @@ def store(tmp_path, monkeypatch):
 
 
 class TestTheFile:
-    @pytest.mark.parametrize(
-        "winerror, refusals, tries",
-        [(5, 1, 2), (32, 1, 2), (33, 1, 2), (5, 999, None), (None, 999, 1)],
-    )
+    @pytest.mark.parametrize("winerror, refusals", [(5, 1), (32, 1), (33, 1), (5, 999)])
     def test_a_file_in_use_is_tried_again_and_never_lost(
-        self, store, monkeypatch, winerror, refusals, tries
+        self, store, monkeypatch, winerror, refusals
     ):
         save_yaml_store({"default_model": "old"})
         original = store.read_bytes()
+        monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0.1)
         replace, tried = os.replace, []
         error = PermissionError("in use")
         error.winerror = winerror
@@ -49,7 +48,9 @@ class TestTheFile:
             replace(source, target)
 
         monkeypatch.setattr(os, "replace", busy)
-        if refusals == 1:
+        # Only Windows refuses for as long as another program holds the file.
+        waits = os.name == "nt"
+        if waits and refusals == 1:
             save_yaml_store({"default_model": "new"})
             assert load_yaml_store() == {"default_model": "new"}
         else:
@@ -57,7 +58,7 @@ class TestTheFile:
                 save_yaml_store({"default_model": "new"})
             assert caught.value is error
             assert store.read_bytes() == original
-        assert len(tried) == tries if tries else len(tried) > 1
+        assert (len(tried) > 1) == waits
         assert not list(store.parent.glob("*.kt-tmp"))
 
     def test_a_missing_or_broken_file_is_empty(self, store):

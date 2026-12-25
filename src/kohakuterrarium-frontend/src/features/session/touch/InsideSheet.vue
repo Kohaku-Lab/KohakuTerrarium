@@ -150,9 +150,10 @@ const away = computed(() => ctx.instance.value?.status === "away")
 const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", label: vt("phone.compact"), disabled: away.value || !ctx.column.actions.value, run: () => runInChat("compact") }, { id: "clear", icon: "i-carbon-clean", label: vt("phone.clear"), disabled: away.value || !ctx.column.actions.value, run: () => runInChat("clear") }, ...(savedName.value ? [{ id: "rename", icon: "i-carbon-edit", label: t("lab.history.rename"), run: () => renameSession(t, savedName.value, title.label.value) }] : []), ...(away.value ? [] : [{ id: "stop", icon: "i-carbon-stop-filled-alt", label: t("touch.session.stop"), danger: true, run: stop }])])
 
 function doing(row) {
-  if (row.waits) return t("touch.ask.waits")
+  const absent = row.status === "away" && absentLine(row.creature)
+  if (row.waits) return [t("touch.ask.waits"), absent].filter(Boolean).join(" · ")
   if (row.status === "stopped") return t("touch.session.stopped")
-  if (row.status === "away") return absentLine(row.creature)
+  if (absent) return absent
   const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
   if (row.busy === "outage") return t("outage.state")
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")

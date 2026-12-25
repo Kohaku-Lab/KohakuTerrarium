@@ -722,9 +722,15 @@ def _missed_graph(service, creature_id: str) -> str:
     return record_of(service).returns.graph_of(creature_id)
 
 
+def _keeps_copies(service) -> bool:
+    """Whether it has the sessions of other machines as files here."""
+    is_host = isinstance(service, MultiNodeTerrariumService)
+    return is_host and service.mirror is not None
+
+
 def _files_elsewhere(service, session_id: str) -> list[Path]:
     """The files here of the session and its team, but for those that run here."""
-    if not isinstance(service, MultiNodeTerrariumService):
+    if not _keeps_copies(service):
         return []
     team = record_of(service).team_of(service, session_id)
     return [
@@ -736,7 +742,7 @@ def _files_elsewhere(service, session_id: str) -> list[Path]:
 
 def _being_resumed(service, session_id: str) -> list[Path]:
     """The files of the session and its team that a machine is just getting."""
-    if not isinstance(service, MultiNodeTerrariumService):
+    if not _keeps_copies(service):
         return []
     team = record_of(service).team_of(service, session_id)
     return [

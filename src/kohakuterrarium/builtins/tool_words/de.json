@@ -59,7 +59,7 @@
   "chat.said.notInTeam": "{name} gehört nicht zum Team der Kreatur.",
   "chat.said.onlyYou": "{name} ist privilegiert: Das kannst nur du.",
   "chat.said.notRunning": "{name} läuft nicht.",
-  "chat.said.teamFull": "Das Team ist voll: {count} von {most} Kreaturen.",
+  "chat.said.teamFull": "Das Team ist voll. Kreaturen: {count} von {most}.",
   "chat.said.noTeam": "Diese Kreatur darf keine eigenen Kreaturen erstellen.",
   "chat.said.noChannel": "Es gibt keinen Kanal {name}.",
   "chat.said.channelThere": "Den Kanal {name} gibt es schon.",

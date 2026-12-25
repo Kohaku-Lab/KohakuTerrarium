@@ -276,7 +276,8 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
                 process.resume()
         page.get_by_text("It is tidy.").first.wait_for(timeout=60_000)
         assert page.locator("[data-test=answer-awaits]:visible").count() == 0
-        wait_until_sync(lambda: calls() == 4, what="the call there to count")
+        # One more of bay there, and one of river, which hears that bay is done.
+        wait_until_sync(lambda: calls() == 5, what="the call there to count")
         _looks(page, "away-back")
     assert errors == []
 

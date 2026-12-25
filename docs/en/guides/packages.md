@@ -142,6 +142,7 @@ write `gone: true` instead; the user then reads the `description` of the entry, 
 language where `description_i18n` has it:
 
 ```yaml
+# kohaku.yaml
 plugins:
   - name: old_jar
     module: my_pack.plugins.old_jar     # what the configs name

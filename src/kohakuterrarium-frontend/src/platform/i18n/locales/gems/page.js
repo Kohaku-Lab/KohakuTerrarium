@@ -294,7 +294,7 @@ export default {
     "gems.work.done": "做完的（{n}）",
   },
   ja: {
-    "gems.row.more": "あと{n}匹",
+    "gems.row.more": "あと{n}体",
     "gems.row.fewer": "折りたたむ",
     "gems.row.setUp": "設定する",
     "gems.row.working": "作業中",
