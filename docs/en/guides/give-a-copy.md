@@ -46,7 +46,8 @@ with your name. The copy starts nothing by itself.
 A copy shows the pictures and videos that you see in the original, up to 32 MB each. When a page or a
 document names a picture of the working folder by its whole path, the text of the copy has the path in
 the folder. KT tells you which pictures of a Pearl it could not find, and which machine has pictures and
-is not connected; give the copy again once it is.
+is not connected; give the copy again once it is. What comes from outside the working folder is named
+before you give the copy.
 
 What a conversation holds is in the copy: before you give one, think of what the creature read in it.
 

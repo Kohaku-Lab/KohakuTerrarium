@@ -21,6 +21,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.given.receiver import (
     GiveAnswer,
+    GiveLook,
     GiveRequest,
     answer,
     folders_of,
@@ -58,6 +59,9 @@ mark_of_pearls = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls.mark:mark_of_pearls"
 )
 give_pearl = deferred("kohakuterrarium.studio.sessions.pearls.giving:give_pearl")
+outside_of_pearl = deferred(
+    "kohakuterrarium.studio.sessions.pearls.giving:outside_of_pearl"
+)
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
 pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
 pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
@@ -310,6 +314,21 @@ async def send_pearl_message(
     what = body.model_dump()
     pearl = session_name, creature, pearl_id
     return await _change(service, folders, pearl, "message", **what)
+
+
+@router.get(_PEARL + "/give", dependencies=[Depends(get_current_user)])
+async def look_before_giving_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+    paths: HostPaths = Depends(get_host_paths),
+) -> GiveLook:
+    """What a copy of the pearl would bring from ``outside`` its creature's folder."""
+    path, _ = await _find(folders, session_name)
+    pearl = path, creature, pearl_id
+    return GiveLook(outside=await outside_of_pearl(service, *pearl, reach_of(paths)))
 
 
 @router.post(_PEARL + "/give", status_code=201)

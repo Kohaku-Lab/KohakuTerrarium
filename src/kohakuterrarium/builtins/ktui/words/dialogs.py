@@ -313,6 +313,13 @@ WORDS = {
         "포함되지 않음: {parts}",
         "ohne: {parts}",
     ),
+    "also goes along, from outside the folder: {names}": (
+        "也會一起送出，來自資料夾以外：{names}",
+        "也会一起送出，来自文件夹以外：{names}",
+        "フォルダーの外から一緒に渡されるもの: {names}",
+        "폴더 밖에서 함께 넘어가는 것: {names}",
+        "geht auch mit, von außerhalb des Ordners: {names}",
+    ),
     "without the pictures on {machine}": (
         "不包含 {machine} 上的圖片",
         "不包含 {machine} 上的图片",
