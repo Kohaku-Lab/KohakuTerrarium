@@ -139,6 +139,8 @@ Attached to a server, the last line also says how much waits in its other sessio
 title of the terminal counts everything. The Work page lists it under **needs you in other
 sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
 session with the question open. There `ctrl+k` and **Back to …** lead to the session you came from.
+A question about a creature that is being made in Studio stands there by the name of that creature, and `F2` asks it
+right here, a folder too; the rest of the making is on the page.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
@@ -166,7 +168,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | --- | --- |
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
-| `m`, `t` | The creature's model; stop it or start it again. |
+| `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |

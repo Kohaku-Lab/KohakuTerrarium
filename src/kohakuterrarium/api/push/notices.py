@@ -10,7 +10,7 @@ import re
 from urllib.parse import urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
-from kohakuterrarium.api.push.items import GEMS, GIVEN, TOLD, WAITS, Item
+from kohakuterrarium.api.push.items import GEMS, GIVEN, NOW, TOLD, WAITS, Item
 
 # The texts a page gives, and how long one may be.
 WORDS = (
@@ -28,6 +28,7 @@ WORDS = (
     "givenSession",
     "givenPearl",
     "answered",
+    "now",
     "testTitle",
     "testBody",
 )
@@ -35,6 +36,7 @@ MOST_WORDS = 300
 # The most of a question or an answer that goes out.
 SUMMARY = 240
 _NAME = 80
+_SIDE = 40
 TEST = "test"
 
 
@@ -63,10 +65,13 @@ def _say(device: PushDevice, word: str, **values: str) -> str:
     )
 
 
-def _target(item: Item) -> str:
-    """The session and who in it, as the page names them."""
+def _target(item: Item, device: PushDevice) -> str:
+    """The session, who in it and which generation of it, as the page names them."""
     session, who = _short(item.session, _NAME), _short(item.called or item.who, _NAME)
-    return " · ".join(dict.fromkeys(name for name in (session, who) if name))
+    # A device of before has no word for "now".
+    side = _short(item.side.replace(NOW, _say(device, "now"), 1).strip(" ·"), _SIDE)
+    names = (session, who, side)
+    return " · ".join(dict.fromkeys(name for name in names if name))
 
 
 def _packed(content: dict) -> bytes:
@@ -75,7 +80,7 @@ def _packed(content: dict) -> bytes:
 
 def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
     """Title and text. Of an approval only the tool is named, never what it would do."""
-    target, preview = _target(item), device.wants.get("preview", False)
+    target, preview = _target(item, device), device.wants.get("preview", False)
     if item.kind == TOLD:
         text = _short(plain(item.text), SUMMARY) if preview else ""
         more = _say(device, "toldMore", n=str(item.more)) if item.more else ""

@@ -40,7 +40,7 @@ from kohakuterrarium.api.routes.persistence.lists.without_process import (
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name

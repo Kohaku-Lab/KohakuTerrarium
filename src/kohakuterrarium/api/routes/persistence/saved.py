@@ -58,7 +58,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY

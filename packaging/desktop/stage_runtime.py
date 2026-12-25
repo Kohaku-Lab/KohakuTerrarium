@@ -115,6 +115,13 @@ def interpreter_path(root: Path, platform: str) -> Path:
     return root / "bin" / "python3"
 
 
+def library_path(root: Path, python: str, platform: str) -> Path:
+    """Where the modules of the staged Python (``3.13``) lie under ``root``."""
+    if platform.startswith("win"):
+        return root / "Lib"
+    return root / "lib" / f"python{python}"
+
+
 PRUNED = ("test", "idlelib", "turtledemo")
 # Windows lists a startup app by the name of its file.
 LISTED_PROGRAMS = ("KohakuTerrarium.exe", "KohakuTerrarium worker.exe")
@@ -153,7 +160,8 @@ def prune_python(root: Path) -> list[Path]:
 def compile_bytecode(python: Path, *roots: Path) -> None:
     """Write the bytecode of every module under ``roots``, valid whatever the file times.
 
-    Python then writes none of its own, so a signed app stays as it was signed.
+    Python then writes none of its own: a signed app stays as it was signed, and one in a
+    folder its user may not write to does not compile at every start.
     """
     subprocess.run(
         [
@@ -289,10 +297,9 @@ def main(argv: list[str] | None = None) -> int:
         args.stage / "bootstrap",
         python=shipped if shipped.is_file() else sys.executable,
     )
-    if args.platform.startswith("macos"):
-        compile_bytecode(
-            shipped, args.stage / "python" / "lib", args.stage / "bootstrap"
-        )
+    if shipped.is_file():
+        library = library_path(args.stage / "python", python_minor(pin), args.platform)
+        compile_bytecode(shipped, library, args.stage / "bootstrap")
     bundled = args.stage / "bundled-release"
     stage_release(args.release_dir, bundled, python_minor(pin))
     if args.stamp_version:
