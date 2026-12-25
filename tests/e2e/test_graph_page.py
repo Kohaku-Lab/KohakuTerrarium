@@ -889,12 +889,48 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             (row,) = server.get("/api/sessions/active")
             assert (row["name"], graph()["name"]) == (called, called)
 
-        # A chat that is open stays where it can be read while others join the team.
-        page.locator("[data-test=lab-graph-all]").click()
-        node("Mika").wait_for(timeout=SHOWN)
-        page.wait_for_timeout(500)
-        node("Mika").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
-        node("Mika").locator("textarea").wait_for(timeout=SHOWN)
+    assert errors == []
+
+
+def test_a_team_grows_while_two_of_its_chats_are_open(tmp_path, browser):
+    for name, text in {
+        "creature/config.yaml": WRITER,
+        "team/terrarium.yaml": TEAM,
+    }.items():
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    kt = Kt(tmp_path / "home", [{"response": "Fine."}])
+    errors = []
+    with kt.serve() as server:
+        team = {"config_path": str(tmp_path / "team"), "pwd": str(kt.work)}
+        server.post("/api/sessions/active/terrariums", team)
+        (row,) = server.get("/api/sessions/active")
+        page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+
+        def node(name):
+            return page.locator(f'.vue-flow__node[data-id$="{name}"]')
+
+        def opens(name):
+            node(name).wait_for(timeout=SHOWN)
+            page.wait_for_timeout(500)
+            node(name).locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+            node(name).locator("textarea").wait_for(timeout=SHOWN)
+
+        # The chat opened last is the one in the picture, wherever its node is drawn.
+        page.locator("[data-test=lab-graph-all]").click(timeout=SHOWN)
+        opens("Otto")
+        page.locator(".vue-flow__controls-fitview").click()
+        opens("Mika")
+        page.wait_for_timeout(1500)
+        shown = node("Mika").bounding_box()
+        canvas = page.locator(".kt-graph-canvas").bounding_box()
+        assert shown["y"] >= canvas["y"], (shown, canvas)
+        assert shown["y"] + shown["height"] <= canvas["y"] + canvas["height"]
+        node("Otto").locator("[data-test=graph-opened-close]").click()
+
+        # It stays where it can be read while others join the team.
         for more in ("Ada", "Ben", "Cleo", "Dora", "Edda", "Finn"):
             server.post(
                 f"/api/sessions/active/{row['session_id']}/creatures",
@@ -916,13 +952,14 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         rename("Mika", "Mira")
         node("Mika").locator(".kt-graph-head").get_by_text("Mira").wait_for()
         assert node("Mika").locator("textarea").is_visible()
-        node("plan").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        opens("plan")
         node("plan").locator("textarea").fill("Who is here?")
         node("plan").locator("textarea").press("Enter")
         node("plan").get_by_text("Who is here?").wait_for(timeout=SHOWN)
         rename("plan", "ideas")
         node("ideas").get_by_text("Who is here?").wait_for(timeout=SHOWN)
-        channels = {one["name"] for one in graph()["channels"]}
+        (graph,) = server.get("/api/runtime/graph")["graphs"]
+        channels = {one["name"] for one in graph["channels"]}
         assert "ideas" in channels and "plan" not in channels, channels
 
     assert errors == []
