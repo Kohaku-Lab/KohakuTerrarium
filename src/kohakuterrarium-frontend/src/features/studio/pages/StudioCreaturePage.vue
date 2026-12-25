@@ -22,6 +22,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { copyTexts } from "@/features/catalog/packageCopy"
+import { wantedQuestions } from "@/features/questions/wanted"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { creatureAPI, raiseAPI } from "@/features/studio/api/api"
@@ -60,6 +61,17 @@ registerUnsaved("studio", () => creature.dirty)
 
 const raised = useRaised(() => props.creatureNameProp, { moved })
 const side = computed({ get: () => raised.side.value, set: raised.show })
+// The conversation with the question that was chosen somewhere else comes forward.
+const TALKS = { keeper: "build", trial: "try" }
+watch(
+  () => Object.keys(TALKS).find((kind) => wantedQuestions[raised.state.value?.[kind]?.session_id]),
+  (kind) => {
+    if (!kind) return
+    delete wantedQuestions[raised.state.value[kind].session_id]
+    raised.show(TALKS[kind])
+  },
+  { immediate: true },
+)
 const part = ref(takePart(props.creatureNameProp))
 watch(part, (id) => leavePart(props.creatureNameProp, id))
 const run = ref({})

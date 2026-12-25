@@ -680,7 +680,7 @@ class Terrarium:
             _lifecycle.apply_split_bookkeeping(self, delta)
             for child in map(self._creatures.get, orphans):
                 self._emit_parent_link(child, "handed_over")
-        await resolver.rests(cid)
+        await resolver.rests()
         if c.is_running:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
@@ -1280,7 +1280,7 @@ class Terrarium:
         """Stop a running creature without removing it from the graph."""
         c = self._creature(creature)
         await c.stop()
-        await _wiring.install_output_wiring_resolver(self).rests(c.creature_id)
+        await _wiring.install_output_wiring_resolver(self).rests()
         if self._drive_runtime is not None:
             await self._drive_runtime.on_creature_stopped(c.creature_id)
 

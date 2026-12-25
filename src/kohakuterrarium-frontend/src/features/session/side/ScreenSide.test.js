@@ -50,7 +50,7 @@ function open(payload = {}, names = ["alice", "bob"], screens = {}, chat = {}) {
 const socket = () => sockets.at(-1)
 async function say(...messages) {
   for (const message of messages) {
-    socket().onmessage({ data: message === FRAME ? FRAME : JSON.stringify(message) })
+    socket().onmessage({ data: message instanceof ArrayBuffer ? message : JSON.stringify(message) })
     await vi.advanceTimersByTimeAsync(0)
   }
   await nextTick()
@@ -68,7 +68,12 @@ const state = (more = {}) => ({
   ...more,
 })
 const PLACES = { type: "places", place: "linux.docker", places: ["linux.docker"] }
-const FRAME = new Blob(["jpeg"])
+const FRAME = new Uint8Array([0xff, 0xd8, 1, 1]).buffer
+/** A piece of sound of so many frames, all of one value. */
+function soundOf(frames, value) {
+  const samples = new Int16Array(2 * frames).fill(value)
+  return new Uint8Array([0x4b, 0x54, 0x73, 0, ...new Uint8Array(samples.buffer)]).buffer
+}
 let decoded
 const part = (name) => wrapper.find(name.startsWith("[") ? name : `[data-test='${name}']`)
 
@@ -287,6 +292,95 @@ describe("ScreenSide", () => {
       ["move", 200],
       ["up", 200],
     ])
+  })
+
+  describe("sound", () => {
+    let audio
+    beforeEach(() => {
+      vi.stubGlobal(
+        "AudioContext",
+        class {
+          currentTime = 1
+          destination = {}
+          played = []
+          constructor() {
+            audio = this
+          }
+          resume() {}
+          close() {
+            this.closed = true
+          }
+          createBuffer(_sides, frames, rate) {
+            const sides = [new Float32Array(frames), new Float32Array(frames)]
+            return { duration: frames / rate, getChannelData: (side) => sides[side] }
+          }
+          createBufferSource() {
+            const player = { connect() {} }
+            player.start = (at) => this.played.push([at, player.buffer])
+            return player
+          }
+        },
+      )
+      audio = null
+    })
+    const button = () => part("[data-action='sound']")
+
+    it("is off until the user wants it, and is played without gaps and not late", async () => {
+      open()
+      await say(PLACES, state({ deaf: "" }), FRAME)
+      expect(button().attributes("aria-pressed")).toBe("false")
+      expect(audio).toBe(null)
+      await button().trigger("click")
+      expect(sent()).toEqual([{ type: "sound", on: true }])
+      const tenth = soundOf(4800, 16384)
+      await say(tenth, tenth)
+      expect(decoded).toHaveBeenCalledTimes(1)
+      const [[first, piece], [second]] = audio.played
+      expect(second - first).toBeCloseTo(piece.duration)
+      expect(piece.getChannelData(1)[4799]).toBe(0.5)
+      // sound that came in a heap would stay behind the picture
+      for (let more = 0; more < 20; more++) await say(tenth)
+      expect(Math.max(...audio.played.map(([at]) => at))).toBeLessThan(1.8)
+      expect(sent().filter((one) => one.type === "heard")).toHaveLength(22)
+      await button().trigger("click")
+      expect(sent().at(-1)).toEqual({ type: "sound", on: false })
+      expect(audio.closed).toBe(true)
+    })
+
+    it("is asked for again by a new connection, and is off for another screen", async () => {
+      open({}, ["alice", "bob"], { alice: ["linux.docker"], bob: ["linux.docker"] })
+      await say(PLACES, state({ deaf: "" }), FRAME)
+      await button().trigger("click")
+      const old = socket()
+      old.onclose({ code: 1006 })
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(socket()).not.toBe(old)
+      await say(PLACES, state({ deaf: "" }))
+      expect(sent()).toContainEqual({ type: "sound", on: true })
+      await wrapper.findAll("[data-test='screen-tab']")[1].trigger("click")
+      await say(PLACES, state({ deaf: "" }), FRAME)
+      expect(sent()).toEqual([])
+      expect(button().attributes("aria-pressed")).toBe("false")
+    })
+
+    it("a browser has no button, and a desk without sound says how to get it", async () => {
+      open()
+      await say(PLACES, state(), FRAME)
+      expect(button().exists()).toBe(false)
+      await say(state({ place: "linux.direct", deaf: "sound_server_missing" }))
+      await button().trigger("click")
+      expect(part("screen-sound").text()).toContain("sudo apt-get install -y pulseaudio")
+      expect(sent()).toEqual([])
+    })
+
+    it("goes off again when the desk gives none, and says why", async () => {
+      open()
+      await say(PLACES, state({ deaf: "" }), FRAME)
+      await button().trigger("click")
+      await say({ type: "muted", error: "no sound server" })
+      expect(button().attributes("aria-pressed")).toBe("false")
+      expect(wrapper.text()).toContain("no sound server")
+    })
   })
 
   it("leaves a finger on a phone a finger", async () => {

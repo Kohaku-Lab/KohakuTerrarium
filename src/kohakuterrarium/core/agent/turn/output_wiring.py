@@ -104,13 +104,14 @@ class AgentOutputWiringMixin:
         passed = dict(
             context.get("passed") or getattr(self, "_wire_passed", None) or {}
         )
-        if ending.failure and me in failed:
-            return
-        failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
         resolver = getattr(self, "_wiring_resolver", None)
         if resolver is None:
             return
-
+        if ending.failure and me in failed:
+            self.turn_over = True
+            await resolver.rests()
+            return
+        failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
         if self._has_unfinished_turn_bg_jobs():
             logger.debug(
                 "Output wiring deferred — this turn still owes a "
@@ -156,7 +157,8 @@ class AgentOutputWiringMixin:
             if not by_hand:
                 worked = getattr(self, "_turn_worked", False)
                 await resolver.tell_creator(**turn, problem=note, worked=worked)
-            await resolver.rests(me)
+            self.turn_over = True
+            await resolver.rests()
         except Exception as exc:
             logger.warning(
                 "Output wiring resolver raised - dropping emission",

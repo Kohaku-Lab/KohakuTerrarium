@@ -3,6 +3,7 @@ switching one on or off, and its options in a form. Works on a local engine and 
 in a server alike.
 """
 
+import re
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -19,7 +20,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
@@ -45,6 +46,10 @@ def module_service(shell: "KtuiShell") -> Any:
     return remote if remote is not None else LocalTerrariumService(shell.engine)
 
 
+# The section in ``section/card``; that of a package has a slash of its own.
+_SECTION = re.compile(r"ext:[^/]+/[^/]+|[^/]+")
+
+
 def _about(module: dict) -> str:
     """What it is, where it comes from, and what it does."""
     kind = say("sub-agent") if module.get("type") == "subagent" else ""
@@ -54,13 +59,37 @@ def _about(module: dict) -> str:
 
 
 def _switch(module: dict) -> Row:
+    label, detail = module["name"], _about(module)
+    if module.get("group"):
+        words = ModuleWords(module, system_language())
+        now = words.standing if module.get("enabled") else ""
+        between = "" if not now or now.endswith("。") else " "
+        label, detail = f"  {words.part}", f"{now}{between}{detail}"
     return Row(
-        label=module["name"],
-        detail=_about(module),
+        label=label,
+        detail=detail,
         action=f"module:{module['type']}:{module['name']}",
         enter="options" if module.get("schema") or module.get("options") else "",
         on=module.get("enabled"),
     )
+
+
+def _entry(modules: list[dict]) -> list[Row]:
+    """A module, or what several of them are together: a row that leads to their page
+    and a switch for each."""
+    rows = [row for m in modules for row in (_switch(m), *_gaps(m))]
+    if not modules[0].get("group"):
+        return rows
+    words = ModuleWords(modules[0], system_language())
+    page = f"page:{at}" if (at := page_of(modules)) else ""
+    enter = "open" if page else ""
+    return [Row(words.group, words.group_about, action=page, enter=enter), *rows]
+
+
+def page_of(modules: list[dict]) -> str:
+    """The section of the settings page that is about these modules, or nothing."""
+    places = (_SECTION.match(str(m.get("settings_at") or "")) for m in modules)
+    return next((place[0] for place in places if place), "")
 
 
 def _gaps(module: dict) -> list[Row]:
@@ -115,9 +144,8 @@ class Modules:
         return [
             row
             for kind in kinds
-            for m in self.loaded[cid]
-            if m["type"] == kind
-            for row in (_switch(m), *_gaps(m))
+            for modules in together(m for m in self.loaded[cid] if m["type"] == kind)
+            for row in _entry(modules)
         ]
 
     async def load(self, cid: str) -> None:
@@ -163,6 +191,32 @@ class Modules:
                 await self.toggle(entry, what)
             case "options":
                 await self.options(entry, what)
+
+    async def menu_of_group(self, entry: "Entry", group: str) -> None:
+        """The switches of the plugins that are one entry, and the page about them."""
+        loaded = self.loaded.get(entry.creature.creature_id, [])
+        found = together(m for m in loaded if m.get("group") == group)
+        if not found:
+            return
+        [modules] = found
+        actions = []
+        for module in modules:
+            words = ModuleWords(module, system_language())
+            mark = "[✓]" if module["enabled"] else "[ ]"
+            what = f"{module['type']}:{module['name']}"
+            now = words.standing if module["enabled"] else ""
+            actions.append(
+                {"label": f"{mark} {words.part}", "detail": now or None, "value": what}
+            )
+        if page := page_of(modules):
+            label = say("Settings on the page")
+            actions.append({"label": label, "value": f"page:{page}"})
+        title = ModuleWords(modules[0], system_language()).group
+        chosen = await self.shell.panel(Picker(items=actions, title=title))
+        if chosen and chosen.startswith("page:"):
+            await self.shell.settings.act(chosen)
+        elif chosen:
+            await self.toggle(entry, chosen)
 
     async def toggle(self, entry: "Entry", what: str) -> None:
         shell, cid = self.shell, entry.creature.creature_id

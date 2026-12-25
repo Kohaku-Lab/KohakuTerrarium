@@ -210,6 +210,6 @@ class OutputWiringResolver(Protocol):
         """
         ...
 
-    async def rests(self, source: str) -> None:
-        """The turn of ``source`` is over: nobody waits for a word of it any more."""
+    async def rests(self) -> None:
+        """A turn is over or a creature is gone: nobody waits for a word of it now."""
         ...

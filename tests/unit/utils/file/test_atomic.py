@@ -38,6 +38,7 @@ def test_failed_write_keeps_the_old_file(tmp_path, monkeypatch):
     assert [p.name for p in tmp_path.iterdir()] == ["x"]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses a reader")
 def test_write_waits_for_a_reader(tmp_path, monkeypatch):
     real, tries = os.replace, []
 

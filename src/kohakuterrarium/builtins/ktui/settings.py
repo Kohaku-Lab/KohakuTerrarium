@@ -377,7 +377,7 @@ class Settings:
             case "setup":
                 await shell.setup.open()
             case "page":
-                self.open_page()
+                self.open_page(rest)
 
     async def switch(self, name: str) -> None:
         """The other state of a setting that is on or off."""
@@ -396,14 +396,16 @@ class Settings:
             said = say("applies from the next start of KT")
         notify(said, "success")
 
-    def open_page(self) -> None:
+    def open_page(self, section: str = "") -> None:
         """The settings of the web page, where the session runs in a server that has one."""
         shell = self.shell
         if not getattr(shell.engine, "keeps_running", False):
             told = say("no page here: `kt web` starts KT with one")
             shell.app.notify(told, "info")
             return
-        address = shell.engine.session.base_url + page_address("settings")
+        # a link names only sections of KT itself, not those of packages
+        place = f"settings/{section}" if section and ":" not in section else "settings"
+        address = shell.engine.session.base_url + page_address(place)
         shell.app.open_url(address)
         shell.app.notify(address, "info")
 

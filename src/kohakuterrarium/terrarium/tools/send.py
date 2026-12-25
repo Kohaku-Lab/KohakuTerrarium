@@ -275,9 +275,9 @@ class SendChannelTool(BaseTool):
             metadata=metadata,
             reply_to=reply_to,
         )
-        sent = await send_and_confirm(ch, msg)
         hears = {cid for cid, on in graph.listen_edges.items() if channel_name in on}
         note_said(gctx.engine, gctx.caller, hears)
+        sent = await send_and_confirm(ch, msg)
         result = {
             "channel": channel_name,
             **sent.to_dict(),

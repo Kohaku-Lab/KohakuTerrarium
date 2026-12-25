@@ -5,11 +5,15 @@ One JSON file per language, read by the terminal UI here and by the web page
 does, a sub-agent only when it is the built-in one, ``….<option>.label``, ``.doc`` and ``.value.<value>`` speak of an option of it;
 ``settings.moduleField.<option>`` and ``settings.moduleValue.<value>`` of one that several
 modules share. English has only what is said better than in the module itself.
+Plugins of one ``group`` are one entry to the user: ``settings.moduleGroup.<group>.label``
+and ``.doc`` name it, and ``….part`` a plugin in it. ``….standing.<standing>`` says what a
+plugin does now.
 A package brings files of its own (``packages/words.py``); what they say comes with the
 declaration of the option as ``i18n``.
 """
 
 import json
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -43,6 +47,37 @@ class ModuleWords:
             return self._find(self._name)
         said = self._module.get("description_i18n") or {}
         return said.get(self._language) or str(self._module.get("description") or "")
+
+    @property
+    def group(self) -> str:
+        """What the entry is called that it is a part of; empty when it stands alone."""
+        return self._of_group("label") or str(self._module.get("group") or "")
+
+    @property
+    def group_about(self) -> str:
+        return self._of_group("doc")
+
+    @property
+    def part(self) -> str:
+        """What it is called inside that entry."""
+        said = self._find(f"{self._name}.part") if self._known else None
+        return said or str(self._module.get("name"))
+
+    @property
+    def called(self) -> str:
+        """Its name where it stands in a line of its own."""
+        group = self.group
+        return f"{group}: {self.part}" if group else str(self._module.get("name"))
+
+    @property
+    def standing(self) -> str:
+        """What it does for its creature now, where there are words for it."""
+        now = self._module.get("standing")
+        return self._known and self._find(f"{self._name}.standing.{now}") or ""
+
+    def _of_group(self, what: str) -> str:
+        group = self._module.get("group")
+        return self._find(f"settings.moduleGroup.{group}.{what}") or "" if group else ""
 
     def option(
         self, key: str, part: str, spec: dict[str, Any] | None = None
@@ -83,10 +118,23 @@ class ModuleWords:
         return _words(self._language).get(key) or _words(ENGLISH).get(key)
 
 
+def together(modules: Iterable[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The entries of a list of modules: those of one group are one, where its first
+    stands; any other module is one by itself."""
+    entries: dict[Any, list[dict[str, Any]]] = {}
+    for module in modules:
+        alone = (module.get("type"), module.get("name"))
+        entries.setdefault(module.get("group") or alone, []).append(module)
+    return [
+        sorted(entry, key=lambda m: m.get("group_order", 0))
+        for entry in entries.values()
+    ]
+
+
 def editor_kind(spec: dict[str, Any]) -> str:
     """What a form edits an option as: its type, or ``dict`` for a list of such."""
     kind = str(spec.get("type", "string"))
     return "dict" if kind == "list" and spec.get("item_type") == "dict" else kind
 
 
-__all__ = ["ModuleWords", "editor_kind"]
+__all__ = ["ModuleWords", "editor_kind", "together"]

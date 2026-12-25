@@ -407,13 +407,13 @@ class TerrariumOutputWiringResolver:
             "turn_index": turn_index,
             "entries": entries,
         }
-        if is_told_now(self._engine, creature, turn, problem, worked):
+        if await is_told_now(self._engine, creature, turn, problem, worked):
             await self._tell(**turn, problem=problem, failed=failed)
 
-    async def rests(self, source: str) -> None:
-        """Tell the creators of those that waited for ``source``, whose turn is over."""
+    async def rests(self) -> None:
+        """Tell the creators of those that waited for a word of a creature now at rest."""
         if self._engine is not None:
-            for turn in settled(self._engine, source):
+            async for turn in settled(self._engine):
                 await self._tell(**turn)
 
     async def _tell(

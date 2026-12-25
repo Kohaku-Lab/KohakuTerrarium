@@ -19,6 +19,7 @@ class Stream(NodeStream):
     def __init__(self):
         self.frames = [{"type": "state", "running": True}, {"type": "frame"}]
         self.frames[1]["jpeg"] = b"\xff\xd8jpeg"
+        self.frames.append({"type": "sound", "pcm": b"\1\0\2\0"})
         self.got = []
 
     async def __anext__(self):
@@ -71,6 +72,7 @@ def test_the_state_and_the_pictures_of_the_sessions_creature_arrive(app, service
         assert socket.receive_json() == {"type": "places", **Stream.setup}
         assert socket.receive_json() == {"type": "state", "running": True}
         assert socket.receive_bytes() == b"\xff\xd8jpeg"
+        assert socket.receive_bytes() == b"KTs\0\1\0\2\0"
     assert service.opened == [
         ("attach.screen", {"creature_id": "alice_1", "place": "desk.one"}, "alice_1")
     ]

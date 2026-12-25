@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.words.older import settings as older_settings
 from kohakuterrarium.builtins.plain_words import TABLES as PLAIN
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
@@ -66,6 +67,7 @@ TABLES = (
     unanswered_words,
     machine_words,
     newer_words,
+    discovery_words,
 )
 # what the server says by itself
 OF_THE_SERVER = (
@@ -98,7 +100,11 @@ def said_by_server(detail: str) -> str:
     for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
-    return open_words.translated(detail) or config_words.translated(detail)
+    return (
+        open_words.translated(detail)
+        or discovery_words.translated(detail)
+        or config_words.translated(detail)
+    )
 
 
 def reason_of(error: BaseException) -> str:

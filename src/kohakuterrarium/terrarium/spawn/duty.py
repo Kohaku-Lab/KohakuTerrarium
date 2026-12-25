@@ -19,5 +19,14 @@ class Duty:
     # A turn that ended without an answer while others may still write to it.
     held: dict[str, Any] | None = None
 
+    def answered(self) -> None:
+        """Its creator wrote to it: what it does from here on is not told yet."""
+        self.heard, self.speaks = self.heard or self.speaks, False
+
+    @property
+    def awaited(self) -> bool:
+        """Whether its creator still has to hear of its work."""
+        return bool(self.owes and not self.heard)
+
 
 __all__ = ["Duty"]
