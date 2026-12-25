@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import NO, SUBMIT, YES
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.deferred import deferred
 
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+say_word = deferred("kohakuterrarium.builtins.ktui.words:say")
 said_options = deferred("kohakuterrarium.builtins.ktui.questions:said_options")
 said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
 
@@ -26,7 +28,8 @@ class TypedAnswers:
     """Puts the questions of every creature of ``engine`` one after the other to the person
     who talks to ``focus``, whose terminal input it is.
 
-    What ``ask`` puts is not among them: the output shows it, and a message answers it.
+    What ``ask`` puts is not among them: the output shows it and how to answer. Typing
+    just that answers the one card that is open; other words are a message.
     """
 
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
@@ -83,7 +86,7 @@ class TypedAnswers:
                 one.reply("cancel")
             return False
         if not self._waiting:
-            return False
+            return self._typed_for_card(line)
         question = self._waiting[0]
         answer = question.read(line)
         if answer is None:
@@ -93,6 +96,17 @@ class TypedAnswers:
         self._waiting.pop(0)
         question.reply(*answer)
         self._next("")
+        return True
+
+    def _typed_for_card(self, line: str) -> bool:
+        """Answer the only open card of ``ask`` with ``line``, if it says just that."""
+        router = self._focus.agent.output_router
+        cards = router.widgets.questions.open()
+        said = _said_to_card(cards[0].spec, line) if len(cards) == 1 else None
+        if said is None:
+            return False
+        action, values = said
+        router.submit_reply(UIReply(cards[0].id, action, values))
         return True
 
     def _next(self, prompt: str) -> None:
@@ -109,6 +123,19 @@ class TypedAnswers:
         prompt_line.leave()
         print(question.text(question.creature.name if named else ""))
         prompt_line.show("? ")
+
+
+def _said_to_card(spec: dict[str, Any], line: str) -> tuple[str, dict[str, Any]] | None:
+    """The action and values of an answer that is only yes, no or one of the options."""
+    said = line.strip().casefold().rstrip(".)!。！")
+    for option in spec.get("options") or ():
+        if said in (str(option["id"]), str(option["label"]).casefold()):
+            return SUBMIT, {"selected": str(option["id"])}
+    if said in ("no", say_word("no")):
+        return NO, {}
+    if spec.get("takes_yes") and said in ("yes", say_word("yes")):
+        return YES, {}
+    return None
 
 
 class _Question:

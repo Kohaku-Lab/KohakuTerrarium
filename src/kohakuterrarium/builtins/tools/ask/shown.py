@@ -161,6 +161,7 @@ async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if not data:
         raise ValueError(f"`{text}` is empty: nothing differs in {folder}")
     git = {
+        "command": text,
         "folder": folder,
         "branch": branch,
         # Changes that are not committed enter the branch they are on.

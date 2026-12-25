@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import json
 import sys
 import time
 
@@ -320,3 +321,53 @@ async def test_a_typed_line_answers_what_permgate_asks_a_teammate(
     said = capsys.readouterr().out
     assert target.exists() is written
     assert "made.txt" in said and "Finished." in said
+
+
+@pytest.mark.parametrize(
+    ("typed", "made"), [("Yes", True), ("yes, but tidy it first", False), ("no", False)]
+)
+async def test_the_word_a_card_names_is_its_yes_and_other_words_are_not(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, typed, made
+):
+    """The card promises that its calls run unasked after a yes."""
+    terminal()
+    target = tmp_path / "made.txt"
+    call = f"echo hello > {target.as_posix()}"
+    card = f"[/ask]\n@@title=Make it?\n@@then={json.dumps([call])}\n[ask/]"
+    script = [
+        ScriptEntry(card, match="go"),
+        ScriptEntry("Handed in."),
+        ScriptEntry(f"[/bash]\n@@command={call}\n[bash/]"),
+        ScriptEntry("Finished."),
+    ]
+    monkeypatch.setattr(
+        agent_init, "create_llm_provider", lambda *_args: ScriptedLLM(list(script))
+    )
+    lines = ["go", typed]
+    printed = ""
+
+    def types(module):
+        """A person who reads what stands there; a permission is refused by Enter alone."""
+        nonlocal printed
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            printed += capsys.readouterr().out
+            if prompt_line.prompt == "? ":
+                return ""
+            waits = len(lines) == 2 or "Handed in." in printed
+            if prompt_line.prompt and waits:
+                break
+            time.sleep(0.01)
+        if lines:
+            return lines.pop(0)
+        time.sleep(0.5)
+        return "" if prompt_line.prompt == "? " else "/exit"
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    asks = {
+        "tool_format": "bracket",
+        "tools": ["ask", "bash"],
+        "plugins": [{"name": "permgate"}],
+    }
+    assert await _run(_recipe(tmp_path / "r", root=asks), io_mode="plain") == 0
+    assert target.exists() is made

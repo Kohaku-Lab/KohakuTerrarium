@@ -102,7 +102,8 @@ _BASICS = """\
   a branch of its own ends with one. Questions go there too. Not what you can decide.
     kt-link ask user "Merge the login fix?" --text "What was wrong, what is new, how \\
         you checked" --show "git diff main" --show new.png --yes "it is on main" \\
-        --then "git merge login-fix" --undo "git revert"
+        --then "git switch main && git merge --no-ff login-fix" \\
+        --undo "git revert -m 1 HEAD"
     kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red" \\
         --text "Then I paint sign.svg in it and hand it in."
   The card has Yes and No by itself: --yes says what you do after a yes, --then each

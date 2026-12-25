@@ -60,23 +60,19 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Before your closing words, look at what they leave to the user: whether to "
-            "merge or commit, which version to take, whether a draft may go out. Each "
-            'of these is a call of `ask` first; "say if you want it merged", "tell me '
-            'which one" and "once you have seen them" never stand in the text alone. '
-            "So work on a branch of its own ends with `ask`, versions to pick from, "
-            "and a report, document or message that somebody else will get; and it "
-            "comes before you buy anything. Their yes orders the next step, a commit "
-            'and a merge too. For a branch: title "Merge the faster search into '
-            'main?", show ["git diff main"], then ["git add src tests && git commit '
-            '-m ...", "git switch main && git merge faster-search"], yes "The change '
-            'is in main; nothing is pushed." When they want to pick from '
-            "versions, also of a text of a few lines, write each into a file and ask "
-            "with `options`, each with its file in `show`. Commands in `then` are "
-            "how you ask for them: none runs before the yes, and after it they run "
-            "unasked. Where only the user can take the step, `yes` says so. The card "
-            "is the report: add one sentence at most. A change right in the files the "
-            "user works in needs no card."
+            "Your last step, before the closing words, is a call of `ask` if: "
+            "(1) you worked on a branch of its own: may it be merged? "
+            "(2) the user wants two or more versions to pick from, short texts too: "
+            "write each into a file and give `options`, each with its file in `show`; "
+            "the chat gets none. "
+            "(3) a draft, report or message is for somebody else. "
+            '"main is untouched" or "tell me which one" in your closing words mean '
+            "that this call is missing. Also before you buy anything. For a branch: "
+            'title "Merge the faster search into main?", show ["git diff main"], then '
+            '["git add src && git commit -m ...", "git switch main && git merge '
+            'faster-search"], yes "It is in main". `then` runs only after their yes, '
+            "unasked. The card is the report: add one sentence. A change in the files "
+            "the user works in needs no card."
         )
 
     def touches(

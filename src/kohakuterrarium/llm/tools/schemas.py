@@ -499,11 +499,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "options": {
                 "type": "array",
-                "description": (
-                    "Versions or ways to pick one from, each with its own `show`. "
-                    "Never do it or not: Yes, No and room for changes are on every "
-                    "card"
-                ),
+                "description": "Versions to pick from. Every card has Yes and No",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -538,13 +534,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "items": {"type": "string"},
                 "description": "Commands you ran that prove it, as you ran them",
             },
-            "undo": {"type": "string", "description": "How to undo it, if you can"},
+            "undo": {"type": "string", "description": "How to undo it"},
             "until": {"type": "string", "description": "When it is too late to answer"},
             "id": {
                 "type": "string",
-                "description": (
-                    "Only for the next version of an earlier question: the id it got"
-                ),
+                "description": "An earlier question: this is its next version",
             },
             "close": {
                 "type": "string",

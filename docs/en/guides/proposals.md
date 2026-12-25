@@ -73,6 +73,7 @@ has no run there that says how it ended.
 A card can name calls that run right after your yes. Each of them runs once without being asked about
 again, if it is exactly the one on the card. Everything else follows
 [your settings](asking-before-changes.md). A yes typed in the chat allows none of them.
+The plain terminal has no buttons: there the card says which words to type, and typing just `yes` is the button.
 An agent from outside KT, a [symbiont](symbionts.md), runs the commands on its card itself, in its own
 program.
 

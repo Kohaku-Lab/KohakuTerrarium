@@ -32,6 +32,9 @@ from kohakuterrarium.modules.output.questions.model import (
 )
 from kohakuterrarium.parsing import ToolCallEvent
 
+# From here on only the first sentence of a title is one.
+LONG_TITLE = 100
+_FIRST_SENTENCE = re.compile(rf".{{8,{MAX_TITLE - 1}}}?(?:[?!.](?=\s)|[？！。])")
 _TEXTS = ("text", "yes", "undo", "until")
 _SAID = ("title", "text", "yes")
 
@@ -53,8 +56,11 @@ async def question_event(
         question_id, number = former.question_id, split_version_id(former.id)[1] + 1
         if not (args.get("yes") or args.get("then")):
             args = args | {"yes": former.spec.get("yes")}
+    title, more = _title(args)
+    if more:
+        args = args | {"text": f"{more}\n\n{args.get('text') or ''}"}
     spec = await _spec(args, shelf, question_id, number)
-    spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    spec["title"] = title or (former.spec["title"] if former else "")
     if outside:
         spec["outside"] = True
     spec["prompt"] = as_text(spec)
@@ -107,7 +113,19 @@ def left_out(args: dict[str, Any]) -> str:
 
 def title_of(args: dict[str, Any]) -> str:
     """The question in one line, "" when none was given."""
-    return _line(args.get("title") or args.get("question") or args.get("body"))
+    return _title(args)[0]
+
+
+def _title(args: dict[str, Any]) -> tuple[str, str]:
+    """The title, and what of a long one belongs into the text below it."""
+    raw = args.get("title") or args.get("question") or args.get("body")
+    line = " ".join(str(raw or "").split())
+    if len(line) <= LONG_TITLE:
+        return line, ""
+    if first := _FIRST_SENTENCE.match(line):
+        return first[0], line[first.end() :].strip()
+    cut = line[:MAX_TITLE]
+    return cut, line if cut != line else ""
 
 
 async def _spec(

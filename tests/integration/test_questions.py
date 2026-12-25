@@ -335,7 +335,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     # The creature is told to do what the yes comes with before the calls.
     left_out = {"place": "b.txt", "text": "leave this out"}
     assert talk.press(second.id, "yes", remarks=[left_out]) == "accepted"
-    await talk.hears("Do that first; then make the calls you listed")
+    await talk.hears("Do that first; then make each call you listed")
     assert "- b.txt: leave this out" in talk.heard()
     # The same call again, and another one, are asked about as always.
     for path in (here, elsewhere):
@@ -399,7 +399,7 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
     await talk.begin(
         # A yes that does nothing comes back with one word, once.
         _ask(title="Take the lamp?", yes=vain),
-        _ask(title="Try the lamp?", yes=vain),
+        _ask(title=f"Try the lamp? {'It is bright and new. ' * 12}", yes=vain),
         "Handed in.",
         _ask(**look, then=[], yes=vain),
         # A yes that brings nothing in, and a choice of one, come back to the creature.

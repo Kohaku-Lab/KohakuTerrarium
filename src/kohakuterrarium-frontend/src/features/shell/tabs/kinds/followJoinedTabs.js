@@ -1,7 +1,8 @@
 /**
  * Takes the tabs along whose session goes on as another one, also those nobody looks at.
  * Each time the running sessions were read, the open tabs without one of them are looked
- * up; one that is not found is looked up again once other sessions run.
+ * up, one after the other: a server that is starting answers late, and the page has few
+ * connections. One that is not found is looked up again once other sessions run.
  */
 
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -21,6 +22,16 @@ export function followJoinedTabs() {
   // The tabs of whose session only the list was known; each is read once, one after the other.
   const asked = new Set()
   let learning = Promise.resolve()
+  // The tabs to look up, and whether that is under way.
+  const wanted = new Set()
+  let looking = false
+
+  const running = () =>
+    instances.list
+      .map(({ id, creature_count: count }) => `${id}:${count}`)
+      .sort()
+      .join()
+  const listed = (target) => instances.list.find((one) => matchesInstance(one, target))
 
   async function learn(target) {
     if (seen.get(target)?.creatures.length !== 0) return
@@ -28,9 +39,22 @@ export function followJoinedTabs() {
     if (read && seen.has(target) && matchesInstance(read, target)) seen.set(target, read)
   }
 
-  async function lookUp(target, running) {
+  async function lookUpWanted() {
+    if (looking) return
+    looking = true
+    try {
+      for (const target of wanted) {
+        wanted.delete(target)
+        if (!listed(target)) await lookUp(target)
+      }
+    } finally {
+      looking = false
+    }
+  }
+
+  async function lookUp(target) {
     const scope = getRuntimeScope()
-    missed.set(target, running)
+    missed.set(target, running())
     let loaded
     try {
       loaded = await instances.peek(target)
@@ -48,21 +72,19 @@ export function followJoinedTabs() {
   function look() {
     const open = tabs.tabs.filter(({ kind, target }) => target && SURFACES.has(kind))
     const targets = new Set(open.map(({ target }) => target))
-    for (const known of [seen, missed, asked])
+    for (const known of [seen, missed, asked, wanted])
       for (const target of known.keys()) if (!targets.has(target)) known.delete(target)
-    const running = instances.list
-      .map(({ id, creature_count: count }) => `${id}:${count}`)
-      .sort()
-      .join()
+    const now = running()
     for (const target of targets) {
-      const instance = instances.list.find((one) => matchesInstance(one, target))
+      const instance = listed(target)
       if (instance) {
         if (instance.creatures.length || !seen.has(target)) seen.set(target, instance)
         missed.delete(target)
         if (!asked.has(target)) learning = learning.then(() => learn(target))
         asked.add(target)
-      } else if (missed.get(target) !== running) void lookUp(target, running)
+      } else if (missed.get(target) !== now) wanted.add(target)
     }
+    void lookUpWanted()
   }
 
   return instances.$onAction(({ name, after }) => {
