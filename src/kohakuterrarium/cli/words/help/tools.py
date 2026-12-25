@@ -640,7 +640,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "model: Anbieter/Name oder 'default' (das jeder Kreatur); when_idle: eine Zahl von Tokens, 'on' oder 'off'",
     ),
     "The model that draws, for every creature": (
-        "所有生物畫圖用的模型",
+        "所有生物圖片用的模型",
         "所有生物画图用的模型",
         "すべてのクリーチャーが画像を描くモデル",
         "모든 크리처가 이미지를 그릴 때 쓰는 모델",
@@ -661,7 +661,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "auch die ohne Anmeldung oder Schlüssel",
     ),
     "Set the model, or how many of the last pictures go along": (
-        "設定模型，或最近的圖片一起送幾張",
+        "設定模型，或最近的圖片要一起送幾張",
         "设置模型，或最近的图片一起发几张",
         "モデル、または直近の画像を何枚一緒に送るかを設定",
         "모델, 또는 최근 이미지를 몇 장 함께 보낼지 설정",

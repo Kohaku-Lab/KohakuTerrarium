@@ -87,14 +87,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     ),
     "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned.": (
-        "執行這隻生物的程式沒辦法把對話複製到這裡，所以另開了新的。之前講過的內容已用純文字交給它，但不含當時工具回傳的結果。",
+        "跑這隻生物的程式沒辦法把到這裡為止的對話複製過來，所以開了一段新的。之前說過的話已經用文字交給它，但不含工具回傳的結果。",
         "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果。",
         "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果は含まれていません。",
         "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과는 들어 있지 않습니다.",
         "Das Programm, das diese Kreatur ausführt, konnte sein Gespräch bis hierher nicht kopieren und hat ein neues begonnen. Was vorher gesagt wurde, hat sie als Text bekommen, ohne die Ergebnisse ihrer Werkzeuge.",
     ),
     "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned, and without the beginning, which was too long.": (
-        "執行這隻生物的程式沒辦法把對話複製到這裡，所以另開了新的。之前講過的內容已用純文字交給它，但不含當時工具回傳的結果，開頭也因為太長而省略了。",
+        "跑這隻生物的程式沒辦法把到這裡為止的對話複製過來，所以開了一段新的。之前說過的話已經用文字交給它，但不含工具回傳的結果，開頭也因為太長而省略了。",
         "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果，开头部分也因为太长而略去了。",
         "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果と、長すぎた最初の部分は含まれていません。",
         "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과와 너무 길었던 앞부분은 들어 있지 않습니다.",
