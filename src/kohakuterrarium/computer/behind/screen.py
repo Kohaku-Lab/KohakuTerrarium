@@ -8,6 +8,7 @@ from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Wor
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.words import words_of
+from kohakuterrarium.computer.sound.recording import HandHearing, HandRecording
 from kohakuterrarium.computer.behind.browser import NOT_FREE, DeskBrowser
 from kohakuterrarium.errors import KTError
 
@@ -112,6 +113,12 @@ class DeskScreen:
         if "window" in answer:
             self.at_work = AtWork(**answer["window"])
         return answer["note"]
+
+    async def listen(self, seconds: float) -> HandRecording:
+        return await HandRecording.begin(self._hand, seconds)
+
+    async def hear(self) -> HandHearing:
+        return HandHearing(self._hand)
 
     async def let_go(self) -> None:
         await self._hand.ask("let_go")

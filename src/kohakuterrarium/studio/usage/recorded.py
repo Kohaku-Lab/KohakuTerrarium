@@ -1,6 +1,7 @@
 """The recorded token use of one session file, each token once."""
 
 import os
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields, made_media
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.session_index import SessionIndex
@@ -19,7 +21,7 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
 # The shape in which the index keeps what a file used.
-_LAYOUT = 3
+_LAYOUT = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +158,25 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
+def _starter(meta: Mapping[str, Any]) -> str:
+    mark = meta.get("started_by")
+    return str(mark.get("id") or "") if isinstance(mark, dict) else ""
+
+
+def starter_in(path: Path, index: SessionIndex) -> str:
+    """The id of the Gems or agent that started a session, without what it used.
+
+    ``index`` keeps it until the file has changed.
+    """
+    state = [__version__, _LAYOUT, *_state_of(path)]
+    kept = index.known_use(path.name)
+    if kept is not None and kept.get("state") == state:
+        return kept["started_by"]
+    starter = _starter(read_session_meta(path, keys=("started_by",)))
+    index.keep_use(path.name, {"state": state, "rows": None, "started_by": starter})
+    return starter
+
+
 def recorded_in(path: Path, index: SessionIndex) -> Recorded:
     """:func:`recorded` of a session file, read again only when it has changed.
 
@@ -163,16 +184,16 @@ def recorded_in(path: Path, index: SessionIndex) -> Recorded:
     """
     state = [__version__, _LAYOUT, *_state_of(path)]
     kept = index.known_use(path.name)
-    if kept is not None and kept.get("state") == state:
+    is_known = kept is not None and kept.get("state") == state
+    if is_known and kept["rows"] is not None:
         return _unpacked(kept)
     store = SessionStore.open_readonly(path, snapshot=True)
     try:
-        manager = store.meta.get("started_by") or {}
-        found = Recorded(recorded(store), str(manager.get("id") or ""))
+        found = Recorded(recorded(store), _starter(store.meta))
     finally:
         store.close(update_status=False)
     index.keep_use(path.name, {"state": state, **asdict(found)})
     return found
 
 
-__all__ = ["Recorded", "Used", "counting", "recorded", "recorded_in"]
+__all__ = ["Recorded", "Used", "counting", "recorded", "recorded_in", "starter_in"]

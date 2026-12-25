@@ -134,7 +134,8 @@ You can also declare a cheap static gate with `applies_to = {agent_names: [...],
 ### Settings of a plugin
 
 `options:` of a config entry arrive as arguments of `__init__`. To have them checked and
-shown in the session's **Settings** → **Tools & Plugins**, name them in `option_schema()`:
+shown in the session's **Settings** → **Tools & Plugins** and in the creature's **Habits** in
+Studio, name them in `option_schema()`:
 
 ```python
 class ToolGuard(BasePlugin):
@@ -153,12 +154,37 @@ class ToolGuard(BasePlugin):
 ```
 
 - `type` is `string`, `int`, `float`, `bool`, `enum` (with `values`), `list` (with
-  `item_type`) or `dict`; `min` and `max` bound a number, `doc` is the text beside it.
+  `item_type`) or `dict`; `min` and `max` bound a number. `label` is the name the user sees and `doc`
+  the text beside it, both also [in other languages](packages.md#options-in-other-languages).
+- An option that is emptied is at its `default` again. A text, also one in a list, has at
+  most 256 characters unless `max_length` says otherwise.
 - Read `self.options["most"]` in the hook. A value changed while the creature runs then
   counts from the next call. Whatever you compute from the options goes into
   `refresh_options()`, which runs after each change.
 - A wrong value in a config is an error when the creature is built: `'most' must be an
   integer`.
+
+### Several plugins that are one thing to the user
+
+Plugins with the same `group` are one entry wherever plugins are listed or switched, with a
+switch for each of them inside. KT's own `computer` and `browser` are one entry this way.
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    group = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group` is also the name of the entry. `group_order` sorts the switches, the lowest first.
+- `settings_at` names the section of the settings page that has what the plugin needs, KT's
+  or one a package adds, also as `section/card`; the entry gets a button that opens it.
+- Configs, `/plugin <name>` and the API go on naming each plugin by itself.
+- Studio lists a plugin of a package from its entry in `kohaku.yaml`: write the same three
+  keys there.
+- `standing()` returns one word for what the plugin does for its creature now. KT shows a text
+  for it where it has one.
 
 ### Persistent plugin state
 

@@ -6,7 +6,7 @@ import RoomFinder from "./RoomFinder.vue"
 import { roomsAPI } from "@/features/room/store/roomsApi"
 import { useRoomsStore } from "@/features/room/store/rooms"
 
-const hit = (id, text) => ({ message_id: id, sender: "ann", sender_id: "ann_1", ts: 1, text })
+const hit = (id, text = id) => ({ message_id: id, sender: "ann", sender_id: "ann_1", ts: 1, text })
 
 beforeEach(() => {
   setActivePinia(createPinia())

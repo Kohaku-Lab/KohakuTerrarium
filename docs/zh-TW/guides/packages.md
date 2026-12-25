@@ -125,6 +125,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
+  module_words/de.json         # 選項的德文名稱
   my_pack/                     # 你的 Python 程式碼；KT 從這裡匯入，不用 pip 安裝
     tools/my_tool.py
     plugins/my_guard.py
@@ -134,7 +135,16 @@ my-pack/
     user_commands/deploy.py
 ```
 
-你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。
+你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。沒有別的外掛接替時改寫 `gone: true`，使用者讀到的就是這個條目的 `description`，`description_i18n` 裡有的話用他的語言：
+
+```yaml
+plugins:
+  - name: old_jar
+    module: my_pack.plugins.old_jar     # 設定裡寫的
+    class: OldJarPlugin
+    gone: true
+    description: "The jar closes by itself now."
+```
 
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
 
@@ -180,6 +190,30 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 `kt update <name>`）就會再試一次。在 Python 裡，這個錯誤是 `PackageLibrariesError`。
 
 自帶 Python 的 KT 換了新的 Python 時，會在第一次啟動時重新安裝這些函式庫，用 `--no-deps` 裝的套件除外。沒有網路時照常啟動，並說明缺了哪些套件的函式庫，下次啟動再試；`kt doctor` 會立即再試一次。
+
+### 其他語言的選項
+
+外掛和工具的選項叫什麼、是什麼意思，用英文寫在外掛的 [`option_schema()`](plugins.md) 和工具的 `runtime_option_schema()` 裡：`label` 和 `doc`。其他語言寫在 `kohaku.yaml` 旁邊的資料夾 `module_words` 裡，每種語言一個檔案：`zh-TW.json`、`zh-CN.json`、`ja.json`、`ko.json`、`de.json`。
+
+<!-- kt-docs: not run: a package of your own -->
+```json
+{
+  "settings.moduleInfo.plugin.my_guard.limit.label": "上限",
+  "settings.moduleInfo.plugin.my_guard.limit.doc": "最多允許幾次呼叫。",
+  "settings.moduleInfo.plugin.my_guard.mode.value.block": "擋下",
+  "settings.moduleField.agent_names.label": "只給這些生物"
+}
+```
+
+| 鍵 | 說的是 |
+|-----|------|
+| `settings.moduleInfo.<type>.<name>` | 模組做什麼；manifest 裡有它的 `description_i18n` 時以那個為準 |
+| `settings.moduleInfo.<type>.<name>.<option>.label` | 選項的名稱；`.doc` 是說明，`.placeholder` 顯示在空的輸入框裡 |
+| `settings.moduleInfo.<type>.<name>.<option>.value.<value>` | `values` 裡一個值的名稱 |
+| `settings.moduleField.<option>.label`、`.doc`、`.placeholder` | 同上，用於套件裡幾個模組都有的選項 |
+| `settings.moduleValue.<value>` | 同上，用於一個值 |
+
+`<type>` 是 `plugin`、`tool`、`native_tool`（由模型的服務執行的工具）或 `subagent`。網頁、Studio、`kt-ui` 和 `/module` 都會顯示這些文字。檔案沒寫到的顯示英文；讀不了的檔案當作不存在。`kt validate` 會指出對不上任何模組、選項或值的鍵。KohakuTerrarium 2.x 不讀這個資料夾。
 
 ### 需要的其他套件
 

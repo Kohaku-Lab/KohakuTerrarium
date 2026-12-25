@@ -88,6 +88,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 
 **Build your own**
 
+- [Raise a creature](guides/raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
 - [Creatures](guides/creatures.md): anatomy, inheritance, prompt files, tool/subagent wiring, packaging.
 - [Terrariums](guides/terrariums.md): the runtime engine for solo and multi-creature graphs.
 - [Configuration](guides/configuration.md): task-oriented "how do I configure X" recipes.

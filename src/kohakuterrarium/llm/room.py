@@ -75,18 +75,36 @@ class Room:
         return self.tokens * 3 // 8
 
     @property
+    def result(self) -> int:
+        """Tokens that the result of one call may take; 0 without a limit."""
+        if not self.small:
+            return 0
+        return min(self.results, self.round.share) if self.round else self.results
+
+    @property
     def attached(self) -> int:
         """Tokens for the rule files that belong to the project and the user."""
         return self.tokens // 8
+
+    @property
+    def message(self) -> int:
+        """The longest message; of a longer one the model gets :attr:`attached`.
+
+        A large context takes all that may fit: sizes are estimated, within a quarter.
+        """
+        return self.tokens * 3 // 8 if self.small else self.tokens * 5 // 4
 
     @property
     def request(self) -> int:
         """The largest request: beside it stays room for the answer."""
         return self.tokens * 7 // 8 if self.small else self.tokens
 
-    def shared(self) -> "Room":
-        """The same room with a :class:`RoundRoom` for the calls of a new answer."""
-        return Room(self.tokens, RoundRoom(self.results)) if self.small else self
+    def shared(self, left: int) -> "Room":
+        """The same room for the calls of a new answer, which share the ``left`` tokens."""
+        if not self.small:
+            return self
+        most = max(self.attached, min(self.results, left))
+        return Room(self.tokens, RoundRoom(most))
 
 
 def room_of(llm: Any) -> Room:

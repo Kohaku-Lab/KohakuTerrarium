@@ -90,10 +90,11 @@
                 <span v-if="r.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" :title="t('marks.pinned')" data-test="history-pinned" />
                 <span v-if="r.hidden" class="shrink-0 kt-text-micro px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" data-test="history-hidden">{{ t("marks.hidden") }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
-                  ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
+                  ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(r, t) }}</span></span
                 >
                 <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
                 <span v-if="r.gemId" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
+                <span v-if="r.studio" class="shrink-0 max-w-56 truncate kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="t(`history.studio.${r.studio.part}`, { name: r.studio.creature })" data-test="history-studio">Studio · {{ r.studio.creature }}</span>
                 <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
                 <span v-if="r.givenBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-given-by">{{ t("give.from", { name: r.givenBy }) }}</span>
                 <span v-if="r.chip" class="shrink-0 kt-v2-edge max-w-40 truncate kt-text-micro px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
@@ -141,10 +142,10 @@
                     <el-dropdown-item divided command="rename"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-dropdown-item>
                     <el-dropdown-item command="editSummary"><span class="i-carbon-text-short-paragraph mr-1" />{{ t("lab.history.editSummary") }}</el-dropdown-item>
                     <el-dropdown-item command="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-dropdown-item>
-                    <el-dropdown-item command="buildEmbeddings" :disabled="r.hasVectorIndex"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
-                    <el-dropdown-item command="rebuildEmbeddings" :disabled="!r.hasVectorIndex"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="r.hasVectorIndex" command="rebuildEmbeddings"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
+                    <el-dropdown-item v-else command="buildEmbeddings"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
-                    <el-dropdown-item v-if="canGive()" divided command="give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canGive()" divided command="give" data-control="history.give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -171,7 +172,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { canGive } from "@/features/accounts/people/giveCopy"
+import { canGive } from "@/features/accounts/giving/giveCopy"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"
@@ -182,6 +183,7 @@ import { markEntries } from "@/features/history/list/markEntries"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
+import { statusText } from "@/features/history/list/statusText"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
@@ -209,6 +211,7 @@ const WITHIN_THE_WINDOW = {
 }
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
+  elsewhere: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",

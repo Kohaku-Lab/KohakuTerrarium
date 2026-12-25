@@ -5,9 +5,9 @@ from typing import Any
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.unknown import (
+    gone_plugin,
     misnamed_hooks,
     no_plugin,
-    replaced_plugin,
     unknown_options,
 )
 from kohakuterrarium.builtins.plugin_catalog import (
@@ -21,7 +21,8 @@ from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import ensure_package_importable
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import is_gone, list_packages
+from kohakuterrarium.packages.words import said_by_package
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -80,6 +81,11 @@ def init_plugins(
     _discover_package_plugins(manager, config_names, loader)
 
     return manager
+
+
+def load_plugin(name: str) -> BasePlugin | None:
+    """The plugin called ``name`` of KohakuTerrarium or of a package, or None."""
+    return _load_one({"name": name}, None)
 
 
 def _pre_import_packages_for_config(plugin_configs: list[dict[str, Any]]) -> None:
@@ -181,7 +187,7 @@ def _load_one(
     options = cfg.get("options", {})
 
     if configured and name and lookup_plugin(name) is None:
-        if gone := replaced_plugin(name, module):
+        if gone := gone_plugin(name, module):
             config_note(gone)
             return None
 
@@ -214,6 +220,10 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if not module.startswith("kohakuterrarium."):
+            said = said_by_package("plugin", plugin.name, _options_of(plugin))
+            plugin.description_i18n = said.about
+            plugin.option_words = said.options
         if configured:
             for note in unknown_options(plugin, options or {}):
                 config_note(note)
@@ -233,6 +243,14 @@ def _load_one(
         )
         logger.debug("Plugin failure", plugin_name=name, exc_info=True)
         return None
+
+
+def _options_of(plugin: BasePlugin) -> dict[str, Any]:
+    """The options a plugin declares; none where it fails to say them."""
+    try:
+        return type(plugin).option_schema() or {}
+    except Exception:
+        return {}
 
 
 def _discover_package_plugins(
@@ -256,7 +274,7 @@ def _discover_package_plugins(
             if not isinstance(plugin_def, dict):
                 continue
             name = plugin_def.get("name", "")
-            if not name or name in already_loaded or plugin_def.get("replaced_by"):
+            if not name or name in already_loaded or is_gone(plugin_def):
                 continue
             plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:

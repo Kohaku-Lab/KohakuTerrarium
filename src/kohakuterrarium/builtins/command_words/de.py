@@ -61,8 +61,8 @@ WORDS = {
     "List running jobs for the focused creature": (
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | before <Name> | back <Name> [Nummer] | clear | from <Projekt>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | here <Name> | delete <Name> | before <Name> | back <Name> [Nummer] | clear | from <Projekt>"
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
@@ -331,6 +331,7 @@ WORDS = {
     "'{name}' is kept: later sessions have it too": (
         "„{name}“ bleibt dauerhaft: Auch spätere Sitzungen haben sie"
     ),
+    "'{name}' is only in this session now": "„{name}“ gibt es jetzt nur noch in dieser Sitzung",
     "'{name}' is a team note: every creature of the graph has it": (
         "„{name}“ ist jetzt eine Teamnotiz: Jede Kreatur des Graphen hat sie"
     ),
@@ -380,6 +381,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "Werkzeug aus- / einschalten: {commands}",
     "{n} opt": "{n} Opt.",
     "(priority {n})": "(Priorität {n})",
+    "part of {name}": "Teil von {name}",
     "from {origin}": "aus {origin}",
     "No options that can be changed while running.": "Keine zur Laufzeit änderbaren Optionen.",
     "{name} has no options that can be changed while running.": (

@@ -10,21 +10,30 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
 from kohakuterrarium.cli.kept_aside import tell_unsaved
-from kohakuterrarium.cli.words import say, serve as sentences, told
+from kohakuterrarium.cli.words import reason, say, told
+from kohakuterrarium.cli.words.serving import serve as sentences
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
-from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
+from kohakuterrarium.utils.config_dir import (
+    START_LOCK,
+    config_path,
+    server_run_dir,
+    with_home,
+)
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.computer import computer_refusal
+from kohakuterrarium.utils.file.atomic import open_to_read, remove_file
+from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
 from kohakuterrarium.utils.process_identity import (
@@ -40,6 +49,9 @@ install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
+address_without_record = deferred(
+    "kohakuterrarium.cli.serve_unrecorded:address_without_record"
+)
 require_scripted_server = deferred(
     "kohakuterrarium.llm.scripted_server:require_scripted_server"
 )
@@ -93,7 +105,7 @@ def start_lock() -> Iterator[None]:
     Raises :class:`StartBusy` when another start does not finish in time.
     """
     server_run_dir().mkdir(parents=True, exist_ok=True)
-    lock = FileLock(server_run_dir() / "start.lock")
+    lock = FileLock(server_run_dir() / START_LOCK)
     deadline = time.monotonic() + START_LOCK_SECONDS
     while True:
         try:
@@ -125,7 +137,7 @@ def _load_state(path: Path | None = None) -> dict:
     if not path.exists():
         return {}
     try:
-        with open(path, encoding="utf-8") as f:
+        with open_to_read(path, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except Exception:
@@ -142,10 +154,7 @@ def _save_state(data: dict) -> None:
 def _remove_runtime_files() -> None:
     """Remove daemon PID and state files."""
     for path in (pid_path(), state_path()):
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+        remove_file(path)
 
 
 def _current_runtime() -> dict:
@@ -184,15 +193,19 @@ def explain_mismatch(pid: int, found: Match) -> str:
             pid=pid,
             since=since,
         )
-    by_hand = f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
     unclear = say(
         "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
         "is left alone. If it is, end it with: {command}",
         pid=pid,
         since=since,
-        command=by_hand,
+        command=_by_hand(pid),
     )
     return f"{unclear}\n{say('If it is not, delete {path}', path=state_path())}"
+
+
+def _by_hand(pid: int) -> str:
+    """The command that ends the process."""
+    return f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
 
 
 def _clock(at: datetime) -> str:
@@ -307,6 +320,17 @@ def _write_started_state(
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)
     pid_path().write_text(str(pid), encoding="utf-8")
+
+
+def _is_recorded(pid: int, **facts: Any) -> bool:
+    """Record a server that was started; False when the disk is too full for that."""
+    try:
+        _write_started_state(pid=pid, **facts)
+    except OSError as exc:
+        if not tells_full(exc):
+            raise
+        return _load_state().get("pid") == pid
+    return True
 
 
 def _spawn_server_process(
@@ -501,6 +525,17 @@ def _check_home() -> None:
         raise computer_refusal(exc, home) or exc from exc
 
 
+@contextmanager
+def _told_of_the_share() -> Iterator[None]:
+    """A server that could not start says so when the share of its folder is why."""
+    try:
+        yield
+    except SystemExit:
+        if refusal := cannot_lock(config_path()):
+            raise refusal from None
+        raise
+
+
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
     given = _given_options(args)
@@ -514,7 +549,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         # Logging may already be initialized, so install stderr output directly.
         os.environ.setdefault("KT_LOG_STDERR", "1")
         enable_stderr_logging(args.log_level)
-        with _recorded_here(args) as recorded:
+        with _recorded_here(args) as recorded, _told_of_the_share():
             return run_server_internal(
                 argparse.Namespace(
                     host=args.host,
@@ -578,17 +613,24 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
         lab_bind=getattr(args, "lab_bind", "") or "",
         lab_token=getattr(args, "lab_token", "") or "",
     )
-    _write_started_state(
-        pid=pid,
+    recorded = _is_recorded(
+        pid,
         host=args.host,
         port=args.port,
         dev=args.dev,
         log_level=args.log_level,
         given=given,
     )
+    if not recorded and (url := address_without_record(pid)):
+        print(say("The KT server runs in the background now."))
+        _print_facts(("address", url), ("process", pid))
+        print(say(sentences.NOT_RECORDED, command=_by_hand(pid)))
+        return 0
     status = _wait_until_bound(pid)
     if status == "dead":
         print(say("The KT server did not start; its log says why."))
+        if refusal := cannot_lock(config_path()):
+            print(reason(refusal))
         _print_facts(("log", log_path()))
         for line in install_lines():
             print(line)

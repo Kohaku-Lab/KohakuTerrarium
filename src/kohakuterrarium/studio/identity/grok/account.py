@@ -19,6 +19,7 @@ from kohakuterrarium.llm.grok.auth import (
 )
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -91,7 +92,7 @@ async def fetch_billing(
         **token.extra_headers,
     }
     try:
-        async with httpx.AsyncClient(
+        async with async_client(
             transport=transport,
             timeout=timeout,
             follow_redirects=False,

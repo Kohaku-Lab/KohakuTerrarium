@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "將目前工作階段分支到新檔案",
     "Show available commands": "顯示可用指令",
     "List running jobs for the focused creature": "列出目前這隻生物正在執行的工作",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | before <名稱> | back <名稱> [編號] | clear | from <專案>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | here <名稱> | delete <名稱> | before <名稱> | back <名稱> [編號] | clear | from <專案>"
     ),
     "<name>": "<名稱>",
     "<text>": "<內容>",
@@ -279,6 +279,7 @@ WORDS = {
     "Saved kept note '{name}'": "已儲存長期筆記「{name}」",
     "Deleted kept note '{name}'": "已刪除長期筆記「{name}」",
     "'{name}' is kept: later sessions have it too": "「{name}」會長期保留：之後的工作階段也有",
+    "'{name}' is only in this session now": "「{name}」現在只在這個工作階段裡",
     "'{name}' is a team note: every creature of the graph has it": (
         "「{name}」成為團隊筆記：同一關係圖裡的每隻生物都有"
     ),
@@ -324,6 +325,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "停用／啟用工具：{commands}",
     "{n} opt": "{n} 個選項",
     "(priority {n})": "（優先度 {n}）",
+    "part of {name}": "屬於「{name}」",
     "from {origin}": "來自 {origin}",
     "No options that can be changed while running.": "沒有執行時可改的選項。",
     "{name} has no options that can be changed while running.": "{name} 沒有執行時可改的選項。",

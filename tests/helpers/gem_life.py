@@ -1,6 +1,7 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import json
 import os
 import time
 from collections.abc import Callable
@@ -74,6 +75,8 @@ class Minds:
         self.silent = False
         # So many calls of the Gem's model are refused from now on.
         self.fails = 0
+        # Seconds between two pieces of an answer.
+        self.pace = 0.0
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
@@ -127,7 +130,8 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
+        said, pace = self._minds.answer(messages), self._minds.pace
+        return ScriptEntry(said, usage=dict(CALL_USAGE), delay_per_chunk=pace)
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
@@ -141,6 +145,49 @@ class Mind(ScriptedLLM):
             await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
+
+
+# What the first KT with Gems wrote of one, and of a link and a place in a chat app.
+_FIRST_GEM = "id name creature model purpose looks_after settings state".split()
+_FIRST_SETTINGS = (
+    "rhythm slots timezone steady_minutes own_ideas worker quiet_from quiet_to "
+    "unanswered_minutes collect_seconds calm_wakes_per_hour longest_collect_seconds "
+    "merge_minutes retry_minutes longest_turn_hours unopened_results keep_done_days "
+    "quote_chars"
+).split()
+_FIRST_STATE = (
+    "created session_path creature_id last_wake last_end used_until chosen_at "
+    "chosen_for rest_until failures unfinished error open_wake news_seen news_tried "
+    "news_handed follows"
+).split()
+_FIRST_LINK = (
+    "id app account_id name owner_id owner_name invite_url code pair_url language"
+).split()
+_FIRST_PLACE = (
+    "link id address where kind everybody people collect_seconds shows_typing seen "
+    "recent sent parts sending moved_to"
+).split()
+
+
+def as_first_written(folder: Path) -> None:
+    """Rewrite the files of a Gems that is not running as the first KT with Gems did."""
+
+    def only(names: list[str], saved: dict) -> dict:
+        return {name: saved[name] for name in names}
+
+    gem = json.loads((folder / "gem.json").read_text("utf-8"))
+    older = only(_FIRST_GEM, gem) | {
+        "color": "#c0392b",
+        "settings": only(_FIRST_SETTINGS, gem["settings"]),
+        "state": only(_FIRST_STATE, gem["state"]),
+    }
+    (folder / "gem.json").write_text(json.dumps(older), "utf-8")
+    door = folder / "chat" / "door.json"
+    saved = json.loads(door.read_text("utf-8"))
+    problem = {"problems": ["Turn on the message content."]}
+    saved["links"] = [only(_FIRST_LINK, one) | problem for one in saved["links"]]
+    saved["places"] = [only(_FIRST_PLACE, one) for one in saved["places"]]
+    door.write_text(json.dumps(saved), "utf-8")
 
 
 def _last_user(messages: list[dict]) -> str:

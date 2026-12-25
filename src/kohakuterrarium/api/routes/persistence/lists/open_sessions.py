@@ -28,11 +28,15 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.routes.persistence.lists.without_process import (
+    say_what_files_say,
+)
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
@@ -60,9 +64,15 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups, home_member
+from kohakuterrarium.studio.sessions.cluster.fold import (
+    cluster_groups,
+    home_member,
+    naming_member,
+)
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
@@ -154,6 +164,13 @@ def _live_rows(
             saved_name = normalize_session_stem(Path(lead["path"]))
         elif remote_path := str(lead_meta.get("remote_session_path") or ""):
             saved_name = normalize_session_stem(Path(sent_name(remote_path)))
+        elif record_of(service).worker_of(listing.session_id):
+            # Away since before this host started: only its copy here tells of it.
+            copy = service.mirror.path_of(listing.session_id)
+            if copy.exists():
+                saved_name = normalize_session_stem(copy)
+                with suppress(Exception):  # a damaged copy never hides the others
+                    lead_meta = read_session_meta(copy, keys=("conversation_id",))
 
         # A folded live cluster has one listing but several persisted member
         # files. Suppress each of them from the dormant half of the rail.
@@ -183,7 +200,8 @@ def _live_rows(
         )
         about = saved_summary(meta)
         title = meta.get("name")
-        if home != listing.session_id and lead_meta:
+        named = naming_member(service, listing.session_id)
+        if home != listing.session_id and named == listing.session_id:
             title = _title_of_team(lead_meta, session.creatures)
         movement = fact.get("move")
         pwd = (
@@ -232,22 +250,17 @@ def _live_rows(
     return rows, live_paths, live_conversation_ids
 
 
-def _teams_of_parts(
-    service: TerrariumService, live_rows: list[dict[str, Any]]
-) -> dict[str, str]:
-    """Saved session -> the running team it is a part of, also while its machine is away."""
-    record, mirror = record_of(service), getattr(service, "mirror", None)
+def _names_of_parts(service: TerrariumService, session_id: str) -> set[str]:
+    """What the parts of a running team are saved as here, those of absent machines too."""
+    team = cluster_groups(service).get(session_id, {session_id})
+    mirror = getattr(service, "mirror", None)
     if mirror is None:
-        return {}
-    return {
-        normalize_session_stem(mirror.path_of(member)): row["runtime_id"]
-        for row in live_rows
-        for member in record.team_of(service, row["runtime_id"]) - {row["runtime_id"]}
-    }
+        return team
+    return team | {normalize_session_stem(mirror.path_of(one)) for one in team}
 
 
 def _dormant_row(
-    row: dict[str, Any], kept: dict[str, dict[str, str]], teams: dict[str, str]
+    row: dict[str, Any], kept: dict[str, dict[str, str]]
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
@@ -258,7 +271,6 @@ def _dormant_row(
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
-        "part_of": teams.get(saved_name),
         "saved_name": saved_name,
         **_called(row),
         "config_name": display_name,
@@ -355,12 +367,9 @@ def _open_rows(
 ) -> list[dict[str, Any]]:
     live_rows, live_paths, live_conversation_ids = _live_rows(service, facts)
     used_ids = {str(row["id"]) for row in live_rows}
-    groups = cluster_groups(service)
     live_saved_names: set[str] = set()
     for row in live_rows:
-        runtime_id = str(row.get("runtime_id") or "")
-        if runtime_id:
-            live_saved_names.update(groups.get(runtime_id, {runtime_id}))
+        live_saved_names |= _names_of_parts(service, row["runtime_id"])
         saved_name = str(row.get("saved_name") or "")
         if saved_name:
             live_saved_names.add(saved_name)
@@ -391,10 +400,9 @@ def _open_rows(
         }:
             continue
         waiting.append(indexed)
-    teams = _teams_of_parts(service, live_rows)
     dormant_rows: list[dict[str, Any]] = []
     for indexed in index.as_one(waiting):
-        row = _dormant_row(indexed, kept, teams)
+        row = _dormant_row(indexed, kept)
         if row["id"] in used_ids:
             continue
         used_ids.add(str(row["id"]))
@@ -573,14 +581,18 @@ async def _node_turns(
         creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
     except Exception:
         return by_graph
+    ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
         by_graph.setdefault(creature.graph_id, []).append(
-            {
-                **turn,
-                "creature": creature.name,
-                "stopped_drives": creature.stopped_drives,
-            }
+            times_here(
+                {
+                    **turn,
+                    "creature": creature.name,
+                    "stopped_drives": creature.stopped_drives,
+                },
+                ahead,
+            )
             if turn is not None
             else None
         )
@@ -596,16 +608,12 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     if not live:
         return
     if callable(getattr(service, "service_for", None)):
-        groups = cluster_groups(service)
-        locations = {
-            graph: node
-            for link in getattr(service, "_cluster_links", ())
-            for node, graph in link
-        }
-        for row in live:
-            locations.setdefault(row["runtime_id"], row["node_id"])
-        members = [groups.get(row["runtime_id"], {row["runtime_id"]}) for row in live]
-        nodes = tuple({locations[graph] for group in members for graph in group})
+        members = [
+            cluster_members_for(service, row["runtime_id"])
+            or [(row["node_id"], row["runtime_id"])]
+            for row in live
+        ]
+        nodes = tuple({node for group in members for node, _graph in group})
         snapshots = dict(
             zip(
                 nodes,
@@ -615,8 +623,8 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
         by_row = [
             [
                 turn
-                for graph in group
-                for turn in snapshots[locations[graph]].get(graph, [None])
+                for node, graph in group
+                for turn in snapshots[node].get(graph, [None])
             ]
             for group in members
         ]
@@ -656,7 +664,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too.
+    One that did not come back gets ``return_failed`` too. One whose machine is away
+    (``is_away``), also one that its user stopped, has nothing for the user to decide.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -671,9 +680,23 @@ async def _say_what_waits(
     judge_worker_rows(judged, service, getattr(service, "mirror", None))
     if app is not None:
         await run_in_persistence_executor(say_coming, app, folders, judged)
+    listed = record_of(service).listed
     for row, found in zip(waiting, judged):
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
+        node = normalize_node(row["node_id"])
+        row["is_away"] = bool(node) and node not in listed
+        if row["is_away"]:
+            # Nothing there can be answered or decided until its machine is back.
+            row["questions"], row["stopped_drives"] = [], []
+
+
+def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:
+    """What was asked on a machine that is away can be answered only once it is back."""
+    here = record_of(service).listed
+    for row in rows:
+        if not row["is_live"] and row["node_id"] not in ("_host", *here):
+            row["questions"], row["stopped_drives"] = [], []
 
 
 async def open_session_rows(
@@ -697,6 +720,7 @@ async def open_session_rows(
         user_id,
     )
     await _say_what_waits(app, service, folders, rows)
+    _leave_out_absent(service, rows)
     try:
         await _attach_turns(service, rows)
     except Exception:
@@ -706,9 +730,22 @@ async def open_session_rows(
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
                 row["asked_at"] = None
+    await run_in_persistence_executor(say_what_files_say, service, folders.own, rows)
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows
+
+
+async def saved_open_rows(
+    service: TerrariumService, folders: SessionFolders, user_id: int | None
+) -> list[dict]:
+    """The user's conversations that are not ended, all as their files say.
+
+    For a node that is asleep: this does not wake it.
+    """
+    return await run_in_persistence_executor(
+        build_open_rows_with_projects, service, folders, {}, user_id
+    )
 
 
 def _to_decide(row: dict[str, Any]) -> int:

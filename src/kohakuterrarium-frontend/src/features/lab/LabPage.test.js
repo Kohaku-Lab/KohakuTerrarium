@@ -246,7 +246,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='graph-surface']").attributes("data-session")).toBe("g2")
     await w.find("[data-test='lab-back']").trigger("click")
     expect(w.find("[data-test='lab-focus']").exists()).toBe(false)
-    await w.find("[data-test='lab-tile-g1']").trigger("keydown", { key: "Enter" })
+    await w.find("[data-test='lab-tile-g1'] [data-test='lab-tile-look']").trigger("click")
     await w.get("[data-test='graph-surface']").trigger("contextmenu")
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
     document.querySelector("[role='menu']").dispatchEvent(escape)

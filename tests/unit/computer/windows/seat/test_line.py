@@ -17,16 +17,19 @@ from kohakuterrarium.computer.errors import (
     ScreenLostError,
 )
 from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.sound.recording import HandHearing
 from kohakuterrarium.computer.windows.seat import line, sessions
 from kohakuterrarium.computer.windows.seat.hand.pipe import wait_for_kt
 
 SERVER = """
 import sys, threading
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.seat.hand.__main__ import Server
 
 class Hand:
     def __init__(self, stop):
         self.stop, self.hurried, self.folder = stop, threading.Event(), None
+        self.takes = Takes(None)
     def answer(self, request):
         match request["op"]:
             case "folder":
@@ -45,7 +48,13 @@ class Hand:
     def let_go(self):
         pass
 
-Server(sys.argv[1], "code 1", Hand).run()
+class Sound:
+    def read(self):
+        return b"\\1\\0" * 9600
+    def close(self):
+        pass
+
+Server(sys.argv[1], "code 1", Hand, Sound).run()
 """
 CALLER = """
 import json, sys
@@ -86,6 +95,10 @@ async def test_each_line_has_a_hand_of_its_own_and_none_waits_for_another(name):
         await one.ask("bad")
 
     step = asyncio.create_task(one.ask("long"))
+    # what plays is heard while a step is done
+    hearing = HandHearing(one)
+    assert set(await asyncio.wait_for(hearing.next(), 10)) == {0, 1}
+    await hearing.close()
     assert (await two.ask("where"))["folder"] == "b"
     step.cancel()
     # the step that was cancelled ended there, so the next request is answered

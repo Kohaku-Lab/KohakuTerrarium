@@ -34,6 +34,7 @@ from kohakuterrarium.computer.places.protocol import (
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
+from kohakuterrarium.computer.sound.recording import Heard, heard
 from kohakuterrarium.computer.steps.kinds import KINDS
 
 SIZE = (400, 300)
@@ -59,6 +60,13 @@ class FakeDesktop:
     # set while the connection is made again; steps wait for its end
     away: asyncio.Event = field(default_factory=asyncio.Event)
     slow: bool = False
+    # what plays there, 16 bit stereo at 48 kHz, and whether it takes its time
+    plays: Callable[[float], bytes] | None = None
+    plays_on: bool = False
+    # recordings that were ended without being given
+    unheard: int = 0
+    # who hears it live now
+    heard_by: int = 0
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -68,6 +76,43 @@ class FakeDesktop:
 
     def kinds(self) -> list[str]:
         return [step["do"] for step in self.steps]
+
+
+class FakeRecording:
+    """One of a desktop whose time passes at once, unless it ``plays_on``."""
+
+    def __init__(self, desktop: FakeDesktop, seconds: float) -> None:
+        self.desktop = desktop
+        self.seconds = seconds
+
+    async def left(self) -> float:
+        return self.seconds if self.desktop.plays_on else 0.0
+
+    async def end(self) -> Heard:
+        part = self.seconds / 2 if self.desktop.plays_on else self.seconds
+        return heard(self.desktop.plays(part))
+
+    async def drop(self) -> None:
+        self.desktop.unheard += 1
+
+
+class FakeHearing:
+    """The live sound of a desktop, a piece at each call."""
+
+    def __init__(self, desktop: FakeDesktop) -> None:
+        self.desktop = desktop
+        desktop.heard_by += 1
+
+    async def next(self) -> bytes:
+        await asyncio.sleep(0.001)
+        if self.desktop.lost:
+            raise ScreenLostError("the connection to the screen ended")
+        if self.desktop.plays is None:
+            raise ScreenError("this desk gives no sound")
+        return self.desktop.plays(0.05)
+
+    async def close(self) -> None:
+        self.desktop.heard_by -= 1
 
 
 class FakeScreen:
@@ -120,6 +165,14 @@ class FakeScreen:
             return None
         self.asked.append((fit, quality))
         return for_a_person(self.desktop.image, fit, quality)
+
+    async def listen(self, seconds: float) -> FakeRecording:
+        if self._alive().plays is None:
+            raise ScreenError("this desk gives no sound")
+        return FakeRecording(self.desktop, seconds)
+
+    async def hear(self) -> FakeHearing:
+        return FakeHearing(self._alive())
 
     async def windows(self) -> list[Window]:
         return list(self._alive().windows)

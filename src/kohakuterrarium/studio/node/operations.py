@@ -83,6 +83,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.afar.there": (
         (
             "manage.answer",
+            "manage.changed",
             "manage.graphs",
             "manage.heard",
             "manage.letter",
@@ -107,6 +108,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.options",
             "gems.remove",
             "gems.remove_link",
+            "gems.month",
             "gems.remove_look",
             "gems.remove_place",
             "gems.remove_work",
@@ -131,11 +133,17 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.compare",
+            "raising.end_comparison",
             "raising.forget",
+            "raising.generations",
+            "raising.go_back",
             "raising.look",
+            "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",
+            "raising.say_to_both",
             "raising.start_over",
             "raising.work_in",
         ),
@@ -207,6 +215,11 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (),
     ),
+    "kohakuterrarium.studio.node.media": (
+        ("media.remove", "media.set_up", "media.settings"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
     "kohakuterrarium.studio.node.at_login": (
@@ -229,6 +242,9 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "rooms.find",
             "rooms.read",
             "rooms.states",
+            "rooms.stop",
+            "rooms.team_join",
+            "rooms.team_read",
         ),
         (),
     ),

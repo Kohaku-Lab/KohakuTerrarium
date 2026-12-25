@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import run
@@ -121,6 +122,8 @@ async def _try(llm, agent, way: Way) -> None:
 
 async def test_every_way_obeys_the_rules_of_the_user(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+    # The folder of the test may lie in the one for temporary files, which is open.
+    monkeypatch.setattr(roots, "temp_roots", lambda: [])
     work, out = tmp_path / "work", tmp_path / "out"
     (work / "closed").mkdir(parents=True)
     out.mkdir()
@@ -264,7 +267,8 @@ async def test_every_way_obeys_the_rules_of_the_user(tmp_path, monkeypatch):
         ]
         gaps = {gap["what"]: gap["names"] for gap in sandbox["gaps"]}
         assert gaps["computer"] == ["desk.here", "desk.own"]
-        assert "commands" in gaps and "command_writes" in gaps
+        first = [gap["what"] for gap in sandbox["gaps"] if gap["first"]]
+        assert first[0] == "commands_free" and "computer" not in first
         # These tools say what they touch.
         assert "tools" not in gaps
 

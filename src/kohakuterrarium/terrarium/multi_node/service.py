@@ -27,7 +27,6 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.streams import StreamDemux
@@ -48,16 +47,22 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
     update_channel as _cluster_update_channel,
+)
+from kohakuterrarium.terrarium.multi_node.channel_rename import (
+    rename_channel as _cluster_rename_channel,
 )
 from kohakuterrarium.terrarium.multi_node.channels import (
     channel_history as _cluster_channel_history,
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
+    part_there,
     part_with_channel,
 )
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
@@ -72,6 +77,7 @@ from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.limits import spread_limits
 from kohakuterrarium.terrarium.multi_node.group.settle import (
     change_one_machine,
+    heard_by_others,
     join_channels,
 )
 from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
@@ -195,6 +201,8 @@ class MultiNodeTerrariumService(
         self._remotes: dict[str, TerrariumService] = {}
         # Called with the name of a worker that joined.
         self.on_remote: list[Callable[[str], None]] = []
+        # Called when a worker is gone, or has said after joining what it runs.
+        self.on_machines: list[Callable[[], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
         self.messages = MessagesToWorkers(
@@ -311,6 +319,7 @@ class MultiNodeTerrariumService(
             await self.list_creatures()
         except Exception:
             logger.debug("warm-cache list_creatures failed on %s", node_id)
+        self._tell_machines()
 
     def drop_remote(self, node_id: str) -> None:
         """Remove a client and purge every per-node cache.
@@ -326,6 +335,11 @@ class MultiNodeTerrariumService(
         self._drive_routes.purge_node(node_id)
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
         teams_changed(self)
+        self._tell_machines()
+
+    def _tell_machines(self) -> None:
+        for tell in tuple(self.on_machines):
+            tell()
 
     def connected_nodes(self) -> tuple[str, ...]:
         """The connected workers; this computer is not among them."""
@@ -408,6 +422,8 @@ class MultiNodeTerrariumService(
             return None
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
+        """A graph; while its machine is away, another part of its team."""
+        graph_id = part_there(self, graph_id)
         try:
             node_id = await self._resolve_graph_home(graph_id)
         except KeyError:
@@ -565,16 +581,17 @@ class MultiNodeTerrariumService(
         name: str,
         description: str = "",
     ) -> ChannelInfo:
+        graph_id = part_there(self, graph_id)
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        if len(self._cluster_members_for(graph_id)) > 1:
-            raise ChannelRenameError(
-                "mixed_node_unsupported", "The session spans multiple nodes"
-            )
-        node_id = await self._resolve_graph_home(graph_id)
-        return await self.service_for(node_id).rename_channel(graph_id, old, new)
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a channel on every machine; ``team`` is known here and not needed."""
+        name = await _cluster_rename_channel(self, graph_id, old, new)
+        await hear_again(self)
+        return name
 
     async def update_channel(
         self,
@@ -584,11 +601,13 @@ class MultiNodeTerrariumService(
         description: str | None = None,
         closed: bool | None = None,
     ) -> ChannelInfo:
+        graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_update_channel(
             self, graph_id, name, description=description, closed=closed
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
+        graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_remove_channel(self, graph_id, name)
 
     async def channel_history(
@@ -707,6 +726,7 @@ class MultiNodeTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
         async with changing_teams(self):
             sender_home = await self._resolve_home(sender_id)
@@ -715,12 +735,20 @@ class MultiNodeTerrariumService(
                 raise KeyError(sender_id)
             if receiver_home is None:
                 raise KeyError(receiver_id)
+            others = await heard_by_others(self, (sender_id, receiver_id))
+            others |= set(heard_elsewhere)
             if sender_home == receiver_home:
                 here = self.service_for(sender_home)
                 return await change_one_machine(
                     self,
                     (sender_id, receiver_id),
-                    partial(here.disconnect, sender_id, receiver_id, channel=channel),
+                    partial(
+                        here.disconnect,
+                        sender_id,
+                        receiver_id,
+                        channel=channel,
+                        heard_elsewhere=others,
+                    ),
                 )
             return await cross_node_disconnect(
                 self,
@@ -729,6 +757,7 @@ class MultiNodeTerrariumService(
                 sender_home,
                 receiver_home,
                 channel,
+                others,
             )
 
     def _cluster_lock(self) -> asyncio.Lock:
@@ -809,9 +838,8 @@ class MultiNodeTerrariumService(
         history_id: str | None = None,
         **options: Any,
     ) -> dict[str, Any]:
-        return await self._route_per_creature(
-            creature_id,
-            lambda svc: svc.chat_history_page(
+        async def read(svc: Any) -> dict[str, Any]:
+            page = await svc.chat_history_page(
                 creature_id,
                 stream=stream,
                 limit=limit,
@@ -819,8 +847,12 @@ class MultiNodeTerrariumService(
                 after=after,
                 history_id=history_id,
                 **options,
-            ),
-        )
+            )
+            ahead = clock_ahead(self, svc.node_id)
+            rows = [goes_on_here(row, ahead) for row in page["events"]]
+            return {**page, "events": rows}
+
+        return await self._route_per_creature(creature_id, read)
 
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
         return await self._route_per_creature(
@@ -979,6 +1011,7 @@ class MultiNodeTerrariumService(
                 )
             return
         if creature_id == "root":
+            graph_id = part_there(self, graph_id)
             node_id = await self._resolve_graph_home(graph_id)
             if enabled:
                 await self._ensure_channel_replicated(node_id, graph_id, channel)
@@ -1031,9 +1064,9 @@ class MultiNodeTerrariumService(
         # Cluster sessions span multiple workers, and each member's worker may
         # advertise its own subset of policies (e.g. one has
         # an input module → IO, another has channels → OBSERVER). Union
-        # across cluster members so the UI shows the full set rather
-        # than only the primary's slice. ``cluster_members_for`` returns
-        # ``[]`` for non-cluster graphs, where we fall back to the
+        # across the cluster members that run so the UI shows the full
+        # set rather than only the primary's slice. ``cluster_members_for``
+        # returns ``[]`` for non-cluster graphs, where we fall back to the
         # single-home resolve.
         members = self._cluster_members_for(session_id)
         if members:
@@ -1068,10 +1101,11 @@ class MultiNodeTerrariumService(
         Engine graphs that have been linked by a cross-node channel
         wire (tracked in :attr:`_cluster_links`) are merged into a
         synthesized cluster graph whose ``graph_id`` is the
-        lexicographically-smallest member's id and whose ``members``
-        list carries the per-node engine-graph references the frontend
-        needs to issue ops against the underlying engines.  Single
-        engine graphs without any cross-link surface unchanged.
+        lexicographically-smallest member's id, also while that one is
+        away, and whose ``members`` list carries the per-node
+        engine-graph references the frontend needs to issue ops against
+        the underlying engines.  Single engine graphs without any
+        cross-link surface unchanged.
 
         Each graph is then enriched with its studio-tier session
         metadata (name / kind / created_at) via the injected lookup so
@@ -1086,7 +1120,10 @@ class MultiNodeTerrariumService(
         lookup = self._runtime_graph_meta_lookup
         if lookup is not None:
             for graph in clustered:
-                meta = lookup(graph.get("graph_id", "")) or {}
+                # The members begin with those that run: what an absent one was
+                # called may have changed since.
+                first, *_others = graph.get("members") or [graph]
+                meta = lookup(first.get("graph_id", "")) or {}
                 for key in ("kind", "created_at", "config_path"):
                     if key in meta and key not in graph:
                         graph[key] = meta[key]

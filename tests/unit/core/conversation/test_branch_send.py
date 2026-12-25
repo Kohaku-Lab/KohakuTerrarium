@@ -25,7 +25,7 @@ from tests.helpers.history_preparation import (
 )
 
 NAME = "probe"
-STEP = "_reload_branch_view"
+STEP = "prepare_branch_view"
 
 
 @pytest.fixture

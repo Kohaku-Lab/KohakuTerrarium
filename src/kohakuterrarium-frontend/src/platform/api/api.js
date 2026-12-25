@@ -315,6 +315,12 @@ export const configAPI = {
     return data
   },
 
+  /** Of the creature or recipe at `path`: `{description, wakes_at}`, seconds since 1970 or null. */
+  async beforeStart(path) {
+    const { data } = await api.get("/configs/creatures/before-start", { params: { path } })
+    return data
+  },
+
   /** @returns {Promise<ConfigItem[]>} */
   async listTerrariums() {
     const { data } = await api.get("/configs/terrariums")
@@ -328,7 +334,7 @@ export const configAPI = {
    * host's cwd (B5). Standalone mode keeps the original behavior.
    *
    * @param {{ onNode?: string }} [opts]
-   * @returns {Promise<{cwd: string, platform: string}>}
+   * @returns {Promise<{cwd: string, workdir: string, last_workdir: string, platform: string}>}
    */
   async getServerInfo(opts = {}) {
     const params = {}
@@ -660,7 +666,14 @@ export const terrariumAPI = {
     return data
   },
 
-  /** The inputs that wait until the creature's machine is back. */
+  /** Answer questions of a creature without its chat; `waiting` has the answers held for its machine. */
+  async sendAnswers(id, name, answers) {
+    const path = `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers`
+    const { data } = await api.post(path, { answers })
+    return data
+  },
+
+  /** The `inputs` and the `answers` that wait until the creature's machine is back. */
   async waitingInput(id, name) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
     return data
@@ -680,7 +693,7 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Take the answer to a question out of the messages that wait for a machine. */
+  /** Take back the answer to a question that waits for a machine. */
   async withdrawAnswer(id, name, eventId) {
     const { data } = await api.delete(
       `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
@@ -1843,6 +1856,15 @@ export const settingsAPI = {
   /** An empty name means the creature's own model. */
   async setCompactModel(name) {
     const { data } = await api.post("/settings/compact-model", { name })
+    return data
+  },
+  /** From how many tokens on an idle conversation is compacted: `{tokens, default}`, 0 for never. */
+  async getCompactIdle() {
+    const { data } = await api.get("/settings/compact-idle")
+    return data
+  },
+  async saveCompactIdle(tokens) {
+    const { data } = await api.put("/settings/compact-idle", { tokens })
     return data
   },
   // Raw config files (Settings → Advanced)

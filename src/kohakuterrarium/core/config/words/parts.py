@@ -15,6 +15,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "사용자 {part} '{name}'에 `module` 또는 `class`가 없습니다",
         "'{name}' ({part}) fehlt `module` oder `class`",
     ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts",
+    ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing. {instead}": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事。{instead}",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事。{instead}",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません。{instead}",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다. {instead}",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts. {instead}",
+    ),
+    "The package '{package}' has no plugin '{name}' any more, so this entry does nothing. "
+    "Use '{other}' in its place": (
+        "套件「{package}」已經沒有外掛「{name}」，所以這一項不會做任何事。請改用「{other}」",
+        "包“{package}”已经没有插件“{name}”，所以这一项不会做任何事。请改用“{other}”",
+        "パッケージ「{package}」にプラグイン「{name}」はもうないので、この項目は何もしません。代わりに「{other}」を使ってください",
+        "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다. 대신 '{other}'을(를) 쓰세요",
+        "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts. Nimm stattdessen '{other}'",
+    ),
     "Plugin '{name}' is missing module/class": (
         "外掛「{name}」沒有寫 `module` 或 `class`",
         "插件“{name}”没有写 `module` 或 `class`",
@@ -242,6 +264,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "プラグイン「{name}」は {hook} で失敗し、そこでは何もしませんでした：{why}",
         "플러그인 '{name}'이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다: {why}",
         "Das Plugin '{name}' ist in {hook} gescheitert und hat dort nichts getan: {why}",
+    ),
+    "{name} held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.": (
+        "「{name}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
+        "“{name}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
+        "「{name}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
+        "'{name}'이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
+        "'{name}' hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
+    ),
+    "The output {name} failed, so something is missing there: {why}": (
+        "輸出「{name}」出錯，所以那裡會少一些內容：{why}",
+        "输出“{name}”出错，所以那里会少一些内容：{why}",
+        "出力「{name}」が失敗したため、そこには一部が届いていません：{why}",
+        "출력 '{name}'이(가) 실패해 그곳에는 일부가 빠져 있습니다: {why}",
+        "Die Ausgabe '{name}' ist gescheitert, daher fehlt dort etwas: {why}",
+    ),
+    "The plugin {name} gives the model the same text again with every request, which costs more each time.": (
+        "外掛「{name}」每次請求都再給模型同一段文字，所以一次比一次貴。",
+        "插件“{name}”每次请求都再给模型同一段文字，所以一次比一次贵。",
+        "プラグイン「{name}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
+        "플러그인 '{name}'이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
+        "Das Plugin '{name}' gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
     "The plugin '{name}' has a method {method}, which is not a hook of KT": (
         "外掛「{name}」有個方法 {method}，但 KT 沒有這個掛鉤，所以不會呼叫它",

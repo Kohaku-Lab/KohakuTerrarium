@@ -3,7 +3,7 @@
 import asyncio
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import still_holds
@@ -48,11 +48,16 @@ class OpenQuestion:
 
 @dataclass
 class Granted:
-    """One call the user allowed with a yes, until it is made."""
+    """One call the user allowed with a yes, until it is made.
 
-    question: OpenQuestion
+    It is the entry ``index`` of the ``of`` calls that came with ``version`` of a question.
+    """
+
+    version: str
     index: int
+    of: int
     entry: dict[str, Any]
+    pairs: list[Pair]
 
 
 class QuestionDesk:
@@ -160,6 +165,11 @@ class QuestionDesk:
         if not clear and hasattr(store, "open_questions_noted"):
             noted = store.open_questions_noted().get(self._agent.config.name, ())
             self._said |= {row["id"]: row["said"] for row in noted if row.get("said")}
+        if self._granted:
+            self._keep_grants()
+        elif hasattr(store, "granted_calls"):
+            rows = store.granted_calls(self._agent.config.name)
+            self._granted = [Granted(**row) for row in rows]
         self.look()
 
     def look(self) -> None:
@@ -277,10 +287,12 @@ class QuestionDesk:
         """Let the calls of a pressed yes run once each, those of an older one no more."""
         self._over(question)
         if reply.action_id == YES:
-            entries = question.spec.get("then") or ()
+            entries, pairs = question.spec.get("then") or (), sorted(question.pairs)
             self._granted += [
-                Granted(question, index, entry) for index, entry in enumerate(entries)
+                Granted(question.id, index, len(entries), entry, pairs)
+                for index, entry in enumerate(entries)
             ]
+            self._keep_grants()
 
     def settle(self, question: OpenQuestion, said: str) -> None:
         """End a question that was answered in the conversation."""
@@ -325,13 +337,17 @@ class QuestionDesk:
         """
         live = self._live_pairs()
         for granted in self._granted:
-            entry, pairs = granted.entry, granted.question.pairs
+            entry, pairs = granted.entry, {tuple(pair) for pair in granted.pairs}
             if (entry["tool"], entry["call"]) != (tool, call):
                 continue
             if entry.get("cwd", cwd) != cwd or (pairs and not pairs & live):
                 continue
             self._granted.remove(granted)
-            self._keep(self._widgets.show_done(granted.question.id, granted.index))
+            self._keep_grants()
+            version = granted.version
+            left = {one.index for one in self._granted if one.version == version}
+            done = [index for index in range(granted.of) if index not in left]
+            self._keep(self._widgets.show_state(version, done=done))
             return True
         return False
 
@@ -351,15 +367,15 @@ class QuestionDesk:
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
-        """Beside a message of the user, name the one question it may answer.
+        """Beside a message of the user, name the open questions it may answer.
 
         A creature reads it once, as long as its context still has it.
         """
         found = self.open()
-        if len(found) != 1:
+        if not found:
             return
-        question = found[0]
-        text = may_answer_hint(named(question.id, question.spec), self.closes_with)
+        asked = [named(one.id, one.spec) for one in found]
+        text = may_answer_hint(asked, self.closes_with)
         messages = self._agent.controller.conversation.get_messages()
         if self.outside or not still_holds(messages, SOURCE, text):
             self._agent.add_slip(text, source=SOURCE, key=_OPEN)
@@ -379,9 +395,21 @@ class QuestionDesk:
         self.look()
 
     def _void(self, question_id: str) -> None:
-        self._granted = [
-            one for one in self._granted if one.question.question_id != question_id
+        kept = [
+            one
+            for one in self._granted
+            if split_version_id(one.version)[0] != question_id
         ]
+        if len(kept) < len(self._granted):
+            self._granted = kept
+            self._keep_grants()
+
+    def _keep_grants(self) -> None:
+        """Have the session know what is allowed, for when KT is started again."""
+        store = getattr(self._agent, "session_store", None)
+        if hasattr(store, "note_granted_calls"):
+            rows = [asdict(one) for one in self._granted]
+            store.submit(store.note_granted_calls, self._agent.config.name, rows)
 
     def _saved(self) -> list[OpenQuestion]:
         if self._began_clear and not self._recent:

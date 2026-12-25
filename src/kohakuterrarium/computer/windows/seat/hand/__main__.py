@@ -15,6 +15,8 @@ from kohakuterrarium.computer.windows.environment import KEPT
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.behind.hand.words import WordReader
+from kohakuterrarium.computer.sound.live import Listeners
+from kohakuterrarium.computer.sound.takes import Source, Takes
 from kohakuterrarium.computer.windows.seat.hand.cards import Placement
 from kohakuterrarium.computer.windows.seat.hand.devices import Devices
 from kohakuterrarium.computer.windows.seat.hand.eyes import Eyes
@@ -22,6 +24,7 @@ from kohakuterrarium.computer.windows.seat.hand.hand import SeatHand
 from kohakuterrarium.computer.windows.seat.hand.pipe import caller_of, wait_for_kt
 from kohakuterrarium.computer.windows.seat.line import IN_USE, name_for
 from kohakuterrarium.computer.windows.seat.sessions import own_session
+from kohakuterrarium.computer.windows.sound.loopback import of_the_desktop
 
 NOT_THE_SEAT = "This is not the second seat; the seat is session {session}."
 
@@ -30,11 +33,16 @@ class Server:
     """Gives each connection a hand of its own, as long as one KohakuTerrarium calls."""
 
     def __init__(
-        self, name: str, code: str, make_hand: Callable[[threading.Event], SeatHand]
+        self,
+        name: str,
+        code: str,
+        make_hand: Callable[[threading.Event], SeatHand],
+        sound: Callable[[], Source],
     ) -> None:
         self._name = name
         self._code = code
         self._make_hand = make_hand
+        self._sound = sound
         self._lock = threading.Lock()
         self._caller = self._calls = 0
 
@@ -51,15 +59,26 @@ class Server:
         welcome = self._enter(caller)
         stop = threading.Event()
         hand = self._make_hand(stop)
-        line = Line(connection, stop, hand.hurried)
+        writing, listeners = threading.Lock(), Listeners(self._sound)
+
+        def write(answer: dict[str, Any]) -> None:
+            with writing:
+                connection.send_bytes(json.dumps(answer).encode("utf-8") + b"\n")
+
+        def hear(request: dict[str, Any]) -> None:
+            if welcome:
+                listeners.serve(request, write)
+            else:
+                write({"id": request["id"], "error": IN_USE})
+
+        line = Line(connection, stop, hand.hurried, hear)
         threading.Thread(target=line.read, daemon=True).start()
         try:
             while (request := line.next()) is not None:
                 if request["op"] == "ready":
                     stop.clear()
                 said = self._answered(hand, request) if welcome else {"error": IN_USE}
-                answer = {"id": request["id"], **said}
-                connection.send_bytes(json.dumps(answer).encode("utf-8") + b"\n")
+                write({"id": request["id"], **said})
                 if request["op"] == "quit" and welcome:
                     # the main thread waits for the next connection and cannot be asked
                     os._exit(0)
@@ -70,6 +89,8 @@ class Server:
             connection.close()
             if welcome:
                 self._leave()
+            listeners.close()
+            hand.takes.close()
             hand.let_go()
 
     def _answered(self, hand: SeatHand, request: dict[str, Any]) -> dict[str, Any]:
@@ -100,15 +121,21 @@ class Line:
     """The requests in their order, and what is said about the one that runs.
 
     ``cancel`` and the end of the pipe stop it; ``hurry`` ends the wait of a view for
-    the request that comes after it.
+    the request that comes after it. A ``hear`` goes to ``hear`` at once, as sound goes on
+    while a step is done.
     """
 
     def __init__(
-        self, connection, stop: threading.Event, hurried: threading.Event
+        self,
+        connection,
+        stop: threading.Event,
+        hurried: threading.Event,
+        hear: Callable[[dict[str, Any]], None],
     ) -> None:
         self._connection = connection
         self._stop = stop
         self._hurried = hurried
+        self._hear = hear
         self._hurried_up_to = 0
         self._requests: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
@@ -139,6 +166,8 @@ class Line:
             case "hurry":
                 self._hurried_up_to = request["of"]
                 self._hurried.set()
+            case "hear":
+                self._hear(request)
             case _:
                 self._requests.put(request)
 
@@ -152,10 +181,11 @@ def main(session: int, networks: str, code: str) -> None:
     os.chdir(Path.home())
     api, devices = WindowsApi(), Devices()
     devices.let_windows_come_forward()
-    read, cards = WordReader(Path(networks)).lines, Placement(api)
+    read, cards = WordReader(networks).lines, Placement(api)
     script = partial(run_script, api)
 
     def make_hand(stop: threading.Event) -> SeatHand:
-        return SeatHand(api, devices, Eyes(devices, read), cards, script, stop)
+        eyes, takes = Eyes(devices, read), Takes(of_the_desktop)
+        return SeatHand(api, devices, eyes, cards, script, stop, takes)
 
-    Server(name_for(session), code, make_hand).run()
+    Server(name_for(session), code, make_hand, of_the_desktop).run()

@@ -1,0 +1,121 @@
+---
+title: Raise a creature
+summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and run it.
+tags:
+  - guides
+  - studio
+  - creature
+---
+
+# Raise a Creature
+
+In Studio you make a creature by talking. The keeper, a creature of KT, builds what you ask
+for and tries it; you try it too and say what was wrong. For a first one step by step, with a
+tool of your own and a package, see [First package in Studio](../tutorials/first-package-in-studio.md).
+
+## Where it is
+
+| What you want to do | Where |
+|---|---|
+| Begin one | **Studio** at the top of the left column → **What shall it do?** → **Raise it** |
+| Tell the keeper what to change | The creature → **Build** |
+| Talk with the creature | The creature → **Try** |
+| See what it is made of, change it by hand | The parts on the right; a click opens one |
+| Give it another name | Click its name at the top |
+| See whether a change made it better | **Try** → **Try both** |
+| Start a session of it | **Run** at the top right |
+| Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
+| Keep a team from a session you have | The same menu → **Save this team…** |
+
+Phones do not have Studio.
+
+## Say what you want
+
+One sentence is enough: *Every month, go through my bank statements and tell me what costs
+more than before.* The keeper decides what you left open, says what it assumed, and asks only
+what it cannot find out. It names the creature, writes who it is, gives it tools, writes one
+when KT has none for the job, and tries the result with a message of its own.
+
+Inside the folder of the creature and the folder made for its trial nothing asks for
+permission. What leaves them, a file elsewhere or a program to install, waits for your answer
+as [your setting](asking-before-changes.md) says. You may leave the page while it works: in
+the list of creatures a turning ring means that one is at work, a dot that one waits for you.
+
+## What only you have
+
+Some creatures need an account, a password or a key: one that reads your mail, for example.
+Then a field for each stands above both conversations, and the keeper says what goes in and
+where you get it. Do not write a password into the conversation. What you put into a field is
+kept with your API keys on this computer; the files of the creature and its sessions only have
+the name of it. You change or remove it under **From you**, below the parts.
+
+In the config it is a `${NAME}`, so the value also counts for every other creature that names
+it, and before a variable of the same name in the environment. On a KT with accounts, an
+administrator fills in these fields.
+
+## Try it
+
+**Try** is a conversation with the creature as its files are now. A message above which stands
+**Asked by your keeper** came from the keeper while it was testing.
+
+The creature works in an empty folder of its own at first. To try it on something real, use
+the folder button at the top of **Try** and choose yours. There it asks before it changes
+something, if your KT asks.
+
+These conversations stay out of **History**; the button with the eye there shows them too.
+
+## Say what was wrong
+
+Go to **Build** and say it in your words: *The table is too long, I only need what went up.*
+The keeper has read what you tried. It changes the part the fault came from and sends the same
+message again.
+
+The parts it changed are marked **changed**. **Before and after** shows the sentences, list
+entries and lines of files that are different, and nothing else. **Take back** makes one part
+what it was and leaves the others.
+
+When its files cannot be read or it does not start after a change, the page says why. **Let the
+keeper mend it** beside it has that repaired.
+
+## Compare two generations
+
+Every change makes a new generation, and the earlier ones are kept. **Try both** loads the
+creature as it was before the last change beside the one you have now. What you write in the
+box below goes to both; it stands once, with both answers beside each other below it. How an
+answer came about, its thinking and its tools, is one line that opens. The messages you tried
+last stand above the box: press one to ask it again, or **Ask all again**.
+
+At the top of each side you choose which generation it is. **Keep this one** makes the creature
+what that side is; what it was until then stays in the list, so you can go back again.
+**Leave** changes nothing.
+
+Each side works in a copy of the trial folder. A folder with more than 5,000 files or 200 MB is
+not copied: then both work in it, and the page says so.
+
+## Run it
+
+**Run** starts a session of the creature, like any other session. The dialog shows the
+description of the creature, and with it what it expects to find in the folder you choose.
+
+A creature that wakes by itself says there when it does so next, and so does the empty
+conversation of its session. It wakes while KT is open and its session is running; the desktop
+app may stay in the tray.
+
+Say to the keeper when it shall wake, or set it yourself under **When it wakes**: **Wake it at
+intervals**, or **Wake it at a time**, every day, on certain weekdays or on certain days of the
+month, the last one too. How that is written in its config is in [Configuration](configuration.md).
+
+A running session keeps what it began with. After a change in Studio, **Run** starts another.
+
+## Its files
+
+A creature is a folder: `creatures/<name>/` of the workspace, with `config.yaml`,
+`prompts/system.md` and the code of its own tools. Change them with any editor and the trial
+takes the change over when it has answered. How they are written is in
+[Creatures](creatures.md); how they become a package for others in [Packages](packages.md).
+
+## See also
+
+- [First package in Studio](../tutorials/first-package-in-studio.md)
+- [Ask before changes](asking-before-changes.md)
+- [Gems](gems.md): creatures that look after your whole KT

@@ -53,8 +53,8 @@ WORDS = {
     "Fork the current session into a new file": "今のセッションを新しいファイルに分岐",
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
-        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | before <名前> | back <名前> [番号] | clear | from <プロジェクト>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | here <名前> | delete <名前> | before <名前> | back <名前> [番号] | clear | from <プロジェクト>"
     ),
     "<name>": "<名前>",
     "<text>": "<内容>",
@@ -289,6 +289,7 @@ WORDS = {
     "'{name}' is kept: later sessions have it too": (
         "「{name}」を長期保存しました。以後のセッションにもあります"
     ),
+    "'{name}' is only in this session now": "「{name}」はこのセッションだけのノートになりました",
     "'{name}' is a team note: every creature of the graph has it": (
         "「{name}」はチームノートになりました。グラフのすべてのクリーチャーにあります"
     ),
@@ -334,6 +335,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "ツールの無効化／有効化：{commands}",
     "{n} opt": "設定 {n} 個",
     "(priority {n})": "（優先度 {n}）",
+    "part of {name}": "{name} の一部",
     "from {origin}": "提供元：{origin}",
     "No options that can be changed while running.": "実行中に変更できる設定はありません。",
     "{name} has no options that can be changed while running.": "{name} には実行中に変更できる設定がありません。",

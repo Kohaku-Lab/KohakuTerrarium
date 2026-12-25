@@ -14,8 +14,11 @@ from report import only_on_a_runner
 
 from kohakuterrarium.computer.macos.hand.system import processes
 
-LIST = "/Library/Application Support/com.apple.TCC/TCC.db"
-SERVICES = ("kTCCServiceAccessibility", "kTCCServiceScreenCapture")
+LIST = "Library/Application Support/com.apple.TCC/TCC.db"
+SERVICES = (
+    *("kTCCServiceAccessibility", "kTCCServiceScreenCapture"),
+    "kTCCServiceAudioCapture",
+)
 ALLOWED, BY_THE_SYSTEM, IS_A_PATH = 2, 4, 1
 
 
@@ -32,7 +35,16 @@ def main() -> None:
     only_on_a_runner()
     if os.getuid():
         sys.exit("The list belongs to root: start this with sudo.")
-    with sqlite3.connect(LIST) as table:
+    # the list of the system, and that of the user who started this with sudo
+    home = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser()
+    for folder in (Path("/"), home):
+        if (folder / LIST).exists():
+            write(folder / LIST)
+    subprocess.run(["/usr/bin/killall", "tccd"], check=False)
+
+
+def write(file: Path) -> None:
+    with sqlite3.connect(file) as table:
         columns = [row[1] for row in table.execute("PRAGMA table_info(access)")]
         print("columns:", columns)
         for service in SERVICES:
@@ -45,7 +57,6 @@ def main() -> None:
                 )
         rows = table.execute("SELECT service, client, auth_value FROM access")
         print("\n".join(map(str, rows)))
-    subprocess.run(["/usr/bin/killall", "tccd"], check=False)
 
 
 if __name__ == "__main__":

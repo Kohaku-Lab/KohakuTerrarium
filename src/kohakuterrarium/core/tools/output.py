@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote
 
 from kohakuterrarium.core.constants import TOOL_OUTPUT_PREVIEW_CHARS
+from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.tools.output_size import beginning, ending, output_size
 from kohakuterrarium.core.tools.whole_output import keep_whole, shown_file
@@ -40,6 +41,9 @@ logger = get_logger(__name__)
 
 # Tools that write their whole output to a file, which is kept when it is cut.
 RECORDED_TOOLS = ("bash", "python")
+
+# The fields of a file part that hold its content.
+_HELD = ("content", "data_base64", "encoding", "is_inline")
 
 _DATA_URL_RE = re.compile(
     r"^data:(?P<mime>image/(?P<ext>[\w.+-]+));base64,(?P<b64>.*)$",
@@ -346,7 +350,10 @@ def normalize_tool_output(
                 elided += 1
             parts.append(replacement)
         elif isinstance(part, FilePart):
-            has_media = has_media or _is_media_file_part(part)
+            is_media = _is_media_file_part(part)
+            has_media = has_media or is_media
+            if is_media and policy.persist and part.data_base64 is not None:
+                part = materialize_file_part(part, artifact_store)
             parts.append(part)
         else:
             parts.append(part)
@@ -426,6 +433,22 @@ def materialize_image_part(
         artifact_url=served,
     )
     return new_part
+
+
+def materialize_file_part(part: FilePart, artifact_store: Any) -> FilePart:
+    """An inline file as a file of the session; the same part without a session."""
+    try:
+        raw = inline_bytes(part) if artifact_store is not None else None
+        if raw is None:
+            return part
+        name, path = keep_file(raw, called(part), artifact_store)
+    except (AttributeError, OSError, ValueError) as exc:
+        logger.warning("Failed to persist a file", error=str(exc))
+        return part
+    said = part.to_dict()
+    file = {key: said["file"][key] for key in said["file"] if key not in _HELD}
+    file |= {"path": artifact_served_url(artifact_store, name, path), "size": len(raw)}
+    return content_part_from_dict({**said, "file": file})
 
 
 def artifact_served_url(

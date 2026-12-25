@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
     ),
+    "The network share of {path} cannot lock files, so the databases of KT do not work there. Choose another folder: KT_CONFIG_DIR or --home-dir for all of KT, KT_SESSION_DIR for the sessions. Or have the share mounted with the option nobrl (SMB).": (
+        "{path} 所在的網路共用資料夾無法鎖定檔案，所以 KT 的資料庫在那裡不能用。請選別的資料夾：整個 KT 用 KT_CONFIG_DIR 或 --home-dir，只有工作階段用 KT_SESSION_DIR。也可以用 nobrl 選項掛載那個共用資料夾（SMB）。",
+        "{path} 所在的网络共享文件夹无法锁定文件，所以 KT 的数据库在那里不能用。请选别的文件夹：整个 KT 用 KT_CONFIG_DIR 或 --home-dir，只有会话用 KT_SESSION_DIR。也可以用 nobrl 选项挂载那个共享文件夹（SMB）。",
+        "{path} のあるネットワーク共有はファイルをロックできないため、KT のデータベースはそこでは動きません。別のフォルダーを選んでください。KT 全体は KT_CONFIG_DIR か --home-dir、セッションだけなら KT_SESSION_DIR です。または共有を nobrl オプション付きでマウントしてください（SMB）。",
+        "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없어서 KT의 데이터베이스가 그곳에서 작동하지 않습니다. 다른 폴더를 고르세요. KT 전체는 KT_CONFIG_DIR 또는 --home-dir, 세션만이면 KT_SESSION_DIR입니다. 또는 공유를 nobrl 옵션으로 마운트하세요(SMB).",
+        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, deshalb funktionieren die Datenbanken von KT dort nicht. Wähle einen anderen Ordner: KT_CONFIG_DIR oder --home-dir für ganz KT, KT_SESSION_DIR für die Sitzungen. Oder binde die Freigabe mit der Option nobrl ein (SMB).",
+    ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",
         "{path} 所在的磁盘只能读取。",
@@ -70,6 +77,34 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path} が見つかりません。移動または削除されたか、保存先のドライブがつながっていません。",
         "{path}을(를) 찾을 수 없습니다. 옮겨졌거나 지워졌거나, 파일이 있는 드라이브가 연결되어 있지 않습니다.",
         "{path} ist nicht da. Die Datei wurde verschoben oder gelöscht, oder ihr Laufwerk ist nicht angeschlossen.",
+    ),
+    "{path} is only in the cloud and could not be fetched. Look whether OneDrive, or the program that syncs this folder, is running and online.": (
+        "{path} 只在雲端，沒辦法取回。請看看 OneDrive 或同步這個資料夾的程式是否在執行、有沒有連上網路。",
+        "{path} 只在云端，没办法取回。请看看 OneDrive 或同步这个文件夹的程序是否在运行、有没有连上网络。",
+        "{path} はクラウドにだけあり、取得できませんでした。OneDrive など、このフォルダーを同期するプログラムが動いていて、オンラインか確かめてください。",
+        "{path}은(는) 클라우드에만 있어 가져오지 못했습니다. OneDrive처럼 이 폴더를 동기화하는 프로그램이 실행 중이고 온라인인지 확인하세요.",
+        "{path} liegt nur in der Cloud und konnte nicht geholt werden. Prüfe, ob OneDrive oder das Programm, das diesen Ordner abgleicht, läuft und online ist.",
+    ),
+    "The name of {path} is too long for this disk. Choose a shorter one.": (
+        "{path} 的名稱對這個磁碟來說太長了。請換一個短一點的。",
+        "{path} 的名称对这个磁盘来说太长了。请换一个短一点的。",
+        "{path} の名前はこのディスクには長すぎます。短い名前にしてください。",
+        "{path}의 이름이 이 디스크에는 너무 깁니다. 더 짧은 이름을 쓰세요.",
+        "Der Name von {path} ist für diesen Datenträger zu lang. Wähle einen kürzeren.",
+    ),
+    'Windows does not take the name of {path}. Leave out these characters: < > : " | ? *': (
+        'Windows 不接受 {path} 這個名稱。請不要用這些字元：< > : " | ? *',
+        'Windows 不接受 {path} 这个名称。请不要用这些字符：< > : " | ? *',
+        'Windows では {path} の名前を使えません。次の文字を使わないでください: < > : " | ? *',
+        'Windows에서는 {path}의 이름을 쓸 수 없습니다. 다음 문자를 빼 주세요: < > : " | ? *',
+        'Windows nimmt den Namen von {path} nicht an. Lass diese Zeichen weg: < > : " | ? *',
+    ),
+    "Windows starts no program in a folder whose path is longer than 258 characters: {path}. Its files can be used all the same. For commands, move the folder to a shorter path, or run them in a folder further up.": (
+        "資料夾的路徑超過 258 個字元時，Windows 不會在裡面啟動程式：{path}。裡面的檔案照樣能用。要執行指令，請把資料夾移到較短的路徑，或在上層的資料夾執行。",
+        "文件夹的路径超过 258 个字符时，Windows 不会在里面启动程序：{path}。里面的文件照样能用。要执行命令，请把文件夹移到较短的路径，或在上层的文件夹执行。",
+        "パスが 258 文字を超えるフォルダーでは、Windows はプログラムを起動しません: {path}。ファイルはそのまま使えます。コマンドを使うには、フォルダーを短いパスへ移すか、上のフォルダーで実行してください。",
+        "경로가 258자를 넘는 폴더에서는 Windows가 프로그램을 시작하지 않습니다: {path}. 파일은 그대로 쓸 수 있습니다. 명령을 쓰려면 폴더를 더 짧은 경로로 옮기거나 위쪽 폴더에서 실행하세요.",
+        "In einem Ordner, dessen Pfad länger als 258 Zeichen ist, startet Windows kein Programm: {path}. Seine Dateien sind trotzdem nutzbar. Verschiebe den Ordner für Befehle an einen kürzeren Pfad, oder führe sie in einem Ordner weiter oben aus.",
     ),
     "Cannot read {path}. Check the YAML and file permissions.": (
         "讀不了 {path}。請檢查它的 YAML 和檔案權限。",

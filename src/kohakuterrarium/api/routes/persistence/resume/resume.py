@@ -126,6 +126,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     listing_folder,
     normalize_session_stem,
 )
+from kohakuterrarium.studio.sessions.cluster.fold import sid_to_primary
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -603,6 +604,10 @@ async def _resume_who_is_there(
             session_dir,
             resumed=[one["sid"] for one in answer.get("cluster_members", ())],
         )
+        # The team is called after its first part, also after an absent one.
+        lead = sid_to_primary(service).get(answer["instance_id"])
+        if lead is not None:
+            answer["instance_id"] = answer["session"]["session_id"] = lead
     teams = getattr(service, "saved_teams", None)
     if teams is not None and len(there) + len(absent) < len(members):
         teams.check(running.get(one.sid, (graph_of(one),))[0] for one in there)
@@ -693,6 +698,8 @@ async def _rejoin_team(
     missed: dict[Place, Exception] = {}
     files = await asyncio.to_thread(_files_by_key, members, session_dir)
     files = files or {session_key(path): (cut_place, path)}
+    ran = await _running_places(service, members, session_dir)
+    stopped: set[Place] = set()
     while True:
         try:
             await when_open(
@@ -706,7 +713,7 @@ async def _rejoin_team(
                     work,
                     service,
                     by_itself=True,
-                    left_out=missed.keys(),
+                    left_out=missed.keys() | stopped,
                 )
             )
             break
@@ -720,7 +727,9 @@ async def _rejoin_team(
                         for place, file in asked
                         if place not in returns.given_up and file.exists()
                     }
-                out = missed.keys() | returns.given_up
+                # Who ran before this and does not now was stopped along with it.
+                stopped |= ran - await _running_places(service, members, session_dir)
+                out = missed.keys() | returns.given_up | stopped
                 left = [
                     file
                     for place, file in files.values()
@@ -742,11 +751,18 @@ async def _rejoin_team(
             missed[place_of(member)] = exc
     missed = still_saved(service, missed)
     if len(members) > 1:
-        running = await running_members(service, members, session_dir)
-        places = {(node, graph) for graph, node in running.values()}
+        places = await _running_places(service, members, session_dir)
         given_up = returns.given_up & {place_of(one) for one in members}
         keep_in_team(service, missed.keys() | given_up, places)
     return missed
+
+
+async def _running_places(
+    service: TerrariumService, members: list[ClusterMember], session_dir: Path
+) -> set[Place]:
+    """Where those of the members are that run now."""
+    running = await running_members(service, members, session_dir)
+    return {(node, graph) for graph, node in running.values()}
 
 
 def _files_by_key(

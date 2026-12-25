@@ -26,8 +26,7 @@ import {
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useRoomReading } from "@/features/room/model/useRoomReading"
 import { useRoomsStore } from "@/features/room/store/rooms"
-import { useSessionWaits } from "@/features/session/model/useSessionWaits"
-import { isPatient } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { copyText } from "@/platform/clipboard/clipboard"
@@ -40,9 +39,9 @@ export const useRoom = () => inject(ROOM_KEY, null)
 
 /**
  * `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover
- * and menus; `lands`: a message opened from another conversation is shown in this column.
+ * and menus; `asksBy(name)` gives what a member asks the user; `lands`: a message opened from another conversation is shown in this column.
  */
-export function provideRoom({ ctx, tabKey, touch, lands = true }) {
+export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   const { chat } = ctx
   const t = useV2T()
   const notes = useNotificationsStore()
@@ -231,7 +230,6 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   })
 
   // ── State under the last message ─────────────────────────────────
-  const { asksBy } = useSessionWaits(ctx)
   /** What members of the room ask the user; each stands still until it has its answer. */
   const asks = computed(() =>
     channel.value
@@ -240,9 +238,9 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   )
   const isAtWork = (member) =>
     isCreatureBusy(chat, member.key) && !asks.value.some((ask) => ask.who === member.name)
+  const atWork = computed(() => (channel.value ? people.members.value.filter(isAtWork) : []))
   const workingLine = computed(() => {
-    if (!channel.value) return ""
-    const names = people.members.value.filter(isAtWork).map((member) => member.name)
+    const names = atWork.value.map((member) => member.name)
     if (!names.length) return ""
     const shown = names.slice(0, NAMES_WORKING).join(t("room.and"))
     const more = names.length - NAMES_WORKING
@@ -250,6 +248,13 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
       ? t("room.workingMore", { names: shown, n: more })
       : t("room.working", { names: shown })
   })
+  async function stopTeam() {
+    try {
+      await rooms.stopTeam(ctx.sessionId.value, channel.value)
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    }
+  }
   // The user's last message when nobody in the channel takes it.
   const unheard = computed(() => {
     const last = rows.value.at(-1)
@@ -282,6 +287,8 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     insertName: (name) => composer?.insertName(name),
     asks,
     workingLine,
+    teamWorks: computed(() => atWork.value.length > 0),
+    stopTeam,
     /** The working member that `name` calls, to stop it. */
     workerNamed: (name) =>
       people.members.value.find(

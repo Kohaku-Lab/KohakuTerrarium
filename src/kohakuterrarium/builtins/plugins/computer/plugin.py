@@ -23,7 +23,7 @@ from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.core.tools.gate import all_put_aside
-from kohakuterrarium.llm.model_registry import sees_pictures
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -63,6 +63,9 @@ class ComputerPlugin(BasePlugin):
 
     name = "computer"
     description = "Computer use: a creature works at a screen the user chose."
+    group = "screens"
+    group_order = 1
+    settings_at = "computer/computer-places"
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -100,11 +103,14 @@ class ComputerPlugin(BasePlugin):
     def sees(self) -> bool:
         """Whether the model takes pictures; one KohakuTerrarium does not know does."""
         context = self._context
-        return sees_pictures(context.model_identity.model if context else None)
+        return senses_of(getattr(context and context.host_agent, "llm", None)).pictures
 
     def places(self) -> tuple[str, ...]:
         if self._context is None or not host_resources_allowed(self._context):
             return ()
+        return self._chosen()
+
+    def _chosen(self) -> tuple[str, ...]:
         chosen = self.options.get("places") or load_settings().places
         known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
@@ -158,9 +164,9 @@ class ComputerPlugin(BasePlugin):
 
     def standing(self) -> str:
         """``open`` with a place to work at, ``closed`` when the user chose none."""
-        if self._context is None or not host_resources_allowed(self._context):
+        if self._context is not None and not host_resources_allowed(self._context):
             return ""
-        return "open" if self.places() else "closed"
+        return "open" if self._chosen() else "closed"
 
     def contribute_tools(self) -> list[BaseTool]:
         return self._tools

@@ -4,11 +4,12 @@ import asyncio
 import os
 import threading
 from functools import partial
-from pathlib import Path
 
 from kohakuterrarium.computer.behind.hand.driver import Driver
 from kohakuterrarium.computer.behind.hand.serving import open_answers, serve
 from kohakuterrarium.computer.behind.hand.words import WordReader
+from kohakuterrarium.computer.sound.live import Listeners
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
@@ -22,6 +23,7 @@ from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
 from kohakuterrarium.computer.windows.hand.own.mouse import Mouse
 from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
 from kohakuterrarium.computer.windows.hand.own.popups import Popups
+from kohakuterrarium.computer.windows.hand.playing import Playing
 from kohakuterrarium.computer.windows.hand.prints import Print
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
@@ -32,6 +34,7 @@ from kohakuterrarium.computer.windows.hand.user import (
     keep_looking,
 )
 from kohakuterrarium.computer.windows.hand.view import DeskView
+from kohakuterrarium.computer.windows.sound.programs import of_the_programs
 
 
 async def main() -> None:
@@ -47,7 +50,7 @@ async def main() -> None:
     user = UserWatch(api)
     arrivals = Arrivals(api, untouched_s=user.untouched_s)
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
-    read = WordReader(Path(networks)).lines
+    read = WordReader(networks).lines
     script = partial(run_script, api)
     entrances = Entrances(api)
     quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}
@@ -55,6 +58,8 @@ async def main() -> None:
     quiet |= {"popups": Popups(api), "pages": ScrolledPages(api)}
     quiet |= {"entrances": entrances}
     quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
+    sound = partial(of_the_programs, Playing(api, arrivals), api.parents)
+    quiet |= {"takes": Takes(sound)}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
     keep_looking(
         user.look, arrivals.look, FrontGuard(api, desk).look, closely=desk.is_at_work
@@ -63,7 +68,7 @@ async def main() -> None:
     keep_looking(desk.meet_new)
     view = DeskView(desk, driver, Print, api)
     end = partial(close_programs, api, desk)
-    await serve(answers, hand.answer, view, end, stop)
+    await serve(answers, hand.answer, view, end, stop, Listeners(sound))
 
 
 if __name__ == "__main__":

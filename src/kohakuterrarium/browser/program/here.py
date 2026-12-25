@@ -10,13 +10,11 @@ from kohakuterrarium.browser.program.chromium import (
     playwrights_own,
 )
 from kohakuterrarium.browser.program.installed import CHANNELS, program_of
-from kohakuterrarium.browser.program.playwright import (
-    PlaywrightFiles,
-    system,
-    wheels_here,
-)
+from kohakuterrarium.browser.program.playwright import PlaywrightFiles, wheels_here
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fetching.once import Report, SetUp
+from kohakuterrarium.utils.fetching.wheels import system
+from kohakuterrarium.utils.file.look import once
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
@@ -74,6 +72,9 @@ class BrowserProgram:
 
     def uses(self) -> str:
         """The browser that would be started now, empty without one."""
+        return once(("browser", id(self)), self._uses)
+
+    def _uses(self) -> str:
         return next(iter(self.usable()), "") if self.playwright.usable() else ""
 
     def usable(self) -> list[str]:

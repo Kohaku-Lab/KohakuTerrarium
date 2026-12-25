@@ -9,6 +9,8 @@ from kohakuterrarium.utils.sentences import LANGUAGES, Table
 from kohakuterrarium.utils.template import values_of
 
 OPEN = "This session is open in {name} (process {pid}). Go on with it there, or close it there first. Its file: {path}"
+# The same in a list.
+OPEN_IN = "open in {name}"
 
 # What has it open: ``utils.process_name``, or a command such as `kt run`.
 HOLDERS: Table = {
@@ -20,7 +22,7 @@ HOLDERS: Table = {
         "der KohakuTerrarium-App",
     ),
     "the KohakuTerrarium server on port {port}": (
-        "埠 {port} 的 KohakuTerrarium 伺服器",
+        "連接埠 {port} 的 KohakuTerrarium 伺服器",
         "端口 {port} 的 KohakuTerrarium 服务器",
         "ポート {port} の KohakuTerrarium サーバー",
         "포트 {port}의 KohakuTerrarium 서버",
@@ -42,12 +44,19 @@ HOLDERS: Table = {
     ),
 }
 WORDS: Table = {
+    OPEN_IN: (
+        "開在{name}",
+        "开在{name}",
+        "{name}で開いています",
+        "{name}에서 열려 있음",
+        "offen in {name}",
+    ),
     OPEN: (
-        "這個工作階段正在{name}（程序 {pid}）裡開著。請在那裡接著做，或先在那裡關掉它。",
-        "这个会话正在{name}（进程 {pid}）里开着。请在那里接着做，或先在那里关掉它。",
-        "このセッションは{name}（プロセス {pid}）で開かれています。そちらで続けるか、先に閉じてください。",
-        "이 세션은 {name}(프로세스 {pid})에서 열려 있습니다. 거기서 이어 가거나 먼저 닫으세요.",
-        "Diese Sitzung ist in {name} (Prozess {pid}) geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
+        "這個工作階段已在別處開著：{name}（程序 {pid}）。請在那裡接著做，或先在那裡關掉它。它的檔案：{path}",
+        "这个会话已在别处打开：{name}（进程 {pid}）。请在那里接着做，或先在那里关掉它。它的文件：{path}",
+        "このセッションは別の場所で開かれています：{name}（プロセス {pid}）。そちらで続けるか、先にそちらで閉じてください。ファイル：{path}",
+        "이 세션은 다른 곳에서 열려 있습니다: {name}(프로세스 {pid}). 거기서 이어 가거나 먼저 거기서 닫으세요. 파일: {path}",
+        "Diese Sitzung ist in {name} (Prozess {pid}) geöffnet. Mach dort weiter oder schließ sie zuerst dort. Ihre Datei: {path}",
     ),
 }
 
@@ -74,4 +83,4 @@ def in_all_languages(text: str) -> dict[str, str]:
     return said if all(said.values()) else {}
 
 
-__all__ = ["HOLDERS", "OPEN", "WORDS", "in_all_languages", "translated"]
+__all__ = ["HOLDERS", "OPEN", "OPEN_IN", "WORDS", "in_all_languages", "translated"]

@@ -6,6 +6,7 @@ Hooks run linearly by priority; callbacks observe lifecycle events without nesti
 import asyncio
 import json
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
@@ -471,6 +472,10 @@ class BasePlugin(UIOwnerMixin):
     """Provide no-op hooks, declarative gating, and runtime option handling."""
 
     name: str = "unnamed"
+    # What its package says of it in other languages, by language.
+    description_i18n: dict[str, str] = {}
+    # The same of each option: its label, doc and values, by language.
+    option_words: dict[str, dict[str, dict[str, Any]]] = {}
     priority: int = 50
     inherit_fork_policy: bool = False
     # Whether the user is told of every call that went on because its check failed.
@@ -489,6 +494,14 @@ class BasePlugin(UIOwnerMixin):
     applies_to: dict[str, list[str]] = {}
     # Renderer ids whose attach or detach changes get_prompt_content.
     prompt_renderers: frozenset[str] = frozenset()
+    # The one thing that several plugins are to the user, shown as one entry with a
+    # switch for each of them; a group without words in KT is called by this name.
+    group: str = ""
+    # Its place among the switches of that entry, the lowest first.
+    group_order: int = 0
+    # Where the settings page has what this plugin needs: ``section`` or ``section/card``;
+    # a section that a package adds is ``ext:<package>/<section>``.
+    settings_at: str = ""
     # Names ``<doc_prefix>:<topic>`` that ``info`` resolves through doc_topic.
     doc_prefix: str = ""
 
@@ -546,7 +559,10 @@ class BasePlugin(UIOwnerMixin):
         return dict(self._options_dict())
 
     def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
-        """Validate and merge option overrides before refreshing derived state."""
+        """Validate and merge option overrides before refreshing derived state.
+
+        An emptied option, ``None``, is at its default again.
+        """
         schema = type(self).option_schema()
         cleaned = validate_plugin_options(
             getattr(self, "name", "?"),
@@ -555,6 +571,8 @@ class BasePlugin(UIOwnerMixin):
         )
         opts = self._options_dict()
         for key, value in cleaned.items():
+            if value is None:
+                value = deepcopy((schema[key] or {}).get("default"))
             opts[key] = value
         try:
             self.refresh_options()
@@ -580,6 +598,7 @@ class BasePlugin(UIOwnerMixin):
         """What this plugin guards and yet cannot hold back, shown beside its switch.
 
         Each has ``what``, a key that pages have words for, and the ``names`` it is about.
+        One with ``first`` is shown without being asked for.
         """
         return []
 

@@ -12,8 +12,10 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.types import InputConfig, OutputConfig, ToolConfigItem
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.run_sync.leave_out import copy_for_others, own_copy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import open_questions_in
+from kohakuterrarium.studio.persistence.import_file import import_session_file
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
@@ -332,7 +334,11 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     assert second.id == f"{first.id.split('-')[0]}-2"
     await talk.rests()
 
-    assert talk.press(second.id, "yes") == "accepted"
+    # The creature is told to do what the yes comes with before the calls.
+    left_out = {"place": "b.txt", "text": "leave this out"}
+    assert talk.press(second.id, "yes", remarks=[left_out]) == "accepted"
+    await talk.hears("Do that first; then the calls you listed run without asking")
+    assert "- b.txt: leave this out" in talk.heard()
     # The same call again, and another one, are asked about as always.
     for path in (here, elsewhere):
         await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
@@ -347,6 +353,61 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
         )
     await talk.hears("done")
     assert not here.exists() and not elsewhere.exists()
+    await talk.engine.shutdown()
+
+
+async def test_a_yes_holds_after_a_restart_and_not_for_who_gets_the_session(tmp_path):
+    talk = _Talk(tmp_path)
+    first, second, other = (tmp_path / name for name in ("a.txt", "b.txt", "c.txt"))
+    calls = [
+        {"tool": "write", "args": {"path": file.as_posix(), "content": "one"}}
+        for file in (first, second)
+    ]
+    await talk.begin(
+        _ask(title="Put them in?", then=calls),
+        "Handed in.",
+        "Later.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["write"]}}],
+    )
+    await talk.say("go")
+    question = await talk.asked("Put them in?")
+    await talk.rests()
+    assert talk.press(question.id, "yes") == "accepted"
+    await talk.hears("Later.")
+    await talk.rests()
+
+    # KT was started again: the listed call runs, once, and only that one.
+    await talk.restart(_write(first, "one"), _write(first, "two"), "Both written.")
+    turn = talk.say("now")
+    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    assert first.read_text() == "one"
+    talk.press(question_of(talk.ada).id, "allow_session")
+    await turn
+    assert first.read_text() == "two"
+
+    await talk.restart(_write(other, "one"), "Written.")
+    await asyncio.wait_for(talk.say("and the other"), 30)
+    assert other.read_text() == "one"
+
+    # One more listed call was not made yet; who gets the session is asked about it.
+    given = talk.sessions / "given.kohakutr"
+    copy_for_others(Path(talk.path)).rename(given)
+    whole = tmp_path / "elsewhere" / "whole.kohakutr"
+    whole.parent.mkdir()
+    own_copy(Path(talk.path)).rename(whole)
+    imported = talk.sessions / f"{import_session_file(whole, talk.sessions)}.kohakutr"
+    own = str(talk.path)
+    for path in (given, imported):
+        await talk.restart(_write(second, "one"), "Refused.", path=str(path))
+        turn = talk.say("the second one")
+        await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+        assert not second.exists()
+        talk.press(question_of(talk.ada).id, "deny")
+        await turn
+    # The own session makes it without asking.
+    await talk.restart(_write(second, "one"), "Written.", path=own)
+    await asyncio.wait_for(talk.say("the second one"), 30)
+    assert second.read_text() == "one"
     await talk.engine.shutdown()
 
 
@@ -459,8 +520,25 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     assert talk.questions() == []
     await talk.rests()
 
-    # A bare no starts no turn; the creature reads it with the next message.
+    # Of two that are open the creature is told both: it knows which one is meant.
     talk.llm.script[5:] = ScriptedLLM(
+        [_ask(title="Cut it?"), _ask(title="Fold it?"), "Asked.", "unused"]
+    ).script
+    await talk.say("and then")
+    ids = [(await talk.asked(one)).id.split("-")[0] for one in ("Cut it?", "Fold it?")]
+    await talk.rests()
+    closing = [_ask(id=one, close="yes, cut and fold") for one in ids]
+    talk.llm.script[8:] = ScriptedLLM([*closing, "Both."]).script
+    await talk.say("yes, both")
+    await talk.hears("Both.")
+    before, now = talk.llm.call_log[7:9]
+    new = str([message for message in now if message not in before])
+    assert all(one in new for one in ids)
+    assert talk.questions() == []
+    await talk.rests()
+
+    # A bare no starts no turn; the creature reads it with the next message.
+    talk.llm.script[11:] = ScriptedLLM(
         [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
     ).script
     await talk.say("go on")

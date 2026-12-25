@@ -24,8 +24,11 @@ from textual.widgets import (
 )
 
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.builtins.module_words import ModuleWords
-from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.builtins.module_words import ModuleWords, editor_kind, together
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory,
+    native_tool_inventory,
+)
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
@@ -51,52 +54,32 @@ def _list_modules(agent: Any) -> list[dict[str, Any]]:
                     "type": "plugin",
                     "name": entry["name"],
                     "description": entry.get("description", "") or "",
+                    "description_i18n": entry.get("description_i18n", {}),
                     "schema": entry.get("schema", {}) or {},
                     "options": entry.get("options", {}) or {},
                     "enabled": entry.get("enabled", True),
                     "priority": entry.get("priority"),
+                    "group": entry.get("group", ""),
+                    "group_order": entry.get("group_order", 0),
                 }
             )
-    registry = getattr(agent, "registry", None)
-    for entry in agent_tool_inventory(agent):
+    tools = [("tool", entry) for entry in agent_tool_inventory(agent)]
+    tools += [("native_tool", entry) for entry in native_tool_inventory(agent)]
+    for kind, entry in tools:
         if not entry.get("option_schema"):
             continue
         out.append(
             {
-                "type": "tool",
+                "type": kind,
                 "name": entry["name"],
                 "description": entry.get("description", ""),
+                "description_i18n": entry.get("description_i18n", {}),
                 "schema": entry.get("option_schema", {}),
                 "options": entry.get("values", {}),
                 "enabled": None,
                 "priority": None,
             }
         )
-    helper = getattr(agent, "native_tool_options", None)
-    if registry is not None:
-        for name in sorted(registry.list_tools()):
-            tool = registry.get_tool(name)
-            if tool is None or not getattr(tool, "is_provider_native", False):
-                continue
-            schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-            try:
-                schema = schema_fn() if callable(schema_fn) else {}
-            except Exception:
-                schema = {}
-            if not schema:
-                continue
-            values = helper.get(name) if helper else {}
-            out.append(
-                {
-                    "type": "native_tool",
-                    "name": name,
-                    "description": getattr(tool, "description", "") or "",
-                    "schema": schema or {},
-                    "options": values or {},
-                    "enabled": None,
-                    "priority": None,
-                }
-            )
     return out
 
 
@@ -228,7 +211,7 @@ class ModulesModal(ModalScreen[None]):
         plugin_rows: list[dict[str, Any]] = []
         for want in (True, False):
             group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
-            plugin_rows.extend(group)
+            plugin_rows += [m for entry in together(group) for m in entry]
 
         for m in plugin_rows:
             if not _matches(m, q):
@@ -261,7 +244,8 @@ class ModulesModal(ModalScreen[None]):
         pr_text = f"p{pr}" if pr is not None else ""
         n_opts = len(m.get("schema") or {})
         opts_text = f"{n_opts}" if n_opts else ""
-        tbl.add_row(glyph, m["name"], pr_text, opts_text)
+        called = ModuleWords(m, system_language()).called
+        tbl.add_row(glyph, called, pr_text, opts_text)
         self._row_index[tid].append(m)
 
     def action_close(self) -> None:
@@ -331,7 +315,9 @@ class ModulesModal(ModalScreen[None]):
 def _matches(m: dict[str, Any], q: str) -> bool:
     if not q:
         return True
-    return q in m["name"].lower() or q in (m.get("description") or "").lower()
+    called = ModuleWords(m, system_language()).called
+    said = (m["name"], called, m.get("description") or "")
+    return any(q in one.lower() for one in said)
 
 
 class ModuleEditModal(ModalScreen[bool]):
@@ -435,11 +421,11 @@ class ModuleEditModal(ModalScreen[bool]):
 
     def _compose_field(self, key: str, spec: dict[str, Any]):
         """Compose the label and editor for one schema entry."""
-        kind = spec.get("type", "string")
+        kind = editor_kind(spec)
         current = self._initial.get(key, spec.get("default"))
         words = self._words
-        doc = words.option(key, "doc") or spec.get("doc") or ""
-        label = words.option(key, "label") or key
+        doc = words.option(key, "doc", spec)
+        label = words.option(key, "label", spec) or key
         with Vertical(classes="field"):
             yield Label(
                 f"[b]{label}[/b]  [dim]({say(kind)})[/dim]",
@@ -461,7 +447,11 @@ class ModuleEditModal(ModalScreen[bool]):
         if kind == "enum":
             disabled = set((spec.get("disabled_values") or {}).keys())
             values = [str(v) for v in (spec.get("values") or [])]
-            opts = [(value, value) for value in values if value not in disabled]
+            opts = [
+                (self._words.value(key, value, spec) or value, value)
+                for value in values
+                if value not in disabled
+            ]
             allowed = set(values) - disabled
             initial: Any
             if current is not None and str(current) in allowed:
@@ -534,7 +524,7 @@ class ModuleEditModal(ModalScreen[bool]):
         out: dict[str, Any] = {}
         for key, spec in schema.items():
             spec = spec or {}
-            kind = spec.get("type", "string")
+            kind = editor_kind(spec)
             widget = self._widgets.get(key)
             if widget is None:
                 continue

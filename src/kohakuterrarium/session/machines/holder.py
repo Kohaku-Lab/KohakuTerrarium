@@ -22,8 +22,10 @@ TEAM_KEY = "cluster_members"
 # Channel -> the machines that heard it of this session and in which of theirs, also
 # while it does not run.
 HEARD_BY_KEY = "heard_by"
+# By key, a mark of what the machine of the session last told (``told``).
+TOLD_KEY = "told_by_machine"
 # What the host never takes from a worker.
-HOST_KEYS = (*MACHINE_KEYS, TEAM_KEY)
+HOST_KEYS = (*MACHINE_KEYS, TEAM_KEY, TOLD_KEY)
 
 
 def given_to(
@@ -82,6 +84,7 @@ __all__ = [
     "MACHINE_KEYS",
     "NODE_KEY",
     "TEAM_KEY",
+    "TOLD_KEY",
     "ends_left_by",
     "given_to",
     "is_of_worker",

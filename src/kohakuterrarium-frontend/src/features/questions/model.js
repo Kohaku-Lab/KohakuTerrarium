@@ -14,8 +14,16 @@ export const isAsked = (message) => !!message?.payload?.question_id
 export const isProposal = (spec) =>
   !!(spec?.yes || spec?.then?.length || spec?.show?.length) && !spec.options?.length
 
+/** Whether a yes to `spec` can take one thing of it and leave another. */
+export const hasParts = (spec) =>
+  !!spec?.takes_yes && (spec.show || []).reduce((sum, one) => sum + (one.files || 1), 0) > 1
+
 /** Whether its creature goes on and does not stand still for the answer. */
 export const goesOn = (message) => isAsked(message) && message.payload.wait === false
+
+/** Whether the creature of `item`, something that waits, goes on without its answer. */
+export const isPatient = (item) =>
+  item.message ? goesOn(item.message) : item.asked?.wait === false
 
 /** The question a typed text answers: the one, and only thing, that a creature stands still for. */
 export function answeredByTyping(messages) {
@@ -91,8 +99,9 @@ export function endOf(spec, resolution, t) {
 
 const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 
+// What the creature is told of its calls stands behind the yes, up to the end of the line.
 const PRESSED =
-  /^(?:(yes)(?:\. The calls you listed run without asking again\.|\. Now run the commands you listed, just as they stand on the card\.)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
+  /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {
@@ -101,6 +110,11 @@ export function answerIn(text, t) {
   const said = text.slice(found[0].length)
   const [pressed, yes, no, picked] = PRESSED.exec(said) || [""]
   const word = (yes && t("question.saidYes")) || (no && t("question.saidNo")) || picked
-  const parts = [word, said.slice(pressed.length).trim()].filter(Boolean)
-  return { title: found[1], by: found[2] || "", text: parts.join(" · ") }
+  const rest = said.slice(pressed.length).trim()
+  const isList = rest.startsWith("- ") && (word || rest.includes("\n- "))
+  // Remarks are a list of their own, one alone is a sentence.
+  const words = isList
+    ? `${word || ""}\n${rest}`
+    : [word, rest.replace(/^- /, "")].filter(Boolean).join(" · ")
+  return { title: found[1], by: found[2] || "", text: words }
 }

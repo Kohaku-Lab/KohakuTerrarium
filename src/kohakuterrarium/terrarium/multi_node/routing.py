@@ -590,9 +590,6 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
-        except ValueError as exc:
-            # An older worker, which knows none of the events asked for.
-            logger.debug("a machine does not tell of these events", error=str(exc))
         except RequestAbortedError as exc:
             # It is heard again once it is back.
             logger.debug("a machine left before it told of events", error=str(exc))
@@ -628,9 +625,11 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
             ev = await queue.get()
             if isinstance(ev, str):
                 active -= 1
-                if ev in started:
-                    started.discard(ev)
+                # Asking a process that sleeps would wake it; it is heard at its start.
+                sleeps = ev == HOST_NODE and own is not None and own.asleep
+                if ev in started and not sleeps:
                     hear(ev)
+                started.discard(ev)
                 continue
             yield ev
     finally:

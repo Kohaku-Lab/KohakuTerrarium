@@ -1,5 +1,6 @@
 """The rooms of the running sessions, each team as one whatever machines it is on."""
 
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -8,6 +9,10 @@ from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.record import record_of
 
 FOUND_LIMIT = 50
+# A message that was on its way when its reader was stopped wakes it once more.
+_STOPS = 10
+# Longer than a turn takes to end.
+_STOP_SECONDS = 15.0
 
 
 async def rooms_of(service: Any) -> dict[str, dict[str, dict[str, Any]]]:
@@ -37,9 +42,13 @@ def _fuller(one: dict[str, Any] | None, other: dict[str, Any]) -> dict[str, Any]
     return one if one_at > other_at else other
 
 
-async def _ask(service: Any, session_id: str, name: str, **args: Any) -> list[Any]:
+async def _ask(
+    service: Any, session_id: str, name: str, *, timeout: float = 5.0, **args: Any
+) -> list[Any]:
     graphs = sorted(record_of(service).team_of(service, session_id))
-    answers = await service.node_call_each(name, {"graphs": graphs, **args})
+    answers = await service.node_call_each(
+        name, {"graphs": graphs, **args}, timeout=timeout
+    )
     return list(answers.values())
 
 
@@ -56,6 +65,21 @@ async def read_up_to(
     return any(
         await _ask(service, session_id, "rooms.read", room=room, message_id=message_id)
     )
+
+
+async def stop_team(service: Any, session_id: str, room: str) -> bool:
+    """Stop the members of a room until nobody of them works; whether anybody did.
+
+    They keep what they told each other, and go on with the next message of the user
+    or whatever else wakes them.
+    """
+    for stops in range(_STOPS):
+        args = {"room": room, "again": stops > 0}
+        if not any(
+            await _ask(service, session_id, "rooms.stop", timeout=_STOP_SECONDS, **args)
+        ):
+            return stops > 0
+    return True
 
 
 async def decisions_in(
@@ -77,6 +101,7 @@ async def decide(
         room=room,
         message_id=message_id,
         decided=decided,
+        at=time.time(),
     )
     if not any(known):
         raise NotFoundError(f"no message {message_id!r} in channel {room!r}")
@@ -94,4 +119,11 @@ async def find_in(
     return {"messages": rows[:limit], "more": more}
 
 
-__all__ = ["decide", "decisions_in", "find_in", "read_up_to", "rooms_of"]
+__all__ = [
+    "decide",
+    "decisions_in",
+    "find_in",
+    "read_up_to",
+    "rooms_of",
+    "stop_team",
+]

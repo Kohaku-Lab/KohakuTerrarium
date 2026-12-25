@@ -132,6 +132,13 @@ class TokenLedger:
         }
 
 
+def usage_beside(used: dict[str, Any]) -> dict[str, int | float]:
+    """Tokens spent beside a conversation in the ``token_usage`` shape."""
+    ledger = TokenLedger()
+    ledger.add_beside(used)
+    return ledger.totals()
+
+
 def ledger_for(agent: Any) -> TokenLedger:
     """Return ``agent``'s ledger, seeded from its current session store."""
     ledger = getattr(agent, "_token_ledger", None)
@@ -201,7 +208,8 @@ def context_figures(agent: Any) -> dict[str, Any]:
     """The context sizes of ``agent`` that its status and its frames carry.
 
     ``context_limit`` is what its conversation is measured against: ``at_most`` of
-    its compaction where that comes first, else ``max_context``. ``given`` tells what it gets of files, see :func:`given_rules`.
+    its compaction where that comes first, else ``max_context``. ``given`` tells what it
+    gets of files, see :func:`given_rules`.
     """
     max_context, compact_at = context_window(agent)
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)

@@ -56,6 +56,7 @@ BODY_OF = {
     "POST shell-lines": {"id": "line-one", "line": "x"},
     "POST memory/take-over": {"folder": "x"},
     "POST active/look": {"look": "coral"},
+    "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {
@@ -71,6 +72,7 @@ OF_THEIR_OWN = {
     "GET input",
     "POST input",
     "DELETE input/{event_id}",
+    "DELETE input/answers/{event_id}",
     "GET undone",
     "POST undo",
     "POST go-on",
@@ -161,7 +163,11 @@ async def test_a_creature_that_is_not_there(ask):
         200: {"GET wiring/sinks"},
         400: {"POST topology/wire", "DELETE topology/wire"},
     }
-    nothing_asked = {"GET input", "DELETE input/{event_id}"}
+    nothing_asked = {
+        "GET input",
+        "DELETE input/{event_id}",
+        "DELETE input/answers/{event_id}",
+    }
     assert {
         route: status
         for route, status in statuses.items()

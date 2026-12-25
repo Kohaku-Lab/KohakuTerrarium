@@ -25,6 +25,9 @@ from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
+from kohakuterrarium.session.store.records.conversation_rows import (
+    ConversationRowsMixin,
+)
 from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
 from kohakuterrarium.session.store.records.pearls import PearlChangesMixin
@@ -34,6 +37,7 @@ from kohakuterrarium.session.store.records.rooms import RoomRecordsMixin
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.utils.file.computer import disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +51,7 @@ class SessionStore(
     EventReadMixin,
     EventDigestMixin,
     ConversationRecordsMixin,
+    ConversationRowsMixin,
     ChannelRecordsMixin,
     RoomRecordsMixin,
     SubagentRecordsMixin,
@@ -89,6 +94,7 @@ class SessionStore(
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
         self._init_conversation()
+        self._init_conversation_rows()
         self._init_channels()
         self._init_rooms()
         self._init_subagents()
@@ -138,6 +144,13 @@ class SessionStore(
         """Open an existing session for a view of it.
 
         A file of an older format stays as it is, for the KT that wrote it. One of the
-        present format keeps what the view had to work out.
+        present format keeps what the view had to work out, unless the disk is full.
         """
-        return cls(path, read_only=detect_format_version(path) < FORMAT_VERSION)
+        if detect_format_version(path) < FORMAT_VERSION:
+            return cls(path, read_only=True)
+        try:
+            return cls(path)
+        except Exception as exc:
+            if disk_full(exc) is None:
+                raise
+            return cls(path, read_only=True, snapshot=True)

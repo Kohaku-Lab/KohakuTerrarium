@@ -8,6 +8,7 @@ from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url as _resolve_artifact_url,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.played import SOUND, kind_of, sound_url
 from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, part_messages
 from kohakuterrarium.llm.responses.sealed import SEALED_REASONING, with_sealed
 from kohakuterrarium.llm.responses.tools import added_tools_item
@@ -207,7 +208,13 @@ def _user_item(content: Any) -> dict[str, Any] | None:
             input_content.append(
                 {"type": "input_image", "image_url": _resolve_artifact_url(url)}
             )
+        elif kind_of(part) == SOUND:
+            input_content.append(_sound_item(part))
     return {"role": "user", "content": input_content} if input_content else None
+
+
+def _sound_item(part: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "input_audio", "audio_url": sound_url(part)}
 
 
 def _said_items(content: Any, marks: Any) -> list[dict[str, Any]]:
@@ -235,7 +242,7 @@ def _call_items(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _tool_item(content: Any, call_id: str) -> dict[str, Any]:
-    """Build a tool output, using multimodal parts only when images are present."""
+    """Build a tool output, with parts only when a picture or a sound is in it."""
     parts = _tool_output_parts(content)
     if parts is not None:
         return {
@@ -251,10 +258,13 @@ def _tool_item(content: Any, call_id: str) -> dict[str, Any]:
 
 
 def _tool_output_parts(content: Any) -> list[dict[str, Any]] | None:
-    """Convert image-bearing tool results to Responses input parts."""
+    """Convert tool results with pictures or sounds to Responses input parts."""
     if not isinstance(content, list):
         return None
-    if not any(isinstance(p, dict) and p.get("type") == "image_url" for p in content):
+    if not any(
+        isinstance(p, dict) and (p.get("type") == "image_url" or kind_of(p) == SOUND)
+        for p in content
+    ):
         return None
     parts: list[dict[str, Any]] = []
     for part in content:
@@ -272,6 +282,8 @@ def _tool_output_parts(content: Any) -> list[dict[str, Any]] | None:
             parts.append(
                 {"type": "input_image", "image_url": _resolve_artifact_url(url)}
             )
+        elif kind_of(part) == SOUND:
+            parts.append(_sound_item(part))
     return parts or None
 
 

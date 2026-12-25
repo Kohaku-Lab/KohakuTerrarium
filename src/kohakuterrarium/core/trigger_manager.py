@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from kohakuterrarium.modules.trigger.base import BaseTrigger, weak_reference
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Tell, in_steps, part
 
 logger = get_logger(__name__)
 
@@ -49,6 +50,8 @@ class TriggerManager:
         self._process_event = process_event
         self._post_event = post_event
         self._running_turn = running_turn
+        # Hears what the user has to know of a trigger from outside KT.
+        self.tell_note: Tell | None = None
         # Observers receive each firing without participating in delivery.
         self.on_trigger_fired: Callable[[str, Any], None] | None = None
         # Pausing blocks loops before they consume another source event.
@@ -95,7 +98,20 @@ class TriggerManager:
         for trigger in self._triggers.values():
             self._bind_host(trigger)
 
+    def _take_arrived(self, trigger: BaseTrigger) -> None:
+        """Queue what a running ``trigger`` has received; also while triggers pause."""
+        trigger_id = self._id_of(trigger)
+        if self._post_event is not None and trigger.is_running and trigger_id:
+            self._post_backlog(trigger_id, trigger)
+
+    def _id_of(self, trigger: BaseTrigger) -> str:
+        """The id under which ``trigger`` is registered now, or ""."""
+        found = (key for key, value in self._triggers.items() if value is trigger)
+        return next(found, "")
+
     def _bind_host(self, trigger: Any) -> None:
+        if hasattr(trigger, "on_arrival"):
+            trigger.on_arrival = self._take_arrived
         bind = getattr(trigger, "bind_host", None)
         if not callable(bind):
             return
@@ -307,6 +323,7 @@ class TriggerManager:
         events without ever waiting is paced by the turn as well.
         """
         unpaced = 0
+        of = part(trigger_id, trigger, tell=self.tell_note)
         while trigger.is_running:
             try:
                 # Gate before source consumption so pausing cannot lose an event.
@@ -315,17 +332,10 @@ class TriggerManager:
                     break
                 waited: list[bool] = []
                 asyncio.get_running_loop().call_soon(waited.append, True)
-                event = await trigger.wait_for_trigger()
+                event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
                 if event:
-                    trigger_id = next(
-                        (
-                            key
-                            for key, value in self._triggers.items()
-                            if value is trigger
-                        ),
-                        trigger_id,
-                    )
+                    trigger_id = self._id_of(trigger) or trigger_id
                     logger.info(
                         "Trigger fired",
                         trigger_id=trigger_id,

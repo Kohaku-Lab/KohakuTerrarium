@@ -28,9 +28,11 @@ from kohakuterrarium.builtins.ktui.board import Board
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
+from kohakuterrarium.builtins.ktui.channels import follow_names
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.converter import ConverterOffer
 from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
@@ -58,6 +60,7 @@ from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
+from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
@@ -136,6 +139,8 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.gone = Gone(self)
+        self.converter = ConverterOffer(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -284,6 +289,11 @@ class KtuiShell(ShellInput):
         except Exception:
             return
         focus = alive.get(self.focus_id)
+        for cid, entry in self.entries.items():
+            if cid in alive:
+                entry.view.name = alive[cid].name
+        if focus is not None:
+            follow_names(self.chrome.channels, self.engine.get_graph(focus.graph_id))
         for cid, creature in alive.items():
             joined = focus is not None and creature.graph_id == focus.graph_id
             if joined and cid not in self.entries:
@@ -301,6 +311,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
+            self.gone.left(entry.view)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -430,6 +441,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
+            self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
@@ -610,6 +622,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.try_now()
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
+            case "get_converter":
+                self.spawn(self.converter.for_shown())
             case "unqueue":
                 self._unqueue()
             case "send_queued":
@@ -764,7 +778,7 @@ class KtuiShell(ShellInput):
         }
         if away != self._away:
             self._away = away
-            self.interactions.machines_changed()
+            self.interactions.redraw()
             for entry in self.entries.values():
                 entry.output.follow_machine()
         for entry in self.entries.values():

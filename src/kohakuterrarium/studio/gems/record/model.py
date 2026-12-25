@@ -18,6 +18,8 @@ class GemState:
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.
     used_until: float = 0.0
+    # When it woke for a missed time and took the first one of that day with it.
+    early_at: float | None = None
     chosen_at: float | None = None
     chosen_for: str = ""
     rest_until: float | None = None
@@ -40,7 +42,7 @@ class GemState:
     news_tried: int = 0
     # Later news that went straight into a turn it was in.
     news_handed: list[int] = field(default_factory=list)
-    # When its last finished wake began; files written later are told at the next.
+    # When the last finished wake began that was told what changed in KT until then.
     looked_at: float | None = None
     # When, on the last day, another manager wrote to it, and when it wrote to that one.
     letters_from: dict[str, list[float]] = field(default_factory=dict)
@@ -89,4 +91,9 @@ class Gem:
         )
 
 
-__all__ = ["Gem", "GemState"]
+def keeper_of(gem: Gem) -> dict[str, str]:
+    """A Gem as the one who keeps the file of its session."""
+    return {"kind": "gem", "id": gem.id}
+
+
+__all__ = ["Gem", "GemState", "keeper_of"]

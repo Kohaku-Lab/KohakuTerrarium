@@ -4,14 +4,19 @@ The session keeps both, so they are the same here, on the web page and after a r
 """
 
 import asyncio
+from collections import Counter
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.room.lines import by_user
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.node.sessions import rooms as here
+from kohakuterrarium.studio.sessions.rooms import stop_team
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -32,6 +37,8 @@ class Rooms:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.states: dict[str, dict[str, Any]] = {}
+        # what came in channels of which nothing is kept: their session is not saved
+        self._heard: Counter[str] = Counter()
         # the channel whose decisions were read last, and what they were then
         self._decided_of: tuple = ()
         self._wake = asyncio.Event()
@@ -45,10 +52,25 @@ class Rooms:
 
     def unread(self, name: str) -> int:
         """New messages of a channel; none in the one that is being read."""
-        shown = self.shell.chrome.channel
-        if shown is not None and shown.name == name and shown.on_screen:
+        if self._is_read(name):
             return 0
-        return int((self.states.get(name) or {}).get("new") or 0)
+        state = self.states.get(name)
+        return self._heard[name] if state is None else int(state["new"])
+
+    def all_unread(self) -> int:
+        return sum(map(self.unread, {*self.states, *self._heard}))
+
+    def _is_read(self, name: str) -> bool:
+        shown = self.shell.chrome.channel
+        return shown is not None and shown.name == name and shown.on_screen
+
+    def is_kept(self) -> bool:
+        """Whether the session keeps what is decided and said in it; tells the user if not."""
+        engine = self.shell.engine
+        kept = self._server() or readable_store(engine, self._graph) is not None
+        if not kept:
+            self.shell.app.notify(say("this session is not saved"), "warning")
+        return bool(kept)
 
     def first_new(self, name: str) -> str:
         return str((self.states.get(name) or {}).get("first_new") or "")
@@ -73,8 +95,14 @@ class Rooms:
 
     async def _listen(self) -> None:
         kinds = {EventKind.CHANNEL_MESSAGE}
-        async for _event in self.shell.engine.subscribe(EventFilter(kinds=kinds)):
+        async for event in self.shell.engine.subscribe(EventFilter(kinds=kinds)):
             self.again()
+            name = event.channel
+            if name in self.states or event.graph_id != self._graph:
+                continue
+            if not self._is_read(name) and not by_user(event.payload or {}):
+                self._heard[name] += 1
+                self.shell.refresh()
 
     def again(self) -> None:
         """Something changed: ask now."""
@@ -91,6 +119,8 @@ class Rooms:
             rows = await self.decisions(shown.name)
             self._decided_of = mark
             shown.decisions_changed({row["message_id"] for row in rows})
+        if shown is not None and shown.on_screen:
+            self._heard.pop(shown.name, None)
         if state and shown.on_screen:
             if shown.came_back:
                 shown.begin_new(state["first_new"])
@@ -146,6 +176,17 @@ class Rooms:
         service, args = self._args(name)
         await here.read_up_to(service, **args)
 
+    async def stop(self, name: str) -> None:
+        """Stop everybody who works in a channel."""
+        if self._server() is None:
+            service = LocalTerrariumService(self.shell.engine)
+            await stop_team(service, self._graph, name)
+            return
+        try:
+            await self._server().post(self._path(name, "stop"), {})
+        except RemoteError as exc:
+            self.shell.app.notify(str(exc), "error")
+
     async def decisions(self, name: str) -> list[dict[str, Any]]:
         """The messages that settled something, newest first."""
         if self._server() is not None:
@@ -156,6 +197,8 @@ class Rooms:
 
     async def decide(self, name: str, message_id: str, decided: bool) -> None:
         """Mark a message as a decision, or take the mark away."""
+        if not self.is_kept():
+            return
         if self._server() is None:
             service, args = self._args(name)
             await here.decide(service, **args, message_id=message_id, decided=decided)

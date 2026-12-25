@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.user_commands.memory import MemoryCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
+from kohakuterrarium.core.memory.saved import restore_scratchpad
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.llm.base import NativeToolCall
@@ -17,7 +18,6 @@ from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.conversation_log import read_conversation
 from kohakuterrarium.session.resume.branch import replayed_messages_for
-from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -41,9 +41,12 @@ class NativeNotesLLM(ScriptedLLM):
             self.during()
             self.during = None
         if text.startswith("CALL "):
+            args = json.loads(text[5:])
             self.last_tool_calls = [
                 NativeToolCall(
-                    id=f"n{self.call_count}", name="memory", arguments=text[5:]
+                    id=f"n{self.call_count}",
+                    name=args.pop("tool", "memory"),
+                    arguments=json.dumps(args),
                 )
             ]
         else:
@@ -343,6 +346,61 @@ async def _exercise_corrections(creature: Any, llm: ScriptedLLM, service: Any) -
     assert agent.kept_notes.get("deploy").text == lost["text"]
     assert "Deleted:" not in await say("")
 
+    # A kept note goes back into this session alone, and the creature hears it once.
+    llm.script = [ScriptEntry("ok")] * (llm.call_count + 9)
+    await creature.run("read the news", timeout=5)
+    assert "only in this session" in await say("here data")
+    assert agent.kept_notes.get("data") is None
+    assert _texts(agent)["data"] == "tools/club.db"
+    await creature.run("and?", timeout=5)
+    said = str(llm.last_messages[-1]["content"])
+    assert "Of 'data' there is now only your own note of this session" in said
+    assert "now says" not in said and "is deleted" not in said
+    await creature.run("and now?", timeout=5)
+    assert llm.last_messages[-1]["content"] == "and now?"
+
+
+async def _exercise_plan(root: Path) -> None:
+    """The creature forgets to tick its plan, also over a restart of KT."""
+    root.mkdir()
+    config = root / "config.yaml"
+    config.write_text(
+        "name: planner\ntool_format: native\nsystem_prompt: You work.\n"
+        "tools: [write]\ninput: {type: none}\noutput: {type: none}\n",
+        encoding="utf-8",
+    )
+    plan = "- [ ] parser in src/parser.py\n- [ ] report in src/report.py"
+    files = ("src/parser.py", "src/report.py")
+    llm = NativeNotesLLM(
+        [
+            _native(action="write", name="plan", content=plan),
+            "planned",
+            *(
+                answer
+                for path in files
+                for answer in (_native(tool="write", path=path, content="x = 1"), "ok")
+            ),
+        ]
+    )
+    async with Terrarium(session_dir=root / "sessions") as engine:
+        planner = await engine.add_creature(str(config), llm=llm, pwd=root)
+        for turn in ("plan", "parse", "report"):
+            assert (await planner.run(turn, timeout=5)).ok
+        assert [(root / path).exists() for path in files] == [True, True]
+        path = Path(planner.agent.session_store.path)
+
+    llm = NativeNotesLLM(["ok"] * 9)
+    async with await Terrarium.resume(str(path), llm=llm) as engine:
+        (planner,) = engine.list_creatures()
+        await planner.run("go on", timeout=5)
+        assert "still open" not in _request(llm)
+        await planner.run("and on", timeout=5)
+        said = str(llm.last_messages[-1]["content"])
+        assert "- 'plan': [ ] parser in src/parser.py\n" in said
+        assert "report" not in said
+        await planner.run("further", timeout=5)
+        assert _request(llm).count("still open") == 1
+
 
 def _raw_types(store: SessionStore) -> set[str]:
     """The event types of the notes as the file holds them."""
@@ -493,6 +551,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
     await _exercise_former_names(path, folder / "former", config)
     if tool_format == "native":
         await _exercise_long_use(folder, config)
+        await _exercise_plan(folder / "plan")
 
     async with await Terrarium.resume(str(path), llm=ScriptedLLM(["back"])) as engine:
         restored = engine.list_creatures()[0]

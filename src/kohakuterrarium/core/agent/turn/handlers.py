@@ -21,6 +21,7 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_tool_dispatch,
 )
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.agent.turn.waiting import is_mail
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
     _Call,
@@ -37,6 +38,7 @@ from kohakuterrarium.core.tools.results import (
     Piece,
     joined,
 )
+from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller
@@ -105,6 +107,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     Contains the core event processing loop, tool startup, result collection,
     and background job status management.
     """
+
+    idle_compaction: IdleCompaction
 
     async def _restore_triggers(self, saved_triggers: list[dict]) -> None:
         """Re-create resumable triggers from saved state."""
@@ -251,6 +255,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._event_inbox.put_front([env])
         else:
             self._queue_event(env)
+        if is_mail(env.event):
+            self._keep_mail()
         if env.event.type == EventType.USER_INPUT:
             self.outage.user_spoke()
 
@@ -809,9 +815,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         fault = None
         for step in (
             self._tell_outcome,
+            self._tell_plugins,
+            # A turn that is over in the session file has reached its receivers.
+            self._emit_output_wiring,
             self._tell_end,
             self._let_go_of_turn,
-            self._emit_output_wiring,
         ):
             try:
                 await step(event, ending)
@@ -867,18 +875,21 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 metadata=turn_usage,
             )
 
-    async def _tell_end(self, event: TriggerEvent, ending: TurnEnding) -> None:
-        """Tell the plugins, then the outputs, that the turn is over."""
+    async def _tell_plugins(self, event: TriggerEvent, ending: TurnEnding) -> None:
+        """Tell the plugins that the turn is over."""
         if self.plugins is not None:
             await self.plugins.notify(
                 "on_turn_end",
                 event=event,
                 interrupted=bool(event.context.get("interrupted_by_user")),
             )
+
+    async def _tell_end(self, event: TriggerEvent, ending: TurnEnding) -> None:
+        """Tell the outputs that the turn is over."""
         await self.output_router.emit(OutputEvent(type="processing_end"))
 
     async def _let_go_of_turn(self, event: TriggerEvent, ending: TurnEnding) -> None:
-        """Clear up behind the turn; the wires then find a creature at rest."""
+        """Clear up behind the turn."""
         self.output_router.clear_all()
         controller = self.controller
         if controller.is_ephemeral:
@@ -886,6 +897,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             for meta in self._direct_job_meta.values():
                 meta["conversation_flushed"] = True
         self._compact_if_due()
+        self.idle_compaction.turn_ended()
 
     def _compact_if_due(self) -> None:
         """Have a large context compacted in the background, while the turn goes on."""

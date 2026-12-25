@@ -26,8 +26,9 @@ from kohakuterrarium.computer.macos.hand.owners import Owners, Step
 from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, OTHER, DeskWindow
 from kohakuterrarium.computer.macos.hand.user import UserWatch
 from kohakuterrarium.computer.macos.hand.writing import Writer
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 
 PNG_LEVEL = 1
 # The user typed this short a time ago in a program whose keyboard the creature needs.
@@ -46,7 +47,11 @@ REFUSED = {
     "menu": "there is no such entry that can be chosen now; give the path as the menu "
     "bar has it, such as File > Save, or use the shortcut",
 }
-REFUSED_ELSE = "this program does not take that in the background"
+REFUSED_ELSE = (
+    "this program does not take that in the background; try keys, a `menu` step or a "
+    "script"
+)
+NO_KEY = "no key of this keyboard writes {key}; a `type` step does"
 DEAF_IN_BACKGROUND = (
     "Some programs hear no keys in the background; a `menu` step, a script or another "
     "screen to work on reaches them"
@@ -91,11 +96,13 @@ class Hand:
         script: Script,
         read: Read,
         stop: threading.Event,
+        takes: Takes,
     ) -> None:
         self._desk, self._owners, self._user = desk, owners, user
         self._driver, self._writer, self._opener = driver, writer, opener
         self._script, self._read = script, read
         self._stop = stop
+        self._takes = takes
         self._folder = Path.cwd()
         # while KohakuTerrarium opens its browser: the step, and the windows before it
         self._opening: Step | None = None
@@ -131,6 +138,11 @@ class Hand:
             case "exists":
                 path = self._folder / Path(request["path"]).expanduser()
                 return {"exists": is_there(path, request.get("text", ""))}
+            case "listen" | "listening" | "heard":
+                try:
+                    return await asyncio.to_thread(self._takes.answer, request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "opening":
                 self._opening = self._owners.begin(below=os.getppid())
                 self._known = {window.id for window in self._desk.windows()}
@@ -191,7 +203,7 @@ class Hand:
         until = time.monotonic() + seconds
         while before is not None and self._shape() == shape:
             now = await self._driver.picture(window.process, window.id, aside=True)
-            if now is None or effect.written(before, now):
+            if now is None or effect.seen(step, before, now):
                 return None
             if time.monotonic() > until:
                 return {"text": f"{effect.unseen(step)['text']}. {DEAF_IN_BACKGROUND}"}
@@ -324,6 +336,9 @@ class Hand:
             ):
                 raise HandError(OF_THE_USER.format(keys=keys))
             self._begin_keys(window)
+            if not held and self._desk.press_in_panel(window, key):
+                self._fresh.clear()
+                continue
             if not writes(held, key):
                 await self._press(window, held, key)
                 continue
@@ -331,6 +346,10 @@ class Hand:
                 await self._press(window, held, key)
 
     async def _press(self, window: DeskWindow, held: list[str], key: str) -> None:
+        found = self._writer.keys_for(held, key)
+        if found is None:
+            raise HandError(NO_KEY.format(key=key))
+        held, key = found
         if held:
             await self._act("key", "hotkey", window, keys=[*held, key])
         else:
@@ -494,7 +513,8 @@ def _named(window: DeskWindow) -> dict[str, Any]:
 
 
 def _why(kind: str, said: Answer) -> str:
-    return f"{REFUSED.get(kind, REFUSED_ELSE)} (the driver says: {said.text})"
+    told = REFUSED.get(kind, REFUSED_ELSE)
+    return f"{told} (the driver says: {said.text})" if said.text else told
 
 
 def _packed(image: Image.Image) -> bytes:

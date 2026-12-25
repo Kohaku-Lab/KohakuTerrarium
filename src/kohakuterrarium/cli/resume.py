@@ -7,13 +7,15 @@ surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
 ``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
 a terminal, no mode and ``plain`` read the lines of standard input instead (see
 ``piped_input``). A session that another machine has goes on there, and one that a KT of
-this computer runs already is shown from there (``resume_there``).
+this computer runs already is shown from there, or does the work of a script there
+(``resume_there``).
 """
 
 import asyncio
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -36,7 +38,6 @@ from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -44,6 +45,7 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.math_threads import import_numpy
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
@@ -57,6 +59,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+watched = deferred("kohakuterrarium.serving.loop_watchdog:watched")
 run_state = deferred_module("kohakuterrarium.session.run_state")
 _engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
 _images = deferred_module("kohakuterrarium.session.resume.images")
@@ -127,7 +130,7 @@ def resume_cli(
     place of a surface, as ``run_agent_cli`` does it.
     """
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     set_level(log_level)
 
     if log_stderr == "on":
@@ -154,15 +157,20 @@ def resume_cli(
         return 1
 
     import_numpy()
+    stopped = StoppedRun(by_script=by_script)
     row = None if here else row_of(path)
     if row is not None and row.machines:
-        code = resume_there(
-            row,
-            pwd=pwd_override,
-            llm=llm,
-            io_mode=io_mode,
-            missing_images=missing_images,
-            by_script=by_script,
+        code = _in_server(
+            stopped,
+            lambda: resume_there(
+                row,
+                pwd=pwd_override,
+                llm=llm,
+                io_mode=io_mode,
+                missing_images=missing_images,
+                by_script=by_script,
+                task=task,
+            ),
         )
         if code is not None:
             return code
@@ -175,8 +183,13 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
-    if not by_script and pwd_override is None:
-        code = join_running(path, llm=llm, io_mode=io_mode)
+    if pwd_override is None:
+        code = _in_server(
+            stopped,
+            lambda: join_running(
+                path, llm=llm, io_mode=io_mode, by_script=by_script, task=task
+            ),
+        )
         if code is not None:
             return code
     if io_mode is None and not by_script:
@@ -193,13 +206,11 @@ def resume_cli(
         return 0
 
     since = time.time()
-    stopped = StoppedRun(by_script=by_script)
     try:
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
-            result = asyncio.run(
-                _run(path, resolved_pwd, llm, io_mode, missing_images, task)
-            )
+            run = _run(path, resolved_pwd, llm, io_mode, missing_images, task)
+            result = asyncio.run(watched(stopped.ends_with(run)))
     except KeyboardInterrupt:
         result = stopped.told()
         if not by_script:
@@ -227,6 +238,17 @@ def resume_cli(
             missing_images=missing_images,
         )
     return result
+
+
+def _in_server(stopped: StoppedRun, work: Callable[[], int | None]) -> int | None:
+    """``work``, which a running KT does; a script that is stopped takes it back."""
+    if not stopped.by_script:
+        return work()
+    try:
+        with stopped.watched():
+            return work()
+    except KeyboardInterrupt:
+        return stopped.told()
 
 
 def _title(path) -> str:

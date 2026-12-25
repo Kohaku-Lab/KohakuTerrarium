@@ -71,13 +71,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "그런데 · 곁가지 대화 {id}",
         "nebenbei · Nebengespräch {id}",
     ),
-    "side conversation": (
-        "旁支對話",
-        "旁支对话",
-        "脇の会話",
-        "곁가지 대화",
-        "Nebengespräch",
-    ),
     "Card": (
         "卡片",
         "卡片",
@@ -162,13 +155,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "웹 페이지에서 답하세요",
         "beantworte es auf der Webseite",
     ),
-    "it goes on here": (
-        "從這裡繼續",
-        "从这里继续",
-        "ここから続きます",
-        "여기서 이어집니다",
-        "hier geht es weiter",
-    ),
     "the same as {command}": (
         "和 {command} 一樣",
         "和 {command} 一样",
@@ -225,17 +211,10 @@ WORDS: dict[str, tuple[str, ...]] = {
         "… 앞에 {n}개 더",
         "… {n} frühere",
     ),
-    "tools: {names}": (
-        "工具：{names}",
-        "工具：{names}",
-        "ツール：{names}",
-        "도구: {names}",
-        "Werkzeuge: {names}",
-    ),
     "cancel the newest in the background": (
         "取消背景裡最新的",
         "取消后台里最新的",
-        "バックグラウンドの最新を中止",
+        "バックグラウンドの最新をキャンセル",
         "백그라운드의 최신 작업 취소",
         "das Neueste im Hintergrund abbrechen",
     ),
@@ -277,7 +256,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "{name}: cancelled": (
         "{name}：已取消",
         "{name}：已取消",
-        "{name}: 中止しました",
+        "{name}: キャンセルしました",
         "{name}: 취소됨",
         "{name}: abgebrochen",
     ),
@@ -303,8 +282,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ältere Nachrichten zeigen (noch {n})",
     ),
     "Nothing is known of this creature yet.": (
-        "還沒有這個生物的消息。",
-        "还没有这个生物的消息。",
+        "還沒有這隻生物的消息。",
+        "还没有这只生物的消息。",
         "このクリーチャーについてはまだ何もわかりません。",
         "이 크리처에 대해 아직 알려진 것이 없습니다.",
         "Über diese Kreatur ist noch nichts bekannt.",
@@ -324,8 +303,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die letzten {n} Sekunden:",
     ),
     "What you type below goes to this creature.": (
-        "你在下面打的字會送給這個生物。",
-        "你在下面打的字会发给这个生物。",
+        "你在下面打的字會送給這隻生物。",
+        "你在下面打的字会发给这只生物。",
         "下に入力した内容はこのクリーチャーに届きます。",
         "아래에 입력한 내용은 이 크리처에게 갑니다.",
         "Was du unten schreibst, geht an diese Kreatur.",
@@ -343,20 +322,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "チャンネル {name} はありません。",
         "채널 {name}이(가) 없습니다.",
         "Einen Kanal {name} gibt es nicht.",
-    ),
-    "Are you sure?": (
-        "確定嗎？",
-        "确定吗？",
-        "よろしいですか？",
-        "정말입니까?",
-        "Bist du sicher?",
-    ),
-    "Type a number (1 to {n}) or a name; enter alone cancels.": (
-        "請輸入號碼（1 到 {n}）或名稱；直接按 enter 就取消。",
-        "请输入号码（1 到 {n}）或名称；直接按 enter 就取消。",
-        "番号（1〜{n}）か名前を入力してください。enter だけなら中止します。",
-        "번호(1~{n})나 이름을 입력하세요. enter만 누르면 취소합니다.",
-        "Tippe eine Nummer (1 bis {n}) oder einen Namen; Enter allein bricht ab.",
     ),
     "do it": (
         "就這麼做",

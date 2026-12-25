@@ -8,9 +8,10 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
@@ -75,6 +76,13 @@ def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Key, _Forward]:
     return (peer, graph_id, channel), forward
 
 
+def _rekey(held: dict[Any, Any], now: Callable[[Any], Any]) -> None:
+    """Keep each value of ``held`` by the key it has ``now``."""
+    renamed = [(key, now(key)) for key in held if now(key) != key]
+    for key, new in renamed:
+        held[new] = held.pop(key)
+
+
 class TerrariumBroadcastAdapter(SubscribesOthers):
     """Per-node channel subscription and message-forwarding extension.
 
@@ -110,6 +118,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         # The peer and own graph that what waits goes by instead: the only graph that
         # heard it was resumed elsewhere, or the own one merged or split.
         self._moved: dict[Key, tuple[str, str]] = {}
+        # What peers called a channel before -> its name now.
+        self._called: dict[Key, str] = {}
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
@@ -186,6 +196,52 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if channel in graph.channels and recorded & set(graph.creature_ids)
         }
 
+    def rename(self, graphs: Collection[str], old: str, new: str) -> None:
+        """Know a channel of these graphs, of here and of peers, by another name.
+
+        The graphs here have it by that name already. Messages that wait go by it, and
+        those that a peer sent by the old one still arrive.
+        """
+        known = {*graphs, *self._earlier_ids(set(graphs), old, new)}
+
+        def now(key: tuple[str, ...], at: int = 1) -> tuple[str, ...]:
+            its = key[at] in known and key[at + 1] == old
+            return (*key[: at + 1], new, *key[at + 2 :]) if its else key
+
+        for by_graph in (self._subs, self._my_subs, self._heard_of, self._heard_in):
+            _rekey(by_graph, partial(now, at=0))
+        for by_peer in (self._targets, self._times, self._moved):
+            _rekey(by_peer, now)
+        for key in self._heard:
+            if now(key) != key:
+                self._called[key] = new
+        for key, called in self._called.items():
+            if key[1] in known and called == old:
+                self._called[key] = new
+        for keys in (self._heard, self._not_yet, self._ended):
+            renamed = set(map(now, keys))
+            keys.clear()
+            keys |= renamed
+        for graph_id in known:
+            self._hearers.rename(graph_id, old, new)
+        for key in self._held.targets():
+            if now(key) != key:
+                self._held.move(key, now(key))
+
+    def _earlier_ids(self, graphs: set[str], old: str, new: str) -> set[str]:
+        """What ``graphs`` were called before a merge or split, as far as still used."""
+        own = {
+            graph_id
+            for (graph_id, channel), members in self._heard_of.items()
+            if channel == old and self._fed(graph_id, members, new) & graphs
+        }
+        return own | {
+            graph_id
+            for (_peer, graph_id, channel), targets in self._targets.items()
+            if channel == old
+            if any(self._fed(*one, new) & graphs for one in targets.items())
+        }
+
     def bridges(self) -> list[dict[str, Any]]:
         """Each channel between a graph here and one of a peer, in one direction.
 
@@ -211,19 +267,28 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
-    async def forward_send(
+    def forward_send(
         self,
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
-    ) -> dict[str, Delivery]:
-        """Forward a local channel message to every subscribed peer.
+    ) -> Coroutine[Any, Any, dict[str, Delivery]]:
+        """Forward a local channel message to every peer that is subscribed now.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
         gets the message when it is back; one that no longer listens does not. The
         pictures in it go along.
         """
         peers = sorted(self._heard_as(graph_id, channel).items())
+        return self._send_to(peers, graph_id, channel, wire_message)
+
+    async def _send_to(
+        self,
+        peers: list[tuple[str, str]],
+        graph_id: str,
+        channel: str,
+        wire_message: dict[str, Any],
+    ) -> dict[str, Delivery]:
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None
@@ -381,7 +446,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         answer = await while_heard(self._node, peer, request)
         return answer if isinstance(answer, dict) else {}
 
-    def _give_up(self, key: Key, forward: _Forward) -> bool:
+    async def _give_up(self, key: Key, forward: _Forward) -> bool:
         """Tell the sender of a held message that it did not arrive."""
         (peer, graph_id, channel), message = key, forward.message
         message_id = message.get("message_id")
@@ -395,7 +460,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             f"Your message {message_id} on channel {channel!r} did not reach the "
             f"creatures on machine {peer!r}: they no longer listen."
         )
-        return tell_sender(
+        return await tell_sender(
             self._engine,
             message.get("sender_id"),
             graph_id,
@@ -522,6 +587,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         """
         key = (peer_node, graph_id, channel)
         self._heard.add(key)
+        self._called.pop(key, None)
         graphs, before = self._engine._topology.graphs, self._targets.get(key, {})
         known = target_graph_id in before
         recorded = before.get(target_graph_id, frozenset())
@@ -622,7 +688,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
                 subscriber = (msg.sender_node, graph_id, channel)
                 self._times[subscriber] += 1
-                self._not_yet.discard(subscriber)
+                if subscriber in self._not_yet:
+                    self._not_yet.discard(subscriber)
+                    self._held.try_now()
                 self._ended.discard(subscriber)
                 self._moved.pop(subscriber, None)
                 self._heard_of[graph_id, channel] = self._members(graph_id)
@@ -667,11 +735,10 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._try_everything()
                 return {"tried": True}
             case "hears":
-                body = msg.body
-                self._listening(msg.sender_node, body["graph_id"], body["channel"])
+                self._listening(*self._place_of(msg))
                 return {"hears": True}
             case "inject":
-                return await self._op_inject(msg.sender_node, msg.body)
+                return await self._op_inject(self._place_of(msg), msg.body)
             case _:
                 return {
                     "error": {
@@ -679,6 +746,12 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                         "message": f"unsupported terrarium.broadcast type: {msg.type!r}",
                     }
                 }
+
+    def _place_of(self, msg: AppMessage) -> Key:
+        """The channel of a peer that a message is of, by the name it has now."""
+        graph_id, channel = msg.body.get("graph_id", ""), msg.body["channel"]
+        key = (msg.sender_node, graph_id, channel)
+        return (*key[:2], self._called.get(key, channel))
 
     def _local_channels(
         self, sender_node: str, graph_id: str, channel: str
@@ -716,25 +789,24 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         known = (sender_node, graph_id, channel) in self._heard
         raise KeyError(text) if known else _NotYetError(text)
 
-    async def _op_inject(
-        self, sender_node: str, body: dict[str, Any]
-    ) -> dict[str, Any]:
+    async def _op_inject(self, place: Key, body: dict[str, Any]) -> dict[str, Any]:
         """Replay a peer's send through the local channels subscribed to it.
 
         Local listeners run normally; the injected marker prevents the
         persistence callback from forwarding the message again. One that comes again
         goes only to the graphs that did not have it.
         """
-        channel_name = body["channel"]
         message = body.get("message") or {}
         msg_id = message.get("message_id") or ""
-        place = (sender_node, body.get("graph_id", ""), channel_name)
-        had = self._seen.had_by((*place, msg_id)) if msg_id else frozenset()
+        # Without the channel, which may have another name when the message comes again.
+        seen_as = (*place[:2], msg_id)
+        had = self._seen.had_by(seen_as) if msg_id else frozenset()
         found = self._local_channels(*place) if had else self._listening(*place)
         # A graph that merged or split since is known by its creatures.
         known = {gid: {gid, *self._members(gid)} for gid in found}
         channels = [found[gid] for gid, who in known.items() if had.isdisjoint(who)]
         if not channels:
+            await self._until_kept(known)
             return {"injected": True}
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
@@ -749,9 +821,17 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 stamped = datetime.now()
         else:
             stamped = datetime.now()
-        with self._seen.taking((*place, msg_id), set().union(*known.values())):
+        with self._seen.taking(seen_as, set().union(*known.values())):
             await self._send_into(channels, message, stamped)
+        await self._until_kept(known)
         return {"injected": True}
+
+    async def _until_kept(self, graph_ids: Iterable[str]) -> None:
+        """Return once what these graphs were sent outlasts the end of KT."""
+        for graph_id in graph_ids:
+            store = self._engine._session_stores.get(graph_id)
+            if store is not None and not store.closed:
+                await store.run(store.secure)
 
     async def _send_into(
         self, channels: list[Any], message: dict[str, Any], stamped: datetime

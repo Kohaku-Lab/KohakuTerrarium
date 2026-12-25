@@ -17,7 +17,6 @@ from kohakuterrarium.llm.media.reference import (
 from kohakuterrarium.llm.media.reference import (
     file_reference_path as file_reference_path,
 )
-from kohakuterrarium.llm.media.sounds import with_sound_data
 from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file,
     saved_artifacts,
@@ -58,8 +57,3 @@ def resolve_message_image_urls(
 ) -> list[dict[str, Any]]:
     """Prepare effective image blocks, rejecting unavailable required local media."""
     return prepare_image_urls(messages, _paths_of(session_path))
-
-
-def resolve_message_sounds(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Put the content of given sounds into a request (blocking)."""
-    return with_sound_data(messages, _paths_of(None))

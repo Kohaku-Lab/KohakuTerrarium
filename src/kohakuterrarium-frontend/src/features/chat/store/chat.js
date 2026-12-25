@@ -1,5 +1,6 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
@@ -8,6 +9,7 @@ import {
   readSummary,
   rowFor,
   runningRow,
+  whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
@@ -60,6 +62,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { continuedRows, placesOfParts } from "@/features/chat/store/continuedRows"
 import {
   channelMessageId,
   forgetUnsure,
@@ -641,7 +644,8 @@ function _indexMsgToolsInto(idx, msg) {
 /** What identifies ``part`` in both the shown and the stored form of a row, or null. */
 function _partKey(part) {
   if (part?.type === "tool" && part.jobId) return `job:${part.jobId}`
-  return part?.id != null ? `id:${part.id}` : null
+  const id = part?.loggedId ?? part?.id
+  return id != null ? `id:${id}` : null
 }
 
 /** Index in ``longer`` of the whole text that ``shown`` begins with the end of, or -1. */
@@ -699,26 +703,46 @@ function _extendRowUpward(row, fresh) {
   if (keys.size) row._historyKeys = [...keys]
 }
 
+/** Drop what `old` has and `fresh` has not, apart from the names in `keep`. */
+function _dropRest(old, fresh, keep = []) {
+  for (const name of Object.keys(old)) {
+    if (!(name in fresh) && !keep.includes(name)) delete old[name]
+  }
+}
+
 /** Reuse the previous message object (and matching per-part objects)
- * when a rebuild produces a message with the same id, so ChatMessage
- * props keep their identity across resyncs and Vue can skip whole
- * re-renders of unchanged messages. */
-function _mergeMessageInPlace(oldMsg, freshMsg) {
+ * when a rebuild produces the same message, so ChatMessage props keep
+ * their identity across resyncs and Vue can skip whole re-renders of
+ * unchanged messages. A part keeps the id it is drawn under; `loggedId`
+ * is the one the log gives it. Of a `live` row only what the log says stays. */
+function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   const freshParts = Array.isArray(freshMsg.parts) ? freshMsg.parts : null
   if (freshParts && Array.isArray(oldMsg.parts)) {
     const partById = new Map()
     for (const p of oldMsg.parts) if (p?.id != null) partById.set(p.id, p)
-    for (let i = 0; i < freshParts.length; i++) {
+    const places = placesOfParts(oldMsg.parts)
+    const partByPlace = new Map(oldMsg.parts.map((part, i) => [places[i], part]))
+    const used = new Set()
+    placesOfParts(freshParts).forEach((place, i) => {
       const fp = freshParts[i]
-      const op = fp?.id != null ? partById.get(fp.id) : undefined
-      if (op && op !== fp) {
-        Object.assign(op, fp)
-        freshParts[i] = op
+      if (!fp) return
+      const op = (fp.id != null && partById.get(fp.id)) || partByPlace.get(place)
+      if (!op || op === fp || op.type !== fp.type || used.has(op)) return
+      used.add(op)
+      const { id } = op
+      if (live) _dropRest(op, fp, ["id"])
+      Object.assign(op, fp)
+      if (id !== fp.id) {
+        op.loggedId = fp.id
+        if (id == null) delete op.id
+        else op.id = id
       }
-    }
+      freshParts[i] = op
+    })
   }
   // Output shown before the log held any belongs to the live stream, which adds it again.
   if (!freshParts) delete oldMsg.parts
+  if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
 }
 
@@ -840,10 +864,12 @@ function _restartRow(evt, id) {
 }
 
 function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  const content = notice.replace(/^\[system\] /, "")
   return {
     id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
     role: "system",
-    content: notice.replace(/^\[system\] /, ""),
+    content,
+    moved: folderMoved(content),
     timestamp: "",
   }
 }
@@ -1648,6 +1674,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const fields = {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
+      ...whyOf(evt),
       status,
       over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
@@ -1738,6 +1765,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
+        writtenBy: evt.written_by || "",
+        way: evt.way,
         timestamp: "",
         locator:
           t === "user_message" && typeof evt.event_id === "number"
@@ -1775,6 +1804,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         eventId: evt.pending_id || evt.request_id || undefined,
         turnIndex: typeof evt?.turn_index === "number" ? evt.turn_index : null,
         injectedMidTurn: true,
+        writtenBy: evt.written_by || "",
         timestamp: "",
       }
       addHistoryKey(injected, evt)
@@ -2031,7 +2061,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
     } else if (t === "activity:interrupt" && evt.stopped_by) {
       cur = null
-      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
+      const writtenBy = evt.written_by
+      pushKeyed({ id: stableId("stop_"), role: "stopped", writtenBy, timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -2174,7 +2205,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt), ...whyOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -2524,6 +2555,8 @@ const _chatStoreOptions = {
     subagentUsageByJob: {},
     /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
     savedSubagentUsage: null,
+    /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
+    leftUsage: [],
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2778,14 +2811,21 @@ const _chatStoreOptions = {
       if (!saved || saved.total < seen.total) return seen
       return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
+    /** `tokenUsage` without those the server counts as having left. */
+    presentUsage: (state) => {
+      const left = new Set((state.leftUsage || []).map((one) => one.name))
+      const here = ([tab]) => !left.has(tab === "root" ? state._rootSourceName : tab)
+      return Object.fromEntries(Object.entries(state.tokenUsage || {}).filter(here))
+    },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
-     * sub-agents. The two are disjoint on the backend, so this counts each
-     * exactly once (UXI-03).
+     * Session token totals INCLUDING sub-agents and creatures that left:
+     * every creature's own usage (parent-controller LLM only) plus that of
+     * the sub-agents. The two are disjoint on the backend, so this counts
+     * each exactly once (UXI-03).
      */
     sessionTokenTotals() {
-      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
+      const own = [...Object.values(this.presentUsage), ...(this.leftUsage || [])]
+      return sumUsage([...own, this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -3007,6 +3047,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -3475,7 +3516,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4312,7 +4356,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)
@@ -4767,6 +4815,7 @@ const _chatStoreOptions = {
           existing.summary = ""
           existing.status = "running"
           existing.messagesCompacted = 0
+          Object.assign(existing, whyOf(data))
         } else {
           msgs.push({
             id: "compact_" + round + "_" + Date.now(),
@@ -4775,6 +4824,7 @@ const _chatStoreOptions = {
             summary: "",
             status: "running",
             messagesCompacted: 0,
+            ...whyOf(data),
             timestamp: new Date().toISOString(),
           })
         }
@@ -4799,7 +4849,7 @@ const _chatStoreOptions = {
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data), ...whyOf(data) })
         }
         return
       }
@@ -4810,6 +4860,7 @@ const _chatStoreOptions = {
           round,
           ...readSummary(data),
           ...writerOf(data),
+          ...whyOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }
@@ -5379,9 +5430,13 @@ const _chatStoreOptions = {
      * navigator will catch up on resync).
      *
      * ``carriedFrom`` names the branch whose earlier answers and joined
-     * messages (the user's and others') the new one keeps.
+     * messages (the user's and others') the new one keeps. ``writtenBy`` is
+     * another person who wrote the message.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
+    _injectOptimisticBranch(
+      tab,
+      { turnIndex, branchId, content, requestId, carriedFrom, writtenBy },
+    ) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5414,6 +5469,7 @@ const _chatStoreOptions = {
       const userInput = {
         type: "user_input",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId,
         turn_index: turnIndex,
@@ -5424,6 +5480,7 @@ const _chatStoreOptions = {
       const userMessage = {
         type: "user_message",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId - 1,
         turn_index: turnIndex,
@@ -5783,6 +5840,7 @@ const _chatStoreOptions = {
           content: originalContent,
           requestId: owner.requestId,
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          writtenBy: targetUserMsg?.writtenBy,
         })
         if (injected) {
           this.branchViewByTab[tab] = {
@@ -6019,6 +6077,7 @@ const _chatStoreOptions = {
           content: normalized.content,
           contentParts: normalized.contentParts,
           rawContent: normalized.rawContent,
+          writtenBy: undefined,
         }
         msgs.splice(messageIdx, msgs.length - messageIdx, editedRow)
         if (tab) this._rebuildMessageIndexes(tab)
@@ -6575,9 +6634,9 @@ const _chatStoreOptions = {
 
     /**
      * Replace a tab's message array wholesale — the single choke point
-     * every rebuild goes through. Reuses previous message/part objects
-     * by id so component props keep their identity, then refreshes the
-     * per-tab lookup indexes.
+     * every rebuild goes through. Reuses previous message/part objects,
+     * also those of the live stream that the log now holds, so component
+     * props keep their identity, then refreshes the per-tab lookup indexes.
      */
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
@@ -6586,11 +6645,13 @@ const _chatStoreOptions = {
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
+        const continued = continuedRows(prev, next)
         for (let i = 0; i < next.length; i++) {
           const fresh = next[i]
-          const old = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const same = fresh?.id != null ? byId.get(fresh.id) : undefined
+          const old = same ?? continued.get(i)
           if (old && old !== fresh) {
-            _mergeMessageInPlace(old, fresh)
+            _mergeMessageInPlace(old, fresh, { live: !same })
             next[i] = old
           }
         }
@@ -6825,6 +6886,7 @@ const _chatStoreOptions = {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: this._inputEchoIdentity(data) || (idx >= 0 ? rows[idx].eventId : undefined),
+        way: data.way,
         _inputEchoConfirmed: true,
       }
       if (idx >= 0) {
@@ -7323,6 +7385,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}

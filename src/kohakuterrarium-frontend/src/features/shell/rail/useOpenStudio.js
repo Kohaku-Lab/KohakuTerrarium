@@ -6,9 +6,10 @@
 
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
-export { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+export { goStudio, useStudioRoute }
 
 export const StudioApp = lazyView(() => import("@/features/studio/app/StudioApp.vue"), {
   prefetch: false,
@@ -40,6 +41,18 @@ export async function openWorkspace(target) {
     () => import("@/features/studio/app/useStudioWorkspace"),
   )
   return useStudioWorkspace().openWorkspace(target)
+}
+
+/** Show a creature in Studio; resolves to whether its `workspace` could be opened. */
+export async function openCreatureInStudio({ workspace, name }) {
+  try {
+    await openWorkspace(workspace)
+  } catch {
+    return false
+  }
+  goStudio({ view: "creature", name })
+  setAppMode("studio")
+  return true
 }
 
 /** Go to an app. Terrarium brings its home tab (the lab) forward; Studio is its own surface. */

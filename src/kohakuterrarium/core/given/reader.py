@@ -4,23 +4,32 @@ import asyncio
 import re
 import shutil
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.files import (
-    PICTURES,
-    inline_bytes,
-    keep_file,
-    keep_given,
-    own_copy,
+from kohakuterrarium.core.given.files import PICTURES, keep_given, own_copy
+from kohakuterrarium.core.given.long_text import (
+    FILE_NAME,
+    fit,
+    longest_message,
+    may_be_long,
 )
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
+from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
+from kohakuterrarium.core.given.share import (
+    Share,
+    cut_parts,
+    files_of,
+    pictures_of,
+    shares_of,
+)
+from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
-from kohakuterrarium.llm.media.sounds import ALL_SOUNDS, sound_part
+from kohakuterrarium.llm.media.played import kind_of
 from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
@@ -28,8 +37,15 @@ from kohakuterrarium.llm.message import (
     content_part_from_dict,
     content_parts_to_dicts,
 )
-from kohakuterrarium.core.tools.output import artifact_served_url
-from kohakuterrarium.modules.tool.base import resolve_tool_path
+from kohakuterrarium.llm.room import Room, RoundRoom, enter_room, room_of
+from kohakuterrarium.llm.senses import senses_of
+from kohakuterrarium.modules.tool.base import (
+    BaseTool,
+    ToolContext,
+    ToolResult,
+    resolve_tool_path,
+)
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.text import fault_text
@@ -37,11 +53,18 @@ from kohakuterrarium.utils.text import fault_text
 if TYPE_CHECKING:
     from kohakuterrarium.core.controller.controller import Controller
 
+described = deferred("kohakuterrarium.core.given.played.parts:described")
+filled = deferred("kohakuterrarium.core.given.played.parts:filled")
+is_too_long = deferred("kohakuterrarium.core.given.played.parts:is_too_long")
+lacks = deferred("kohakuterrarium.core.given.played.parts:lacks")
+waits = deferred("kohakuterrarium.core.given.played.parts:waits")
+
 logger = get_logger(__name__)
 
 # Of a folder, so many names.
 _FOLDER_NAMES = 50
 _REFERENCE = re.compile(r"\[\[file:(?P<ref>[^\]]+)\]\]")
+_NO_ROOM = "It is not shown here: your context has no room for more pictures."
 _LOCAL_ADDRESSES = ("/api/sessions/", "file://")
 
 Parts = list[dict[str, Any]]
@@ -91,6 +114,17 @@ def _only_named(path: Path) -> str:
     return ""
 
 
+def _recorded(path: Path, part: FilePart) -> Parts:
+    """What a sound or a video is; nothing for any other file (blocking)."""
+    if not may_be_played(path):
+        return []
+    try:
+        return described(path, part.start or 0, part.seconds or 0)
+    except NotPlayable as exc:
+        logger.debug("Not played", path=str(path), error=str(exc))
+        return []
+
+
 class GivenFiles:
     """The files in the conversation of one controller."""
 
@@ -100,18 +134,93 @@ class GivenFiles:
         self._allowed: set[str] = set()
         # Where each given picture is, by its address and the place told before.
         self._pictures: dict[tuple[str, str | None], str] = {}
+        # Called with the tokens of a new message that the model does not get whole.
+        self.tell_long: Callable[[int], None] | None = None
+        # The names of recordings that wait for a converter, until they are told.
+        self._waiting: list[str] = []
 
-    async def settle(self, messages: Iterable[Message]) -> None:
-        """Keep with each file and given picture what the model gets of it from now on."""
-        for message in messages:
-            if isinstance(message.content, list):
-                for part in message.content:
-                    if isinstance(part, FilePart):
-                        await self.shown(part)
-                    elif isinstance(part, ImagePart) and _is_given_picture(
-                        part.url or ""
-                    ):
-                        part.place = await self._find(part) or None
+    async def settle(self, messages: Sequence[Message]) -> None:
+        """Keep with each file, picture and long text what the model gets of it from now on."""
+        for message, share in zip(messages, self._shares(messages)):
+            for part in files_of(message):
+                await self.shown(part, share.tokens)
+            for _, picture in pictures_of(message):
+                if _is_given_picture(picture.url or ""):
+                    picture.place = await self._find(picture) or None
+        await self.fit(messages)
+
+    async def fit(self, messages: Sequence[Message]) -> bool:
+        """Cut what the context of the present model has no room for: texts, pictures,
+        files and recordings. What was cut for a smaller one is whole again.
+
+        Returns whether something is cut that was not before.
+        """
+        llm = self._controller.llm
+        most, is_new, is_cut = longest_message(llm), True, False
+        shares = self._shares(messages)
+        for message, share in zip(reversed(messages), reversed(shares)):
+            is_new = is_new and message.role != "assistant"
+            for part in files_of(message):
+                is_cut = await self._fit_file(part, share.tokens) or is_cut
+            unseen = await self._unseen(message, share.pictures)
+            before = message.fitted
+            if not unseen and not may_be_long(message, most):
+                message.fitted = None
+                continue
+            size = await asyncio.to_thread(fit, message, llm, self._keep_text, unseen)
+            left_out = set(message.fitted.texts) if message.fitted else set()
+            is_cut = is_cut or bool(left_out - set(before.texts if before else ()))
+            if size and is_new and before is None and self.tell_long is not None:
+                self.tell_long(size)
+        return is_cut
+
+    def _shares(self, messages: Sequence[Message]) -> list[Share]:
+        llm = self._controller.llm
+        return shares_of(messages, room_of(llm), senses_of(llm).pictures)
+
+    async def _unseen(self, message: Message, most: int | None) -> dict[int, str]:
+        """What is told of the pictures behind the first ``most``, by their place."""
+        if most is None:
+            return {}
+        said = {}
+        for at, picture in pictures_of(message)[most:]:
+            if place := await self._find(picture):
+                self._allow(place)
+                name, more = picture_text(picture, place), " The read tool shows it."
+            else:
+                name, more = f"Picture: {picture.source_name or 'without a name'}", ""
+            said[at] = f"{name}\n[{_NO_ROOM}{more}]"
+        return said
+
+    async def _fit_file(self, part: FilePart, most: int) -> bool:
+        """Cut what the model gets of a file to ``most`` tokens, 0 for all of it."""
+        if (shown := part.shown) is None:
+            return False
+        senses = senses_of(self._controller.llm)
+        if any(map(kind_of, shown["parts"])):
+            is_cut = most > 0 and is_too_long(shown["parts"], senses, most)
+            await self._play(part, most)
+            return is_cut
+        much = [most, senses.pictures] if most else None
+        if shown.get("much") == much:
+            return False
+        whole = shown.get("whole") or shown["parts"]
+        cut = whole
+        if most:
+            cut = await asyncio.to_thread(cut_parts, whole, *much, self._keep_text)
+        part.shown = {"path": shown["path"], "parts": cut}
+        if much:
+            part.shown["much"] = much
+        if cut is not whole:
+            part.shown["whole"] = whole
+        return cut is not whole and "whole" not in shown
+
+    def _keep_text(self, text: str) -> str:
+        """Write a text into a file that the creature may open; its path (blocking)."""
+        shelf = self._controller.session_store or self._own_shelf()
+        path = str(keep_file(text.encode("utf-8", "replace"), FILE_NAME, shelf)[1])
+        self._allow(path)
+        return path
 
     async def resolved(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``messages`` with what the model gets in the place of each file part, and the
@@ -125,8 +234,11 @@ class GivenFiles:
             for message in messages
         ]
 
-    async def shown(self, part: FilePart) -> Parts:
-        """What the model gets of a file; the answer stays with ``part``."""
+    async def shown(self, part: FilePart, most: int | None = None) -> Parts:
+        """What the model gets of a file; the answer stays with ``part``.
+
+        ``most`` are the tokens it may take, 0 for any number and None for what it has.
+        """
         if is_pointing(part):
             return [_text(pointing_text(part.content))]
         known = part.shown
@@ -146,11 +258,35 @@ class GivenFiles:
         if not part.path or part.path.startswith(_LOCAL_ADDRESSES):
             self._allow(path)
         if known is None:
-            part.shown = {"path": path, "parts": await self._read(path, label)}
+            part.shown = {
+                "path": path,
+                "parts": await self._read(path, part, most or 0),
+            }
         elif known["path"] != path:
             part.shown = {**known, "path": path}
+        await self._play(part, most)
         head = _text(f"Attached file: {label}\nPath: {path}")
         return [head, *deepcopy(part.shown["parts"])]
+
+    async def _play(self, part: FilePart, most: int | None) -> None:
+        """Add to a sound or a video what the present model gets of it."""
+        controller, shown = self._controller, part.shown
+        senses = senses_of(controller.llm)
+        if not lacks(shown["parts"], senses, most):
+            return
+        parts = deepcopy(shown["parts"])
+        waited = waits(parts)
+        await asyncio.to_thread(filled, Path(shown["path"]), parts, senses, most)
+        if waits(parts) and not waited:
+            self._waiting.append(part.name or Path(shown["path"]).name)
+        parts = await keep_given(parts, controller.session_store)
+        part.shown = {**shown, "parts": parts}
+
+    def take_waiting(self) -> list[str]:
+        """The names of recordings that the model did without since the last call, as
+        this machine has nothing that opens them."""
+        names, self._waiting = list(dict.fromkeys(self._waiting)), []
+        return names
 
     async def _placed(self, part: ImagePart) -> Parts:
         """The name and place of a given picture; nothing for any other."""
@@ -181,7 +317,11 @@ class GivenFiles:
             return f"[The user deleted this file: {label}]"
         except Exception as exc:
             return f"[File could not be read: {label}: {fault_text(exc)}]"
-        return f"Attached file: {label}\nPath: {path}" if path else f"[file: {label}]"
+        if not path:
+            return f"[file: {label}]"
+        where = Path(path)
+        about = [one["text"] for one in _recorded(where, part) if "text" in one]
+        return "\n".join([f"Attached file: {label}", f"Path: {path}", *about])
 
     def cleanup(self) -> None:
         """Take back the paths that were opened, and the files without a session."""
@@ -213,23 +353,14 @@ class GivenFiles:
             return part.path
         if (raw := inline_bytes(part)) is None:
             return None
-        return str(keep_file(raw, part.name or "", store or self._own_shelf())[1])
-
-    def _sound(self, where: Path, name: str, instead: str) -> Parts:
-        """A sound as a file that stays what it is, or what stands for it (blocking)."""
-        form = ALL_SOUNDS.get(media_type(where)) if where.is_file() else None
-        if form is None or not 0 < where.stat().st_size <= READ_BYTES:
-            return [_text(instead)]
-        shelf = self._controller.session_store or self._own_shelf()
-        kept, place = keep_file(where.read_bytes(), name, shelf)
-        return [sound_part(artifact_served_url(shelf, kept, place), form, instead)]
+        return str(keep_file(raw, called(part), store or self._own_shelf())[1])
 
     def _own_shelf(self) -> _Shelf:
         if self._shelf is None:
             self._shelf = _Shelf()
         return self._shelf
 
-    async def _read(self, path: str, name: str) -> Parts:
+    async def _read(self, path: str, part: FilePart, most: int) -> Parts:
         """The content of a file as the ``read`` tool gives it, or why it is not here."""
         controller = self._controller
         executor = controller.executor
@@ -237,10 +368,10 @@ class GivenFiles:
         guard = getattr(context, "path_guard", None)
         try:
             where = resolve_tool_path(path, context)
-            guarded = guard.check(str(where)) if guard is not None else None
-            said = guarded or await asyncio.to_thread(_only_named, where)
-            if said and guarded is None:
-                return await asyncio.to_thread(self._sound, where, name, said)
+            said = guard.check(str(where)) if guard is not None else None
+            if not said and (played := await asyncio.to_thread(_recorded, where, part)):
+                return played
+            said = said or await asyncio.to_thread(_only_named, where)
             smaller = None if said else await asyncio.to_thread(smaller_picture, where)
         except OSError as exc:
             said, smaller = f"Not shown here: {fault_text(exc)}", None
@@ -253,7 +384,10 @@ class GivenFiles:
             tool = controller.make_file_reader()
         if tool is None or context is None:
             return []
-        result = await tool.execute({"path": path}, context=context)
+        room = room_of(controller.llm)
+        room = Room(room.tokens, RoundRoom(most)) if most else Room()
+        # The room is that of the task, so this one is a task of its own.
+        result = await asyncio.create_task(_read_in(room, tool, path, context))
         if result.error:
             return [_text(f"Not shown here: {result.error}")]
         if isinstance(result.output, str):
@@ -296,6 +430,13 @@ class GivenFiles:
             index, instead = next(left)
             placed += [] if index in named else instead
         return placed
+
+
+async def _read_in(
+    room: Room, tool: BaseTool, path: str, context: ToolContext
+) -> ToolResult:
+    enter_room(room)
+    return await tool.execute({"path": path}, context=context)
 
 
 def _without_place(part: dict[str, Any]) -> dict[str, Any]:

@@ -3,17 +3,33 @@
 A pearl by itself is given in :mod:`kohakuterrarium.api.routes.persistence.pearls`.
 """
 
-from fastapi import Depends, HTTPException, Request
+from dataclasses import replace
+
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import get_current_user
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.receiver import GiveRequest, receiver_of
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.given.receiver import (
+    GiveAnswer,
+    GiveRequest,
+    answer,
+    folders_of,
+    reach_of,
+    receiver_of,
+    tell,
+)
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
-give_session = deferred("kohakuterrarium.studio.persistence.giving:give_session")
+files_along_session = deferred(
+    "kohakuterrarium.studio.sessions.giving.along:files_along_session"
+)
+give_session = deferred("kohakuterrarium.studio.persistence.giving.copies:give_session")
 
 router = Router()
 
@@ -22,25 +38,34 @@ router = Router()
 async def give_session_copy(
     session_name: str,
     body: GiveRequest,
-    request: Request,
     user: User = Depends(get_current_user),
     folders: SessionFolders = Depends(get_session_folders),
-) -> dict[str, str]:
-    """Copy the session as it is now into the history of the person ``to``.
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
+) -> GiveAnswer:
+    """Copy the session as it is now into the history of the person ``to``, and tell them.
 
     It has the whole conversation with its pictures and files, and is theirs alone:
-    neither sees what the other does with it. ``to`` in the answer is how they write
-    their name; 404 when nobody has it.
+    neither sees what the other does with it. What the giver wrote has their name. The
+    files of its working folder stay, but for the pictures that its answers and pearls
+    show; ``pictures`` names those its pearls go without, ``away`` the machine that has
+    more and is not connected, and ``left`` the parts of its creatures whose code stayed.
+    404 when nobody is called ``to``.
     """
     path = await run_in_io_executor(folders.exact, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
-    receiver = await receiver_of(request, body.to)
-    await run_in_io_executor(
-        give_session, path, receiver.folder, user.username, receiver.works_in
-    )
-    await receiver.look()
-    return {"to": receiver.user.username}
+    person = await receiver_of(body.to)
+    along = await files_along_session(service, path, reach_of(paths))
+
+    def give() -> GiveAnswer:
+        into = folders_of(person, user)
+        made = give_session(path, into, user.username, files=along.files)
+        made = replace(made, pictures=tuple(along.missing), away=along.away)
+        tell(person, made, user.username)
+        return answer(person, made)
+
+    return await run_in_io_executor(give)
 
 
 __all__ = ["router"]

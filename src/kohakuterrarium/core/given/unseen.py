@@ -5,30 +5,29 @@ from typing import Any
 
 from kohakuterrarium.core.given.files import own_copy
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.llm.media.sounds import sound_types
 from kohakuterrarium.llm.message import ImagePart, TextPart, content_part_from_dict
-from kohakuterrarium.llm.model_registry import sees_pictures
-from kohakuterrarium.llm.profiles.types import model_identity_for
+from kohakuterrarium.llm.senses import Senses, senses_of
 
 _PAGE = "pdf_page"
 
 
 def llm_sees(llm: Any) -> bool:
     """Whether a model takes pictures."""
-    return sees_pictures(model_identity_for(llm).model)
+    return senses_of(llm).pictures
+
+
+def agent_senses(agent: Any) -> Senses:
+    """What a creature gets of what it is given; other harnesses play nothing."""
+    llm = getattr(agent, "llm", None)
+    supports = getattr(agent, "supports", None)
+    if not callable(supports):
+        return senses_of(llm)
+    return Senses(pictures=supports("images") and llm_sees(llm))
 
 
 def agent_sees(agent: Any) -> bool:
     """Whether a creature gets the pictures it is given."""
-    supports = getattr(agent, "supports", None)
-    if callable(supports) and not supports("images"):
-        return False
-    return llm_sees(getattr(agent, "llm", None))
-
-
-def llm_hears(llm: Any) -> dict[str, str]:
-    """The kinds of sound a model gets, with their names in a request."""
-    return sound_types(llm, model_identity_for(llm).model or "")
+    return agent_senses(agent).pictures
 
 
 def picture_place(part: ImagePart, store: Any) -> str:
@@ -83,7 +82,7 @@ def without_pictures(messages: list[dict[str, Any]], store: Any) -> list[dict]:
 
 __all__ = [
     "agent_sees",
-    "llm_hears",
+    "agent_senses",
     "llm_sees",
     "picture_place",
     "picture_text",

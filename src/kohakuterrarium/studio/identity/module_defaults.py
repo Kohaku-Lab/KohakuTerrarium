@@ -12,11 +12,14 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
 init_plugins = deferred("kohakuterrarium.bootstrap.plugins:init_plugins")
+
+logger = get_logger(__name__)
 
 
 def defaults_path() -> Path:
@@ -67,9 +70,32 @@ def list_defaults() -> list[dict]:
         entry = saved.get(module["type"], {}).get(module["name"], {})
         options = _in_todays_names(plugins, module, entry.get("options", {}))
         module["options"] = {**module["options"], **options}
+        if options and module.get("gaps"):
+            module["gaps"] = _gaps_with(plugins, module["name"], options)
         if module["type"] == "plugin" and "enabled" in entry:
             module["enabled"] = entry["enabled"]
     return modules
+
+
+def standings() -> dict[str, str]:
+    """What each plugin would do now for a new creature, by its name (blocking)."""
+    modules = (m for m in list_defaults() if m["type"] == "plugin")
+    return {m["name"]: m["standing"] for m in modules if m["standing"]}
+
+
+def _gaps_with(
+    plugins: "PluginManager", name: str, options: dict[str, Any]
+) -> list[dict]:
+    """What a plugin does not hold back with ``options``, as its entry says it.
+
+    Options it does not accept count as not set.
+    """
+    plugin = plugins.get_plugin(name)
+    try:
+        plugin.set_options(options)
+    except ValueError as exc:
+        logger.warning("Saved options do not fit", plugin_name=name, error=str(exc))
+    return list(plugins.ask(plugin, "gaps") or ())
 
 
 def _in_todays_names(

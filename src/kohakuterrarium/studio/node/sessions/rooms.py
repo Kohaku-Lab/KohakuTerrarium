@@ -4,6 +4,7 @@ A team over several machines has a graph on each; ``graphs`` names those of one 
 and every node answers for the ones it runs.
 """
 
+import asyncio
 from collections.abc import Iterator, Sequence
 from typing import Any
 
@@ -27,6 +28,23 @@ def _with_room(service: Any, graphs: Sequence[str], room: str) -> Iterator[Any]:
     for _graph_id, store, names in _rooms(service.engine, graphs):
         if room in names:
             yield store
+
+
+@node_op("rooms.stop")
+async def stop(
+    service: Any, *, graphs: list[str], room: str, again: bool = False
+) -> int:
+    """Stop the members of a room once; how many of them were at work.
+
+    What they told each other so far is read with the next thing that wakes them.
+    ``again``: only who answers a teammate is stopped.
+    """
+    members = [
+        one.agent.stop_answering_teammates(only_that=again)
+        for one in service.engine.list_creatures()
+        if one.graph_id in graphs and room in (*one.listen_channels, *one.send_channels)
+    ]
+    return sum(await asyncio.gather(*members))
 
 
 @node_op("rooms.states")
@@ -66,13 +84,38 @@ async def decisions(
 
 @node_op("rooms.decide")
 async def decide(
-    service: Any, *, graphs: list[str], room: str, message_id: str, decided: bool
+    service: Any,
+    *,
+    graphs: list[str],
+    room: str,
+    message_id: str,
+    decided: bool,
+    at: float,
 ) -> bool:
     """Mark a message as a decision or take the mark away; whether the room has it."""
     known = False
     for store in _with_room(service, graphs, room):
-        known |= await store.run(store.decide_message, room, message_id, decided)
+        known |= await store.run(store.decide_message, room, message_id, decided, at)
     return known
+
+
+@node_op("rooms.team_read")
+async def team_read(service: Any, *, graph_id: str) -> dict[str, list[Any]]:
+    """What the user called decisions, or not, in the part of a team that runs here."""
+    for _graph_id, store, _names in _rooms(service.engine, [graph_id]):
+        marks = await store.run(store.dated_marks)
+        return {one: list(mark) for one, mark in marks.items()}
+    return {}
+
+
+@node_op("rooms.team_join")
+async def team_join(
+    service: Any, *, graph_id: str, marks: dict[str, list[Any]]
+) -> bool:
+    """Take in what the user called decisions in the other parts of a team."""
+    for _graph_id, store, _names in _rooms(service.engine, [graph_id]):
+        return await store.run(store.take_marks, marks)
+    return False
 
 
 @node_op("rooms.find")

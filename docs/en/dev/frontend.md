@@ -90,12 +90,15 @@ drawn, loaded or scrolled is made there once.
 | Part | For |
 | --- | --- |
 | `ChatColumn.vue` | the open session: transcript, questions, queue and the message box. The session page, the two-column chat, Workspace, a node of the graph, Studio's talk, the phone and VS Code use it |
-| `SavedConversation.vue` | a session of the history, to read, on a desktop and on a phone |
+| `SavedConversation.vue` | a session of the history, to read, on a desktop and on a phone. `features/history/viewer/saved/` finds its pictures, changes and pearls |
 | `features/session/side/ConversationPeekSide.vue` | another conversation beside the chat |
 
 `features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
+
+A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
+reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 
 ## Where a file goes
 
@@ -119,6 +122,10 @@ every stop and expect nothing.
   approvals and refusals do.
 - A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
   (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then.
+- Readers say of a button only its name, so no control lies inside another. A row that is pressed as a whole has a
+  `RowButton` (`design/`) over it as its first child; the other buttons of the row lie beside that.
+- Where the arrow keys do something of their own, the place that takes the focus is a `toolbar` (the graph) inside an
+  `application`: Orca passes the keys on inside one, and says nothing of an application that takes the focus itself.
 - A page has one `main`. What opens over it takes the focus and gives it back.
 
 ## Sizes of text

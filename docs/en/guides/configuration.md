@@ -432,6 +432,9 @@ triggers:
   - type: schedule
     options: { daily_at: "09:00" }
     prompt: "Say what is planned for today."
+  - type: schedule
+    options: { daily_at: "17:00", days: [mon, thu] }   # or days: [5, last]
+    prompt: "Write down what is still open."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -441,7 +444,10 @@ triggers:
 
 Built-ins: `timer`, `schedule`, `context`, `channel`, `custom`, `package`. `prompt`
 is injected as the `TriggerEvent.prompt_override` when the trigger fires.
-`schedule` goes by the clock: `daily_at`, `hourly_at` or `every_minutes`. A creature that
+`schedule` goes by the clock: `daily_at`, `hourly_at` or `every_minutes`. With `days` it
+fires only on some days: weekdays (`mon` to `sun`), days of the month (`1` to `31`) and
+`last`, the last day of the month. A month that does not have the day you name has it on its
+last day, so `31` is 30 April and the end of February. A creature that
 shall set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
 [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
 

@@ -31,6 +31,7 @@ tags:
 ## 做生物，让它们工作
 
 - [配置文件](configuration.md)：依你想做的事，说明生物的配置文件怎么写。
+- [养一只生物](raising-creatures.md)：在 Studio 说出它要做什么、试用、说哪里不对，然后运行。
 - [做一只生物](creatures.md)：写提示词、选工具、子代理和模型，再分享给别人。
 - [生态瓶](terrariums.md)：让好几只生物一起工作：频道、输出接线，以及在运行中增加或减少成员。
 - [组合代数](composition.md)：用 `>>`、`&`、`|`、`*` 把 Agent 和函数串起来。
@@ -83,10 +84,12 @@ tags:
 - [桌面应用](desktop-app.md)：安装好的应用与 `kt app`、第一次打开时系统的警告、终端命令，以及本机服务怎么受到保护。
 - [VS Code](vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [包管理器](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安装与更新。
+- [公司与学校网络](company-networks.md)：代理、网络自己的证书、镜像、主文件夹在网络共享上。
 - [应用更新](app-update.md)：桌面应用与一行安装怎么更新自己。
 - [前端版面](frontend-layout.md)：网页界面里，一个会话有哪些页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
 - [把文件交给生物](giving-files.md)：图片、文档和其他文件，模型各会收到什么。
+- [把副本送给别人](give-a-copy.md)：把会话或珍珠送给同一台服务器上的另一个账号。
 - [并排显示标签页](split-tabs.md)：并排多个标签页。
 - [网页聊天的 slash 命令](web-chat-slash-commands.md)
 - [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上的位置。

@@ -13,8 +13,9 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
+    give_kept,
+    keep_inputs,
     run_detached,
-    run_kept,
 )
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -98,12 +99,19 @@ def _with_pictures(content: Any, session_path: str) -> Any:
 async def _give_back(
     kept: KeptInput, content: Any, agent: Any, ack: dict[str, Any], queue: asyncio.Queue
 ) -> None:
-    """Answer with what the withdrawn input said, then forget it and its pictures."""
+    """Forget the withdrawn input and its pictures, then answer with what it said."""
     path = getattr(getattr(agent, "session_store", None), "path", "")
     with under(limits_of(agent)):
         given = await asyncio.to_thread(_with_pictures, content, path)
-    queue.put_nowait({**ack, "content": given})
-    await kept.withdraw()
+    await _answer_after(kept.withdraw(), {**ack, "content": given}, queue)
+
+
+async def _answer_after(
+    change: Awaitable[None], ack: dict[str, Any], queue: asyncio.Queue
+) -> None:
+    """Answer once a change of a waiting input is on disk."""
+    await change
+    queue.put_nowait(ack)
 
 
 def _handle_pending_op(
@@ -119,7 +127,8 @@ def _handle_pending_op(
     The operation succeeds only while ``event_id`` remains in the pending buffer;
     otherwise the acknowledgement reports ``status="already_sent"``. Echoing the
     event ID lets the client reconcile the corresponding queued-message indicator.
-    A cancellation with ``give_back`` is answered with what the message said.
+    A cancellation with ``give_back`` is answered with what the message said. What was
+    changed is on disk before the answer.
     """
     event_id = data.get("event_id")
     if not isinstance(event_id, str) or not event_id:
@@ -141,8 +150,6 @@ def _handle_pending_op(
         committed = target.agent.edit_pending(event_id, content)
         ack_type = "input_edit_ack"
         status = "edited" if committed else "already_sent"
-        if committed:
-            run_detached(KeptInput(target, event_id).change(content))
     else:
         content = None
         if data.get("give_back"):
@@ -157,13 +164,16 @@ def _handle_pending_op(
         "source": addressed_name(target, data.get("target")),
         "ts": time.time(),
     }
-    if msg_type == "input_cancel" and committed:
-        kept = KeptInput(target, event_id)
-        if content is not None:
-            run_detached(_give_back(kept, content, target.agent, ack, queue))
-            return
-        run_detached(kept.withdraw())
-    queue.put_nowait(ack)
+    if not committed:
+        queue.put_nowait(ack)
+        return
+    kept = KeptInput(target, event_id)
+    if msg_type == "input_edit":
+        run_detached(_answer_after(kept.change(content), ack, queue))
+    elif content is not None:
+        run_detached(_give_back(kept, content, target.agent, ack, queue))
+    else:
+        run_detached(_answer_after(kept.withdraw(), ack, queue))
 
 
 async def _process_input(
@@ -247,19 +257,29 @@ async def _process_input(
     return True
 
 
-def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None:
+def put_back(
+    creature: Any, inputs: list[dict[str, Any]], *, send: bool
+) -> asyncio.Task:
     """Give a restored creature the inputs that waited when its last process ended.
 
     Without ``send`` they stand in its chat as not sent, like those that already did.
+    The task returned is over when all are on disk as those of this process.
     """
     run = [entry for entry in inputs if send and not entry.get("unsent")]
-    if run:
-        run_detached(run_kept(creature, run, creature.wait_restoration_ready))
+    left = []
     for entry in inputs:
         if entry in run:
             continue
         creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
-        run_detached(KeptInput.of(creature, entry).leave_unsent())
+        left.append(run_detached(KeptInput.of(creature, entry).leave_unsent()))
+    return run_detached(_put_back(creature, run, left))
+
+
+async def _put_back(creature: Any, run: list[dict], left: list[asyncio.Task]) -> None:
+    await asyncio.gather(*left)
+    if run:
+        kept = await keep_inputs(creature, run)
+        run_detached(give_kept(creature, kept, creature.wait_restoration_ready))
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:

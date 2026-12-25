@@ -1,14 +1,14 @@
 <template>
   <div class="border border-transparent hover:border-warm-200 dark:hover:border-warm-800 rounded transition-colors">
     <!-- Compact row -->
-    <div :class="['group flex items-center gap-2 px-2 py-1.5 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']">
+    <div :class="['group flex items-center gap-2 px-2 py-1.5 [@media(pointer:coarse)]:py-0 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']">
       <button v-if="!inherited" class="shrink-0 w-4 h-4 inline-flex items-center justify-center text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="expanded ? t('studio.creature.modules.collapse') : t('studio.creature.modules.expand')" @click.stop="expanded = !expanded">
         <div :class="[expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-caption']" />
       </button>
       <span v-else class="shrink-0 w-4" aria-hidden="true" />
 
       <div :class="[kindIcon, 'kt-text-body shrink-0', kindInk]" :title="t(`studioApp.kind.${kind}s.noun`)" />
-      <span class="shrink-0 max-w-[45%] kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate" :title="name">{{ name }}</span>
+      <span class="shrink-0 max-w-[45%] kt-text-body text-warm-800 dark:text-warm-200 truncate" :class="label && label !== name ? '' : 'font-mono'" :title="name">{{ label || name }}</span>
       <span class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate" :title="description">{{ description }}</span>
 
       <span v-if="inherited" class="kt-text-micro px-2 py-0.5 rounded-full bg-warm-200/60 dark:bg-warm-800 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
@@ -37,9 +37,12 @@
         </KField>
       </div>
 
+      <!-- Plugin of KT or of a package: the form of the settings. -->
+      <ModuleEditForm v-if="declared" part-of-draft :name="name" :schema="declared" :values="formValues" :presentation="presentation" :submit-fn="take" data-test="slot-options" @applied="formValues = $event.options" />
+
       <!-- Plugin with a free-form options=dict param: render ONE JSON
            editor that writes to entry.options wholesale. -->
-      <template v-if="isPluginOptionsBlob">
+      <template v-else-if="isPluginOptionsBlob">
         <KField :label="t('studio.plugin.optionsLabel')" :hint="t('studio.plugin.optionsHint')">
           <textarea :value="optionsBlobText" rows="5" class="w-full px-2.5 py-1.5 rounded-md kt-text-code font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="`{\n  &quot;budget_usd&quot;: 5.0\n}`" @change="onOptionsBlobChange" />
         </KField>
@@ -76,16 +79,20 @@ import { computed, ref, watch } from "vue"
 
 import KField from "@/features/studio/common/KField.vue"
 import KInput from "@/features/studio/common/KInput.vue"
+import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
+import { modulePresentation } from "@/features/settings/modules/modulePresentation"
 import { schemaAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import SchemaFormField from "./SchemaFormField.vue"
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps({
   kind: { type: String, required: true }, // tool | subagent | trigger | plugin
   name: { type: String, required: true },
+  /** What it is called in the group it is part of. */
+  label: { type: String, default: "" },
   type: { type: String, default: "builtin" },
   inherited: { type: Boolean, default: false },
   entry: { type: Object, default: () => ({}) },
@@ -127,6 +134,34 @@ const schemaLoading = ref(false)
 const schemaError = ref("")
 const params = ref([])
 const schemaWarnings = ref([])
+/** The options the plugin itself declares, or null. */
+const declared = ref(null)
+const formValues = ref({})
+let taken = ""
+
+const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t, locale.value)
+
+/** Put what was changed in the form into the entry; an emptied option leaves it. */
+async function take(_name, values) {
+  const options = { ...props.entry.options }
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) delete options[key]
+    else options[key] = value
+    emitField(key, value ?? undefined)
+  }
+  taken = JSON.stringify(options)
+  return {}
+}
+
+watch(
+  () => JSON.stringify(props.entry.options || {}),
+  (now) => {
+    if (now === taken) return
+    taken = ""
+    formValues.value = { ...props.entry.options }
+  },
+  { immediate: true },
+)
 
 watch(
   () => [expanded.value, props.kind, props.type, props.entry?.module, props.entry?.class, props.entry?.class_name],
@@ -154,10 +189,12 @@ async function fetchSchema() {
       module: props.entry.module || null,
       class_name: props.entry.class || props.entry.class_name || null,
     })
+    declared.value = res?.schema || null
     params.value = res?.params || []
     schemaWarnings.value = res?.warnings || []
   } catch (e) {
     schemaError.value = e?.message || String(e)
+    declared.value = null
     params.value = []
     schemaWarnings.value = []
   } finally {

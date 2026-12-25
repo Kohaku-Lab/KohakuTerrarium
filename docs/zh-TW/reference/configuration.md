@@ -10,7 +10,7 @@ tags:
 
 生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML；生態瓶的配方只用 YAML。
 
-生物的 config 與配方載入時，`${VAR}` 與 `${VAR:default}` 會換成環境變數的值；沒有設定也沒有預設值的變數變成空字串。MCP server 的 `command`、`args`、`env`、`url` 與 `headers` 也是如此；在 `mcp_servers.yaml` 裡，沒有設定也沒有預設值的變數是錯誤，那個 server 不會連線。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有金鑰會這樣處理。其他設定檔的文字照原樣讀取。
+生物的 config 與配方載入時，`${VAR}` 與 `${VAR:default}` 會換成環境變數的值。在 Studio 填的值（見[只有你有的東西](../guides/raising-creatures.md#只有你有的東西)）優先，它以 `variable:<名稱>` 存在 `api_keys.yaml`。沒有設定也沒有預設值的變數變成空字串。MCP server 的 `command`、`args`、`env`、`url` 與 `headers` 也是如此；在 `mcp_servers.yaml` 裡，沒有設定也沒有預設值的變數是錯誤，那個 server 不會連線。`llm_profiles.yaml` 只有 `base_url`、`api_keys.yaml` 只有金鑰會這樣處理。其他設定檔的文字照原樣讀取。
 
 生物跟生態瓶怎麼搭的心智模型請看 [適用範圍](../concepts/boundaries.md)。實際操作的例子請看 [設定檔](../guides/configuration.md) 與 [做一隻生物](../guides/creatures.md)。
 
@@ -450,7 +450,7 @@ subagents:
 各型別常見選項：
 
 - `timer`：`interval` (秒，預設 `60`)、`immediate` (bool，預設 `false`)。
-- `schedule`：`daily_at`（`"HH:MM"`，24 小時制）、`hourly_at`（第幾分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，從午夜算起）三者擇一。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小時制）、`hourly_at`（第幾分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，從午夜算起）三者擇一。三種都可以加上 `days`（選填）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的清單，清單裡的每一天都觸發；不寫就是每天。當月沒有的日期，算作當月最後一天。
 - `context`：上下文改變時觸發，會等 `debounce_ms`（int，預設 `100`）毫秒沒有新的變化才觸發。
 - `channel`：`channel` (名稱)、`filter_sender` (選用)。
 
@@ -468,6 +468,7 @@ subagents:
 | `keep_recent_turns` | int | `8` | 原樣保留的輪次數。 |
 | `cooldown_seconds` | float | `30` | 兩次自動壓縮之間最短隔幾秒。沒有結果的壓縮之後，每多失敗一次就加倍，最長十分鐘。 |
 | `compact_model` | str | 設定裡的 | 撰寫摘要的模型。沒有寫時用設定裡**壓縮用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再沒有就用生物自己的；`inherit` 一律是生物自己的。 |
+| `when_idle` | int | 設定裡的 | 從多少 token 起，在生物閒置時把對話壓縮一次：在供應商的快取快到期時，而且只在比較便宜時（[閒置時壓縮](../guides/sessions.md#閒置時壓縮)）。`0` 表示從不。沒有寫時用所有生物的設定（`llm_profiles.yaml` 的 `compact_when_idle:`），一開始是關閉的。 |
 
 ### 輸出接線
 
@@ -948,6 +949,7 @@ Drive 記錄保持按使用者隔離。
 version: 3
 default_model: <preset name>
 compact_model: <preset name>   # 選用：壓縮用的模型
+compact_when_idle: 100000      # 選用：從這麼多 token 起壓縮閒置的對話；0 或不寫：從不
 
 # 選用：依 subagent 最終名稱精確匹配的預設模型 selector。
 subagent_models:
@@ -988,6 +990,7 @@ presets:
     api_dialect: str           # 選用，沒寫時用 backend 的
     provider_native_tools: [str, ...]  # 選用，沒寫時用 backend 的
     background: true | false   # 選用，在生物旁邊做事的小模型
+    takes: [image, audio, video]  # 選用，模型除了文字還收什麼；沒寫就由 KT 判斷
     context_window: int        # 選用，模型的視窗大小，只供顯示
     context_aliases:           # 選用，給 @context=<name> 用的名稱
       <name>: int

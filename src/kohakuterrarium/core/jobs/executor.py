@@ -14,6 +14,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.conversation.text_size import closer_tokens
+from kohakuterrarium.core.given.own import names_a_copy, on_own_copies
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.durable import commit_records
@@ -30,6 +31,7 @@ from kohakuterrarium.core.jobs.job import (
 )
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
@@ -40,7 +42,8 @@ from kohakuterrarium.core.tools.output import (
     with_note,
 )
 from kohakuterrarium.llm.media.reference import store_media_scope
-from kohakuterrarium.llm.room import Room, enter_room
+from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, enter_room
 from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
@@ -76,6 +79,7 @@ class Executor(ExecutorContextMixin):
         self.binding = binding
         self.limits = current_limits()
         self.job_store = job_store or JobStore()
+        self._init_parts_state()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
         self._on_complete = on_complete
@@ -334,6 +338,9 @@ class Executor(ExecutorContextMixin):
             )
             if room.round is not None:
                 used = closer_tokens(render_content_text(ended.output))
+                if isinstance(ended.output, list):
+                    seen = (isinstance(one, ImagePart) for one in ended.output)
+                    used += PICTURE_TOKENS * sum(seen)
             return ended
         finally:
             if room.round is not None:
@@ -379,6 +386,12 @@ class Executor(ExecutorContextMixin):
             )
             context.report_process = partial(self._processes.__setitem__, job_id)
 
+            store = getattr(context.agent, "session_store", None)
+            if store is not None and names_a_copy(args):
+                args = await store.run(
+                    on_own_copies, args, tool, store, context.path_guard
+                )
+
             # Call-site wrapping keeps shared tool instances free of agent-specific
             # plugin state.
             exec_fn = self._wrap_tool_execute(
@@ -386,7 +399,6 @@ class Executor(ExecutorContextMixin):
             )
 
             # Session images a tool reads are in the folder of the agent's own session.
-            store = getattr(context.agent, "session_store", None)
             with (
                 store_media_scope(store),
                 under(self.limits),
@@ -499,6 +511,11 @@ class Executor(ExecutorContextMixin):
             result.job_id, state=state, error=result.error, **stats
         )
         self.job_store.store_result(result)
+        # A call that failed in part has changed its file as well.
+        change, notes = result.metadata.get("change"), notes_of(self._agent)
+        path = change.get("path") if isinstance(change, dict) else None
+        if isinstance(path, str) and notes is not None:
+            notes.file_changed(path)
         if not is_direct and self._on_complete:
             self._on_complete(ending_of(result.job_id, result).event())
         return result

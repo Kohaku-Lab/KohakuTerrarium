@@ -13,7 +13,8 @@
       </nav>
 
       <div class="flex flex-col min-h-0">
-        <h2 v-if="given" class="shrink-0 px-5 pt-4 kt-text-title font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="new-given">{{ title }}</h2>
+        <h2 v-if="given" class="shrink-0 px-5 pt-4 kt-text-title font-semibold text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" :title="title" data-test="new-given">{{ title }}</h2>
+        <p v-if="told.description" class="shrink-0 px-5 pt-1 kt-text-body text-warm-600 dark:text-warm-300 [overflow-wrap:anywhere]" data-test="new-description">{{ told.description }}</p>
         <fieldset class="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4 border-none m-0 min-w-0" :disabled="starting">
           <label class="flex flex-col gap-1">
             <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("lab.new.name") }}</span>
@@ -26,6 +27,8 @@
           <SitePicker v-model="onNode" :label="t('cluster.spawn.label')" execution-target />
 
           <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" :on-node="onNode" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+
+          <WakesNext v-if="told.wakes_at" :at="told.wakes_at" />
 
           <div v-if="!given" class="flex flex-col gap-1 h-64 shrink-0">
             <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t(kind === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
@@ -57,13 +60,15 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { onMounted, ref } from "vue"
 
 import { useLayer } from "@/design/layer/useLayer"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
+import WakesNext from "@/features/shell/newSession/WakesNext.vue"
 import { useNewSession } from "@/features/shell/newSession/useNewSession"
+import { configAPI } from "@/platform/api/api"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -106,6 +111,12 @@ const title = given ? t("lab.new.run", { name: given.split(/[\\/]/).filter(Boole
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
 const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode, name: props.initialName, fixed: true })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, setMode, setPwd, rerollName } = session
+
+/** What the given one says of itself, and when it wakes by itself. */
+const told = ref({})
+onMounted(async () => {
+  if (given) told.value = await configAPI.beforeStart(given).catch(() => ({}))
+})
 
 async function submit() {
   const openMode = props.silent ? "none" : attachMode.value

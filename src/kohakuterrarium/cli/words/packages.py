@@ -216,7 +216,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "원래 폴더 사용",
         "wird dort benutzt, wo es liegt",
     ),
-    "creatures": ("生物", "生物", "クリーチャー", "크리처", "Kreaturen"),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
         "子代理",
@@ -237,7 +236,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "prompts": ("提示詞", "提示词", "プロンプト", "프롬프트", "Prompts"),
     "templates": ("範本", "模板", "テンプレート", "템플릿", "Vorlagen"),
-    "stickers": ("貼圖", "贴图", "スタンプ", "스티커", "Sticker"),
+    "stickers": ("貼圖", "贴纸", "スタンプ", "스티커", "Sticker"),
     "chat_apps": (
         "聊天軟體",
         "聊天软件",

@@ -31,6 +31,7 @@ tags:
 ## 做生物，讓它們工作
 
 - [設定檔](configuration.md)：依你想做的事，說明生物的設定檔怎麼寫。
+- [養一隻生物](raising-creatures.md)：在 Studio 說出它要做什麼、試用、說哪裡不對，然後執行。
 - [做一隻生物](creatures.md)：寫提示詞、選工具、子代理和模型，再分享給別人。
 - [生態瓶](terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線，以及在執行中增加或減少成員。
 - [組合代數](composition.md)：用 `>>`、`&`、`|`、`*` 把 agent 和函式串起來。
@@ -83,10 +84,12 @@ tags:
 - [桌面應用程式](desktop-app.md)：安裝好的應用程式與 `kt app`、第一次開啟時系統的警告、終端機指令，以及本機服務怎麼受到保護。
 - [VS Code](vscode.md)：在程式碼旁邊和生物一起工作，從編輯器安裝與啟動。
 - [套件管理工具](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安裝與更新。
+- [公司與學校網路](company-networks.md)：代理、網路自己的憑證、鏡像、家目錄在網路共用資料夾上。
 - [應用程式更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡，一個工作階段有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
 - [把檔案交給生物](giving-files.md)：圖片、文件和其他檔案，模型各會收到什麼。
+- [把副本送給別人](give-a-copy.md)：把工作階段或珍珠送給同一台伺服器上的另一個帳號。
 - [並排顯示分頁](split-tabs.md)：把好幾個分頁並排。
 - [網頁聊天的斜線指令](web-chat-slash-commands.md)
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。

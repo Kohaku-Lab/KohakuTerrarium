@@ -16,9 +16,18 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import get_current_user
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
-from kohakuterrarium.api.receiver import GiveRequest, receiver_of
+from kohakuterrarium.api.given.receiver import (
+    GiveAnswer,
+    GiveRequest,
+    answer,
+    folders_of,
+    reach_of,
+    receiver_of,
+    tell,
+)
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -34,6 +43,8 @@ from kohakuterrarium.studio.persistence.session_index import (
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -43,8 +54,8 @@ delete_pearl_of = deferred(
 change_pearl_of = deferred(
     "kohakuterrarium.studio.sessions.pearls.changing:change_pearl_of"
 )
-collect_pearls = deferred(
-    "kohakuterrarium.studio.persistence.session_index.pearls.collect:collect_pearls"
+mark_of_pearls = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.mark:mark_of_pearls"
 )
 give_pearl = deferred("kohakuterrarium.studio.sessions.pearls.giving:give_pearl")
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
@@ -92,20 +103,24 @@ def _list_pearls(
     return search_pearls(JoinedIndex(*parts), seconds=READ_SECONDS, **asked)
 
 
-async def pearls_shown(folders: SessionFolders) -> Any:
-    """Every pearl of the caller's sessions as they are now, with what its session is called."""
+def _files_of_workers(service: TerrariumService) -> set[str]:
+    """The names of the copies here of what runs on other machines."""
+    if (mirror := getattr(service, "mirror", None)) is None:
+        return set()
+    homes = graph_homes(service)
+    return {mirror.path_of(one).name for one in homes if homes[one] != HOST_NODE}
 
-    def read() -> Any:
-        parts = [
-            (get_session_index_default(session_dir), owner)
-            for session_dir, owner in folders.listed()
+
+async def pearls_mark(folders: SessionFolders, service: TerrariumService) -> Any:
+    """Another value once a pearl in the caller's folders, or what its session is
+    called, is another."""
+
+    def read() -> list[int]:
+        written = _files_of_workers(service)
+        return [
+            mark_of_pearls(get_session_index_default(folder), written, READ_SECONDS)
+            for folder, _owner in folders.listed()
         ]
-        shelf = collect_pearls(JoinedIndex(*parts), seconds=READ_SECONDS)
-        names = {
-            name: [row.get(field) for field in ("title", "summary", "pwd")]
-            for name, row in shelf.sessions.items()
-        }
-        return shelf.pearls, names
 
     return await run_in_persistence_executor(read)
 
@@ -303,22 +318,27 @@ async def give_pearl_copy(
     creature: str,
     pearl_id: str,
     body: GiveRequest,
-    request: Request,
     user: User = Depends(get_current_user),
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
-) -> dict[str, str]:
+    paths: HostPaths = Depends(get_host_paths),
+) -> GiveAnswer:
     """Copy the newest version, with what a page keeps, to the pearls of the person ``to``.
 
-    The copy is theirs alone, without the conversation and the earlier versions. ``to``
-    in the answer is how they write their name; 404 when nobody has it.
+    They are told of it. The copy is theirs alone, without the conversation and the
+    earlier versions, and has the pictures that it shows; ``pictures`` names those it
+    goes without, and ``away`` the machine that has more and is not connected. 404 when
+    nobody is called ``to``.
     """
     path, _ = await _find(folders, session_name)
-    receiver = await receiver_of(request, body.to)
+    person = await receiver_of(body.to)
+    into = await asyncio.to_thread(folders_of, person, user)
     pearl = path, creature, pearl_id
-    await give_pearl(service, *pearl, receiver.folder, user.username)
-    await receiver.look()
-    return {"to": receiver.user.username}
+    made = await give_pearl(
+        service, *pearl, into.sessions, user.username, reach_of(paths)
+    )
+    await asyncio.to_thread(tell, person, made, user.username)
+    return answer(person, made)
 
 
 @router.delete(_PEARL)

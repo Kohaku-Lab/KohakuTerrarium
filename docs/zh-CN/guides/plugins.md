@@ -117,7 +117,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 ### 插件的设置
 
-配置里的 `options:` 会成为 `__init__` 的参数。要让 KT 检查这些值，并显示在会话的**设置** → **工具与插件**，就在 `option_schema()` 里列出来：
+配置里的 `options:` 会成为 `__init__` 的参数。要让 KT 检查这些值，并显示在会话的**设置** → **工具与插件**和 Studio 里生物的**习惯**中，就在 `option_schema()` 里列出来：
 
 ```python
 class ToolGuard(BasePlugin):
@@ -135,9 +135,28 @@ class ToolGuard(BasePlugin):
         self.set_options({"most": most, "mode": mode})
 ```
 
-- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是数字的范围，`doc` 是旁边的说明文字。
+- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是数字的范围，`label` 是给用户看的名称，`doc` 是旁边的说明文字。包可以带上它们的[其他语言](packages.md#其他语言的选项)。
+- 清空的选项会回到它的 `default`。一段文字（列表里的也一样）最多 256 个字符，除非写了 `max_length`。
 - hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
 - 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。
+
+### 几个插件对用户是同一件事
+
+`group` 相同的插件，在列出或开关插件的每个地方都是一项，里面各有一个开关。KT 自己的 `computer` 与 `browser` 就是这样成为一项的。
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    group = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group` 也是这一项的名称。`group_order` 决定开关的顺序，小的在前。
+- `settings_at` 写设置页里有这个插件所需东西的那一节，KT 的或包加上的都可以，也可写成 `section/card`；这一项会有一个打开它的按钮。
+- 配置、`/plugin <name>` 和 API 仍然各用各的插件名称。
+- Studio 从 `kohaku.yaml` 里的条目列出包的插件：把这三个 key 也写在那里。
+- `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
 
 ### 插件的持久状态
 

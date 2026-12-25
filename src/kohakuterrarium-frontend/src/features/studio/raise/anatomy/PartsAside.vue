@@ -3,7 +3,10 @@
     <div v-if="store.error" class="h-full flex flex-col items-center justify-center gap-2 px-6">
       <span class="i-carbon-warning kt-text-h2 text-coral" />
       <p class="max-w-full kt-text-body text-coral whitespace-pre-line [overflow-wrap:anywhere]">{{ store.error.message || t("studio.common.error") }}</p>
-      <KButton variant="ghost" @click="$emit('retry')">{{ t("common.retry") }}</KButton>
+      <div class="flex flex-wrap justify-center gap-2">
+        <KButton v-if="store.error.code === UNREADABLE" variant="primary" data-test="parts-mend" :disabled="building" @click="$emit('mend', store.error.message)">{{ t("raise.talk.mend") }}</KButton>
+        <KButton variant="ghost" @click="$emit('retry')">{{ t("common.retry") }}</KButton>
+      </div>
     </div>
     <p v-else-if="!store.saved" class="h-full flex items-center justify-center kt-text-body text-warm-500">{{ t("studio.common.loading") }}</p>
     <template v-else>
@@ -11,7 +14,7 @@
       <RunningNote v-else-if="saves" :creatures="[store.name]" :saves="saves" />
       <div v-if="differs" class="kt-v2-line shrink-0 px-4 py-2 border-b flex items-center gap-2 kt-text-caption text-warm-700 dark:text-warm-200" role="status" data-test="files-differ">
         <span class="flex-1 min-w-0">{{ t("raise.differs") }}</span>
-        <button type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="files-take" @click="$emit('take-files')">{{ t("raise.takeFiles") }}</button>
+        <button type="button" class="kt-tap-around shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="files-take" @click="$emit('take-files')">{{ t("raise.takeFiles") }}</button>
       </div>
 
       <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)">
@@ -23,6 +26,7 @@
         </PackageNote>
         <ValidationBanner v-if="store.validationErrors.length" class="m-3" :errors="store.validationErrors" />
         <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :building="building" @open="$emit('open', $event)" @take-back="takeBack" />
+        <slot />
       </div>
 
       <footer v-if="store.dirty" class="kt-v2-line shrink-0 px-4 py-2.5 flex items-center gap-2 border-t" data-test="raise-unsaved">
@@ -52,7 +56,7 @@ import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The side of a creature's page: its parts in words, or one of them (`part`) with its settings; what is to be said of its files, and Save while there is a draft. */
+/** The side of a creature's page: its parts in words, or one of them (`part`) with its settings; what is to be said of its files, and Save while there is a draft. The slot stands below the parts. */
 const props = defineProps({
   part: { type: String, default: "" },
   /** How often it was saved here. */
@@ -67,7 +71,10 @@ const props = defineProps({
   /** Writes the creature; answers whether that worked. */
   save: { type: Function, required: true },
 })
-defineEmits(["open", "retry", "take-files", "copy", "run-team", "discard"])
+defineEmits(["open", "retry", "mend", "take-files", "copy", "run-team", "discard"])
+
+/** The answer for a config that is no YAML mapping. */
+const UNREADABLE = "invalid_config"
 
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()

@@ -252,10 +252,7 @@ class TestEventLoop:
         tid = await mgr.add(t)
         await t.queue.put(None)
         await t.queue.put(TriggerEvent(type="timer", content="real"))
-        for _ in range(50):
-            if mgr._collected:
-                break
-            await asyncio.sleep(0.01)
+        await wait_until(lambda: mgr._collected)
         # Only the real event made it.
         assert len(mgr._collected) == 1
         await mgr.remove(tid)

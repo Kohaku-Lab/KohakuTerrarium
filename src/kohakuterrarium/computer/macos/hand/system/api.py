@@ -8,14 +8,23 @@ from kohakuterrarium.computer.macos.hand.system import (
     core,
     inputs,
     processes,
-    windows,
+    sound,
 )
+from kohakuterrarium.computer.macos.hand.system import windows as window_list
 from kohakuterrarium.computer.macos.hand.system.access import Element
 from kohakuterrarium.computer.macos.hand.system.windows import Box, Shown
 
 _DIALOGS = frozenset({"AXDialog", "AXSystemDialog", "AXFloatingWindow"})
 # A dialog and its window in the list may lie this far apart.
 _NEAR = 4
+# The button of an Open or Save panel that a key stands for: how its window calls it,
+# and its own name, which lies so many levels below the window.
+_PANELS = frozenset({"open-panel", "save-panel"})
+_IN_PANELS = {
+    "escape": ("AXCancelButton", "CancelButton"),
+    "return": ("AXDefaultButton", "OKButton"),
+}
+_DEEP = 3
 
 _sky = core.library("SkyLight", core.PRIVATE)
 _front = core.function(_sky, "_SLPSGetFrontProcess", c_int, c_void_p)
@@ -32,10 +41,12 @@ class MacApi:
     is_held = staticmethod(inputs.is_held)
     is_switching = staticmethod(inputs.is_switching)
     untouched_s = staticmethod(inputs.untouched_s)
-    windows = staticmethod(windows.on_screen)
-    work_area = staticmethod(windows.work_area)
+    windows = staticmethod(window_list.on_screen)
+    work_area = staticmethod(window_list.work_area)
     path = staticmethod(processes.path)
     app_of = staticmethod(processes.app_of)
+    answers_for = staticmethod(processes.answers_for)
+    sounding = staticmethod(sound.programs)
     began = staticmethod(processes.began)
     lineage = staticmethod(processes.lineage)
     running = staticmethod(processes.running)
@@ -48,24 +59,24 @@ class MacApi:
 
     def ids(self) -> set[int]:
         """Every window there is, also those that a program keeps after closing them."""
-        return {window.id for window in windows.everywhere()}
+        return {window.id for window in window_list.everywhere()}
 
     def elsewhere(self) -> list[Shown]:
         """Windows for work that are put away or lie on another Space."""
         there = [
             window
-            for window in windows.everywhere()
+            for window in window_list.everywhere()
             if window.layer == 0 and window.title and not window.seen
         ]
-        kept = windows.on_some_space({window.id for window in there})
+        kept = window_list.on_some_space({window.id for window in there})
         return [w for w in there if w.id in kept or self.is_put_away(w)]
 
     def lookup(self, ids: set[int]) -> list[Shown]:
         """Those of ``ids`` that still are, though none of them has to be in sight."""
         if not ids:
             return []
-        there = [window for window in windows.everywhere() if window.id in ids]
-        kept = windows.on_some_space({w.id for w in there if not w.seen})
+        there = [window for window in window_list.everywhere() if window.id in ids]
+        kept = window_list.on_some_space({w.id for w in there if not w.seen})
         return [w for w in there if w.seen or w.id in kept or self.is_put_away(w)]
 
     def front(self) -> int:
@@ -119,6 +130,20 @@ class MacApi:
         element = self._element(window)
         button = element.child("AXCloseButton") if element is not None else None
         return button is not None and button.press()
+
+    def press_in_panel(self, window: Shown, key: str) -> bool:
+        """Press the button ``key`` stands for in an Open or Save panel; whether it is one.
+
+        Another program of macOS draws such a panel, and keys for this one miss it.
+        """
+        element = self._element(window) if key in _IN_PANELS else None
+        if element is None or element.get("AXIdentifier") not in _PANELS:
+            return False
+        attribute, name = _IN_PANELS[key]
+        button = element.child(attribute) or element.named(name, _DEEP)
+        if button is not None:
+            button.press()
+        return button is not None
 
     def takes_text(self, process: int) -> bool:
         """Whether the field in use can be given text as a whole, without keys."""

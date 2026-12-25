@@ -31,6 +31,7 @@ listed = deferred(f"{ROWS_OF}:listed")
 row_in = deferred(f"{ROWS_OF}:row_in")
 saved_files = deferred(f"{ROWS_OF}:saved_files")
 files_here = deferred(f"{ROWS_OF}:files_here")
+said_open_in = deferred("kohakuterrarium.session.open_elsewhere:said_open_in")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
@@ -87,7 +88,8 @@ def resolve_session(
         return next(by_last_use(sessions))
 
     if not query:
-        found = by_marks(by_last_use(sessions), CurrentEntries(session_root))
+        known = CurrentEntries(session_root)
+        found = by_marks(by_last_use(sessions, known.last_active), known)
         shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
         aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
@@ -213,7 +215,9 @@ def _described(row: "Row", marks: list[str]) -> str:
     said = say(ROWS[damage]) if damage else ""
     machine = ", ".join(row.machines)
     where = say("on {machine}", machine=machine) if machine else ""
-    about = (title, normalize_session_stem(file), used, source, *marks, said, where)
+    opened = said_open_in(row.here) if row.here is not None else ""
+    names = (title, normalize_session_stem(file), used, source)
+    about = (*names, *marks, said, opened, where)
     return "  ".join(str(part) for part in about if part)
 
 

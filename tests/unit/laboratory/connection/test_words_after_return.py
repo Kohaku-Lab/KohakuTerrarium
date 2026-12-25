@@ -1,6 +1,7 @@
 """What a creature says in a channel before the others can listen to it again."""
 
 import asyncio
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,9 +29,11 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumOutputWireAdapter,
 )
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
@@ -189,11 +192,18 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
         await asyncio.sleep(0.3)
         return done
 
+    add = Terrarium.add_creature
+
+    async def add_slowly(engine, *args, **how):
+        # What waited is tried again while its sender is still being built.
+        await asyncio.sleep(0.3)
+        return await add(engine, *args, **how)
+
     monkeypatch.setattr(Terrarium, "adopt_session", adopt_slowly)
+    monkeypatch.setattr(Terrarium, "add_creature", add_slowly)
     app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     async with host_and_worker(tmp_path, monkeypatch) as one:
         _lead, far = await _team(one)
-        TerrariumOutputWireAdapter(one.engine, one.client)
 
         async def say(text):
             engine = one.node.engine
@@ -264,3 +274,57 @@ async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
         await wait_until(lambda: "did not reach" in read_by(far), timeout=10)
         assert "is anybody there" in read_by(far)
         assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []
+
+
+@pytest.mark.parametrize("way", ["directly", "by a wire", "in a channel"])
+async def test_words_have_arrived_when_the_file_of_the_receiver_has_them(
+    tmp_path, monkeypatch, way
+):
+    """Fault: a worker killed just after its answer has lost what nobody sends again."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, far = await _team(one)
+        engine, writes = one.node.engine, threading.Event()
+        # The disk of the worker is slow.
+        far.agent.session_store.submit(writes.wait, 20)
+        if way == "directly":
+            sending = engine._group_link.send(lead, "far", "hello")
+        elif way == "in a channel":
+            message = ChannelMessage("lead", "hello", sender_id=lead.creature_id)
+            sending = send_and_confirm(_channel(engine, "lead")[1], message)
+        else:
+            sending = engine._output_wire_adapter.forward_event(
+                target_name="far",
+                event={"type": "creature_output", "content": "hello"},
+                source_creature_id=lead.creature_id,
+                source_graph_id=lead.graph_id,
+            )
+        sent = asyncio.create_task(sending)
+        await asyncio.wait([sent], timeout=0.5)
+        arrived_early = sent.done()
+        writes.set()
+        assert await sent
+        assert not arrived_early
+        await wait_until(lambda: "hello" in read_by(far))
+
+
+async def test_an_output_is_on_disk_before_its_turn_ends(tmp_path):
+    """Fault: a kill between the end of the turn and the first try loses the output."""
+    node = SimpleNamespace(
+        client_id="w1", register_app_extension=lambda *_: None, request=None
+    )
+    engine = SimpleNamespace(_creatures={})
+    node.unregister_app_extension = node.register_app_extension
+    adapter = TerrariumOutputWireAdapter(engine, node)
+    shelf = MessageShelf(tmp_path / "waiting.db")
+    adapter.keep_on(shelf)
+    sending = adapter.forward_event(
+        target_name="far",
+        event={"content": "hello"},
+        source_creature_id="lead",
+        source_graph_id="graph",
+    )
+    [kept] = shelf.line("output").everything()
+    assert kept.message["body"]["event"] == {"content": "hello"}
+    sending.close()
+    adapter.detach()
+    shelf.close()

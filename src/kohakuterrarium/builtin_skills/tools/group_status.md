@@ -21,11 +21,12 @@ Reports the current graph as the engine sees it.
 
 - Text in sections: Members, Channels, Output wiring, Recent messages,
   Outside the group, Spawnable, Machines. One that does not apply is absent.
-- `idle` waits for work, `busy` is in a turn, `stopped` and `not_started` do
-  not run, `error` failed.
+- `idle` waits for work, and says for how long after some minutes. `busy` is in a
+  turn, `stopped` and `not_started` do not run, `error` failed.
 - `child of <name>` names the creature that spawned a member.
-- A channel line reads `senders → listeners`, with who made it and whether it
-  is closed. A privileged creature sends on it without being named there.
+- A channel line reads `senders → listeners`, with who made it, whether it is
+  closed, and when somebody last wrote there since the server started. A
+  privileged creature sends on it without being named there.
 - An output wire ends with the `[edge_id]` that `group_wire` takes to remove it.
 - A group on several machines is listed whole: `on <machine>` marks a member
   that runs elsewhere. Of a machine that is away you see since when, and what

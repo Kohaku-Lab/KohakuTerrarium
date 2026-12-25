@@ -10,16 +10,22 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 vi.mock("element-plus", () => ({
   ElMessage: { error: vi.fn(), warning: vi.fn() },
 }))
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
 
 import { ElMessage } from "element-plus"
 
 import { UNDO_MS } from "@/features/attention/deleteWithUndo"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import PearlLook from "@/features/canvas/look/PearlLook.vue"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { useAuthStore } from "@/platform/hosts/auth"
+import { useGivenStore } from "@/features/accounts/giving/given"
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import PearlsPage from "./PearlsPage.vue"
 
 const made = (id, session, extra = {}) => ({
@@ -75,6 +81,22 @@ const openSession = (w, id) => w.find(`[data-test="pearl-session-${id}"]`).trigg
 const tile = (w, id) => w.find(`[data-test="pearl-tile-${id}"]`)
 
 describe("PearlsPage", () => {
+  it("shows what is made and deleted elsewhere, and keeps the search", async () => {
+    pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1")]))
+    const w = mount(PearlsPage)
+    await flushPromises()
+    vi.useFakeTimers()
+    await search(w, "harbour")
+    await vi.advanceTimersByTimeAsync(300)
+    pearlsAPI.everywhere.mockResolvedValue(answer([made("d2", "s1")]))
+    tellChanged("pearls")
+    await flushPromises()
+    expect(tile(w, "d1").exists()).toBe(false)
+    expect(tile(w, "d2").exists()).toBe(true)
+    expect(pearlsAPI.everywhere.mock.lastCall[0]).toMatchObject({ search: "harbour" })
+    w.unmount()
+  })
+
   it("shows what each pearl is and keeps asking while sessions are left to read", async () => {
     const image = made("i1", "s 2", { kind: "image", artifact: "generated/ü 1.png", excerpt: "" })
     let last
@@ -100,22 +122,27 @@ describe("PearlsPage", () => {
   })
 
   it("says who gave a pearl, which has no conversation to go to", async () => {
-    const found = answer([made("d1", "s1"), made("g1", "pearl_1", { made_by: "user" })])
+    const found = answer([
+      made("d1", "s1"),
+      made("g1", "pearl_1", { made_by: "user" }),
+      made("e1", "s1", { by: "mira" }),
+    ])
     found.sessions.pearl_1 = { name: "pearl_1", given: { kind: "pearl", by: "mira" } }
     pearlsAPI.everywhere.mockResolvedValue(found)
-    const auth = useAuthStore()
-    auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
-    auth.sameOriginUser = { id: 2, username: "jo" }
+    useGivenStore().people = ["mira"]
     const w = mount(PearlsPage)
     await flushPromises()
     expect(tile(w, "g1").text()).toContain("From mira")
+    expect(tile(w, "e1").text()).toContain("mira")
     const offered = (id) =>
       ["session", "give", "delete"].filter((act) =>
         w.find(`[data-test=pearl-${act}-${id}]`).exists(),
       )
     expect(offered("g1")).toEqual(["give", "delete"])
     expect(offered("d1")).toEqual(["session", "give", "delete"])
-    auth.sameOriginUser = null
+    const from = (id) => tile(w, id).findComponent(PearlLook).props("from")
+    expect(from("g1")).toEqual({ session: "pearl_1", creature: "lead" })
+    useGivenStore().people = []
     await flushPromises()
     expect(offered("d1")).toEqual(["session", "delete"])
   })

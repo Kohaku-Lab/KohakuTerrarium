@@ -259,10 +259,9 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, (PLUGIN,))
     if not source.modules.known(entry):
         return Reading(_unread(source, entry), rows)
-    on = sum(bool(r.on) for r in rows)
-    return Reading(
-        say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
-    )
+    switches = [row.on for row in rows if row.on is not None]
+    said = say("{on} of {all} on", on=sum(switches), all=len(switches))
+    return Reading(said if switches else say(NONE), rows)
 
 
 def _tools(source: Source, entry: "Entry") -> Reading:
@@ -374,15 +373,20 @@ def _mcp(source: Source, entry: "Entry") -> Reading:
     return Reading(str(own) if own else say(NONE), rows)
 
 
+def look_key(name: str) -> str:
+    """The key of the row of a display setting. The layout is not stepped through: another
+    one may have no Settings page."""
+    return f"pick:{name}" if name == LAYOUT else name
+
+
 def _look(source: Source, entry: "Entry") -> Reading:
     rows = []
     for item in source.shell.settings.items_of("display"):
         [[name, options]] = item["choices"]
         now, about = item["chosen"][name], item.get("detail") or ""
         if name == LAYOUT:
-            # not stepped through: another layout may have no Settings page
             shown = option_name(name, now)
-            row = Row(item["label"], shown, action=f"pick:{name}", enter="choose")
+            row = Row(item["label"], shown, action=look_key(name), enter="choose")
         else:
             choice = Choice(name, tuple(options), now, option_name(name, now))
             row = Row(item["label"], about, choice=choice)

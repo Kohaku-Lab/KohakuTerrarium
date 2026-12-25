@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden" data-test="studio-create">
-    <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4">
+    <header class="kt-v2-line border-b shrink-0 h-12 [@media(pointer:coarse)]:h-14 flex items-center gap-2 px-4">
       <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
       <span class="text-warm-400">/</span>
       <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>
@@ -104,6 +104,7 @@ import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import CreatePreview from "@/features/studio/app/create/CreatePreview.vue"
 import { modelSelector, usableFirst } from "@/features/studio/creature/modelChoice"
 import LimitedCodeNote from "@/features/studio/common/LimitedCodeNote.vue"
+import { toOwnProject } from "@/features/studio/app/ownProject"
 import { CREATURE_ICON, MODULE_KINDS } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -274,6 +275,12 @@ async function create() {
 }
 
 onMounted(async () => {
+  try {
+    if (!props.into) await toOwnProject(ws)
+    if (!nameTouched.value) name.value = suggestName(kindSel.value)
+  } catch (err) {
+    createError.value = err?.message || String(err)
+  }
   try {
     models.value = usableFirst(await catalogAPI.models())
   } catch {

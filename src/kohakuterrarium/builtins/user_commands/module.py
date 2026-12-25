@@ -11,14 +11,14 @@ import yaml
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.origins import said_origin
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.tools.switch import (
     agent_tool_inventory,
+    native_tool_inventory,
     subagent_inventory,
     switch_subagent,
     switch_tool,
-    tool_switch_state,
 )
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.user_command.base import (
@@ -95,8 +95,8 @@ def _inventory(agent: Any) -> list[dict[str, Any]]:
     """Return normalized records for every configurable module type."""
     out: list[dict[str, Any]] = []
     out.extend(_inventory_plugins(agent))
-    out.extend(_inventory_native_tools(agent))
-    out.extend(_inventory_tools(agent))
+    out.extend(_as_modules("native_tool", native_tool_inventory(agent)))
+    out.extend(_as_modules("tool", agent_tool_inventory(agent)))
     out.extend(subagent_inventory(agent))
     return out
 
@@ -110,60 +110,33 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "type": "plugin",
             "name": entry["name"],
             "description": entry.get("description", "") or "",
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("schema", {}) or {},
             "options": entry.get("options", {}) or {},
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            "group": entry.get("group", ""),
+            "group_order": entry.get("group_order", 0),
+            "standing": entry.get("standing", ""),
         }
         for entry in mgr.list_plugins_with_options()
     ]
 
 
-def _inventory_native_tools(agent: Any) -> list[dict[str, Any]]:
-    registry = getattr(agent, "registry", None)
-    helper = getattr(agent, "native_tool_options", None)
-    if registry is None:
-        return []
-    out: list[dict[str, Any]] = []
-    for name in sorted(registry.list_tools()):
-        tool = registry.get_tool(name)
-        if tool is None or not getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(type(tool), "provider_native_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        values = helper.get(name) if helper and schema else {}
-        state = tool_switch_state(agent, name)
-        out.append(
-            {
-                "type": "native_tool",
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "schema": schema or {},
-                "options": values or {},
-                "enabled": state["enabled"],
-                "origin": state["origin"],
-                "priority": None,
-            }
-        )
-    return out
-
-
-def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
+def _as_modules(kind: str, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
-            "type": "tool",
+            "type": kind,
             "name": entry["name"],
             "description": entry.get("description", ""),
+            "description_i18n": entry.get("description_i18n", {}),
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
             "origin": entry.get("origin"),
             "priority": None,
         }
-        for entry in agent_tool_inventory(agent)
+        for entry in tools
     ]
 
 
@@ -222,12 +195,21 @@ def _render_list(say: Say, agent: Any, rest: list[str]) -> str:
     if plugins:
         out.append(say("Plugins"))
         for label, want in (("Enabled", True), ("Disabled", False)):
-            group = sorted((m for m in plugins if m["enabled"] is want), key=_sort_key)
-            if not group:
+            # an entry of several plugins is on while one of them is
+            entries = [
+                entry
+                for entry in together(sorted(plugins, key=_sort_key))
+                if any(m["enabled"] for m in entry) is want
+            ]
+            if not entries:
                 continue
             out.append(f"  {say(label)}:")
-            for m in group:
-                out.append(_format_row(say, m))
+            for entry in entries:
+                if entry[0].get("group"):
+                    out.append(f"    {ModuleWords(entry[0], say.language).group}:")
+                for m in entry:
+                    indent = "  " if m.get("group") else ""
+                    out.append(indent + _format_row(say, m))
 
     if native_tools:
         if plugins:
@@ -292,8 +274,12 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
     if origin := said_origin(m, say):
         out.append("  " + say("from {origin}", origin=origin))
     words = ModuleWords(m, say.language)
+    if words.group:
+        out.append("  " + say("part of {name}", name=words.group))
     if words.about:
         out.append(f"  {words.about}")
+    if words.standing:
+        out.append(f"  {words.standing}")
 
     if not schema:
         out.append("")
@@ -308,12 +294,12 @@ def _render_show_module(say: Say, m: dict[str, Any]) -> str:
         choices = spec.get("values")
         choice_part = f": {', '.join(map(str, choices))}" if choices else ""
         current = options.get(key, spec.get("default"))
-        label = words.option(key, "label") or spec.get("label")
+        label = words.option(key, "label", spec)
         out.append(
             f"    {key}  [{say(kind)}{choice_part}]" + f"  {label or ''}".rstrip()
         )
         out.append(f"      = {current!r}")
-        if doc := words.option(key, "doc") or spec.get("doc"):
+        if doc := words.option(key, "doc", spec):
             out.append(f"      {doc}")
         for value, reason in (spec.get("disabled_values") or {}).items():
             out.append(
@@ -648,7 +634,7 @@ def _build_yaml_template(say: Say, m: dict[str, Any], schema: dict[str, Any]) ->
         kind = spec.get("type", "string")
         choices = spec.get("values")
         choice_part = f"  ({', '.join(map(str, choices))})" if choices else ""
-        if doc := words.option(key, "doc") or spec.get("doc"):
+        if doc := words.option(key, "doc", spec):
             lines.append(f"# {doc}")
         lines.append("# " + say("kind: {kind}", kind=f"{kind}{choice_part}"))
         current = options.get(key, spec.get("default"))

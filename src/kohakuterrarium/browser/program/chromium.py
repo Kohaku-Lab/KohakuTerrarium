@@ -13,6 +13,7 @@ from kohakuterrarium.browser.program.playwright import PlaywrightFiles
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import continue_file, unpack
 from kohakuterrarium.utils.fetching.once import Report
+from kohakuterrarium.utils.file.atomic import move_to
 
 # Megabytes to download, by system.
 SIZES = {"win": 332, "mac": 204, "linux": 218}
@@ -22,7 +23,7 @@ _NAMES = {
 }
 _LINUX_NAMES = ("chrome-linux*/chrome",)
 _BUILD = re.compile(r"chromium v(\d+)")
-_ADDRESS = re.compile(r"Download (?:url|fallback \d+):\s+(https://\S+chrom\S+\.zip)")
+_ADDRESS = re.compile(r"Download (?:url|fallback \d+):\s+(https?://\S+chrom\S+\.zip)")
 _LACKS = "error while loading shared libraries"
 _MB = 1_000_000
 
@@ -71,7 +72,7 @@ class ChromiumFiles:
             unpack(archive, fresh)
         finally:
             archive.unlink(missing_ok=True)
-        fresh.rename(target)
+        move_to(fresh, target)
 
     def _drop_older(self, keep: Path) -> None:
         for build in self._folder.glob("chromium-*"):

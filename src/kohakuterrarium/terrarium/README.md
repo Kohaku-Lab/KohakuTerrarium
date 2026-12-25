@@ -89,6 +89,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  replication.py  channels.py  runtime_options.py
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
+├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
 ├── root.py                assign_root privileged-node promotion
@@ -127,7 +128,8 @@ itself and on everything below it (`graph/ownership.py`), a privileged one on
 the whole graph except other privileged creatures, and it sends on every channel
 without a send edge. How far a team may grow is
 in `spawn/budget.py`: how many creatures may live below one, by its generation.
-`spawn/settings.py` holds the numbers of the whole KT.
+`spawn/settings.py` holds the numbers of the whole KT, and `spawn/answer.py` knows
+whether a creature has answered its creator, who is told when it never will.
 
 ## Key entry points
 

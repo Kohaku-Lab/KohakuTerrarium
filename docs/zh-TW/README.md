@@ -96,6 +96,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 
 **自己動手做**
 
+- [養一隻生物](guides/raising-creatures.md)：在 Studio 說出它要做什麼、試用、說哪裡不對，然後執行。
 - [做一隻生物](guides/creatures.md)：寫提示詞、選工具、子代理和模型，再分享給別人。
 - [生態瓶](guides/terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線，以及在執行中增加或減少成員。
 - [設定檔](guides/configuration.md)：依你想做的事，說明生物的設定檔怎麼寫。

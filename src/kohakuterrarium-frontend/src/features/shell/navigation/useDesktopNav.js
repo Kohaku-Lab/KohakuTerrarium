@@ -2,14 +2,13 @@ import { onBeforeUnmount } from "vue"
 
 import { pruneTrail, stepTo } from "@/platform/navigation/stack"
 import { usePageNav } from "@/features/shell/navigation/usePageNav"
-import { goStudio, useStudioRoute } from "@/features/shell/rail/useOpenStudio"
+import { isStudioPage, showStudioPage, studioPage } from "@/features/shell/navigation/studioPages"
+import { useStudioRoute } from "@/features/shell/rail/useOpenStudio"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { setPages } from "@/platform/navigation/touchHistory"
-
-const STUDIO = "in-studio:"
 
 /**
  * Let the browser's Back and Forward move through the pages, sessions and places of Studio
@@ -25,14 +24,10 @@ export function useDesktopNav() {
   // The tabs side by side on the screen, before the last change.
   let beside = []
 
-  const isOpen = (id) => typeof id === "string" && (id.startsWith(STUDIO) || tabs.isOpen(id))
+  const isOpen = (id) => isStudioPage(id) || (typeof id === "string" && tabs.isOpen(id))
 
   function show(id) {
-    if (id.startsWith(STUDIO)) {
-      goStudio(JSON.parse(id.slice(STUDIO.length)))
-      setAppMode("studio")
-      return
-    }
+    if (isStudioPage(id)) return showStudioPage(id)
     setAppMode("terrarium")
     tabs.activateTab(id)
   }
@@ -59,7 +54,7 @@ export function useDesktopNav() {
   usePageNav({
     shown: () => {
       if (ended || !tabs.activeId) return null
-      return appMode.value === "studio" ? STUDIO + JSON.stringify(route.value) : tabs.activeId
+      return appMode.value === "studio" ? studioPage(route.value) : tabs.activeId
     },
     open: () => tabs.tabs.map((tab) => tab.id).join(","),
     restore,

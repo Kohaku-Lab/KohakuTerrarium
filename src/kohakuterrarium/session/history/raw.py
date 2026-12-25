@@ -5,6 +5,8 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, TypeAlias
 
+from kohakuterrarium.session.given import WRITTEN_BY
+
 BranchView: TypeAlias = Mapping[int | str, int | str]
 
 
@@ -232,14 +234,17 @@ def append_user_event_pair(
     """Append the input pair and return the canonical user-message key and ID.
 
     ``replaces`` names the turn and branch whose message this one stands in
-    for; the pair keeps that message's ``source``.
+    for; the pair keeps that message's ``source``, and who wrote it when the words are
+    the same.
 
     The returned identity does not acknowledge a cache flush or durable commit.
     """
-    if replaces is not None and "source" not in payload:
-        replaced = store.user_message_events(agent_name, *replaces)
-        if replaced and replaced[-1].get("source"):
-            payload = {**payload, "source": replaced[-1]["source"]}
+    if replaces is not None:
+        for replaced in store.user_message_events(agent_name, *replaces)[-1:]:
+            kept = ["source"]
+            if replaced.get("content") == payload.get("content"):
+                kept.append(WRITTEN_BY)
+            payload = {k: replaced[k] for k in kept if replaced.get(k)} | payload
     store.append_event(
         agent_name,
         "user_input",

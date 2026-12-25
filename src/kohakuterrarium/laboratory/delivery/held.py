@@ -53,7 +53,7 @@ class HeldMessages:
     def __init__(
         self,
         deliver: Callable[[Any, Any], Awaitable[Delivery]],
-        give_up: Callable[[Any, Any], bool],
+        give_up: Callable[[Any, Any], Awaitable[bool]],
         *,
         pack: Pack | None = None,
         unpack: Unpack | None = None,
@@ -68,6 +68,8 @@ class HeldMessages:
         self._queues: dict[Hashable, deque[_Waiting]] = {}
         self._pumps: dict[Hashable, asyncio.Task] = {}
         self._away: set[Hashable] = set()
+        # Targets whose messages go to another one once the first is no longer on its way.
+        self._moves: dict[Hashable, Hashable] = {}
         self._soon = asyncio.Event()
 
     @property
@@ -129,6 +131,22 @@ class HeldMessages:
                 return True
         return False
 
+    def move(self, target: Hashable, new: Hashable) -> None:
+        """Send what waits for ``target`` to ``new`` from now on."""
+        queue = self._queues.get(target)
+        if not queue:
+            return
+        if queue[0].on_its_way:
+            self._moves[target] = new
+            return
+        while queue:
+            waiting = queue.popleft()
+            before, line = waiting.number, self._line
+            if before is not None and line is not None:
+                waiting.number = line.put(self._pack(new, waiting.message))
+                line.take_off(before)
+            self._enqueue(new, waiting)
+
     def put(
         self, target: Hashable, message: Any, number: int | None = None
     ) -> asyncio.Future[Delivery]:
@@ -146,12 +164,16 @@ class HeldMessages:
     def _put(
         self, target: Hashable, message: Any, number: int | None
     ) -> asyncio.Future[Delivery]:
-        loop = asyncio.get_running_loop()
-        waiting = _Waiting(message, loop.create_future(), number)
+        future = asyncio.get_running_loop().create_future()
+        waiting = _Waiting(message, future, number)
+        self._enqueue(target, waiting)
+        return waiting.first_answer
+
+    def _enqueue(self, target: Hashable, waiting: _Waiting) -> None:
         self._queues.setdefault(target, deque()).append(waiting)
         if target not in self._pumps:
-            self._pumps[target] = loop.create_task(self._pump(target))
-        return waiting.first_answer
+            pump = asyncio.get_running_loop().create_task(self._pump(target))
+            self._pumps[target] = pump
 
     async def _pump(self, target: Hashable) -> None:
         queue = self._queues[target]
@@ -161,6 +183,9 @@ class HeldMessages:
                 if (outcome := await self._try(target, queue[0])) is not Delivery.HELD:
                     self._away.discard(target)
                     self._end(queue.popleft(), outcome)
+                    self._move_on(target)
+                    continue
+                if self._move_on(target):
                     continue
                 if target not in self._away:
                     logger.info("target is away, messages wait", target=str(target))
@@ -171,20 +196,28 @@ class HeldMessages:
                     await asyncio.wait_for(soon.wait(), self._retry_seconds)
         finally:
             self._away.discard(target)
+            self._moves.pop(target, None)
             del self._pumps[target], self._queues[target]
+
+    def _move_on(self, target: Hashable) -> bool:
+        """Do a :meth:`move` that had to wait; whether there was one."""
+        if target not in self._moves:
+            return False
+        self.move(target, self._moves.pop(target))
+        return True
 
     async def _try(self, target: Hashable, waiting: _Waiting) -> Delivery:
         """Deliver a message, or tell its sender; HELD when neither is possible yet."""
         try:
             if self._is_gone(waiting):
                 return Delivery.WITHDRAWN
+            waiting.on_its_way = True
             if not waiting.lost:
-                waiting.on_its_way = True
                 outcome = await self._deliver(target, waiting.message)
                 if outcome is not Delivery.LOST or not waiting.first_answer.done():
                     return outcome
                 waiting.lost = True
-            told = self._give_up(target, waiting.message)
+            told = await self._give_up(target, waiting.message)
             return Delivery.LOST if told else Delivery.HELD
         except Exception:
             logger.exception("message not delivered", target=str(target))

@@ -153,13 +153,13 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         # Past the rail to the page, a look inside the session and back, and into it.
         go_to("[data-test=skip]", "Shift+Tab")
         page.keyboard.press("Enter")
-        go_to(".kt-lab-tile")
+        go_to("[data-test=lab-tile-look]")
         page.keyboard.press("Enter")
         comes_to("[data-test=lab-back]")
         page.wait_for_timeout(300)
         assert has_focus("[data-test=lab-back]")
         page.keyboard.press("Escape")
-        comes_to(".kt-lab-tile")
+        comes_to("[data-test=lab-tile-look]")
         go_to("[data-test=lab-tile-open]")
         page.keyboard.press("Enter")
         comes_to("textarea")
@@ -187,6 +187,15 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         hears("status", "Blue it is.")
         comes_to("[data-test=v2-composer-area] textarea")
 
+        # The row of a call opens and closes, with whatever else is in it beside that.
+        row = "[data-testid=tool-toggle]"
+        go_to(row, "Shift+Tab")
+        for key, is_open in (("Enter", "true"), ("Space", "false")):
+            page.keyboard.press(key)
+            page.locator(f"{row}[aria-expanded={is_open}]").first.wait_for()
+        assert unheard(page) == []
+        go_to("[data-test=v2-composer-area] textarea")
+
         # To another creature of the team and back.
         for name in ("Ren", first):
             go_to(f"[data-test='switch-{name}']", "Shift+Tab")
@@ -198,7 +207,8 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         go_to("[data-test=v2-tab-graph]", "ArrowRight")
         page.keyboard.press("Enter")
         page.locator(".vue-flow__node").nth(3).wait_for(timeout=30_000)
-        go_to(".kt-graph-canvas")
+        # A reader passes the arrows on for a toolbar in an application, not for one itself.
+        go_to("[role=application] [role=toolbar].kt-graph-canvas")
         walk_to("Mika")
         go_to("[data-port=hear]")
         page.keyboard.press("Enter")
@@ -221,6 +231,18 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         assert (
             on_node().endswith("Otto") or creature("Otto")["creature_id"] in on_node()
         )
+
+        # The bus and the log: rows that hold buttons, and lines that say the same.
+        page.get_by_role("radio", name="Bus").press("Space")
+        page.get_by_role("button", name="plan", exact=True).press("Enter")
+        comes_to(".kt-graph-opened textarea")
+        page.keyboard.press("Escape")
+        comes_to("[aria-label=plan]")
+        assert unheard(page) == []
+        page.locator("[data-test=v2-tab-debug]").press("Enter")
+        page.get_by_role("tab", name="Logs").press("Enter")
+        page.locator("[data-index]").first.wait_for(timeout=30_000)
+        assert unheard(page) == []
 
         # The phone: a page over a sheet over the conversation, and the way back.
         page = browser.new_page(locale="en-US", **SCREENS[1][2])

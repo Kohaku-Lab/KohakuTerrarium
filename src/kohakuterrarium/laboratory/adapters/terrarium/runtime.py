@@ -61,7 +61,6 @@ from kohakuterrarium.terrarium.service.service import (
     creature_to_info,
 )
 from kohakuterrarium.terrarium.session.autosession import end_failed_session
-from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.service.wire import (
     pack_channel_info,
     pack_connection_result,
@@ -324,6 +323,12 @@ class TerrariumRuntimeAdapter:
             await self.prepare_model(model)
         return model
 
+    async def host_compact_when_idle(self) -> int:
+        """From how many tokens on the host has idle conversations compacted."""
+        if self._identity_cache is None:
+            return 0
+        return await self._identity_cache.get_compact_when_idle()
+
     async def host_summary_settings(self) -> SummarySettings:
         """How the host has sessions summarized, with what building its model needs."""
         if self._identity_cache is None:
@@ -430,12 +435,10 @@ class TerrariumRuntimeAdapter:
                 strict=bool(body.get("strict", True)),
                 start=bool(body.get("start", True)),
                 session=True if persist else False,
+                session_name=str(body.get("session_name") or ""),
                 io="hosted",
                 settings={"defaults": defaults} if defaults else None,
             )
-        store = self._engine._session_stores.get(graph.graph_id)
-        if store is not None and (name := body.get("session_name")):
-            write_name(store.meta, str(name), chosen=False)
         members = self._members_of(graph.graph_id)
         if defaults:
             await self._start_recipe(members, graph.graph_id)
@@ -607,7 +610,10 @@ class TerrariumRuntimeAdapter:
 
             case "rename_channel":
                 name = await self._engine.rename_channel(
-                    msg.body["graph_id"], msg.body["name"], msg.body["new_name"]
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    msg.body["new_name"],
+                    team=msg.body.get("team", ()),
                 )
                 return {"name": name}
 
@@ -652,6 +658,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["sender_id"],
                     msg.body["receiver_id"],
                     channel=msg.body.get("channel"),
+                    heard_elsewhere=msg.body.get("heard_elsewhere") or (),
                 )
                 return {"result": pack_disconnection_result(result)}
 

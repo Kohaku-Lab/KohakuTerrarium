@@ -24,6 +24,9 @@ shared folders and belong to the first active administrator: `api/boot_restore.p
 in the list of what runs which node brings a session back (only in `required` mode; in
 `optional` the sessions stay with callers without a login), `api/managers/keeper.py` and
 `api/link/door.py` do the same for the others. With accounts off, all is as before.
+`carry_over.py` copies the projects, marks, preferences and the records of Studio to where they
+are used when that changes (at the start of the server, at a switch, when the administrator is made),
+and notes in `users/carried_over.json` who has them and what went along.
 
 `login_tries.py` makes the next login with a name wait after five wrong passwords in a
 row, longer each time up to a minute. It counts by name, whether the account exists or
@@ -32,12 +35,16 @@ not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
 `logins.py` knows where an account is logged in: browsers (rows of `sessions.py`), programs
 (a login of the kind `api`, which has a token and a cookie session of its own) and the API
 tokens the user made. A new password ends the other browsers with their sockets and leaves
-programs and tokens, which the answer lists; `login_routes.py` has the routes. `contact` in
+programs and tokens, which the answer lists; `login_routes.py` has the routes.
+`unsaved_logins.py` keeps a login in memory while the disk is full: every question about
+sessions and tokens looks there first, `account_changes.py` saves it once there is room, and
+the audit counts what is left. `db.py` then gives a connection that only reads. `contact` in
 `config.py` is the one line that says whom to ask, public and written by an administrator
 (`contact_routes.py`). `host_paths.py` gives each account a Studio project of its own; the
 one of the first administrator is the project of the server. How a copy of a session or a
-Pearl goes to another person: `api/receiver.py` finds the folder of a user name, and
-`studio/persistence/giving.py` and `studio/sessions/pearls/giving.py` write the copy there.
+Pearl goes to another person: `api/given/receiver.py` finds the folders of a user name and tells
+that person, and `studio/persistence/giving/` and `studio/sessions/pearls/giving.py` write
+the copy there.
 
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the

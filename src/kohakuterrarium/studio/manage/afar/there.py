@@ -1,9 +1,11 @@
 """What a machine does for a manager that lives on another one."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar.rows import (
     EXCHANGE,
@@ -11,6 +13,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
     pearls_of,
     timed,
 )
+from kohakuterrarium.studio.manage.changed.folders import changed_since
 from kohakuterrarium.studio.manage.unattended import STARTED_BY, started_by, ungate
 from kohakuterrarium.studio.manage.watch.ears import tell_ears
 from kohakuterrarium.terrarium.multi_node.group.node import RemoteSender
@@ -50,6 +53,14 @@ async def graphs(
     return rows
 
 
+@node_op("manage.changed")
+async def changed(
+    service: Any, *, folders: list[str], since: float
+) -> list[dict[str, Any]]:
+    """What was committed and written in folders of this machine after ``since``."""
+    return await asyncio.to_thread(changed_since, folders, since)
+
+
 @node_op("manage.write")
 async def write(
     service: Any,
@@ -74,6 +85,7 @@ async def write(
                 await service.engine.start(creature_id)
             source = RemoteSender(sender)
             deliver_direct(source, creature, text, kind, other_machine=True)
+    await until_kept(creature.agent)
     asks = question is not None and not question.is_approval
     return {
         "busy": busy,

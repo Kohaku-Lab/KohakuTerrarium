@@ -81,11 +81,14 @@ src/kohakuterrarium-frontend/src/
 | 部分 | 用途 |
 | --- | --- |
 | `ChatColumn.vue` | 開著的工作階段：對話、問題、佇列和輸入框。工作階段頁面、兩欄聊天、工作區、圖上的節點、Studio 的對話、手機和 VS Code 都用它 |
-| `SavedConversation.vue` | 歷史裡的工作階段，只能閱讀，桌面和手機共用 |
+| `SavedConversation.vue` | 歷史裡的工作階段，只能閱讀，桌面和手機共用。圖片、改動和珍珠由 `features/history/viewer/saved/` 找出來 |
 | `features/session/side/ConversationPeekSide.vue` | 在聊天旁邊看另一段對話 |
 
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
 `draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/session/chat/ChatComposer.vue`。
+
+紀錄接替即時串流時，每一列沿用原本的訊息物件（`chat/store/continuedRows.js`），讀者打開或選取的東西都留著。所以列的狀態不要用訊息的
+id 來存。
 
 ## 檔案放哪裡
 
@@ -105,6 +108,10 @@ src/kohakuterrarium-frontend/src/
 - `platform/announce/say.js` 的 `say(text)` 會排隊等候，`{ urgent: true }` 會打斷：只用在問題、核准和拒絕。
 - 進行中的回答以整段說出，長段落分成句子，程式碼和表格一次說完（`features/session/chat/spokenPieces.js`）。一直沒有內容時，
   偶爾會說仍在進行。
+- 閱讀器對按鈕只唸名稱，所以控制項裡不放別的控制項。整列都能按的列，第一個子元素是蓋住整列的
+  `RowButton`（`design/`），列裡其他按鈕和它並排。
+- 方向鍵在頁面裡另有用途的地方，取得焦點的是放在 `application` 裡的 `toolbar`（關係圖就是）：Orca 在 `application` 裡面會把
+  方向鍵交給頁面，`application` 自己取得焦點時則什麼都不說。
 - 一個頁面只有一個 `main`。疊在上面的東西打開時取得焦點，關閉時交還。
 
 ## 文字大小

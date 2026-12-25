@@ -24,6 +24,7 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model, unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
@@ -115,7 +116,10 @@ class StudioIdentityAdapter:
             case "get_compact_model":
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)
-                return {"model": get_compact_model()}
+                return {
+                    "model": get_compact_model(),
+                    "when_idle": get_compact_when_idle(),
+                }
             case "get_session_summary":
                 if msg.sender_node != HOST_NODE_ID:
                     self._lending.note_work(msg.sender_node)

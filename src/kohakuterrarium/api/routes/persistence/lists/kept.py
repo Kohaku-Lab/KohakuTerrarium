@@ -50,14 +50,15 @@ def kept_names(
     The sessions whose ``session_key`` is in ``but`` are left out unopened.
     """
     names = {
-        normalize_session_stem(Path(path)): {"kind": STUDIO, "id": folder}
-        for path, folder in Records.at(session_dir).sessions().items()
-        if session_key(path) not in but
+        name: {"kind": STUDIO, "id": folder}
+        for name, folder in raised_now(session_dir, but=but).items()
     }
     here = file_key(session_dir)
     for path, by in kept_files():
         key = session_key(path)
-        if key in but or os.path.dirname(key) != here:
+        name = normalize_session_stem(path)
+        # The records of Studio know a creature by the name it has now.
+        if name in names or key in but or os.path.dirname(key) != here:
             continue
         keeper: dict[str, str] | None = by
         try:
@@ -65,8 +66,29 @@ def kept_names(
         except Exception:  # noqa: BLE001 - it is just being loaded, by its keeper
             pass
         if keeper is not None:
-            names[normalize_session_stem(path)] = keeper
+            names[name] = keeper
     return names
 
 
-__all__ = ["kept_names"]
+def raised_now(session_dir: str | Path, *, but: Collection[str] = ()) -> dict[str, str]:
+    """The sessions in the folder that Studio goes on with, and the creature's folder."""
+    return {
+        normalize_session_stem(Path(path)): folder
+        for path, folder in Records.at(session_dir).sessions().items()
+        if session_key(path) not in but
+    }
+
+
+def raised_in(made: dict[str, str] | None, now: str | None) -> dict[str, Any] | None:
+    """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``.
+
+    ``now`` is its folder when Studio goes on with this very session.
+    """
+    if not made:
+        return None
+    folder = now or made["folder"]
+    name, part = Path(folder).name, made["part"]
+    return {"creature": name, "folder": folder, "part": part, "now": bool(now)}
+
+
+__all__ = ["kept_names", "raised_in", "raised_now"]

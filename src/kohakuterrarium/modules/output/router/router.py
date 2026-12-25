@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.router.delivery import OutputDeliveryMixin
 from kohakuterrarium.modules.output.router.interactive import (
     OutputRouterInteractiveMixin,
 )
@@ -33,6 +34,7 @@ def _whole_draft(before: dict | None, report: dict) -> dict | None:
 
 
 class OutputRouter(
+    OutputDeliveryMixin,
     OutputRouterParseEventMixin,
     OutputRouterInteractiveMixin,
     OutputRouterWidgetsMixin,
@@ -46,6 +48,7 @@ class OutputRouter(
         named_outputs: dict[str, OutputModule] | None = None,
     ):
         """Initialize output targets and interactive state."""
+        self._init_delivery_state()
         self.default_output = default_output
         self.named_outputs = named_outputs or {}
 
@@ -202,18 +205,11 @@ class OutputRouter(
 
     async def _fan_event_to_outputs(self, event: OutputEvent) -> None:
         """Fan a typed event to outputs while isolating renderer failures."""
-        targets = [self.default_output, *self._secondary_outputs]
-        for target in targets:
+        for target in (self.default_output, *self._secondary_outputs):
             try:
-                await target.emit(event)
-            except Exception as e:  # pragma: no cover — defensive
-                logger.warning(
-                    "output emit failed",
-                    output=type(target).__name__,
-                    event_type=event.type,
-                    error=str(e),
-                    exc_info=True,
-                )
+                await self.give(target, "emit", event)
+            except Exception as e:
+                self.output_failed(target, "emit", e)
 
     def _dispatch_activity_event(self, event: OutputEvent) -> None:
         """Synchronously dispatch activity events through legacy renderer hooks."""
@@ -221,22 +217,12 @@ class OutputRouter(
             return
         detail = event.content if isinstance(event.content, str) else ""
         metadata = event.payload or None
-        targets = [self.default_output, *self._secondary_outputs]
-        for target in targets:
-            # One renderer failure must not prevent delivery to remaining targets.
-            try:
-                if metadata and hasattr(target, "on_activity_with_metadata"):
-                    target.on_activity_with_metadata(event.type, detail, metadata)
-                else:
-                    target.on_activity(event.type, detail)
-            except Exception as exc:  # pragma: no cover - defensive
-                logger.warning(
-                    "Output target raised in dispatch",
-                    output=type(target).__name__,
-                    event_type=event.type,
-                    error=str(exc),
-                    exc_info=True,
-                )
+        for target in (self.default_output, *self._secondary_outputs):
+            if metadata and hasattr(target, "on_activity_with_metadata"):
+                hook = "on_activity_with_metadata"
+                self.show(target, hook, event.type, detail, metadata)
+            else:
+                self.show(target, "on_activity", event.type, detail)
 
     def notify_activity(
         self, activity_type: str, detail: str, metadata: dict | None = None
@@ -259,61 +245,44 @@ class OutputRouter(
         logger.debug("Output router started")
 
     async def stop(self) -> None:
-        """Stop the router and output modules."""
+        """Stop every output, then raise the first fault.
+
+        Secondaries carry state too, such as the queued writes of a SessionOutput.
+        """
         await self._clear_model_recovery()
-        for name, output in self.named_outputs.items():
-            await output.stop()
-            logger.debug("Named output stopped", output_name=name)
-        await self.default_output.stop()
-        # Secondaries carry state too (e.g. SessionOutput's write-behind
-        # queue); skipping them would drop queued writes at shutdown.
-        for output in self._secondary_outputs:
-            await output.stop()
+        named = self.named_outputs.values()
+        outputs = (*named, self.default_output, *self._secondary_outputs)
+        await self.give_all(outputs, "stop")
         logger.debug("Output router stopped")
 
     async def flush(self) -> None:
         """Flush output modules."""
-        await self.default_output.flush()
-        for output in self.named_outputs.values():
-            await output.flush()
-        for output in self._secondary_outputs:
-            await output.flush()
+        await self.give_all(self._outputs(), "flush")
+
+    def _outputs(self) -> tuple[OutputModule, ...]:
+        named = self.named_outputs.values()
+        return (self.default_output, *named, *self._secondary_outputs)
 
     async def on_user_input(self, text: str) -> None:
         """Notify default output that user input was received."""
         if hasattr(self.default_output, "on_user_input"):
-            await self.default_output.on_user_input(text)
+            await self.give(self.default_output, "on_user_input", text)
 
     async def on_resume(self, events: list[dict]) -> None:
         """Replay session history only to the user-facing default output."""
         if hasattr(self.default_output, "on_resume"):
-            await self.default_output.on_resume(events)
+            await self.give(self.default_output, "on_resume", events)
 
     async def on_processing_start(self) -> None:
-        """Notify all output modules that processing is starting."""
+        """Tell every output that processing begins, then raise the first fault."""
         self.widgets.questions.look()
-        await self.default_output.on_processing_start()
-        for output in self.named_outputs.values():
-            await output.on_processing_start()
-        for secondary in self._secondary_outputs:
-            await secondary.on_processing_start()
+        await self.give_all(self._outputs(), "on_processing_start")
 
     async def on_processing_end(self) -> None:
         """Tell every output that processing has ended, then raise the first fault."""
         self.widgets.questions.look()
         await self._clear_model_recovery()
-        fault = None
-        for output in (
-            self.default_output,
-            *self.named_outputs.values(),
-            *self._secondary_outputs,
-        ):
-            try:
-                await output.on_processing_end()
-            except Exception as exc:
-                fault = fault or exc
-        if fault is not None:
-            raise fault
+        await self.give_all(self._outputs(), "on_processing_end")
 
     async def _clear_model_recovery(self) -> None:
         """Keep a terminal sequence marker so stale queued frames cannot revive it."""

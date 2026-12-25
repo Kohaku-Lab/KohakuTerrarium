@@ -147,6 +147,10 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
+    # Whether its creator still waits for its first answer; None before a task of it.
+    owes_answer: bool | None = None
+    # Its creator was told that its turns fail, and none has ended well since.
+    failure_told: bool = False
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
     generation: int = 1
@@ -256,12 +260,12 @@ class Creature:
         return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
 
     def _turn_changed(self) -> None:
-        """Tell ``on_turn`` when the turn or the question is another than it was told."""
+        """Tell ``on_turn`` when the turn or what it asks is other than it was told."""
         in_turn = self._turn_observer.in_turn
         widgets = self.agent.output_router.widgets
         if in_turn:
             widgets.questions.goes_on()
-        asks = widgets.has_pending_reply()
+        asks = widgets.open_asks()
         outage = self.agent.outage.told()
         open_ones = [question["id"] for question in widgets.questions.listed]
         now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
@@ -605,6 +609,12 @@ class Creature:
     def running_since(self) -> str | None:
         """When it was last started; ``None`` while it does not run."""
         return self._started_at if self.is_running else None
+
+    @property
+    def idle_since(self) -> str | None:
+        """When its last turn ended; ``None`` while it works or before its first one."""
+        observer = self._turn_observer
+        return observer.ended_at if observer and self.status == "idle" else None
 
     @property
     def input_finished(self) -> bool:

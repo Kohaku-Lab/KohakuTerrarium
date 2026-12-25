@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _FENCE = re.compile(r"^([ \t]*)```([\w-]*)[^\n]*\n(.*?)^\1```[ \t]*$", re.M | re.S)
 _FILE_ABOVE = re.compile(r"`([\w./-]+\.\w+)`[^`\n]*[:：]\s*$")
 _FILE_INSIDE = re.compile(r"\s*#\s*([\w./-]+\.(?:py|yaml|md))(?=\s|$)")
+_NOTE = re.compile(r"<!--\s*kt-docs:[^>]*-->\s*$")
 _NOT_RUN = re.compile(r"<!--\s*kt-docs: not run: [^>]*\w[^>]*-->\s*$")
 _NEEDS = re.compile(r"<!--\s*kt-docs: needs kt-biome ([\d.]+)\s*-->\s*$")
 
@@ -40,7 +41,8 @@ def pieces(page: Path, *languages: str) -> Iterator[Piece]:
             continue
         above = whole[: found.start()].rstrip()
         text = textwrap.dedent(found[3])
-        named = _FILE_ABOVE.search(above) or _FILE_INSIDE.match(text)
+        told = _NOTE.sub("", above).rstrip()
+        named = _FILE_ABOVE.search(told) or _FILE_INSIDE.match(text)
         needs = _NEEDS.search(above)
         line = whole.count("\n", 0, found.start()) + 1
         yield Piece(
@@ -61,8 +63,9 @@ class Reader:
         self.names: dict[str, object] = {"__name__": "__main__"}
 
     def keep(self, piece: Piece) -> None:
-        """Write the file the page says the block is."""
-        path = self.folder / piece.file
+        """Write the file the page says the block is; also one of the system stays in
+        the folder."""
+        path = self.folder / piece.file.lstrip("/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(piece.text, encoding="utf-8")
 

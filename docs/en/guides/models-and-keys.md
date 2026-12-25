@@ -74,13 +74,26 @@ computer by itself. For another computer enter its address there, such as `http:
   KT asks the server how much there really is, which for Ollama is often far less than the model can take,
   and the chat says so. With less than 100,000 tokens a creature gets shorter tool results and shorter
   instructions, and with little room only the tools it needs most: it knows the names of the others and
-  fetches one with `info`. There is nothing to set. Ollama leaves out a part of a request that is too long
-  without an error; the chat says when that happened. A long text is better kept in a file.
+  fetches one with `info`. There is nothing to set.
+- **A message too long for the context.** The chat says so before it is sent. The creature gets the beginning,
+  the end and the place of a file with the whole text, which it reads in parts. Should a request still be too
+  long, for example because of a very long system prompt, Ollama leaves out a part of it without an error, and
+  the chat says that too.
+- **Files with less than 100,000 tokens.** What you give in one message takes at most three eighths of the context
+  together: the beginning of a text, the first pages of a PDF, the first minutes of a sound, some of the pictures.
+  The creature is told what is missing and goes on with `read`. With 8,000 tokens it hears about a minute and a
+  half at once. When you change to a model with more context, that one gets more of the same recording and
+  all of the pictures.
 - **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
   less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
+- **Pictures, sound, video.** llama.cpp says what the model takes. For the others choose it under
+  Settings → **Models** → the model → **All settings** → **Takes beside text**; see
+  [Sound and video](giving-files.md#sound-and-video).
 - **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
   waits up to an hour for the first word of an answer.
+- **What was tried.** Ollama and llama.cpp were tried with real small models, LM Studio only for a few turns.
+  For vLLM KT follows its documentation; it has not been run with KT yet.
 
 ## Which model a creature uses
 

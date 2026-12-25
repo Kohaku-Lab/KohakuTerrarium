@@ -13,7 +13,8 @@ installed.
 
 A server that goes on without its window is shut: no token and no cookie opens it, and
 only programs that joined go on. The next window gets a token of its own, which works
-once like the first.
+once like the first. A program that joined may ask for a page in the browser
+(``PAGE_PATH``); such a page has a cookie of its own, which stays valid with the server.
 """
 
 import json
@@ -30,6 +31,7 @@ from kohakuterrarium.api.auth.program_pass import JOIN_PATH, ProgramPasses
 from kohakuterrarium.utils.desktop_launch import (
     COOKIE_NAME,
     LAUNCH_ENV,
+    PAGE_PATH,
     QUERY_PARAM,
     new_launch_token,
 )
@@ -44,6 +46,9 @@ class LaunchGate:
     def __init__(self, token: str):
         self._token: str | None = token
         self._session = secrets.token_urlsafe(32)
+        # The cookie of pages in the browser, and the tokens that still give it.
+        self._browser = secrets.token_urlsafe(32)
+        self._pages: set[str] = set()
 
     @classmethod
     def from_env(cls) -> "LaunchGate | None":
@@ -53,6 +58,9 @@ class LaunchGate:
 
     def exchange(self, supplied: str) -> str | None:
         """Return the session secret for a correct, unused launch token."""
+        if supplied in self._pages:
+            self._pages.discard(supplied)
+            return self._browser
         token = self._token
         if token is None or not secrets.compare_digest(
             supplied.encode("utf-8"), token.encode("utf-8")
@@ -60,6 +68,11 @@ class LaunchGate:
             return None
         self._token = None
         return self._session
+
+    def page_token(self) -> str:
+        """A token for one page in the browser of this user."""
+        self._pages.add(token := new_launch_token())
+        return token
 
     def shut(self) -> None:
         """Let no window in any more, with whatever it was given before."""
@@ -73,8 +86,9 @@ class LaunchGate:
         return token
 
     def accepts_cookie(self, value: str) -> bool:
-        return secrets.compare_digest(
-            value.encode("utf-8"), self._session.encode("utf-8")
+        return any(
+            secrets.compare_digest(value.encode("utf-8"), good.encode("utf-8"))
+            for good in (self._session, self._browser)
         )
 
 
@@ -99,6 +113,17 @@ def _cookie(scope: Scope) -> str:
         return ""
     morsel = jar.get(COOKIE_NAME)
     return morsel.value if morsel else ""
+
+
+async def _send_json(send: Send, answer: dict[str, str]) -> None:
+    body = json.dumps(answer).encode("ascii")
+    headers = [
+        (b"content-type", b"application/json"),
+        (b"content-length", str(len(body)).encode("ascii")),
+        (b"cache-control", b"no-store"),
+    ]
+    await send({"type": "http.response.start", "status": 200, "headers": headers})
+    await send({"type": "http.response.body", "body": body})
 
 
 class LaunchTokenMiddleware:
@@ -132,6 +157,9 @@ class LaunchTokenMiddleware:
             return
         if self._programs is not None:
             if self._programs.accepts(scope):
+                if scope["type"] == "http" and scope.get("path") == PAGE_PATH:
+                    await _send_json(send, {"token": self._gate.page_token()})
+                    return
                 await self._app(scope, receive, send)
                 return
             if scope["type"] == "http" and scope.get("path") == JOIN_PATH:
@@ -191,14 +219,7 @@ class LaunchTokenMiddleware:
         if given is None:
             await self._refuse(scope, send, 401, "not signed for this server")
             return
-        body = json.dumps({"pass": given}).encode("ascii")
-        headers = [
-            (b"content-type", b"application/json"),
-            (b"content-length", str(len(body)).encode("ascii")),
-            (b"cache-control", b"no-store"),
-        ]
-        await send({"type": "http.response.start", "status": 200, "headers": headers})
-        await send({"type": "http.response.body", "body": body})
+        await _send_json(send, {"pass": given})
 
     async def _refuse(self, scope: Scope, send: Send, status: int, reason: str) -> None:
         if scope["type"] == "websocket":

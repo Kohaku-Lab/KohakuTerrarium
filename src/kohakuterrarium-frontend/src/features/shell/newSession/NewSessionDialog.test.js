@@ -7,6 +7,7 @@ const openTab = vi.hoisted(() => vi.fn())
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: {
+    beforeStart: vi.fn(),
     getServerInfo: vi.fn(),
     listCreatures: vi.fn(),
     listTerrariums: vi.fn(),
@@ -65,6 +66,7 @@ beforeEach(() => {
   localStorage.clear()
   _resetUIPrefsForTests()
   setActivePinia(createPinia())
+  configAPI.beforeStart.mockReset().mockResolvedValue({ description: "", wakes_at: null })
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
@@ -113,12 +115,18 @@ describe("NewSessionDialog: creature", () => {
   })
 
   it("asks only for name, machine and folder of a given creature, and starts it when submitted", async () => {
+    configAPI.beforeStart.mockResolvedValue({
+      description: "Put the CSV files there.",
+      wakes_at: 1,
+    })
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },
       attachTo: document.body,
     })
     await flushPromises()
     expect(createSession).not.toHaveBeenCalled()
+    expect(w.text()).toContain("Put the CSV files there.")
+    expect(w.text()).toContain("lab.new.wakes")
     expect(configInput(w).exists()).toBe(false)
     expect(w.find('[data-test="new-open-chat"]').exists()).toBe(false)
     await submit(w).trigger("click")
@@ -431,6 +439,21 @@ describe("NewSessionDialog: what was started last", () => {
     await w.find('[data-testid="site"]').setValue("worker-2")
     await flushPromises()
     expect(pwdInput(w).element.value).toBe("/default/worker-2")
+    w.unmount()
+  })
+
+  it("begins where the last session worked, wherever that one was started", async () => {
+    let w = await open()
+    await start(w, "/work/app")
+    w.unmount()
+
+    const answer = deferred()
+    configAPI.getServerInfo.mockReturnValue(answer.promise)
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/work/app")
+    answer.resolve({ cwd: "/host", last_workdir: "/work/from-the-terminal" })
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/work/from-the-terminal")
     w.unmount()
   })
 

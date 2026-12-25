@@ -1,8 +1,9 @@
 <template>
   <div class="kt-v2-line border-t" :data-test="`lab-recent-${row.key}`">
-    <div class="group flex items-start gap-1.5 pl-2 pr-3.5 py-2 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" role="button" tabindex="0" :aria-expanded="open" data-test="lab-recent-toggle" @click="$emit('toggle', row.key)" @keydown.enter="$emit('toggle', row.key)">
+    <div class="group relative flex items-start gap-1.5 pl-2 pr-3.5 py-2 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" @click="$emit('toggle', row.key)">
+      <RowButton :aria-expanded="open" :aria-labelledby="wordsId" data-test="lab-recent-toggle" />
       <span class="shrink-0 w-4 h-[1.125rem] flex items-center justify-center text-warm-400" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
-      <div class="min-w-0 flex-1">
+      <div :id="wordsId" class="min-w-0 flex-1">
         <p class="m-0 kt-text-body leading-[1.125rem] text-warm-800 dark:text-warm-100 break-words" :class="open ? 'whitespace-pre-wrap' : 'line-clamp-2'" :title="open ? '' : headline" data-test="lab-recent-headline">
           {{ headline }}<span v-if="open && row.summary && row.summaryFrom" class="kt-text-caption text-warm-400"> · {{ t(`lab.history.summary.${row.summaryFrom}`) }}</span>
         </p>
@@ -10,7 +11,9 @@
         <p v-else-if="row.asked && !open" class="m-0 truncate kt-text-caption leading-4 text-warm-500" data-test="lab-recent-asked">{{ row.asked }}</p>
         <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 kt-text-caption leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
         <div v-if="title || chip || machine || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
-          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
+          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"
+            ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(row, t) }}</span></span
+          >
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
           <span v-if="machine" class="shrink-0 kt-text-caption text-warm-500" data-test="lab-recent-machine">{{ machine }}</span>
           <span v-if="title" class="truncate kt-text-caption text-warm-500" data-test="lab-recent-title">{{ title }}</span>
@@ -31,12 +34,14 @@
 
 <script setup>
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
-import { computed } from "vue"
+import { computed, useId } from "vue"
 
+import RowButton from "@/design/RowButton.vue"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { statusText } from "@/features/history/list/statusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -53,12 +58,14 @@ const props = defineProps({
 defineEmits(["toggle", "view", "resume"])
 
 const STATUS_CHIP = {
+  elsewhere: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const { t } = useI18n()
+const wordsId = useId()
 const machine = computed(() => machineText(props.row, t))
 
 const headline = computed(() => recentHeadline(props.row))

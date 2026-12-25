@@ -26,6 +26,7 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     same_session,
 )
+from kohakuterrarium.session.open_elsewhere import said_open_in
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.studio.persistence.listed.rows import (
@@ -50,7 +51,6 @@ from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.moment import moment
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -78,18 +78,13 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     if not files:
         return []
     now, known = time.time(), CurrentEntries(root)
-
-    def active(path: Path) -> float | None:
-        saved = known.of(path)
-        return moment(saved.last_active) if saved else None
-
-    found = by_marks(by_last_use(files, active), known)
+    found = by_marks(by_last_use(files, known.last_active), known)
     entries: dict[str, SavedEntry] = {}
     for paths, apart in ((found.seen, False), (found.away, True)):
         for row in listed(paths, files, limit, known.alone):
             if str(row.path) in entries:
                 continue
-            seconds = now - max(last_use(path, active) for path in row.parts)
+            seconds = now - max(last_use(path, known.last_active) for path in row.parts)
             entry = _entry(row, seconds, known)
             inside = (*row.parts[1:], *row.joined)
             more = [_words(saved) for p in inside if (saved := known.of(p))]
@@ -122,7 +117,8 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (to_decide(parts), who, turns if about else say("nothing said yet"), where)
+    turns = turns if about else say("nothing said yet")
+    said = (to_decide(parts), _open_in(row), who, turns, where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
@@ -132,6 +128,11 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
         action=str(path),
         words=_words(saved),
     )
+
+
+def _open_in(row: Row) -> str:
+    """Where the part of this computer is open; "" when nobody has it open."""
+    return said_open_in(row.here) if row.here is not None else ""
 
 
 def to_decide(sessions: Iterable[SessionIndexEntry]) -> str:

@@ -17,6 +17,8 @@ class KeeperTool(BaseTool):
     properties: dict[str, dict[str, Any]] = {}
     required: tuple[str, ...] = ()
     reads = False
+    # What looks at the creature or runs it waits for the files written before it.
+    is_concurrency_safe = False
 
     @property
     def tool_name(self) -> str:
@@ -77,6 +79,7 @@ class FindParts(KeeperTool):
     }
     required = ("kind",)
     reads = True
+    is_concurrency_safe = True
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult | str:
         kind = str(args.get("kind") or "")
@@ -140,7 +143,10 @@ class NameCreature(KeeperTool):
         },
         "description": {
             "type": "string",
-            "description": "One line for the user, in the language of the user",
+            "description": (
+                "What it does in one line, and what it expects in the folder it works in "
+                "when it reads something there; in the language of the user"
+            ),
         },
     }
     required = ("name", "description")
@@ -163,6 +169,7 @@ class ReadGuide(KeeperTool):
         "search": {"type": "string", "description": "Words to look for instead"},
     }
     reads = True
+    is_concurrency_safe = True
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> str:
         return await desk.guide(

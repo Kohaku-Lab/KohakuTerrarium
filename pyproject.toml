@@ -27,7 +27,11 @@ classifiers = [
 ]
 dependencies = [
     # Core
-    "httpx>=0.27.0",
+    # 0.28 knows socks5h.
+    "httpx[socks]>=0.28.0",
+    # A SOCKS proxy for websockets, and for the launcher, dulwich and pip.
+    "python-socks>=2.5",
+    "PySocks>=1.7.1",
     # 2.32.0 is the first SDK whose responses.connect() takes max_retries.
     "openai>=2.32.0",
     "anthropic>=1.0.0,<2",
@@ -50,9 +54,9 @@ dependencies = [
     "aiofiles>=25.1.0",
     "pathspec>=1.1.1,<2",
     "python-dotenv>=1.0.0",
-    # >=0.8.6 for PEP 738 Android wheel tags + the relaxed numpy>=1.26 floor
-    # (Chaquopy compat). The floor here drives the Android wheel URL ref.
-    "kohakuvault>=1.1.0,<2",
+    # >=1.3.0: use_pickle=False also refuses to read pickles. The floor here
+    # drives the Android wheel URL ref.
+    "kohakuvault>=1.3.0,<2",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",
@@ -66,7 +70,8 @@ dependencies = [
     # [standard] (uvloop/httptools/watchfiles) is stripped on Android by
     # packaging/android/postcreate.py; pip installs get the full set.
     "uvicorn[standard]>=0.34.0",
-    "websockets>=10.4",
+    # 15 is the first that takes a proxy.
+    "websockets>=15.0",
     # API auth (L4 multi-user accounts); used only under api/auth/.
     "bcrypt>=4.0.0",
     # Seals notifications for closed pages (Web Push); used only under api/push/. The
@@ -157,6 +162,12 @@ browser-use = [
     "playwright>=1.64",
 ]
 
+# Opens every kind of sound and video. It holds FFmpeg with GPL parts, so nothing that is
+# packaged includes it: KT downloads it when the user asks for it.
+media = [
+    "av>=14.2.0",
+]
+
 # The program beside a creature's Linux screen. The Docker desktop brings its own.
 computer-use = [
     "python-xlib>=0.33",
@@ -175,7 +186,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.12",
+    "kohakutui>=0.3.14",
 ]
 
 full = [
@@ -191,6 +202,7 @@ dev = [
     "psutil>=5.9",
     "keyring>=25.0.0",
     "python-xlib>=0.33",
+    "av>=14.2.0",
     "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",
@@ -240,7 +252,7 @@ timeout = 60
 timeout_method = "thread"
 # Worker count: tests/conftest.py (KT_TEST_WORKERS, else min(16, cpus), cap 64).
 # ``-n 0`` runs in-process; ``loadgroup`` keeps each ``xdist_group`` on one worker.
-addopts = "-n auto --dist loadgroup"
+addopts = "-n auto --maxprocesses 16 --dist loadgroup"
 # The folder of a test that passed is deleted at once.
 tmp_path_retention_policy = "failed"
 tmp_path_retention_count = 1

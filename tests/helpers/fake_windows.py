@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
@@ -28,6 +29,9 @@ class FakeWindow:
     colour: str = "white"
     owner: int = 0
     enabled: bool = True
+    # the name of its class; what lies above ``client`` is the bar with its title
+    kind: str = ""
+    client: int = 0
     minimised: bool = False
     # asks about unsaved work instead of closing
     unsaved: bool = False
@@ -147,6 +151,17 @@ class FakeApi:
     def frame(self, window):
         return self.there[window].box
 
+    def class_of(self, window):
+        return self.there[window].kind
+
+    def is_inside(self, window, x, y):
+        left, top, width, height = self.there[window].box
+        below = top + self.there[window].client <= y < top + height
+        return left <= x < left + width and below
+
+    def works_in(self, window):
+        return next(iter(self.parts), 0)
+
     def owner(self, window):
         return self.there[window].owner
 
@@ -203,12 +218,13 @@ class FakeApi:
     def minimise(self, window):
         self.parts.pop(window, None)
         self.there[window].minimised = True
-        if self.main_of(self.front_window) == window:
+        if window in (self.front_window, self.main_of(self.front_window)):
             left = [w for w in self.order if not self._is_away(w)]
             self.front_window = left[0] if left else 0
 
     def _is_away(self, window):
-        return self.there[self.main_of(window)].minimised
+        main = self.main_of(window)
+        return self.there[window].minimised or self.there[main].minimised
 
     def idle_ms(self):
         return self.idle
@@ -354,6 +370,10 @@ class FakeKeyboard:
             self.told.append((window, held, key))
         return window not in self.deaf
 
+    def turn_to(self, window):
+        self.told.append((window, "turned to"))
+        return True
+
     def type(self, window, text, ms=0):
         if window not in self.deaf:
             self.told.append((window, text))
@@ -397,10 +417,21 @@ class FakePages:
         return window in self.moved
 
 
+class Silence:
+    """The sound of a desk where nothing plays."""
+
+    def read(self) -> bytes:
+        return bytes(4800)
+
+    def close(self) -> None:
+        pass
+
+
 def own_ways(api: FakeApi) -> dict[str, Any]:
     """What KT does by itself beside the driver, for a hand."""
     ways = {"keyboard": FakeKeyboard(api), "mouse": FakeMouse()}
-    return {**ways, "popups": FakePopups(api), "pages": FakePages()}
+    ways |= {"popups": FakePopups(api), "pages": FakePages()}
+    return {**ways, "takes": Takes(Silence)}
 
 
 @dataclass

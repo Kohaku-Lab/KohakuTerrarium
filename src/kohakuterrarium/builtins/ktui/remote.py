@@ -19,7 +19,7 @@ import contextlib
 import base64
 import json
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any, TypeVar
@@ -31,7 +31,6 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
-    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -67,6 +66,8 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.sockets import to_socket
 
 logger = get_logger(__name__)
 
@@ -80,6 +81,10 @@ SELDOM_SECONDS = 60.0
 UPLOAD_PIECE = 64 * 1024
 
 T = TypeVar("T")
+
+
+async def _nothing() -> None:
+    pass
 
 
 class RemoteSession(FrameDispatch):
@@ -122,6 +127,9 @@ class RemoteSession(FrameDispatch):
         self._rejoin_wanted = False
         # whether the server says when the session changed, and when it was looked at last
         self.hears = False
+        # The lists of what waits for the user that the server has news of.
+        self.asked: set[str] = set()
+        self.asked_news = asyncio.Event()
         self._looked_at = 0.0
         # whether the server runs the session
         self.running = True
@@ -132,9 +140,11 @@ class RemoteSession(FrameDispatch):
         self.on_connect: Callable[[], Any] | None = None
         # told the id of a message that the server did not take
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
+        # called when somebody may have given the user a copy of something
+        self.on_given: Callable[[], Awaitable[None]] = _nothing
 
     def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
+        return async_client(
             base_url=self.base_url,
             headers=self._way.headers,
             timeout=30,
@@ -364,16 +374,7 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it.
-        The session goes by the id of a part that runs now."""
-        listed = await self._listed()
-        missed = {info.get("graph_id") for info in listed if is_missed(info)}
-        there = {info.get("graph_id") for info in listed} - missed - {None}
-        if self.session_id in missed and there:
-            self.session_id = str(min(there))
-        return listed
-
-    async def _listed(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
         path = "/api/sessions/active"
         try:
             return await self.get(f"{path}/{self.session_id}/creatures") or []
@@ -406,8 +407,14 @@ class RemoteSession(FrameDispatch):
         async with self._refreshing:
             await self._refresh(announce)
 
+    def tell_asked(self, kinds: Iterable[str]) -> None:
+        """Have the lists of ``kinds`` read again."""
+        if changed := set(kinds):
+            self.asked |= changed
+            self.asked_news.set()
+
     async def _refresh(self, announce: bool) -> None:
-        before = self.session_id
+        session = self.session_id
         try:
             listed = await self._members()
         except NotRunning as exc:
@@ -419,7 +426,7 @@ class RemoteSession(FrameDispatch):
             raise
         self.running = True
         seen, met = set(), []
-        moved = changed = self.session_id != before
+        moved = changed = self.session_id != session
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -427,9 +434,10 @@ class RemoteSession(FrameDispatch):
             seen.add(cid)
             self.moved.pop(cid, None)
             if (creature := self.creatures.get(cid)) is not None:
-                was_away, heard = absence_of(creature) is not None, creature.hearing
+                was_away = absence_of(creature) is not None
+                before = creature.name, creature.hearing
                 creature.update(info)
-                changed = changed or creature.hearing != heard
+                changed = changed or (creature.name, creature.hearing) != before
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
@@ -462,8 +470,11 @@ class RemoteSession(FrameDispatch):
             channels = []
         names = {c.get("name") for c in self.channels}
         self.channels = [c for c in channels or [] if c.get("name")]
+        there = {c["name"] for c in self.channels}
         for c in self.channels:
-            self.channel_history.setdefault(c["name"], [])
+            said = self.channel_history.setdefault(c["name"], [])
+            for former in {*(c.get("former_names") or ())} - there:
+                said[:0] = self.channel_history.pop(former, [])
         moved = moved or names != {c.get("name") for c in self.channels}
         if (moved or changed) and announce:
             self._publish(
@@ -535,6 +546,8 @@ class RemoteSession(FrameDispatch):
             else:
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
+                if held.answered or absence_of(creature) is not None:
+                    held.answered = await self._answered(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -545,6 +558,12 @@ class RemoteSession(FrameDispatch):
                 )
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
+
+    async def _answered(self, creature: RemoteCreature) -> set[str]:
+        """The questions of a creature whose answers the server holds for its machine."""
+        cid = creature.creature_id
+        body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
+        return {str(one["event_id"]) for one in (body or {}).get("answers") or ()}
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:
         async def follow() -> AsyncIterator[EngineEvent]:
@@ -614,9 +633,10 @@ class RemoteSession(FrameDispatch):
         scheme = "wss" if self.base_url.startswith("https") else "ws"
         return f"{scheme}://{self.base_url.split('://', 1)[-1]}{path}"
 
-    def socket_options(self) -> dict[str, Any]:
+    async def socket_options(self) -> dict[str, Any]:
         """What a socket of the server is opened with."""
         return {
+            **await to_socket(self.base_url),
             "subprotocols": self._way.protocols,
             "additional_headers": {**self._way.cookies, **self._app.headers},
             # leaving does not wait long for a server that is out of reach
@@ -631,8 +651,9 @@ class RemoteSession(FrameDispatch):
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
         failures = 0
         first = True
-        followed = (self._poll(), follow_news(self), self.line.watch())
+        followed = (self._poll(), self.line.watch())
         beside = [asyncio.create_task(one) for one in followed]
+        news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
                 try:
@@ -646,7 +667,7 @@ class RemoteSession(FrameDispatch):
                         raise RemoteError(say("the session has no creatures left"))
                     async with ws_connect(
                         self._chat_url(),
-                        **self.socket_options(),
+                        **await self.socket_options(),
                         max_size=None,
                         max_queue=None,
                         open_timeout=TRY_SECONDS,
@@ -686,6 +707,9 @@ class RemoteSession(FrameDispatch):
                     self._old_clients.append(self.http)
                     self.http = self._client()
                     self.line.drop()
+                    # its socket went the same way, and may not notice for long
+                    news.cancel()
+                    news = asyncio.create_task(follow_news(self))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False
@@ -696,7 +720,7 @@ class RemoteSession(FrameDispatch):
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1
         finally:
-            for task in beside:
+            for task in (*beside, news):
                 task.cancel()
 
     async def _pause(self, seconds: float) -> None:

@@ -102,6 +102,8 @@ class Palette:
         if cid not in modules.loaded:
             await modules.load(cid)
             self.reread()
+        await shell.kept.load()
+        self.reread()
 
     def reread(self) -> None:
         """More is known of what ctrl+k lists; the list stays on its entry."""
@@ -369,9 +371,13 @@ class Palette:
             case "plugin":
                 modules = shell.chrome.pages.settings.modules
                 shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))
+            case "plugins":
+                modules = shell.chrome.pages.settings.modules
+                shell.spawn(modules.menu_of_group(shell.focused, which))
             case "settings" if shell.mode == "fullscreen":
                 shell.chrome.go(Place(page=what, area=DETAIL, item=which))
             case "settings":
-                shell.spawn(shell.settings.open(which))
+                group, _, at = which.partition("/")
+                shell.spawn(shell.settings.open(group, at))
             case "page":
                 shell.chrome.go(Place(page=which))

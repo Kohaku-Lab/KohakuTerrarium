@@ -15,6 +15,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `everywhere.py` | `Everywhere`: takes what the user had set for all screens, the language too (`kt_set` of a Gems or an outside agent), and reads the Settings page again when a setting changed |
 | `settings.py` | `Settings`: what is set now (display, models, creatures, providers with their keys, MCP, KT itself) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `kept.py` | `Kept`: what holds for the whole KT (asking first, spawn limits, summaries, pictures, process, log files), read and saved where the session runs |
+| `converter.py` | `ConverterOffer`: `alt+g` and a row of the Settings, downloading what opens sounds and videos on the machine where the creature runs |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `edited.py` | `Edited`: the files the calls of a run changed, for its folded line |
@@ -45,6 +46,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
+| `given.py` | `/give`: a copy of the attached session for another account of the server, and the word that somebody gave the user one |
 | `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, and going on there |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
@@ -53,6 +55,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
 | `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
+| `gone.py` | `Gone`: what the creatures used that left the session, kept as they leave or read from its record |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
@@ -271,13 +274,14 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+t` | full screen on, off |
 | `ctrl+o` | open every folded call |
 | `esc` | one step back; it also clears the draft (↑ returns it) |
-| `esc esc` | stop what runs last: the creature you see or your ! command |
+| `esc esc` | stop what you see: the creature, the team of a channel, or your ! command that runs last |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
 | `ctrl+d` | leave (in an empty input) |
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
+| `alt+g` | download what opens every kind of sound and video, where the creature runs |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
 | `ctrl+s` | send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message |

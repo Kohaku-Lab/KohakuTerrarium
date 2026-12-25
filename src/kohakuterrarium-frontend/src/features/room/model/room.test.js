@@ -180,14 +180,16 @@ describe("messages", () => {
     expect(toasts()[0]).toMatchObject({ level: "error", title: "Not sent: offline" })
   })
 
-  it("marks the first unread message once", () => {
+  it("marks the first unread message once", async () => {
     const { room, chat } = mountInRoom(null, {
       rows: rows(),
       chat: { firstUnreadByTab: { "ch:tasks": "m2" } },
     })
     expect(room.firstUnread.value).toBe("m2")
     chat.activeTab = "ann"
+    await flushPromises()
     chat.activeTab = "ch:tasks"
+    await flushPromises()
     expect(room.firstUnread.value).toBe("")
   })
 })
@@ -222,6 +224,9 @@ describe("under the last message", () => {
     expect(room.workingLine.value).toBe("")
     chat.processingByTab = { ann: true, bob: true, cy: true }
     expect(room.workingLine.value).toBe("Working: ann, bob")
+    expect(room.teamWorks.value).toBe(true)
+    chat.processingByTab = { cy: true }
+    expect(room.teamWorks.value).toBe(false)
   })
 
   it("stands who was asked there and answered elsewhere, not who only read along", () => {

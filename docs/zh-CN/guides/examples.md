@@ -114,6 +114,11 @@ kt-ui examples/terrariums/<name>
 
 相关指南：[从 Python 使用](programmatic-usage.md)、[组合](composition.md)。
 
+## `examples/scripts/`：在脚本里用 `kt run`
+
+从变更写出提交信息、每晚一份报告、一整个文件夹的文件、在 CI 里审查，还有把回答当 JSON 读的 Python。
+每个文件做什么，看[列表](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[脚本里的 KT](scripts.md)。
+
 <a id="新读者建议阅读顺序"></a>
 
 ## 第一次看，按这个顺序

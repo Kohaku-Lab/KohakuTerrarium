@@ -4,6 +4,7 @@ import asyncio
 from collections import deque
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
@@ -17,6 +18,7 @@ from kohakuterrarium.commands.read import (
     WaitCommand,
 )
 from kohakuterrarium.core.compact.window import (
+    answer_room,
     note_request,
     record_prompt_usage,
     sent_tokens,
@@ -39,6 +41,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.controller.beside import message_marks
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
@@ -47,7 +50,7 @@ from kohakuterrarium.core.controller.context import (
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.given.reader import GivenFiles
-from kohakuterrarium.core.given.unseen import llm_hears, llm_sees, without_pictures
+from kohakuterrarium.core.given.unseen import without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import (
     JobResult,
@@ -65,13 +68,14 @@ from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
-from kohakuterrarium.llm.media.sounds import without_sounds
+from kohakuterrarium.llm.media.played import as_taken, within_request
 from kohakuterrarium.llm.message import (
     ContentPart,
     ImagePart,
     Message,
     TextPart,
 )
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.llm.stream.tool_progress import (
     ToolCallProgress,
     observe_tool_call_progress,
@@ -239,8 +243,14 @@ class Controller:
         self.fit_context: Callable[[], Awaitable[None]] | None = None
         # The tool list of the request that is under way.
         self._sent_tools: list[ToolSchema] = []
+        # Makes that request anew, for a model that refused a recording in it.
+        self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
         # The estimated size of the last request to a model whose server told its context.
         self.sent_tokens = 0
+        # The marks of the messages that request had, see ``message_marks``.
+        self.sent_marks: list[int] = []
+        # The tools in it that run at the provider.
+        self.sent_native: list[Any] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -449,6 +459,7 @@ class Controller:
             self.session_store, "path", None
         )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
+        kwargs["remake"] = self._remake
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _note_fault(self, content: str, exc: Exception) -> None:
@@ -475,7 +486,7 @@ class Controller:
         """
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -602,7 +613,7 @@ class Controller:
         progress, calls = ToolCallProgress(), 0
         assistant_content = ""
 
-        provider_native_tools = self._get_provider_native_tools()
+        self.sent_native = provider_native_tools = self._get_provider_native_tools()
 
         with time_llm_call(self.llm) as _t:
             try:
@@ -701,6 +712,40 @@ class Controller:
                 total_tokens=usage.get("total_tokens", 0),
             )
 
+    async def _request(
+        self, injected: list[Any], tool_schemas: "list[ToolSchema]"
+    ) -> list[dict[str, Any]]:
+        """The messages to send, with what plugins and others add to this request."""
+        messages = beside_newest(await self.request_messages(), injected)
+        if not self.plugins:
+            return messages
+        return await self.plugins.run_pre_hooks(
+            "pre_llm_call",
+            messages,
+            model=getattr(self.llm, "model", ""),
+            tools=tool_schemas if self._is_native_mode else None,
+        )
+
+    async def request_messages(self) -> list[dict[str, Any]]:
+        """The conversation as the present model gets it: with its pins, texts that fit
+        its context, and each given file, picture and recording as that or as what stands
+        for it. The results of its answer get the room that this leaves."""
+        await self.given.fit(self.conversation.get_messages())
+        if self.executor is not None:
+            self.executor.answer_room = answer_room(self)
+        messages = self.pinned.apply(
+            self.conversation.to_messages(
+                slips=True, known_names=self.registry.known_names()
+            )
+        )
+        messages = await self.given.resolved(messages)
+        senses = senses_of(self.llm)
+        messages = as_taken(messages, senses.played, pictures=senses.pictures)
+        messages = within_request(messages)
+        if senses.pictures:
+            return messages
+        return await asyncio.to_thread(without_pictures, messages, self.session_store)
+
     async def run_once(self) -> AsyncIterator[ParseEvent]:
         """
         Run one controller turn.
@@ -723,32 +768,12 @@ class Controller:
         if self.before_send is not None:
             self.before_send()
         note_request(self)
-        messages = self.pinned.apply(
-            self.conversation.to_messages(
-                slips=True, known_names=self.registry.known_names()
-            )
-        )
-        messages = await self.given.resolved(messages)
-        if not llm_sees(self.llm):
-            messages = await asyncio.to_thread(
-                without_pictures, messages, self.session_store
-            )
-
-        messages = without_sounds(messages, frozenset(llm_hears(self.llm).values()))
-
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []
-        messages = beside_newest(messages, injected)
         tool_schemas = self._sent_tools = list(self._request_schemas())
-
-        # Plugin pre-hook: transform messages before LLM call
-        if self.plugins:
-            messages = await self.plugins.run_pre_hooks(
-                "pre_llm_call",
-                messages,
-                model=getattr(self.llm, "model", ""),
-                tools=tool_schemas if self._is_native_mode else None,
-            )
+        self._remake = partial(self._request, injected, tool_schemas)
+        messages = await self._remake()
+        self.sent_marks = message_marks(messages)
 
         self.sent_tokens = sent_tokens(self.llm, messages, tool_schemas)
         logger.info("Generating response...")

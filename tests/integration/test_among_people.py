@@ -34,6 +34,7 @@ from tests.helpers.waiting import wait_until_sync
 pytestmark = pytest.mark.timeout(120)
 
 PICTURE = b"\x89PNG\r\n\x1a\n" + b"a small picture"
+POT = b"\x89PNG\r\n\x1a\n" + b"a pot in the folder of Mira"
 USED = {"prompt_tokens": 70, "completion_tokens": 7, "total_tokens": 77}
 PHONE = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
@@ -91,6 +92,21 @@ class Browser:
         return sum(used.tokens_in + used.tokens_out for _session, used in rows)
 
 
+def _pot(browser: Browser, session: str, creature: str = "fern") -> httpx.Response:
+    """The picture that fern shows from the folder it works in, as the page asks for it."""
+    params = {"path": "pot.png", "session": session, "creature": creature}
+    return browser.asks("GET", "/api/files/raw", params=params)
+
+
+def _writers(browser: Browser, creature: str) -> dict[str, str]:
+    """Every message of the user in a conversation, and whose name it carries."""
+    return {
+        event["content"]: event.get("written_by") or ""
+        for event in browser.get(f"{creature}/history")["events"]
+        if event["type"] == "user_message"
+    }
+
+
 def _at(pearl: dict) -> str:
     return f"/api/pearls/{pearl['session']}/{pearl['creature']}/{pearl['pearl_id']}"
 
@@ -100,7 +116,8 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "kt" / "sessions"))
-    llm = ScriptedLLM([ScriptEntry("Fine.", usage=USED)] * 20)
+    first = ScriptEntry("Look: ![pot](pot.png)", usage=USED)
+    llm = ScriptedLLM([first, *[ScriptEntry("Fine.", usage=USED)] * 20])
     for module in (bootstrap_llm, agent_init):
         monkeypatch.setattr(module, "create_llm_provider", lambda *_a, **_k: llm)
     _reset_migration_state_for_tests()
@@ -142,9 +159,10 @@ def _session_with_pearls(mira: Browser, tmp_path: Path) -> tuple[str, str]:
     pictures.mkdir(parents=True, exist_ok=True)
     (pictures / "leaf.png").write_bytes(PICTURE)
     leaf = f"/api/sessions/{row['name']}/artifacts/generated_images/leaf.png"
+    (tmp_path / "pot.png").write_bytes(POT)
     for kind, title, content in (
-        ("doc", "Plan", f"# Plan\n\n![leaf]({leaf})"),
-        ("page", "Clock", "<p>noon</p>"),
+        ("doc", "Plan", f"# Plan\n\n![leaf]({leaf}) ![pot](pot.png)"),
+        ("page", "Clock", "<p>noon</p><script>show('pot.png')</script>"),
     ):
         pearl = {"kind": kind, "title": title, "content": content}
         mira.does(f"{live}/pearls", pearl)
@@ -163,7 +181,8 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert wrong.status_code == 404
     assert wrong.json()["detail"]["error"] == "no_such_person"
     for title in ("Plan", "Clock"):
-        assert mira.does(f"{_at(mine[title])}/give", {"to": " jo "}) == {"to": "jo"}
+        told = mira.does(f"{_at(mine[title])}/give", {"to": " jo "})
+        assert (told["to"], told["pictures"], told["away"]) == ("jo", [], "")
     given = jo.pearls()
     assert set(given) == {"Plan", "Clock"} and ada.pearls() == {}
     assert {one["from"]["given"]["by"] for one in given.values()} == {"mira"}
@@ -174,6 +193,10 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert leaf in text
     assert jo.asks("GET", leaf).content == PICTURE
     assert ada.asks("GET", leaf).status_code == 404
+    for one in given.values():
+        assert _pot(jo, one["session"]).content == POT
+        assert not _pot(ada, one["session"]).is_success
+        assert one["by"] == "mira"
 
     # What Jo does with the copy stays with Jo.
     assert jo.get(_at(given["Clock"]))["state"] == {"tab": 2}
@@ -189,13 +212,15 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     assert before == 2 * USED["total_tokens"] and jo.used() == 0
     gift = f"/api/sessions/{garden['name']}/give"
     assert jo.asks("POST", gift, json={"to": "ada"}).status_code == 404
-    assert mira.does(gift, {"to": "jo"}) == {"to": "jo"}
+    assert mira.does(gift, {"to": "jo"})["to"] == "jo"
+    (tmp_path / "pot.png").unlink()
     [copy] = jo.saved()
     assert (copy["title"] or copy["name"], copy["given"]["by"]) == (
         garden["title"] or garden["name"],
         "mira",
     )
     assert jo.used() == 0, "what Mira used is not Jo's"
+    assert copy["given"]["asked"] == "mira" and _pot(jo, copy["name"]).content == POT
     assert set(jo.pearls()) == {"Plan", "Clock"}
     assert mira.get("/api/sessions/active")[0]["name"] == "garden"
 
@@ -205,9 +230,18 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     [creature] = jo.get(f"/api/sessions/active/{resumed}/creatures")
     own = f"/api/sessions/{resumed}/creatures/{creature['creature_id']}"
     jo.does(f"{own}/chat", {"message": "only for Jo"})
-    said = str(jo.get(f"{own}/history")["events"])
-    assert "go on" in said and "only for Jo" in said and "only for Mira" not in said
+    assert _pot(jo, resumed, creature["creature_id"]).content == POT
+    theirs = {"hello": "mira", "go on": "mira", "only for Jo": ""}
+    assert _writers(jo, own) == theirs
+    assert not jo.saved()[0]["given"]["asked"]
     assert jo.used() == USED["total_tokens"]
+    assert set(_writers(mira, live).values()) == {""}
+
+    # Words stay whose they are when they are asked again, and are Jo's once Jo changes them.
+    jo.does(f"{own}/regenerate", {"turn_index": 2})
+    assert _writers(jo, own) == theirs
+    jo.does(f"{own}/messages/0/edit", {"content": "hi", "turn_index": 1})
+    assert _writers(jo, own) == theirs | {"hi": ""}
     mira.does(f"/api/sessions/active/{live.split('/')[3]}", method="DELETE")
     mira.does(f"/api/sessions/{garden['name']}?artifacts=true", method="DELETE")
     assert mira.asks("GET", leaf).status_code == 404
@@ -220,6 +254,47 @@ def test_people_give_copies_and_go_on_alone(client, people, tmp_path):
     gone = files - {path.name for path in jo.folder.iterdir()}
     name = alone[0]["session"]
     assert {f"{name}.kohakutr-v4", f"{name}.kohakutr.artifacts"} <= gone
+
+
+def test_people_log_in_while_the_disk_is_full(client, people):
+    """Each login holds, can be seen and ended, and is saved once there is room."""
+    ada = Browser(client, people["ada"]).signs_in()
+
+    def unsaved() -> list[str]:
+        findings = ada.get("/api/audit")["findings"]
+        wanted = "accounts.unsaved_logins"
+        return [one["values"]["count"] for one in findings if one["id"] == wanted]
+
+    with connection() as conn:
+        conn.execute(
+            "CREATE TRIGGER full BEFORE INSERT ON sessions "
+            "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+        )
+    mira, phone = (Browser(client, people["mira"]).signs_in() for _ in range(2))
+    account = {"username": "jo", "password": "jo-pass-1", "client_kind": "api"}
+    made = Browser(client, people["jo"]).does("/api/auth/login", account)
+    program = {"Authorization": f"Bearer {made['token']}"}
+
+    def jo_gets_in() -> bool:
+        client.cookies.clear()
+        return client.get("/api/auth/me", headers=program).is_success
+
+    assert mira.get("/api/auth/me")["username"] == "mira" and jo_gets_in()
+    assert unsaved() == ["3"]
+    logins = mira.get("/api/auth/logins")["logins"]
+    assert sorted(one["this"] for one in logins) == [False, True]
+    phone.does("/api/auth/logout")
+    assert not phone.asks("GET", "/api/auth/me").is_success
+    assert unsaved() == ["2"]
+
+    with connection() as conn:
+        conn.execute("DROP TRIGGER full")
+        assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 0
+    assert unsaved() == []
+    with connection() as conn:
+        assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 1
+    assert mira.asks("GET", "/api/auth/me").is_success and jo_gets_in()
+    assert [one["this"] for one in mira.get("/api/auth/logins")["logins"]] == [True]
 
 
 def test_a_new_password_ends_the_other_browsers(client, people):

@@ -147,7 +147,7 @@ async def test_keys_of_a_phone_and_of_a_keyboard(screen, android):
 
 async def test_what_no_keyboard_has_is_pasted(screen, android):
     await screen.perform({"do": "type", "text": "ab c"})
-    assert android.phone.said == []
+    assert not [said for said in android.phone.said if "ClipboardOverlay" in said]
     await screen.perform({"do": "type", "text": "測試\nok"})
     messages = await told(android, 5)
     assert [message for message in messages if message[0] != "key"] == [
@@ -160,14 +160,32 @@ async def test_what_no_keyboard_has_is_pasted(screen, android):
     assert "ClipboardOverlay" in android.phone.said[-1]
 
 
-async def test_text_without_a_field_is_told(screen, android, monkeypatch):
-    monkeypatch.setattr(screen_module.effect, "TYPED_S", 0.02)
-    typed = {"do": "type", "text": "ab"}
-    assert await screen.perform(typed) is None
-    android.phone.field = False
-    assert "no text field" in (await screen.perform(typed))["text"]
-    # a game takes it all the same
-    assert await told(android, 2) == [("text", "ab"), ("text", "ab")]
+TYPED = {"do": "type", "text": "ab"}
+PRESSED = {"do": "key", "keys": "space"}
+
+
+@pytest.mark.parametrize(
+    ("step", "field", "draws", "says"),
+    [
+        (TYPED, True, True, None),
+        (TYPED, True, False, screen_module.effect.TYPED_UNSEEN),
+        (TYPED, False, False, screen_module.NO_FIELD),
+        # a game takes it all the same
+        (TYPED, False, True, screen_module.AS_KEYS),
+        (PRESSED, True, True, None),
+        (PRESSED, True, False, screen_module.effect.unseen(PRESSED)["text"]),
+    ],
+)
+async def test_what_shows_no_effect_is_told(
+    screen, android, monkeypatch, step, field, draws, says
+):
+    for name in ("effect.TYPED_S", "effect.PRESSED_S", "PHONE_S"):
+        monkeypatch.setattr(f"{screen_module.__name__}.{name}", 0.02)
+    android.phone.field = field
+    if draws:
+        android.phone.draws = lambda: android.phone.paint((10, 10, 30, 40), "red")
+    note = await screen.perform(step)
+    assert (note and note["text"]) == says
 
 
 async def test_scripts_run_in_the_shell_of_the_phone(screen, android):

@@ -21,12 +21,16 @@ from kohakuterrarium.session.pearls.record import (
 from kohakuterrarium.session.pearls.shelf import pearl_of_file, version_of_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.written_by import named_event
 from kohakuterrarium.studio.persistence.artifact_source import artifact_source
-from kohakuterrarium.studio.persistence.giving import (
+from kohakuterrarium.studio.persistence.giving.copies import (
+    Copy,
     addresses_in,
     being_made,
     put_into,
 )
+from kohakuterrarium.studio.sessions.giving.along import Taken
+from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
 
 # Where the picture of a message goes that is a pearl by itself now.
@@ -34,20 +38,28 @@ _PICTURES = "canvas_images"
 
 
 async def give_pearl(
-    service: Any, path: Path, creature: str, pearl_id: str, folder: Path, by: str
-) -> str:
-    """Copy a pearl of the session at ``path`` into ``folder``; the name of its file there.
+    service: Any,
+    path: Path,
+    creature: str,
+    pearl_id: str,
+    folder: Path,
+    by: str,
+    reach: Reach,
+) -> Copy:
+    """Copy a pearl of the session at ``path`` into ``folder``.
 
-    The pictures of a session that its text shows come along.
+    The pictures that its text shows come along: those of a session, and those of the
+    folder its creature worked in, as far as ``reach`` lets the giver read them.
     """
     found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
     newest = found["pearl"]["versions"][-1]["version_id"]
     asked = path, found["creature"], pearl_id, newest
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = await bytes_of(await source_of(service, path, version))
-    names, files = set(), {}
+    names, files, taken = set(), {}, Taken(service, path, reach)
     if pearl["kind"] not in PICTURES:
-        for name, artifact in addresses_in(content.decode("utf-8", "ignore")):
+        text = content.decode("utf-8", "ignore")
+        for name, artifact in addresses_in(text):
             names.add(name)
             try:
                 source = await artifact_source(service, path, artifact)
@@ -56,9 +68,12 @@ async def give_pearl(
                 source = None
             if source is not None:
                 files[artifact] = await bytes_of(source)
+        said = pearl["kind"], content, version.get("data")
+        content = await taken.pearl(found["creature"], *said)
     artifact = version["artifact"]
     if not own_file(artifact):
         artifact = f"{_PICTURES}/{PurePosixPath(artifact).name}"
+    files |= taken.along.files
     files[artifact] = content
     record = new_version(
         pearl_id,
@@ -73,8 +88,16 @@ async def give_pearl(
         allowed_hosts=version.get("allowed_hosts"),
         surface=pearl["surface"],
     )
-    return await asyncio.to_thread(
+    name = await asyncio.to_thread(
         _write, folder, found["creature"], record, files, found["state"], by, names
+    )
+    return Copy(
+        name,
+        record["title"],
+        pictures=tuple(taken.along.missing),
+        away=taken.along.away,
+        creature=found["creature"],
+        pearl=pearl_id,
     )
 
 
@@ -82,7 +105,7 @@ def _write(
     folder: Path,
     creature: str,
     record: dict[str, Any],
-    files: dict[str, bytes],
+    files: dict[str, bytes | Path],
     state: dict[str, Any],
     by: str,
     names: set[str],
@@ -94,12 +117,16 @@ def _write(
         try:
             store.init_meta(name, "agent", "", "", [creature])
             for artifact, content in files.items():
+                if isinstance(content, Path):
+                    content = content.read_bytes()
                 store.write_artifact(artifact, content)
             if record["kind"] == "page":
                 html = files[record["artifact"]].decode("utf-8")
                 page = _page(store, record, html, state)
                 store.append_event(creature, "widget", page)
-            store.append_event(creature, EVENT_TYPE, record)
+            told = named_event({"type": EVENT_TYPE, **record}, by)
+            told.pop("type")
+            store.append_event(creature, EVENT_TYPE, told)
             names.add(artifacts_folder(made).name.removesuffix(".artifacts"))
             store.meta["name"] = record["title"]
             store.meta["conversation_open"] = False

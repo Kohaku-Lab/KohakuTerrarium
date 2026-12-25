@@ -37,6 +37,7 @@ ABOUT = (
     "shortcuts and the wheel work in most programs; where one does not, the step says "
     "what to use instead. Shortcuts of Windows itself do not. A `menu` step with text "
     "such as File > Save chooses from a menu bar that closes when you click it. A "
+    "`listen` step records what your own programs play, never those of the user. A "
     "program may open with documents the user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"
@@ -74,7 +75,7 @@ class WindowsPlace(PlaceBehind):
         if self.reader.there and not self._reads:
             about += NO_RUNTIME.format(link=runtime_link())
         return Features(
-            steps=STEPS,
+            steps=STEPS | {"listen"},
             words=self._reads,
             about=about,
             walled=False,
@@ -115,7 +116,7 @@ class WindowsPlace(PlaceBehind):
             "PYTHONPATH": os.pathsep.join(
                 str(path) for path in (CODE, self.package.path, self.reader.path)
             ),
-            "KT_READER": str(self.reader.networks),
+            "KT_READER": self.reader.for_hand,
         }
 
 

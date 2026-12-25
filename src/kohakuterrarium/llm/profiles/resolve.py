@@ -228,6 +228,7 @@ def _profile_with_backend(
         retry_policy=deepcopy(resolved_preset.retry_policy),
         selected_variations=normalized,
         context_window=preset.context_window,
+        takes=resolved_preset.takes,
         backend_provider_name=provider.provider_name if provider else "",
         backend_native_tools=(
             effective_native_tools(provider)
@@ -509,6 +510,7 @@ def _write_profile(
                 if existing_preset
                 else profile.context_window
             ),
+            takes=profile.takes,
         )
         preset.inherit_context_fold(existing_preset)
 
@@ -1039,6 +1041,7 @@ def list_all() -> list[dict[str, Any]]:
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
+            "takes": profile.takes,
             # whether KT or a package ships a model of this name, also under a changed one
             "built_in": (profile.provider, profile.name) in catalog,
             # the model to take instead of one that is kept for old configs

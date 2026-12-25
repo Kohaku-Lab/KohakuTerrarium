@@ -12,6 +12,7 @@ taking over and the wire format are the same for them. The package imports only
 | `steps.py` | `Steps`: the step that runs and the last three, without what is typed |
 | `backlog.py` | `Backlog`: what the user did that the screen has not done yet; turns of the wheel become one |
 | `panel.py` | `Panel`: one open panel, with pictures, state and the user's input |
+| `effect.py` | whether what was typed or pressed is seen: two pictures compared |
 | `kept.py` | `keep`: the one small picture that stays in the conversation after a turn |
 | `errors.py` | an input that was left out, and one of which nobody knows |
 
@@ -30,6 +31,15 @@ the user.
 Chromium drops a change for good while two pictures are not acknowledged. After it may
 have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
 screencast is the page as it is then.
+
+## Sound
+
+A `View` that is a `HearingView` can be heard. The panel says when the user wants to
+(`sound`, off at first) and when a piece has arrived (`heard`): with sixteen on the way the
+next ones are left out, and silence is not sent. It is 16 bit stereo at 48 kHz without a
+codec, 190 kB a second while something plays; on the socket each piece begins with `KTs\0`.
+When there is no sound after all, `muted` says why. `about()` of a desk has `deaf`, empty or
+the code of why it has no sound; a browser has none, and the page shows no button.
 
 ## The card in the conversation
 

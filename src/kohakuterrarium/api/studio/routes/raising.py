@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.account_folder import get_account_folder
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import (
@@ -43,8 +44,21 @@ class FolderBody(BaseModel):
     folder: str
 
 
+class ValuesBody(BaseModel):
+    values: dict[str, str]
+
+
 class FilesBody(BaseModel):
     files: list[str]
+
+
+class PairBody(BaseModel):
+    left: str = ""
+    right: str = ""
+
+
+class MessagesBody(BaseModel):
+    messages: list[str]
 
 
 class NameBody(BaseModel):
@@ -100,6 +114,15 @@ async def begin(ws: Workspace = Depends(get_workspace)) -> dict[str, str]:
     return {"name": await asyncio.to_thread(make)}
 
 
+@router.get("/creatures")
+async def marks(
+    ws: Workspace = Depends(get_workspace), service: Any = Depends(get_service)
+) -> dict[str, str]:
+    """Which creatures wait for the user (``asks``) or are at work (``busy``)."""
+    folder = str(Path(ws.root) / "creatures")
+    return await ask_here(service, "raising.marks", creatures=folder)
+
+
 @router.get("/creatures/{name}")
 async def look(
     at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
@@ -147,6 +170,19 @@ async def work_in(
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
 
 
+@router.post("/creatures/{name}/values", dependencies=[Depends(verify_admin_token)])
+async def give(
+    body: ValuesBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Keep values for the ``${VAR}`` of its config in the key store of KT.
+
+    An empty value is forgotten.
+    """
+    return await ask_here(service, "raising.give", at=at, values=body.values)
+
+
 @router.get("/creatures/{name}/before")
 async def before(
     at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
@@ -163,6 +199,54 @@ async def restore(
 ) -> dict:
     """Make files of the creature what they were then."""
     return await ask_here(service, "raising.restore", at=at, files=body.files)
+
+
+@router.get("/creatures/{name}/generations")
+async def generations(
+    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+) -> dict:
+    """The generations of a creature, the newest first, and what it was tried with."""
+    return await ask_here(service, "raising.generations", at=at)
+
+
+@router.post("/creatures/{name}/generations/{generation}")
+async def go_back(
+    generation: str,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Make the creature what it was in a generation, and end the comparison."""
+    return await ask_here(service, "raising.go_back", at=at, generation=generation)
+
+
+@router.post("/creatures/{name}/compare")
+async def compare(
+    body: PairBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Load two generations beside each other; an empty one is the present state."""
+    return await ask_here(
+        service, "raising.compare", at=at, left=body.left, right=body.right
+    )
+
+
+@router.post("/creatures/{name}/compare/say")
+async def say_to_both(
+    body: MessagesBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Give both the same messages, one after the other."""
+    return await ask_here(service, "raising.say_to_both", at=at, messages=body.messages)
+
+
+@router.delete("/creatures/{name}/compare")
+async def end_comparison(
+    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+) -> dict:
+    """Leave the comparison; the creature stays as it is."""
+    return await ask_here(service, "raising.end_comparison", at=at)
 
 
 @router.post("/creatures/{name}/name")

@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { giveSession } from "@/features/accounts/people/giveCopy"
+import { giveSession } from "@/features/accounts/giving/giveCopy"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { MARKS } from "@/features/history/list/markEntries"
@@ -17,6 +17,7 @@ import { useChosenSessions } from "@/features/history/list/useChosenSessions"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
+import { openCreatureInStudio, placeIn } from "@/features/shell/rail/studioDoor"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
@@ -25,6 +26,7 @@ import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadUrl } from "@/platform/links/imageLightbox"
 import { loadPart } from "@/platform/pageVersion/lazyView"
@@ -61,6 +63,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const projects = useProjectsStore()
   const marks = useSessionMarksStore()
   const { resuming, resume: resumeRow } = useResumeSession()
+  const { hasStudio } = useShellKind()
 
   const sessions = ref(place?.sessions || [])
   const total = ref(place?.total || 0)
@@ -298,8 +301,12 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return `${awaySentence(machine)} ${onReturn(machine)}`
   }
 
-  const resume = (row, attachMode = "chat") =>
-    resumeRow(row, { attachMode, onNode: resumeOn.value })
+  /** Go on with a session; one that Studio goes on with is opened there, where there is a Studio. */
+  async function resume(row, attachMode = "chat") {
+    const place = attachMode === "chat" && hasStudio.value && row.studio?.now && placeIn(row.studio)
+    if (place && (await openCreatureInStudio(place))) return
+    await resumeRow(row, { attachMode, onNode: resumeOn.value })
+  }
 
   const namesOfRow = (row) => namesOf(row.key, row.parts)
 
@@ -307,7 +314,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     const { deleteSession } = await loadPart(
       () => import("@/features/history/list/deletion/deleteSession"),
     )
-    if (await deleteSession(t, row.key, knownBy(row))) await fetchWithout([row])
+    const session = { name: row.key, label: knownBy(row), live: !!row.live }
+    if (await deleteSession(t, session)) await fetchWithout([row])
   }
 
   const chosen = useChosenSessions(
@@ -345,7 +353,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
-    if (command === "give") return giveSession(t, row.key)
+    if (command === "give") return giveSession(knownBy(row), row.key)
     if (command === "download") return downloadUrl(sessionAPI.fileUrl(row.key), "")
     if (command === "rename") {
       return relabel(renameSession(t, row.key, row.labelFrom === "title" ? row.label : ""))

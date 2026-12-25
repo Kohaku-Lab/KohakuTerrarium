@@ -19,6 +19,7 @@ more start of the host, and goes on with what it was doing once the user tries i
 
 Two sessions of one machine are in a team by the same channel. Both hear it, also after
 their machine, the host or both were ended, and one goes on hearing without the other.
+What reaches one in the middle of its answer is not lost when all end at that moment.
 
 A session is still starting on a machine when that machine, or the host, is ended. It is
 in the list under its name, and its creatures ask and are set up as before.
@@ -27,11 +28,17 @@ in the list under its name, and its creatures ask and are set up as before.
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 import httpx
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    INTERRUPTED,
+    read_run_classes,
+    read_waiting_inputs,
+)
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
@@ -190,8 +197,13 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         made = server.post("/api/sessions/active/creature", body)
         return made["session_id"], made["creatures"][0]["creature_id"]
 
-    def connect(server: Server, sender: tuple[str, str], receiver: tuple[str, str]):
-        body = {"sender": sender[1], "receiver": receiver[1], "channel": "plan"}
+    def connect(
+        server: Server,
+        sender: tuple[str, str],
+        receiver: tuple[str, str],
+        channel: str = "plan",
+    ):
+        body = {"sender": sender[1], "receiver": receiver[1], "channel": channel}
         server.post(f"/api/sessions/topology/{sender[0]}/connect", body)
 
     def room(server: Server) -> tuple[str, dict[str, dict]]:
@@ -267,7 +279,10 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             lambda: server.get("/api/lab/status")["clients"], what="bay", timeout=60
         )
         mika = add(server, host, "mika", "_host")
-        connect(server, mika, add(server, host, "otto", "_host"))
+        otto = add(server, host, "otto", "_host")
+        connect(server, mika, otto)
+        # Mika and Otto also have a channel of their own, which holds them together.
+        connect(server, mika, otto, "desk")
         ren = add(server, bay, "ren", "bay", typed="ren")
         ours, called = room(server)[0], "ren"
         # Whichever is listed first, they are called as a person called one of them, or
@@ -280,12 +295,15 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         assert len(alone) == 2 and called in alone, alone
         connect(server, ren, (ours, mika[1]))
         assert titles(server) == [called]
-        # Apart again, each has its own name.
-        ends = {"sender": ren[1], "receiver": mika[1], "channel": "plan"}
-        server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
+        # Apart again, each has its own name; otto heard the channel too.
+        for listener in (mika, otto):
+            ends = {"sender": ren[1], "receiver": listener[1], "channel": "plan"}
+            server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
         wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
-        connect(server, ren, (ours, mika[1]))
+        for listener in (mika, otto):
+            connect(server, ren, (ours, listener[1]))
         connect(server, mika, ren)
+        connect(server, mika, otto)
         whole(server)
 
     # What they saved is as a KT before format 4 left it.
@@ -303,46 +321,45 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         with join():
             whole(server)
 
-    def end_ren(server: Server) -> str:
-        """End the conversation of the one that is away; returns its session."""
+    def end(server: Server) -> tuple[str, str]:
+        """End the team while one of its machines is away.
+
+        Returns what it is saved as, and the session of the one that is away.
+        """
         wait_until_sync(lambda: len(room(server)[1]) == 3, what="the team", timeout=60)
-        ren_session = room(server)[1]["ren"]["graph_id"]
-        rows = server.get("/api/sessions/open")
-        (row,) = [one for one in rows if one["saved_name"] == ren_session]
+        away = room(server)[1]["ren"]["graph_id"]
+        [row] = server.get("/api/sessions/open")
         path = f"/api/sessions/open/{row['conversation_id']}/end"
         assert server.post(path, {})["waiting"] == [{"name": called, "machine": "bay"}]
-        return ren_session
+        return row["saved_name"], away
 
-    # Ended while its machine is away, and kept after all.
+    # Ended while a machine is away, whose part is kept, and opened again.
     with serve() as server:
-        ren_session = end_ren(server)
-        assert server.post(f"/api/sessions/active/{ren_session}/keep", {})["kept"]
+        saved, away = end(server)
+        assert server.post(f"/api/sessions/active/{away}/keep", {})["kept"]
+        server.post(f"/api/sessions/{saved}/resume", {})
         with join():
             whole(server)
 
     # Ended, it stays so in the new processes of both, whichever starts first.
     def stays_ended(server: Server) -> None:
         def has_ended() -> bool:
-            rows = server.get("/api/sessions/open")
-            there = server.get("/api/lab/status")["clients"]
-            return bool(there) and ren_session not in {r["saved_name"] for r in rows}
+            status = server.get("/api/lab/status")
+            there = status["clients"] and not status["returning"]
+            return bool(there) and not server.get("/api/sessions/open")
 
-        wait_until_sync(has_ended, what="ren to be ended", timeout=60, interval=0.2)
-        both = {"mika", "otto"}
-        wait_until_sync(lambda: room(server)[1].keys() == both, what="two", timeout=60)
-        # Opened, also while KT still brings it back by itself, it stays a team of two.
-        answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
-        assert "absent" not in answer and room(server)[1].keys() == both
-        # Asked for by hand, it is back in its team.
-        server.post(f"/api/sessions/{ren_session}/resume", {})
+        wait_until_sync(has_ended, what="it to be ended", timeout=60, interval=0.2)
+        assert room(server) == ("", {})
+        # Asked for by hand, it is the whole team.
+        server.post(f"/api/sessions/{saved}/resume", {})
         whole(server)
 
     with serve() as server:
-        end_ren(server)
+        end(server)
     with serve() as server, join():
         stays_ended(server)
     with serve() as server:
-        end_ren(server)
+        end(server)
     with join(), serve() as server:
         stays_ended(server)
 
@@ -540,6 +557,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 lambda: "Tell me all" in str(server.get(at)), what="solo to begin"
             )
             type_to(server, solo, "And then?")
+            (copy,) = [p for p in host.sessions(".kohakutr") if solo[0] in p.name]
+            wait_until_sync(
+                lambda: read_run_classes(copy) == {"solo": INTERRUPTED}
+                and read_waiting_inputs(copy).get("solo"),
+                what="the turn of solo and what waits for it to be noted",
+            )
             desk.kill()
             here(server, "bay")
             assert server.get(of_solo)["stop_reason"] == "away"
@@ -590,8 +613,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                     what="what was typed to it",
                 )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
+                # What was typed is read with the turn that goes on, or right after it.
                 wait_until_sync(
-                    lambda: said(server, solo)[-1:] == ["Here is the rest."],
+                    lambda: all(
+                        one in str(said(server, solo))
+                        for one in ("Here is the rest.", "And then?")
+                    ),
                     what="solo to go on",
                     timeout=60,
                 )
@@ -624,9 +651,10 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         "response": "[/send_channel]\n@@channel=plan\n@@message=tom speaks\n"
         "[send_channel/]",
     }
+    long = {"match": "Write", "response": "word " * 150, "delay_per_chunk": 0.1}
     host, desk, bay = (
         Kt(tmp_path / name, [*said, *["Noted."] * 40])
-        for name, said in (("host", []), ("desk", []), ("bay", [speak] * 12))
+        for name, said in (("host", []), ("desk", [long]), ("bay", [speak] * 12))
     )
     door, port = f"127.0.0.1:{free_port()}", free_port()
 
@@ -652,18 +680,28 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         return [str(one["content"]) for one in rows if one["role"] == role]
 
     def heard(server: Server, place: tuple[str, str]) -> int:
-        return str(read(server, place, "user")).count("tom speaks")
+        """How often it was given the words, by a message or after a restart."""
+        path = f"/api/sessions/{place[0]}/creatures/{place[1]}/history"
+        answer = server.http.get(path, params={"stream": "events", "limit": 2000})
+        rows = answer.json()["events"] if answer.status_code == 200 else ()
+        given = (one for one in rows if one["type"] in ("slip", "inbound_message"))
+        texts = (str(one.get("slip_text") or one.get("content")) for one in given)
+        return sum(text.count("tom speaks") for text in texts)
+
+    def say(server: Server, place: tuple[str, str], text: str) -> None:
+        to = f"/api/sessions/{place[0]}/creatures/{place[1]}/input"
+        server.post(to, {"content": text, "event_id": f"{text} {uuid4().hex}"})
 
     times = {"lea": 0, "out": 0}
 
     def hear(server: Server, *names: str) -> None:
-        """The team is tom and these; each of them hears once what tom says now."""
+        """The team is tom and these; each of them hears once what tom says now, and a
+        machine that ends then still knows it."""
         team = {"tom", *names}
         wait_until_sync(
             lambda: there(server) == team, what=str(team), timeout=60, interval=0.2
         )
-        to = f"/api/sessions/{tom[0]}/creatures/{tom[1]}/input"
-        server.post(to, {"content": "Speak", "event_id": f"speak-{times}"})
+        say(server, tom, "Speak")
         for name in names:
             times[name] += 1
         wait_until_sync(
@@ -703,6 +741,21 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         )
         with join(bay, "bay"):
             hear(server, "lea", "out")
+            # In the middle of an answer; all end as soon as tom is told that it is said.
+            say(server, places["lea"], "Write")
+            wait_until_sync(
+                lambda: "word word" in str(read(server, places["lea"], "assistant")),
+                what="lea to write",
+            )
+            before = len(read(server, tom, "assistant"))
+            say(server, tom, "Speak")
+            wait_until_sync(
+                lambda: len(read(server, tom, "assistant")) >= before + 2,
+                what="tom to be told",
+            )
+            desk.power_off()
+            host.power_off()
+            times.update({name: before + 1 for name, before in times.items()})
     with join(bay, "bay"):
         # The host and that machine were ended.
         with join(desk, "desk"):
@@ -731,9 +784,8 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
             # That machine is gone for good: the user resumes both on the host, and they
             # hear what was said meanwhile.
             wait_until_sync(lambda: there(server) == {"tom"}, what="the two away")
-            to = f"/api/sessions/{tom[0]}/creatures/{tom[1]}/input"
             before = len(read(server, tom, "assistant"))
-            server.post(to, {"content": "Speak", "event_id": "to nobody"})
+            say(server, tom, "Speak")
             wait_until_sync(
                 lambda: len(read(server, tom, "assistant")) >= before + 2,
                 what="tom to have spoken",

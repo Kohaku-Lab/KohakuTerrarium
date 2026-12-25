@@ -93,8 +93,10 @@ from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.browser_site import FixtureSite
+from tests.helpers.converter import nothing_opens
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.recordings import sounding
 from tests.helpers.stickers import TIRED, packed
 
 # a value for each group of what holds for a whole KT
@@ -245,7 +247,9 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
-    assert "lamp.diff is gone" in screen()
+    # A long path pushes the words onto the next line of the card.
+    card = " ".join(row.partition("│")[2].strip() for row in app.screen())
+    assert "is gone" in card, screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -400,6 +404,10 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         await _until(lambda: shows(0, "message alice"), "alice's chat")
         apps[0].inject({"key": "ctrl+k"})
         await _until(lambda: shows(0, "a name, a command"), "the palette")
+        # what the server keeps is found by name before the Settings page was ever open
+        apps[0].inject({"text": "log files"})
+        await _until(lambda: shows(0, "≡ Log files"), "a setting of the server")
+        apps[0].inject({"key": "ctrl+u"})
         await _type(apps[0], "start team")
         await _until(lambda: shows(0, "▦ pair"), "what there is to start")
         await _type(apps[0], "pair")
@@ -857,7 +865,10 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
-            assert "waits here" in _seen(app) or "waits here" in screen()
+            await _until(
+                lambda: "waits here" in _seen(app) or "waits here" in screen(),
+                "the reason it is held",
+            )
             assert server.requests == []
 
             await _settled()
@@ -1092,8 +1103,8 @@ else:
 
 
 class _Lines:
-    """The user's ``!`` lines: each leaves a helper and a program that has a window. Neither
-    has a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """The user's ``!`` lines in a server: each leaves a helper and a program that has a
+    window. The server is no part of their process group, so that a stop does not reach it.
     """
 
     def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
@@ -1111,7 +1122,7 @@ class _Lines:
         self.app.inject({"text": line}, {"key": "enter"})
         await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
         helper, shown, group = note.read_text(encoding="utf-8").split()
-        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        assert not hasattr(os, "getpgrp") or int(group) != os.getpgrp()
         self.open.add(int(shown))
         await _until(
             lambda: "noted by" in self._screen(), f"what the line to {how} says"
@@ -1316,7 +1327,7 @@ class TestKtuiWorkflow:
             for nth in (1, 2):
                 again = f"({nth} of 20)"
                 await _until(lambda: again in "\n".join(app.screen()), again)
-                assert "alt+t try now" in _key_line(app), _key_line(app)
+                await _until(lambda: "alt+t try now" in _key_line(app), "its key")
                 app.inject({"key": "alt+t"})
             await _until(lambda: "awake now" in _seen(app), "the answer at last")
             await _until(
@@ -1834,6 +1845,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
             await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
+            assert "17M tokens" in screen(), "and what it uses in a month"
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
             # the former name of the command leads there too
@@ -2033,6 +2045,22 @@ class TestKtuiWorkflow:
             await _until(lambda: log_files.load_settings().keep_days == 20, "saved")
             await _until(lambda: "message solo" in _page_text(app), "the input back")
 
+            # ctrl+k finds one by its name and opens the list on it
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: "esc close" in _page_text(app), "the palette")
+            app.inject({"text": "window title"})
+            await _until(lambda: "≡ Window title" in _page_text(app), "the setting")
+            app.inject({"key": "enter"})
+            await _until(lambda: "type to filter" in _page_text(app), "the list")
+            app.inject({"key": "enter"})
+            await _until(lambda: "off · the terminal" in _page_text(app), "changed")
+            assert not KtuiConfig.load().attention["title"]
+            app.inject({"key": "enter"})
+            await _until(lambda: "on · the terminal" in _page_text(app), "changed back")
+            assert KtuiConfig.load().attention["title"]
+            app.inject({"key": "esc"})
+            await _until(lambda: "message solo" in _page_text(app), "the input again")
+
             await _type(app, "/config")
             await _until(
                 lambda: "type to filter settings" in "\n".join(app.screen()),
@@ -2154,9 +2182,9 @@ class TestKtuiWorkflow:
             assert unread.unread == 0
 
             # a creature that joins the graph while ktui runs is attached and can be talked to
-            late = _creature(
-                monkeypatch, tmp_path, [ScriptEntry("late reply", match="hey")], "late"
-            )
+            used = {"prompt_tokens": 1200, "completion_tokens": 30}
+            reply = ScriptEntry("late reply", match="hey", usage=used)
+            late = _creature(monkeypatch, tmp_path, [reply], "late")
             await engine.add_creature(late, graph=helper.graph_id)
             await _until(lambda: "late" in shell.entries, "the late creature attached")
             await _type(app, "@late hey")
@@ -2271,17 +2299,8 @@ class TestKtuiWorkflow:
             await _until(lambda: channel.history[-1].content == "thank you", "it sent")
             assert channel.history[-1].reply_to == channel.history[-2].message_id
             app.inject({"key": "ctrl+up"}, {"key": "d"})
-            await _until(lambda: "✓ decision" in "\n".join(app.screen()), "the mark")
+            await _until(lambda: "not saved" in "\n".join(app.screen()), "why no mark")
             app.inject({"key": "esc"})
-            await _type(app, "/find")
-            await _until(lambda: "✓ you" in "\n".join(app.screen()), "the decision")
-            app.inject({"text": "kimi"})
-            await _until(
-                lambda: any("kimi" in r and "I do" in r for r in app.screen()),
-                "a message found by its writer",
-            )
-            app.inject({"key": "esc"}, {"key": "esc"})
-            await _until(lambda: "find in #" not in "\n".join(app.screen()), "closed")
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:
@@ -2363,6 +2382,9 @@ class TestKtuiWorkflow:
                 "the lists",
             )
             await tab_shows("settings", 3)
+            # what a creature used that left is still part of the cost
+            await find("Cost", "late left")
+            await says("price unknown for 1.2k tokens")
             await find("repeat_guard", "Plugins for helper")
             plugins = helper.agent.plugins
             assert plugins.is_enabled("repeat_guard")
@@ -3141,6 +3163,15 @@ class TestKtuiWorkflow:
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
         await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        # two plugins are one entry there: its name, a switch for each and what each does
+        rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
+        at = next(i for i, row in enumerate(rows) if row.action == "page:computer")
+        assert [row.action for row in rows[at + 1 : at + 3]] == [
+            "module:plugin:computer",
+            "module:plugin:browser",
+        ]
+        assert rows[at].on is None and rows[at].label in screen()
+        assert rows[at + 1].detail.startswith("No computer to work at is turned on.")
         app.inject({"key": "/"})
         await _until(lambda: "Find a setting" in screen(), "the finder")
         app.inject({"text": "repeat_guard"})
@@ -3329,6 +3360,21 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert mark not in screen()
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
+    # what was decided in it, and what was said, is found again
+    app.inject({"key": "ctrl+up"}, {"key": "d"})
+    await _until(lambda: "✓ decision" in screen(), "the mark")
+    app.inject({"key": "esc"})
+    await _type(app, "/find")
+    await _until(lambda: "✓ you" in screen(), "the decision on the list")
+    app.inject({"text": "kimi 13."})
+    await _until(lambda: "✓ you" not in screen() and "Question 13." in screen(), "it")
+    app.inject({"key": "enter"})
+    await _until(
+        lambda: "Question 13." in screen() and "Now I know." not in screen(),
+        "the place of the message",
+    )
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "Now I know." in screen(), "the end once more")
 
 
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
@@ -3665,3 +3711,44 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await asyncio.wait_for(run, 10)
         link.cancel()
         await session.close()
+
+
+async def test_a_voice_message_nothing_here_opens(monkeypatch, tmp_path):
+    """ktui says before and after that the creature does not hear it, and how: one key
+    downloads what opens it, and the next turn has it."""
+    voice = sounding(tmp_path / "voice.opus", "libopus")
+    creature = _creature(monkeypatch, tmp_path, ["not heard", "heard it"])
+    creature.agent.llm.takes = ("image", "audio")
+    app = App(backend="test", size=(110, 30), interrupt="event", report_keys=True)
+
+    def played() -> bool:
+        said = json.dumps(creature.agent.llm.last_messages)
+        return '"input_audio"' in said and "data:audio" in said
+
+    with nothing_opens(monkeypatch) as index:
+        async with Terrarium() as engine:
+            await engine.add_creature(creature)
+            shell = KtuiShell(engine, "solo", KtuiConfig(renderer="inline"), app=app)
+            shell.attach(creature)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer")
+            await _type(app, f"/attach {voice}")
+            await _until(lambda: "alt+g" in _key_line(app), "the key at the file")
+            await _type(app, "listen to this")
+            await _until(lambda: "not heard" in _seen(app), "the first answer")
+            await _until(lambda: "voice.opus" in _seen(app), "what was not played")
+            assert not played()
+
+            index.is_up = False
+            app.inject({"key": "alt+g"})
+            screen = lambda: "\n".join(app.screen())  # noqa: E731
+            await _until(lambda: "Not downloaded" in screen(), "what went wrong")
+            index.is_up = True
+            app.inject({"key": "alt+g"})
+            await _until(lambda: "are opened now" in screen(), "that it is there")
+            assert "alt+g" not in _key_line(app)
+            await _type(app, "and now?")
+            await _until(lambda: "heard it" in _seen(app), "the second answer")
+            assert played()
+            await _type(app, "/exit")
+            await asyncio.wait_for(run, 10)

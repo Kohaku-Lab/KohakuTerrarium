@@ -139,6 +139,21 @@ class ManagedAfar:
         names = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
         return [self._team(team, places, parts, names) for team in teams]
 
+    async def changed(
+        self, *, folders: Mapping[str, list[str]], since: float
+    ) -> dict[str, list[dict[str, Any]]]:
+        """What changed in folders of the workers; one that does not tell is left out."""
+        connected = self._service.connected_nodes()
+        answers = await ask_each(
+            (node, self._there(node, "manage.changed", folders=there, since=since))
+            for node, there in folders.items()
+            if node in connected
+        )
+        silent = {n: str(a) for n, a in answers if isinstance(a, BaseException)}
+        if silent:
+            logger.warning("folders not read", machines=silent)
+        return {node: rows for node, rows in answers if node not in silent}
+
     async def coming(self, *, path: str) -> bool:
         """Whether a session comes back by itself, now or at a later try."""
         service, record = self._service, record_of(self._service)
@@ -233,9 +248,8 @@ class ManagedAfar:
     ) -> dict[str, Any]:
         service = self._service
         there = sorted(graph for graph in team if graph in parts)
-        present = [graph for graph in there if not parts[graph]["away"]]
         here = [graph for graph in sorted(team) if is_session_here(service, graph)]
-        first = min([*present, *here] or there or sorted(team))
+        first = min(team)
         meta = meta_for(service)
         titles = (
             *(names.get(graph) for graph in sorted(team)),
@@ -512,6 +526,7 @@ class ManagedAfar:
 _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "answer": ManagedAfar.reply,
     "change": ManagedAfar.change,
+    "changed": ManagedAfar.changed,
     "channel": ManagedAfar.channel,
     "coming": ManagedAfar.coming,
     "machines": ManagedAfar.machines,
