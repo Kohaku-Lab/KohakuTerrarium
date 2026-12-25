@@ -28,6 +28,11 @@ callers only decide when. A creature and a sub-agent have a manager each, of the
 | `/compact` (`trigger_compact`) | the user wants it | no |
 | `IdleCompaction` (`compact_for`) | once in an idle time, shortly before the provider's cache runs out, when it is cheaper than coming back to the whole | its own task does |
 
+`IdleCompaction` also leaves a creature alone that something wakes before the cache runs out:
+a trigger says so by `next_at`, everything else by an entry in `wakes`, a function that
+returns the next time in seconds since 1970, or `None`. The drives of the engine, the plugin
+`persistent` and a Gems have one each.
+
 The first two pause after one that came to nothing (`rest`): `cooldown_seconds`, twice as
 long with each further one, ten minutes at most. The others never pause.
 

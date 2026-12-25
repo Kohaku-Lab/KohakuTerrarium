@@ -2509,6 +2509,8 @@ const _chatStoreOptions = {
     subagentUsageByJob: {},
     /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
     savedSubagentUsage: null,
+    /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
+    leftUsage: [],
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2763,14 +2765,21 @@ const _chatStoreOptions = {
       if (!saved || saved.total < seen.total) return seen
       return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
+    /** `tokenUsage` without those the server counts as having left. */
+    presentUsage: (state) => {
+      const left = new Set((state.leftUsage || []).map((one) => one.name))
+      const here = ([tab]) => !left.has(tab === "root" ? state._rootSourceName : tab)
+      return Object.fromEntries(Object.entries(state.tokenUsage || {}).filter(here))
+    },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
-     * sub-agents. The two are disjoint on the backend, so this counts each
-     * exactly once (UXI-03).
+     * Session token totals INCLUDING sub-agents and creatures that left:
+     * every creature's own usage (parent-controller LLM only) plus that of
+     * the sub-agents. The two are disjoint on the backend, so this counts
+     * each exactly once (UXI-03).
      */
     sessionTokenTotals() {
-      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
+      const own = [...Object.values(this.presentUsage), ...(this.leftUsage || [])]
+      return sumUsage([...own, this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -2992,6 +3001,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -7321,6 +7331,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}

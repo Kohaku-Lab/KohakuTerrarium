@@ -17,11 +17,7 @@ vi.mock("@/platform/api/api", () => ({
   runtimeGraphAPI: { snapshot },
 }))
 
-const openWorkspace = vi.hoisted(() => vi.fn())
-vi.mock("@/features/studio/app/useStudioWorkspace", () => ({
-  useStudioWorkspace: () => ({ openWorkspace }),
-}))
-
+import { openStudioWith } from "@/features/shell/rail/studioDoor"
 import { _resetAppModeForTests, useAppMode } from "@/features/shell/rail/useAppMode"
 import CatalogTab from "./CatalogTab.vue"
 
@@ -95,6 +91,8 @@ it("goes to Studio with the linked folder, and stays when it cannot be opened", 
   localStorage.clear()
   _resetAppModeForTests()
   listPackages.mockResolvedValue({ packages: [], sources: [] })
+  const openWorkspace = vi.fn()
+  openStudioWith({ openWorkspace })
   const { appMode } = useAppMode()
   const w = shallowMount(CatalogTab)
   await flushPromises()

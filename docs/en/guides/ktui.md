@@ -41,6 +41,11 @@ that server has, its [other machines](laboratory.md) included; each session name
 
 `alt+1` to `alt+5` go to a page, `esc` goes back.
 
+**On a Mac**, `alt` is the Option key, and the terminal has to pass it on. As it comes, Terminal writes a
+sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Terminal tick **Settings > Profiles >
+Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
+**Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
+
 | Page | What it is for |
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |

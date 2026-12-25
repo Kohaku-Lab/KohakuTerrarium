@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from kohakuterrarium.computer.windows.hand import qt
 from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
 from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.listening import Listening
@@ -73,6 +74,27 @@ class WindowsDesk:
     def draws_page(self, window: int) -> bool:
         """Whether a browser is underneath, as in VS Code."""
         return self._api.page_box(window) is not None
+
+    def is_drawn_by_qt(self, window: int, spot: tuple[int, int]) -> bool:
+        """Whether Qt draws what lies at a spot of the monitors; the bar with the title
+        is mostly of Windows."""
+        named = qt.is_of_qt(self._api.class_of(window))
+        return named and self._api.is_inside(window, *spot)
+
+    def is_turned_to(self, window: int) -> bool:
+        """Whether a click has to make it the window its program works in."""
+        return qt.is_worked_in(self._api.class_of(window))
+
+    def is_dialog_of_qt(self, window: int) -> bool:
+        return self.is_turned_to(window) and self._api.owner(window) != 0
+
+    def takes_keys_for(self, window: int) -> int:
+        """The window that gets the keys of this one: a palette of Qt leaves them to
+        the window its program works in."""
+        name = self._api.class_of(window)
+        if not qt.is_of_qt(name) or qt.is_worked_in(name):
+            return window
+        return self._api.works_in(window) or window
 
     def title_of(self, window: int) -> str:
         return self._api.title(window)

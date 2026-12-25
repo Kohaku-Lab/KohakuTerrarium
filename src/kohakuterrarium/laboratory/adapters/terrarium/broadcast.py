@@ -8,7 +8,7 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Coroutine, Mapping
+from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
@@ -446,7 +446,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         answer = await while_heard(self._node, peer, request)
         return answer if isinstance(answer, dict) else {}
 
-    def _give_up(self, key: Key, forward: _Forward) -> bool:
+    async def _give_up(self, key: Key, forward: _Forward) -> bool:
         """Tell the sender of a held message that it did not arrive."""
         (peer, graph_id, channel), message = key, forward.message
         message_id = message.get("message_id")
@@ -460,7 +460,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             f"Your message {message_id} on channel {channel!r} did not reach the "
             f"creatures on machine {peer!r}: they no longer listen."
         )
-        return tell_sender(
+        return await tell_sender(
             self._engine,
             message.get("sender_id"),
             graph_id,
@@ -806,6 +806,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         known = {gid: {gid, *self._members(gid)} for gid in found}
         channels = [found[gid] for gid, who in known.items() if had.isdisjoint(who)]
         if not channels:
+            await self._until_kept(known)
             return {"injected": True}
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
@@ -822,7 +823,15 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             stamped = datetime.now()
         with self._seen.taking(seen_as, set().union(*known.values())):
             await self._send_into(channels, message, stamped)
+        await self._until_kept(known)
         return {"injected": True}
+
+    async def _until_kept(self, graph_ids: Iterable[str]) -> None:
+        """Return once what these graphs were sent outlasts the end of KT."""
+        for graph_id in graph_ids:
+            store = self._engine._session_stores.get(graph_id)
+            if store is not None and not store.closed:
+                await store.run(store.secure)
 
     async def _send_into(
         self, channels: list[Any], message: dict[str, Any], stamped: datetime
