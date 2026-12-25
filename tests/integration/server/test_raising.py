@@ -274,7 +274,7 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
     folder = str(studio.folder())
     raised = {"creature": studio.name, "folder": folder, "part": "trial"}
-    assert [row["studio"] for row in listed] == [{**raised, "now": True}]
+    assert [row["studio"] for row in listed] == [{**raised, "team": False, "now": True}]
     counted = studio.ask("GET", "/projects")
     assert not counted["projects"] and not counted["unassigned"]["session_count"]
     assert studio.ask("GET", "/sessions/stats")["count"] == 0
@@ -516,6 +516,12 @@ def test_a_part_of_a_creature_is_read_changed_and_weighed_against_its_absence(st
     assert written.count(b"\n") == written.count(b"\r\n")
     tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
     assert tried["output"] == "oolong: 5 minutes, steeped"
+    # Code that Python cannot read is told with its line, as is one that fails in a call.
+    part("tool/brew", source=source.replace("class Brew", "clas Brew"))
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    line = source.splitlines()[tried["line"] - 1]
+    assert (tried["ok"], line.startswith("class Brew")) == (False, True), tried
+    part("tool/brew", source=source)
     part("skill/pour", body="Pour fast.")
     skill = (studio.folder() / "prompts/skills/pour/SKILL.md").read_text("utf-8")
     assert "description: How to pour tea." in skill and "Pour fast." in skill

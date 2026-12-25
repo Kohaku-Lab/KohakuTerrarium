@@ -212,9 +212,9 @@ def test_a_creature_becomes_a_team_and_one_creature_again(team):
 
     # A new name is only a name.
     team.ask("POST", "/members/orders/name", name="shop")
-    assert team.ids() == {"heron": ids["heron"], "shop": ids["orders"]}
     assert not system.exists()
     assert team.tell("shop", "And now?").startswith("You order.")
+    assert team.ids() == {"heron": ids["heron"], "shop": ids["orders"]}
     assert "How many?" in _Model.read_by_trial[-1]
 
     # One creature again: what it was, with all that was said, and the other's files stay.
