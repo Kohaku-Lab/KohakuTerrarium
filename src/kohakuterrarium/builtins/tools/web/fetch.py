@@ -221,9 +221,10 @@ class _Reading:
             raise
         except Exception as exc:
             reason = str(exc).partition("\n")[0] or type(exc).__name__
-            self._failed.append(f"{way}: {reason}")
             if way == "httpx":
                 self._of_site = exc
+            else:
+                self._failed.append(f"{way}: {reason}")
             logger.debug(
                 "Web fetch backend failed, trying next",
                 backend=way,
@@ -244,8 +245,10 @@ class _Reading:
     def why(self) -> str:
         """What the site said no with, then what each way met."""
         refusal = _refusal_of(self._url, self._of_site)
-        met = "; ".join(self._failed) or "It holds no text."
-        return f"{refusal.plain()}\nNot read: {self._url}. {met}"
+        met = "; ".join(self._failed) or (
+            "" if self._of_site is not None else "It holds no text."
+        )
+        return f"{refusal.plain()}\nNot read: {self._url}. {met}".rstrip()
 
 
 def _refusal_of(url: str, error: Exception | None) -> Refusal:

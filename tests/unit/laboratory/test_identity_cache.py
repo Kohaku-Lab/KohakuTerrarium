@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.identity_cache`."""
 
 import asyncio
+import time
 
 import pytest
 
@@ -306,6 +307,21 @@ class TestCodexTokens:
         assert isinstance(tokens, CodexTokens)
         assert tokens.access_token == "at-warm"
         assert tokens.account_id == "acc-warm"
+
+    @pytest.mark.parametrize("ahead", [2 * 86400, -2 * 86400])
+    @pytest.mark.parametrize(("left", "ended"), [(3600, False), (-3600, True)])
+    async def test_a_login_ends_in_time_when_the_clocks_differ(
+        self, ahead, left, ended
+    ):
+        on_the_host = time.time() - ahead
+        sent = {
+            "access_token": "at",
+            "expires_at": on_the_host + left,
+            "expires_in": left,
+        }
+        c = IdentityCache(_FakeSender(responses={"get_codex_token": {"tokens": sent}}))
+        await c.get_codex_token()
+        assert c.sync_codex_tokens().is_expired() is ended
 
     async def test_invalidate_codex_clears(self):
         sender = _FakeSender(

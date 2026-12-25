@@ -14,6 +14,8 @@ logger = get_logger(__name__)
 
 # How long sessions are read before the next answer.
 _ROUND_SECONDS = 0.3
+# Answers in a row with as many sessions left: a long one is still read, or none can be.
+PATIENCE = 20
 
 
 @dataclass(frozen=True)
@@ -40,17 +42,15 @@ def find_said(folder: Path, query: str) -> Iterator[SaidPlaces]:
     try:
         index = get_session_index_default(folder)
         joined = JoinedIndex((index, None))
-        left = collect_said(joined, seconds=0)
-        while left:
+        left, same = collect_said(joined, seconds=0), 0
+        while left and same < PATIENCE:
             yield SaidPlaces(index.said_with(query), left)
             before, left = left, collect_said(joined, seconds=_ROUND_SECONDS)
-            # Files that cannot be read now stay among those that are left.
-            if left >= before:
-                break
+            same = same + 1 if left >= before else 0
         yield SaidPlaces(index.said_with(query))
     except Exception as error:  # noqa: BLE001 - titles and names are found without it
         logger.warning("What was said not searched", error=str(error), exc_info=True)
         yield SaidPlaces()
 
 
-__all__ = ["SaidPlaces", "find_said"]
+__all__ = ["PATIENCE", "SaidPlaces", "find_said"]

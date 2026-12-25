@@ -16,6 +16,12 @@ const messages = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ projectsAPI: api.projects, sessionAPI: api.sessions }))
 vi.mock("element-plus", () => ({ ElMessage: { error: messages.error } }))
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import { folderName, isRemoteProject, useProjectsStore } from "./projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -65,6 +71,18 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe("projects store: reading", () => {
+  it("shows what another window did to the sessions of an open project", async () => {
+    const store = useProjectsStore()
+    store.startPolling()
+    await store.load()
+    store.expanded = ["zeta"]
+    await store.loadSessions("zeta")
+    api.sessions.list.mockResolvedValue({ sessions: [{ name: "s1", title: "Harbour" }], total: 1 })
+    tellChanged("saved_sessions")
+    await vi.waitFor(() => expect(store.sessions.zeta.rows[0].title).toBe("Harbour"))
+    store.stopPolling()
+  })
+
   it.each([
     ["sessions", false],
     ["projects", false],

@@ -2262,9 +2262,19 @@ class TestKtuiWorkflow:
             asked = channel.history[-1].message_id
             await channel.send(ChannelMessage("kimi", "I do", reply_to=asked))
             await _until(
-                lambda: "↳ human: please look" in "\n".join(app.screen()),
+                lambda: "↳ you: please look" in "\n".join(app.screen()),
                 "whom the answer in the channel answers",
             )
+
+            # a message picked in it is answered or marked, and is found again
+            app.inject({"key": "ctrl+up"}, {"key": "r"})
+            await _until(lambda: "↳ kimi" in "\n".join(app.screen()), "whom it answers")
+            await _type(app, "thank you")
+            await _until(lambda: channel.history[-1].content == "thank you", "it sent")
+            assert channel.history[-1].reply_to == channel.history[-2].message_id
+            app.inject({"key": "ctrl+up"}, {"key": "d"})
+            await _until(lambda: "not saved" in "\n".join(app.screen()), "why no mark")
+            app.inject({"key": "esc"})
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:
@@ -3312,6 +3322,21 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert mark not in screen()
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
+    # what was decided in it, and what was said, is found again
+    app.inject({"key": "ctrl+up"}, {"key": "d"})
+    await _until(lambda: "✓ decision" in screen(), "the mark")
+    app.inject({"key": "esc"})
+    await _type(app, "/find")
+    await _until(lambda: "✓ you" in screen(), "the decision on the list")
+    app.inject({"text": "kimi 13."})
+    await _until(lambda: "✓ you" not in screen() and "Question 13." in screen(), "it")
+    app.inject({"key": "enter"})
+    await _until(
+        lambda: "Question 13." in screen() and "Now I know." not in screen(),
+        "the place of the message",
+    )
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "Now I know." in screen(), "the end once more")
 
 
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(

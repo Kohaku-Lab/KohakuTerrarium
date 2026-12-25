@@ -444,7 +444,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "Maximum characters of the page (default 100000)",
+                "description": "Maximum characters of the page; default as many as fit",
             },
             "offset": {
                 "type": "integer",
@@ -458,20 +458,20 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Search query; deepseek_api accepts 1-128 characters and site:/lang:/after:/before: operators",
+                "description": "What to search for",
             },
             "max_results": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Max results (default 10; deepseek_api maximum 50)",
+                "description": "Max results (default 10)",
             },
             "need_content": {
                 "type": "boolean",
-                "description": "deepseek_api only: include bounded page content (default false)",
+                "description": "Include page content; default as the user set it",
             },
             "ori_question": {
                 "type": "string",
-                "description": "deepseek_api only: optional original question, 1-128 characters",
+                "description": "The question behind the query, 1-128 characters",
             },
         },
         "required": ["query"],
@@ -665,6 +665,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "reply_to": {
                 "type": "string",
                 "description": "Optional message id this is replying to.",
+            },
+            "decision": {
+                "type": "boolean",
+                "description": "True when it says what was decided.",
             },
         },
         "required": ["channel", "message"],

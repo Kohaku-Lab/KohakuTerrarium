@@ -2,16 +2,26 @@
 
 from typing import Any
 
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import table
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles.outage import outage_policy, save_outage
 from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.studio.identity.llm.backends import get_backend, list_backends
 
 
-def _line(name: str, policy: OutagePolicy) -> str:
-    state = "on" if policy.enabled else "off"
-    tries = policy.tries or "no end"
-    return f"{name:<24} {state:<5} {tries!s:<7} {policy.first_wait:g} s"
+def _print(policies: dict[str, OutagePolicy]) -> None:
+    head = ("name", "asks again", "tries", "first wait")
+    rows = (
+        (
+            name,
+            say("on" if policy.enabled else "off"),
+            policy.tries or say("no end"),
+            say("{seconds} s", seconds=f"{policy.first_wait:g}"),
+        )
+        for name, policy in policies.items()
+    )
+    print("\n".join(table(map(say, head), rows)))
 
 
 def outage_cli(
@@ -25,13 +35,17 @@ def outage_cli(
     ``state`` is on, off or default.
     """
     if not name:
-        print(f"{'Name':<24} {'Asks':<5} {'Tries':<7} First wait")
-        for row in list_backends():
-            if row["available"] and not row["exclusive_to"]:
-                print(_line(row["name"], outage_policy(row["name"])))
+        usable = (
+            row["name"]
+            for row in list_backends()
+            if row["available"] and not row["exclusive_to"]
+        )
+        _print({one: outage_policy(one) for one in usable})
         return 0
     if get_backend(name) is None:
-        print(f"Provider not found: {name}")
+        there = ", ".join(sorted(row["name"] for row in list_backends()))
+        unknown = "There is no provider '{name}'. There are: {names}"
+        print(say(unknown, name=name, names=there))
         return 1
     given = {"tries": tries, "first_wait": first_wait}
     fields: dict[str, Any] = {k: v for k, v in given.items() if v is not None}
@@ -42,7 +56,7 @@ def outage_cli(
             save_outage(name, None)
         policy = save_outage(name, fields) if fields else outage_policy(name)
     except ConfigError as exc:
-        print(exc)
+        print(reason(exc))
         return 1
-    print(_line(name, policy))
+    _print({name: policy})
     return 0

@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 import { ElMessage } from "element-plus"
 
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
+import { giverOfPearl } from "@/features/canvas/everywhere/giver"
 import { openPearl } from "@/features/canvas/everywhere/openPearl"
 import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useLonePearlStore } from "@/features/canvas/store/pearls"
@@ -18,6 +19,7 @@ import { widgetTheme } from "@/features/chat/widgets/widgetTheme"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import { provideCanvas } from "@/features/session/model/canvas/canvasKey"
 import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
@@ -43,6 +45,8 @@ export function provideLoneCanvas(tab) {
   const scope = () => ({ session, creature: found.value?.creature || tab.creature, pearl: pearlId })
   const away = computed(() => (found.value?.away ? found.value.machine : ""))
   const running = computed(() => found.value?.running || null)
+  // Who gave it, when there is no session to go to.
+  const giver = computed(() => giverOfPearl(found.value?.session))
 
   async function load() {
     const { creature } = scope()
@@ -133,7 +137,7 @@ export function provideLoneCanvas(tab) {
       const { creature, session: row } = found.value
       await openPearl({ pearl_id: pearlId, creature }, row)
     } catch (error) {
-      ElMessage.error(t("sessions.resumeFailed", { message: reasonOf(error) }))
+      tellNotResumed(t, error)
     } finally {
       opening.value = false
     }
@@ -155,7 +159,11 @@ export function provideLoneCanvas(tab) {
     },
     /** Leads to the session while it does not run and nothing can be sent. */
     get wake() {
-      return running.value || away.value ? null : openSession
+      return running.value || away.value || giver.value ? null : openSession
+    },
+    /** Whether it came as a copy by itself, with no creature to send to. */
+    get given() {
+      return !!giver.value
     },
     theme: widgetTheme(),
     pageErrors,
@@ -189,7 +197,9 @@ export function provideLoneCanvas(tab) {
       away,
       opening,
       openSession,
+      hasSession: computed(() => !giver.value),
       about: computed(() => {
+        if (giver.value) return t("give.from", { name: giver.value })
         const { creature, session: row } = found.value || {}
         return found.value ? [creature, knownBy(historyRow(row))].filter(Boolean).join(" · ") : ""
       }),

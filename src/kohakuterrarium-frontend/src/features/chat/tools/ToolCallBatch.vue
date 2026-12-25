@@ -75,13 +75,13 @@ function titleOf(tool) {
 }
 
 // Compact name list e.g. ``read x3, bash x1, edit x1``.  Truncated to
-// the top 4 names; remainder collapses into ``+N more`` so the chip
+// the top 4 names; remainder collapses into ``+N`` so the chip
 // never wraps even for very wide batches.
 const nameSummary = computed(() => {
   const top = summary.value.names.slice(0, 4)
   const parts = top.map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
   const rest = summary.value.names.length - top.length
-  if (rest > 0) parts.push(`+${rest} more`)
+  if (rest > 0) parts.push(`+${rest}`)
   return parts.join(", ")
 })
 

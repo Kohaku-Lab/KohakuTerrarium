@@ -203,23 +203,6 @@ def timed_out(what: str, timeout: float, began: float) -> str:
     )
 
 
-def _fake_wait_error(command: str) -> str | None:
-    stripped = command.strip().lower()
-    if stripped.startswith("echo") and any(
-        w in stripped for w in ("waiting", "wait for", "still running", "in progress")
-    ):
-        return (
-            "Do not use bash to fake-wait for background tasks. "
-            "Background results arrive automatically. Just stop your response."
-        )
-    if stripped.startswith("sleep"):
-        return (
-            "Do not sleep to wait for background tasks. Results arrive "
-            "automatically when ready. Just stop your response."
-        )
-    return None
-
-
 def _shell_metadata(
     output_path: Path | None,
     shell_type: str,
@@ -382,10 +365,6 @@ class ShellTool(BaseTool):
         timeout, timeout_error = resolve_timeout_arg(args, default)
         if timeout_error is not None:
             return ToolResult(error=timeout_error)
-
-        wait_error = _fake_wait_error(command)
-        if wait_error:
-            return ToolResult(error=wait_error)
 
         shell_type = args.get("type", "bash").lower().strip()
         if shell_type not in _SHELL_SPECS:

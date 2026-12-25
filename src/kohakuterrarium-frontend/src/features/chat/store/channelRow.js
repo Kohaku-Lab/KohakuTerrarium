@@ -11,7 +11,7 @@ function timeOf({ ts, timestamp }) {
  * `source` is a frame or a recorded message, `body` its normalized content.
  * Only creatures have a `senderId`; `quote` (`{ sender, sender_id, text }`)
  * tells how the message begins that this one answers, `answeredBy` names the
- * creatures that answered it in their own chat.
+ * creatures that answered it in their own chat; one that settled something is `decided`.
  */
 export function channelRow(source, body, id) {
   return {
@@ -23,6 +23,7 @@ export function channelRow(source, body, id) {
     ...body,
     replyTo: source.reply_to || "",
     answeredBy: source.answered_by || [],
+    ...(source.decided ? { decided: true } : {}),
     quote: source.quote || null,
     timestamp: timeOf(source),
   }

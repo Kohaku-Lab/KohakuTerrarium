@@ -299,6 +299,9 @@ class FakeContext:
     async def cover_of(self, ref):
         return ""
 
+    async def watch(self, ref):
+        return None
+
     async def look(self):
         return Look("http://a.test/", [])
 

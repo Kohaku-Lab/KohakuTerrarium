@@ -193,9 +193,9 @@ def test_status_label_and_badges_have_text_not_only_colour():
         "assignment_state": "orphaned",
     }
     badges = [text for text, _ in fmt.warning_badges(row)]
-    assert "registration disabled" in badges
-    assert "orphaned" in badges
-    assert "needs attention" in badges
+    assert "its kind is switched off" in badges
+    assert "nobody has it" in badges
+    assert "needs you" in badges
 
 
 def test_capability_filter_hides_actions_missing_gate():
@@ -345,7 +345,7 @@ async def test_no_engine_shows_unavailable_message():
     # Restore the real resolver so a None engine yields no service.
     h.overlay._service = DriveOverlay._service.__get__(h.overlay)
     await h.overlay.reload()
-    assert "not available" in h.overlay._error
+    assert "no drive runtime" in h.overlay._error
     assert h.overlay.render(80)  # renders without raising
 
 
@@ -373,7 +373,7 @@ async def test_new_goal_mode_creates_manual_goal_for_scoped_creature():
     assert request.assignee_creature_id == "c1"
     assert graph_id == "g1" and actor == USER and operator is True
     assert h.overlay.mode == "list"
-    assert "drive created: new1" in h.overlay._flash
+    assert "new drive: ship it" in h.overlay._flash
     assert h.overlay.render(80)
 
 

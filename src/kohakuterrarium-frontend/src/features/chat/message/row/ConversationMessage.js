@@ -21,6 +21,7 @@ import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
+import { askerKey } from "./asker.js"
 import { writerWords } from "./compactWriter.js"
 import { fileNoteText } from "./fileNoteText.js"
 import { errorText, errorTitle } from "./messageError.js"
@@ -290,7 +291,7 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, t("chat.you")),
+              h("div", { class: "kt-conversation-author" }, t(askerKey(message))),
               userContent,
             ])
       } else if (role === "clear") {

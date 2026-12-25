@@ -182,10 +182,13 @@ picture is put together from the windows of the desk alone.
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
 - **Without an effect.** `shared/effect.py` compares the window before and after `type`
-  and `key`, here and on a Linux desktop; when nothing changed the creature gets a
-  sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
+  and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
+  creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
+  that moves it. A phone is compared at half its size in a picture stream of its own
+  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux `linux/hand/method.py` switches fcitx or ibus
   to plain letters while keys are pressed. A phone is asked before `type` whether a text
-  field listens; one that was just tapped gets 0.6 seconds for it.
+  field listens; one that was just tapped gets 0.6 seconds for it. Without a field the
+  creature is told whether the app showed anything of the keys, as a game does.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -336,6 +339,6 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
-- **Not tried on a real seat**: the question for an administrator, the password with this
-  holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
-  come and go, and more than a few minutes of work with this hand.
+- **Not tried on a real seat**: the question for an administrator, the sound switch of the
+  holder, signing out, switching seats off, a lock, sleep, monitors that come and go, and
+  more than a few minutes of work with this hand.

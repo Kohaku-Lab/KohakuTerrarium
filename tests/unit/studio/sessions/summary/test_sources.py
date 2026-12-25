@@ -53,16 +53,18 @@ def test_compaction_text_takes_the_first_sentence():
 
 
 def test_llm_request_carries_opening_compaction_and_latest_exchanges():
-    request = sources.llm_request(MESSAGES, compaction="earlier work on lexing")
+    first = "Write a parser"
+    request = sources.llm_request(MESSAGES, "earlier work on lexing", first)
     assert request[0] == {"role": "system", "content": sources.SUMMARY_PROMPT}
     body = request[1]["content"]
-    assert body.startswith("Opening request:\nRefactor the parser module")
+    assert body.startswith("Opening request:\nWrite a parser")
     assert "Summary of earlier context:\nearlier work on lexing" in body
     assert "User: Now add tests\nAssistant: Added 12 tests." in body
     assert body.endswith(sources.LLM_MARKER)
-    assert (
-        "Summary of earlier context" not in sources.llm_request(MESSAGES)[1]["content"]
-    )
+    # The opening request is among the latest exchanges: it is not said twice.
+    short = sources.llm_request(MESSAGES)[1]["content"]
+    assert "Summary of earlier context" not in short
+    assert "Opening request" not in short and short.count("Refactor") == 1
 
 
 async def test_llm_text_keeps_the_first_nonblank_line_without_a_period():

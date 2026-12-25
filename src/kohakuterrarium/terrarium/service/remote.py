@@ -28,7 +28,7 @@ explicit admin tooling, not the standard service surface.
 """
 
 from collections.abc import AsyncIterator
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import encode_branch_view
@@ -53,7 +53,11 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
 )
-from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
+from kohakuterrarium.laboratory.streams import (
+    RemoteStream,
+    RemoteStreamError,
+    StreamDemux,
+)
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.drive.multi_node.remote_ops import (
@@ -95,6 +99,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_connection_result,
     unpack_creature_info,
     unpack_disconnection_result,
+    is_known_kind,
     unpack_engine_event,
     unpack_graph_topology,
     unpack_topology_delta,
@@ -922,8 +927,10 @@ class RemoteTerrariumService(
         )
         return unpack_channel_info(body["channel"])
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        body = {"graph_id": graph_id, "name": old, "new_name": new}
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        body = {"graph_id": graph_id, "name": old, "new_name": new, "across": across}
         answer = await self._req("rename_channel", body)
         error = answer.get("error")
         if error and error.get("kind") == "conflict" and error.get("code"):
@@ -1122,7 +1129,25 @@ class RemoteTerrariumService(
         self,
         filter: EventFilter | None,
     ) -> AsyncIterator[EngineEvent]:
-        async with await RemoteStream.open(
+        """The events of the machine; between two versions of KT those that both know."""
+        try:
+            stream = await self._open_subscription(filter)
+        except RemoteStreamError as exc:
+            if exc.kind != "invalid" or filter is None or filter.kinds is None:
+                raise
+            # An older KT refuses a filter that names a kind it does not know.
+            stream = await self._open_subscription(replace(filter, kinds=None))
+        async with stream as rs:
+            async for frame in rs:
+                ev = frame.get("event")
+                if ev is None or not is_known_kind(ev["kind"]):
+                    continue
+                event = unpack_engine_event(ev)
+                if filter is None or filter.matches(event):
+                    yield event
+
+    async def _open_subscription(self, filter: EventFilter | None) -> RemoteStream:
+        return await RemoteStream.open(
             demux=self._demux,
             sender=self._sender,
             target_node=self._target_node,
@@ -1130,11 +1155,7 @@ class RemoteTerrariumService(
             start_type="start_subscribe",
             body={"filter": pack_event_filter(filter)},
             timeout=self._timeout,
-        ) as rs:
-            async for frame in rs:
-                ev = frame.get("event")
-                if ev is not None:
-                    yield unpack_engine_event(ev)
+        )
 
     # ------------------------------------------------------------------
     # Internal

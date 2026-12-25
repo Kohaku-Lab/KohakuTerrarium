@@ -920,7 +920,7 @@ kt web [flags]
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. Auto-increments if busy. |
 | `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
-| `--log-level` | as `kt run` | | |
+| `--log-level` | as `kt run` | `INFO`, in the log file | Shows the log in the terminal too. |
 
 ### `kt app`
 

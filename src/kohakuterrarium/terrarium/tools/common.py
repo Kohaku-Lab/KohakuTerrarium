@@ -25,8 +25,10 @@ def err(message: str) -> ToolResult:
 
 
 def ok(payload: dict[str, Any]) -> ToolResult:
+    """The result of a call that worked, without the fields that say nothing."""
+    said = {key: value for key, value in payload.items() if value not in ("", None)}
     return ToolResult(
-        output=json.dumps(payload, default=str, ensure_ascii=False), exit_code=0
+        output=json.dumps(said, default=str, ensure_ascii=False), exit_code=0
     )
 
 

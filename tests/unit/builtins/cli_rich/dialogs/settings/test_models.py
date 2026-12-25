@@ -30,7 +30,7 @@ class TestSettingsModelsTab:
         overlay._list_activate()
 
         assert captured == ["openai/gpt-5.5"]
-        assert overlay._flash == "Default model set: openai/gpt-5.5"
+        assert overlay._flash == "default model: openai/gpt-5.5"
 
     def test_activation_of_a_provider_less_row_keeps_the_bare_name(self, monkeypatch):
         captured: list[str] = []
@@ -48,7 +48,7 @@ class TestSettingsModelsTab:
         overlay._list_activate()
 
         assert captured == ["orphan"]
-        assert overlay._flash == "Default model set: orphan"
+        assert overlay._flash == "default model: orphan"
 
     def test_activation_marks_only_the_clicked_provider_row(self):
         # Real write + reload against the per-test tmp ``KT_CONFIG_DIR``.
@@ -89,4 +89,4 @@ class TestSettingsModelsTab:
         overlay._list_activate()
 
         assert captured == []
-        assert overlay._flash == "gpt-5.5: provider has no key configured"
+        assert overlay._flash == "gpt-5.5: its provider has no key yet"

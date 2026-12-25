@@ -134,6 +134,7 @@ ROUTES = {
     "/api/remote-access/close": "ways",
     "/api/remote-access/code": "ways",
     "/api/remote-access/devices": "devices",
+    "/api/remote-access/mine": "ways",
     "/api/remote-access/open": "ways",
     "/api/remote-access/pages": "public-requests",
     "/api/remote-access/public": "public-requests",

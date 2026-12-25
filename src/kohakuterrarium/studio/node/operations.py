@@ -133,6 +133,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.before",
             "raising.forget",
             "raising.look",
+            "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",
@@ -224,6 +225,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.attach.user_lines": (
         ("attach.read_line", "attach.run_line", "attach.stop_line"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rooms": (
+        (
+            "rooms.decide",
+            "rooms.decisions",
+            "rooms.find",
+            "rooms.read",
+            "rooms.states",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.sessions.searching": (

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.command_words.origins import said_origin
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.settings.options import (
@@ -47,8 +48,7 @@ def module_service(shell: "KtuiShell") -> Any:
 def _about(module: dict) -> str:
     """What it is, where it comes from, and what it does."""
     kind = say("sub-agent") if module.get("type") == "subagent" else ""
-    origin = module.get("origin")
-    label = origin.get("label", "") if isinstance(origin, dict) else ""
+    label = said_origin(module, say)
     description = plain(ModuleWords(module, system_language()).about, 300)
     return " · ".join(part for part in (kind, label, description) if part)
 
@@ -67,7 +67,9 @@ def _gaps(module: dict) -> list[Row]:
     """What a guard that is on cannot hold back, below its switch."""
     if not module.get("enabled"):
         return []
-    words, rows = ModuleWords(module, system_language()), []
+    words = ModuleWords(module, system_language())
+    first: list[Row] = []
+    more: list[Row] = []
     for gap in module.get("gaps") or ():
         key = f"gap.{gap['what']}"
         if label := words.option(key, "label"):
@@ -75,9 +77,10 @@ def _gaps(module: dict) -> list[Row]:
             detail = plain(
                 " ".join(filter(None, (words.option(key, "doc"), names))), 400
             )
+            rows = first if gap.get("first") else more
             rows.append(Row(label, detail, faint=True))
-    head = words.option("gap", "label")
-    return [Row(head, faint=True), *rows] if rows and head else rows
+    head = words.option("gap.more" if first else "gap", "label")
+    return [*first, *([Row(head, faint=True)] if more and head else ()), *more]
 
 
 class Modules:

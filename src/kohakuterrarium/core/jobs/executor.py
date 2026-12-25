@@ -30,6 +30,7 @@ from kohakuterrarium.core.jobs.job import (
 )
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
@@ -145,7 +146,8 @@ class Executor(ExecutorContextMixin):
         tool = self._tools.get(tool_name)
         if tool is None:
             raise ValueError(
-                REMOVED_TOOLS.get(tool_name) or f"Tool not registered: {tool_name}"
+                REMOVED_TOOLS.get(tool_name)
+                or f"You have no tool '{tool_name}'. Use one of those you have."
             )
 
         if job_id is None:
@@ -498,6 +500,10 @@ class Executor(ExecutorContextMixin):
             result.job_id, state=state, error=result.error, **stats
         )
         self.job_store.store_result(result)
+        # A call that failed in part has changed its file as well.
+        change, notes = result.metadata.get("change"), notes_of(self._agent)
+        if change and notes is not None:
+            notes.file_changed(change["path"])
         if not is_direct and self._on_complete:
             self._on_complete(ending_of(result.job_id, result).event())
         return result
@@ -575,10 +581,13 @@ class Executor(ExecutorContextMixin):
         return self._retained_results()
 
     def stopped_because(self, job_id: str, reason: str) -> None:
-        """Note what the result of a running job says once it is cancelled."""
+        """Note what the result of a running job says once it is cancelled.
+
+        The first reason stays.
+        """
         task = self._tasks.get(job_id)
         if task is not None and not task.done():
-            self._stop_reasons[job_id] = reason
+            self._stop_reasons.setdefault(job_id, reason)
 
     async def cancel(self, job_id: str) -> bool:
         """Request cancellation without waiting for execution or result delivery.

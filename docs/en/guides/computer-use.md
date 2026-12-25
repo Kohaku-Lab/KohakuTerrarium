@@ -87,6 +87,8 @@ the programs are downloaded after you accept it.
 - **Speed:** the emulator needs the virtualization of the processor. On Windows that is
   the feature *Windows Hypervisor Platform*, which works beside Hyper-V, WSL and Docker;
   on Linux it is `/dev/kvm`. The page says what is missing.
+- **Without an effect:** when nothing on the phone has changed after it typed or pressed a
+  key, the creature is told so, as on a desktop.
 - **Your own phone** is not used, also when it is connected to the computer. The phones
   have an ADB server of their own.
 - **Files:** the project folder is not in the phone. A creature that has a terminal gets

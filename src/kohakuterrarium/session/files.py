@@ -9,6 +9,7 @@ Formats 2 and 3 end in ``.vN``. KT 2.2 refuses a session with a ``.vN`` it does 
 know beside it, and takes no notice of ``-vN``.
 """
 
+import os
 import re
 from pathlib import Path
 
@@ -75,6 +76,16 @@ def name_with_version(name: str, version: int) -> str:
     return f"{lasting_path(name)}{dash}v{version}"
 
 
+def changed_at(path: Path) -> float:
+    """When the session at ``path`` was last written to, also by who has it open now."""
+    best = path.stat().st_mtime
+    try:
+        beside = os.stat(f"{path}-wal")
+    except OSError:
+        return best
+    return max(best, beside.st_mtime) if beside.st_size else best
+
+
 def newest_sessions(folder: Path) -> list[Path]:
     """The file in use of every session in ``folder``, the last changed one first."""
     found: dict[str, Path] = {}
@@ -84,10 +95,11 @@ def newest_sessions(folder: Path) -> list[Path]:
         known = found.setdefault(lasting_path(path), path)
         if version_in_name(path) > version_in_name(known):
             found[lasting_path(path)] = path
-    return sorted(found.values(), key=lambda p: p.stat().st_mtime, reverse=True)
+    return sorted(found.values(), key=changed_at, reverse=True)
 
 
 __all__ = [
+    "changed_at",
     "is_session_database",
     "is_session_file_name",
     "lasting_path",

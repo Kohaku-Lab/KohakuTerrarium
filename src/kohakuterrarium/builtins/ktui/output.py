@@ -585,7 +585,9 @@ class KtuiOutput(BaseOutputModule):
                 view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
-                view.render("close_open", "interrupted")
+                by_user = md.get("stopped_by")
+                why = say("Stopped by you.") if by_user else say("interrupted")
+                view.render("close_open", why)
                 view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
