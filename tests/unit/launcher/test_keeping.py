@@ -61,20 +61,24 @@ def _there() -> set[str]:
 
 
 def test_older_releases_go_once_the_newer_one_has_started_well(unpack):
-    for version in ("2.9.0", "3.0.0", "3.0.1", "3.0.2"):
+    for version in ("2.9.0", "3.0.0"):
         unpack(version)
     unpack("3.0.0", "mine")
     (paths.versions_dir() / "notes").mkdir()
     cfg = settings.load()
     cfg.pinned_version = "2.9.0"
     settings.save(cfg)
-    everything = _there()
 
     _start("3.0.0")
+    unpack("3.0.1")
     _run("3.0.1", "release_started()")  # it runs, but the next start is of another
+    unpack("3.0.2")
+    everything = _there()
     pointer.write_active_pointer("3.0.2")
     _run("3.0.2", "tidy()")  # not known to start well yet
-    assert _there() == everything
+    assert (
+        _there() == everything == {"2.9.0", "3.0.0", "3.0.1", "3.0.2", "mine", "notes"}
+    )
 
     _start("3.0.2")
     assert _there() == everything - {"3.0.0"}
