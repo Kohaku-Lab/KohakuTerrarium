@@ -1,7 +1,6 @@
 """Requests that a machine did not answer, told to the user."""
 
 import kohakuterrarium.terrarium.service.node.words as words
-from kohakuterrarium.builtins.command_words import away
 from kohakuterrarium.errors import UnansweredError, error_text
 from kohakuterrarium.laboratory._internal.client import (
     NodeStartingError,
@@ -11,8 +10,12 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.utils.deferred import deferred_module
 
-AWAY = away.CODE
+# The commands say it too, so it stands among their words.
+away = deferred_module("kohakuterrarium.builtins.command_words.away")
+
+AWAY = "machine_away"
 LOST = "machine_lost"
 SLOW = "machine_slow"
 STARTING = "machine_starting"
@@ -23,7 +26,6 @@ ADD_SLOW = "add_slow"
 
 # What is said of the node process of this computer, and of another machine.
 _SAID = {
-    AWAY: (away.HOST_AWAY, away.AWAY),
     LOST: (words.OWN_LOST, words.LOST),
     SLOW: (words.OWN_SLOW, words.SLOW),
     STARTING: (words.OWN_STARTING, words.SLOW),
@@ -52,7 +54,7 @@ def kind_of(exc: BaseException) -> str:
 
 def not_answered(code: str, machine: str) -> UnansweredError:
     """The error that says so in the words for ``code``."""
-    own, other = _SAID[code]
+    own, other = (away.HOST_AWAY, away.AWAY) if code == AWAY else _SAID[code]
     said = own if machine == HOST_NODE_ID else other.format(machine=machine)
     return UnansweredError(said, code=code, machine=machine)
 
