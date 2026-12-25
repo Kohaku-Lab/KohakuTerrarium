@@ -85,7 +85,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `saved_actions.py` | What can be done with one saved session (resume, rename, pin, hide, delete), for the launcher and `/sessions` |
 | `around/` | The whole KT beside this session, over its REST API: `gems/`, `pearls`, `made` (`/studio`), `saved` (`/sessions`), `usage`, `space`, `machines`, `looks` (`/look`, the picture on the Graph page); `kt` asks, `reading` shows a longer text, `moving` lets the session go on in the KT server |
 | `outside.py` | The REST calls about agents outside KT |
-| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
+| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks somebody new what they want first (this creature or a Gems), asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
+| `teaching.py` | `Teaching`: the short lessons of Work, Graph and `ctrl+k`, one sentence above the input per step; opens each once for somebody new, `/lesson` shows them again. What was seen is kept in `studio/lessons` |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view_inbound.py` | `InboundCells`: messages of other creatures, those taken together as one cell that opens, and what still waits (live region) |
@@ -280,6 +281,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `esc esc` | stop what you see: the creature, the team of a channel, or your ! command that runs last |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
+| `alt+l` | end the short lesson above the input |
 | `ctrl+d` | leave (in an empty input) |
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |

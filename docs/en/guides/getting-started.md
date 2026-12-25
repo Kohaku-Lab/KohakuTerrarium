@@ -83,7 +83,13 @@ It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Gro
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: Settings → **Learn KT**, or `kt setup --tutorial`. The practice session ends by itself when you start a session of your own after the lessons; it stays in History.
 
-The web dashboard and the desktop app ask the same on their start page until a first session has answered. **Show me step by step** there, or **Connect a model** at the top of Settings → **Providers** (**Connect another model** once you have one), leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. To change the answers later: the model in Settings → **Providers**, asking first in Settings → **Behaviour**. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+The web dashboard, the desktop app and the terminal interface first ask what you want: a creature that works with you, or a [Gems](gems.md) that looks after things by itself. What that way needs is asked on the way: a model when there is none, and for a creature also the two questions above. The start page offers this until a first session has answered. **Show me step by step** there, or **Connect a model** at the top of Settings → **Providers** (**Connect another model** once you have one), leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. To change the answers later: the model in Settings → **Providers**, asking first in Settings → **Behaviour**. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+
+The pages explain themselves when you first need them. The first time you open Studio, a session with its graph, a
+second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and
+computer use, a frame shows where to press, three to five steps, and you do the real thing. **Skip**, `Esc` or doing
+something else ends it, and it does not come back by itself, on no device of yours. The light bulb of the page shows
+it again; all of them are in Settings → **Learn KT**. Whoever already has sessions sees only the light bulb.
 
 An empty chat names the folder its creature works in, below "What should … work on?". Until your first message you can choose another there; creatures beside it that have not worked yet go along. Later, the session's settings change the folder of one creature under Workspace.
 

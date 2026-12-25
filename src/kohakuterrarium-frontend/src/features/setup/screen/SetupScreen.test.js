@@ -34,6 +34,13 @@ vi.mock("@/features/setup/sessions", () => ({
   errorOf: (error) => error.message,
 }))
 
+const lessons = vi.hoisted(() => ({
+  get: vi.fn(async () => ({ data: { new: false, way: "", seen: [] } })),
+  post: vi.fn(),
+}))
+vi.mock("@/platform/api/api", () => ({ default: lessons }))
+
+import { kept } from "@/features/pointing/lessons/lessons"
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
 import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
@@ -102,6 +109,29 @@ describe("SetupScreen", () => {
     await click(screen, "setup-start-own")
     expect(sessions.first).toHaveBeenCalledWith("own", "")
     expect(accept.mock.calls).toEqual([["approvals.off"]])
+  })
+
+  it("asks somebody new first what they want, and leads to a Gems without the other questions", async () => {
+    lessons.get.mockResolvedValue({ data: { new: true, way: "", seen: [] } })
+    kept.of = ""
+    const way = {
+      title: said("What first?"),
+      options: ["creature", "gem"].map((id) => ({ id, title: said(id), detail: said("") })),
+    }
+    const screen = await open(ownerView({ way }))
+    expect(at(screen, "setup-source-key").exists()).toBe(false)
+    lessons.post.mockResolvedValue({ data: {} })
+    await click(screen, "setup-way-gem")
+    expect(lessons.post).toHaveBeenCalledWith("/lessons/way", { way: "gem" })
+    expect(at(screen, "setup-way-back").exists()).toBe(true)
+    wire.scripts.push([done])
+    connected({ way })
+    await screen.find('[data-test="setup-source-key"] button').trigger("click")
+    await type(screen, "key", "sk-1")
+    expect(at(screen, "setup-approvals").exists()).toBe(false)
+    expect(sessions.first).not.toHaveBeenCalled()
+    Object.assign(kept, { isNew: false, way: "" })
+    lessons.get.mockResolvedValue({ data: { new: false, way: "", seen: [] } })
   })
 
   it("does not report the recommended package as something newly opened", async () => {

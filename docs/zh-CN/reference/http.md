@@ -231,6 +231,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
+| `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
+| `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
+| `POST /api/lessons/{lesson}` | 一个演示开始，并算作看过：`{by_itself}`。返回 `{begins}`；想自己打开但已经看过时为 false。 |
 
 ## 开放了什么
 
@@ -1311,8 +1314,9 @@ Response：`{"status": "removed", "name"}`。
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步
   `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；链接 `/?open=PLACE&point=ID` 的指引用
   `{type: "take", guide}` 取得。
-- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps}`，步骤为
+- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps, lesson}`，步骤为
   `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；指引已不存在时没有步骤。
+  `lesson` 是 KT 自己的演示的 id，文字由页面自己提供；不是演示时为空字符串。
 
 ### `WS /ws/logs`
 

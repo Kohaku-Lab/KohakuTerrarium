@@ -274,6 +274,9 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+| `GET /api/lessons` | What the user has seen of the short lessons on the pages: `{new, way, seen}`. `new`: they had no saved session when KT first asked. `way`: `creature`, `gem` or empty, what they wanted first. `seen`: ids. |
+| `POST /api/lessons/way` | What the user wants first: `{way}`. |
+| `POST /api/lessons/{lesson}` | A lesson begins and counts as seen: `{by_itself}`. Returns `{begins}`, false when it wanted to open by itself and was seen before. |
 
 ## What is open
 
@@ -1632,8 +1635,9 @@ and shows what they point at with `kt_point`. What the user types is not in it.
   `{type: "guide", guide, at, ended}` as the user goes on (`ended` is empty, `done` or
   `closed`); `{type: "take", guide}` for the guide of a link `/?open=PLACE&point=ID`.
 - Outbound: `{type: "look", ask}` asks for the named controls in view;
-  `{type: "point", ask?, guide, steps}` with steps `{control, text, done, unless?}`. After
-  `take` it has no `ask`, and no steps when the guide is gone.
+  `{type: "point", ask?, guide, steps, lesson}` with steps `{control, text, done, unless?}`. After
+  `take` it has no `ask`, and no steps when the guide is gone. `lesson` names a lesson of KT, whose
+  words the page has itself; otherwise it is empty.
 
 ### `WS /ws/logs`
 

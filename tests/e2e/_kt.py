@@ -56,9 +56,11 @@ class Kt:
         # The module that is the ``kt`` command.
         self.command = "kohakuterrarium"
         # A key and a default model, as after the first-run setup; the key is of nobody.
+        # Who has them knows KT: no lesson opens by itself.
         (home / "kt").mkdir()
         if script is not None:
             (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
+            (home / "kt" / "ui_prefs.json").write_text('{"kt.lessons.new": false}')
         answers = home / "script.json"
         answers.write_text(json.dumps({"script": script}), encoding="utf-8")
         kept = {

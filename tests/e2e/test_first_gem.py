@@ -48,7 +48,8 @@ PACKAGE = {
 
 def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
-    (kt.home / "kt" / "api_keys.yaml").unlink()
+    for known in ("api_keys.yaml", "ui_prefs.json"):
+        (kt.home / "kt" / known).unlink()
     with (
         fake_model_server() as models,
         market(tmp_path, "kt-biome", PACKAGE) as offers,
@@ -63,6 +64,11 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
 
             def part(name):
                 return page.locator(f"[data-test={name}]:visible")
+
+            page.goto(server.url)
+            part("setup-way-creature").wait_for()
+            part("setup-way-gem").wait_for()
+            assert part("setup-search").count() == 0, "one question at a time"
 
             # A link leads to Settings, whose search knows what is elsewhere.
             page.goto(f"{server.url}/?open=settings")

@@ -835,6 +835,14 @@ server shows the types.
 | `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
 
+## `/api/lessons`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/lessons` | `new`, `way` and the ids of the lessons `seen`. |  |
+| `POST /api/lessons/way` | Remember what the user wanted first. | `{way}` |
+| `POST /api/lessons/{lesson}` | Remember that a lesson is shown; `begins` says whether it may be now. | `{by_itself}` |
+
 ## `/api/pearls`
 
 | Route | Purpose | Takes |

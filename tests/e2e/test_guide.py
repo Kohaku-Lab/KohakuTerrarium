@@ -1,7 +1,8 @@
 """E2E journey: a Gems shows a person in the page where to begin and how to add a provider.
 
 The person asks in the chat of the Gems where to begin, which frames the lessons, how to
-make the text larger, which frames that part of the settings, and "how do I add my own provider?". The Gems, a real one with a scripted model, looks at
+make the text larger, which frames that part of the settings, how Studio works, which begins its
+lesson, and "how do I add my own provider?". The Gems, a real one with a scripted model, looks at
 what the page has and points at one control after the other. The person does what the
 frame is around, against a model server of the test. In the end KT, in a process of its
 own and without a script, gets an answer from that model.
@@ -47,6 +48,10 @@ def _point(guide) -> str:
 
 
 SCRIPT = [
+    {
+        "match": "how does Studio work",
+        "response": "[/kt_point]\n@@lesson=studio\n[kt_point/]",
+    },
     {"match": "I am new here, where do I begin", "response": _point(BEGIN)},
     {"match": "the text is too small", "response": _point(LARGER)},
     {
@@ -111,6 +116,15 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         _is_framed(page, page.locator("[data-place='text-size']:visible"))
         page.locator("[data-test=point-next]").click()
         note.wait_for(state="hidden", timeout=SHOWN)
+
+        page.goto(f"{server.url}/?open=gems")
+        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
+        _ask(page, "how does Studio work?")
+        note.get_by_text("Say in one sentence").wait_for(timeout=SHOWN)
+        _is_framed(page, page.locator("[data-control='studio.sentence']:visible"))
+        page.keyboard.press("Escape")
+        note.wait_for(state="hidden", timeout=SHOWN)
+        assert "studio" in server.get("/api/lessons")["seen"]
 
         page.goto(f"{server.url}/?open=gems")
         page.locator("[data-test=gem-talk]").click(timeout=SHOWN)

@@ -89,9 +89,7 @@ _LESSON_SHOWN = (
     "step, with the words of KT; do not repeat them. One sentence that it is there is "
     "enough. kt_look(at='page') says how far they are."
 )
-_IN_KTUI = (
-    " In ktui the user types /lesson, which has lessons for its own pages: work, graph, palette."
-)
+_IN_KTUI = " In ktui the user types /lesson, which has lessons for its own pages: work, graph, palette."
 _MISSING = {
     "model": (
         "It needs a model that works, and KT has none yet: show them first how to connect "
