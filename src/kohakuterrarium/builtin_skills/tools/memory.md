@@ -26,8 +26,8 @@ Your notes stand word for word behind a summary of older messages.
 - Write down what later work depends on: the plan and where it stands, decisions
   and reasons, findings, exact numbers, paths, names.
 - Keep one note per subject. When a value in it changes, `edit` it: a later change
-  told elsewhere holds over a note. After you change a shared one you are told
-  which others may be out of date now.
+  told elsewhere holds over a note. After a change you are told which other notes
+  still say what you replaced.
 - `kept` is for what stays true once this work is done, such as how the project
   is built or what the user prefers. The state of a task is not.
 - The user sees and can change the notes. You are shown such a change before your

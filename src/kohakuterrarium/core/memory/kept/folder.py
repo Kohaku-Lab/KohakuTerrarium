@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from kohakuterrarium.core.memory.kept.earlier import EarlierTexts, Past
 from kohakuterrarium.core.memory.kept.form import (
     SUFFIX,
     from_file,
@@ -40,6 +41,11 @@ class KeptFolder:
         self._about = about
         # Path -> (time, size, note or None) as last read.
         self._read: dict[Path, tuple[int, int, NoteChange | None]] = {}
+        self._earlier = EarlierTexts(path)
+
+    def earlier(self) -> dict[str, Past]:
+        """What the notes said before, by name; deleted ones are there too."""
+        return self._earlier.all()
 
     def notes(self) -> dict[str, NoteChange]:
         """The notes by name, the oldest first."""
@@ -63,7 +69,8 @@ class KeptFolder:
             if new is None:
                 return None
             if new.text is None:
-                if path is not None:
+                if path is not None and now is not None:
+                    self._earlier.add(now, new)
                     path.unlink(missing_ok=True)
                 return new
             path = path or self._free_path(name)
@@ -73,6 +80,8 @@ class KeptFolder:
                     f"Not saved: a kept note has at most {MAX_BYTES:,} bytes. Keep the "
                     "text in a file and note where it is"
                 )
+            if now is not None:
+                self._earlier.add(now, new)
             write_atomic(path, data)
             return new
 
