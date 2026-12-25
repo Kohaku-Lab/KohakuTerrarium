@@ -292,8 +292,11 @@ async def _answered_there(
     terminal: Terminal, http: httpx.AsyncClient, session_id: str
 ) -> None:
     await terminal.shows("Blue or red?", "answer below")
+    # Enter without a word is no answer.
+    terminal.keys("enter")
+    await asyncio.sleep(0.2)
     await terminal.line("blue")
-    await terminal.shows("All done.")
+    await terminal.shows("⎿  blue", "All done.")
     assert await _to_decide(http) == {"painter": 1}
     await terminal.hides("in other sessions")
 
