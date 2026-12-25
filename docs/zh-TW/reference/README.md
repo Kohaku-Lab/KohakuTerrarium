@@ -23,7 +23,7 @@ tags:
 - [HTTP API](http.md)：`kt serve` 的 REST 和 WebSocket，請求和回應長什麼樣子。
 - [HTTP route](http-routes.md)：所有 route，以及各自接受的欄位。
 - [3.0 的模組位置](module-layout-3.0.md)：3.0 搬了哪些模組、哪些不變、哪些行為不同。
-- [2.2 的模組位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模組搬到哪裡，外掛、工具和套件的 import 要怎麼改。
+- [2.2 的模組位置](module-layout-2.2.md)：哪些模組搬到哪裡，外掛、工具和套件的 import 要怎麼改。
 - [v1.3.0 發布說明](release-notes-1.3.0.md)：這一版改了什麼、相容性、打包流程和驗證結果。
 
 ## 這裡放什麼

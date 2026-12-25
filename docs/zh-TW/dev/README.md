@@ -18,7 +18,7 @@ tags:
 - [相依圖](dependency-graph.md)：哪個模組可以匯入哪個，以及檢查它的測試。
 - [前端](frontend.md)：Vue 3 網頁介面怎麼分、狀態放在哪裡、怎麼連 WebSocket。
 - [什麼在等使用者](what-waits.md)：頁面、ktui 和外面每一個「有問題沒回答」的標記背後的同一份狀態。
-- [各語言的用詞](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/dev/languages.md)（英文）：每種語言用哪些詞、文字放在哪裡。
+- [各語言的用詞](languages.md)：每種語言用哪些詞、文字放在哪裡。
 - [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼、改完怎麼自己檢查一遍、`ScriptedLLM` 和 `TestAgentBuilder` 怎麼用，以及多節點的測試寫法（`RealLabWorker`）。
 - [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面視窗裡試你的修改。
 
