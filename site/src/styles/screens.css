@@ -1,0 +1,236 @@
+/* A recorded moment on one device at a time. The frame keeps its height, whichever device it shows. */
+.scene {
+  margin: 0;
+}
+
+.scene > .bar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 8px;
+}
+
+.scene .choose {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-code);
+}
+
+.scene .bar button {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--kg-radius-control) - 3px);
+  background: none;
+  color: var(--kg-text-2);
+  font: 500 var(--kg-fs-caption) var(--kg-font-sans);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .scene .bar button:not([aria-pressed="true"]):hover {
+    background: var(--kg-press);
+  }
+}
+
+.scene .bar button:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 1px;
+}
+
+.scene .choose [aria-pressed="true"] {
+  background: var(--kg-text);
+  color: var(--kg-canvas);
+}
+
+.scene .bar .large {
+  padding: 0 8px;
+}
+
+.large svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene[data-show="terminal"] .large {
+  visibility: hidden;
+}
+
+.frame {
+  position: relative;
+  aspect-ratio: var(--w) / var(--h);
+}
+
+.scene [data-kind] {
+  display: none;
+}
+
+.scene[data-show="computer"] [data-kind="computer"],
+.scene[data-show="tablet"] [data-kind="tablet"],
+.scene[data-show="phone"] [data-kind="phone"],
+.scene[data-show="terminal"] [data-kind="terminal"],
+.scene:not([data-show]) [data-kind="computer"] {
+  display: block;
+}
+
+.frame > [data-kind] {
+  height: 100%;
+}
+
+.shot {
+  box-sizing: border-box;
+  overflow: hidden;
+  height: 100%;
+  aspect-ratio: var(--w) / var(--h);
+  margin-inline: auto;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-canvas);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shot .when-dark,
+:root[data-theme="dark"] .shot .when-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .shot .when-dark {
+  display: block;
+}
+
+.shell > .tty {
+  height: 100%;
+  aspect-ratio: 46 / 63.6;
+  margin-inline: auto;
+}
+
+.frame [data-beside] {
+  position: absolute;
+  right: 3%;
+  bottom: -14px;
+  width: 21%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
+}
+
+@media (min-width: 720px) {
+  .scene:is([data-show="tablet"], [data-show="phone"], [data-show="terminal"]) figcaption {
+    text-align: center;
+  }
+}
+
+/* On a narrow page the frame is as high as a phone's picture; a wider one keeps this height and moves sideways. */
+@media (max-width: 719px) {
+  .scene > .bar:not([hidden]) {
+    justify-content: space-between;
+  }
+
+  .scene .bar button {
+    min-width: 44px;
+    min-height: 40px;
+  }
+
+  .scene .large {
+    margin-inline-start: auto;
+  }
+
+  .frame {
+    --tall: min(714px, 80svh);
+    height: var(--tall);
+    aspect-ratio: auto;
+  }
+
+  .frame > [data-kind] {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .frame > [data-kind] > .shot {
+    width: calc(var(--tall) * var(--w) / var(--h));
+    max-width: none;
+  }
+
+  .shell > .tty {
+    width: 100%;
+    height: auto;
+  }
+
+  .frame [data-beside] {
+    display: none;
+  }
+
+  .scene:not([data-show])[data-kinds~="phone"] [data-kind="computer"] {
+    display: none;
+  }
+
+  .scene:not([data-show]) [data-kind="phone"] {
+    display: block;
+  }
+}
+
+.large-view {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 60px 16px 16px;
+  border: 0;
+  background: var(--kg-chrome);
+}
+
+.large-view::backdrop {
+  background: none;
+}
+
+.large-view > .button {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+}
+
+.large-view > .shot {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+}
+
+@media (max-width: 719px) {
+  .large-view {
+    padding: 60px 0 0;
+  }
+
+  .large-view > .shot {
+    overflow: auto;
+    height: 100%;
+    aspect-ratio: auto;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .large-view img {
+    width: max(100vw, calc(var(--w) * 1px));
+    max-width: none;
+    height: auto;
+  }
+}

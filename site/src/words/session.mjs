@@ -61,6 +61,7 @@ export default {
   ],
   'ses.4.a': ['Phone, in the browser', '手機瀏覽器', '手机浏览器'],
   'ses.4.b': ['Terminal, at the same moment', '同一時刻的終端機', '同一时刻的终端'],
+  'ses.4.c': ['Computer, at the same moment: the question mark leads to `swe`', '同一時刻的電腦：點問號旁的 `swe` 就能回答', '同一时刻的电脑：点问号旁的 `swe` 就能回答'],
   'ses.5': ['Three tests pass', '三個測試通過', '三个测试通过'],
   'ses.5.p': [
     '`reviewer` runs the tests again itself before it ships. Then `root` tells you, on whichever screen you are.',
@@ -94,6 +95,11 @@ export default {
     '同一个会话在网页里的对话，最后是 root 的汇报',
   ],
   'alt.gate': [
+    'The web page at the same moment: a question mark beside swe, and below it the command it wants to run',
+    '同一時刻的網頁：swe 旁邊有問號，下面是它要執行的指令',
+    '同一时刻的网页：swe 旁边有问号，下面是它要运行的命令',
+  ],
+  'alt.gate-phone': [
     'Phone screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
     '手機畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
     '手机画面：swe 要运行测试，可以拒绝、允许一次，或全部允许、以后不再问',

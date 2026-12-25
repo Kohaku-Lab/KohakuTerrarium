@@ -62,10 +62,6 @@
   display: none;
 }
 
-.views figure {
-  margin: 0;
-}
-
 @media (min-width: 1000px) {
   .views {
     display: grid;
@@ -119,40 +115,5 @@
 
   .views figure {
     margin-block: 12px 20px;
-  }
-}
-
-/* A phone asks at the computer: both show the same number. */
-[data-view="outside"] figure {
-  position: relative;
-}
-
-@media (min-width: 720px) {
-  [data-view="outside"] .slim {
-    position: absolute;
-    right: 3%;
-    bottom: -14px;
-    display: block;
-    width: 21%;
-    border-radius: 14px;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
-  }
-}
-
-@media (max-width: 719px) {
-  .views .slim {
-    max-width: 330px;
-    margin-inline: auto;
-  }
-
-  /* A graph is wider than a phone: it moves sideways and stays readable. */
-  [data-view="machines"] .slim {
-    max-width: none;
-    overflow-x: auto;
-  }
-
-  [data-view="machines"] .slim img {
-    width: 760px;
-    max-width: none;
   }
 }

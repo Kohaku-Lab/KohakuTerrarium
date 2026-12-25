@@ -24,7 +24,7 @@ the same pages without their dates and says so.
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
-| `src/assets/views/` | recorded screens of the front page: `NAME-THEME-LANGUAGE`, with `-phone` what a narrow page shows |
+| `src/assets/views/` | recorded screens of the front page: `NAME-THEME-LANGUAGE`, with `-phone` or `-tablet` after the name for these devices |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `src/figures/` | who wears which look (`cast.mjs`), the figures and small animals that move, and the gems of the family tree |
@@ -83,8 +83,19 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 
 `src/pages/home/views.mjs` shows seven recorded screens: the chat, a proposal, Studio, a live browser, two machines,
 a phone that asks to connect, and a Gems. Every text can be read; radio buttons choose whose
-picture shows, so it works without a script. A narrow page shows the picture of the phone below
-its text. The pairing has both, with the same number.
+picture shows, so it works without a script.
+
+## A moment on each device
+
+`src/pages/screens/scene.mjs` shows one recorded moment on a computer, a tablet, a phone or in the
+terminal, whichever it was recorded on, with a switch when there is more than one. A visitor sees
+their own device first. A choice holds for all scenes and pages and is kept in the browser. A moment
+without the chosen device shows the visitor's own or the nearest to it
+(`src/client/screens/kinds.mjs`); one that is about a device begins with that (`first`).
+
+The frame keeps its height on a switch. On a wide page the smaller devices stand in the middle at
+their real proportion; on a narrow page a wide picture is as high as a phone's, starts at the part
+that matters (`at`) and moves sideways. Only the picture that is seen is loaded.
 
 ## The graph
 

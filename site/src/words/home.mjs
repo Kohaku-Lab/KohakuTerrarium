@@ -148,11 +148,6 @@ export default {
     'Studio：使用者請飼育員做一隻會說明天該澆哪些植物的生物，又說冬天不用管仙人掌。對話旁邊是 water-watch 的各個部分，還有改動的那句話，前後對照。',
     'Studio：用户请饲育员做一只会说明天该浇哪些植物的生物，又说冬天不用管仙人掌。对话旁边是 water-watch 的各个部分，还有改动的那句话，前后对照。',
   ],
-  'see.alt.studio-phone': [
-    'The parts of the creature water-watch in Studio: who it is, before and after a change, what it can do, and when it wakes.',
-    'Studio 裡 water-watch 的各個部分：它是誰、改動前後的對照、會做什麼、什麼時候醒來。',
-    'Studio 里 water-watch 的各个部分：它是谁、改动前后的对照、会做什么、什么时候醒来。',
-  ],
   'see.alt.ask': [
     'swe asks whether to push free shipping. Beside it the changed lines, one of them marked, with the remark: Exactly 100 is free too.',
     'swe 問免運費可不可以推上去。旁邊是改過的程式，標了一行，寫著：剛好 100 也免運。',
@@ -167,6 +162,11 @@ export default {
     'The graph of a team: root and critic on this computer, trainer on gpu-box, joined by two channels.',
     '一隊生物的關係圖：root 和 critic 在這台電腦，trainer 在 gpu-box，中間有兩條頻道。',
     '一队生物的关系图：root 和 critic 在这台电脑，trainer 在 gpu-box，中间有两条频道。',
+  ],
+  'see.alt.machines-phone': [
+    'The same team on a phone: a column for each creature, a line for each channel.',
+    '同一隊在手機上：每隻生物一欄，每個頻道一條線。',
+    '同一队在手机上：每只生物一栏，每个频道一条线。',
   ],
   'see.alt.outside': [
     'The computer asks whether to allow an Android phone. Both show the same number.',

@@ -4,7 +4,7 @@ import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { CAST } from '../figures/cast.mjs'
 import { figure, looksOf } from '../figures/pictures.mjs'
 import { command, data, escape, foot } from './bits.mjs'
-import { shotOf } from './shot.mjs'
+import { scenesOf } from './screens/scene.mjs'
 import { terminal } from './terminal.mjs'
 
 const TEAM = ['root', 'swe', 'reviewer']
@@ -24,9 +24,9 @@ const MOMENTS = [
 export function session({ code, asset }) {
   const t = wordsFor(code)
   const gap = code === 'en' ? ' ' : ''
-  const picture = shotOf({ folder: 'session', asset, code, t })
-  /** One moment as the browser on a computer shows it, and for a narrow screen as a phone shows it. */
-  const both = (name, height = 850) => picture(name, [1360, height], 'broad') + picture(`${name}-phone`, [390, 844], 'phone slim')
+  const scene = scenesOf({ folder: 'session', asset, code, t })
+  /** One moment in the browser of a computer, where `at` is the middle of what matters, and of a phone. */
+  const both = (name, at, computer = {}, phone = {}) => scene(name, { computer: { alt: `alt.${name}`, at, ...computer }, phone: { alt: `alt.${name}-phone`, ...phone } })
   const screen = (name) => {
     const label = plain(t(`alt.tty.${name}`))
     return terminal(screens[`${name}.${code}`], label, 'wide') + terminal(screens[`${name}-n.${code}`], label, 'slim')
@@ -34,12 +34,16 @@ export function session({ code, asset }) {
   const review = recordings.swe_team[code].find(([, kind, , channel]) => kind === 'send' && channel === 'feedback')
   const parts = [
     `${command('kt-ui --daemon @kt-biome/terrariums/swe_team', t)}${screen('ask')}`,
-    `<figure>${both('graph', 700)}<figcaption>${t('ses.2.c')}</figcaption></figure>`,
-    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote><figure>${both('workspace')}<figcaption class="wide">${t('ses.3.c')}</figcaption><figcaption class="slim">${t('ses.3.d')}</figcaption></figure></div>`,
-    `<div class="pair"><figure>${picture('gate', [390, 844], 'phone')}<figcaption>${t('ses.4.a')}</figcaption></figure><figure>${terminal(screens[`gate.${code}`], plain(t('ses.4.b')))}<figcaption>${t('ses.4.b')}</figcaption></figure></div>`,
-    `<figure>${both('chat')}</figure>`,
+    both('graph', 0.3, { size: [1360, 700], says: t('ses.2.c') }, { says: t('ses.2.c') }),
+    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>${both('workspace', 0.38, { says: t('ses.3.c') }, { says: t('ses.3.d') })}</div>`,
+    scene('gate', {
+      computer: { alt: 'alt.gate', at: 0.17, says: t('ses.4.c') },
+      phone: { alt: 'alt.gate-phone', says: t('ses.4.a') },
+      terminal: { html: terminal(screens[`gate.${code}`], plain(t('ses.4.b'))), says: t('ses.4.b') },
+    }, { first: 'phone' }),
+    both('chat', 0.4),
     `${command('kt-ui resume --last', t)}${screen('back')}`,
-    `<figure>${both('canvas')}</figure>`,
+    both('canvas', 0.75),
   ]
   const moments = MOMENTS.map(([time, states], i) => `<article data-states="${states}"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${parts[i]}</article>`)
 

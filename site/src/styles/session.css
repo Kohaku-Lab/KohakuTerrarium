@@ -272,10 +272,6 @@ path.birth {
   display: none;
 }
 
-.shot.phone {
-  max-width: 330px;
-}
-
 .tty {
   container-type: inline-size;
   overflow: hidden;
@@ -311,6 +307,7 @@ path.birth {
 
 .review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -326,21 +323,17 @@ path.birth {
   white-space: pre-line;
 }
 
-.pair {
-  display: grid;
-  gap: 28px clamp(20px, 3vw, 44px);
-  align-items: start;
-}
-
-@media (min-width: 720px) {
-  .pair {
-    grid-template-columns: minmax(0, 300px) minmax(0, 520px);
-  }
+.tty.slim {
+  display: none;
 }
 
 @media (max-width: 719px) {
-  .wide {
+  .tty.wide {
     display: none;
+  }
+
+  .tty.slim {
+    display: block;
   }
 }
 
