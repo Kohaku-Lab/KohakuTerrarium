@@ -293,10 +293,11 @@ def test_the_keeper_builds_a_creature(studio):
                         "path": "creatures/tea-friend/config.yaml",
                         "content": yaml.safe_dump(config | {"name": "tea-friend"}),
                     },
-                )
+                ),
+                # Of the same answer: it finds what was just written.
+                ("try_tool", {"tool": "brew", "args": {"tea": "oolong"}}),
             ]
         ),
-        ScriptEntry(calls=[("try_tool", {"tool": "brew", "args": {"tea": "oolong"}})]),
         ScriptEntry(calls=[("try_creature", {"message": "How long for green?"})]),
         ScriptEntry("It knows how long a tea brews."),
     ]
