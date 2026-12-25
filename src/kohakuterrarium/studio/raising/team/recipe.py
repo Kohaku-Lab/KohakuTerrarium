@@ -70,14 +70,18 @@ def members_in(body: Mapping[str, Any], home: Path) -> list[Member]:
     if isinstance(root := body.get(ROOT), dict):
         entries.append({**root, "name": ROOT})
     return [
-        Member(str(one["name"]), one, _own_folder(one, home))
+        Member(str(one["name"]), one, own_folder(_ref_in(one), home))
         for one in entries
         if one.get("name")
     ]
 
 
-def _own_folder(entry: Mapping[str, Any], home: Path) -> Path | None:
-    ref = str(entry.get("base_config") or entry.get("config") or "").strip("\"'")
+def _ref_in(entry: Mapping[str, Any]) -> str:
+    return str(entry.get("base_config") or entry.get("config") or "").strip("\"'")
+
+
+def own_folder(ref: str, home: Path) -> Path | None:
+    """The folder of the creature that a recipe in ``home`` calls ``ref``."""
     if not ref:
         return None
     if ref.startswith("@"):
@@ -360,6 +364,7 @@ __all__ = [
     "listed_channels",
     "members_in",
     "new_recipe",
+    "own_folder",
     "put_back_entry",
     "put_back_talk",
     "read_recipe",

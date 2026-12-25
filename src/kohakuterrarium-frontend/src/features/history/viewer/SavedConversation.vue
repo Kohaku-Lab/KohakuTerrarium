@@ -22,6 +22,7 @@ import { useConversation } from "@/features/chat/column/useConversation"
 import { useChatStore } from "@/features/chat/store/chat"
 import { provideSavedFiles } from "@/features/history/viewer/saved/savedFiles"
 import { provideSavedPearls } from "@/features/history/viewer/saved/savedPearls"
+import { provideLookByName } from "@/features/looks/figure/lookByName"
 import { useLanding } from "@/features/history/viewer/useLanding"
 import { isOpenPrompt } from "@/features/questions/open"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
@@ -35,19 +36,22 @@ import { useI18n } from "@/platform/i18n/i18n"
  * over the messages on a desktop and below them on a phone. Nothing can be sent,
  * and a question nobody answered says so. It opens at the place Find names. `scope`
  * names the chat store the messages were loaded into, `labelOf(tab)` a creature,
- * `homeOf(tab)` the machine it ran on, `folderOf(creature)` the folder it worked in.
+ * `homeOf(tab)` the machine it ran on, `folderOf(creature)` the folder it worked in,
+ * `lookOf(creature)` the picture it had.
  */
 const props = defineProps({
   scope: { type: String, required: true },
   labelOf: { type: Function, default: (tab) => tab },
   homeOf: { type: Function, default: () => "" },
   folderOf: { type: Function, default: () => "" },
+  lookOf: { type: Function, default: () => "" },
 })
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const chat = useChatStore(props.scope)
 provide("chatStore", chat)
+provideLookByName((name) => props.lookOf(name))
 const session = () => props.scope.replace(/^session:/, "")
 const creature = () => creatureNameFor(chat.activeTab || "", chat._rootSourceName)
 provideSavedFiles(
@@ -68,6 +72,7 @@ const rows = computed(() =>
       key,
       kind: channel ? "channel" : "creature",
       name: channel ? key.slice(3) : key === "root" ? t("common.rootAgent") : props.labelOf(key),
+      creature: channel ? null : { look: props.lookOf(creatureNameFor(key, chat._rootSourceName)) },
       home: channel || key === "root" ? "" : props.homeOf(key),
       status: "stopped",
       active: key === tabKey.value,
