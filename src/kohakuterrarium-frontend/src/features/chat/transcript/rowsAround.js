@@ -1,7 +1,8 @@
 /**
  * The part of a conversation that is mounted around a reader who is above its
- * end: rows below follow as they scroll down, and once they rest, rows far from
- * them on either side leave. `rows` is what `useChatRenderWindow` gives.
+ * end: rows below follow as they scroll down, rows far below leave as they
+ * scroll up, and once they rest, rows far from them on either side leave.
+ * `rows` is what `useChatRenderWindow` gives.
  *
  * `view()` is the scrolling element while it is shown, `end(el)` where its text
  * ends, `ahead()` how many px below the view stay mounted, `slow()` whether the
@@ -100,8 +101,11 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   let resting = null
   // The offset the view has while far rows leave it; null while none do.
   let still = null
+  // How many rows were mounted when it was last looked whether some are far below.
+  let counted = 0
   function stop() {
     still = null
+    counted = 0
     if (frame !== null) cancelAnimationFrame(frame)
     if (waiting !== null) notWhenIdle(waiting)
     clearTimeout(resting)
@@ -160,6 +164,20 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     })
   }
 
+  /** Rows came above a reader who scrolls: as many of those far below leave, and some more. */
+  function leaveBelow(el) {
+    const count = windowEnd.value - windowStart.value
+    if (count < counted + LEAVING) {
+      counted = Math.min(counted, count)
+      return
+    }
+    counted = count
+    const { last } = far(el)
+    if (windowEnd.value - last < LEAVING || inUse(el, windowStart.value, last)) return
+    showRows(windowStart.value, Math.max(last, windowEnd.value - 2 * LEAVING))
+    counted = windowEnd.value - windowStart.value
+  }
+
   async function tidy() {
     resting = null
     const el = view()
@@ -196,6 +214,8 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
       if (view()?.scrollTop === still) return
       still = null
     }
+    const el = view()
+    if (el) leaveBelow(el)
     follow()
     clearTimeout(resting)
     resting = setTimeout(tidy, REST_MS)

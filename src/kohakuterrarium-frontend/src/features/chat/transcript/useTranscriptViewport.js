@@ -96,6 +96,9 @@ const READ_BACK_RETRIES = 3
 // So many messages may come while a page is loaded again without the reader losing their place.
 const MOST_NEW = 100
 
+/** Lets a frame be drawn between two parts of a longer piece of work. */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 export function useTranscriptViewport({
   chat,
   tabKey,
@@ -284,7 +287,12 @@ export function useTranscriptViewport({
         grow()
         return true
       },
-      prefetch: () => chat.prefetchOlderHistory(tabKey.value),
+      prefetch: async () => {
+        const tab = tabKey.value
+        const prefetched = await chat.prefetchOlderHistory(tab)
+        if (prefetched?.cached) await chat.readyOlderHistory?.(tab, nextTask)
+        return prefetched
+      },
       materialize: () => chat.materializeOlderHistory(tabKey.value),
       scroll: () => scrollToBottom(),
     },
@@ -318,6 +326,7 @@ export function useTranscriptViewport({
       const context = scrollKey()
       const epoch = readingEpoch
       const prefetched = await chat.prefetchOlderHistory(tab)
+      if (prefetched?.cached) await chat.readyOlderHistory?.(tab, nextTask)
       if (
         disposed ||
         readingEpoch !== epoch ||

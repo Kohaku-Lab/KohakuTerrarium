@@ -107,8 +107,12 @@ Scrolling up a long conversation stays smooth because a row that did not change 
   tells the row only when the answer for its message changes.
 - What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
   and the keyboard.
-- One batch of rows is mounted between two frames, a smaller one on a slow computer; rows far from a reader who rests
-  leave a few in each frame.
+- What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
+  changes.
+- One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
+  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+- An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
+  for the records and the branches it was made from: after a change, putting the page in replays it again.
 - A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
   whole page has to be named in that rule.
 

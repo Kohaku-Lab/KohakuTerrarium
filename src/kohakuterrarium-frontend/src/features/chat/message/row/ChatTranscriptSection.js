@@ -6,11 +6,8 @@ import { provideDecisions } from "@/features/chat/tools/decisions.js"
 import { keptRows } from "./keptRows"
 import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
-import {
-  inboundGrouper,
-  inboundOf,
-  inboundRuns,
-} from "@/features/chat/store/inbound/inboundGroups.js"
+import { rowFacts } from "./rowFacts"
+import { inboundGrouper, inboundRuns } from "@/features/chat/store/inbound/inboundGroups.js"
 
 const objectKeys = new WeakMap()
 let nextObjectKey = 0
@@ -20,7 +17,6 @@ function objectKey(message) {
   return objectKeys.get(message)
 }
 
-const idOf = (message) => message?.id ?? message?.eventId ?? message?.clientId
 const explicitKey = (id) => (id == null ? null : `message:id:${typeof id}:${String(id)}`)
 
 function messageKey(
@@ -97,6 +93,7 @@ export default defineComponent({
     let viewport = null
     let previousKeys = new WeakMap()
     const groupOf = inboundGrouper()
+    const factsOf = rowFacts()
     const setViewport = (element) => {
       if (!element || element === viewport) return
       viewport = element
@@ -234,7 +231,9 @@ export default defineComponent({
           ),
         )
       }
-      const ids = props.messages.map(idOf)
+      const messages = [...props.messages]
+      const facts = messages.map(factsOf)
+      const ids = facts.map(({ id }) => id)
       const explicitKeys = ids.map(explicitKey)
       const explicitCounts = new Map()
       for (const explicit of explicitKeys) {
@@ -244,7 +243,7 @@ export default defineComponent({
         [...explicitCounts].filter(([, count]) => count > 1).map(([key]) => key),
       )
       const reservedKeys = new Set()
-      for (const message of props.messages) {
+      for (const message of messages) {
         if (message && typeof message === "object") {
           const previous = previousKeys.get(message)
           if (previous) reservedKeys.add(previous)
@@ -252,7 +251,7 @@ export default defineComponent({
       }
       const usedKeys = new Set()
       const nextKeys = new WeakMap()
-      const rowKeys = props.messages.map((message, index) => {
+      const rowKeys = messages.map((message, index) => {
         const absoluteIndex = props.messageOffset + index
         const key = messageKey(
           message,
@@ -267,8 +266,8 @@ export default defineComponent({
         if (message && typeof message === "object") nextKeys.set(message, key)
         return { key, explicit: ids[index] }
       })
-      for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
-        const inToolRow = isDecision(props.messages[start])
+      for (const [start, end] of inboundRuns(facts, ({ inbound }) => inbound)) {
+        const inToolRow = isDecision(messages[start])
         for (const { key, explicit } of rowKeys.slice(start, end)) {
           if (explicit == null) continue
           content.push(
@@ -281,17 +280,18 @@ export default defineComponent({
           )
         }
         if (inToolRow) continue
-        const message =
-          end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
+        const isGroup = end - start > 1
+        const message = isGroup ? groupOf(messages.slice(start, end)) : messages[start]
         const absoluteIndex = props.messageOffset + end - 1
         const { key, explicit } = rowKeys[start]
         content.push(
           rows.row(key, message, {
             explicit,
-            previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
+            previousMessage: start > 0 ? messages[start - 1] : props.previousMessage,
             isFirst: props.messageOffset + start === 0,
-            endsAnswer: endsAnswer(props.messages, end - 1),
-            isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
+            endsAnswer: endsAnswer(facts, end - 1),
+            isLastAssistant:
+              !isGroup && facts[start].role === "assistant" && absoluteIndex === totalCount - 1,
           }),
         )
       }

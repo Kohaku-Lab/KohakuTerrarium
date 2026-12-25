@@ -50,16 +50,26 @@ export function captureReadingAnchor(viewport) {
   }
 }
 
+/** The message row after `row`, past what else stands between them. */
+function nextRow(row) {
+  let next = row?.nextElementSibling
+  while (next && !next.hasAttribute("data-message-key")) next = next.nextElementSibling
+  return next || null
+}
+
 /**
  * The anchor for content being added above the view: the line at the top when it belongs to a
- * message row, and the distance to the end for when that line is drawn anew.
+ * message row; for when that line is drawn anew, where the next row starts and the distance to the end.
  */
 export function capturePrependAnchor(viewport) {
   if (!viewport) return null
   const anchor = captureReadingAnchor(viewport)
-  const line = anchor?.element.closest?.("[data-message-key]") ? anchor : null
+  const row = anchor?.element.closest?.("[data-message-key]")
+  const line = row ? anchor : null
+  const next = nextRow(row)
   return {
     line,
+    next: next && { element: next, top: next.getBoundingClientRect().top },
     height: line ? line.element.getBoundingClientRect().height : 0,
     fromEnd: viewport.scrollHeight - viewport.scrollTop,
   }
@@ -68,9 +78,14 @@ export function capturePrependAnchor(viewport) {
 /** Put the view back after content was added above it. */
 export function restorePrependAnchor(viewport, anchor) {
   if (!viewport || !anchor) return
-  const { line, height, fromEnd } = anchor
+  const { line, next, height, fromEnd } = anchor
   const same = line && Math.abs(line.element.getBoundingClientRect().height - height) < 1
   if (same && restoreReadingAnchor(viewport, line)) return
+  if (next?.element.isConnected && viewport.contains(next.element)) {
+    const moved = next.element.getBoundingClientRect().top - next.top
+    viewport.scrollTop += moved / cssZoom(viewport)
+    return
+  }
   viewport.scrollTop = viewport.scrollHeight - fromEnd
 }
 

@@ -155,6 +155,19 @@ describe("restorePrependAnchor", () => {
     }
   })
 
+  it("follows the next row when the line was drawn anew while rows below the view left", () => {
+    const { viewport, messages, grow } = reading()
+    const next = box(document.createElement("div"), 300, 200)
+    next.setAttribute("data-message-key", "n")
+    messages[1].message.after(next)
+    const anchor = capturePrependAnchor(viewport)
+    grow(500 - 1200)
+    messages[1].paragraph.remove()
+    box(next, 800, 200)
+    restorePrependAnchor(viewport, anchor)
+    expect(viewport.scrollTop).toBe(900)
+  })
+
   it("does not hold on to the status line above the first message", () => {
     const { viewport, messages, grow } = reading()
     messages[0].message.removeAttribute("data-message-key")

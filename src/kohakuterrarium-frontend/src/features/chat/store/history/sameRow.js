@@ -30,17 +30,34 @@ export function sameValue(one, other) {
   )
 }
 
-/** Write what `fresh` says into `kept`, which keeps what `fresh` does not name, unless `only` that is to stay. */
+/**
+ * Write what `fresh` says into `kept`, which keeps what `fresh` does not name, unless `only` that
+ * is to stay. Read past the proxy, which only a write has to go through.
+ */
 function writeChanged(kept, fresh, { only = false } = {}) {
   const before = toRaw(kept)
-  if (only) for (const key of Object.keys(before)) if (!(key in fresh)) delete kept[key]
+  if (only) for (const key of Object.keys(before)) if (!(key in fresh)) delete reactive(before)[key]
   for (const key of Object.keys(fresh)) {
-    if (!Object.hasOwn(before, key) || !sameValue(before[key], fresh[key])) kept[key] = fresh[key]
+    if (!Object.hasOwn(before, key) || !sameValue(before[key], fresh[key]))
+      reactive(before)[key] = fresh[key]
   }
 }
 
+/** Whether each part of `fresh` stands where the one with its id stands in `had`. */
+const sameParts = (had, fresh) =>
+  had.length === fresh.length &&
+  fresh.every(
+    (part, at) => part?.id != null && part.id === had[at]?.id && part.type === had[at].type,
+  )
+
 /** The parts of `fresh`, each as the object of `had` it goes on with, known by its id or its place. */
 function keptParts(had, fresh, live) {
+  if (sameParts(had, fresh)) {
+    had.forEach(
+      (part, at) => part !== toRaw(fresh[at]) && writeChanged(part, fresh[at], { only: live }),
+    )
+    return had
+  }
   const byId = new Map()
   for (const part of had) if (part?.id != null) byId.set(part.id, part)
   const places = placesOfParts(had)
@@ -55,7 +72,7 @@ function keptParts(had, fresh, live) {
     const { id } = before
     const said = id === part.id ? part : { ...part, id, loggedId: part.id }
     if (id == null) delete said.id
-    writeChanged(reactive(before), said, { only: live })
+    writeChanged(before, said, { only: live })
     return before
   })
 }
@@ -66,10 +83,10 @@ function keptParts(had, fresh, live) {
  */
 export function updateRow(kept, fresh, { live = false } = {}) {
   const parts = Array.isArray(fresh.parts) ? fresh.parts : null
-  // Read past the proxy, which only a write has to go through.
-  const had = toRaw(toRaw(kept).parts)
+  const before = toRaw(kept)
+  const had = toRaw(before.parts)
   if (parts && Array.isArray(had)) fresh.parts = keptParts(had.map(toRaw), parts, live)
   // Output shown before the log held any belongs to the live stream, which adds it again.
-  if (!parts) delete kept.parts
+  if (!parts && "parts" in before) delete reactive(before).parts
   writeChanged(kept, fresh, { only: live })
 }

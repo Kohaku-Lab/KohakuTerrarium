@@ -1,5 +1,5 @@
 import { ElMessage } from "element-plus"
-import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { getCurrentInstance, markRaw, reactive, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { sameValue, updateRow } from "@/features/chat/store/history/sameRow"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
@@ -607,6 +607,21 @@ function _storeKey(store) {
   return toRaw(store)
 }
 
+// By controller: the older page that is ready to be put in (`readyOlderHistory`).
+const _aheads = new WeakMap()
+
+/** What was made ready for just these records and this view of the branches, once; else null. */
+function _takeAhead(controller, records, view) {
+  const ahead = _aheads.get(controller)
+  _aheads.delete(controller)
+  return ahead?.records === records && sameValue(ahead.view, view || null) ? ahead : null
+}
+
+/** Note on the records that no compaction in them still runs, where that is known. */
+function _endRuns(controller, records, payload) {
+  if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
+}
+
 function _historyPageMap(store) {
   const key = _storeKey(store)
   let map = _historyPageControllers.get(key)
@@ -635,9 +650,11 @@ function _tabIndexes(store, tab) {
 }
 
 function _indexMsgToolsInto(idx, msg) {
-  if (!Array.isArray(msg?.parts)) return
-  for (const p of msg.parts) {
-    if (p?.type === "tool" && p.jobId) idx.tools.set(p.jobId, p)
+  const parts = toRaw(toRaw(msg)?.parts)
+  if (!Array.isArray(parts)) return
+  for (const part of parts) {
+    const p = toRaw(part)
+    if (p?.type === "tool" && p.jobId) idx.tools.set(p.jobId, reactive(p))
   }
 }
 
@@ -6438,16 +6455,18 @@ const _chatStoreOptions = {
      * applying the current ``branchViewByTab[tab]`` override. Returns the id
      * of the assistant row the log leaves open, if any.
      */
-    _rebuildMessages(tab, fetchedAt = null, prepared = null, liveJobIds = null) {
+    _rebuildMessages(tab, fetchedAt = null, prepared = null, liveJobIds = null, ahead = null) {
       const events = this.eventsByTab[tab]
       if (!events) return
       const branchView = this.branchViewByTab[tab] || null
       // Canonical history is the liveness authority (see _loadHistory):
       // the backend withholds synthetic terminals for still-live jobs,
       // so a terminal in the cached log means the job is dead.
-      const replay = prepared
-        ? _replayPreparedEvents([], prepared, tab)
-        : _replayEvents([], events, branchView, tab)
+      const replay =
+        ahead ??
+        (prepared
+          ? _replayPreparedEvents([], prepared, tab)
+          : _replayEvents([], events, branchView, tab))
       const { messages, pendingJobs } = replay
       if (liveJobIds == null && _historyPageMap(this).has(tab)) {
         const appliedMax = this._appliedMaxEventIdByTab[tab]
@@ -6587,7 +6606,7 @@ const _chatStoreOptions = {
     _setMessages(tab, next) {
       const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
       next = next?.filter((row) => row === holds || !isSavingNote(row))
-      const prev = this.messagesByTab[tab]
+      const prev = toRaw(this.messagesByTab[tab])?.map(toRaw)
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
         for (const m of prev) if (m?.id != null) byId.set(m.id, m)
@@ -6596,7 +6615,7 @@ const _chatStoreOptions = {
           const fresh = next[i]
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined
           const old = same ?? continued.get(i)
-          if (old && old !== fresh) {
+          if (old && old !== toRaw(fresh)) {
             updateRow(old, fresh, { live: !same })
             next[i] = old
           }
@@ -7571,9 +7590,11 @@ const _chatStoreOptions = {
           .filter((record) => record._history_truncated && record._history_detail)
           .map((record) => record._history_key),
       )
-      for (const message of this.messagesByTab[tab] || []) {
-        const details = (message._historyKeys || []).filter((key) => previews.has(key))
-        if (!sameValue(message._historyDetails, details)) message._historyDetails = details
+      for (const message of (toRaw(this.messagesByTab[tab]) || []).map(toRaw)) {
+        const keys = toRaw(message._historyKeys) || []
+        const details = previews.size ? keys.filter((key) => previews.has(key)) : []
+        if (!sameValue(message._historyDetails, details))
+          reactive(message)._historyDetails = details
       }
     },
 
@@ -7596,7 +7617,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
-      if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
+      _endRuns(controller, records, payload)
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }
@@ -7670,7 +7691,9 @@ const _chatStoreOptions = {
       }
       const events = this._projectHistoryPageRecords(records || [], stream)
       this._adoptAuthoritativeBranchView(tab, payload.branch_view)
-      const prepared = _prepareReplayEvents(events, this.branchViewByTab[tab] || null)
+      const ahead = _takeAhead(controller, records, this.branchViewByTab[tab])
+      const prepared =
+        ahead?.prepared ?? _prepareReplayEvents(events, this.branchViewByTab[tab] || null)
       this._setEvents(tab, prepared.events)
       this._adoptInlineUiStates(tab, prepared.events)
       if (
@@ -7685,7 +7708,13 @@ const _chatStoreOptions = {
           this.historyPageByTab[tab]?.hasOlder || this.historyPageByTab[tab]?.hasNewer
         )
       }
-      const openRowId = this._rebuildMessages(tab, fetchedAt, prepared, payload.live_job_ids)
+      const openRowId = this._rebuildMessages(
+        tab,
+        fetchedAt,
+        prepared,
+        payload.live_job_ids,
+        ahead?.replay,
+      )
       if (controller.kind !== "saved") {
         this._restoreWaits(tab, payload.waits, fetchedAt)
         this._joinLiveTail(tab, payload.live, openRowId)
@@ -7761,6 +7790,30 @@ const _chatStoreOptions = {
       )
     },
 
+    /**
+     * Do what putting the older page in needs and does not show, a part after each ``pause()``.
+     * Without it, or when something changed since, ``materializeOlderHistory`` does it all.
+     */
+    async readyOlderHistory(tab, pause) {
+      const controller = _historyPageMap(this).get(tab)
+      const found = controller?.peekOlder()
+      if (!found || found.stream === "snapshot") return
+      const { records, stream, payload = {} } = found
+      if (_aheads.get(controller)?.records === records) return
+      const stays = () => controller.peekOlder()?.records === records
+      await pause()
+      if (!stays()) return
+      const view = this.branchViewByTab[tab] || null
+      _endRuns(controller, records, payload)
+      const events = this._projectHistoryPageRecords(records, stream)
+      const prepared = _prepareReplayEvents(events, view)
+      await pause()
+      if (!stays()) return
+      const replay = _replayPreparedEvents([], prepared, tab)
+      _aheads.set(controller, { records, view, prepared, replay })
+      await pause()
+    },
+
     materializeOlderHistory(tab, beforeApply) {
       const live = this._readsOlderHistoryLive(tab)
       return (
@@ -7782,11 +7835,12 @@ const _chatStoreOptions = {
       if (stream === "snapshot") {
         fresh = _convertHistory(records || [], { paged: true })
       } else {
-        prepared = _prepareReplayEvents(
-          this._projectHistoryPageRecords(records || [], stream),
-          this.branchViewByTab[tab] || null,
-        )
-        const replay = _replayPreparedEvents([], prepared, tab)
+        const view = this.branchViewByTab[tab] || null
+        const ahead = _takeAhead(controller, records, view)
+        prepared =
+          ahead?.prepared ??
+          _prepareReplayEvents(this._projectHistoryPageRecords(records || [], stream), view)
+        const replay = ahead?.replay ?? _replayPreparedEvents([], prepared, tab)
         fresh = replay.messages
         openRow = replay.openRow
       }

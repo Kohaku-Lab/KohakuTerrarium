@@ -170,10 +170,36 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   wrapper.unmount()
 })
 
+it("takes rows far below away while the reader still scrolls up, and moves nothing", async () => {
+  const { el, inView, mounted, pass, scroll, wrapper } = open()
+  await pass()
+  const from = mounted()[0]
+  const place = Number(inView().slice(1))
+  for (let i = 1; i <= 40; i += 1) {
+    await scroll(-900, 1)
+    expect(Number(inView().slice(1))).toBe(place - 9 * i)
+  }
+  expect(mounted()[0]).toBeLessThan(from - 200)
+  expect(rows(el).length).toBeLessThan(180)
+  expect(mounted()).toEqual(mounted().map((_, i) => mounted()[0] + i))
+
+  // What was chosen far below stays.
+  const chosen = el.querySelector(`[data-message-id="m${mounted().at(-1)}"]`)
+  vi.spyOn(document, "getSelection").mockReturnValue({
+    isCollapsed: false,
+    anchorNode: chosen,
+    focusNode: chosen,
+  })
+  await scroll(-900, 5)
+  expect(chosen.isConnected).toBe(true)
+  wrapper.unmount()
+})
+
 it("takes far rows away a few in each frame, and stops when the reader goes on", async () => {
   const { el, inView, pass, scroll, wrapper } = open()
   await pass()
   await scroll(-900, 40)
+  await scroll(900, 30)
   const row = inView()
   const before = rows(el).length
   const steps = []
