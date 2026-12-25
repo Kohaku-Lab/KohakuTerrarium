@@ -61,9 +61,11 @@ function repeats(line, label) {
 /**
  * Whether a saved session runs now: `running`, `crashed` (the server went
  * down under it), `shutdown` (the server was stopped), `coming` (the server is
- * bringing it back), `away` (its machine is not connected), or "" (stopped by the user, or a session too old to say).
+ * bringing it back), `away` (its machine is not connected), `elsewhere` (another KT, such as a
+ * terminal, has it open), or "" (stopped by the user, or a session too old to say).
  */
 export function sessionStatus(session) {
+  if (session?.open_in) return "elsewhere"
   const reason = session?.stop_reason
   if (reason === "crash") return "crashed"
   if (["shutdown", "coming", "away"].includes(reason)) return reason
@@ -179,6 +181,8 @@ export function historyRow(session) {
     // The sessions of a team, one for each of its machines.
     parts: session?.parts || [],
     status: sessionStatus(session),
+    // What else has it open, in every language.
+    openIn: session?.open_in || null,
     notBack: notBackIn(session),
     gemId,
     // The machine whose own part this is, when the session went on on another one.

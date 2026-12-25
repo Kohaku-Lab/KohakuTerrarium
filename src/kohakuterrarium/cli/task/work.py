@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,17 +11,17 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
-from kohakuterrarium.cli.piped_input import QuestionNotes, TurnNotes
-from kohakuterrarium.cli.task import told
-from kohakuterrarium.cli.task.answer import answered
+from kohakuterrarium.cli.piped_input import TurnNotes
+from kohakuterrarium.cli.task.answer import TIMED_OUT, TOO_LATE, answered
 from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.news import TaskNews
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
     replace_input,
 )
 from kohakuterrarium.terrarium.task.account import Account
+from kohakuterrarium.terrarium.task.news import News
 from kohakuterrarium.terrarium.task.work import Work
 from kohakuterrarium.utils.logging import get_logger
 
@@ -50,22 +51,11 @@ def _ended_by(timeout: float | None) -> Iterator[None]:
 
 
 def _leave(timeout: float) -> None:
-    error = say(told.TOO_LATE, seconds=f"{timeout:g}")
-    told.tell(say("Error: {error}", error=error))
+    error = say(TOO_LATE, seconds=f"{timeout:g}")
+    print(say("Error: {error}", error=error), file=sys.stderr, flush=True)
     logger.error("the run did not stop at its timeout", seconds=timeout)
     logging.shutdown()
-    os._exit(told.TIMED_OUT)
-
-
-class _TaskNotes(QuestionNotes):
-    """Names on stderr what the session says beside the answer as well."""
-
-    def on_activity_with_metadata(
-        self, activity_type: str, detail: str, metadata: dict | None
-    ) -> None:
-        super().on_activity_with_metadata(activity_type, detail, metadata)
-        if activity_type == FILE_NOTE:
-            told.tell(detail)
+    os._exit(TIMED_OUT)
 
 
 class TaskRun:
@@ -76,17 +66,12 @@ class TaskRun:
 
     def __init__(self, engine: "Terrarium", focus: "Creature", task: Task) -> None:
         self._agent, self._task = focus.agent, task
-        self._work = Work(
-            focus,
-            engine.list_creatures,
-            task,
-            on_wait=lambda jobs: told.waits(task, jobs, self._work.elapsed()),
-            on_servers=self._tell_servers,
-        )
+        self._news = TaskNews(task.background_wait)
+        self._work = Work(focus, engine.list_creatures, task, self._news.tell)
         if reads_terminal(self._agent.input):
             replace_input(self._agent)
         self._agent.output_router.default_output = NoneOutput()
-        self._notes = _TaskNotes(self._agent)
+        News(self._agent, self._news.tell)
 
     def take_in(self, member: "Creature") -> None:
         """Keep a teammate that has not started yet off the terminal; what fails is told."""
@@ -108,12 +93,7 @@ class TaskRun:
         account = Account(self._agent)
         with _ended_by(self._task.timeout):
             result = await self._work.done()
-        return answered(self._task, account.of(result), session, self._notes.asked)
-
-    @staticmethod
-    def _tell_servers(jobs: list[str]) -> None:
-        told.servers_end(jobs)
-        told.wait_for_servers()
+        return answered(self._task, account.of(result), session, self._news.asked)
 
 
 __all__ = ["TaskRun"]

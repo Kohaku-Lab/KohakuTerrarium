@@ -117,6 +117,17 @@ describe("the drive screens", () => {
     expect(ctx.side.value).toEqual({ kind: "drive", payload: { driveId: "d1" } })
   })
 
+  it("says why a drive stands in the words of the page", async () => {
+    store.records = { d1: drive({ status: "paused", status_reason: "resume_unresolved_assignee" }) }
+    const { wrapper } = mountInSession(DrivePage, {
+      props: { payload: { driveId: "d1" } },
+      instance: INSTANCE,
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain("did not come back")
+    expect(wrapper.text()).not.toContain("resume_unresolved_assignee")
+  })
+
   it("gives the drive to a creature picked by name and notes progress", async () => {
     const { wrapper } = mountInSession(DrivePage, {
       props: { payload: { driveId: "d1" } },

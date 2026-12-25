@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import get_command_authority, get_service
+from kohakuterrarium.api.routes.sessions_v2._helpers import machine_of
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.session_creature import find_spoken_to
@@ -17,6 +18,7 @@ from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -36,6 +38,7 @@ class TaskOrder(BaseModel):
     timeout: float | None = None
     background_wait: float | None = None
     commands: bool = True
+    language: str = DEFAULT
 
 
 @router.post("/{session_id}/task")
@@ -48,22 +51,29 @@ async def give_task(
 ) -> StreamingResponse:
     """Have the creature a user would talk to work on a task.
 
-    The answer is a line of JSON for each frame of ``creatures.task``, ``failed`` when
-    that broke off, and ``working`` between them. The work stops when the caller leaves.
+    The answer is lines of JSON: the ``news`` of the work, ``{"ping": true}`` while there
+    is none, and last ``done`` with the answer and what the task used, or ``lost`` with the
+    reason. The work stops when the caller leaves.
     """
     creature = await find_spoken_to(service, session_id)
     if creature is None:
         raise HTTPException(404, f"session {session_id!r} not found")
+    rights = authority.on(await machine_of(service, creature.creature_id))
     args = {
         "creature_id": creature.creature_id,
-        "order": order.model_dump(),
-        "authority": authority.identity(),
+        "order": order.model_dump(exclude={"language"}),
+        "authority": rights.identity(),
+        "language": order.language,
     }
     with typing_as(authority):
         stream = await service.node_stream(
             "creatures.task", args, creature=creature.creature_id
         )
-    return StreamingResponse(_lines(stream, request), media_type="application/x-ndjson")
+    return StreamingResponse(
+        _lines(stream, request),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 async def _lines(stream: NodeStream, request: Request) -> AsyncIterator[str]:
@@ -78,7 +88,7 @@ async def _lines(stream: NodeStream, request: Request) -> AsyncIterator[str]:
                     silent += _LOOK_SECONDS
                     if silent >= _SIGN_SECONDS:
                         silent = 0.0
-                        yield _line({"type": "working"})
+                        yield _line({"ping": True})
                     continue
                 frame, coming, silent = coming.result(), None, 0.0
                 if frame is None:
@@ -86,7 +96,7 @@ async def _lines(stream: NodeStream, request: Request) -> AsyncIterator[str]:
                 yield _line(frame)
         except Exception as exc:  # noqa: BLE001 - the answer has begun already
             logger.warning("a task broke off", error=str(exc))
-            yield _line({"type": "failed", "error": error_text(exc)})
+            yield _line({"lost": error_text(exc)})
         finally:
             if coming is not None:
                 coming.cancel()

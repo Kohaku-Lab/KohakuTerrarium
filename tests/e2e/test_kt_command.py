@@ -26,9 +26,11 @@ SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
     {"match": "Are you both there", "response": "Both of us."},
     {"match": "Which day", "response": "Friday, as I said."},
-    {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
+    # One process says each of these once, and a server is asked more often.
+    *[{"match": "Which day", "response": "Friday, as I said."}] * 3,
+    {"match": "What is new", "response": "The meeting moved to Friday."},
     {
         "match": "Book the room",
         "response": "",
@@ -99,6 +101,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "All checks passed" in said("doctor")
     missing = kt.run("run", "@helpers/creatures/helper")
     assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
+    slip = kt.run("resume", "--last", "--task", "Hi", "--nonsense")
+    assert slip.returncode == 2 and "usage: kt resume" in slip.stderr
 
     # From the marketplace to an answer.
     assert "helps with meetings" in said("marketplace", "search", "meetings")
@@ -183,6 +187,13 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
                 params={"stream": "snapshot"},
             ).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            # A script goes on with it there, by a task or by its lines.
+            again = ("resume", saved.stem)
+            assert said(*again, "--task", "Which day?") == "Friday, as I said.\n"
+            assert said(*again, lines=asked) == answers
+            told = json.loads(said(*again, "--task", "What is new?", "--json"))
+            assert told["answer"] == "The meeting moved to Friday."
+            assert told["status"] == "ok" and told["session"] == str(saved)
             before = answers_saved()
             # Another program has the file while something is said and KT is stopped.
             with closing(sqlite3.connect(saved, isolation_level=None)) as other:
@@ -216,22 +227,14 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
-        # The page opens in the KT that runs, and no second one starts.
-        assert server.url in said("web")
-        # A session that is open there gets its task there, and stays open.
+        # Beside the creatures, in a process of their own, it is the same.
         there = server.post(f"/api/sessions/{saved.stem}/resume", {})["instance_id"]
         given = ("resume", saved.stem, "--task")
-        done = kt.run(*given, "Which day?")
-        assert (done.returncode, done.stdout) == (
-            0,
-            "Friday, as I said.\n",
-        ), done.stderr
-        assert server.url in done.stderr
-        facts = json.loads(said(*given, "/ask day", "--json"))
-        assert (facts["answer"], facts["status"]) == ("Friday, as I said.", "ok")
-        assert facts["session"] == str(saved)
+        assert said(*given, "/ask day") == "Friday, as I said.\n"
         assert "ask" in said(*given, "/skill list")
-        assert "no-such" in kt.run(*given, "Which day?", "--llm", "no-such").stderr
+        refused = kt.run(*given, "Which day?", "--llm", "no-such")
+        assert (refused.returncode, refused.stdout) == (1, "")
+        assert server.url in refused.stderr and "no-such" in refused.stderr
         # What it asks waits for the person at the page; the command goes on with that.
         with kt.start(*given, "Book the room") as booking:
             wait_until_sync(

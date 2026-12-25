@@ -14,6 +14,8 @@ import secrets
 import subprocess
 import sys
 import time
+import webbrowser
+from argparse import Namespace
 
 import httpx
 import pytest
@@ -21,6 +23,7 @@ import websockets
 
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.servers import running_everywhere
+from kohakuterrarium.cli.entry import beside
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
@@ -167,6 +170,16 @@ class TestAppJoinedIntegration:
             (lock,) = (tmp_path / "sessions").glob("*.lock")
             with pytest.raises(SessionLockedError, match="the KohakuTerrarium app"):
                 SessionStore(lock.with_suffix(""), writer_lock=True)
+            # `kt web` opens its page in the browser, by an address that works once.
+            pages = []
+            monkeypatch.setattr(webbrowser, "open", lambda url: pages.append(url) or 1)
+            monkeypatch.setattr(beside, "has_browser", lambda: True)
+            assert beside.opened_running(Namespace(port=None, host=None, dev=False))
+            with httpx.Client(trust_env=False, follow_redirects=True) as browser:
+                assert "<html" in browser.get(pages[0]).text
+                assert browser.get(app.http.base_url.join("/api/sessions")).is_success
+            assert app.http.get(pages[0]).status_code == 401
+            assert app.http.post("/api/desktop/page").status_code == 401
             # The pass is not the way of the window, which still comes in once.
             assert app.http.get("/?kt_launch=launch").status_code == 302
         finally:

@@ -152,9 +152,9 @@ Positional：
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
-  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不讀標準輸入，只有已經開著時才接任務。`--pwd` 是 worker 上的資料夾。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
   worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
-- 這台電腦上的 KT 開著的工作階段，`--task` 會交給那個 KT 做，輸出和 exit code 與 `kt run --task` 相同。
+- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
   工作階段會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`
@@ -766,7 +766,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，不加 `--host`、`--port`、`--dev` 的
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。這台電腦上已經有你的 KT 在執行時，在終端機裡不加 `--host`、`--port`、`--dev` 的
 `kt web` 會說出它在哪裡、打開它的頁面，然後結束。
 
 ```

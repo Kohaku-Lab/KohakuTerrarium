@@ -8,8 +8,17 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.cli.task.given import Task
-from kohakuterrarium.cli.task.told import outcome, tell
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.utils.deferred import deferred
+
+said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
+
+# Exit codes of a task: the run failed, timed out (see also ``cli.stopped``).
+FAILED = 1
+TIMED_OUT = 124
+TOO_LATE = "No answer within {seconds} s (--task-timeout)."
+# So exact are the seconds an answer took.
+_CLOCK_SECONDS = 0.05
 
 
 def answered(
@@ -20,14 +29,33 @@ def answered(
     ``facts`` are those of an ``Account``, ``session`` is the file ``kt resume`` goes on
     with, None for a run that is not saved.
     """
-    code, error = outcome(task, facts)
+    code, error = _outcome(task, facts)
     if task.as_json:
         print_out(_report(facts, session, code, error, questions))
     elif facts["answer"]:
         print_out(facts["answer"])
     if error:
-        tell(say("Error: {error}", error=error))
+        print(say("Error: {error}", error=error), file=sys.stderr)
     return code
+
+
+def _outcome(task: Task, facts: dict[str, Any]) -> tuple[int, str]:
+    """The exit code, and what went wrong."""
+    if facts["status"] == "ok":
+        return 0, ""
+    if facts["status"] == "timeout":
+        limit, seconds = task.timeout, task.background_wait
+        text = "The background work did not end within {seconds} s (--task-background-wait)."
+        if limit is not None and facts["seconds"] + _CLOCK_SECONDS >= limit:
+            text, seconds = TOO_LATE, limit
+        return TIMED_OUT, say(text, seconds=f"{seconds or 0:g}")
+    kind, text = said_error(
+        "",
+        str(facts["error"] or facts["status"]),
+        refusal=facts["refusal"],
+        script=True,
+    )
+    return FAILED, reason(f"{kind}\n{text}" if kind else text)
 
 
 def _report(
@@ -65,4 +93,4 @@ def print_out(text: str) -> None:
             raise
 
 
-__all__ = ["answered", "print_out"]
+__all__ = ["FAILED", "TIMED_OUT", "TOO_LATE", "answered", "print_out"]

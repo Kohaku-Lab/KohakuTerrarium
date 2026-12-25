@@ -76,7 +76,8 @@ async def find_spoken_to(
 ) -> "CreatureInfo | None":
     """The creature of a session that a user talks to who names none."""
     found = await _of_session(service, session_id)
-    return next((one for one in found if one.is_privileged), next(iter(found), None))
+    residents = (one for one in found if getattr(one, "guest", None) is None)
+    return pick_creature(found, "root") or next(residents, None)
 
 
 async def _of_session(

@@ -239,6 +239,16 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             assert homes(server) == {}
             idle = host.run("attach", "Pier plan")
             assert idle.returncode == 1 and f"kt resume {bay}" in idle.stderr
+            # A script has its work done there, whether the session runs or not.
+            for given in ({"lines": "Hello\n"}, {}):
+                task = () if given else ("--task", "Hello")
+                done = host.run("resume", "Pier plan", *task, **given)
+                assert (done.returncode, done.stdout) == (
+                    0,
+                    "Noted on the desk.\n",
+                ), done.stderr
+                assert homes(server) == {bay: "desk"}
+            stop(server, bay)
         finally:
             worker.kill()
         wait_until_sync(lambda: not machines(server), what="desk to be away")

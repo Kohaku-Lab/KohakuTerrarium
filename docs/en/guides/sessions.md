@@ -378,8 +378,7 @@ A session that a [worker](laboratory.md) has goes on on that worker, through the
 this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session that a KT on this computer runs already is shown from there, as `kt attach` does.
-With `--task`, that KT works on the task and the command prints the answer. Lines of standard
-input it does not take: it says instead where the session is open.
+With `--task`, or with lines on standard input, that KT does the work and the answers come back here.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
@@ -518,6 +517,8 @@ The **History** page shows the name of the terrarium or of the primary creature,
 below it the title. Resume, history, and deletion use the file name. Open chat
 and inspector tabs refresh their names when runtime metadata arrives, without
 closing the tab.
+
+A session that another KT has open, such as `kt run` in a terminal, says so in its row.
 
 Listing previews use the latest nonempty user message in the primary creature's
 saved active conversation, excluding tool feedback. Legacy sessions without a

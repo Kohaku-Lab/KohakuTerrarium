@@ -152,9 +152,9 @@ Positional：
 - 有好几个符合时（例如两个同名的），会全部列出来让你选。
 - 工作节点上的会话也在列表里，并写出它的机器（`在 bay 上`）。它由这台电脑上运行中的 KT（`kt serve`
   或应用）在那个工作节点上恢复，并像 `kt attach` 一样显示在 ktui 里：离开 ktui 后它会继续运行。
-  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；不读标准输入，只有已经开着时才接任务。`--pwd` 是工作节点上的文件夹。
+  `cli` 与 `plain` 以行内布局开 ktui，`tui` 开全屏；任务和标准输入的每一行也在那里做。`--pwd` 是工作节点上的文件夹。
   工作节点离线或没有运行 KT 时，会用一句话说明，exit code 为 1。
-- 这台电脑上的 KT 开着的会话，`--task` 会交给那个 KT 做，输出和 exit code 与 `kt run --task` 相同。
+- 这台电脑上的 KT 开着的会话，`--task` 或标准输入的每一行会交给那个 KT 做，输出和 exit code 与 `kt run` 相同。
   会话会继续开着；按 Ctrl+C 会停下这件工作。
 
 ### `kt list`
@@ -768,7 +768,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-在终端里运行网页服务器，直到你按 Ctrl+C。这台电脑上已经有你的 KT 在运行时，不加 `--host`、`--port`、`--dev` 的
+在终端里运行网页服务器，直到你按 Ctrl+C。这台电脑上已经有你的 KT 在运行时，在终端里不加 `--host`、`--port`、`--dev` 的
 `kt web` 会说出它在哪里、打开它的页面，然后退出。
 
 ```

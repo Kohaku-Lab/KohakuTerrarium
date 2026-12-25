@@ -5,11 +5,6 @@ import sys
 import time
 from collections.abc import Callable
 
-from kohakuterrarium.cli.entry.already_open import (
-    USUAL_PORT,
-    page_open_here,
-    show_page,
-)
 from kohakuterrarium.cli.entry.server_terminal import ServerTerminal
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.task.given import Task, TaskUnusable, UnreadInput, task_from
@@ -23,6 +18,7 @@ run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
+opened_running = deferred("kohakuterrarium.cli.entry.beside:opened_running")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
@@ -113,15 +109,14 @@ def attach_command(args: argparse.Namespace) -> int:
 
 
 def web_command(args: argparse.Namespace) -> int:
-    """``kt web``: a server, or the one that runs already unless another is asked for."""
-    asks_for_another = args.host or args.port is not None or args.dev
-    if not asks_for_another and (url := page_open_here()):
-        show_page(url)
+    """``kt web``: a server, or the page of the one that runs already."""
+    # What starts it without a person wants a server.
+    if is_terminal(sys.stdout) and opened_running(args):
         return 0
     since = time.time()
     run_web_server(
         host=args.host or "127.0.0.1",
-        port=USUAL_PORT if args.port is None else args.port,
+        port=8001 if args.port is None else args.port,
         dev=args.dev,
         log_level=args.log_level or "INFO",
         terminal=_terminal(args),

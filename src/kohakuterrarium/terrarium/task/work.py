@@ -8,12 +8,12 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.core.turn import FollowUpCapture, TurnCapture, TurnResult
+from kohakuterrarium.terrarium.task.news import Tell
 from kohakuterrarium.terrarium.task.order import Order
 from kohakuterrarium.terrarium.task.rest import (
     WAIT_NOTICE_SECONDS,
     OnlyServers,
     TeamAtRest,
-    TellJobs,
 )
 
 if TYPE_CHECKING:
@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 class Work:
     """The work of ``focus`` on ``order``, and that of its team ``members``.
 
-    ``on_wait`` hears the background jobs that are waited for, ``on_servers`` those
-    that are left running because they only wait for requests.
+    ``tell`` hears of the background jobs that are waited for (``waiting``), and of those
+    that are left running because they only wait for requests (``left``).
     """
 
     def __init__(
@@ -32,12 +32,10 @@ class Work:
         focus: "Creature",
         members: "Callable[[], Iterable[Creature]]",
         order: Order,
-        *,
-        on_wait: TellJobs,
-        on_servers: TellJobs,
+        tell: Tell,
     ) -> None:
         self._agent, self._members, self._order = focus.agent, members, order
-        self._on_wait, self._on_servers = on_wait, on_servers
+        self._tell = tell
         # What each creature had running before the task, by its id.
         self._earlier: dict[str, frozenset[str]] = {}
         self._started = time.monotonic()
@@ -70,12 +68,12 @@ class Work:
                 commands=order.commands,
             )
         earlier = self._agent.awaited_background
-        servers = OnlyServers(self._agent, self._on_servers, earlier)
+        servers = OnlyServers(self._agent, self._tell_left, earlier)
         return await self._agent.run_until_settled(
             order.text,
             timeout=order.timeout,
             idle_timeout=None if wait is None or math.isinf(wait) else wait,
-            on_wait=self._on_wait,
+            on_wait=self._tell_wait,
             wait_notice_every=WAIT_NOTICE_SECONDS,
             enough=servers if wait is None else servers.only_earlier,
             source="task",
@@ -96,13 +94,19 @@ class Work:
         failure = None
         self._agent.output_router.add_secondary(later)
         try:
-            rest = TeamAtRest(self._members, self._on_servers, self._earlier)
-            await asyncio.wait_for(rest.wait(self._on_wait), left)
+            rest = TeamAtRest(self._members, self._tell_left, self._earlier)
+            await asyncio.wait_for(rest.wait(self._tell_wait), left)
         except asyncio.TimeoutError:
             failure = f"exceeded timeout={self._order.timeout}s"
         finally:
             self._agent.output_router.remove_secondary(later)
         return replace(later.fold_into(result, failure), duration_s=self.elapsed())
+
+    def _tell_wait(self, jobs: list[str]) -> None:
+        self._tell({"news": "waiting", "jobs": jobs, "seconds": self.elapsed()})
+
+    def _tell_left(self, jobs: list[str]) -> None:
+        self._tell({"news": "left", "jobs": jobs})
 
 
 __all__ = ["Work"]

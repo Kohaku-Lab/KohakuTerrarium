@@ -1638,6 +1638,8 @@ export default {
   "lab.history.status.shutdown": "サーバー停止",
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
+  "lab.history.status.elsewhereHint":
+    "別の KT（ターミナルなど）がこのセッションを開いています。そちらで続けるか、先に閉じてください。",
   "lab.history.status.coming": "復元中",
   "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",

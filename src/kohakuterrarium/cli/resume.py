@@ -7,14 +7,15 @@ surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
 ``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
 a terminal, no mode and ``plain`` read the lines of standard input instead (see
 ``piped_input``). A session that another machine has goes on there, and one that a KT of
-this computer runs already is shown from there (``resume_there``), or gets its task
-there (``task/elsewhere.py``).
+this computer runs already is shown from there, or does the work of a script there
+(``resume_there``).
 """
 
 import asyncio
 import os
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -68,7 +69,6 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
-give_to_running = deferred("kohakuterrarium.cli.task.elsewhere:give_to_running")
 join_running = deferred("kohakuterrarium.cli.resume_there:join_running")
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
@@ -157,19 +157,20 @@ def resume_cli(
         return 1
 
     import_numpy()
+    stopped = StoppedRun(by_script=by_script)
     row = None if here else row_of(path)
     if row is not None and row.machines:
-        if task is not None and pwd_override is None:
-            code = give_to_running(path, task, llm=llm, elsewhere=True)
-            if code is not None:
-                return code
-        code = resume_there(
-            row,
-            pwd=pwd_override,
-            llm=llm,
-            io_mode=io_mode,
-            missing_images=missing_images,
-            by_script=by_script,
+        code = _in_server(
+            stopped,
+            lambda: resume_there(
+                row,
+                pwd=pwd_override,
+                llm=llm,
+                io_mode=io_mode,
+                missing_images=missing_images,
+                by_script=by_script,
+                task=task,
+            ),
         )
         if code is not None:
             return code
@@ -183,11 +184,12 @@ def resume_cli(
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     if pwd_override is None:
-        code = None
-        if task is not None:
-            code = give_to_running(path, task, llm=llm)
-        elif not by_script:
-            code = join_running(path, llm=llm, io_mode=io_mode)
+        code = _in_server(
+            stopped,
+            lambda: join_running(
+                path, llm=llm, io_mode=io_mode, by_script=by_script, task=task
+            ),
+        )
         if code is not None:
             return code
     if io_mode is None and not by_script:
@@ -204,7 +206,6 @@ def resume_cli(
         return 0
 
     since = time.time()
-    stopped = StoppedRun(by_script=by_script)
     try:
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
@@ -237,6 +238,17 @@ def resume_cli(
             missing_images=missing_images,
         )
     return result
+
+
+def _in_server(stopped: StoppedRun, work: Callable[[], int | None]) -> int | None:
+    """``work``, which a running KT does; a script that is stopped takes it back."""
+    if not stopped.by_script:
+        return work()
+    try:
+        with stopped.watched():
+            return work()
+    except KeyboardInterrupt:
+        return stopped.told()
 
 
 def _title(path) -> str:

@@ -1,5 +1,5 @@
-"""A saved session that goes on in a running KT, where ktui shows it like ``kt attach``.
-Leaving ktui leaves the session running.
+"""A saved session that goes on in a running KT, where ktui shows it like ``kt attach``,
+or a script gives it work. It runs on when ktui or the script has ended.
 
 ``kt resume`` does it for a session that another machine has (``resume_there``) or that
 runs in a KT here already (``join_running``), ktui for the one it shows, to let agents
@@ -28,6 +28,7 @@ from kohakuterrarium.utils.file.lock import FileLock
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.servers import Reached
+    from kohakuterrarium.cli.task.given import Task
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
     from kohakuterrarium.studio.persistence.listed.rows import Row
 
@@ -35,6 +36,7 @@ httpx = deferred_module("httpx")
 _servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
 _reach = deferred_module("kohakuterrarium.studio.persistence.listed.reach")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+tasks_there = deferred("kohakuterrarium.cli.task.there:tasks_there")
 server_for_daemon = deferred("kohakuterrarium.cli.entry.daemon:server_for_daemon")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
@@ -55,11 +57,13 @@ def resume_there(
     io_mode: str | None = None,
     missing_images: "MissingImagesPolicy | None" = None,
     by_script: bool = False,
+    task: "Task | None" = None,
 ) -> int | None:
     """Resume ``row`` on its machines and show it; the exit code.
 
     None when no KT runs here and this computer has a part of the team: that part can
-    go on without the others. A script (``by_script``) reads why on stderr.
+    go on without the others. A script (``by_script``) has its ``task`` done there, or
+    the lines of its input, and reads what goes wrong on stderr.
     """
     name, machine = called(row), ", ".join(row.machines)
     found, refused = _servers.reach_servers()
@@ -75,49 +79,58 @@ def resume_there(
         away := _reach.out_of_reach(row.machines, server.status)
     ):
         print(_reach.away_words(say, name, away), file=told)
-    elif by_script:
-        piped = '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.'
-        print(say(piped, session=name, machine=machine), file=told)
-    elif missing := ktui_unavailable():
+    elif not by_script and (missing := ktui_unavailable()):
         print(missing)
     else:
-        return _go_on(server.url, row, name, pwd, llm, io_mode, missing_images)
+        session_id, code = _go_on(
+            server.url, row, name, pwd, llm, missing_images, by_script
+        )
+        if session_id is None:
+            return code
+        if by_script:
+            return tasks_there(server.url, session_id, task, row.here)
+        return attach_cli(session_id, server.url, None, _RENDERERS.get(io_mode or ""))
     print(say("To go on with it on this computer instead:"), file=told)
     print(f"  kt resume {_typed(row.path)} --here", file=told)
     return 1
 
 
 def join_running(
-    path: Path, *, llm: str | None = None, io_mode: str | None = None
+    path: Path,
+    *,
+    llm: str | None = None,
+    io_mode: str | None = None,
+    by_script: bool = False,
+    task: "Task | None" = None,
 ) -> int | None:
     """Show the session at ``path`` in the KT of this computer that runs it, as
-    ``kt attach`` does; the exit code. None when nobody has it open, or no KT that can be
-    asked, or ktui is not here.
+    ``kt attach`` does, or have the work of a script done there; the exit code. None when
+    nobody has it open, or no KT that can be asked, or ktui is needed and not here.
     """
-    there = None if ktui_unavailable() else where_it_runs(path)
-    if there is None:
+    if not FileLock(f"{path}.lock").is_taken():
         return None
-    url, session_id = there
-    joined = "KT at {url} runs this session already, so it is shown from there."
-    print(say(joined, url=url), file=sys.stderr)
-    if llm:
-        with _servers.ask(url, None) as http:
-            refused = use_model(http, session_id, llm)
-        if refused:
-            print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
-    return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
-
-
-def where_it_runs(path: Path, *, elsewhere: bool = False) -> tuple[str, str] | None:
-    """The address of the KT of this computer that runs the session at ``path``, and the
-    id it runs under. ``elsewhere`` is one of another machine, whose file here is free.
-    """
-    if not elsewhere and not FileLock(f"{path}.lock").is_taken():
+    if not by_script and ktui_unavailable():
         return None
     name = normalize_session_stem(path)
     running = asyncio.run(_servers.running_everywhere())
     there = next((one for one in running if one["saved_name"] == name), None)
-    return None if there is None else (there["url"], str(there["session_id"]))
+    if there is None:
+        return None
+    url, session_id = there["url"], str(there["session_id"])
+    joined = "KT at {url} runs this session already, so it is shown from there."
+    if by_script:
+        joined = "KT at {url} runs this session already, so the work is done there."
+    print(say(joined, url=url), file=sys.stderr)
+    if llm:
+        with _servers.ask(url, None) as http:
+            refused = _use_model(http, session_id, llm)
+        if refused:
+            print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
+            if by_script:
+                return 1
+    if by_script:
+        return tasks_there(url, session_id, task, path)
+    return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
 
 
 def go_on_in_server(path: str, llm: str | None = None) -> int:
@@ -129,7 +142,7 @@ def go_on_in_server(path: str, llm: str | None = None) -> int:
         name = normalize_session_stem(Path(path))
         with _servers.ask(url, None) as http:
             session_id = _resumed(http, name, {}, None)
-            if llm and (refused := use_model(http, session_id, llm)):
+            if llm and (refused := _use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
     except (_NotResumed, NotRepaired, EOFError, RuntimeError, httpx.HTTPError) as exc:
         why = say("The KT server did not take it: {error}", error=reason(exc))
@@ -176,9 +189,13 @@ def _go_on(
     name: str,
     pwd: str | None,
     llm: str | None,
-    io_mode: str | None,
     missing_images: "MissingImagesPolicy | None",
-) -> int:
+    by_script: bool,
+) -> tuple[str | None, int]:
+    """Have the KT at ``url`` resume ``row``; its id there, else None and the exit code.
+
+    A script (``by_script``) is asked nothing, and does not go on with another model.
+    """
     machine = ", ".join(row.machines)
     resuming = 'Resuming "{session}" on {machine}…'
     print(say(resuming, session=name, machine=machine), file=sys.stderr)
@@ -187,18 +204,24 @@ def _go_on(
             body: dict[str, Any] = {"pwd": _whole(pwd)} if pwd else {}
             if len(row.parts) == 1:
                 body["on_node"] = row.machines[0]
-            session_id = _resumed(http, row.names[0], body, missing_images)
-            if llm and (refused := use_model(http, session_id, llm)):
+            session_id = _resumed(
+                http, row.names[0], body, missing_images, asks=not by_script
+            )
+            if llm and (refused := _use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
+                if by_script:
+                    return None, 1
     except (NotRepaired, KeyboardInterrupt, EOFError) as exc:
+        if by_script and not isinstance(exc, NotRepaired):
+            raise
         if isinstance(exc, NotRepaired):
-            return exc.code
+            return None, exc.code
         print(say("\nInterrupted"))
-        return 0
+        return None, 0
     except (_NotResumed, httpx.HTTPError) as exc:
-        print(say("Error: {error}", error=reason(exc)))
-        return 1
-    return attach_cli(session_id, url, None, _RENDERERS.get(io_mode or ""))
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
+        return None, 1
+    return session_id, 0
 
 
 def _resumed(
@@ -206,12 +229,13 @@ def _resumed(
     name: str,
     body: dict[str, Any],
     missing_images: "MissingImagesPolicy | None",
+    asks: bool = True,
 ) -> str:
-    """Have the server resume the session ``name``, asking what it needs; the id it runs
-    under."""
+    """Have the server resume the session ``name``, asking what it needs if ``asks``; the
+    id it runs under."""
     path, asks_folder = (
         f"/api/sessions/{quote(name, safe='')}/resume",
-        "pwd" not in body,
+        asks and "pwd" not in body,
     )
     while True:
         answer = http.post(path, json=body)
@@ -294,7 +318,7 @@ def _whole(folder: str) -> str:
     return str(Path(folder).resolve())
 
 
-def use_model(http: Any, session_id: str, model: str) -> str:
+def _use_model(http: Any, session_id: str, model: str) -> str:
     """Give every creature of the running session ``model``; why not, "" when it has it."""
     answer = http.get(f"/api/sessions/active/{session_id}/creatures")
     if not answer.is_success:
@@ -308,10 +332,4 @@ def use_model(http: Any, session_id: str, model: str) -> str:
     return ""
 
 
-__all__ = [
-    "go_on_in_server",
-    "join_running",
-    "resume_there",
-    "use_model",
-    "where_it_runs",
-]
+__all__ = ["go_on_in_server", "join_running", "resume_there"]

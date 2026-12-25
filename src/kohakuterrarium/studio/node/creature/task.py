@@ -1,18 +1,16 @@
 """The ``creatures.task`` stream: a task that a command gives to a running creature.
 
-What there is to tell comes as frames while the creature and its team work; the last
-one, ``done``, has the ``facts`` of the work.
+Its frames are the ``terrarium.task.news`` of the creature and its team while they work;
+the last one, ``done``, has the facts of an ``Account``.
 """
 
 import asyncio
 from typing import Any
 
 from kohakuterrarium.core.turn import Activity, TurnResult
-from kohakuterrarium.modules.output.base import BaseOutputModule
-from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
-from kohakuterrarium.session.file_note import FILE_NOTE
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio.node.creature.runtime import require_input
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.typed_input import (
     is_typed_command,
     run_typed_command,
@@ -22,43 +20,13 @@ from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.task.account import Account
+from kohakuterrarium.terrarium.task.news import News
 from kohakuterrarium.terrarium.task.order import Order
 from kohakuterrarium.terrarium.task.work import Work
 
 # A turn whose time ran out ends within this. After that a question still waits in it,
 # for which its clock stands still.
 _LATE_SECONDS = 15.0
-
-
-class _Told(BaseOutputModule):
-    """Sends on what a creature says beside its answer."""
-
-    def __init__(self, port: NodePort) -> None:
-        super().__init__()
-        self._port = port
-
-    async def write(self, content: str) -> None:
-        pass
-
-    async def write_stream(self, chunk: str) -> None:
-        pass
-
-    async def emit(self, event: OutputEvent) -> None:
-        if event.interactive:
-            question = legacy_fallback(event.type, event.payload)
-            self._port.put_nowait({"type": "question", "question": question})
-        await super().emit(event)
-
-    def on_activity_with_metadata(
-        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
-    ) -> None:
-        more = metadata or {}
-        if activity_type == FILE_NOTE:
-            self._port.put_nowait({"type": "note", "text": detail})
-        elif activity_type == "service_outage" and more.get("outage"):
-            self._port.put_nowait({"type": "outage", "outage": more["outage"]})
-        elif activity_type == "processing_error" and more.get("returns_at"):
-            self._port.put_nowait({"type": "returns", "at": more["returns_at"]})
 
 
 @node_stream("creatures.task")
@@ -69,50 +37,50 @@ async def work_on_task(
     creature_id: str,
     order: dict[str, Any],
     authority: dict[str, Any],
+    language: str,
 ) -> None:
-    """Have a creature, started when it is stopped, work on ``order``.
+    """Have a creature, started when it is stopped or paused, work on ``order``.
 
-    A command in it runs with ``authority``. The work stops with the stream.
+    A command in it runs with ``authority`` and answers in ``language``. The work stops
+    with the stream.
     """
     engine, asked = service.engine, Order(**order)
-    await engine.wake(creature_id)
-    creature = engine.get_creature(creature_id)
-    await creature.wait_restoration_ready()
+    await engine.until_restored(creature_id)
     await require_input(service, creature_id=creature_id)
+    creature = engine.get_creature(creature_id)
+    await engine.wake(creature)
+    if creature.paused:
+        creature.resume()
     port.ready(takes_input=False)
 
     def team() -> list[Any]:
-        return [
-            one for one in engine.list_creatures() if one.graph_id == creature.graph_id
-        ]
+        members = graph_members(engine, creature.graph_id)
+        return [one for one in members if not is_guest(one)]
 
-    work = Work(
-        creature,
-        team,
-        asked,
-        on_wait=lambda jobs: port.put_nowait({"type": "waits", "jobs": jobs}),
-        on_servers=lambda jobs: port.put_nowait({"type": "servers", "jobs": jobs}),
-    )
-    account = Account(creature.agent)
-    told = _Told(port)
-    creature.agent.output_router.add_secondary(told)
+    agent = creature.agent
+    account = Account(agent)
+    news = [
+        News(one.agent, port.put_nowait, failures=one is not creature) for one in team()
+    ]
     try:
-        if asked.commands and is_typed_command(creature.agent, asked.text):
-            rights = rights_here(**authority)
+        if asked.commands and is_typed_command(agent, asked.text):
             answer = await run_typed_command(
-                creature.agent,
+                agent,
                 asked.text,
                 creature_id=creature_id,
-                authority=rights,
+                authority=rights_here(**authority),
                 service=service,
                 engine=engine,
+                language=language,
             )
             result = _of_command(answer)
         else:
+            work = Work(creature, team, asked, port.put_nowait)
             result = await _in_time(work, asked.timeout)
     finally:
-        creature.agent.output_router.remove_secondary(told)
-    port.put_nowait({"type": "done", "facts": account.of(result)})
+        for one in news:
+            one.leave()
+    port.put_nowait({"done": account.of(result)})
 
 
 async def _in_time(work: Work, timeout: float | None) -> TurnResult:
