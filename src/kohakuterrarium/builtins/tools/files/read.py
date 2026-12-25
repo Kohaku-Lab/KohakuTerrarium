@@ -12,11 +12,8 @@ from typing import Any, TextIO
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.core.given.played.recording import (
-    NotPlayable,
-    may_be_played,
-    recording_of,
-)
+from kohakuterrarium.core.given.played.facts import recording_of
+from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
 from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.media.played import clock
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart

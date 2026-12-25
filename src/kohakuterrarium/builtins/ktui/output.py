@@ -58,6 +58,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -285,6 +286,7 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
             "last_prompt": before.last_prompt,
             "given": before.given,
+            "lacks_converter": before.lacks_converter,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -565,6 +567,7 @@ class KtuiOutput(BaseOutputModule):
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail
+                view.usage.lacks_converter |= note.get("kind") == NEEDS_CONVERTER
                 view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(

@@ -10,14 +10,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.given.played.converter.here import converts
+from kohakuterrarium.core.given.played.facts import recording_of
 from kohakuterrarium.core.given.played.recording import (
+    Loudness,
+    NeedsConverter,
     NotPlayable,
     Recording,
-    recording_of,
 )
 from kohakuterrarium.core.given.played.sound import (
     SOUND_SECONDS,
-    Loudness,
     loudness_of,
     playable_sound,
 )
@@ -26,7 +28,14 @@ from kohakuterrarium.core.given.played.video import (
     frames_of,
     small_video,
 )
-from kohakuterrarium.llm.media.played import SOUND, VIDEO, clock, kind_of
+from kohakuterrarium.llm.media.played import (
+    SOUND,
+    VIDEO,
+    clock,
+    is_taken,
+    kind_of,
+    sound_type,
+)
 from kohakuterrarium.llm.senses import Senses
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,11 +53,12 @@ def described(path: Path, start: float = 0, seconds: float = 0) -> list[Part]:
     Raises :class:`NotPlayable` for what is no recording and for a part that is not
     in it.
     """
-    about = recording_of(path)
-    if start and start >= about.seconds:
-        raise NotPlayable(f"It is only {_length(about.seconds)} long.")
-    left = about.seconds - start
-    seconds = min(seconds, left) if seconds else left
+    about, asked = recording_of(path), [start, seconds]
+    if about.seconds:
+        if start >= about.seconds:
+            raise NotPlayable(f"It is only {_length(about.seconds)} long.")
+        left = about.seconds - start
+        seconds = min(seconds, left) if seconds else left
     heard = min(seconds, SOUND_SECONDS)
     loud = loudness_of(path, start, heard) if about.channels else None
     said = _said(about)
@@ -58,9 +68,11 @@ def described(path: Path, start: float = 0, seconds: float = 0) -> list[Part]:
     made_from = [stat.st_size, stat.st_mtime_ns]
     sound = _part(SOUND, path, about, made_from, start, heard)
     if not about.is_video:
+        sound["meta"]["asked"] = asked
         return [_text(said), sound]
     video = _part(VIDEO, path, about, made_from, start, min(seconds, VIDEO_SECONDS))
     video["meta"] |= {"looked_at": seconds, "frames": None, "times": []}
+    video["meta"]["asked"] = asked
     if about.channels:
         video["meta"]["sound"] = sound
     return [_text(said), video]
@@ -90,7 +102,14 @@ def _part(
 
 def lacks(parts: list[Part], senses: Senses) -> bool:
     """Whether :func:`filled` would add something to ``parts``."""
-    return any(_wanted(part, senses) for part in parts)
+    return waits(parts) and converts() or any(_wanted(part, senses) for part in parts)
+
+
+def waits(parts: list[Part]) -> bool:
+    """Whether something of ``parts`` is played once there is a converter."""
+    metas = [part["meta"] for part in parts if kind_of(part)]
+    inside = [meta["sound"]["meta"] for meta in metas if "sound" in meta]
+    return any("needs" in meta for meta in [*metas, *inside])
 
 
 def _wanted(part: Part, senses: Senses) -> list[tuple[Part, str]]:
@@ -99,8 +118,11 @@ def _wanted(part: Part, senses: Senses) -> list[tuple[Part, str]]:
     if not kind:
         return []
     meta = part["meta"]
+    if meta.get("needs") == _mark(senses):
+        return []
     if kind in senses.played and not meta.get("failed"):
-        return [] if part[part["type"]]["url"] else [(part, kind)]
+        made = part[part["type"]]["url"] and is_taken(part, senses.played)
+        return [] if made else [(part, kind)]
     if kind == SOUND:
         return []
     frames = senses.pictures and meta["frames"] is None
@@ -108,20 +130,30 @@ def _wanted(part: Part, senses: Senses) -> list[tuple[Part, str]]:
     return [(part, FRAME)] * frames + inside
 
 
+def _mark(senses: Senses) -> list[str]:
+    """What a model takes, in the ``meta`` of a part that could not be made for it."""
+    return [*sorted(senses.played), *(["image"] if senses.pictures else [])]
+
+
 def filled(path: Path, parts: list[Part], senses: Senses) -> None:
     """Put into ``parts`` what a model with these ``senses`` gets of ``path``.
 
-    What cannot be made is marked, and the model gets what stands for it.
+    What cannot be made is marked, and the model gets what stands for it. What only
+    lacked a converter is told and made anew once there is one.
     """
+    if waits(parts) and converts():
+        _look_again(path, parts)
     # What fails for a video is asked for again as its pictures and its sound.
     while wanted := [one for part in parts for one in _wanted(part, senses)]:
         for part, kind in wanted:
             meta = part["meta"]
             try:
-                stat = path.stat()
-                if [stat.st_size, stat.st_mtime_ns] != meta["made_from"]:
-                    raise NotPlayable(f"{path.name} has changed since")
-                _MAKERS[kind](path, recording_of(path), part)
+                _check_same(path, meta)
+                _MAKERS[kind](path, recording_of(path), part, senses)
+                meta.pop("needs", None)
+            except NeedsConverter as error:
+                logger.info("A recording waits for a converter", error=str(error))
+                meta["needs"] = _mark(senses)
             except (NotPlayable, OSError, ValueError, MemoryError) as error:
                 logger.warning("A recording is not played", error=str(error))
                 if kind == FRAME:
@@ -130,22 +162,47 @@ def filled(path: Path, parts: list[Part], senses: Senses) -> None:
                     meta["failed"] = True
 
 
-def _make_sound(path: Path, about: Recording, part: Part) -> None:
+def _check_same(path: Path, meta: dict[str, Any]) -> None:
+    stat = path.stat()
+    if [stat.st_size, stat.st_mtime_ns] != meta["made_from"]:
+        raise NotPlayable(f"{path.name} has changed since")
+
+
+def _look_again(path: Path, parts: list[Part]) -> None:
+    """Describe the file anew, or mark ``parts`` as failed when that cannot be."""
+    metas = [part["meta"] for part in parts if kind_of(part)]
+    try:
+        _check_same(path, metas[0])
+        parts[:] = described(path, *metas[0]["asked"])
+    except (NotPlayable, OSError) as error:
+        logger.warning("A recording is not played", error=str(error))
+        for meta in [
+            *metas,
+            *(one["sound"]["meta"] for one in metas if "sound" in one),
+        ]:
+            meta.pop("needs", None)
+            meta["failed"] = True
+            if "frames" in meta:
+                meta["frames"] = meta["frames"] or []
+
+
+def _make_sound(path: Path, about: Recording, part: Part, senses: Senses) -> None:
     meta = part["meta"]
-    raw, kind = playable_sound(path, about, meta["start"], meta["seconds"])
-    mime = "audio/wav" if kind == "wav" else "audio/mpeg"
-    part["input_audio"] = {"url": _inline(raw, mime), "format": kind}
+    raw, kind = playable_sound(
+        path, about, meta["start"], meta["seconds"], senses.formats
+    )
+    part["input_audio"] = {"url": _inline(raw, sound_type(kind)), "format": kind}
     meta["bytes"] = len(raw)
 
 
-def _make_video(path: Path, about: Recording, part: Part) -> None:
+def _make_video(path: Path, about: Recording, part: Part, _senses: Senses) -> None:
     meta = part["meta"]
-    raw = small_video(path, about, meta["start"], meta["seconds"])
-    part["video_url"] = {"url": _inline(raw, "video/mp4")}
+    raw, mime = small_video(path, about, meta["start"], meta["seconds"])
+    part["video_url"] = {"url": _inline(raw, mime)}
     meta["bytes"] = len(raw)
 
 
-def _make_frames(path: Path, _about: Recording, part: Part) -> None:
+def _make_frames(path: Path, _about: Recording, part: Part, _senses: Senses) -> None:
     meta = part["meta"]
     found = frames_of(path, meta["start"], meta["looked_at"])
     meta["times"] = [round(at, 2) for at, _ in found]
@@ -162,7 +219,7 @@ def _make_frames(path: Path, _about: Recording, part: Part) -> None:
     ]
 
 
-_MAKERS: dict[str, Callable[[Path, Recording, Part], None]] = {
+_MAKERS: dict[str, Callable[[Path, Recording, Part, Senses], None]] = {
     SOUND: _make_sound,
     VIDEO: _make_video,
     FRAME: _make_frames,
@@ -186,8 +243,9 @@ def _said(about: Recording) -> str:
     facts = ["Video" if about.is_video else "Sound"]
     if about.seconds:
         facts.append(_length(about.seconds))
-    if about.is_video:
+    if about.width:
         facts.append(f"{about.width}x{about.height}")
+    if about.is_video and about.codecs:
         facts.append("with sound" if about.channels else "without sound")
     if about.rate:
         heard = _CHANNELS.get(about.channels, f"{about.channels} channels")
@@ -214,4 +272,4 @@ def _loudness(loud: Loudness, start: float, seconds: float, whole: float) -> str
     return f"Loudness{part}: {said}."
 
 
-__all__ = ["FRAME", "NotPlayable", "described", "filled", "lacks"]
+__all__ = ["FRAME", "NotPlayable", "described", "filled", "lacks", "waits"]

@@ -2,8 +2,12 @@
 
 A part KT made is ``{"type": "input_audio", "input_audio": {"url", "format"}}`` or
 ``{"type": "video_url", "video_url": {"url"}}``. Its ``meta`` has ``bytes``, ``start``,
-``seconds`` and ``of``, the length of the whole recording. That of a video also has
-``frames``, pictures from it, with their ``times``, and its ``sound``.
+``seconds`` and ``of``, the length of the whole recording, and ``needs`` while only a
+converter is missing. That of a video also has ``frames``, pictures from it, with their
+``times``, and its ``sound``.
+
+What takes ``SOUND`` takes WAV and MP3; another format of it is a kind of its own, such
+as ``audio/ogg``.
 """
 
 from collections.abc import Collection, Iterable
@@ -21,17 +25,38 @@ SOUND_TOKENS, VIDEO_TOKENS = 32, 300
 _NOT_HEARD = "[You do not hear sounds, so it is not played to you.]"
 _NOT_SEEN = "[You see neither videos nor pictures, so it is not shown to you.]"
 _NOT_PLAYED = "[It could not be prepared for you.]"
+_NO_CONVERTER = (
+    "[Not played to you: this computer has nothing that opens, cuts or converts it. "
+    "KT has told the user how to get that; once it is there, you get this by itself.]"
+)
 _NO_MORE = (
     "[Not played here: a request holds only so much sound and video. "
     "The read tool plays it.]"
 )
 
+# The sounds that every service with a place for sounds takes.
+_PLAIN = {"wav": "audio/wav", "mp3": "audio/mpeg"}
+
 Part = dict[str, Any]
+
+
+def sound_type(name: str) -> str:
+    """The media type of a sound by the name of its format."""
+    return _PLAIN.get(name) or f"audio/{name}"
 
 
 def kind_of(part: Any) -> str:
     """``SOUND``, ``VIDEO``, or empty for any other part."""
     return PART_TYPES.get(part.get("type"), "") if isinstance(part, dict) else ""
+
+
+def is_taken(part: Part, kinds: Collection[str]) -> bool:
+    """Whether what takes ``kinds`` takes a sound or a video as it is in ``part``."""
+    kind = kind_of(part)
+    if kind != SOUND:
+        return kind in kinds
+    name = part["input_audio"].get("format") or "mp3"
+    return SOUND in kinds and (name in _PLAIN or sound_type(name) in kinds)
 
 
 def played_in(messages: Iterable[Part]) -> list[Part]:
@@ -119,8 +144,7 @@ def sound_url(part: Part) -> str:
     held = part.get("input_audio") or {}
     if url := held.get("url") or held.get("audio_url"):
         return url
-    kind = held.get("format") or "mp3"
-    mime = "audio/mpeg" if kind == "mp3" else f"audio/{kind}"
+    mime = sound_type(held.get("format") or "mp3")
     return f"data:{mime};base64,{held.get('data') or ''}"
 
 
@@ -149,15 +173,16 @@ def _text(said: str) -> Part:
 def _taken(part: Part, kinds: Collection[str], pictures: bool) -> list[Part]:
     kind, meta = kind_of(part), part.get("meta")
     # One that a program put into a request itself goes as it is.
-    if meta is None or (kind in kinds and part[part["type"]].get("url")):
+    if meta is None or (is_taken(part, kinds) and part[part["type"]].get("url")):
         return [part]
+    not_played = _NO_CONVERTER if meta.get("needs") else _NOT_PLAYED
     if kind == SOUND:
-        return [_text(_NOT_PLAYED if kind in kinds else _NOT_HEARD)]
+        return [_text(not_played if kind in kinds else _NOT_HEARD)]
     if pictures and meta.get("frames"):
         times = ", ".join(map(clock, meta.get("times") or ()))
         out = [_text(f"Pictures from it, at {times}:"), *meta["frames"]]
     else:
-        out = [_text(_NOT_PLAYED if pictures else _NOT_SEEN)]
+        out = [_text(not_played if pictures or kind in kinds else _NOT_SEEN)]
     if (sound := meta.get("sound")) and SOUND in kinds:
         out += [_text("Its sound:"), *_range(sound, kinds), sound]
         out[-1:] = _taken(sound, kinds, pictures)
@@ -188,10 +213,12 @@ __all__ = [
     "as_taken",
     "chat_part",
     "clock",
+    "is_taken",
     "kind_of",
     "only_kinds",
     "played_in",
     "played_tokens",
+    "sound_type",
     "sound_url",
     "within_request",
 ]

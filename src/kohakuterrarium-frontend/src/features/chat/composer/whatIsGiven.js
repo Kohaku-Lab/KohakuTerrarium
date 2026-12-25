@@ -2,20 +2,40 @@
  * What the model will not get of the files of a message, told before it is sent.
  *
  * `rules` come from the server with the model of a creature (`given_rules`):
- * `pictures`, `sound`, `video`, `frames`, `converts`, `whole_text`, `lines`, `line_chars` and
- * `read_bytes`. What they do not say is not told.
+ * `pictures`, `sound`, `video`, `frames`, `converts`, `converter_mb`, `formats`, `played_bytes`,
+ * `whole_text`, `lines`, `line_chars` and `read_bytes`. What they do not say is not told.
  */
 
 import { asPicture, MAX_IMAGE_BYTES, messageRoom, PICTURE_TYPES } from "./chatAttachments.js"
 
 const SAMPLE_BYTES = 8192
 const RECORDING = /^(video|audio)\//
-// Sounds that a server without a converter plays too.
-const PLAIN_SOUND = /^audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave)$/
+// What goes to a model as it is, where nothing converts: these sounds, those of the
+// `formats` it takes, and these videos to one that watches.
+const PLAIN_SOUND = /^audio\/(mpeg|mp3|wav|wave|vnd\.wave)$/
+const PLAIN_VIDEO = /^video\/(mp4|quicktime|webm)$/
+const FORMATS = { mp4: "m4a", opus: "ogg", "vnd.dlna.adts": "aac" }
 
-function notPlayed(type, rules) {
-  if (!rules.converts && (rules.converts === undefined || !PLAIN_SOUND.test(type))) return "content"
-  if (type.startsWith("audio/")) return rules.sound ? "" : "sound"
+function withoutConverter(type, size, rules, wanted) {
+  const name = type.split("/")[1]
+  const isSound = type.startsWith("audio/")
+  const isPlain = isSound
+    ? PLAIN_SOUND.test(type) || (rules.formats || []).includes(FORMATS[name] || name)
+    : rules.video && PLAIN_VIDEO.test(type)
+  if (wanted && isPlain && !(size > rules.played_bytes)) return ""
+  if (!wanted) return isSound ? "sound" : "video"
+  return rules.converter_mb ? "converter" : "content"
+}
+
+function notPlayed(file, rules) {
+  if (rules.converts === undefined) return "content"
+  const type = file.type.replace("/x-", "/")
+  const isSound = type.startsWith("audio/")
+  if (!rules.converts) {
+    const wanted = isSound ? rules.sound : rules.video || rules.frames
+    return withoutConverter(type, file.size, rules, wanted)
+  }
+  if (isSound) return rules.sound ? "" : "sound"
   if (rules.video) return ""
   return rules.frames ? "frames" : "video"
 }
@@ -33,12 +53,12 @@ async function isWhole(file, rules) {
   return lines.length <= rules.lines && lines.every((line) => line.length <= rules.line_chars)
 }
 
-/** `picture`, `sound`, `frames` (pictures from a video), `video`, `pages`, `rest`, `content`, or "" when it gets all of `file`. */
+/** `picture`, `sound`, `frames` (pictures from a video), `video`, `converter` (all once there is one), `pages`, `rest`, `content`, or "" when it gets all of `file`. */
 export async function whatIsMissing(file, rules = {}) {
   const type = file.type || ""
   if (PICTURE_TYPES.includes(type) || (type.startsWith("image/") && (await asPicture(file))))
     return rules.pictures === false ? "picture" : ""
-  if (RECORDING.test(type)) return notPlayed(type, rules)
+  if (RECORDING.test(type)) return notPlayed(file, rules)
   if (rules.read_bytes && file.size > rules.read_bytes) return "content"
   if (type === "application/pdf") return "pages"
   if (!(await isText(file))) return "content"

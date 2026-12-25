@@ -22,6 +22,7 @@ from kohakuterrarium.core.controller.controller import Controller, ControllerCon
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.given.waiting import converter_note
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.known_files.record import KnownFiles
@@ -535,6 +536,8 @@ class SubAgent:
                         self._command_answers.heard(event)
                     elif isinstance(event, AssistantImageEvent):
                         words += [None, await self._picture(event)]
+            if self.on_note is not None and (note := converter_note(controller)):
+                self.on_note({**note, "subagent": self.config.name})
             if controller.rewritten_answer is not None:
                 words = [controller.words_of(controller.rewritten_answer)]
             self._count(controller._last_usage)

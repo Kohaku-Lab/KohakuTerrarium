@@ -33,11 +33,28 @@ def tone(seconds: float, level: float = 0.25) -> bytes:
     return made.getvalue()
 
 
-def film(path: Path, seconds: int, *, sound: bool = True) -> Path:
+def sounding(path: Path, codec: str, seconds: int = 3) -> Path:
+    """The tone as ``codec`` in the kind of file that the name of ``path`` says."""
+    av = pytest.importorskip("av")
+    with av.open(str(path), "w") as out:
+        track = out.add_stream(codec, rate=48_000, layout="mono")
+        coder = track.codec_context
+        coder.open()
+        size = coder.frame_size or 1024
+        fit = av.AudioResampler(coder.format, "mono", 48_000, frame_size=size)
+        with av.open(io.BytesIO(tone(seconds))) as wav:
+            for frame in [*wav.decode(audio=0), None]:
+                for one in fit.resample(frame):
+                    out.mux(track.encode(one))
+        out.mux(track.encode(None))
+    return path
+
+
+def film(path: Path, seconds: int, *, sound: bool = True, codec: str = "mpeg4") -> Path:
     """A video of 160x120 that goes from black to red, with a tone."""
     av = pytest.importorskip("av")
     with av.open(str(path), "w") as out:
-        shown = out.add_stream("mpeg4", rate=10)
+        shown = out.add_stream(codec, rate=10)
         size = shown.codec_context
         size.width, size.height, size.pix_fmt = 160, 120, "yuv420p"
         heard = out.add_stream("aac", rate=RATE, layout="mono") if sound else None

@@ -200,6 +200,14 @@ KEYS = (
         rare=True,
     ),
     Key(
+        "alt+g",
+        "download what opens every kind of sound and video, where the creature runs",
+        EVERYWHERE,
+        (("alt+g", "get_converter"),),
+        _when("open sounds and videos", lambda s: s.converter and s.typing),
+        rare=True,
+    ),
+    Key(
         "F2",
         "open what waits above the input",
         WAITING,

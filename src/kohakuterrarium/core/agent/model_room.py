@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.waiting import converter_note
 from kohakuterrarium.core.outage import go_on_event
 from kohakuterrarium.llm.served import LLAMACPP, LMSTUDIO, NAMES, OLLAMA, VLLM, Served
 from kohakuterrarium.session.file_note import CALLS_AS_TEXT, LITTLE_ROOM, REQUEST_CUT
@@ -51,6 +52,8 @@ async def follow_model_server(agent: Any) -> None:
 def tell_what_was_missing(agent: Any) -> None:
     """Say what the model did without in the request that it has answered."""
     _tell_calls_as_text(agent)
+    if (note := converter_note(agent.controller)) is not None:
+        tell_note(agent.output_router, {**note, "turn": agent._turn_index})
     served, size = agent.model_server, getattr(agent.controller, "sent_tokens", 0)
     if not isinstance(served, Served) or served.program not in _CUTS_SILENTLY:
         return

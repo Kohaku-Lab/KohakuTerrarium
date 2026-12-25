@@ -1214,7 +1214,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
   大小、Token、`capabilities`、正在等待的内容，以及 `given`：模型会收到文件的哪些部分，即 `pictures`（看不看得到图片）、
-  `sound`、`video`（收不收得到声音、视频本身）、`frames`（收不收得到视频截取的图片）、`converts`（除了 WAV 和 MP3 能不能打开其他格式）、
+  `sound`、`video`（收不收得到声音、视频本身）、`frames`（收不收得到视频截取的图片）、`converts`（能不能打开各种录音与视频；不能时，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原样发送的声音格式与大小上限，`converter_mb` 是为其余格式要下载多少，没有可下载的就是 0）、
   `whole_text`、`lines`、`line_chars`（文字在这么多字节、行数、每行字符以内给全文）和 `read_bytes`（超过就只告诉它位置）。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。

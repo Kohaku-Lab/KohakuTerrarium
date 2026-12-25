@@ -56,7 +56,6 @@ GLIBC_FLOOR = (2, 28)
 
 # Compiled packages the framework cannot do without; importing them loads their libraries.
 NATIVE_MODULES = (
-    "av",
     "bcrypt",
     "pymupdf",
     "jiter",

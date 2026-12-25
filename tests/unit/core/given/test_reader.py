@@ -7,12 +7,13 @@ import pytest
 
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.given.part import given_rules, not_given
-from kohakuterrarium.core.given.played.recording import recording_of
-from kohakuterrarium.llm.media.played import as_taken
+from kohakuterrarium.core.given.played.facts import recording_of
+from kohakuterrarium.llm.media.played import PLAYED, as_taken
 from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
-from tests.helpers.recordings import film, tone
+from tests.helpers.converter import nothing_opens
+from tests.helpers.recordings import film, sounding, tone
 
 
 def _env():
@@ -88,6 +89,35 @@ async def test_the_model_gets_what_the_user_was_told(tmp_path, name, missing, ge
     said = _said(parts[1:])
     assert all(word.lower() in said.lower() for word in gets), said
     assert len(said) < 120_000
+
+
+@pytest.mark.parametrize(
+    ("name", "takes", "missing", "gets"),
+    [
+        ("tone.wav", ("audio",), "", ["3.00 s, mono, 16000 Hz", "input_audio"]),
+        ("tone.wav", (), "sound", ["3.00 s", "do not hear"]),
+        ("talk.opus", ("audio",), "converter", ["3.00 s, mono", "has nothing that"]),
+        ("walk.mp4", ("image", "audio"), "converter", ["160x120", "has nothing that"]),
+        ("walk.mp4", ("audio", "video"), "", ["160x120", "video_url"]),
+    ],
+)
+async def test_without_a_converter_too(
+    tmp_path, monkeypatch, name, takes, missing, gets
+):
+    path = tmp_path / name
+    if name == "talk.opus":
+        sounding(path, "libopus")
+    else:
+        MAKERS[name](path)
+    with nothing_opens(monkeypatch):
+        env = _env()
+        env.llm.takes = takes
+        assert not_given(path, given_rules(env)) == missing
+        shown = await env.controller.given.shown(FilePart(name=name, path=str(path)))
+        sent = as_taken([{"role": "user", "content": shown}], set(takes) & PLAYED)
+        content = sent[0]["content"]
+        said = [_said(content), *(part["type"] for part in content)]
+        assert all(word in "\n".join(said) for word in gets), said
 
 
 async def test_the_rules_a_client_gets_are_those_of_the_model(tmp_path):

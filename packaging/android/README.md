@@ -125,8 +125,6 @@ ships.  As of 1.5.0 the Android-relevant cuts are:
   pywebview.  Desktop briefcase builds opt in via
   ``KohakuTerrarium[desktop]`` in their per-platform `requires`;
   the Android bundle doesn't pull it.
-- **Not on Android**: av (sound and video in other formats than WAV
-  and MP3), which has no Android wheel; `postcreate.py` drops it.
 - **Heavy / uncertain**: pymupdf (PDF reading — only used by the
   `read_pdf` tool which is lazy-imported), gitpython (effectively
   unused by source today — `kt install` from git URLs is
