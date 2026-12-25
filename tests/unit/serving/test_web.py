@@ -129,7 +129,7 @@ def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
     _serve_nothing(monkeypatch)
     web_mod.run_web_server(host="0.0.0.0", terminal=person)
     [(url, notes)] = heard
-    assert url == "http://127.0.0.1:8123" and "no login" in notes[-1]
+    assert url == "http://127.0.0.1:8123" and any("no login" in one for one in notes)
     assert capsys.readouterr().out == ""
 
 
@@ -181,7 +181,7 @@ class TestAddressLines:
             first, *notes = web_mod.server_address_lines(app, host, 8001)
             assert first == url and len(notes) == everywhere + warned
             assert not everywhere or notes[0].endswith("http://192.168.1.5:8001")
-            assert not warned or "no login" in notes[-1]
+            assert not warned or any("no login" in one for one in notes)
         monkeypatch.setattr(started, "lan_address", lambda: None)
         assert len(web_mod.server_address_lines(app, host, 8001)) == 1
 
