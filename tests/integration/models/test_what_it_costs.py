@@ -168,12 +168,12 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
         ann.agent.output_router.add_secondary(StreamOutput("ann", page))
         side = await _ask_beside(ann.agent, "What was that?")
         frames = [page.get_nowait() for _ in range(page.qsize())]
-        spent = [
+        costs = [
             one["cost_usd"]
             for one in frames
             if one.get("activity_type") == "subagent_token_update"
         ]
-        assert spent and spent[-1] > 0
+        assert costs and costs[-1] > 0
         await _ask_beside(ann.agent, f"--continue {side} And why?")
         assert token_snapshot(ann.agent)["context_tokens"] == filled
         await hook.idle()
