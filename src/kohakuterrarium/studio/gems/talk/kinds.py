@@ -1,6 +1,7 @@
 """Why a Gem wakes and what kept it from working, in the words of its page."""
 
 from collections.abc import Callable
+from typing import Any
 
 WHY = {
     "first": "Its first wake",
@@ -43,7 +44,44 @@ LINKED = {
     "connecting": "Connecting",
     "problem": "Not connected",
 }
+# What it uses in a month: whether it is measured, and whether there is a price.
+MONTH = {
+    (False, True): "About {tokens} tokens and ${usd} a month. A guess, until it has "
+    "woken a few times.",
+    (False, False): "About {tokens} tokens a month. A guess, until it has woken a few "
+    "times.",
+    (True, True): "About {tokens} tokens and ${usd} a month, by its last days.",
+    (True, False): "About {tokens} tokens a month, by its last days.",
+}
 WORDS = {
+    MONTH[False, True]: (
+        "每月約 {tokens} 個 Token、{usd} 美元。這是估計，等它醒過幾次就照實際的算。",
+        "每月约 {tokens} 个 Token、{usd} 美元。这是估计，等它醒过几次就按实际的算。",
+        "月におよそ {tokens} トークン、{usd} ドル。何度か起きるまでは目安です。",
+        "한 달에 약 {tokens} 토큰, {usd}달러. 몇 번 깨어나기 전까지는 추정치입니다.",
+        "Etwa {tokens} Tokens und {usd} $ im Monat. Geschätzt, bis es ein paar Mal wach war.",
+    ),
+    MONTH[False, False]: (
+        "每月約 {tokens} 個 Token。這是估計，等它醒過幾次就照實際的算。",
+        "每月约 {tokens} 个 Token。这是估计，等它醒过几次就按实际的算。",
+        "月におよそ {tokens} トークン。何度か起きるまでは目安です。",
+        "한 달에 약 {tokens} 토큰. 몇 번 깨어나기 전까지는 추정치입니다.",
+        "Etwa {tokens} Tokens im Monat. Geschätzt, bis es ein paar Mal wach war.",
+    ),
+    MONTH[True, True]: (
+        "照最近幾天算，每月約 {tokens} 個 Token、{usd} 美元。",
+        "按最近几天算，每月约 {tokens} 个 Token、{usd} 美元。",
+        "ここ数日の実績では、月におよそ {tokens} トークン、{usd} ドル。",
+        "최근 며칠 기준으로 한 달에 약 {tokens} 토큰, {usd}달러.",
+        "Nach den letzten Tagen etwa {tokens} Tokens und {usd} $ im Monat.",
+    ),
+    MONTH[True, False]: (
+        "照最近幾天算，每月約 {tokens} 個 Token。",
+        "按最近几天算，每月约 {tokens} 个 Token。",
+        "ここ数日の実績では、月におよそ {tokens} トークン。",
+        "최근 며칠 기준으로 한 달에 약 {tokens} 토큰.",
+        "Nach den letzten Tagen etwa {tokens} Tokens im Monat.",
+    ),
     "Its first wake": (
         "第一次醒來",
         "第一次醒来",
@@ -299,4 +337,15 @@ def reason(told: dict[str, str], say: Callable[..., str]) -> str:
     return say(known, text=text) if known else text
 
 
-__all__ = ["LINKED", "TROUBLE", "WHY", "WORDS", "reason"]
+def a_month(told: dict[str, Any], rhythm: str, say: Callable[..., str]) -> str:
+    """What ``rhythm`` uses in a month, from the answer of ``gems.month``."""
+    one = told["rhythms"][rhythm]
+    said = MONTH[told["measured"], one["usd"] is not None]
+    tokens = one["tokens"]
+    for unit, suffix in ((1_000_000, "M"), (1000, "k")):
+        if tokens >= unit:
+            return say(said, tokens=f"{tokens / unit:g}{suffix}", usd=one["usd"])
+    return say(said, tokens=tokens, usd=one["usd"])
+
+
+__all__ = ["LINKED", "MONTH", "TROUBLE", "WHY", "WORDS", "a_month", "reason"]

@@ -664,6 +664,7 @@ job 不存在時回傳 404。
 | `GET /api/gems` | 帳號的所有 Gems：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
 | `POST /api/gems` | 新增一個：`name`、`purpose`、`looks_after`、`creature`、`model`、`look`、`settings`。它立刻醒來。 |
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
+| `GET /api/gems/options/month?model=&gem=` | 每種節奏用 `model` 一個月大約用多少：`rhythms` 有 `tokens` 與 `usd`（用訂閱或不知道價格時為 null）。`measured`：照 `gem` 這隻 Gems 最近幾天實際用的算，否則是估計。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
 | `POST /api/gems/{gem_id}/open` | 載入它的工作階段；回傳可對話的 `session_id` 與 `creature_id`。 |
 | `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 與費用：它自己的工作階段和它開的工作階段。 |
