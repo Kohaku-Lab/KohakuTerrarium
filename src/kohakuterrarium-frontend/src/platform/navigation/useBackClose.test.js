@@ -1,9 +1,9 @@
 import { mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive } from "vue"
 
 import { useBackClose } from "./useBackClose"
-import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
+import { _resetTouchHistoryForTests, leavePage } from "@/platform/navigation/touchHistory"
 
 const wait = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms))
 const depth = () => window.history.state?.ktDepth || 0
@@ -49,6 +49,7 @@ beforeEach(async () => {
   await start()
 })
 afterEach(async () => {
+  vi.useRealTimers()
   wrapper.unmount()
   await wait()
   _resetTouchHistoryForTests()
@@ -99,6 +100,39 @@ describe("useBackClose", () => {
     expect(depth()).toBe(1)
     await back()
     expect(page.open).toEqual([])
+    expect(depth()).toBe(0)
+  })
+
+  it("loads the page again only once the entry of a closed one is taken back", async () => {
+    page.open = ["sheet"]
+    await wait()
+    page.open = []
+    await nextTick()
+    await wait(1)
+    let loadedAt = null
+    leavePage(() => (loadedAt = depth()))
+    expect(loadedAt).toBe(null)
+    await wait()
+    expect(loadedAt).toBe(0)
+  })
+
+  it("takes nothing back while the page loads again, and does when it stays after all", async () => {
+    page.open = ["sheet"]
+    await wait()
+    const { setTimeout: later } = globalThis
+    const browser = () => new Promise((resolve) => later(resolve, 40))
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    let loaded = false
+    page.open = []
+    leavePage(() => (loaded = true))
+    expect(loaded).toBe(true)
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+    await browser()
+    expect(depth()).toBe(1)
+    vi.advanceTimersByTime(60_000)
+    vi.useRealTimers()
+    await browser()
     expect(depth()).toBe(0)
   })
 
