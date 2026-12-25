@@ -7,6 +7,7 @@
         </SettingsRow>
       </SettingsGroup>
       <OwnPhone v-if="ownPhone" />
+      <LoadingLine v-if="!remote.status && !remote.error && manages" />
       <template v-if="remote.status">
         <div :aria-label="t('settings.section.remote')" role="tablist" class="grid grid-cols-2 gap-1 p-1 md:self-start md:min-w-80 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
           <button v-for="one in parts" :key="one" type="button" role="tab" :aria-selected="part === one" class="h-8 max-md:h-11 px-4 max-md:px-2 border-none rounded-lg cursor-pointer kt-text-body truncate" :class="part === one ? 'kt-v2-panel shadow-sm font-medium text-warm-800 dark:text-warm-100' : 'bg-transparent text-warm-600 dark:text-warm-400'" :data-part="one" :data-control="{ agents: 'agents.part' }[one]" @click="part = one">
@@ -36,6 +37,7 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import LoadingLine from "@/design/text/LoadingLine.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AgentsPart from "@/features/settings/remote/agents/AgentsPart.vue"
 import DeviceRow from "@/features/settings/remote/DeviceRow.vue"
@@ -88,8 +90,9 @@ watch(
   },
 )
 
+const manages = computed(() => remote.self.can_manage || (remote.self.at_computer && !ownPhone.value))
 onMounted(() => {
-  if (remote.self.can_manage || (remote.self.at_computer && !ownPhone.value)) remote.refresh()
+  if (manages.value) remote.refresh()
 })
 
 async function leave() {

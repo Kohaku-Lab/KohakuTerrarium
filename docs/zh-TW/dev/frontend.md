@@ -87,8 +87,25 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
 `draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/session/chat/ChatComposer.vue`。
 
+一輪改了哪些檔案，在每個地方都是同一張卡片 `features/session/chat/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`
+（圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列
+（`session/command_answers.py`），重新載入和已儲存的對話都看得到；讀到紀錄之前，頁面顯示自己留的那份（`chat/store/commandResults.js`）。
+
+工具失敗時，如果那句話是 KT 自己寫的，`chat/tools/saidErrors.js` 會找到頁面語言的文字（`platform/i18n/locales/toolErrors.js`），
+打開那次呼叫，下面就是工具的原文。它的測試會讀 Python 原始碼裡的句子：在那邊改了一句，這邊也要改。程式或服務說的話不翻譯。
+
 紀錄接替即時串流時，每一列沿用原本的訊息物件（`chat/store/continuedRows.js`），讀者打開或選取的東西都留著。所以列的狀態不要用訊息的
 id 來存。
+
+往上捲動很長的對話時之所以流暢，是因為沒有變化的列不會重畫：
+
+- `keptRows` 在一列的訊息、或 `draw` 讀過的響應式資料變化之前，一直把同一個 vnode 交給 Vue。所以 `draw` 不要讀整個清單；
+  一列需要從清單得知的事經過 `perMessage`（`transcript/places.js`），只有這則訊息的答案變了才會通知這一列。
+- 只在指標下出現的部分（`useLaterParts`）等各列靜止之後才畫；指標或鍵盤到了那一列則立刻畫。
+- 清單每次繪製時要向每一列問的事經過 `rowFacts`，一則訊息在變化之前只讀一次。
+- 兩個影格之間只掛載一批列，慢的電腦一批更少。讀者往上捲動時，上方來了新的列，下方離得遠的列就離開；停下來時，兩邊離得遠的列每個影格離開幾列。
+- 較早的一頁在顯示之前先重放（`readyOlderHistory`），分成幾段，段與段之間可以畫一個影格。結果只對當時的記錄與分支有效：之後有變化，放入這一頁時會重新重放。
+- 每一列自成一個版面範圍（`.kt-conversation-row`），上方加入列時只會移動它。列裡會蓋住整頁的部分要寫進那條規則。
 
 ## 檔案放哪裡
 

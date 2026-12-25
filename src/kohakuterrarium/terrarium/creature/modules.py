@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
+from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
 from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
@@ -139,6 +140,7 @@ async def agent_toggle_plugin(
         agent,
         [p["name"] for p in pm.list_plugins() if p.get("enabled")],
     )
+    check_lost_limits(agent)
     return {"name": plugin_name, "enabled": target}
 
 

@@ -16,6 +16,8 @@ class BranchIndex:
         self._invalidation_epoch = 0
         self._agents: dict[str, dict[int, int]] = {}
         self._upper_turn: dict[str, int] = {}
+        # Rows written while the maxima of their agent were not known.
+        self._unread: dict[str, dict[int, int]] = {}
 
     @property
     def invalidation_epoch(self) -> int:
@@ -30,6 +32,7 @@ class BranchIndex:
             self._invalidation_epoch += 1
             self._agents.clear()
             self._upper_turn.clear()
+            self._unread.clear()
 
     def upper_turn(self, agent: str) -> int | None:
         """Return the last occupied turn when a complete bound is available."""
@@ -60,13 +63,15 @@ class BranchIndex:
             except BaseException:
                 self._generation += 1
                 self._invalidation_epoch += 1
-                self._agents.pop(agent, None)
+                if (known := self._agents.pop(agent, None)) is not None:
+                    self._unread[agent] = known
                 self._upper_turn.pop(agent, None)
                 raise
             self._generation += 1
             index = self._agents.get(agent)
-            if index is not None:
-                self._record(index, event)
+            if index is None:
+                index = self._unread.setdefault(agent, {})
+            self._record(index, event)
             upper = self._upper_turn.get(agent)
             turn = event.get("turn_index")
             if upper is not None and type(turn) is int:
@@ -81,7 +86,8 @@ class BranchIndex:
     ) -> int:
         """Read a maximum, rebuilding a cold namespace without partial publication.
 
-        ``seed`` may supply the namespace's maxima without reading its rows.
+        ``seed`` may supply the namespace's maxima without reading its rows; it may lack
+        rows that :meth:`append` wrote.
         """
         while True:
             with self._lock:
@@ -100,6 +106,8 @@ class BranchIndex:
                         self._record(built, event)
             with self._lock:
                 if generation == self._generation:
+                    for one, branch in self._unread.pop(agent, {}).items():
+                        built[one] = max(built.get(one, 0), branch)
                     self._agents[agent] = built
                     return built.get(turn, 0)
 

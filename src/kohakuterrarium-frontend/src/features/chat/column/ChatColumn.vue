@@ -49,6 +49,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -70,6 +71,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
@@ -97,8 +99,6 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
-import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
@@ -121,7 +121,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * the card at the end of a turn that wrote files leads to their pages. While the session's machine
+ * the card at the end of a turn that wrote files leads to their changes. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -230,10 +230,11 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+const { creatureIn } = useSessionNames()
 useSpokenChat({
   scope: () => scopeOfStoreId(chat.$id) || "default",
   tabKey: () => tabKey.value,
-  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  name: () => creatureIn(chat._instanceGraphId, creatureNameFor(tabKey.value, chat._rootSourceName)),
   rows: () => viewport.messages.value || [],
   working: () => streaming.value,
   waits: () => asked.value,
@@ -299,13 +300,18 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
-function draw(drawn, message, context) {
+// The phone has a page for one change, with the others of its turn beside it.
+const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
+
+const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
+
+function draw(drawn, message) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const messages = viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() })]
+  const turn = turnEndedBy(message)
+  if (!turn) return row
+  return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
 
 const {

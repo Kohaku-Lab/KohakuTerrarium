@@ -48,8 +48,8 @@
             </template>
             <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
               <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
-                <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
-                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machine.nodeId }}</span>
+                <td class="py-2 px-3 text-warm-600 dark:text-warm-300">
+                  <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machineName(machine.nodeId, t) }}</span>
                 </td>
                 <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
                 <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
@@ -83,6 +83,7 @@ import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { addressNote } from "@/features/cluster/addressNote"
 import { clockNote } from "@/features/cluster/clockNote"
+import { machineName } from "@/features/cluster/machineName"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"

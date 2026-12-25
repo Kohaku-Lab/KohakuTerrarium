@@ -526,7 +526,13 @@ class RemoteAgent:
     def list_user_commands(self) -> dict[str, Any]:
         return dict(self._commands)
 
-    async def _try_slash_command_text(self, text: str) -> CommandResult | None:
+    async def type_command(self, text: str) -> CommandResult | None:
+        """Run a line typed into the conversation, whose answer stays in the session."""
+        return await self._try_slash_command_text(text, typed=True)
+
+    async def _try_slash_command_text(
+        self, text: str, typed: bool = False
+    ) -> CommandResult | None:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
@@ -539,6 +545,7 @@ class RemoteAgent:
             "command": name,
             "args": args.strip(),
             "language": system_language(),
+            "typed": text.strip() if typed else "",
         }
         try:
             with self._asked_here():
@@ -895,12 +902,19 @@ class RemoteEngine:
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """``TerrariumService.wire_creature`` through the server's route."""
-        path = f"/api/sessions/topology/{self.session.session_id}/creatures/{cid}/wire"
         body = {"channel": channel, "direction": direction}
-        call = self.session.post if enabled else self.session.delete
-        await call(path, body)
+        if join:
+            there = self.moved.get(cid)
+            own = there.session_id if there else self.session.session_id
+            path = f"/api/sessions/topology/{graph_id}/merge/{own}"
+            await self.session.post(path, params={**body, "creature": cid})
+        else:
+            here = f"/api/sessions/topology/{self.session.session_id}"
+            call = self.session.post if enabled else self.session.delete
+            await call(f"{here}/creatures/{cid}/wire", body)
         await self.session.refresh_creatures()
 
 

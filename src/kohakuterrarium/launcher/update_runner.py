@@ -209,13 +209,16 @@ def _install_from_feed(
     _safe_progress(progress, "resolve", 5.0, "Checking for updates")
     current = read_active_pointer()
     usable = current is not None and runs_here(version_dir(current.version))
+    # What was newest some day answers no one who asks now.
+    asked = is_update and usable
     try:
         try:
-            target = resolve_feed(cfg)
+            target = resolve_feed(cfg, force_refresh=asked)
         except OtherPythonError:
             if usable or not cfg.pinned_version:
                 raise
-            target = resolve_feed(replace(cfg, pinned_version=None))
+            other = replace(cfg, pinned_version=None)
+            target = resolve_feed(other, force_refresh=asked)
     except OtherPythonError as e:
         return _failed(e)
     except FeedError as e:

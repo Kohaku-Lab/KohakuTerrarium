@@ -93,14 +93,14 @@ async def settle(
     return settled
 
 
-async def change_one_machine(
+async def change_and_settle(
     service: "MultiNodeTerrariumService",
     creature_ids: Collection[str],
     change: Callable[[], Awaitable[T]],
 ) -> T:
-    """Carry out a change between creatures of one machine.
+    """Carry out a change of the teams of ``creature_ids`` on their machines.
 
-    Links to parts on other machines follow when it splits or merges their graphs.
+    The links between the machines follow when it splits or merges their graphs.
     """
     if not (service._cluster_links or service._record.links):
         return await change()
@@ -282,10 +282,12 @@ async def _hear_no_more(
         for part in group
         if part["machine"] == key[0]
     }
-    waits = any(one.subscription == key for one in service._record.unheard)
-    subscribed = not waits and hear <= service._cross_subs.get(key, frozenset())
+    waiting = {
+        one.hearer[1] for one in service._record.unheard if one.subscription == key
+    }
+    subscribed = hear <= service._cross_subs.get(key, frozenset()) | waiting
     for graph_id in sorted(known - hear):
-        if subscribed:
+        if subscribed and (graph_id in runs or not waiting):
             await unsubscribe(service, key, graph_id)
         elif graph_id not in runs:
             stop_hearing(service, key, graph_id)
@@ -384,7 +386,7 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
 __all__ = [
     "Settled",
     "as_known",
-    "change_one_machine",
+    "change_and_settle",
     "heard_by_others",
     "join_channels",
     "settle",
