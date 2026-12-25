@@ -302,11 +302,12 @@ def test_what_waited_to_be_read_later_at_the_cut_waits_in_the_fork(source, fork)
 
 
 def test_a_fork_is_not_of_the_team_on_other_machines(source, fork):
-    helper = {"creature_id": "helper", "parent_elsewhere": "lead", "generation": 1}
+    here = {"creature_id": "helper_1", "name": "helper", "generation": 1}
+    helper = {**here, "parent_elsewhere": "lead"}
     plan = {"name": "plan", "creator_elsewhere": "lead"}
     source.meta["live_graph_manifest"] = {"creatures": [helper], "channels": [plan]}
     assert fork().meta["live_graph_manifest"] == {
-        "creatures": [{"creature_id": "helper", "generation": 1}],
+        "creatures": [here],
         "channels": [{"name": "plan"}],
     }
     assert source.meta["live_graph_manifest"]["creatures"] == [helper]

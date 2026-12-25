@@ -144,6 +144,8 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         lands(phone, "[data-test=phone-agent-rename]", ".el-message-box input")
         phone.locator(".el-message-box input").fill("judge")
         phone.get_by_role("button", name="Save").tap()
+        # The sheet under the former name leaves first.
+        phone.locator(about).wait_for(state="hidden")
         lands(phone, "[data-test=inside-about-judge]", about)
         for look in ("onyx", "own-pip"):
             lands(phone, about, f"[data-test=look-choice-{look}]")
@@ -188,11 +190,17 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         assert looks(server, session) == chosen
 
         [file] = kt.sessions(".kohakutr")
+        # A branch has the names of its moment, before the critic was renamed, and the looks.
+        events = server.get(f"/api/sessions/{file.stem}/events?limit=1000")["events"]
+        last = max(one["event_id"] for one in events)
         copy = server.post(
-            f"/api/sessions/{file.stem}/fork", {"at_event_id": 2, "name": "copy"}
+            f"/api/sessions/{file.stem}/fork", {"at_event_id": last, "name": "copy"}
         )
         again = server.post(f"/api/sessions/{Path(copy['path']).stem}/resume", {})
-        assert looks(server, again["instance_id"]) == chosen
+        assert looks(server, again["instance_id"]) == {
+            "writer": "kt",
+            "critic": "own-pip",
+        }
 
         page = open_page(server, session)
         shows(page, "own-pip")
