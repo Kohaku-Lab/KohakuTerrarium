@@ -29,12 +29,13 @@ Gems) `now: "*"` is no reason to wake, nor is what waits; while it rests only `n
 A message without the mark is read at once.
 
 `"open": true` stands there while another machine has not said yet who listens on it, and
-the text names or answers somebody unknown here. The machine that receives it then looks
-again for its own listeners. Machines tell each other their listeners with the message
+the text names or answers somebody unknown here, and while nobody is known to listen at all:
+a creature that is just being started is not told of yet. The machine that receives it then
+looks again for its own listeners. Machines tell each other their listeners with the message
 `listeners` (`machines/answers/terrarium/listeners.py`); what one told before does not count
-any more once it subscribes again. Whoever connects, parts or starts a listener goes on once
-the other machines know it (`tell_listeners`), so that a message sent after that is marked by
-who listens then.
+any more once it subscribes again, or once the graph here has ended. Whoever connects, parts
+or starts a listener goes on once the other machines know it (`tell_listeners`), so that a
+message sent after that is marked by who listens then.
 
 ## Who comes later
 

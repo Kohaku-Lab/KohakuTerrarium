@@ -103,6 +103,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     creature_graph_id,
     graph_homes,
     is_here,
+    is_missed,
     purge_node_caches,
     resolve_cluster_target,
     resolve_graph_home,
@@ -216,7 +217,7 @@ class MultiNodeTerrariumService(
             host,
             self._remotes,
             self._home_for,
-            is_missed=self._record.returns.is_missed,
+            is_missed=partial(is_missed, self),
         )
         # Answers the group tools of a graph on several workers.
         self.group = GroupHost(self)
