@@ -22,7 +22,6 @@
 import { computed, ref } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import ProblemCard from "@/features/setup/screen/attempt/ProblemCard.vue"
 import { errorOf } from "@/features/setup/sessions"
 import { setupAPI } from "@/state/setup/setupApi"
 import { openConnect } from "@/state/connect/openConnect"
@@ -30,6 +29,9 @@ import { useAuditStore } from "@/state/audit/audit"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const ProblemCard = lazyView(() => import("@/features/setup/screen/attempt/ProblemCard.vue"))
 
 /**
  * One package KT recommends: what one gets, the press that installs it, and what came of

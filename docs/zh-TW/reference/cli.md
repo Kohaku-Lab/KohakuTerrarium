@@ -846,6 +846,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 
 先 `stop`，再用執行中的 server 啟動時的選項 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有選項；這次給的選項會取代之前的。`--no-resume` 只對這次重新啟動有效。
 
+裝好另一個版本的 KT 之後，背景伺服器的頁面上方會出現橫幅告訴你，上面的按鈕做的是同一件事。
+
 KT 2.x 的 server 也這樣換到已安裝的版本。2.x 只記錄了位址、連接埠、`--dev` 和 log 等級：`--mode`、`--lab-bind`、`--lab-token` 要再給一次。
 
 ```

@@ -50,7 +50,7 @@
       <template #toolbar>
         <VoiceButton v-if="hears" :voice="voice" :class="TOOL" :disabled="movePending" :takes-keys="takesKeys" />
         <ConversationButton v-if="talk && (talkOffered || talk.on.value)" :talk="talk" :class="TOOL" :disabled="movePending" />
-        <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
+        <StickerButton v-if="!guest" v-model:open="choosing" :class="{ 'gives-way': isCompact }" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :row="guestRow" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <template v-else><ComposerModelPicker :tab-key="tabKey" /><ComposerAsking :tab-key="tabKey" /></template>
@@ -72,7 +72,7 @@
       <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
     <StickerPicker v-if="choosing" @send="(text) => composer.sendBeside(text, [])" @close="choosing = false" />
-    <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
+    <AttachSheet v-if="attaching" project :stickers="!guest" :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" @stickers="((attaching = false), (choosing = true))" />
   </div>
 </template>
 
@@ -185,9 +185,9 @@ const removeGuest = () =>
   )
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
-// The name of the model is the last thing in the row to be cut.
+// The name of the model is the last thing in the row to be cut; on a phone the stickers are also behind the plus.
 const rowSpace = ref(null)
-useGiveWay(() => rowSpace.value?.parentElement, ["titles", "options", "asking", "figures", "provider"])
+useGiveWay(() => rowSpace.value?.parentElement, ["titles", "options", "asking", "figures", "provider", "stickers"])
 const room = useRoom()
 const box = { focus: () => composerEl.value?.textarea?.focus({ preventScroll: true }) }
 room?.useComposer(box)
@@ -326,3 +326,8 @@ const { send, stop: interrupt } = useStopBesideSend(isCompact, {
 </script>
 
 <style scoped src="@/features/chat/composer/composer-look.css"></style>
+<style scoped>
+.kt-tap .kt-chat-composer__toolbar[data-gone~="stickers"] > button.gives-way {
+  display: none;
+}
+</style>

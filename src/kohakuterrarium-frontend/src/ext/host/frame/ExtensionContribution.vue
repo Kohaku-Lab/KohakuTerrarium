@@ -4,7 +4,7 @@
     <span class="i-carbon-application-web" />
     <div class="min-w-0 flex flex-col items-start gap-2">
       <span>{{ t(ofApp ? "extensions.inApp" : "extensions.inBrowser", { name: contribution.label }) }}</span>
-      <el-button v-if="!ofApp" size="small" @click="openExternal(pageOrigin())">{{ t("extensions.openBrowser") }}</el-button>
+      <NoticeButton v-if="!ofApp" @click="openExternal(pageOrigin())">{{ t("extensions.openBrowser") }}</NoticeButton>
     </div>
   </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
@@ -21,7 +21,7 @@
       <div class="min-w-0">
         <div class="font-medium">{{ t("extensions.partFailed", { name: contribution.label, pkg }) }}</div>
         <pre class="kt-text-caption whitespace-pre-wrap break-words">{{ failure }}</pre>
-        <el-button size="small" @click="retry">{{ t("common.retry") }}</el-button>
+        <NoticeButton @click="retry">{{ t("common.retry") }}</NoticeButton>
       </div>
     </div>
     <div v-else-if="!component || waitingForOwner" class="kt-ext-notice" data-test="ext-loading">
@@ -50,6 +50,7 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 
 defineOptions({ inheritAttrs: false })
 
+const NoticeButton = lazyView(() => import("@/ext/host/frame/NoticeButton.vue"), { prefetch: false, early: true, quiet: true })
 const FrameHost = lazyView(() => import("@/ext/host/frame/FrameHost.vue"), { prefetch: false })
 
 const props = defineProps({

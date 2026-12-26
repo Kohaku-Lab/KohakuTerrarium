@@ -48,6 +48,7 @@ active, downloads and unpacks releases, and starts the active one:
     │   └── 3.0.1/
     ├── terminal/                   ← for `kt` in a terminal: a Python and the launcher,
     │   └── 1f937e488cbe/              each version of them in its own directory
+    ├── package/                    ← for `kt` from Homebrew: each version with its Python
     └── manifest-cache/             ← the last manifest of each channel
 ```
 

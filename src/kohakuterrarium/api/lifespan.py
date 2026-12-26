@@ -18,6 +18,7 @@ from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
 from kohakuterrarium.hosting.process_metrics import get_aggregator
+from kohakuterrarium.launcher.paths import package_releases_dir
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.files.moved import follow_home
@@ -38,6 +39,9 @@ bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
 follow_this_kt = deferred("kohakuterrarium.hosting.installs.follow:follow_this_kt")
+leave_older_copies = deferred(
+    "kohakuterrarium.hosting.installs.follow:leave_older_copies"
+)
 leave_older_runtimes = deferred(
     "kohakuterrarium.hosting.installs.follow:leave_older_runtimes"
 )
@@ -150,11 +154,11 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.ends("new code", asyncio.create_task(app.state.new_code.follow()))
     # The server does not wait for the deletion of older releases, not at its end either.
     threading.Thread(
-        target=_leave_older_releases, name="kt-old-releases", daemon=True
+        target=_leave_older_releases, args=(app,), name="kt-old-releases", daemon=True
     ).start()
 
 
-def _leave_older_releases() -> None:
+def _leave_older_releases(app: FastAPI) -> None:
     """Delete them once nothing remembers them any more."""
     managed = is_launcher_install()
     if managed:
@@ -162,6 +166,10 @@ def _leave_older_releases() -> None:
     release_started()
     if managed:
         leave_older_runtimes()
+    if package_releases_dir().is_dir():
+        leave_older_copies()
+    if (anew := getattr(app.state, "start_anew", None)) is not None:
+        anew.get_ready()
 
 
 async def _is_busy(app: FastAPI) -> bool:

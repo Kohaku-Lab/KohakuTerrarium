@@ -4,6 +4,10 @@ Such an install is updated and removed by that package manager alone: the launch
 the release the package brought and never the ones in the home folder. The package says
 who installed it in ``installed-by.json`` beside its ``python/`` folder. The desktop app
 from winget or a Homebrew cask says nothing: it is the app of the download and updates itself.
+
+A package that brings its release packed is only the start of KT: what runs is a copy of
+its Python beside the unpacked release (``runtimes.py``), so that an update takes nothing
+away from a KT that is open. The ``installed-by.json`` of a copy names the package's folder.
 """
 
 import json
@@ -12,9 +16,17 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.launcher.paths import manifest_path, site_packages_dir
+from kohakuterrarium.launcher.paths import (
+    RELEASE_ARCHIVE_SUFFIXES,
+    bundled_release_dir,
+    manifest_path,
+    site_packages_dir,
+)
+from kohakuterrarium.launcher.tree_ops import read_manifest
+from kohakuterrarium.launcher.versions import version_key
 
 MARK = "installed-by.json"
+HOME = "home"
 SITE = "https://terrarium.kohaku-lab.org"
 
 # where the lists of package sources lie, for the managers that need ours
@@ -58,6 +70,13 @@ class PackageInstall:
     manager: str
     package: str
     root: Path
+    # The folder this KT runs from, when that is a copy and not the package itself.
+    copy: Path | None = None
+
+    @property
+    def python(self) -> Path:
+        """The interpreter that the commands of the package start."""
+        return self.root / "python" / "bin" / "python3"
 
     @property
     def release(self) -> Path:
@@ -132,7 +151,67 @@ def _marked(root: Path) -> PackageInstall | None:
         manager = "zypper"
     if manager not in UPDATE or not isinstance(package, str):
         return None
+    if isinstance(home := said.get(HOME), str):
+        return PackageInstall(manager, package, Path(home), copy=root)
     return PackageInstall(manager, package, root)
 
 
-__all__ = ["MARK", "SOURCE_FILES", "PackageInstall", "package_install"]
+def mark_copy(package: PackageInstall, copy: Path) -> None:
+    """Say in ``copy`` that it belongs to ``package`` and where that lies: by the path that
+    stays the same when the package is updated, where this process was started by it."""
+    above = Path(sys.executable).parents
+    home = next((one for one in above if one.resolve() == package.root), package.root)
+    said = {"manager": package.manager, "package": package.package, HOME: str(home)}
+    (copy / MARK).write_text(json.dumps(said) + "\n", encoding="utf-8")
+
+
+def packed_release(root: Path | None = None) -> Path | None:
+    """Return the newest-version release archive in ``root``, or in the shell's folder."""
+    root = root or bundled_release_dir()
+    if root is None:
+        return None
+    candidates = [
+        p
+        for p in sorted(root.glob("kohakuterrarium-*.tar.*"))
+        if p.name.endswith(RELEASE_ARCHIVE_SUFFIXES)
+    ]
+    # Unparseable versions rank lowest; equal versions keep the name-sorted first.
+    return max(
+        candidates,
+        key=lambda p: version_key(version_of_packed(p)) or (),
+        default=None,
+    )
+
+
+def version_of_packed(tarball: Path) -> str:
+    """Parse the release version from a bundled archive filename."""
+    stem = tarball.name
+    # Extensions are removed before splitting because platform tags contain dashes.
+    for ext in RELEASE_ARCHIVE_SUFFIXES:
+        if stem.endswith(ext):
+            stem = stem[: -len(ext)]
+            break
+    parts = stem.split("-")
+    if len(parts) >= 2 and parts[0] == "kohakuterrarium":
+        return parts[1]
+    return "bundled"
+
+
+def package_version(package: PackageInstall) -> str:
+    """The version that the package manager has put here; empty when the package is gone."""
+    if package.in_place:
+        return str(read_manifest(package.release).get("version") or "")
+    tarball = packed_release(package.packed)
+    return version_of_packed(tarball) if tarball is not None else ""
+
+
+__all__ = [
+    "MARK",
+    "SOURCE_FILES",
+    "PackageInstall",
+    "mark_copy",
+    "package_install",
+    "package_version",
+    "packed_release",
+    "version_of_packed",
+]

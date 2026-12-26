@@ -82,9 +82,11 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-背景執行中的 KT 伺服器要重新啟動（`kt serve restart`）才會換成新版本。用 apt、dnf 或 Homebrew 更新後請馬上做：更新已經換掉或刪掉執行中伺服器的檔案，有些功能可能會失敗。
+在背景執行的 KT 伺服器，重新啟動之前都還是舊版本。新版本裝好後，它的頁面會告訴你，並提供重新啟動的按鈕；在終端機裡則是 `kt serve restart`。
 
-用 winget 的話不會有東西壞掉：開著的伺服器或 `kt` 會繼續用它那個版本的檔案，直到結束。桌面應用程式的安裝程式會自己重新啟動背景伺服器，也會關掉應用程式終端機裡開著的 KT。
+用 winget 和 Homebrew 的話，在那之前不會有東西壞掉：開著的伺服器或 `kt` 會一直用它那個版本的檔案，直到結束。apt 和 dnf 會換掉執行中伺服器的檔案，所以在你重新啟動之前，有些功能可能會失敗。`pip`、`pipx` 和 `uv` 也一樣。
+
+桌面應用程式的安裝程式會自己重新啟動背景伺服器，也會關掉在應用程式終端機裡開著的 KT。
 
 移除前請先跑 `kt self-uninstall`（`winget uninstall` 會自己做這件事）：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後列出這張表裡的指令。對話紀錄、設定和金鑰留在 `~/.kohakuterrarium`；加 `--purge` 連它們一起刪。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 

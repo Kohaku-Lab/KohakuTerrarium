@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { closeImageLightbox, downloadUrl, openImageLightbox } from "./imageLightbox"
+import { downloadUrl } from "./download"
+import { closeImageLightbox, openImageLightbox } from "./imageLightbox"
 
 const IMAGE = "http://localhost/api/sessions/s/artifacts/exports/x/pose%20overview.jpg"
 

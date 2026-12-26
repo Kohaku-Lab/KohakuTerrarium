@@ -587,6 +587,27 @@ WORDS = {
         "KohakuTerrarium {version} 출시 · {command}",
         "KohakuTerrarium {version} ist da · {command}",
     ),
+    "KohakuTerrarium {version} is installed · close this one and start it again to use it": (
+        "KohakuTerrarium {version} 已安裝 · 關掉這個再重開就能使用",
+        "KohakuTerrarium {version} 已装好 · 关掉再打开即可使用",
+        "KohakuTerrarium {version} がインストールされました · 終了して起動し直すと使えます",
+        "KohakuTerrarium {version}이(가) 설치되었습니다 · 닫고 다시 시작하면 사용할 수 있습니다",
+        "KohakuTerrarium {version} ist installiert · beende dieses und starte neu, um es zu benutzen",
+    ),
+    "An update replaced files of the KT open here · close it and start it again": (
+        "更新換掉了開著的這個 KT 的檔案 · 請關掉再重開",
+        "更新替换了正在运行的 KT 的文件 · 请关掉再打开",
+        "更新により、開いている KT のファイルが置き換えられました · 終了して起動し直してください",
+        "업데이트로 열려 있는 KT의 파일이 바뀌었습니다 · 닫고 다시 시작하세요",
+        "Ein Update hat Dateien des offenen KT ersetzt · beende es und starte es neu",
+    ),
+    "KT was removed from this computer · the one open here can fail": (
+        "KT 已從這台電腦移除 · 開著的這個可能會出錯",
+        "KT 已从这台电脑卸载 · 这里开着的这一个可能出错",
+        "KT はこのコンピューターから削除されました · 開いている KT は正しく動かないことがあります",
+        "KT가 이 컴퓨터에서 제거되었습니다 · 열려 있는 KT는 제대로 작동하지 않을 수 있습니다",
+        "KT wurde von diesem Computer entfernt · das offene KT kann fehlschlagen",
+    ),
     # pictures and other media
     "image": ("圖片", "图片", "画像", "이미지", "Bild"),
     "video": ("影片", "视频", "動画", "동영상", "Video"),

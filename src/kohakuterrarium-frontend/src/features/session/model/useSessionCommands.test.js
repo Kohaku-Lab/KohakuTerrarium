@@ -1,9 +1,10 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, ref } from "vue"
 
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
+import "@/features/shell/commands/ShortcutWindow.vue"
 import "@/design/dialog/elementDialog"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
 import { phoneChat, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
@@ -150,7 +151,7 @@ describe("session commands", () => {
     })
     mounted.push(help)
     press("?", { ctrlKey: false })
-    await nextTick()
+    await vi.waitFor(() => expect(help.text()).not.toBe(""))
     expect(help.text()).toContain("Search and commands")
     expect(help.text()).not.toContain("This session")
     expect(help.text()).not.toMatch(/preset|layout/i)

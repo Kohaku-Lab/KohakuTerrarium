@@ -464,7 +464,13 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"key": "/"})
         await shows("│ › ")
         app.inject({"text": row})
-        await shows(f"› {row}")
+        # Other settings may begin with the same letters.
+        await shows(f"› {row}", f"{row}  ‹")
+        for _ in range(9):
+            if f"› {row}  ‹" in (before := screen()):
+                break
+            app.inject({"key": "down"})
+            await _until(lambda: screen() != before, "the next setting")
         app.inject({"key": "enter"})
         await _until(lambda: "╭" not in screen() and chosen(row), "the row")
         for _ in LANGUAGES:

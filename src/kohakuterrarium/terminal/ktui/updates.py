@@ -7,6 +7,7 @@ a day."""
 import asyncio
 from typing import Any
 
+from kohakuterrarium.hosting.installs.replaced import Replaced, running_install
 from kohakuterrarium.launcher import settings as launcher_settings
 from kohakuterrarium.launcher.feeds import FeedError, newest_version
 from kohakuterrarium.launcher.migration import is_launcher_install
@@ -19,6 +20,8 @@ from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+LOOK_SECONDS = 15.0
 
 
 def newer_release() -> str | None:
@@ -64,6 +67,33 @@ async def notice(app: Any) -> None:
         )
 
 
+def replaced_line(found: Replaced) -> str:
+    """What to tell the user of a KT that runs while ``found`` is installed."""
+    if not found.version:
+        return say("KT was removed from this computer · the one open here can fail")
+    if found.harmed:
+        return say(
+            "An update replaced files of the KT open here · close it and start it again"
+        )
+    return say(
+        "KohakuTerrarium {version} is installed · close this one and start it again to "
+        "use it",
+        version=found.version,
+    )
+
+
+async def watch_own(app: Any) -> None:
+    """Tells ``app``'s user, once each time, when another KT was installed in the place
+    of the one that runs."""
+    told = None
+    while True:
+        found = await asyncio.to_thread(running_install.look)
+        if found is not None and found != told:
+            app.notify(replaced_line(found), "warning" if found.harmed else "info")
+        told = found
+        await asyncio.sleep(LOOK_SECONDS)
+
+
 async def watch_packages(app: Any) -> None:
     """Looks for newer versions of the installed packages, and tells ``app``'s user."""
 
@@ -75,4 +105,4 @@ async def watch_packages(app: Any) -> None:
     await keep_looking(tell)
 
 
-__all__ = ["newer_release", "notice", "watch_packages"]
+__all__ = ["newer_release", "notice", "watch_own", "watch_packages"]

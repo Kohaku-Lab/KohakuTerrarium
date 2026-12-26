@@ -28,7 +28,12 @@ def ask():
 def test_creatures_in_the_server_have_no_process_to_start(ask, tmp_path):
     for node in (None, HostNode(Terrarium(), tmp_path)):
         client = ask(node)
-        ready = {"separate": False, "state": "ready", "disk_full": False}
+        ready = {
+            "separate": False,
+            "state": "ready",
+            "disk_full": False,
+            "replaced": None,
+        }
         assert client.get("/api/node").json() == ready
         assert client.post("/api/node/start").status_code == 409
     assert ask(None).post("/api/node/restart").status_code == 409
@@ -51,6 +56,7 @@ def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch)
         "left_out": ["walk"],
         "hangs": False,
         "disk_full": False,
+        "replaced": None,
     }
     started = []
     monkeypatch.setattr(node.keeper, "start", lambda: started.append(1))

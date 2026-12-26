@@ -26,18 +26,22 @@ from kohakuterrarium.launcher.feeds import (
     resolve_feed,
 )
 from kohakuterrarium.launcher.log import get_logger
-from kohakuterrarium.launcher.package_install import PackageInstall, package_install
+from kohakuterrarium.launcher.package_install import (
+    PackageInstall,
+    package_install,
+    packed_release,
+    version_of_packed,
+)
 from kohakuterrarium.launcher.paths import (
-    RELEASE_ARCHIVE_SUFFIXES,
     bundled_release_dir,
     lock_path,
     package_releases_dir,
     runtime_dir,
-    site_packages_dir,
     version_dir,
     versions_dir,
 )
 from kohakuterrarium.launcher.pointer import left_version
+from kohakuterrarium.launcher.runtimes import bring_python, is_whole_copy
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
@@ -60,7 +64,7 @@ from kohakuterrarium.launcher.trouble.kinds import (
     OF_THE_LIST,
     trouble_of,
 )
-from kohakuterrarium.launcher.versions import is_newer, version_key
+from kohakuterrarium.launcher.versions import is_newer
 
 
 @dataclass
@@ -109,6 +113,9 @@ DOWNLOADED = 60.0
 
 MEGABYTE = 1_000_000
 
+# How long a start waits for another one that unpacks the same package.
+UNPACKED_WITHIN_SECONDS = 180.0
+
 
 def _unpacking(
     version: str, cb: ProgressCallback, start: float
@@ -154,53 +161,21 @@ def _unpack(tarball: Path, partial: Path, version: str, cb: ProgressCallback) ->
     _safe_progress(cb, "smoke", UNPACKED, words.say(words.TRYING))
 
 
-def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
-    """Return the newest-version release archive in ``root``, or in the shell's folder."""
-    root = root or bundled_release_dir()
-    if root is None:
-        return None
-    candidates = [
-        p
-        for p in sorted(root.glob("kohakuterrarium-*.tar.*"))
-        if p.name.endswith(RELEASE_ARCHIVE_SUFFIXES)
-    ]
-    # Unparseable versions rank lowest; equal versions keep the name-sorted first.
-    return max(
-        candidates,
-        key=lambda p: version_key(_bundled_version_from_filename(p)) or (),
-        default=None,
-    )
-
-
 def bundled_version() -> str | None:
     """Return the version of the release archive shipped with the shell, if any."""
-    tarball = _pick_bundled_tarball()
-    return _bundled_version_from_filename(tarball) if tarball is not None else None
-
-
-def _bundled_version_from_filename(tarball: Path) -> str:
-    """Parse the release version from a bundled archive filename."""
-    stem = tarball.name
-    # Extensions are removed before splitting because platform tags contain dashes.
-    for ext in RELEASE_ARCHIVE_SUFFIXES:
-        if stem.endswith(ext):
-            stem = stem[: -len(ext)]
-            break
-    parts = stem.split("-")
-    if len(parts) >= 2 and parts[0] == "kohakuterrarium":
-        return parts[1]
-    return "bundled"
+    tarball = packed_release()
+    return version_of_packed(tarball) if tarball is not None else None
 
 
 def _install_from_bundled(progress: ProgressCallback) -> UpdateResult:
     """Validate and activate the bundled offline release archive."""
     log = get_logger()
-    tarball = _pick_bundled_tarball()
+    tarball = packed_release()
     if tarball is None:
         return UpdateResult(
             ok=False, error="no bundled release tarball found in the briefcase shell"
         )
-    version = _bundled_version_from_filename(tarball)
+    version = version_of_packed(tarball)
     partial = partial_dir_for(version)
     if partial.exists():
         shutil.rmtree(partial, ignore_errors=True)
@@ -399,11 +374,11 @@ def adopt_newer_bundle(
     must not hold the app on an older one.
     """
     progress = progress or _noop_progress
-    tarball = _pick_bundled_tarball()
+    tarball = packed_release()
     active = read_active_pointer()
     if tarball is None or active is None:
         return UpdateResult(ok=True, skipped_reason="nothing-to-adopt")
-    version = _bundled_version_from_filename(tarball)
+    version = version_of_packed(tarball)
     if not runs_here(version_dir(active.version)):
         active = highest_runnable()
         if active is not None and not is_newer(version, active.version):
@@ -433,41 +408,47 @@ def package_release(
     *,
     fresh: bool = False,
 ) -> Path:
-    """The release tree ``package`` runs: its own, or its archive unpacked once.
+    """The release tree ``package`` runs: its own, or its archive unpacked once with a
+    copy of its Python; of a KT that runs from such a copy, that one.
 
     ``fresh`` unpacks the archive again. Raises :class:`TreeOpError`.
     """
     if package.in_place:
         return package.release
-    tarball = _pick_bundled_tarball(package.packed)
+    if package.copy is not None and not fresh:
+        return package.copy
+    tarball = packed_release(package.packed)
     if tarball is None:
         raise TreeOpError(f"the package {package.package} brings no release")
-    final = package_releases_dir() / _bundled_version_from_filename(tarball)
-    if site_packages_dir(final).is_dir() and runs_here(final) and not fresh:
+    final = package_releases_dir() / version_of_packed(tarball)
+    if _is_ready(final) and not fresh:
         return final
     try:
-        with UpdateLock(lock_path()):
-            _unpack_package_release(tarball, final, progress or _noop_progress)
+        with UpdateLock(lock_path(), wait=UNPACKED_WITHIN_SECONDS):
+            if fresh or not _is_ready(final):
+                _unpack_package_release(
+                    package, tarball, final, progress or _noop_progress
+                )
     except (DownloadError, LockBusy, OSError) as e:
         raise TreeOpError(f"could not unpack the release: {e}") from e
     return final
 
 
+def _is_ready(tree: Path) -> bool:
+    return is_whole_copy(tree) and runs_here(tree)
+
+
 def _unpack_package_release(
-    tarball: Path, final: Path, progress: ProgressCallback
+    package: PackageInstall, tarball: Path, final: Path, progress: ProgressCallback
 ) -> None:
-    """Put ``tarball`` in place as ``final``; only the version before it stays too."""
+    """Put ``tarball`` in place as ``final``, with the Python of ``package``. Versions
+    before it stay until nothing runs from them (``keeping.py``)."""
     partial = final.with_name(f"{final.name}.partial")
     shutil.rmtree(partial, ignore_errors=True)
     _unpack(tarball, partial, final.name, progress)
     smoke_test_tree(partial)
-    before = sorted(
-        (tree for tree in final.parent.iterdir() if tree not in (final, partial)),
-        key=lambda tree: tree.stat().st_mtime,
-        reverse=True,
-    )
-    for tree in [final, *before[1:]]:
-        shutil.rmtree(tree, ignore_errors=True)
+    bring_python(package, partial)
+    shutil.rmtree(final, ignore_errors=True)
     partial.replace(final)
     _safe_progress(
         progress, "done", 100.0, words.say(words.INSTALLED, version=final.name)

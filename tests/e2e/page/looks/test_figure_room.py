@@ -278,7 +278,9 @@ BUTTONS = """() => {
 }"""
 
 
-@pytest.mark.parametrize("width, zoom", [(360, 1), (412, 1), (320, 1.3)])
+@pytest.mark.parametrize(
+    "width, zoom", [(360, 1), (412, 1), (320, 1.3), (360, 1.3), (412, 1.3)]
+)
 def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width, zoom):
     with long_conversation(tmp_path / "home") as address:
         phone = browser.new_context(
@@ -292,13 +294,18 @@ def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width
         phone.goto(address)
         phone.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         phone.wait_for_timeout(1000)
+        # The end of the model's name tells it from others; the stickers give way to it.
+        name = phone.locator("[data-test=phone-model-chip] [data-test=model-name-end]")
+        whole = "(e) => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth"
+        # On the smallest one the chip is only its sign.
+        assert name.evaluate(whole) if width / zoom > 260 else not name.is_visible()
         phone.locator(".kt-transcript-viewport:visible").hover()
         # Up to where the last answer ends just above the bottom, with only empty room below.
         for _ in range(4):
             phone.mouse.wheel(0, -28)
             phone.wait_for_timeout(500)
             buttons = phone.evaluate(BUTTONS)
-            assert buttons["count"] >= 5
+            assert buttons["count"] >= 6
             assert (buttons["under"], buttons["arrow"]) == ([], None)
         phone.mouse.wheel(0, -200)
         phone.locator("[data-test=jump-to-latest]").wait_for(timeout=SHOWN)

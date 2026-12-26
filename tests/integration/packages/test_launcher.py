@@ -41,6 +41,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.app import update as app_update
 from kohakuterrarium.cli.install.self_update import self_update_cli
+from kohakuterrarium.hosting.installs.follow import leave_older_copies
 from kohakuterrarium.hosting.installs.shims import build_plan
 from kohakuterrarium.cli.uninstall.command import self_uninstall_cli
 from kohakuterrarium.cli.install.told import format_version_report
@@ -52,6 +53,7 @@ from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher import tree_ops as _tree
 from kohakuterrarium.launcher import update_runner as _runner
 from kohakuterrarium.launcher._lock import UpdateLock
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.trouble import words as _words
 from kohakuterrarium.utils.wording.language import prefer
 
@@ -486,7 +488,8 @@ class TestLauncherJourney:
         monkeypatch.delenv("KT_BOOTSTRAP_DIR")
 
         # ── 11. A package whose release is packed runs that very version, beside the
-        # one-line install; the version before it stays, older ones go.
+        # one-line install, on a copy of the package's Python, so that an update takes
+        # nothing away from it; older copies go once the newest has started.
         python = _package(tmp_path / "app", manager="brew", package="kt", version=None)
         monkeypatch.setattr(sys, "executable", str(python))
         packed = tmp_path / "app" / "bundled-release"
@@ -497,8 +500,17 @@ class TestLauncherJourney:
             name = f"kohakuterrarium-{version}-linux-x64-py3.13.tar.gz"
             _build_release_tarball(packed / name, version=version)
             assert _boot.prepare([]).version == version
-        kept = {tree.name for tree in _paths.package_releases_dir().iterdir()}
-        assert kept == {"0.8.0", "0.9.0"}
+        copies = _paths.package_releases_dir()
+        kept = {"0.7.0", "0.8.0", "0.9.0"}
+        for version, stay in (("0.8.0", kept), ("0.9.0", {"0.9.0"})):
+            copy = _paths.python_for(copies / version)
+            assert copy.is_relative_to(copies / version)
+            monkeypatch.setattr(sys, "executable", str(copy))
+            brewed = package_install()
+            assert (brewed.copy, brewed.root) == (copies / version, tmp_path / "app")
+            assert _boot.prepare([]).version == version
+            leave_older_copies()
+            assert {tree.name for tree in copies.iterdir()} == stay
         assert _tree.read_active_pointer().version == "1.0.0"
 
         # ── 12. apt installs KT and never uses the versions of the home folder, nor the
