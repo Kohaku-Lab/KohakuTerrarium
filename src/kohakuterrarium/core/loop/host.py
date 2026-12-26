@@ -465,7 +465,12 @@ class Loop:
         )
         # What the model reads of the calls stands before what others said.
         told = [self._agent.told_running(call) for call in heard.moved]
-        written = await self._agent.write_messages(heard)
+        try:
+            written = await self._agent.write_messages(heard)
+        except Exception:
+            logger.error("The messages of a turn broke", exc_info=True)
+            written = Written([], [])
+            self.step(core.StopTurn())
         self.step(
             core.MessagesComposed(
                 want.ticket,

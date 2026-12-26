@@ -17,6 +17,7 @@ import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.agent.tools import dispatch
+from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import FilePart, TextPart
@@ -301,6 +302,32 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     calls = str([message.get("tool_calls") for message in sent])
     assert told.count("echo:A") == 1 and told.count("CHILD SAID") == 1, sent
     assert "look around" in (calls if tool_format == "native" else told + calls)
+
+
+async def test_a_message_that_cannot_be_written_ends_its_turn_and_is_kept(
+    tmp_path, monkeypatch
+):
+    """Whatever breaks there, the turn does not stand still for ever."""
+    llm = ScriptedLLM(["One.", "Three."])
+    write, broken = Controller.messages_of, ["two"]
+
+    def breaks_once(self, events, *args, **kwargs):
+        if broken and [event.content for event in events] == broken:
+            broken.clear()
+            raise RuntimeError("cannot be written")
+        return write(self, events, *args, **kwargs)
+
+    monkeypatch.setattr(Controller, "messages_of", breaks_once)
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            _write_config(tmp_path), pwd=str(tmp_path), llm=llm
+        )
+        await creature.agent.run("one", timeout=20)
+        ended = await creature.agent.run("two", timeout=20, raise_on_error=False)
+        assert "cannot be written" in ended.error
+        assert (await creature.agent.run("three", timeout=20)).text == "Three."
+    said = [m["content"] for m in llm.call_log[-1] if m["role"] == "user"]
+    assert said == ["one", "two", "three"]
 
 
 class _Forking(ScriptedLLM):

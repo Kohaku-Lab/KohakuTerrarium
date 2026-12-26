@@ -88,6 +88,11 @@ FEEDBACK = "feedback"
 _TOKENS = ("total_tokens", "prompt_tokens", "completion_tokens", "cached_tokens")
 
 
+def _words_in(events: list[TriggerEvent]) -> int:
+    """How many of ``events`` are messages of the user."""
+    return sum(event.type == EventType.USER_INPUT for event in events)
+
+
 class SubAgent:
     """A nested agent that works on one task and returns one result.
 
@@ -334,8 +339,9 @@ class SubAgent:
         """Put what came too late for the last answer into the conversation."""
         late = self._inbox.envelopes()
         self._inbox.take_out(late)
-        said = self.controller.messages_of([env.event for env in late])
-        self._read = len(self.unread)
+        events = [env.event for env in late]
+        said = self.controller.messages_of(events)
+        self._read = _words_in(events)
         with self.conversation.one_change():
             for message in said:
                 self.conversation.append_message(message)
@@ -532,7 +538,7 @@ class SubAgent:
         if others:
             self._was_told = True
             messages += self.controller.messages_of(others)
-            self._read = sum(env.event.type == EventType.USER_INPUT for env in others)
+            self._read = _words_in(others)
         return Written(messages, [])
 
     async def ask_model(self, request: Request) -> None:
