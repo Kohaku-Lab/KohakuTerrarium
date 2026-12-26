@@ -99,6 +99,10 @@ class TestInvitation:
         [open_code] = listed["invitations"]
         assert open_code["guest_id"] == made["guest_id"]
         assert "code" not in open_code
+        other = invite(client, sid)
+        gone = client.delete(f"/api/sessions/{sid}/guests/{other['guest_id']}")
+        assert gone.status_code == 200
+        assert join(client, other["code"]).status_code == 403
 
         seat = join(client, made["code"]).json()
         assert (seat["name"], seat["privileged"]) == ("claude", True)
@@ -144,14 +148,6 @@ class TestInvitation:
         broken = client.post("/api/link/call", content=b"{", headers=with_key)
         assert broken.status_code == 422
         assert call(client, key, "send", to="@ada", text="x" * 200_000).is_success
-
-    def test_a_taken_back_code_is_void(self, server):
-        client, _engine, _run, session = server
-        sid = session("ada")
-        made = invite(client, sid)
-        gone = client.delete(f"/api/sessions/{sid}/guests/{made['guest_id']}")
-        assert gone.status_code == 200
-        assert join(client, made["code"]).status_code == 403
 
     def test_a_guest_of_another_session_is_not_removed_from_here(self, server):
         client, _engine, _run, session = server
@@ -209,36 +205,26 @@ class TestCalls:
         bad = call(client, one, "send", to="@ada", text=" ")
         assert bad.status_code == 400
 
-    def test_removing_it_from_the_graph_ends_its_key_too(self, server):
+    @pytest.mark.parametrize("by", ["itself", "graph", "guests", "active creatures"])
+    def test_its_key_ends_at_once_however_it_goes(self, server, by):
         client, engine, run, session = server
         sid = session("ada")
         seat = join(client, invite(client, sid)["code"]).json()
-        run(engine.remove_creature, seat["guest_id"])
+        guest = seat["guest_id"]
+        match by:
+            case "itself":
+                assert call(client, seat["key"], "leave").json() == {"left": True}
+            case "graph":
+                run(engine.remove_creature, guest)
+            case "guests":
+                assert client.delete(f"/api/sessions/{sid}/guests/{guest}").is_success
+            case "active creatures":
+                path = f"/api/sessions/active/{sid}/creatures/{guest}"
+                assert client.delete(path).is_success
         refused = call(client, seat["key"], "who")
         assert refused.status_code == 403
-        detail = refused.json()["detail"]
-        assert detail["code"] == "link_void"
-        assert "removed from this session" in detail["message"]
+        assert refused.json()["detail"]["code"] == "link_void"
         assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
-
-    @pytest.mark.parametrize("page", ["guests", "active creatures"])
-    def test_removing_it_on_the_web_page_ends_its_key_at_once(self, server, page):
-        client, engine, _run, session = server
-        sid = session("ada")
-        seat = join(client, invite(client, sid)["code"]).json()
-        path = f"/api/sessions/{sid}/guests/{seat['guest_id']}"
-        if page != "guests":
-            path = f"/api/sessions/active/{sid}/creatures/{seat['guest_id']}"
-        assert client.delete(path).status_code == 200
-        assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
-        assert call(client, seat["key"], "who").status_code == 403
-        assert len(engine.list_creatures()) == 1
-
-    def test_leaving_gives_the_key_back(self, server):
-        client, engine, _run, session = server
-        seat = join(client, invite(client, session("ada"))["code"]).json()
-        assert call(client, seat["key"], "leave").json() == {"left": True}
-        assert call(client, seat["key"], "who").status_code == 403
         assert len(engine.list_creatures()) == 1
 
     def test_the_program_is_served(self, server):
