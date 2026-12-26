@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.helpers.sessions.older_conversations import save_whole
+from tests.helpers.sessions.older_conversations import save_checkpoint, save_whole
 from tests.helpers.sessions.saved_lines import save_on
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.context import format_events_for_context
@@ -352,3 +352,100 @@ def test_a_replayed_result_is_shortened_when_the_context_is_crowded(
     assert creature.at == (2, 2, [(1, 1)])
     assert creature._pending_resume_events == store.get_resumable_events("alice")
     assert store.get_events("alice") == events
+
+
+def _call(turn: int, job: str, call_id: str = "c") -> tuple:
+    ids = {"tool_call_id": call_id} if call_id else {}
+    return "tool_call", turn, {"name": "slowbg", "call_id": job, **ids}
+
+
+def _end(turn: int, job: str, output: str = "END") -> tuple:
+    return "tool_result", turn, {"name": "slowbg", "call_id": job, "output": output}
+
+
+def _said(kind: str, turn: int, content: str) -> tuple:
+    return kind, turn, {"content": content}
+
+
+_GONE = "Interrupted: Interrupted by session resume"
+
+
+@pytest.mark.parametrize(
+    ("events", "saved_at", "shown"),
+    [
+        (
+            [
+                _said("user_message", 1, "start"),
+                _call(1, "one"),
+                _said("text", 1, "it runs"),
+                _said("user_input_injected", 1, "more"),
+                _end(1, "one"),
+                _said("text", 1, "busy"),
+            ],
+            None,
+            ["start", "", "END", "it runs", "more", "busy"],
+        ),
+        (
+            [
+                _said("user_message", 1, "start"),
+                _call(1, "one"),
+                _said("user_message", 2, "more"),
+            ],
+            None,
+            ["start", "", _GONE, "more"],
+        ),
+        (
+            [
+                _said("user_message", 1, "start"),
+                _call(1, "one"),
+                _said("user_message", 2, "again"),
+                _call(2, "two"),
+                _said("user_input_injected", 2, "more"),
+                _end(2, "two"),
+            ],
+            None,
+            ["start", "", _GONE, "again", "", "END", "more"],
+        ),
+        (
+            [
+                _said("user_message", 1, "start"),
+                _said("text", 1, "[/slowbg][slowbg/]"),
+                _call(1, "one", ""),
+                _end(1, "one"),
+                _said("user_message", 2, "more"),
+            ],
+            3,
+            ["start", "[/slowbg][slowbg/]", "[Tool one completed]\nEND", "more"],
+        ),
+    ],
+    ids=[
+        "behind a message of its turn",
+        "never ended",
+        "two calls with one id",
+        "in text, after the checkpoint",
+    ],
+)
+def test_a_session_cut_off_anywhere_has_each_call_with_its_result(
+    store, bare_creature, events, saved_at, shown
+):
+    for kind, turn, data in events:
+        above = [(before, 1) for before in range(1, turn)]
+        store.append_event(
+            "alice", kind, data, turn_index=turn, branch_id=1, parent_branch_path=above
+        )
+    if saved_at is not None:
+        asked, answered = events[0][2]["content"], events[1][2]["content"]
+        metadata = {"turn_index": 1, "branch_id": 1}
+        save_checkpoint(
+            store,
+            "alice",
+            [
+                {"role": "user", "content": asked, "metadata": metadata},
+                {"role": "assistant", "content": answered},
+            ],
+            branch={**metadata, "parent_branch_path": []},
+            watermark=saved_at,
+        )
+    creature = bare_creature()
+    inject_saved_state(creature, store, "alice")
+    assert creature.shown == shown

@@ -872,11 +872,16 @@ def prepare_snapshot(
                 if event.get("event_id", 0) > record["watermark"]
             ]
         else:
+            # What came after the checkpoint may still be of its last turn.
             tail = [
                 event
                 for event in live_events
                 if type(event.get("turn_index")) is int
-                and event["turn_index"] > last_turn
+                and (
+                    event["turn_index"] > last_turn
+                    or intact_lineage
+                    and event.get("event_id", 0) > record["watermark"]
+                )
                 and (before_turn is None or event["turn_index"] < before_turn)
             ]
         late_turns = {
