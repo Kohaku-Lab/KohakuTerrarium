@@ -98,8 +98,8 @@ export default {
     "guests.mark": "KT 之外",
     "guests.state": "状态",
     "guests.markHint": "在自己的程序里运行，不在 KT 里",
-    "guests.deafSince": "从{since}起没在接收",
-    "guests.busySince": "从{since}起在忙",
+    "guests.deafSince": "没在接收（{since} 起）",
+    "guests.busySince": "在忙（{since} 起）",
     "guests.unheard":
       "{name} 从 {since} 起就没在接收消息，下次来看时才会读到。要它现在读，就到它自己的程序里说一句：看一下 KT。",
     "guests.unheardBusy": "{name} 从 {since} 起在忙，做完就会读。",
