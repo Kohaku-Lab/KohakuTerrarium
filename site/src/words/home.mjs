@@ -23,7 +23,7 @@ export default {
     'KohakuTerrarium 跑在电脑上，手机和平板用浏览器打开它。',
   ],
   'in.phone.how': ['How to open it', '怎麼打開', '怎么打开'],
-  'in.phone.app': ['Android 应用 {version}', 'Android app {version}', 'Android app {version}'],
+  'in.phone.app': ['Android app {version}', 'Android app {version}', 'Android 应用 {version}'],
   'in.more': [
     'Two separate products; you can have both. [Everything else: arm64, Docker, pip, checksums](/download)',
     '這是兩種不同的產品，也可以都裝。[其他檔案：arm64、Docker、pip、核對碼](/download)',
