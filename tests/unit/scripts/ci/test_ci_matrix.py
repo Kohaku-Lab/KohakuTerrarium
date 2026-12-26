@@ -59,6 +59,13 @@ def test_macos_shell_job_follows_the_changed_files(event, changed, macos):
         ("pull_request", ["src/kohakuterrarium/core/events.py"], True),
         ("pull_request", ["art/creatures/body.mjs"], True),
         ("pull_request", ["scripts/ci_matrix.py"], True),
+        ("pull_request", ["examples/terrariums/hand_in/terrarium.yaml"], True),
+        ("pull_request", ["packaging/linux/repository/redirects.txt"], True),
+        (
+            "pull_request",
+            ["src/kohakuterrarium-frontend/src/features/looks/play/stage.js"],
+            True,
+        ),
         ("pull_request", ["src/kohakuterrarium-frontend/src/App.vue"], False),
         ("pull_request", ["tests/unit/site/a.py", ""], False),
         ("pull_request", None, True),

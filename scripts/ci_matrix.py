@@ -19,7 +19,20 @@ FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
 CI_PATHS = (".github/workflows/ci.yml", "scripts/ci_matrix.py")
 SHELL_PATHS = ("packaging/desktop/", "packaging/icons/", *CI_PATHS)
-SITE_PATHS = ("site/", "art/", "docs/", "src/kohakuterrarium/", *CI_PATHS)
+# The website is built from the docs, the example recipes, the rules of the package
+# repository and some files of the page of KT, and runs its code against KT.
+SITE_PATHS = (
+    "site/",
+    "art/",
+    "docs/",
+    "examples/terrariums/",
+    "packaging/linux/repository/",
+    "src/kohakuterrarium/",
+    "src/kohakuterrarium-frontend/src/design/",
+    "src/kohakuterrarium-frontend/src/features/looks/",
+    "src/kohakuterrarium-frontend/src/state/sessions/members/",
+    *CI_PATHS,
+)
 
 
 def python_cells(event: str) -> list[dict[str, str]]:
