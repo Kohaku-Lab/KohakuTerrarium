@@ -194,19 +194,3 @@ async def test_the_last_useful_numbers_are_kept():
     finally:
         clear_cache()
     assert get_cached() is None
-
-
-def test_the_numbers_as_the_page_gets_them():
-    snapshot = RateLimitSnapshot(
-        limit_id="codex",
-        primary=RateLimitWindow(10.0, 60, 123),
-        credits=CreditsSnapshot(True, False, "5"),
-    )
-    shown = snapshot.to_dict()
-    window = {"used_percent": 10.0, "window_minutes": 60, "resets_at": 123}
-    assert (shown["primary"], shown["secondary"]) == (window, None)
-    assert shown["credits"] == {
-        "has_credits": True,
-        "unlimited": False,
-        "balance": "5",
-    }

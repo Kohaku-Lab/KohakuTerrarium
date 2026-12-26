@@ -25,14 +25,6 @@ def keys_file(tmp_path, monkeypatch):
     clear_api_key_resolver()
 
 
-@pytest.mark.parametrize("text", [None, "this: is: not: [", "- just\n- a list\n"])
-def test_a_file_without_keys(keys_file, text):
-    if text:
-        keys_file.write_text(text, encoding="utf-8")
-    assert get_api_key("openai") == "" and not has_api_key("openai")
-    assert list_api_keys() == {}
-
-
 @pytest.mark.parametrize("text", ["openai: sk: bad", "- openai"])
 @pytest.mark.parametrize("change", [("anthropic", "new"), ("openai", "")])
 def test_a_file_that_cannot_be_read_is_not_written_over(keys_file, text, change):

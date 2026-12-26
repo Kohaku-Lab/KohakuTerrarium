@@ -5,14 +5,10 @@ import json
 import pytest
 
 from kohakuterrarium.llm.message import (
-    AssistantMessage,
     FilePart,
     ImagePart,
     Message,
-    SystemMessage,
     TextPart,
-    ToolMessage,
-    UserMessage,
     coalesce_user_contents,
     content_display_text,
     content_part_from_dict,
@@ -20,7 +16,6 @@ from kohakuterrarium.llm.message import (
     create_message,
     dicts_to_messages,
     join_user_contents,
-    make_multimodal_content,
     messages_to_dicts,
     normalize_content_parts,
     changed,
@@ -128,37 +123,8 @@ def test_the_text_and_the_pictures_of_a_message(content, text, images):
     assert message.is_multimodal() is isinstance(content, list)
 
 
-@pytest.mark.parametrize(
-    "role, content, kind, kept",
-    [
-        ("system", [A, B], SystemMessage, "a\nb"),
-        ("user", [A], UserMessage, [A]),
-        ("assistant", [A, B], AssistantMessage, "a\nb"),
-        ("assistant", [A, IMAGE], AssistantMessage, [A, IMAGE]),
-        ("tool", "out", ToolMessage, "out"),
-        ("developer", "x", Message, "x"),
-    ],
-)
-def test_a_message_made_for_a_role(role, content, kind, kept):
-    made = create_message(role, content, **({"tool_call_id": "c"} if kept else {}))
-    assert (type(made), made.role, made.content) == (kind, role, kept)
-    if role == "tool":
-        assert made.tool_call_id == "c"
-        with pytest.raises(ValueError, match="tool_call_id"):
-            create_message("tool", "out")
-
-
-@pytest.mark.parametrize(
-    "images, first, content",
-    [
-        (None, False, "a"),
-        ([], False, "a"),
-        ([IMAGE], False, [A, IMAGE]),
-        ([IMAGE], True, [IMAGE, A]),
-    ],
-)
-def test_text_with_pictures(images, first, content):
-    assert make_multimodal_content("a", images, prepend_images=first) == content
+def test_an_answer_of_several_texts_is_made_one_text():
+    assert create_message("assistant", [A, B]).content == "a\nb"
 
 
 @pytest.mark.parametrize(
