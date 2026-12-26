@@ -104,6 +104,8 @@ FOR_USERS = {
     "/api/settings/ui-prefs": "own preferences",
     # The model and its key are those of the administrator, the words the caller's own.
     "/api/voice/hear": "own recording",
+    # A device of the caller tells it, and only their own creatures and Gems hear of it.
+    "/api/happenings": "own devices",
     "/api/voice/say": "own answer",
     "/api/settings/voice/words": "own words",
     "/api/extensions/owner/": "own package state",

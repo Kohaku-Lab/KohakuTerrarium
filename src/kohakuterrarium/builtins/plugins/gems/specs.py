@@ -174,18 +174,18 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "parameters": {
             "type": "object",
             "properties": {
-                "item": _text("Id; empty: a new one."),
-                "what": _text("In one sentence."),
+                "item": _text("Id; empty: new."),
+                "what": _text("One sentence."),
                 "state": {
                     "type": "string",
                     "enum": ["idea", "open", "waiting", "done", "dropped"],
                 },
-                "note": _text("Where it stands or what came out."),
+                "note": _text("Where it stands, what came out, or why then."),
                 "session": _text("Session working on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'daily 08:30', "
                     "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
-                    "'when charging', 'when tag desk', 'none'. Without item and what: your next time; note says why."
+                    "'when charging', 'none'. Without item and what: your next time."
                 ),
                 "figure": _text("Act of your figure until you wake again, or 'none'."),
             },

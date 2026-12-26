@@ -31,6 +31,7 @@
     "features/pointing",
     "features/attention",
     "features/newSession",
+    "features/atHand",
     "ext",
     "features/triggers",
     "features/room",

@@ -147,7 +147,9 @@ async def answer_question(
     try:
         counts = await ask_live(service, operation, session_name, **given)
     except SessionNotLiveError:
-        if path is None or not await asyncio.to_thread(_still_asks, path, question):
+        if path is None:
+            raise HTTPException(404, f"No session is called {session_name!r}")
+        if not await asyncio.to_thread(_still_asks, path, question):
             return {"status": "over"}
         try:
             await resume_session(
