@@ -16,7 +16,7 @@ tags:
 
 - `kt`：安装后就有的命令。
 - `python -m kohakuterrarium`：效果一样。
-- 只输 `kt`、不带子命令，会打开终端界面（[`kt ui`](#kt-ui-kt-cli-kt-tui)）。刚装好时它会先让你连接模型。没有终端时（脚本、管道）则打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版应用也一样。
+- 只输 `kt`、不带子命令，会打开终端界面（[`kt ui`](#kt-uikt-clikt-tui)）。刚装好时它会先让你连接模型。没有终端时（脚本、管道）则打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版应用也一样。
 
 ## 全局选项
 
@@ -59,7 +59,7 @@ kt run <agent_path> [flags]
 | `--log-stderr` | `auto\|on\|off` | `auto` | 让日志也显示在终端（stderr）；不管怎样，日志都会写进 `~/.kohakuterrarium/logs/` 下的文件。`auto` = 给了 `--log-level` 且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而跑任务、手动输入或用管道送入文字时，连错误日志也不显示，因为运行本身会把错误打印出来。`on` = 总是显示；`off` = 从不显示。需要在 stderr 拿到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 要写入的记录文件；相对路径从当前文件夹算起。不给路径时，在记录文件夹里新建一个。 |
 | `--no-session` | flag | （无） | 什么都不保存。 |
-| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#variation-selector)。 |
+| `--llm` | str | （无） | 换一个模型配置，对配方里的每只生物都生效（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带上变体选择器，见[配置文件参考](configuration.md#变体选择器)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置里的 I/O | `cli`：直接在终端滚动区里的 rich CLI。`tui`：全屏 TUI，配方里的每只生物、每个频道各占一个标签页。`ktui`：`kt ui` 用的前端。`plain`：一行行输入文字，输出纯文本，不管配置里写的是什么输入输出；工具调用前的询问，或队友提出的问题，用你输入的下一行回答；运行配方时，由 root（或第一只生物）和你对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入和输出驱动，机器人和监听程序需要这样。配方里的生物同样用各自配置的输入，读终端的那种除外。不给这个选项、又是在终端里运行，而且没有哪个成员带触发器、启动提示词或这类输入时，你输入的文字交给 root（或第一只生物），除非它自己的 `input` 不是终端类的；想看到整个团队就指定一种模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | path or package ref | （无） | 往同一个团队里再加一只生物；和你自己添加的生物一样，它是特权生物。可重复使用。 |
 | `--channel` | str | （无） | 创建一个公共频道，团队里的每只生物都收听它，也都能往里发言。可重复使用。 |
@@ -130,7 +130,7 @@ kt resume [session] [flags]
 | `--here` | flag | （无） | 对话原本在某个 worker 上，改到这台电脑上继续。不加时仍在那个 worker 上继续。 |
 | `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在这个对话里给生物一个任务，做完就退出。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 保存的聊天记录里有图片找不到了时怎么办。不给时，在终端里会问你。 |
-| `--all-parts` | flag | （无） | [从别处来的对话](../guides/sessions.md#从别处来的会话)里，有些程序、代码、地址和文件夹只在它的记录文件里写着，加这个选项就一并使用，并随这个对话记住。不加时，在终端里会问一次。 |
+| `--all-parts` | flag | （无） | [从别处来的对话](../guides/sessions.md#从别处来的记录)里，有些程序、代码、地址和文件夹只在它的记录文件里写着，加这个选项就一并使用，并随这个对话记住。不加时，在终端里会问一次。 |
 | `--llm` | str | | 继续时换一个模型配置。支持变体选择器的简写。 |
 
 行为：
@@ -517,7 +517,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API 密钥存到 `~/.kohakuterrarium/api_keys.yaml`。不给 `value` 时提示你输入（输入内容打码）。这台电脑上运行着的 KT 从下一轮起就用上。`<provider>` 也可以是 `session-key:…` 这样的名字：聊天里会有一行给出它，用来补上[某个对话缺的密钥](../guides/sessions.md#会话里的密钥和密码)。
+把 API 密钥存到 `~/.kohakuterrarium/api_keys.yaml`。不给 `value` 时提示你输入（输入内容打码）。这台电脑上运行着的 KT 从下一轮起就用上。`<provider>` 也可以是 `session-key:…` 这样的名字：聊天里会有一行给出它，用来补上[某个对话缺的密钥](../guides/sessions.md#记录里的密钥和密码)。
 
 ```
 kt config key set <provider> [value]
@@ -533,7 +533,7 @@ kt config key delete <provider>
 
 ### `kt config login`
 
-`kt login` 的别名，`--device-auth` 也支持。见[登录](#auth)。
+`kt login` 的别名，`--device-auth` 也支持。见[登录](#登录)。
 
 ### `kt config mcp`
 
@@ -547,7 +547,7 @@ kt config key delete <provider>
 
 ### `kt config spawn`
 
-查看或设置由生物创建出来的生物，其下最多能同时活着多少只帮手，对整个 KT 生效（[帮手数量上限](configuration.md#生成上限)）。运行中的 KT 从下一次创建帮手起按新值执行。
+查看或设置由生物创建出来的生物，其下最多能同时活着多少只帮手，对整个 KT 生效（[帮手数量上限](configuration.md#帮手数量上限)）。运行中的 KT 从下一次创建帮手起按新值执行。
 
 ```
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
@@ -746,7 +746,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一条进了死信的投递。 |
 
-改动类操作（`assign`、`transition`）必须带 `--revision N`；漏了会直接失败并让你重新读取，而不是悄悄覆盖。退出码的含义可供脚本判断（见[退出码](#exit-code)）。提出或批准完成（`propose`/`approve`）、`unassign` 和转移所有者，要用 HTTP API 或交互式的 `/drives` 命令，这个顶层的自动化命令行不提供。
+改动类操作（`assign`、`transition`）必须带 `--revision N`；漏了会直接失败并让你重新读取，而不是悄悄覆盖。退出码的含义可供脚本判断（见[退出码](#退出码)）。提出或批准完成（`propose`/`approve`）、`unassign` 和转移所有者，要用 HTTP API 或交互式的 `/drives` 命令，这个顶层的自动化命令行不提供。
 
 ---
 
@@ -953,11 +953,11 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
 | `--log-level` | 同 `kt run` | | |
 
-主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不用旗标的服务器设置)。
+主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不靠命令行参数给服务器做设置)。
 
 ### `kt service`
 
-`--client` 可以管理[登录时启动](../guides/laboratory.md#登录时启动工作节点)的 worker。在 Linux 上加 `sudo`，可以安装和管理整台电脑的 systemd unit：见[用 systemd 部署](../guides/deployment-systemd.md)。
+`--client` 可以管理[登录时启动](../guides/laboratory.md#登录时自动启动-worker)的 worker。在 Linux 上加 `sudo`，可以安装和管理整台电脑的 systemd unit：见[用 systemd 部署](../guides/deployment-systemd.md)。
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
@@ -1140,8 +1140,8 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/logs/` | 日志文件，每个进程一个；[`logs.json`](configuration.md#日志文件-logsjson) 决定保留多久。 |
 | `~/.kohakuterrarium/config.toml`、`auth.db` | 服务器的 Token 和账号；见[登录与 Token](../guides/authentication.md)。 |
 | `~/.kohakuterrarium/host-token` | worker 向主机出示的 Token。 |
-| `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不靠命令行参数给服务器做设置](#不用旗标的服务器设置)。 |
-| `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-设置-drive-settingsyaml)、[帮手数量上限](configuration.md#生成上限)、[节点进程](configuration.md#节点进程-nodejson)。 |
+| `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不靠命令行参数给服务器做设置](#不靠命令行参数给服务器做设置)。 |
+| `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-设置-drive-settingsyaml)、[帮手数量上限](configuration.md#帮手数量上限)、[节点进程](configuration.md#节点进程-nodejson)。 |
 | `~/.kohakuterrarium/ktui.json` | ktui 的布局、主题和语言。 |
 | `~/.kohakuterrarium/projects.json` | 项目。 |
 | `~/.kohakuterrarium/marketplace-sources.json` | `kt marketplace` 的来源。 |

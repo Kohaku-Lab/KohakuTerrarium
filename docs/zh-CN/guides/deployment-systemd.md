@@ -30,7 +30,7 @@ tags:
 
 - 安装和卸载要用 root，因为要写 `/etc/systemd/system/` 和 `/etc/kohakuterrarium/`。
 
-如果 worker 就用你自己的用户来跑，这些都用不着：不加 `sudo` 运行 `kt service install --client`，装出来的 worker 会[在你登录时启动](laboratory.md#登录时启动工作节点)。
+如果 worker 就用你自己的用户来跑，这些都用不着：不加 `sudo` 运行 `kt service install --client`，装出来的 worker 会[在你登录时启动](laboratory.md#登录时自动启动-worker)。
 
 KohakuTerrarium 也可能装在你自己的主目录里，比如用一行命令安装之后。这种情况下 `sudo` 找不到它，要写完整路径：`sudo ~/.local/bin/kt service install …`。别的用户读不了你的主目录，所以这样装出来的服务以你的身份运行，不会另建一个专用用户。
 

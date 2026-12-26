@@ -192,7 +192,7 @@ restored = ContextSnapshot.from_dict(serialized)
 side_context = restored.conversation()
 ```
 
-拍快照本身不调用 LLM。默认开启的 `fork` 子代理派发时用一份快照，并且要求隔离的供应商（沿用父级模型时，`fork()` 返回另一个实例）。做不到这种隔离的供应商会被拒绝，不会复用。`/btw`（顺便问）开一段单独保留、给用户看的旁路对话；它的问题和回答都不进入父级的 LLM 输入。限制、接着问、持久化和 `fork_enabled: false` 见[子代理](../guides/sub-agents.md#上下文-fork-与-btw)。
+拍快照本身不调用 LLM。默认开启的 `fork` 子代理派发时用一份快照，并且要求隔离的供应商（沿用父级模型时，`fork()` 返回另一个实例）。做不到这种隔离的供应商会被拒绝，不会复用。`/btw`（顺便问）开一段单独保留、给用户看的旁路对话；它的问题和回答都不进入父级的 LLM 输入。限制、接着问、持久化和 `fork_enabled: false` 见[子代理](../guides/sub-agents.md#fork-与-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -272,7 +272,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
   - `limits`：一个 `kohakuterrarium.utils.limits.Limits`，表示账号能做什么。`None` 表示没有限制。
   - `served=True`：生物提的问题有人看得到，所以问题会一直等回答。
 - `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`：应用了配方的引擎（`TerrariumConfig`，或 YAML 路径 / `@pkg` 引用）；参数和 `apply_recipe` 的相同。
-- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False) -> Terrarium`：新建引擎，并接上一个保存好的对话（`SessionStore` 或路径；`llm` 是选择器字符串或供应商）。`io` 同 `add_creature`；默认不启用保存下来的配置里的输入。`workspace_overrides` 给个别生物换一个文件夹，不能和 `pwd` 同时用（[对话](../guides/sessions.md#cli-恢复)）。图片文件已经不在时，`missing_images` 取 `"warn"`、`"ignore"` 或 `"error"`。对于[从别处来的对话](../guides/sessions.md#从别处来的会话)，有些内容只由它的记录文件指定，`use_all_parts=True` 才会使用；不传时这些内容被略过，并发出 `LeftOutWarning`。
+- `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False) -> Terrarium`：新建引擎，并接上一个保存好的对话（`SessionStore` 或路径；`llm` 是选择器字符串或供应商）。`io` 同 `add_creature`；默认不启用保存下来的配置里的输入。`workspace_overrides` 给个别生物换一个文件夹，不能和 `pwd` 同时用（[对话](../guides/sessions.md#在命令行继续)）。图片文件已经不在时，`missing_images` 取 `"warn"`、`"ignore"` 或 `"error"`。对于[从别处来的对话](../guides/sessions.md#从别处来的记录)，有些内容只由它的记录文件指定，`use_all_parts=True` 才会使用；不传时这些内容被略过，并发出 `LeftOutWarning`。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：一次调用建好引擎和一只生物；`io` 同 `add_creature`。
 - `async with Terrarium() as engine: ...`：`__aexit__` 会调用 `shutdown()`。
 
@@ -309,7 +309,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 应用配方、把对话接进来继续：
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, start=True, session=None, session_name="", creature_builder=None, created_ids=None, io="config", on_applied=None) -> GraphTopology`：`io` 取 `"config"`（每只生物声明的输入都运行，读终端的除外）、`"none"`、`"hosted"` 或 `"headless"`，含义同 `add_creature`。`session` 遵循 `add_creature` 的约定，但为整个团队建一个 terrarium 类型的 store；`session_name` 非空时，从第一条记录起就用这个名字。
-- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/sessions.md#恢复后的-id)。
+- `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, use_all_parts=False, graph_id=None, closed_members=()) -> str`：在这个运行中的引擎里继续一个保存好的对话；返回 `graph_id`。保存的 id 只要没被运行中的生物或团队占用，就沿用；见[继续后的 id](../guides/sessions.md#继续之后的-id)。
 - `await engine.attach_session(graph, store)`：给团队挂上 `SessionStore`（传路径则在那里新建）。
 - `engine.successor_of(graph_id) -> str | None`：被合并掉的团队现在并入了哪个运行中的团队。
 - `await engine.checkpoint_graph(graph) -> bool`：把团队现在的状态保存下来。

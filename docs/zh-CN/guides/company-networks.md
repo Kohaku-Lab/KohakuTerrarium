@@ -75,7 +75,7 @@ $env:HTTPS_PROXY = "http://name:password@proxy.example:3128"
 | 内容 | 设置 |
 |---|---|
 | 一行安装 | `KT_INSTALL_BASE`：存放某个版本发布文件的文件夹地址 |
-| 更新 | 安装时用 `KT_FEED_URL`，或在设置里填自定义镜像，见[应用更新](app-update.md#自定义-feed镜像--离线服务器) |
+| 更新 | 安装时用 `KT_FEED_URL`，或在设置里填自定义镜像，见[应用更新](app-update.md#自定义更新源镜像--离线服务器) |
 | Python 包，包括[浏览器](browser.md)要用的 | `PIP_INDEX_URL` 或 pip 设置里的 `index-url`；用 uv 时是 `UV_DEFAULT_INDEX` |
 | KT 的包 | `KT_MARKETPLACE_SOURCES`：见[包](packages.md)；git 的 `insteadOf` 把 GitHub 的地址转到你们自己的服务器 |
 | 浏览器用的 Chromium | `PLAYWRIGHT_DOWNLOAD_HOST` |

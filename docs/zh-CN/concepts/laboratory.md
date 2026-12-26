@@ -81,7 +81,7 @@ Studio 调用的还是同一个 `TerrariumService` Protocol。Protocol 后面由
 
 这台电脑也是一个节点，和其他节点一样，id 是 `_host`：生物可以跑在它上面，一个团队也可以横跨它和几台 worker。service 问它时直接调用，不走网络。worker 跑的是同一个 `Terrarium` 类，记录的存储布局也一样；它们主动向外连接，不接受别人连进来。
 
-`machines/node/host.py:HostNode` 装着一个主机的全部东西：引擎、service、连上来的 worker，以及它们对话记录的副本。不开账号的服务器只有一个。开了[用户账号](../guides/authentication.md#第-4-层用户账户)后，每个账号各有一个，两个账号之间什么都不共享。设置 → **机器** 里的开关和 `--mode lab-host` 给所有账号的 worker 开的是同一个地址；worker 出示哪个 Token，就加入哪个主机。
+`machines/node/host.py:HostNode` 装着一个主机的全部东西：引擎、service、连上来的 worker，以及它们对话记录的副本。不开账号的服务器只有一个。开了[用户账号](../guides/authentication.md#第-4-层用户账号)后，每个账号各有一个，两个账号之间什么都不共享。设置 → **机器** 里的开关和 `--mode lab-host` 给所有账号的 worker 开的是同一个地址；worker 出示哪个 Token，就加入哪个主机。
 
 ## 为什么用 WebSocket
 

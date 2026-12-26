@@ -302,7 +302,7 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.THINKS)  # the model thinks
   ```
 
-  [外部生物](external-creatures.md#host-服务)在 `run_turn` 里用同样的方式上报。
+  [外部生物](external-creatures.md#宿主服务)在 `run_turn` 里用同样的方式上报。
 - 错误可以在属性 `refusal`（一个 dict）里说明自己是哪一种。这样聊天、终端和新手引导会用用户的语言显示一个标题和解决办法：
 
   ```python

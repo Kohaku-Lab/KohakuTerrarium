@@ -20,7 +20,7 @@ tags:
 | ktui | 在关系图页按 `d`，或在聊天里输入 `/bud`。 |
 | `kt run`、任何聊天 | `/bud [--same] [--name NAME] [what the new one shall do]` |
 | 另一只生物 | 调用 `group_add_node` 时带 `bud_of`，对象是它自己或它团队里的生物。 |
-| Python | [`engine.bud(...)`](../reference/python.md#terrarium-引擎) |
+| Python | [`engine.bud(...)`](../reference/python.md#生态瓶引擎) |
 | HTTP | [`POST /api/sessions/{session_id}/creatures/{creature_id}/bud`](../reference/http.md#一只生物分化成两只) |
 
 对话框会问：名字、新的那只在哪里工作，以及分别给两只的一句话。全部保持原样也可以。两只都看得到另一只被要求做什么：同一件事想要两种做法时，分别告诉它们一种，每只只做自己那一种。

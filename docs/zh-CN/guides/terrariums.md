@@ -73,7 +73,7 @@ terrarium:
 
 - **`creatures`**：继承和覆盖规则跟单独的生物一样。每只生物另外还有 `channels.listen` / `channels.can_send`，以及可选的 `output_wiring`。
 - **`channels`**：按名字声明，可以带一句可选的说明。所有频道都是广播：每个收听者都收得到每一条。引擎这一层没有队列、也没有“取走即消费”的模式。
-- **`output_wiring`**：每只生物一份目标列表，这只生物每轮结束的输出自动发给它们。见[输出转发](#输出接线)。
+- **`output_wiring`**：每只生物一份目标列表，这只生物每轮结束的输出自动发给它们。见[输出转发](#输出转发)。
 - **`root`**：可选，面向用户、被提升来管理团队的那只生物，见下文。kt-biome 不带单独的 `root` 生物，每个生态瓶自带自己的 `prompts/root.md`。
 
 字段参考：[配置文件参考](../reference/configuration.md)。
@@ -189,12 +189,12 @@ kt ui @kt-biome/terrariums/swe_team
 
 ## 带领团队的特权生物（`root:`）
 
-配方的 `root:` 关键字把团队里的一只生物提升为[特权生物](../concepts/glossary.md#privileged-node--特权节点)。它在团队内部管理团队，而不是从外面：
+配方的 `root:` 关键字把团队里的一只生物提升为[特权生物](../concepts/glossary.md#privileged-node--特权生物)。它在团队内部管理团队，而不是从外面：
 
 - 自动收听团队里的所有频道。
 - 接收 `report_to_root` 频道，其他每只生物都接好了能在里面发言。
 - 和每只特权生物一样，能在团队的任何频道发言，不用写 `can_send`。
-- 能对整个团队使用[团队工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
+- 能对整个团队使用[团队工具](../concepts/glossary.md#group-tools--团队工具)。其他成员有同样的工具，只能用在自己那支队伍上。
 - 提示词里会自动多一段生成的团队现状：现在有哪些生物和频道、谁收听谁发言、输出转发给了谁；团队结构一变就更新。
 - 在 TUI/CLI 模式下运行生态瓶时，面向用户的就是它。
 
@@ -303,7 +303,7 @@ asyncio.run(main())
     can_send: [team_chat]
 ```
 
-条目的完整写法见[配置文件参考的输出转发一节](../reference/configuration.md#输出接线)。主要的属性：
+条目的完整写法见[配置文件参考的输出转发一节](../reference/configuration.md#输出转发)。主要的属性：
 
 - **`to: <creature-name>`** 指同一个生态瓶里的另一只生物。
 - **`to: root`** 是一个特殊字符串，指向配方 `root:` 关键字指定的那只特权生物。适合发生命周期通知：即使 root 本来不在听任何频道，也看得到这个事件。
