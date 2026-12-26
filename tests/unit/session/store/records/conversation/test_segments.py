@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import (
+    forget_whole,
     load_records,
     unreadable_rows,
 )
@@ -43,10 +44,10 @@ def test_a_conversation_is_put_together_from_its_parts(saved):
 
 
 def test_what_others_share_stays_when_one_is_forgotten(saved):
-    del saved.conversation["a"]
+    forget_whole(saved.state, saved.conversation, "a")
     assert saved.load_conversation("a") is None
     assert saved.load_conversation("b") == SAID
-    del saved.conversation["b"]
+    forget_whole(saved.state, saved.conversation, "b")
     assert not saved.messages[f"c:{NAME}"]
 
 

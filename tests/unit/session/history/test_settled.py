@@ -4,8 +4,8 @@ import copy
 
 import pytest
 
-from kohakuterrarium.session.conversation import message_history as history
 from kohakuterrarium.session.history import replay as session_history
+from kohakuterrarium.session.history import settled as history
 
 
 def _event(event_id, kind, identity, turn, **extra):

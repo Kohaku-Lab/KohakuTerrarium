@@ -214,6 +214,7 @@ async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(stores
     job = await manager.spawn("worker", "find it")
     await asyncio.wait_for(llm.asked.wait(), 10)
 
+    await old.run(lambda: None)
     # What a KT that is killed now leaves behind.
     left = _saved(old, job)
     assert (left["task"], left["status"]) == ("find it", "running")

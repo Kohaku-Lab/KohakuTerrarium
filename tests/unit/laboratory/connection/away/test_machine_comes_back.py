@@ -173,12 +173,11 @@ class _Journey:
             == list(texts),
             timeout=10,
         )
+        [creature] = self.one.engine.list_creatures()
+        there = creature.agent.session_store.load_conversation("bay")
+        assert texts[-1] in [message["content"] for message in there]
         await wait_until(
-            lambda: texts[-1]
-            in [
-                m["content"]
-                for m in store(self.session_id).load_conversation("bay") or ()
-            ],
+            lambda: store(self.session_id).load_conversation("bay") == there,
             timeout=10,
             what="the conversation in the copy",
         )

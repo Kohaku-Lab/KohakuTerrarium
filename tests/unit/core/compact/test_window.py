@@ -42,7 +42,10 @@ def _host(turns=6, chars=3500):
     for index in range(turns):
         conv.append("user", f"u{index} " + "x" * chars)
         conv.append("assistant", f"a{index}")
-    host = types.SimpleNamespace(conversation=conv, registry=Registry())
+    host = types.SimpleNamespace(
+        conversation=conv, registry=Registry(), answer_stands=asyncio.Event()
+    )
+    host.answer_stands.set()
 
     async def request_messages():
         messages = conv.to_messages(slips=True)
