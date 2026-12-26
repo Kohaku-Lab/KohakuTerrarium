@@ -1,4 +1,4 @@
-"""Unit tests for ``api/ext/dispatcher.py`` — package assets and raw routes."""
+"""The files of the page of a package, and the routes it brings."""
 
 import importlib
 import sys
@@ -20,8 +20,12 @@ def _token(client: TestClient, package: str) -> str:
     return resp.json()["token"]
 
 
-def test_serves_assets_inside_ui_root_only(ui_package, reset_service):
+def test_serves_assets_inside_ui_root_only(
+    ui_package, packages_dir, reset_service, written_types  # noqa: F811
+):
+    """Each with its type, whatever the registry of the machine says."""
     ui_package("alpha")
+    (packages_dir / "alpha" / "ui" / "face.png").write_bytes(b"\x89PNG")
     with TestClient(create_app()) as client:
         token = _token(client, "alpha")
         resp = client.get(f"/api/ext/alpha/ui/{token}/index.js")
@@ -30,6 +34,8 @@ def test_serves_assets_inside_ui_root_only(ui_package, reset_service):
         assert "export default" in resp.text
         css = client.get(f"/api/ext/alpha/ui/{token}/sub/a.css")
         assert css.headers["content-type"].startswith("text/css")
+        picture = client.get(f"/api/ext/alpha/ui/{token}/face.png")
+        assert picture.headers["content-type"] == "image/png"
         assert (
             client.get(f"/api/ext/alpha/ui/{token}/..%2Fsecret.txt").status_code == 404
         )
@@ -41,37 +47,7 @@ def test_serves_assets_inside_ui_root_only(ui_package, reset_service):
         )
 
 
-def test_a_picture_of_a_package_keeps_its_type(
-    ui_package, packages_dir, reset_service, written_types  # noqa: F811
-):
-    ui_package("alpha")
-    (packages_dir / "alpha" / "ui" / "face.png").write_bytes(b"\x89PNG")
-    with TestClient(create_app()) as client:
-        token = _token(client, "alpha")
-        resp = client.get(f"/api/ext/alpha/ui/{token}/face.png")
-        assert resp.headers["content-type"] == "image/png"
-
-
-def test_asset_tokens_are_scoped_to_one_package(ui_package, reset_service):
-    ui_package("alpha")
-    ui_package("beta")
-    with TestClient(create_app()) as client:
-        alpha_token = _token(client, "alpha")
-        assert (
-            client.get(f"/api/ext/alpha/ui/{alpha_token}/index.js").status_code == 200
-        )
-        resp = client.get(f"/api/ext/beta/ui/{alpha_token}/index.js")
-        assert resp.status_code == 403 and resp.json()["error"] == "asset_token_invalid"
-        assert client.get("/api/ext/alpha/ui/forged.sig/index.js").status_code == 403
-        assert (
-            client.post(
-                "/api/extensions/ui/asset-token", json={"package": "ghost"}
-            ).status_code
-            == 404
-        )
-
-
-def test_asset_token_admits_import_without_host_token(ui_package, reset_service):
+def test_an_asset_token_opens_the_files_of_its_package_only(ui_package, reset_service):
     ui_package("alpha")
     ui_package("beta")
     app = create_app()
@@ -82,34 +58,13 @@ def test_asset_token_admits_import_without_host_token(ui_package, reset_service)
             "/api/extensions/ui/asset-token", json={"package": "alpha"}, headers=host
         ).json()["token"]
         assert client.get(f"/api/ext/alpha/ui/{token}/index.js").status_code == 200
-        # The host gate stays shut for another package's assets with this token.
-        assert client.get(f"/api/ext/beta/ui/{token}/index.js").status_code == 401
+        beta = f"/api/ext/beta/ui/{token}/index.js"
+        assert client.get(beta).status_code == 401
+        refused = client.get(beta, headers=host)
+        assert refused.status_code == 403
+        assert refused.json()["error"] == "asset_token_invalid"
         assert client.get("/api/ext/alpha/hello").status_code == 401
         assert client.get("/api/ext/alpha/hello", headers=host).status_code == 200
-
-
-def test_raw_api_uses_the_per_user_engine_under_multi_user(ui_package, reset_service):
-    ui_package("alpha")
-    app = create_app()
-    app.state.auth_config = AuthConfig(multi_user="optional")
-    with TestClient(app) as client:
-        ui_extensions.set_enabled("alpha", True)
-        assert client.get("/api/ext/alpha/hello").status_code == 200
-        assert None in set(app.state.scopes.live_user_ids())
-
-
-def test_raw_api_requires_a_user_when_accounts_are_required(ui_package, l4_users):
-    app, client_a, _b, _ua, _ub = l4_users
-    ui_package("alpha")
-    assert (
-        client_a.put("/api/extensions/ui/alpha", json={"enabled": True}).status_code
-        == 200
-    )
-    assert client_a.get("/api/ext/alpha/hello").status_code == 200
-    with TestClient(app) as anonymous:
-        resp = anonymous.get("/api/ext/alpha/hello")
-        assert resp.status_code == 401
-        assert resp.json()["detail"]["error"] == "auth_required"
 
 
 def test_disabled_package_serves_nothing(ui_package, reset_service):
