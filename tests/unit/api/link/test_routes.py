@@ -221,6 +221,9 @@ class TestCalls:
             case "active creatures":
                 path = f"/api/sessions/active/{sid}/creatures/{guest}"
                 assert client.delete(path).is_success
+                # Its key is gone at once, not only when it is used again.
+                asked = client.get(f"/api/sessions/{sid}/guests")
+                assert asked.json()["guests"] == []
         refused = call(client, seat["key"], "who")
         assert refused.status_code == 403
         assert refused.json()["detail"]["code"] == "link_void"

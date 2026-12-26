@@ -51,8 +51,10 @@ async def test_requests_that_come_together_get_one_node():
         return shared_node()
 
     with ThreadPoolExecutor(8) as threads:
-        assert len({id(node) for node in threads.map(ask, range(8))}) == 1
+        nodes = [*threads.map(ask, range(8))]
+    assert len({id(node) for node in nodes}) == 1
     await stop_shared()
+    assert shared_node() is not nodes[0], "one that stopped is not used again"
 
 
 async def test_with_accounts_nobody_gets_the_shared_node():

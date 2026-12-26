@@ -13,6 +13,8 @@ from kohakuterrarium.api.routes.persistence.resume import (
     remote_transfer as transfer_mod,
 )
 from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
+from kohakuterrarium.laboratory.file_transfer import FileTransferSourceError
+from kohakuterrarium.session.building import BUILDING_SUFFIX
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
@@ -101,6 +103,23 @@ async def test_a_worker_that_cannot_read_the_file_is_not_sent_it(tmp_path):
     assert refused.value.status_code == 409
 
 
+async def test_a_file_that_cannot_be_read_is_no_fault_of_the_worker(
+    tmp_path, monkeypatch
+):
+    async def unreadable(*_args, **_options):
+        raise FileTransferSourceError("source close failed")
+
+    monkeypatch.setattr(transfer_mod, "stream_write_path", unreadable)
+    with pytest.raises(HTTPException, match="source close failed") as failed:
+        await transfer_mod.push_and_resume_member(
+            host=_Host(),
+            request=_request_without_mirror(),
+            path=_saved(tmp_path / "s.kohakutr"),
+            on_node="w1",
+        )
+    assert failed.value.status_code == 404
+
+
 _WRITE_AND_DIE = """
 import os, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
@@ -136,4 +155,4 @@ async def test_what_is_only_in_the_log_is_sent_too(tmp_path):
     arrived.write_bytes(sent)
     with closing(sqlite3.connect(arrived)) as db:
         assert db.execute("SELECT x FROM late").fetchall() == [("in the log only",)]
-    assert [one.name for one in tmp_path.glob("whole-*")] == []
+    assert [one.name for one in tmp_path.glob(f"*{BUILDING_SUFFIX}*")] == []

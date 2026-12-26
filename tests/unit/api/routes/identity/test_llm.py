@@ -1,5 +1,7 @@
 """Providers, presets and the default model over HTTP, on the files of the user."""
 
+from dataclasses import replace
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,6 +12,7 @@ from kohakuterrarium.llm.discovery import cache as catalog_cache
 from kohakuterrarium.llm.discovery import discovery
 from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles import resolve as profiles
+from kohakuterrarium.studio.identity.llm import profiles as studio_profiles
 
 
 @pytest.fixture
@@ -96,6 +99,21 @@ def test_the_dialect_that_was_chosen_wins_over_that_of_the_address(client, monke
         assert client.post("/backends", json={**relay, **sent}).is_success
         row = _backend(client, "relay")
         assert (row["api_dialect"], row["effective_api_dialect"]) == (chosen, used)
+
+
+def test_a_dialect_that_another_program_saved_meanwhile_stays(client, monkeypatch):
+    save = studio_profiles.save_profile
+
+    def save_after_the_other(record, **said):
+        save(replace(record, api_dialect="anthropic"))
+        save(record, **said)
+
+    assert client.post("/profiles", json={**PRESET, "api_dialect": "gemini"}).is_success
+    monkeypatch.setattr(studio_profiles, "save_profile", save_after_the_other)
+    assert client.post("/profiles", json=PRESET).is_success
+    rows = client.get("/profiles").json()["profiles"]
+    [row] = [row for row in rows if row["name"] == PRESET["name"]]
+    assert row["api_dialect"] == "anthropic"
 
 
 def test_new_draft_cannot_replace_a_preset_saved_in_another_window(client):

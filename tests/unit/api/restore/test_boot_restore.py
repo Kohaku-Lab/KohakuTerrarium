@@ -159,6 +159,16 @@ async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
             assert (await asyncio.wait_for(asked, 10)).status_code == status
 
 
+async def test_a_restore_that_fails_leaves_a_server_without_sessions(monkeypatch):
+    async def fails(*_):
+        raise RuntimeError("the list cannot be read")
+
+    monkeypatch.setattr(boot_restore, "restore_live_sessions", fails)
+    app = create_app()
+    assert await boot_restore.restore_on_boot(app) == []
+    assert app.state.restore_outcomes == []
+
+
 def _left_by_an_earlier_boot(folder, *names):
     """Saved sessions that ran, each with its row; the last went on in the first."""
     paths = []
