@@ -1302,7 +1302,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，按包里的名字解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：联系 Gems 用的[聊天软件](../guides/custom-modules.md#聊天应用)。 |
-| `voice_services` | list | `[{name, title?, module, class}]`：听用户说话或朗读的[服务](../guides/custom-modules.md#语音服务) |
+| `voice_services` | list | `[{name, title?, module, class}]`：听写语音或朗读的[服务](../guides/custom-modules.md#语音服务) |
 | `stickers` | list | `[{name, path}]`：[贴纸包](../guides/stickers.md#自己的贴纸包)，每个是带 `stickers.json` 的文件夹。 |
 | `llm_backends` | list | 增加 `backend_type` 的 [LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)。 |
 | `ui` | dict | 网页界面的部分。见 [UI 扩展](../guides/ui-extensions.md)。 |
