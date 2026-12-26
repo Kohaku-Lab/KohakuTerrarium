@@ -62,4 +62,21 @@ def keep_running(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
     return record.removed_creatures.withdraw_sessions(record.team_of(service, graph_id))
 
 
-__all__ = ["END", "STOP", "absent_sessions", "keep_running", "stop_later"]
+async def called_off(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
+    """Have a session and its team go on that were to stop; whether they were.
+
+    A stop that their machine is just carrying out ends first.
+    """
+    record = record_of(service)
+    team = record.team_of(service, graph_id)
+    return await record.removed_creatures.call_off_sessions(team)
+
+
+__all__ = [
+    "END",
+    "STOP",
+    "absent_sessions",
+    "called_off",
+    "keep_running",
+    "stop_later",
+]
