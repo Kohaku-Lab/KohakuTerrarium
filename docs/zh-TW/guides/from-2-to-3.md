@@ -84,9 +84,9 @@ subagents:
     tools: [read]
 ```
 
-工具名稱保留舊的，同一份設定兩個版本都能用。簡寫 `- read` 要 3.0 才行：2.2.7 只讀得懂 `{ name: read, type: builtin }`。
+工具名稱保留舊的，同一份設定兩個版本都能用。簡寫 `- read` 要 3.0 才行：2.2.7 至少要寫 `{ name: read }`。
 
-生物不再為頻道的每則訊息開一輪。有 `@名字` 或回覆是給它的、只有它在聽，或使用者在頻道講話時，它馬上讀；其他的晚點一起讀。團隊需要每則訊息都讓所有生物開一輪的話，在頻道加一行：
+生物不再為頻道的每則訊息開一輪。有 `@名字` 或回覆是給它的、只有它在聽，或使用者在它最近講過話的頻道裡講話時，它馬上讀；其他的晚點一起讀。團隊需要每則訊息都讓所有生物開一輪的話，在頻道加一行：
 
 ```yaml
 channels:
@@ -109,14 +109,14 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
     return {**args, "k": 5}
 ```
 
-有些文件從沒提過的輔助函式拿掉了：
+有些輔助函式拿掉了，2.2 的指南和參考頁都沒提過它們：
 
 | 拿掉的 | 改用 |
 |---|---|
 | `utils.async_utils`：`run_with_timeout`、`to_thread`、`gather_with_concurrency`、`first_result`、`retry_async`、`collect_async_iterator`、`AsyncQueue` | `asyncio.wait_for`、`asyncio.to_thread`、`asyncio.Semaphore` 和 `asyncio.wait`，或自己寫幾行 |
 | `utils.logging`：`suppress_logging`、`restore_logging`、`disable_colors` | 標準的 `logging` 模組 |
 | `modules.subagent`：`InteractiveSubAgent`、`InteractiveOutput`、`ContextUpdate` | 沒有替代：sub-agent 回答給叫它的生物 |
-| `llm.codex.auth.oauth_login` | 沒有替代；測試裡要換掉它時，給 `monkeypatch.setattr` 加 `raising=False` |
+| `llm.codex.auth.oauth_login` | `llm.codex.sign_in.flow.oauth_login`，參數都要寫名稱；測試裡要換掉舊的那個時，給 `monkeypatch.setattr` 加 `raising=False` |
 | `core.conversation.sanitize` | 沒有替代：請求裡的每個工具呼叫本來就會有回答 |
 | controller 的 `push_event` 和 `push_event_sync` | 外掛裡用 `context.inject_event(event)`，2.2 和 3.0 都能用；其他地方用 `agent.post_event(event)` |
 
@@ -138,9 +138,11 @@ Hook 拿到的訊息和 2.2 一樣，是自己的一份字典，這裡不用改�
 
 有三件事不會出錯，但行為不一樣：
 
+- 沒寫 `execution_mode` 的工具類別會直接執行，那一輪會等它的結果；在 2.2 是在背景執行。要跑好幾分鐘的工具，請寫 `execution_mode = ExecutionMode.BACKGROUND`。用 `@kohakuterrarium.tool` 寫的函式，在 2.2 就是直接執行。
 - 外掛呼叫 `context.inject_event(event)` 時，閒著的生物會醒來，開始一輪。在 2.2，事件會等到下一輪才被讀到。
 - 你的程式放進 `context.session.scratchpad` 的東西，用名稱還是找得到，但模型列出筆記時看不到了。請在工具的回答裡講出名稱。
-- `pre_llm_call` 如果在靠前面的地方放會變的文字（例如系統提示詞後面放時間），還是能用，但供應商每次都要重讀整段對話。請加在最後一則訊息上。
+
+`pre_llm_call` 如果在靠前面的地方放會變的文字（例如系統提示詞後面放時間），跟 2.2 一樣能用，但供應商每次都要重讀整段對話。請加在最後一則訊息上。
 
 測試裡如果預期內建的 `explore` 或 `critic` 是 `max_turns == 14`，會失敗：它們沒有固定輪數。
 
@@ -170,7 +172,7 @@ async def bots(engine=Depends(current_engine)):
 
 ## Python 程式
 
-2.2.7 裡十二個不需要 Discord 機器人的範例程式，在 3.0 用同樣的呼叫都能跑，其中一個要先做這裡第一項修改：
+2.2.7 裡十二個不需要 Discord 機器人的範例程式，用到的呼叫在 3.0 全都還在，其中一個要做這裡第一項修改：
 
 <!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
@@ -192,7 +194,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 ## 用 pip 更新之後
 
-KT 3.0 用的是 `pymupdf` 1.x。2.2 沒有限制 `pymupdf` 的版本，而 `pymupdf` 2.x 會多帶大約 60 MB 的函式庫，KT 用不到。更新時 `pymupdf` 會退回 1.x，那些函式庫則留在原地，所以 pip 會說：
+KT 3.0 用的是 `pymupdf` 1.x。2.2 沒有給 `pymupdf` 設版本上限，而 `pymupdf` 2.x 會多帶大約 60 MB 的函式庫，KT 用不到。更新時 `pymupdf` 會退回 1.x，那些函式庫則留在原地，所以 pip 會說：
 
 ```text
 pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is incompatible.
@@ -228,6 +230,6 @@ pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is inco
 1. 設定裡保留舊工具名稱，每一項都用完整寫法。
 2. 程式比對名稱時兩個都要認。
 3. 寫 `framework: ">=2.2.0,<4.0.0"`。
-4. 兩個版本各跑一次你的測試，各在自己的虛擬環境，再用 3.0 跑 `kt validate`。2.2 沒有這個指令，那邊用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物建一次。
+4. 兩個版本各跑一次你的測試，各在自己的虛擬環境，再用 3.0 跑 `kt validate`。2.2 沒有檢查套件的指令：`kt doctor <資料夾>` 可以用你設好的模型建一隻生物；沒有模型的話，用 `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")` 把生物建一次。
 
 套件需要只有 3.0 才有的東西時，發一個寫 `>=3.0.0,<4.0.0` 的新版本，保留最後一個給 2.2 的版本 tag。`kt install @your-package` 會挑版本範圍包含目前 KohakuTerrarium 的最新版。
