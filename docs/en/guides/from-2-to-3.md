@@ -209,8 +209,12 @@ only until you open it. Workers connect as before.
 |---|---|---|
 | `kohakuterrarium-all.service` | only this computer opens the page | open: put `KT_HTTP_HOST=0.0.0.0` into `/etc/kohakuterrarium/all.env` and restart the service |
 | your own unit or script with `kt host` or `api.main` and no `--host` | only this computer opens the page | open: add `--host 0.0.0.0` |
-| `kohakuterrarium-host.service` | open as before, because its unit file names the address | close: change `--host 0.0.0.0` to `--host 127.0.0.1` in the unit file |
+| `kohakuterrarium-host.service` | open as before, because its unit file names the address | close: change `--host 0.0.0.0` to `--host 127.0.0.1` in the unit file, then `sudo systemctl daemon-reload` and restart the service |
 | a container with `-p 8001:8001` | open as before | close: `-p 127.0.0.1:8001:8001` |
+
+`sudo kt service status --all` (or `--host`) says who can open the page. Running
+`kt service install --host` again over a service of 2.2 also makes the page one for this
+computer only, unless you add `--http-host 0.0.0.0`.
 
 Without a login, anyone who reaches an open page can run commands on the computer. Set a
 [login](authentication.md) before you open it.

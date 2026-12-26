@@ -57,9 +57,7 @@ def _install_kt_as(monkeypatch, program: str) -> None:
 
 
 def _units(home: str) -> list[dict[str, list[str]]]:
-    host = service._render_host_unit(
-        home_dir=home, http_host="::", http_port=9001, lab_bind="::1:9100"
-    )
+    host = service._render_host_unit(home_dir=home, http_port=9001, lab_bind="::1:9100")
     return [
         _lines(host),
         _lines(service._render_client_unit(home_dir_base=home)),
@@ -143,23 +141,81 @@ def test_workers_of_the_system_leave_nothing_behind(tmp_path, monkeypatch, capsy
     assert not state.exists() or not [*state.rglob("*")]
 
 
-@pytest.mark.parametrize("given", [None, "0.0.0.0"])
-def test_a_page_is_open_to_others_only_when_the_installer_was_told(
-    tmp_path, monkeypatch, given
+OPEN = "Other computers can open"
+CLOSED = "Only this computer can open"
+FROM_2_2 = "KT 2.2 set that"
+
+
+@pytest.mark.parametrize(
+    ("unit", "env", "options", "page", "told"),
+    [
+        ("", "", "", "", (CLOSED,)),
+        ("", "", "--http-host 0.0.0.0", "0.0.0.0", (OPEN,)),
+        # What 2.2 wrote for everybody is no choice; what it did not write is one.
+        ("--host 0.0.0.0", "", "", "", (FROM_2_2, CLOSED)),
+        ("--host 0.0.0.0", "KT_HTTP_HOST=0.0.0.0", "", "0.0.0.0", (OPEN,)),
+        ("--host 0.0.0.0", "", "--http-host 0.0.0.0", "0.0.0.0", (OPEN,)),
+        ("--host 10.0.0.5", "", "", "10.0.0.5", (OPEN,)),
+        ("--host 127.0.0.1", "", "", "127.0.0.1", (CLOSED,)),
+        ("", "# mine\nKT_HTTP_HOST=::", "", "::", (OPEN,)),
+    ],
+)
+def test_a_new_install_keeps_the_addresses_somebody_gave(
+    tmp_path, monkeypatch, capsys, unit, env, options, page, told
 ):
     _install_kt_as(monkeypatch, "/bin/sh")
-    option = ["--http-host", given] if given else []
-    written = {}
-    for role, install in (
-        ("--host", service._install_host),
-        ("--all", service._install_all),
-    ):
-        args = build_parser().parse_args(["service", "install", role, *option])
-        assert install(args, out_dir=tmp_path, install=False) == 0
-    for file in tmp_path.iterdir():
-        written[file.name] = file.read_text(encoding="utf-8")
-    [start] = _lines(written["kohakuterrarium-host.service"])["ExecStart"]
-    assert ("--host 0.0.0.0 " in start) is bool(given)
-    assert "--lab-bind 0.0.0.0:8100 " in start
-    # The other one starts with what its settings file says.
-    assert ("KT_HTTP_HOST=0.0.0.0" in written.get("all.env", "")) is bool(given)
+    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
+        monkeypatch.setattr(service, name, tmp_path)
+    monkeypatch.setattr(service, "_systemctl", lambda *_: 0)
+    monkeypatch.setattr(service, "_print_restart", lambda _units: None)
+    monkeypatch.setattr(service, "_require_linux", lambda: None)
+    monkeypatch.setattr(service, "_require_root", lambda _role: None)
+    unit_file, env_file = tmp_path / service.UNIT_HOST, tmp_path / service.ENV_HOST
+    if unit:
+        start = f"/bin/kt serve start \\\n    {unit} --port 9001 \\\n"
+        start += "    --lab-bind 127.0.0.1:8100"
+        unit_file.write_text(f"[Service]\nExecStart={start}\n", encoding="utf-8")
+    env_file.write_text(f"{env}\nKT_LOG_LEVEL=DEBUG\n", encoding="utf-8")
+
+    home = f"--home-dir {(tmp_path / 'home').as_posix()}"
+    words = f"service install --host {home} {options}".split()
+    assert service.service_cli(build_parser().parse_args(words)) == 0
+    [start] = _lines(unit_file.read_text(encoding="utf-8"))["ExecStart"]
+    port, workers = (9001, "127.0.0.1") if unit else (8001, "0.0.0.0")
+    assert f"foreground --port {port} --lab-bind {workers}:8100 " in start
+    settings = env_file.read_text(encoding="utf-8")
+    assert settings.count("KT_HTTP_HOST=") == bool(page)
+    assert f"KT_HTTP_HOST={page}\n" in settings or not page
+    assert "KT_LOG_LEVEL=DEBUG\n" in settings and ("# mine" in env) == (
+        "# mine" in settings
+    )
+    shown = capsys.readouterr().out
+    assert [line for line in (FROM_2_2, OPEN, CLOSED) if line in shown] == list(told)
+
+    status = build_parser().parse_args(["service", "status", "--host"])
+    assert service.service_cli(status) == 0
+    assert told[-1] in capsys.readouterr().out
+
+
+def test_the_status_reads_what_the_service_will_start_with(
+    tmp_path, monkeypatch, capsys
+):
+    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
+        monkeypatch.setattr(service, name, tmp_path)
+    monkeypatch.setattr(service, "_systemctl", lambda *_: 3)
+    monkeypatch.setattr(service, "_require_linux", lambda: None)
+    status = build_parser().parse_args(["service", "status", "--all"])
+
+    def shown() -> str:
+        assert service.service_cli(status) == 3
+        return capsys.readouterr().out.strip()
+
+    assert shown() == ""
+    unit = f"[Service]\nWorkingDirectory={tmp_path}\nExecStart=/bin/kt-aio\n"
+    (tmp_path / service.UNIT_ALL).write_text(unit, encoding="utf-8")
+    assert "KT_HTTP_HOST=0.0.0.0" in shown() and CLOSED not in shown()[1:]
+    settings = tmp_path / "all.yaml"
+    settings.write_text("http: {host: 0.0.0.0}\n", encoding="utf-8")
+    assert OPEN in shown() and "all.yaml" in shown()
+    (tmp_path / service.ENV_ALL).write_text("KT_HTTP_HOST='127.0.0.1'\n", "utf-8")
+    assert CLOSED in shown() and "all.env" in shown()

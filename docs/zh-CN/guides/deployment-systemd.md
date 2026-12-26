@@ -165,7 +165,7 @@ cat ./kohakuterrarium-host.service
 
 ## 换设置
 
-换一个 Token 或地址，再运行一次 `kt service install`，新设置就写进去了。正在运行的服务要重启后才用新的，重启命令会打印出来。同一台机器上的所有 worker 共用 `client.env`：
+换一个 Token 或地址，再运行一次 `kt service install`，新设置就写进去了。正在运行的服务要重启后才用新的，重启命令会打印出来。没有另外给的地址和端口保持原样，你自己加在 `/etc/kohakuterrarium/` 里的设置也会留着。例外是 2.2 写的 `--host 0.0.0.0`：那是 2.2 的默认值，不会沿用，安装时会告诉你。同一台机器上的所有 worker 共用 `client.env`：
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
@@ -176,9 +176,11 @@ sudo systemctl restart 'kohakuterrarium-client@*.service'
 ## 状态和日志
 
 ```bash
-sudo systemctl status kohakuterrarium-host.service
+sudo kt service status --host
 sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ```
+
+`kt service status` 最后一行会说谁能打开网页。
 
 `--output cat` 去掉 systemd 给每行加的元数据，KohakuTerrarium 的日志按原样显示。写进 journal 之前，[Token 过滤器](../reference/cli.md)会把 `?token=...` 查询串和 JSON 里的 `"token"` 键都打码，所以排查问题时可以放心把 `journalctl` 的输出发给别人。
 

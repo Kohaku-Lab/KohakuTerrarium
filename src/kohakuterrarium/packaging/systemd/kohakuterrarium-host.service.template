@@ -10,7 +10,7 @@ Type=simple
 RuntimeDirectory=kohakuterrarium-host
 EnvironmentFile=-/etc/kohakuterrarium/host.env
 ExecStart={kt_bin} serve start --mode lab-host --foreground \
-    {page}--port {http_port} \
+    --port {http_port} \
     --lab-bind {lab_bind} \
     --home-dir {home_dir}
 Restart=on-failure

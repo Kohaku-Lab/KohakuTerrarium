@@ -196,7 +196,10 @@ Ansible / Chef / Salt instead of running the installer on each box.
 
 `kt service install` again with another token or address writes the new settings. A
 service that runs keeps the old ones until you restart it; the command for that is
-printed. All workers of one computer share `client.env`:
+printed. Addresses and ports you do not give again stay as they were, and so does what you
+added to the files in `/etc/kohakuterrarium/`. The exception is the `--host 0.0.0.0` of a
+unit from 2.2: it was the default there, so it is not taken over, and the installer says so.
+All workers of one computer share `client.env`:
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
@@ -205,9 +208,11 @@ sudo systemctl restart 'kohakuterrarium-client@*.service'
 ## Status + logs
 
 ```bash
-sudo systemctl status kohakuterrarium-host.service
+sudo kt service status --host
 sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ```
+
+The last line of `kt service status` says who can open the page.
 
 The `--output cat` flag drops systemd's per-line metadata so the
 KohakuTerrarium logs render as-is. The

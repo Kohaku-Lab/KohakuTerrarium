@@ -180,8 +180,10 @@ await engine.connect(alice, bob, channel="a_to_b")
 |---|---|---|
 | `kohakuterrarium-all.service` | 只有這台電腦打得開網頁 | 開放：把 `KT_HTTP_HOST=0.0.0.0` 寫進 `/etc/kohakuterrarium/all.env`，再重新啟動服務 |
 | 你自己的 unit 或腳本，用 `kt host` 或 `api.main` 而沒有 `--host` | 只有這台電腦打得開網頁 | 開放：加上 `--host 0.0.0.0` |
-| `kohakuterrarium-host.service` | 跟以前一樣開放，因為 unit 檔裡寫了位址 | 只留給這台電腦：把 unit 檔裡的 `--host 0.0.0.0` 改成 `--host 127.0.0.1` |
+| `kohakuterrarium-host.service` | 跟以前一樣開放，因為 unit 檔裡寫了位址 | 只留給這台電腦：把 unit 檔裡的 `--host 0.0.0.0` 改成 `--host 127.0.0.1`，執行 `sudo systemctl daemon-reload` 再重新啟動服務 |
 | 用 `-p 8001:8001` 的 container | 跟以前一樣開放 | 只留給這台電腦：`-p 127.0.0.1:8001:8001` |
+
+`sudo kt service status --all`（或 `--host`）會說誰打得開網頁。在 2.2 的服務上再跑一次 `kt service install --host`，網頁同樣會變成只有這台電腦打得開，除非加上 `--http-host 0.0.0.0`。
 
 沒有登入時，連得到網頁的人都能在這台電腦上執行指令。開放之前，先設[登入](authentication.md)。
 
