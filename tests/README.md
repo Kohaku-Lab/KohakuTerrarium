@@ -363,8 +363,12 @@ with a home of its own.
 
 When an e2e test fails, its report has the end of the log of each KT process it started
 through `_kt.py`, the requests that were open then, by route and age, with the lines of KT
-they waited in, and those of its pages (`tests/e2e/_words.py`). Whoever starts one in
-another way passes `telling(log, env)` and calls `started`.
+they waited in (`tests/e2e/_words.py`). Whoever starts one in another way passes
+`telling(log, env)` and calls `started`.
+
+A page with a `route` and a listener on its requests (`page.on("request", …)` or its end)
+stands still while Python sleeps, as in `wait_until_sync`: after a few requests none gets
+through any more. Such a test waits with `page.wait_for_timeout` or has no listener.
 
 | File | Journey (one fat test) |
 |---|---|
