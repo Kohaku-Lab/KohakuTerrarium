@@ -38,12 +38,14 @@ test('every link of every page leads to a page, a file, a redirect or a heading 
   const moved = (await read('_redirects')).trim().split('\n').map((line) => line.split(' ')[0])
   const ids = new Map()
   const dead = []
+  const strange = new Set()
   const pages = [...files].filter((name) => name.endsWith('.html'))
   const idsOf = async (name) => {
     if (!ids.has(name)) ids.set(name, new Set([...(await read(name)).matchAll(/ id="([^"]+)"/g)].map((match) => match[1])))
     return ids.get(name)
   }
   for (const name of pages) {
+    for (const [, address] of (await read(name)).matchAll(/<[a-z][^<>]*? (?:href|src)="([^"]*)"/g)) if (!/^(?:\/|#|https?:\/\/|mailto:|data:)/.test(address)) strange.add(address)
     for (const [, address] of (await read(name)).matchAll(/ (?:href|src)="((?:\/|#)[^"]*)"/g)) {
       const [route, hash] = decodeURI(address).split('#')
       const target = !route ? name : [route.slice(1), `${route.slice(1)}.html`, `${route.slice(1)}/index.html`].find((entry) => files.has(entry) && path.extname(entry))
@@ -53,6 +55,7 @@ test('every link of every page leads to a page, a file, a redirect or a heading 
     }
   }
   assert.deepEqual([...new Set(dead.map((entry) => entry.split(': ')[1]))], [])
+  assert.deepEqual([...strange], [])
 })
 
 test('no page loads anything from another host', async () => {
