@@ -113,6 +113,8 @@ The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/
 - **Docs, website and drawings alone**: a commit that changes nothing outside `docs/`, `site/` and `art/` runs the guards, the website job and one Linux job with the tests that read those folders, which [`scripts/ci_parts.py`](scripts/ci_parts.py) finds by what they name. When a newer commit of `main` is there by then, its run reads the same files and this one runs nothing
 - **Wheel build**: builds the wheel, installs it into a clean venv, runs `kt --help`, `kt app --help`, `kt-cli --help`, `kt-tui --help` and `kt shims status`
 
+Linux on ARM runs the unit and integration tests every night in [`linux-arm.yml`](.github/workflows/linux-arm.yml), apart from the matrix of a pull request.
+
 The files of a part, to run them on your computer: `python scripts/ci_parts.py 2-of-5 tests/unit tests/integration --without tests/unit/test_file_sizes.py tests/unit/test_dep_graph_lint.py --to part.txt`, then `pytest @part.txt`.
 
 A new push to a pull request cancels the run of the previous one. A macOS job can end as cancelled because GitHub had no runner for it; [`rerun-lost-jobs.yml`](.github/workflows/rerun-lost-jobs.yml) re-runs such jobs, up to three times, when nothing else in the run failed.
