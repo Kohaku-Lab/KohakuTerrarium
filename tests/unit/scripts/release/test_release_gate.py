@@ -141,3 +141,17 @@ def test_the_package_lists_start_no_build_of_the_site():
     messages = re.findall(r'git commit .*-m "([^"]*)"', "\n".join(pushes))
     assert messages
     assert all(message.lower().startswith("[cf-pages-skip]") for message in messages)
+
+
+def test_every_job_builds_the_commit_that_the_first_one_found():
+    """A branch can move during a run, and one release would be of two commits."""
+    taken = {
+        name: {
+            step.get("with", {}).get("ref")
+            for step in job.get("steps", [])
+            if str(step.get("uses")).startswith("actions/checkout@")
+        }
+        for name, job in JOBS.items()
+    }
+    assert taken.pop("meta") == {"${{ inputs.ref || github.ref }}"}
+    assert set().union(*taken.values()) == {"${{ needs.meta.outputs.sha }}"}
