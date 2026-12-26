@@ -18,6 +18,7 @@ from PIL import Image
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import LLMNotConfiguredError, NotFoundError
+from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.llm.profiles.resolve import save_backend
@@ -709,12 +710,23 @@ class TestGemsIntegration:
     async def _no_default_model(self, life: Life, minds: Minds, monkeypatch) -> None:
         """What it starts works with its own model where KT has none by default."""
 
-        def nothing_chosen(*_args: Any) -> None:
-            raise LLMNotConfiguredError("No LLM model configured")
+        build = agent_init.create_llm_provider
+
+        def nothing_chosen(config: Any, named: str | None = None) -> Any:
+            if named:
+                return build(config, named)
+            raise LLMNotConfiguredError(NO_MODEL_CHOSEN)
 
         life.ruby.session.creature.agent.switch_model(PRICED)
         known = {creature.creature_id for creature in life.engine.list_creatures()}
-        minds.gem = [call("kt_start", task="count it", title="Lent"), "It runs."]
+
+        def add(started: str) -> str:
+            word = re.search(r"helper_\w+", started)[0]
+            helper = {"with": str(life.folder / "helper"), "name": "second"}
+            args = json.dumps(helper)
+            return call("kt_change", action="add_creature", at=word, args=args)
+
+        minds.gem = [call("kt_start", task="count it", title="Lent"), add, "It runs."]
         with monkeypatch.context() as patch:
             patch.setattr(agent_init, "create_llm_provider", nothing_chosen)
             await life.ruby.session.creature.agent.inject_input("count", source="chat")
@@ -722,11 +734,16 @@ class TestGemsIntegration:
             await life.settled()
             # It hears that the work is finished.
             await life.pass_time(60)
-        (new,) = [
-            one for one in life.engine.list_creatures() if one.creature_id not in known
-        ]
-        assert new.agent.llm_identifier() == PRICED
-        said = new.agent.controller.conversation.snapshot_messages()
+        new = {
+            one.name: one.agent
+            for one in life.engine.list_creatures()
+            if one.creature_id not in known
+        }
+        assert {name: agent.llm_identifier() for name, agent in new.items()} == {
+            "Lent": PRICED,
+            "second": PRICED,
+        }
+        said = new["Lent"].controller.conversation.snapshot_messages()
         assert "Work finished: 42." in str(said[-1])
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:

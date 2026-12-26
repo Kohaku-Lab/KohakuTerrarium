@@ -9,6 +9,7 @@ from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change.actions import ACTIONS, Subject
 from kohakuterrarium.studio.manage.change.arguments import facts_of, prepared
 from kohakuterrarium.studio.manage.change.whole import of_whole
+from kohakuterrarium.studio.manage.send import lend_model
 from kohakuterrarium.studio.manage.targets import (
     Targets,
     saved_file,
@@ -77,6 +78,8 @@ async def change(
     if name == "model" and member.model:
         ready["was"] = member.model
     subject = Subject(view.id, view.word, member.graph_id, member.id, member.name)
+    if name == "add_creature":
+        ready["spare_model"] = caller.model
     if name in RUNNING_ONLY:
         book.unfollow(view, ends=name != "interrupt")
     if view.far:
@@ -89,6 +92,11 @@ async def change(
         )
     else:
         text = await ACTIONS[name](service, subject, ready)
+    if name == "add_creature" and caller.model:
+        known = {one.id for one in view.members}
+        now = await find_running(service, view.word) or view
+        added = [one for one in now.members if one.id not in known]
+        await lend_model(service, caller, now, added)
     if runs is None:
         stop = f"kt_change(action='stop', at={view.word!r})"
         text += (

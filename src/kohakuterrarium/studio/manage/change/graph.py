@@ -3,7 +3,8 @@
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import LLMNotConfiguredError, NotFoundError
+from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
 from kohakuterrarium.studio.node.sessions.here import is_session_here
@@ -16,7 +17,10 @@ from kohakuterrarium.terrarium.tools.across import later_text
 
 
 async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:
-    """Start a creature beside the one that is named, on the machine of that one."""
+    """Start a creature beside the one that is named, on the machine of that one.
+
+    ``args["spare_model"]`` is for one here for which nothing names a model.
+    """
     name, graph_id = args["name"], subject.graph_id
     channels = {way: args[way] for way in ("listen", "send")}
     if is_session_here(service, graph_id):
@@ -28,7 +32,13 @@ async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> 
             listen_channels=channels["listen"],
             send_channels=channels["send"],
         )
-        await lifecycle.add_creature(service, graph_id, config)
+        try:
+            await lifecycle.add_creature(service, graph_id, config)
+        except LLMNotConfiguredError as exc:
+            spare = args.get("spare_model")
+            if not spare or not str(exc).startswith(NO_MODEL_CHOSEN):
+                raise
+            await lifecycle.add_creature(service, graph_id, config, llm=spare)
     else:
         place = await brought_to(service, graph_homes(service)[graph_id], args["ref"])
         config = CreatureConfig(
