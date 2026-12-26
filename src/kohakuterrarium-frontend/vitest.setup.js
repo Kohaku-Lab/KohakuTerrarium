@@ -10,9 +10,9 @@ function installJsdomStorage(name) {
 installJsdomStorage("localStorage")
 installJsdomStorage("sessionStorage")
 
-// Tests switch languages without waiting for a file.
-const [{ LANGUAGES }, { loadAllTexts, loadLocale }] = await Promise.all([
-  import("./src/platform/i18n/languages.js"),
+// Every English text is here from the start. A test that shows another language loads it
+// first: `beforeAll(() => loadLocale("de"))`, or it reads English.
+const [{ loadAllTexts }] = await Promise.all([
   import("./src/platform/i18n/locales/index.js"),
   import("./src/platform/i18n/settingsTexts.js"),
   import("./src/platform/i18n/gemsTexts.js"),
@@ -20,7 +20,6 @@ const [{ LANGUAGES }, { loadAllTexts, loadLocale }] = await Promise.all([
   import("./src/platform/i18n/studioTexts.js"),
   import("./src/platform/i18n/deletionTexts.js"),
 ])
-await Promise.all(LANGUAGES.map(loadLocale))
 await loadAllTexts()
 
 // Vue ignores a click in the millisecond in which its listener was attached. A test that

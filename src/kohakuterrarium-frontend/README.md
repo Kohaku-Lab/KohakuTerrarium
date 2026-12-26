@@ -15,6 +15,12 @@ npm run build
 The dev server listens on this computer only. For a phone on your network: `npm run dev -- --host`. That
 opens the API with it, because the page passes `/api` and `/ws` on.
 
+What a test file asks for is what it pays for, 860 times in a whole run:
+
+- `vitest.setup.js` brings the English texts. A test that shows another language loads it first,
+  `beforeAll(() => loadLocale("de"))`; without that it reads English.
+- A test of pure functions begins with `// @vitest-environment node` and gets no page.
+
 How the parts work (session layout, sockets, theme): [docs/en/dev/frontend.md](../../docs/en/dev/frontend.md).
 
 ## Tree

@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, reactive } from "vue"
 
 const mocks = vi.hoisted(() => ({
@@ -39,7 +39,9 @@ import {
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { messages } from "@/platform/i18n/locales"
+import { loadLocale, messages } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-CN"))
 
 function mountMenu() {
   return mount(

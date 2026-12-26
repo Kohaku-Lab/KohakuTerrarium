@@ -10,7 +10,7 @@ import { texts } from "./scripts/vite-texts.mjs"
 export default defineConfig({
   plugins: [
     vue(),
-    texts(),
+    texts({ whole: true }),
     AutoImport({
       imports: ["vue", "pinia"],
       dts: false,

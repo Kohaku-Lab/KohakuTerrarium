@@ -28,6 +28,9 @@
  * `start` and `later` part the texts (see `vite-first-words.mjs`), every language
  * but English is in chunks of its own, and the build fails when anything else
  * brings another language along. Without it everything is in `start`.
+ *
+ * With `{ whole: true }` the texts of a language are few modules and not one for each file,
+ * for a host to which each module is a request (the tests).
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
@@ -63,6 +66,7 @@ const wordsFile = (folder, language) => `${SHARED[folder]}/${language}.json`
 const LATER = ["settings", "gems", "accounts", "studio", "deletion"]
 
 const PREFIX = "virtual:kt-texts/"
+const OF_SHARED = new RegExp(`^${PREFIX}(\\w+)/([\\w-]+)$`)
 const PART = /\?(?:.*&)?texts=([\w-]+)/
 const WHEN = /[?&]when=(start|later)/
 const OTHERS = LANGUAGES.filter((language) => language !== "en")
@@ -87,10 +91,24 @@ export function topicFiles(dir) {
     .sort()
 }
 
-/** A module that merges the default exports of `files`; a later file wins. */
-function merged(files) {
-  const imports = files.map((file, i) => `import t${i} from ${JSON.stringify(file)}`)
-  return `${imports.join("\n")}\nexport default { ${files.map((_, i) => `...t${i}`).join(", ")} }`
+/**
+ * A module that merges the default exports of `files`; a later file wins. A file whose
+ * source `read` gives is a part of the module itself, any other is imported.
+ */
+function merged(files, read = () => null, parse = null) {
+  const imports = new Set()
+  const parts = files.map((file, i) => {
+    const code = read(file)
+    if (code === null) {
+      imports.add(`import t${i} from ${JSON.stringify(file)}`)
+      return `...t${i}`
+    }
+    const own = parse(code).body.filter((node) => node.type === "ImportDeclaration")
+    for (const node of own) imports.add(code.slice(node.start, node.end))
+    const rest = own.reduceRight(cut, code)
+    return `...(() => {${rest.replace(/^export default\b/m, "return")}\n})()`
+  })
+  return `${[...imports].join("\n")}\nexport default { ${parts.join(",\n")} }`
 }
 
 /** The files with the texts of `group` in `language`; with `when`, those of the first screen or the others. */
@@ -108,16 +126,20 @@ const importAll = (files) => `Promise.all([${files.map((file) => `import("${file
 const byLanguage = (languages, load) =>
   `export default {\n${languages.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`).join(",\n")}\n}`
 
-/** The source of a virtual module; `split` parts the texts of the first screen from the others. */
-function virtualModule(name, split) {
+/**
+ * The source of a virtual module; `split` parts the texts of the first screen from the
+ * others, `read` and `parse` are those of `merged`.
+ */
+function virtualModule(name, split, read, parse) {
   const [group, language] = name.split("/")
   if ((group === "start" || group === "rest") && LANGUAGES.includes(language)) {
     const groups = language === "en" ? ["app"] : ["app", ...LATER]
     const when = split ? { start: "start", rest: "later" }[group] : null
-    return merged(groups.flatMap((one) => textFiles(one, language, when)))
+    const files = groups.flatMap((one) => textFiles(one, language, when))
+    return merged(files, read, parse)
   }
   if (language && TOPICS[group] && LANGUAGES.includes(language)) {
-    return merged(textFiles(group, language))
+    return merged(textFiles(group, language), read, parse)
   }
   if (name === "loaders")
     return byLanguage(
@@ -238,13 +260,26 @@ export function textsChunk(id) {
   return `texts-${language}${later ? "-later" : ""}`
 }
 
-export function texts({ first = null } = {}) {
+export function texts({ first = null, whole = false } = {}) {
   let scanned = null
   let asked = null
   const askedFor = (key) => {
     scanned ??= sourcesOf(first)
     asked ??= keysAskedFor(scanned.values())
     return asked(key)
+  }
+  const words = (folder, language) =>
+    `export default ${readFileSync(wordsFile(folder, language), "utf8")}`
+  /** The source behind an import of `merged`; null for a topic that is a folder. */
+  const sourceOf = (context) => (file) => {
+    const [, folder, shared] = OF_SHARED.exec(file) ?? []
+    if (SHARED[folder]) return words(folder, shared)
+    const [path, query] = file.split("?")
+    if (path.endsWith("/index.js")) return null
+    context.addWatchFile(path)
+    const code = readFileSync(path, "utf8")
+    const language = PART.exec(`?${query}`)?.[1]
+    return language ? textsOf(code, context.parse(code), language) : code
   }
   return {
     name: "kt-texts",
@@ -267,11 +302,11 @@ export function texts({ first = null } = {}) {
       const name = id.slice(PREFIX.length + 1)
       const [, folder, language] = /^(\w+)\/([\w-]+)/.exec(name) ?? []
       if (SHARED[folder] && LANGUAGES.includes(language)) {
-        const file = wordsFile(folder, language)
-        this.addWatchFile(file)
-        return `export default ${readFileSync(file, "utf8")}`
+        this.addWatchFile(wordsFile(folder, language))
+        return words(folder, language)
       }
-      const code = virtualModule(name, Boolean(first))
+      const read = whole ? [sourceOf(this), (code) => this.parse(code)] : []
+      const code = virtualModule(name, Boolean(first), ...read)
       if (code === null) this.error(`unknown texts: ${id.slice(1)}`)
       return code
     },

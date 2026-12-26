@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, expect, it } from "vitest"
+import { afterEach, beforeAll, expect, it } from "vitest"
 import { h } from "vue"
 import { ElSwitch } from "element-plus"
 import OverlaysSettings from "@/ext/overlay/OverlaysSettings.vue"
@@ -24,6 +24,9 @@ import {
   unregisterAllContributions,
 } from "@/ext/host/registry"
 import { extState } from "@/ext/kinds/state"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-CN"))
 
 afterEach(() => {
   unregisterAllContributions()

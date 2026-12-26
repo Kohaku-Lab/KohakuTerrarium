@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { offer, ownerView, said, source } from "@/features/setup/testing"
 
@@ -48,6 +48,9 @@ import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
 import { connectModel, connecting, ownFolder, setup } from "@/state/setup/state"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(["ja", "de"].map(loadLocale)))
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
 const done = { type: "done", model: "m/x", creature: "", text: said("Connected to x") }
