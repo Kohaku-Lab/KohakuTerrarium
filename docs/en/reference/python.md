@@ -146,7 +146,7 @@ tools, triggers, sub-agents, I/O.
 
 Construction:
 
-- `await Agent.build(config, *, llm=None, pwd=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`:
+- `await Agent.build(config, *, llm=None, pwd=None, works_at=None, package_tools_here=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`:
   the canonical programmatic constructor.
   - `config`: config folder path, `@pkg/...` reference, or an
     `AgentConfig` instance.
@@ -154,6 +154,7 @@ Construction:
     (profile / preset name, `provider/model[@variations]`, or `default` for
     the user's default model),
     `LLMProfile`, or `None` (resolve from config).
+  - `works_at`, `package_tools_here`: let its tools [work at another place](../guides/work-elsewhere.md), as the fields of the config do.
   - `io`: `"config"` (boot I/O as declared), `"none"` (input
     suppressed), `"headless"` (input suppressed AND default output
     silenced; the batch default). Explicit `input_module` /
@@ -416,7 +417,7 @@ Construction:
 
 Creature CRUD:
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, works_at=None, package_tools_here=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`: path / `@pkg/...` ref, `AgentConfig`, `CreatureConfig`,
     or a pre-built `Creature` (build-time kwargs raise on a pre-built one).
   - `session`: persistence control: a path mints a store at exactly
@@ -436,6 +437,7 @@ Creature CRUD:
     declared input only with `io="config"`. `"hosted"` is `"none"` without the
     output that prints on the terminal: what `Studio` and the servers use.
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
+  - `works_at`, `package_tools_here`: let its tools [work at another place](../guides/work-elsewhere.md), as the fields of the config do.
   - `name`: spawn-time display-name override.
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`: stop + remove; may
   auto-split the graph (`split=False` keeps it one). Its children and channels go to its

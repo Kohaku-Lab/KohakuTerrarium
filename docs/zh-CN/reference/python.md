@@ -112,9 +112,10 @@ except kt.errors.KTError as e:
 
 构建：
 
-- `await Agent.build(config, *, llm=None, pwd=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`：在代码里构造 Agent 的标准方式。
+- `await Agent.build(config, *, llm=None, pwd=None, works_at=None, package_tools_here=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`：在代码里构造 Agent 的标准方式。
   - `config`：配置文件夹路径、`@pkg/...` 引用，或 `AgentConfig` 实例。
   - `llm`：供应商实例（如 `ScriptedLLM`）、选择器字符串（profile / preset 名称、`provider/model[@variations]`，或表示用户默认模型的 `default`）、`LLMProfile`，或 `None`（按配置解析）。
+  - `works_at`、`package_tools_here`：让工具[在另一个地方工作](../guides/work-elsewhere.md)，和配置里的同名字段一样。
   - `io`：`"config"`（按声明启动 I/O）、`"none"`（关掉输入）、`"headless"`（关掉输入，默认输出也静音；批处理的默认值）。显式传的 `input_module` / `output_module` 优先于 `io`。
   - `pwd`：生物的工作目录；不传就用进程所在的文件夹。文件夹不存在时生物照样启动，`MissingFolderWarning` 会指出是哪个文件夹。
   - `tools` / `plugins` / `subagents`：在系统提示词组装之前注册的实例（`kt.tool` 适配器、`BasePlugin` 对象、`SubAgentConfig`）。
@@ -280,13 +281,14 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
 
 添加、移除和查询生物：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, works_at=None, package_tools_here=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路径 / `@pkg/...` 引用、`AgentConfig`、`CreatureConfig`，或一个建好的 `Creature`（给建好的生物传构建参数会抛错）。
   - `session`：控制持久化：传路径，就在这个文件上新建 store；`True` 在默认记录目录里新建（`session_dir`，否则 `KT_SESSION_DIR`，否则配置目录里的 `sessions`）；`False` 即使开着 autosession 也不保存；传 `SessionStore` 就直接挂上；`None`（默认）跟随引擎（autosession / 团队已有的 store / 不保存）。
   - `is_privileged`：这只生物能用 `group_*` 工具改整个团队，而不只是它自己和它的帮手。`None`（默认）表示是，除非 `parent_creature_id` 指明了创建它的生物。不会把建好的生物降级。
   - `spawn_limit`：它下面最多能活着几只生物；只能在它所处的层级和配置给出的数字基础上调低。
   - `io`：路径或 `AgentConfig` 默认为 `"config"`（声明的输入和输出都运行），`CreatureConfig` 默认为 `"none"`，要传 `io="config"` 才使用它声明的输入。`"hosted"` 是去掉终端打印输出的 `"none"`：`Studio` 和服务器用的就是它。
   - `llm` / `strict` / `tools` / `plugins`：约定同 `Agent.build`。
+  - `works_at`、`package_tools_here`：让工具[在另一个地方工作](../guides/work-elsewhere.md)，和配置里的同名字段一样。
   - `name`：创建时覆盖显示名称。
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止并移除；团队可能因此自动拆分（`split=False` 让它保持为一个）。它的帮手和频道交给创建它的生物；`subtree=True` 把它下面的全部一起移除。
 - `await engine.bud(creature, *, name="", turn=None, branch=None, folder="", task="", word="") -> Creature`：在同一个团队里分化出第二只生物，对话、设置和记忆笔记都一样；原来那只不会被打断。需要对话记录（session）。它从 `turn` 之后接着走，不给就带上到现在为止的全部内容。`folder` 是 `"own"`（Git 项目的一个 worktree）、`"same"`，或空字符串（能用第一种就用第一种）。`task` 说给新的那只，`word` 说给原来那只。见[一只生物分化成两只](../guides/become-two.md)。

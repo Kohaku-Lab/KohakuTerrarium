@@ -42,7 +42,7 @@ def _tool(
     module, _, name = kind.partition(":")
     found = getattr(importlib.import_module(module), name)
     if isinstance(found, BaseTool):
-        return found
+        return make_instance(found, made_with) if made_with else found
     config = {**config, "working_dir": config.get("working_dir")}
     if default_timeout:
         config["timeout"] = DefaultTimeout(config["timeout"])

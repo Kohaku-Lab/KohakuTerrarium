@@ -76,6 +76,8 @@ Flags:
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names, and a question before a tool call, or one that a teammate asks, is answered by the next line; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
+| `--at` | place | (none) | Let the creature work [on a server or in a container](../guides/work-elsewhere.md): `user@host:/folder`, a name of your SSH config, `container:NAME:/folder`, or a place you saved. In a recipe it holds for each member that names none itself. |
+| `--package-tools` | flag | (none) | With `--at`: also use the tools of packages that do not say where they work. They run on this computer. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. With `--task` too, the text follows its words. |
@@ -236,7 +238,7 @@ Without a creature, the launcher opens.
 | Flag | Applies to | Description |
 |---|---|---|
 | `--llm`, `--log-level`, `--log-stderr` | start, `resume` | As `kt run`. |
-| `--session`, `--no-session`, `--add`, `--channel` | start | As `kt run`. |
+| `--session`, `--no-session`, `--add`, `--channel`, `--at`, `--package-tools` | start | As `kt run`. |
 | `--daemon` | start | Run the session in the background KT server of this computer. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. Needs a creature or recipe, takes no `--add` or `--channel`, and ignores `--session` and `--no-session`. With `--url` the session runs in that server; one that asks who you are is signed in to first. A server that was started for it stops by itself two minutes after nobody uses it any more. |
 | `--url` | start, `attach` | The KT server whose sessions the launcher lists too, or that `attach` connects to. Default: `KT_SERVER_URL`, else the servers of this computer. |
 | `--pwd`, `--last`, `--here`, `--missing-images`, `--all-parts` | `resume` | As `kt resume`. |

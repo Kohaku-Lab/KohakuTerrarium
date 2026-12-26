@@ -1,0 +1,127 @@
+"""E2E journey: a creature that lives in ``kt serve`` works on another computer.
+
+The other computer is a second home on this one: the pasted line runs there, in a shell
+that knows nothing of KT, and calls the server over its real address. The model is scripted.
+
+1. The user makes a line, the machine calls, and is in the list of places.
+2. A creature starts there. What it writes and runs is there, not here; the page reads the
+   file, saves it, and the server's own disk has no file of that name.
+3. The other computer goes. The next command fails and leaves no trace on this one.
+4. The creature is sent back to a folder here and works on, in the same conversation.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+
+import pytest
+from websockets.sync.client import connect
+
+from tests.e2e._kt import Kt
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = [
+    pytest.mark.timeout(240),
+    pytest.mark.skipif(
+        sys.platform == "win32", reason="a creature works on Linux and macOS computers"
+    ),
+]
+
+
+def _call(name: str, **args: str) -> str:
+    given = "".join(f"@@{key}={value}\n" for key, value in args.items())
+    return f"[/{name}]\n{given}[{name}/]"
+
+
+SCRIPT = [
+    _call("write", path="note.txt", content="written over there"),
+    _call("bash", command="echo $HOME > home.txt; cat note.txt"),
+    "First done.",
+    _call("bash", command="echo lost > trace.txt"),
+    "It is away.",
+    _call("bash", command="echo back > trace.txt"),
+    "Back here.",
+]
+
+
+def _creature(kt: Kt) -> str:
+    folder = kt.home / "creatures" / "hand"
+    folder.mkdir(parents=True)
+    (folder / "config.yaml").write_text(
+        "name: hand\nsystem_prompt: You work.\ntool_format: bracket\n"
+        "tools:\n  - {name: bash, type: builtin}\n  - {name: write, type: builtin}\n",
+        encoding="utf-8",
+    )
+    return str(folder)
+
+
+def _turn(server, session: str, creature: str, text: str) -> list[dict]:
+    """Say something and give all that was shown until the creature was done."""
+    address = f"ws://127.0.0.1:{server.port}/ws/sessions/{session}/creatures"
+    frames = []
+    with connect(f"{address}/{creature}/chat", proxy=None) as chat:
+        chat.send(json.dumps({"type": "input", "content": text}))
+        while not frames or frames[-1].get("type") != "idle":
+            frames.append(json.loads(chat.recv(timeout=60)))
+    return frames
+
+
+def test_a_creature_works_on_a_machine_that_calls(tmp_path):
+    kt = Kt(tmp_path / "server", SCRIPT)
+    there = tmp_path / "shed"
+    (there / "work").mkdir(parents=True)
+    with kt.serve("--host", "0.0.0.0") as server:
+        line = server.post("/api/places/calls", {"name": "shed"})["lines"][0]
+        bare = {"HOME": str(there), "PATH": os.environ["PATH"]}
+        with open(tmp_path / "shed.log", "wb") as log:
+            shed = subprocess.Popen(
+                ["sh", "-c", line["line"]],
+                env=bare,
+                cwd=there,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+        try:
+            wait_until_sync(
+                lambda: server.get("/api/places")["callers"] == ["shed"],
+                what="the machine to call",
+                timeout=60,
+            )
+            started = server.post(
+                "/api/sessions/active/creature",
+                {
+                    "config_path": _creature(kt),
+                    "pwd": str(kt.work),
+                    "works_at": "called:shed:~/work",
+                },
+            )
+            session = started["session_id"]
+            creature = started["creatures"][0]["creature_id"]
+
+            _turn(server, session, creature, "write and run")
+            assert (there / "work" / "note.txt").read_text() == "written over there"
+            assert (there / "work" / "home.txt").read_text().strip() == str(there)
+            page = {"place": "called:shed", "path": str(there / "work" / "note.txt")}
+            assert "over there" in server.get("/api/files/read", **page)["content"]
+            assert not list(kt.home.rglob("note.txt"))
+        finally:
+            os.killpg(shed.pid, signal.SIGKILL)
+            shed.wait(20)
+
+        wait_until_sync(
+            lambda: server.get("/api/places")["callers"] == [],
+            what="the machine to be gone",
+            timeout=90,
+        )
+        said = json.dumps(_turn(server, session, creature, "again"))
+        assert "did not run" in said
+        assert not list(tmp_path.rglob("trace.txt"))
+
+        way = f"/api/sessions/{session}/creatures/{creature}/place"
+        answer = server.http.put(way, json={"works_at": "", "folder": str(kt.work)})
+        answer.raise_for_status()
+        _turn(server, session, creature, "and here")
+        assert (kt.work / "trace.txt").read_text().strip() == "back"

@@ -181,6 +181,44 @@ class LookupTool(BaseTool):
 Such a class reaches files only through `ToolContext.resolve_path` and declares
 them in `path_arguments`. A subclass has to say it for itself.
 
+### Where a tool works
+
+A creature can [work on another computer](work-elsewhere.md) while KT stays here. A tool says in
+`works` where it runs then:
+
+| `works` | Meaning |
+|---|---|
+| `"there"` | Its code is sent over and runs on the other computer. |
+| `"here"` | It needs no computer: it asks a service, or works on the creature's own things. |
+| `"here_with_files"` | It runs here on copies of the files that `path_arguments` names: those to read are brought first, those to write are taken back. |
+| `"off"` | It is about the computer KT runs on, and is not offered. |
+
+```python
+class CountLinesTool(BaseTool):
+    works = "there"
+    path_arguments = {"path": "read"}
+```
+
+A tool that says nothing is off for such a creature until the user turns on **Also use the tools of
+my packages**; then it runs here. A subclass of a built-in tool has to say the word itself.
+
+`"there"` is for a class in plain Python that imports the standard library, modules of KT that the
+built-in file tools use, and modules of its own package. It gets a `ToolContext` with
+`working_dir`, `resolve_path` and `path_guard` of the other computer, and no agent or session. It is
+made there with the same `options` as here.
+
+A tool that runs here finds the place in `context.hands`, which is `None` for a creature that works
+on this computer:
+
+| | |
+|---|---|
+| `hands.place.label` | The name people see |
+| `hands.folder` | The working folder there, as text |
+| `await hands.brought(path)` | A copy here of a file there |
+| `await hands.put_given(path)` | Where a file of here lies there after it was taken over |
+
+`context.working_dir` is then an empty folder of KT's own, never the project.
+
 ### Tools that need a UI renderer
 
 A tool that only makes sense while a client can draw its UI (a widget

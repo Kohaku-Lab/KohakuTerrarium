@@ -140,6 +140,38 @@ class LookupTool(BaseTool):
 
 這種類別只透過 `ToolContext.resolve_path` 存取檔案，並在 `path_arguments` 宣告。子類別要自己宣告。
 
+### 工具在哪裡工作
+
+生物可以[在另一台電腦上工作](work-elsewhere.md)，KT 留在這裡。工具用 `works` 說明這時它在哪裡執行：
+
+| `works` | 意思 |
+|---|---|
+| `"there"` | 程式碼送過去，在那台電腦上執行。 |
+| `"here"` | 不需要電腦：它去問某個服務，或只處理生物自己的東西。 |
+| `"here_with_files"` | 在這裡執行，用的是 `path_arguments` 所列檔案的副本：要讀的先拿過來，要寫的再送回去。 |
+| `"off"` | 它處理的就是 KT 所在的電腦，因此不提供。 |
+
+```python
+class CountLinesTool(BaseTool):
+    works = "there"
+    path_arguments = {"path": "read"}
+```
+
+沒有說明的工具，這種生物不能用，直到使用者打開**也使用我的套件裡的工具**；打開後它在這裡執行。繼承內建工具的類別要自己寫出這個字。
+
+`"there"` 適合純 Python 的類別：只 import 標準函式庫、內建檔案工具用到的 KT 模組，以及自己套件裡的模組。它拿到的 `ToolContext` 有那台電腦的 `working_dir`、`resolve_path` 和 `path_guard`，沒有 agent 也沒有 session。它在那邊用和這裡一樣的 `options` 建立。
+
+在這裡執行的工具從 `context.hands` 得知地點；生物在這台電腦上工作時，它是 `None`：
+
+| | |
+|---|---|
+| `hands.place.label` | 給人看的名稱 |
+| `hands.folder` | 那邊的工作資料夾，是文字 |
+| `await hands.brought(path)` | 那邊某個檔案在這裡的副本 |
+| `await hands.put_given(path)` | 把這裡的檔案送過去，得到它在那邊的路徑 |
+
+這時 `context.working_dir` 是 KT 自己的一個空資料夾，不會是專案。
+
 ### 需要 UI renderer 的工具
 
 只在 client 畫得出介面時才有意義的工具（`kt.app` 這類元件 renderer，或套件自己的 renderer id），用 `requires_renderers` 宣告：

@@ -140,6 +140,38 @@ class LookupTool(BaseTool):
 
 这样的类只能通过 `ToolContext.resolve_path` 访问文件，并在 `path_arguments` 里声明。子类要自己再声明一次。
 
+### 工具在哪里工作
+
+生物可以[在另一台电脑上工作](work-elsewhere.md)，KT 留在这里。工具用 `works` 说明这时它在哪里运行：
+
+| `works` | 意思 |
+|---|---|
+| `"there"` | 代码发过去，在那台电脑上运行。 |
+| `"here"` | 不需要电脑：它去问某个服务，或只处理生物自己的东西。 |
+| `"here_with_files"` | 在这里运行，用的是 `path_arguments` 所列文件的副本：要读的先取过来，要写的再送回去。 |
+| `"off"` | 它处理的就是 KT 所在的电脑，因此不提供。 |
+
+```python
+class CountLinesTool(BaseTool):
+    works = "there"
+    path_arguments = {"path": "read"}
+```
+
+没有说明的工具，这种生物不能用，直到用户打开**也使用我的包里的工具**；打开后它在这里运行。继承内置工具的类要自己写出这个词。
+
+`"there"` 适合纯 Python 的类：只导入标准库、内置文件工具用到的 KT 模块，以及自己包里的模块。它拿到的 `ToolContext` 有那台电脑的 `working_dir`、`resolve_path` 和 `path_guard`，没有 agent 也没有 session。它在那边用和这里一样的 `options` 创建。
+
+在这里运行的工具从 `context.hands` 得知地点；生物在这台电脑上工作时，它是 `None`：
+
+| | |
+|---|---|
+| `hands.place.label` | 给人看的名称 |
+| `hands.folder` | 那边的工作文件夹，是文本 |
+| `await hands.brought(path)` | 那边某个文件在这里的副本 |
+| `await hands.put_given(path)` | 把这里的文件送过去，得到它在那边的路径 |
+
+这时 `context.working_dir` 是 KT 自己的一个空文件夹，不会是项目。
+
 ### 需要 UI 渲染器的工具
 
 有些工具只有客户端画得出它的界面时才有意义（比如 `kt.app` 这样的组件渲染器，或者某个包自己的渲染器 id），在 `requires_renderers` 里声明：

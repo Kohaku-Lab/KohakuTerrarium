@@ -54,6 +54,7 @@ import { computed, ref, watch } from "vue"
 
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { nodesAPI } from "@/platform/api/api"
+import { placeOf } from "@/platform/api/placeNode"
 import { watchKind } from "@/platform/ws/serverChanges/feed"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 

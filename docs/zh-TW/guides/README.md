@@ -19,6 +19,7 @@ tags:
 - [快速開始](getting-started.md)：安裝 KT 和 kt-biome，跑起第一隻生物。
 - [模型與金鑰](models-and-keys.md)：接上供應商、存金鑰或登入、選模型。
 - [改東西前先問你](asking-before-changes.md)：生物跑指令或改檔案前要不要先問你。
+- [在伺服器或容器裡工作](work-elsewhere.md)：生物留在這裡，指令和檔案在另一台電腦：用 SSH、在容器裡，或在自己連到 KT 的機器上。
 - [應用程式的設定](settings.md)：主題、語言、通知、log、資料夾，以及有哪些東西對外開放。
 - [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及搬了位置的資料夾。
 - [費用](cost.md)：一段對話花了多少，怎麼少花一點。

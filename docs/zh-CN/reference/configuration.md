@@ -81,6 +81,8 @@ tags:
 | `max_iterations` | int \| null | `null` | 否 | 父控制器和继承它的子代理共用的迭代预算。 |
 | `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理和它创建的帮手用什么模型。见[为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
 | `pwd_guard` | str | `"warn"` | 否 | 访问工作目录之外的文件时怎么办：`warn`（放行；某个路径第一次用到时，结果里会说一声）、`block`（一律拒绝）或 `off`（不检查）。工作目录只是默认位置，不是沙箱；要真正限制能力，用 `sandbox` 插件。 |
+| `works_at` | str | `""` | 否 | 工具[在另一个地方工作](../guides/work-elsewhere.md)：`user@host:/folder`、SSH 配置文件里的名称、`container:NAME:/folder`，或保存过的地点。生物本身留在这里。在团队里每个成员各有自己的。 |
+| `package_tools_here` | bool | `false` | 否 | 搭配 `works_at`：也使用包里没有说明在哪里工作的工具；它们在 KT 所在的电脑上运行。 |
 
 ### Controller 块
 

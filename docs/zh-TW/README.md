@@ -61,6 +61,7 @@ KohakuTerrarium 是用來做 agent 的框架：agent 會自己決定下一步、
 - [快速開始](guides/getting-started.md)：安裝 KT 和 kt-biome，跑起第一隻生物。
 - [模型與金鑰](guides/models-and-keys.md)：接上供應商、存金鑰或登入、選模型。
 - [改東西前先問你](guides/asking-before-changes.md)：生物跑指令或改檔案前要不要先問你。
+- [在伺服器或容器裡工作](guides/work-elsewhere.md)：生物留在這裡，指令和檔案在另一台電腦：用 SSH、在容器裡，或在自己連到 KT 的機器上。
 - [應用程式的設定](guides/settings.md)：主題、語言、通知、log、資料夾，以及有哪些東西對外開放。
 - [備份與搬家](guides/back-up-and-move.md)：複製 KT、換新電腦，以及搬了位置的資料夾。
 - [費用](guides/cost.md)：一段對話花了多少，怎麼少花一點。

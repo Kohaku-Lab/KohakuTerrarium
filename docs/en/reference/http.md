@@ -155,6 +155,21 @@ A session is `{"session_id", "name", "creatures", "channels", "created_at",
 "config_path", "pwd", "pwd_exists", "has_root", "home_node"}`. `home_node` is the
 machine it runs on, `_host` for the server's own.
 
+### Where a creature works
+
+The places at which [the tools of a creature](../guides/work-elsewhere.md) work. With accounts each has
+its own.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/places` | `{places, callers, image}`: the saved places, the machines that are connected by themselves, and the image of a new container. |
+| `POST /api/places`, `DELETE /api/places/{name}` | Save a place: `{name, text, for_accounts?, made_here?}`; the query `was` names the entry to change. Take one off; with `clean=true` what KT left there goes first. |
+| `POST /api/places/check` | Whether a place answers: `{text}` gives `{ok: true, about, ms}`, or `{ok: false, reason}` with `code`. |
+| `GET \| POST /api/places/containers` | The containers of this computer; make one, a [job](#response-conventions) with `{image?}`. |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | The line to paste on a machine that connects by itself; whether it was used; let such a machine go. |
+| `GET /api/places/package-tools` | The tools of a config (`config_path`) that are off elsewhere until `package_tools_here` is on. |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | Send a running creature to a place: `{works_at, folder?, package_tools_here?}`; empty `works_at` brings it back. `POST …/place/again` connects anew. |
+
 ### Channels and wires
 
 `{topology}` stands for `/api/sessions/topology/{session_id}`, and `{wiring}`
@@ -1074,6 +1089,8 @@ Error bodies are `{"detail": "<message>"}` like every other route.
 Every route here except `browse` takes the query parameter `node`: the connected
 machine whose files are meant. Without it they are the files of this server.
 Uploads and downloads of another machine are streamed through this server.
+
+The files of a place where a creature works are asked for with `place` instead: the text of the place, such as `dev@vps.example`; `node` then names the machine the connection starts from.
 
 Errors carry `{"code", "detail"}`: `outside`, `denied` → `403`; `missing`,
 `not_running` → `404`; `exists` → `409`; `remote` (the other machine runs a version

@@ -115,6 +115,20 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 對話的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd", "pwd_exists", "has_root", "home_node"}`。`home_node` 是跑它的電腦，`_host` 表示伺服器自己。
 
+### 生物在哪裡工作
+
+[生物的工具](../guides/work-elsewhere.md)工作的地點。開了帳號時，每個帳號有自己的清單。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET /api/places` | `{places, callers, image}`：存過的地點、自己連過來的機器，以及新容器用的映像檔。 |
+| `POST /api/places`, `DELETE /api/places/{name}` | 儲存地點：`{name, text, for_accounts?, made_here?}`；網址參數 `was` 是要改的那一筆。從清單拿掉；加 `clean=true` 會先清掉 KT 在那邊留下的東西。 |
+| `POST /api/places/check` | 地點有沒有回應：送 `{text}`，得到 `{ok: true, about, ms}`，或帶 `code` 的 `{ok: false, reason}`。 |
+| `GET \| POST /api/places/containers` | 這台電腦的容器；用 `{image?}` 做一個新的，是一件背景工作。 |
+| `POST /api/places/calls`, `GET /api/places/calls/{code}`, `DELETE /api/places/callers/{name}` | 給要自己連過來的機器貼上的那一行；它用過了沒有；中斷這樣的機器。 |
+| `GET /api/places/package-tools` | 某個 config（`config_path`）裡，要打開 `package_tools_here` 才能在別處用的工具。 |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/place` | 讓執行中的生物去某個地點工作：`{works_at, folder?, package_tools_here?}`；`works_at` 留空就回到這裡。`POST …/place/again` 重新連線。 |
+
 ### 頻道與接線
 
 `{topology}` 代表 `/api/sessions/topology/{session_id}`，`{wiring}` 代表 `/api/sessions/wiring/{session_id}/creatures/{creature_id}`。
@@ -756,6 +770,8 @@ Body 與語義：
 ## 檔案
 
 除 `browse` 外，這裡的每個 endpoint 都接受 query 參數 `node`：指已連線的哪一台電腦的檔案。不帶時是本伺服器的檔案。另一台電腦的上傳與下載會經由本伺服器串流傳輸。
+
+生物工作地點的檔案改用 `place`：地點的文字，例如 `dev@vps.example`；這時 `node` 是連線出發的那台機器。
 
 錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`exists` → `409`；`remote`（那台電腦上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。對帳號未開放的路徑，有些會改為回傳[登入與 token](../guides/authentication.md)中說明的 `403`。
 
