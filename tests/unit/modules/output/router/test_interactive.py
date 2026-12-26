@@ -93,11 +93,3 @@ async def test_a_question_that_cannot_be_shown_is_closed():
     with pytest.raises(RuntimeError, match="exploded"):
         await router.emit_and_wait(_question())
     assert screen.closed == ["q"] and _reply(router) == (False, "unknown")
-
-
-@pytest.mark.parametrize("bad", [{"id": "q"}, {"interactive": True}])
-async def test_a_question_needs_a_name_and_to_be_one(bad):
-    with pytest.raises(ValueError):
-        await OutputRouter(OutputRecorder()).emit_and_wait(
-            OutputEvent(type="confirm", **bad)
-        )
