@@ -203,10 +203,10 @@ public final class Notices {
         if (!state.equals("sending") && !isShown(context, tag)) return;
         Notification.MessagingStyle talk = talk(context, kt, message);
         // Without a sender it is the user's own.
-        talk.addMessage(about.optString("said"), System.currentTimeMillis(), (CharSequence) null);
+        String said = about.optString("said") + " · " + line;
+        talk.addMessage(said, System.currentTimeMillis(), (CharSequence) null);
         Notification.Builder next = base(context, kt, message, ASKS)
             .setStyle(talk)
-            .setSubText(line)
             .setOnlyAlertOnce(true);
         if (endsAfter > 0) next.setTimeoutAfter(endsAfter);
         post(context, kt, message, next, state);
