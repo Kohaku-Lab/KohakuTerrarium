@@ -289,6 +289,11 @@ pub fn run() {
             }
             // Python and the page of the shell load side by side.
             backend::start(app.handle().clone());
+            #[cfg(windows)]
+            {
+                let handle = app.handle().clone();
+                os::stop::tell(move || leave::exit(&handle, 0))?;
+            }
             #[cfg(target_os = "linux")]
             window::use_icons_of_every_size();
             window::create(app)?;

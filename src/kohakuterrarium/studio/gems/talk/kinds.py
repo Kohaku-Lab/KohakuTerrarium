@@ -223,14 +223,14 @@ WORDS = {
     ),
     "You touched a tag": (
         "手機感應到貼紙了",
-        "手机碰了一下贴纸",
+        "手机碰了一下标签",
         "タグにタッチした",
         "태그에 댐",
         "Du hast einen Tag berührt",
     ),
     "You touched the tag “{text}”": (
         "手機感應到「{text}」貼紙了",
-        "手机碰了一下“{text}”贴纸",
+        "手机碰了一下“{text}”标签",
         "タグ「{text}」にタッチした",
         "‘{text}’ 태그에 댐",
         "Du hast den Tag „{text}“ berührt",

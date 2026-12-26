@@ -52,14 +52,62 @@ function Stop-Open {
     $found.Process | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 }
 
-# Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
-function Stop-Workers {
-    $keepers = @(Get-CimInstance Win32_Process | Where-Object {
+# What a login started from the app's Python: each keeps a worker or the server running.
+function Get-Keepers {
+    Get-CimInstance Win32_Process | Where-Object {
         $_.ExecutablePath -and $_.CommandLine -match '\\(server-)?at-login\\keeper\.py' -and
         $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
-    })
+    }
+}
+
+# Ends the workers that a login started from the app's Python. Their command lines go to KT_WORKERS_FILE, with that of
+# the server of a login, which Stop-Server ends.
+function Stop-Workers {
+    $keepers = @(Get-Keepers)
     $keepers.CommandLine | Add-Content -Encoding Unicode -LiteralPath $env:KT_WORKERS_FILE
-    foreach ($one in $keepers) { taskkill /PID $one.ProcessId /T /F }
+    $workers = @($keepers | Where-Object { $_.CommandLine -match '\\at-login\\' })
+    $asked = @($workers | Where-Object { Test-Asked $_.CommandLine })
+    if ($asked) { Wait-Process -Id $asked.ProcessId -Timeout 20 -ErrorAction SilentlyContinue }
+    foreach ($one in $workers) {
+        if (Get-Process -Id $one.ProcessId -ErrorAction SilentlyContinue) { taskkill /PID $one.ProcessId /T /F }
+    }
+}
+
+# Asks the worker of a keeper with this command line to save its sessions and end; false when it cannot be asked, as
+# that of a KT 2.
+function Test-Asked([string] $Line) {
+    if ($Line -notmatch '(?:"([^"\s][^"]*)|(\S+))\\keeper\.py') { return $false }
+    $file = Join-Path "$($Matches[1])$($Matches[2])" 'stop-event'
+    (Test-Path -LiteralPath $file) -and (Test-Told ([IO.File]::ReadAllText($file)))
+}
+
+# Sets the event NAME, with which a process of KT is asked to end; false when nobody has it.
+function Test-Told([string] $Name) {
+    try {
+        $stop = [Threading.EventWaitHandle]::OpenExisting($Name)
+        $stop.Set()
+        $stop.Close()
+    } catch { $false }
+}
+
+# Asks the app's window to save its sessions and end. Windows ends one that cannot be asked, as that of a KT 2, and with
+# it the Python that saves, for an .msi names both to it.
+function Stop-App {
+    $open = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
+    $asked = @($open | Where-Object { Test-Told "Local\KohakuTerrarium-app-stop-$($_.ProcessId)" })
+    if ($asked) { Wait-Process -Id $asked.ProcessId -Timeout 30 -ErrorAction SilentlyContinue }
+}
+
+function Test-System {
+    [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem
+}
+
+# Starts again what Stop-Workers wrote down.
+function Start-Workers {
+    if (-not (Test-Path -LiteralPath $env:KT_WORKERS_FILE)) { return }
+    Get-Content -Encoding Unicode -LiteralPath $env:KT_WORKERS_FILE | Where-Object { $_ } | ForEach-Object {
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $_ } | Out-Null
+    }
 }
 
 # Has KT remove what it downloaded and what it added to this computer; sessions and settings stay.
@@ -69,14 +117,15 @@ function Invoke-SelfUninstall([string[]] $Words) {
 }
 
 # The servers of `kt serve start` that run from an installed app, each with the file that describes it.
-# Not the one a login started, nor one that a command started for itself.
-function Get-Servers {
+# Not one that a command started for itself, and that of a login only with OfLogin.
+function Get-Servers([switch] $OfLogin) {
     $all = @{}
     Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
     foreach ($one in $all.Values) {
         if (-not $one.ExecutablePath -or $one.CommandLine -notmatch '__run-server .*--state-path (?:"([^"]+)"|(\S+))') { continue }
         $file = "$($Matches[1])$($Matches[2])"
-        if ($one.CommandLine -match ' --idle-exit ' -or $all[[int] $one.ParentProcessId].CommandLine -match '__serve-at-login') { continue }
+        if ($one.CommandLine -match ' --idle-exit ') { continue }
+        if (-not $OfLogin -and $all[[int] $one.ParentProcessId].CommandLine -match '__serve-at-login') { continue }
         $folder = Split-Path -Parent (Split-Path -Parent $one.ExecutablePath)
         if (-not (Test-Path -LiteralPath (Join-Path $folder 'kohakuterrarium.exe'))) { continue }
         [pscustomobject] @{ File = $file; Program = $one.ExecutablePath; Id = $one.ProcessId }
@@ -112,10 +161,10 @@ function Invoke-ForServer([string] $File, $State, [string[]] $Words) {
     $env:KT_CONFIG_DIR, $env:KT_SERVER_RUN_DIR, $env:KT_START_IN = $before
 }
 
-# Ends the servers of `kt serve start` that run from the app's Python and hold its files. KT ends them itself, with
-# everything saved; one that is still there, as that of a KT 2, is ended as the workers are.
+# Ends the servers that run from the app's Python and hold its files. KT ends them itself, with everything saved, and the
+# keeper of a login ends with its server; one that is still there, as that of a KT 2, is ended as the workers are.
 function Stop-Server {
-    $servers = { Get-Servers | Where-Object { $_.Program.StartsWith($python, 'OrdinalIgnoreCase') } }
+    $servers = { Get-Servers -OfLogin | Where-Object { $_.Program.StartsWith($python, 'OrdinalIgnoreCase') } }
     foreach ($one in & $servers) {
         $state = if (Test-Path -LiteralPath $one.File) { [IO.File]::ReadAllText($one.File) | ConvertFrom-Json }
         Invoke-ForServer $one.File $state 'serve', 'stop'
@@ -124,6 +173,7 @@ function Stop-Server {
         $_.ExecutablePath -and $_.CommandLine -match '__run-server' -and
         $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
     } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }
+    Get-Keepers | Where-Object { $_.CommandLine -match '\\server-at-login\\' } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }
 }
 
 # The options of `kt serve start` that STATE was started with. KT 2 wrote down only where its server listened.
@@ -262,6 +312,9 @@ switch ($Action) {
     'start-servers' { Write-Note (Start-Servers) }
     'log' { Write-Log }
     'end-server' { Stop-Server }
+    # The servers are those of people, whom the system account is not.
+    'before-msi' { if (-not (Test-System)) { Save-Servers; Stop-App; Stop-Workers; Stop-Server } }
+    'after-msi' { Start-Workers; Write-Note (Start-Servers); Write-Log }
     'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {
         Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes

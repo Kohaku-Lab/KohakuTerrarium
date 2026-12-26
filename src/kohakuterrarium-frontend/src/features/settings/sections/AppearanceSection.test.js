@@ -3,7 +3,7 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { chatPx, facesShown, looksShown } from "@/features/looks/store/shown"
+import { chatPx, facesShown, looksMove, looksShown } from "@/features/looks/store/shown"
 import { useDensity } from "@/platform/device/useDensity"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
@@ -59,6 +59,10 @@ it("one switch takes all pictures away; the figure in the chat and the faces go 
   await size().findAll("button")[3].trigger("click")
   await wrapper.get("[data-test='settings-looks-faces'] .el-switch").trigger("click")
   expect([chatPx.value, facesShown.value, looksShown.value]).toEqual([240, false, true])
+  const movement = () => wrapper.find("[data-test='settings-looks-moves']")
+  expect(looksMove.value).toBe(true)
+  await movement().findAll("button")[1].trigger("click")
+  expect([looksMove.value, movement().get("[aria-pressed=true]").text()]).toEqual([false, "Still"])
   await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
   expect([looksShown.value, facesShown.value]).toEqual([false, false])
   expect(size().exists()).toBe(false)

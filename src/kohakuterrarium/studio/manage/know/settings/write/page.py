@@ -109,11 +109,17 @@ OPEN_FILE = group(
 PICTURES_KEY = "kt.looks"
 PICTURES_FACES_KEY = "kt.looks.faces"
 PICTURES_SIZE_KEY = "kt.looks.size"
+PICTURES_MOVES_KEY = "kt.looks.moves"
 
 
 def _save_pictures(here: Any, new: dict[str, Any]) -> None:
     kept: dict[str, Any] = {}
-    for name, key in (("shown", PICTURES_KEY), ("faces", PICTURES_FACES_KEY)):
+    switches = {
+        "shown": PICTURES_KEY,
+        "faces": PICTURES_FACES_KEY,
+        "moves": PICTURES_MOVES_KEY,
+    }
+    for name, key in switches.items():
         if name in new:
             kept[key] = {None: None, True: "1", False: "0"}[new[name]]
     if "size" in new:
@@ -142,6 +148,15 @@ PICTURES = group(
             "medium or large; on a phone it is small unless it is none",
             lambda here: load_prefs(here.reach.user_id).get(PICTURES_SIZE_KEY, "small"),
             one_of("none", "small", "medium", "large"),
+        ),
+        Value(
+            "moves",
+            "whether the figures are animated, on or off: when off each shows one still "
+            "picture that changes only with what the creature does; default follows the "
+            "motion setting of each device",
+            lambda here: load_prefs(here.reach.user_id).get(PICTURES_MOVES_KEY, "1")
+            != "0",
+            switch,
         ),
     ],
     _save_pictures,
@@ -227,5 +242,6 @@ __all__ = [
     "PICTURES",
     "PICTURES_FACES_KEY",
     "PICTURES_KEY",
+    "PICTURES_MOVES_KEY",
     "PICTURES_SIZE_KEY",
 ]

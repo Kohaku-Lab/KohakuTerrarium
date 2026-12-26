@@ -167,7 +167,7 @@ export default {
   "zh-CN": {
     "phone.permits": "Android 允许 KT 使用的功能",
     "phone.permits.hint":
-      "你或生物第一次用到时，Android 会询问你。允许之后，这部手机上每一只会运行代码的生物都能使用。",
+      "你或生物第一次用到时，Android 会询问你。允许之后，这部手机上每一只能运行代码的生物都可以使用。",
     "phone.permits.yes": "{what}：已允许",
     "phone.permits.no": "{what}：未允许",
     "phone.permits.notifications": "通知",
