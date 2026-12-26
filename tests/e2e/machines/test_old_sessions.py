@@ -67,12 +67,18 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path, opened_by):
         messages = history(server, stream="snapshot")["messages"]
         return [m["content"] for m in messages if m["role"] in ("user", "assistant")]
 
+    def ended(server: Server) -> int:
+        """How many turns are written down whole."""
+        events = history(server)["events"]
+        return sum(one["type"] == "processing_end" for one in events)
+
     def ask(server: Server, question: str) -> None:
-        before = len(said(server))
+        """Until the answer is saved: this machine is killed right after it."""
+        before, turns = len(said(server)), ended(server)
         path = f"/api/sessions/{place[0]}/creatures/{place[1]}/input"
         server.post(path, {"content": question, "event_id": uuid4().hex})
         wait_until_sync(
-            lambda: len(said(server)) == before + 2,
+            lambda: len(said(server)) == before + 2 and ended(server) > turns,
             what=f"the answer to {question}",
             timeout=60,
         )

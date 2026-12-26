@@ -3156,7 +3156,7 @@ class TestKtuiWorkflow:
         await _until(lambda: shell.chrome.page == "graph", "the Graph page")
         app.inject({"key": "alt+1"})
         await _until(lambda: shell.chrome.chatting, "the chat again")
-        assert "/graph" not in screen()
+        await _until(lambda: "/graph" not in screen(), "an empty input")
         await _type(app, "/greet bob")
         await _until(lambda: "bob is greeted" in screen(), "the skill at work")
         assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
