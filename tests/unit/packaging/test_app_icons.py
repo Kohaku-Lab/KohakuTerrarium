@@ -195,12 +195,15 @@ def test_the_files_are_what_the_script_makes_of_the_pictures():
         kept = Image.open(path).convert("RGBA")
         assert new.size == kept.size, path
         # Another version of the picture library may round differently.
-        assert max(ImageStat.Stat(ImageChops.difference(new, kept)).mean) < 2, path
-    folders = {ICONS, ICONS / "hicolor", ICONS / "tray", WHEEL_ICONS}
+        assert max(ImageStat.Stat(ImageChops.difference(new, kept)).mean) < 0.5, path
+    # No icon stands beside them that the script does not make, and so would stay behind.
+    # Of the website and the README only the icons are its own.
+    folders = {path.parent for path in made} - {ROOT / "images" / "readme"}
+    folders = {folder for folder in folders if ROOT / "site" not in folder.parents}
+    kinds = {".png", ".ico", ".icns", ".webp", ".svg"}
     present = {
-        path
-        for folder in folders
-        for path in folder.iterdir()
-        if path.suffix in {".png", ".ico", ".icns"}
+        path for folder in folders for path in folder.iterdir() if path.suffix in kinds
     }
-    assert present == {path for path in made if path.parent in folders}
+    assert present == {
+        path for path in made if path.parent in folders and path.suffix in kinds
+    }

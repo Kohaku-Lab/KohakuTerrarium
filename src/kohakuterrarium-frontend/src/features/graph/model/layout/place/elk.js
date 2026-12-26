@@ -4,9 +4,6 @@
  * groups are drawn later as backdrops around their members.
  */
 
-import ElkApi from "elkjs/lib/elk-api.js"
-import elkWorkerUrl from "elkjs/lib/elk-worker.min.js?url"
-
 export const NODE_SIZE = Object.freeze({
   creature: { width: 208, height: 76 },
   aggregate: { width: 208, height: 76 },
@@ -28,14 +25,9 @@ export const groupTop = (group) => group?.top ?? GROUP_PAD.top
 
 let _elk = null
 
-export async function getElk() {
-  if (_elk) return _elk
-  if (typeof Worker !== "undefined") {
-    _elk = new ElkApi({ workerUrl: elkWorkerUrl })
-  } else {
-    const { default: ElkBundled } = await import("elkjs/lib/elk.bundled.js")
-    _elk = new ElkBundled()
-  }
+/** In the page it works in a worker (`platform/elk/inWorker.js`). */
+export function getElk() {
+  _elk ??= import("elkjs/lib/elk.bundled.js").then(({ default: Elk }) => new Elk())
   return _elk
 }
 

@@ -25,6 +25,14 @@ it.each([
     false,
   ],
   ["the keeper's line went too", "one\ntwo\nend", "one\n2\nend", "one\nend", false],
+  [
+    "it was taken back, and the user wrote a part of their own with an empty line before it",
+    "one",
+    "one\n\n## Style\n}",
+    "one\n\n## Units\n}",
+    false,
+  ],
+  ["empty lines alone came", "one\ntwo", "one\n\ntwo", "one\n\ntwo", true],
 ])("marks who it is only while %s", (_what, before, its, now, marked) => {
   expect(isStillThere("who", state(before), state(its), state(now))).toBe(marked)
 })

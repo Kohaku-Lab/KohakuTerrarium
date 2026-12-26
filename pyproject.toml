@@ -25,6 +25,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
+# An upper limit says up to where KT is tested: `kt doctor` only remarks on a newer version
+# that loads. `~=` in the line says that a newer one breaks KT: then it is a fault.
 dependencies = [
     # Core
     # 0.28 knows socks5h.
@@ -60,8 +62,8 @@ dependencies = [
     "python-dotenv>=1.0.0",
     # >=1.4.1: all tables of a session are written with one commit (Vault.batch), and
     # a segment of a conversation holds bytes.
-    # The floor here drives the Android wheel URL ref.
-    "kohakuvault>=1.4.1,<2",
+    # The floor here drives the Android wheel URL ref. ~=: another format of the files.
+    "kohakuvault>=1.4.1,~=1.4",
     "textual>=8.0.0",
     "html2text>=2025.0.0",
     "gitpython>=3.1.0",
@@ -103,7 +105,7 @@ dependencies = [
     # >=11 floor for Chaquopy (Android) compat; the Image API we use is stable.
     "Pillow>=11.0.0",
     # MCP 2.x removed APIs used by the current client integration.
-    "mcp>=1.30.0,<2",
+    "mcp>=1.30.0,~=1.30",
     "truststore>=0.10; sys_platform == 'darwin' or sys_platform == 'win32'",
     # Direct dep for the Android wheel URL ref (transitive via mcp).
     "rpds-py>=0.30.0",
@@ -117,9 +119,9 @@ dependencies = [
     "numpy>=1.26",
     # Direct deps for the Android wheel URL refs (transitive via model2vec).
     # tokenizers capped <0.24 so the [full] extra's sentence-transformers
-    # stays solvable.
+    # stays solvable. 1.0 has no get_vocab, which model2vec calls.
     "safetensors>=0.7.0",
-    "tokenizers>=0.20,<0.24",
+    "tokenizers~=0.20,<0.24",
     # Windows PTY for the terminal panel.
     "pywinpty>=2.0.0; sys_platform == 'win32'",
     # Time zones by name, which Windows does not have.

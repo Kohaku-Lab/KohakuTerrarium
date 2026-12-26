@@ -63,6 +63,8 @@ logger = get_logger(__name__)
 
 # The sources of the packages that are installed because another one needs them.
 _BRINGING: ContextVar[frozenset[str]] = ContextVar("bringing", default=frozenset())
+# What Python has compiled belongs to the files it was made from.
+_COMPILED = shutil.ignore_patterns("__pycache__")
 # What a record says of where the package is from.
 _ORIGIN = ("ref", "spec", "source_alias", "pinned", "version", "framework")
 
@@ -515,10 +517,10 @@ def _pull(target: Path, name: str, report: Report, deps: str) -> None:
     source = record.get("source") or git_backend.origin(target)
     before = git_backend.head_commit(target)
     with staging(name) as new:
-        shutil.copytree(target, new, symlinks=True)
+        shutil.copytree(target, new, symlinks=True, ignore=_COMPILED)
         for file, came in changed_files(target).items():
             if came == ADDED:
-                (new / file).unlink()
+                (new / file).unlink(missing_ok=True)
         git_backend.restore(new)
         git_backend.pull_repo(new)
         if before and before == git_backend.head_commit(new):
@@ -543,7 +545,7 @@ def _copy_in(
         logger.info("Package is in place", package=name, path=str(target))
         return name
     with staging(name) as new:
-        shutil.copytree(folder, new)
+        shutil.copytree(folder, new, ignore=_COMPILED)
         _check_new(new, name, deps)
         put(new, name, report, source=source)
     logger.info("Package installed (copy)", package=name, source=str(folder))

@@ -136,6 +136,25 @@ async def test_a_new_goal_is_for_the_creature_in_view(panel):
     assert goal.assignee_creature_id == "bob"
 
 
+async def test_details_that_come_as_it_closes_do_not_end_the_terminal(panel):
+    """Fault: its parts are gone a moment before what still reads for it is ended."""
+    asked, go_on = asyncio.Event(), asyncio.Event()
+    read = panel.graph.service.list_drive_progress
+
+    async def slowly(drive_id):
+        asked.set()
+        await go_on.wait()
+        return await read(drive_id)
+
+    panel.graph.service.list_drive_progress = slowly
+    await panel.pilot.press("f5")
+    await asyncio.wait_for(asked.wait(), 10)
+    await panel.screen.query_one("#drive-actions").remove()
+    go_on.set()
+    await panel.pilot.pause()
+    assert panel.pilot.app.is_running
+
+
 async def test_without_an_engine_it_says_so():
     app = App()
     async with app.run_test(size=(120, 45)) as pilot:

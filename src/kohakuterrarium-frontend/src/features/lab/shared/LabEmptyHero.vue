@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col items-center gap-2 text-center select-none px-6" data-test="lab-empty">
-    <BrandMark class="w-10 h-10 rounded-full opacity-90" />
+    <BrandMark :size="40" />
     <h2 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.hero.title") }}</h2>
     <p class="max-w-[46ch] kt-text-caption text-warm-500">{{ t("lab.hero.hint") }}</p>
     <slot />
