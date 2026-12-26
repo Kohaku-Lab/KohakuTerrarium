@@ -135,6 +135,11 @@ def test_a_user_finds_a_model_and_speaks(
     # A model that only repeats the names it was told has heard nothing.
     services.texts = [prompt]
     assert _say(client, speech(), 422, **here)["code"] == "silent"
+    # One that writes them into the middle of a sentence is asked again without them.
+    names = prompt.partition("：")[2]
+    services.texts = [f"請 Gems 看一下{names}", "請 Gems 看一下。"]
+    assert _say(client, speech(), **here)["text"] == "請 Gems 看一下。"
+    assert "prompt" not in services.asked[-1].said
 
     # The provider goes, and the choice with it.
     client.put(VOICE, json={"model": "groq/whisper-large-v3"})

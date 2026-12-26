@@ -17,6 +17,12 @@ from kohakuterrarium.utils.gitview.repo import find_repo
 
 # What everybody says to KT, and no model knows.
 _OF_KT = ("KohakuTerrarium", "Gems", "Pearl", "Symbiont", "sub-agent", "ktui")
+# What programmers say in every language. More of them help no model, and one begins to
+# recite a long list.
+_OF_WORK = (
+    *("bug", "commit", "branch", "merge", "rebase", "revert", "diff"),
+    *("PR", "API", "token", "prompt", "log"),
+)
 
 
 def branch_of(folder: str) -> str:
@@ -30,9 +36,9 @@ def branch_of(folder: str) -> str:
 
 def names_for(user_id: int | None, here: Iterable[object]) -> list[object]:
     """The names a user may say, the likeliest first: their own words, ``here`` those of
-    the conversation, KT and its packages. Requires blocking."""
+    the conversation, KT, what programmers say, and packages. Requires blocking."""
     packages = [row["name"] for row in list_packages()]
-    return [*words_of(user_id), *here, *_OF_KT, *packages]
+    return [*words_of(user_id), *here, *_OF_KT, *_OF_WORK, *packages]
 
 
 async def write_down(
