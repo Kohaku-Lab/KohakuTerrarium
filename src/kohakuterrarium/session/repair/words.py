@@ -4,6 +4,9 @@ An English sentence is its own key; its translations are in the order zh-TW, zh-
 ko, de. The page has the same in ``platform/i18n/locales/sessions/historyList.js``.
 """
 
+from kohakuterrarium.utils.wording.sentences import LANGUAGES
+from kohakuterrarium.utils.wording.template import values_of
+
 UNREADABLE = "unreadable"
 REPAIRABLE = "repairable"
 
@@ -47,3 +50,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "die Datei ist beschädigt; beim Fortsetzen wird gerettet, was noch lesbar ist",
     ),
 }
+
+
+def in_all_languages(text: str) -> dict[str, str]:
+    """``text`` in every language, empty when it is no sentence of these."""
+    for sentence, others in WORDS.items():
+        if (values := values_of(sentence, text)) is not None:
+            said = (one.format(**values) for one in others)
+            return dict(zip(LANGUAGES, said, strict=True))
+    return {}
