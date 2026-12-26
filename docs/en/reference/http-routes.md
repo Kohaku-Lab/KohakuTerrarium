@@ -235,6 +235,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
 | `GET /api/sessions/{session_name}/questions/since` | By the id of an open proposal `{"in": branch}` or `{"gone": name}`. |  |
+| `POST /api/sessions/{session_name}/questions/{question}/answer` | Answer an open question from where its session is not shown; one that sleeps is resumed for it. | `{action*, values, ts*}` |
 | `POST /api/sessions/{session_name}/questions/{question}/decline` | End an open question with "no, or not now"; a session that sleeps is not started. |  |
 | `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
@@ -671,9 +672,10 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
-| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, preview, was}` |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, works, preview, answers, was}` |
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+| `GET /api/push/now` | What waits, what goes on and what the Gems found, in short, see `~kohakuterrarium.api.push.at_a_glance.at_a_glance`. |  |
 
 ## Machines
 

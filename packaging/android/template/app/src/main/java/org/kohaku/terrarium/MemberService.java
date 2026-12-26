@@ -115,6 +115,7 @@ public class MemberService extends Service {
             {"KT_HOST_URL", wish.optString("host")},
             {"KT_HOST_TOKEN", wish.optString("token")},
             {"KT_CLIENT_NAME", wish.optString("name")},
+            {"KT_MEMBER_SINCE", String.valueOf(wish.optDouble("since", 0))},
         };
         try {
             Python py = Pythons.begin(getApplication(), variables);

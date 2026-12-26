@@ -41,12 +41,14 @@ final class Member {
         return folder;
     }
 
-    /** ``{kt, host, token, name}`` of the computer whose machine it is to be; null for none. */
+    /** ``{kt, host, token, name, since}`` of the computer whose machine it is to be; null for none. */
     static JSONObject wish(Context context) {
         return read(new File(context.getFilesDir(), WISH));
     }
 
-    static void begin(Context context, JSONObject wish) {
+    static void begin(Context context, JSONObject wish) throws JSONException {
+        // Later than a disconnection at the computer: the user wants it back.
+        wish.put("since", System.currentTimeMillis() / 1000.0);
         File file = new File(context.getFilesDir(), WISH);
         File half = new File(context.getFilesDir(), WISH + ".part");
         try {

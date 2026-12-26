@@ -37,7 +37,7 @@ public class ShareActivity extends Activity {
         }
         // A path would be read with the rights of this app, its own files too.
         files.removeIf((one) -> one == null || !"content".equals(one.getScheme()));
-        files.removeIf((one) -> one.getAuthority().startsWith(getPackageName()));
+        files.removeIf((one) -> isOwn(one.getAuthority()));
         if (text.isEmpty() && files.isEmpty()) return;
 
         String[] to = People.chosen(this, shared.getStringExtra(Intent.EXTRA_SHORTCUT_ID));
@@ -57,6 +57,12 @@ public class ShareActivity extends Activity {
             on.setFlags(on.getFlags() & ~Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(on);
         }
+    }
+
+    /** Whether it is a file of this app; Android takes ``0@name`` for the same as ``name``. */
+    private boolean isOwn(String authority) {
+        if (authority == null) return true;
+        return authority.substring(authority.lastIndexOf('@') + 1).startsWith(getPackageName());
     }
 
     private static String textOf(Intent shared) {

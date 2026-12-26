@@ -132,6 +132,10 @@ def _outside(here: Here) -> str:
     return f"open over {way}, address {remote['address']}"
 
 
+def _on_the_phone(here: Here) -> str:
+    return "each phone keeps its own"
+
+
 def _devices(here: Here) -> str:
     remote = here.server.get("remote")
     if remote is None:
@@ -310,6 +314,18 @@ ENTRIES = (
         ),
         cards=("app-place", "pairing", "own-phone", "own-phones"),
         by_user=ACCESS,
+    ),
+    setting(
+        "remote",
+        "at-hand",
+        "Only in the KT app of an Android phone: creatures, a widget and a tile outside "
+        "the app, a name on an NFC tag that wakes who waits for it, whether the phone "
+        "works for this computer as one of its machines, and what Android lets KT use.",
+        _on_the_phone,
+        "use-from-outside",
+        words=("android", "widget", "nfc", "tag", "permission", "machine"),
+        cards=("phone-member", "phone-permits"),
+        by_user="It is set in the app on the phone itself.",
     ),
     setting(
         "remote",

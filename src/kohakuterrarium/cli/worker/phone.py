@@ -17,6 +17,7 @@ import certifi
 
 from kohakuterrarium.cli.worker.lab_client import running_worker
 from kohakuterrarium.errors import PackageError
+from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.on_phone.installed import start_up
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import LinkChange
@@ -93,11 +94,30 @@ async def _work(config: ClientConfig) -> None:
         work.result()
 
 
+class _Disconnected:
+    """Whether the user has disconnected the phone at the computer: it stays off, also after
+    a restart, until it is switched on here again."""
+
+    def __init__(self) -> None:
+        self._parted = Parted(config_dir())
+        self._since = float(os.environ.get("KT_MEMBER_SINCE") or 0)
+
+    def changed(self, change: LinkChange, why: str) -> None:
+        if change is LinkChange.CONNECTED:
+            self._parted.forget()
+        elif change is LinkChange.PARTED and not self._parted.read():
+            self._parted.note(os.environ["KT_CLIENT_NAME"], why)
+        _tell(change.value, why)
+
+    def wants_back(self) -> bool:
+        noted = self._parted.read()
+        return bool(noted) and self._since > noted["at"]
+
+
 async def _serve(config: ClientConfig) -> None:
     _tell(LinkChange.NOT_YET.value, "")
-    async with running_worker(
-        config, on_change=lambda change, why: _tell(change.value, why)
-    ):
+    off = _Disconnected()
+    async with running_worker(config, on_change=off.changed, wants_back=off.wants_back):
         await keep_looking()
 
 
