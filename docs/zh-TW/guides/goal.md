@@ -15,7 +15,7 @@ Drive 是生物會一輪接一輪做到達成目標的事。在任何生物的�
 /goal 讓這個資料夾的測試全部通過
 ```
 
-它就自己一輪接一輪做下去，直到達成目標。按**停止**會停到你下次傳訊息為止，`/goal pause` 停到你讓它繼續為止。
+它就自己一輪接一輪做下去，直到它認為達成了目標（[由誰決定](#怎樣才算完成)）。按**停止**會停到你下次傳訊息為止，`/goal pause` 停到你讓它繼續為止。
 
 `/goal` 不用設定，網頁、桌面應用程式、ktui、`kt run` 和你自己的 `Terrarium` 裡都能用。它是內建外掛 `GoalPlugin`，背後是一般的 [Drive](../concepts/multi-agent/drive.md)，種類叫 `goal`。`/goal` 做得到的事，用[工具和 API](programmatic-drive.md) 也都做得到。
 
@@ -93,7 +93,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 `/goal` 用你的身分做事，不是外掛或生物的身分，指令的文字裡也不能指定身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時指這隻生物最近那一個；要指別的就寫 id。`/goal set` 一定建新的；不寫動作、直接寫一句話也一樣：`/goal 讓測試全部通過`。
 
-`/goal set` 預設 `autonomy=continue_when_ready`：生物自己一直做到達成。寫 `autonomy=manual` 時現在做一輪，之後每次 `/goal resume` 再做一輪。`/goal list` 列同一張圖裡所有沒結束的 Drive，也寫交給了誰，所以交給別隻的也看得到。`/goal resume` 讓暫停、等待或受阻的繼續並馬上做一輪；加 id 也能重新開始取消掉的，原本內容都在。已經有其他 Drive 時建新的會順便告訴你。每隻生物能同時進行的數量有上限，到了會請你先暫停或取消一個。
+`/goal set` 預設 `autonomy=continue_when_ready`：生物自己一直做到它認為達成。寫 `autonomy=manual` 時現在做一輪，之後每次 `/goal resume` 再做一輪。`/goal list` 列同一張圖裡所有沒結束的 Drive，也寫交給了誰，所以交給別隻的也看得到。`/goal resume` 讓暫停、等待或受阻的繼續並馬上做一輪；加 id 也能重新開始取消掉的，原本內容都在。已經有其他 Drive 時建新的會順便告訴你。每隻生物能同時進行的數量有上限，到了會請你先暫停或取消一個。
 
 暫停、受阻或取消的 Drive，不論誰停的，你、負責它的生物、團隊裡在它上面的生物和特權生物都能讓它繼續。那一列寫是誰、什麼時候做的，每次變更留在歷史，你也隨時能再暫停。生物讓你停下的 Drive 繼續時，聊天出現一張卡片告訴你，KT 也請它說原因。
 

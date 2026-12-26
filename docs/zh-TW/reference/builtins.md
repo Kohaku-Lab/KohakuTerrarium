@@ -129,7 +129,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 - 參數：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`、`folder`。
 
-**`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
+**`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要時不會被改寫。摘要之後，大約 2,000 個 token 以內的原文會自己回來，其他的列出名稱和第一行。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
 - 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）、`where`（`session` | `team` | `kept`）。
 - 保留（`kept`）的筆記在以後的對話也有；是哪些由設定的 `memory.folder` 決定。團隊（`team`）的筆記由這個圖的所有生物共用，有一個以上的生物時才提供。不寫 `where` 時依序找對話、團隊、保留的筆記，新的筆記屬於對話。
