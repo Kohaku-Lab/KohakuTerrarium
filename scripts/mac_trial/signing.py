@@ -82,7 +82,8 @@ def issue(folder: Path, name: str, common: str, above: str, use: str) -> None:
     by = ("-signkey", key)
     if above:
         by = ("-CA", folder / f"{above}.pem", "-CAkey", folder / f"{above}.key")
-        by += ("-CAcreateserial",)
+        # By name, or it goes beside the folder whose name has the first dot in the path.
+        by += ("-CAserial", folder / "serial", "-CAcreateserial")
     signed = ("x509", "-req", "-days", "2", "-in", asked, *by, "-extfile", request)
     tool(OPENSSL, *signed, "-extensions", use, "-out", folder / f"{name}.pem")
 
