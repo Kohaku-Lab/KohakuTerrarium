@@ -948,7 +948,7 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 version: 3
 default_model: <preset name>
 compact_model: <preset name>   # 選用：壓縮用的模型
-picture_model: gemini/gemini-nano-banana-3   # 選用：畫圖的模型；不寫：用已經登入或有金鑰的服務
+picture_model: gemini/gemini-nano-banana-3   # 選用：畫圖用的模型；不寫：用已經登入或有金鑰的服務
 last_pictures: 2               # 選用：最近幾張圖片一起送；不寫：由生物決定
 picture_models:                # 選用：你自己加的模型，依供應商；值是格式
   my-relay:

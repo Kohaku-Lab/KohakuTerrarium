@@ -194,7 +194,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切換模型：`{model}`。 |
-| `GET \| PUT {creature}/pictures` | [畫圖的模型](#get-apisettingspictures)：`{model, last_pictures}`；`null` 表示照設定檔或「設定」，沒寫的不變。傳回 `{has}`；有這個工具的生物另有 `model`、`name`、`works`、`whose`（`here`、`creature`、`settings`、`nobody`）、`last_pictures`、`last_whose` 和 `references`。 |
+| `GET \| PUT {creature}/pictures` | [畫圖用的模型](#get-apisettingspictures)：`{model, last_pictures}`；`null` 表示照設定檔或「設定」，沒寫的不變。傳回 `{has}`；有這個工具的生物另有 `model`、`name`、`works`、`whose`（`here`、`creature`、`settings`、`nobody`）、`last_pictures`、`last_whose` 和 `references`。 |
 | `GET \| PUT {creature}/working-dir` | 工作資料夾：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |

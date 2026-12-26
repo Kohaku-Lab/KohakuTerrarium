@@ -640,7 +640,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "model: Anbieter/Name oder 'default' (das jeder Kreatur); when_idle: eine Zahl von Tokens, 'on' oder 'off'",
     ),
     "The model that draws, for every creature": (
-        "所有生物圖片用的模型",
+        "所有生物畫圖用的模型",
         "所有生物画图用的模型",
         "すべてのクリーチャーが画像を描くモデル",
         "모든 크리처가 이미지를 그릴 때 쓰는 모델",

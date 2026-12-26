@@ -110,7 +110,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 ### Provider-native 媒體
 
-**`image_gen`**：用[你選的模型](../guides/models-and-keys.md#畫圖的模型)產生或修改圖片：ChatGPT、Grok、OpenAI、Gemini、OpenRouter，或你加在任何供應商底下的模型。用 ChatGPT 或 Grok 訂閱的生物本來就有它，不要的話寫 `disable_provider_tools: [image_gen]`；其他生物要把它列在 `tools:` 底下。它是一般的工具：結果帶有圖片，產生的檔案存進這段對話紀錄的 artifacts 目錄。`grok_image_gen` 是它以前給 Grok 用的名字，意思是用 Grok 模型的 `image_gen`。
+**`image_gen`**：用[你選的模型](../guides/models-and-keys.md#畫圖用的模型)產生或修改圖片：ChatGPT、Grok、OpenAI、Gemini、OpenRouter，或你加在任何供應商底下的模型。用 ChatGPT 或 Grok 訂閱的生物本來就有它，不要的話寫 `disable_provider_tools: [image_gen]`；其他生物要把它列在 `tools:` 底下。它是一般的工具：結果帶有圖片，產生的檔案存進這段對話紀錄的 artifacts 目錄。`grok_image_gen` 是它以前給 Grok 用的名字，意思是用 Grok 模型的 `image_gen`。
 
 - 參數：`prompt`；`title`，也是檔案的名稱；`pearl`，要修改的圖片，結果是它的下一個版本；`transparent_background`；`aspect_ratio`、`resolution`、`quality`、`n`；參考用的圖片：`referenced_image_paths`（本機檔案或圖片的 id）和 `num_last_images_to_include`（對話中最近的圖片）；工具選項設了 `gif: true` 時另外有 `gif`（`frame_count`、`frame_duration_ms`）。
 - 選項：`model`（`provider/model`）、`last_pictures`（0 到 16；-1 是由生物決定）、`gif`。
@@ -265,7 +265,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/help` | `/h`, `/?` | 列出指令。 |
 | `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
 | `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
-| `/model pictures [name \| default]` | | 顯示或更換畫圖的模型；`last 0-16`、`last creature`、`last default` 決定最近的圖片一起送幾張。 |
+| `/model pictures [name \| default]` | | 顯示或更換畫圖用的模型；`last 0-16`、`last creature`、`last default` 決定最近的圖片一起送幾張。 |
 | `/settings` | `/config` | 打開設定：金鑰、供應商、模型、MCP 伺服器。 |
 | `/clear` | | 清除對話。對話的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮 context。 |
