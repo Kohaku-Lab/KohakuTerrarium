@@ -76,7 +76,7 @@ const editor = computed(() => ({
   backends: props.backends,
   mode: models.mode.value,
   uses: uses.value,
-  startsWith: uses.value.includes("default") ? optionsText(inUse.standard.value) : "",
+  startsWith: uses.value.includes("default") ? optionsText(inUse.standard.value, models.editing.value, t) : "",
 }))
 useInnerPage({ title: () => models.editing.value?.name || t("settings.models.newModel"), back: models.back, isOpen: () => open.value })
 

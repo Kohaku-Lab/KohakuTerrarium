@@ -1,0 +1,57 @@
+import { onBeforeUnmount, toValue, watch } from "vue"
+
+/**
+ * What gives way in the row `el`, a ref or a getter, in the order of `parts`: each is named in the row's
+ * `data-gone` once the row has no room for it, and its own style takes it out of sight.
+ */
+export function useGiveWay(el, parts) {
+  // The room the row wants with nothing gone, with the first part gone, and so on.
+  let wants = []
+  let height = 0
+  let sizes = null
+  let changes = null
+
+  const goes = (row, count) => (row.dataset.gone = parts.slice(0, count).join(" "))
+
+  function measure(row) {
+    const { position, width } = row.style
+    Object.assign(row.style, { position: "absolute", width: "max-content" })
+    wants = Array.from({ length: parts.length + 1 }, (_, count) => {
+      goes(row, count)
+      return row.getBoundingClientRect().width
+    })
+    Object.assign(row.style, { position, width })
+  }
+
+  function settle(anew) {
+    const row = toValue(el)
+    if (!row?.clientWidth) return void (wants = [])
+    if (anew || !wants.length || row.clientHeight !== height) measure(row)
+    const room = row.getBoundingClientRect().width
+    const count = wants.findIndex((want) => want <= room)
+    goes(row, count < 0 ? parts.length : count)
+    height = row.clientHeight
+  }
+
+  function stop() {
+    sizes?.disconnect()
+    changes?.disconnect()
+  }
+
+  watch(
+    () => toValue(el),
+    (row) => {
+      stop()
+      if (!row || typeof ResizeObserver === "undefined") return
+      sizes = new ResizeObserver(() => settle(false))
+      sizes.observe(row)
+      changes = new MutationObserver(() => settle(true))
+      changes.observe(row, { childList: true, characterData: true, subtree: true })
+      settle(true)
+    },
+    { flush: "post", immediate: true },
+  )
+  // Letters of another font are of another width.
+  document.fonts?.ready.then(() => settle(true))
+  onBeforeUnmount(stop)
+}

@@ -105,6 +105,7 @@ import VariationEditor from "@/features/settings/models/VariationEditor.vue"
 import { deserializeGroups, isBlocking, serializeGroups, validateGroups } from "@/features/settings/models/variationModel"
 import { isWholePrice, priceFields, priceOf, pricePlace } from "@/features/settings/models/ownPrice"
 import { markOf, presetKey } from "@/features/settings/models/presetModel"
+import { optionTitle } from "@/features/models/named/optionWords"
 import { canBeUsual, chooseUsual, usualOption } from "@/features/settings/models/usualOption"
 import { providerName, signsIn } from "@/features/models/inventory/providerName"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -133,7 +134,6 @@ const { t } = useI18n()
 // On a phone the bar of the page says the name.
 const { isCompact } = useDensity()
 const LABEL = "kt-text-caption text-warm-500"
-const KNOWN_GROUPS = ["reasoning", "effort", "speed", "mode", "thinking", "cache"]
 
 const form = reactive({
   name: "",
@@ -344,7 +344,7 @@ function keepNumber(field, value) {
 }
 
 const pickUsual = (group, name) => keep((fields) => chooseUsual(fields, group, name))
-const groupTitle = (name) => (KNOWN_GROUPS.includes(name) ? t(`settings.models.usual.${name}`) : name)
+const groupTitle = (name) => optionTitle(name, t)
 
 function save() {
   if (!canSave.value) return

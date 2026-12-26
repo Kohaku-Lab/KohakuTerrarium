@@ -15,10 +15,12 @@
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
-          <span class="truncate max-w-[18rem]" :class="currentLabel ? 'font-mono kt-text-caption' : 'kt-text-body'">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
-          <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
-            {{ currentVariationSummary }}
-          </span>
+          <ModelName v-if="currentLabel" class="font-mono kt-text-caption" :name="currentLabel" data-test="model-pill-name" />
+          <span v-else class="kt-text-body truncate">{{ emptyLabel }}</span>
+          <template v-if="currentOptions.length">
+            <span class="model-pill-options kt-text-micro text-warm-500" :class="!ctx.setting && 'min-w-0 shrink-[9999] truncate'">{{ optionLine(currentOptions) }}</span>
+            <span class="model-pill-options-short hidden kt-text-micro text-warm-500 whitespace-nowrap" aria-hidden="true">{{ optionLine(currentOptions, true) }}</span>
+          </template>
         </span>
         <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
@@ -93,8 +95,8 @@
 
           <div v-if="draftPresetData && hasVariations(draftPresetData)" class="model-switcher-variations" data-test="model-variations">
             <div class="model-switcher-heading">{{ t("switcher.variations") }}</div>
-            <div v-for="group in draftVariationGroups" :key="group.name" role="group" :aria-label="group.name" class="flex flex-col min-w-0 mb-3">
-              <div class="variation-group-title" :title="group.name">{{ group.name }}</div>
+            <div v-for="group in draftVariationGroups" :key="group.name" role="group" :aria-label="optionTitle(group.name, t)" class="flex flex-col min-w-0 mb-3">
+              <div class="variation-group-title" :title="group.name">{{ optionTitle(group.name, t) }}</div>
               <div class="flex flex-wrap gap-1 min-w-0">
                 <button v-for="option in group.options" :key="option" type="button" class="variation-chip" :class="{ 'is-active': draftSelections[group.name] === option }" :aria-pressed="draftSelections[group.name] === option" :title="option" @click="toggleVariation(group.name, option)">{{ option }}</button>
               </div>
@@ -158,6 +160,8 @@ import { enterRows, moveInRows, showChosen } from "./rowKeys"
 import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import CreaturePictures from "@/features/models/pictures/CreaturePictures.vue"
 import PicturesRow from "@/features/models/pictures/PicturesRow.vue"
+import ModelName from "@/features/models/named/ModelName.vue"
+import { optionLine, optionTitle, optionWords } from "@/features/models/named/optionWords"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -234,15 +238,11 @@ const currentLabel = computed(() => {
   const { provider, name } = currentParsed.value
   return provider && name ? modelName(`${provider}/${name}`, models.value) : name
 })
+const emptyLabel = computed(() => toValue(ctx.noModel) || t("switcher.noModel"))
+const currentOptions = computed(() => optionWords(currentParsed.value.selections, currentEntry.value, t))
 const heardAs = computed(() => {
-  const label = currentLabel.value || toValue(ctx.noModel) || t("switcher.noModel")
-  return [`${t("graph.field.model")}: ${label}`, currentVariationSummary.value].filter(Boolean).join(", ")
-})
-const currentVariationSummary = computed(() => {
-  const entries = Object.entries(currentParsed.value.selections)
-  if (!entries.length) return ""
-  const contextGroup = !!currentEntry.value?.variation_groups && "context" in currentEntry.value.variation_groups
-  return entries.map(([g, o]) => (g === "context" && !contextGroup && formatContext(o) ? `context=${formatContext(o)}` : `${g}=${o}`)).join(", ")
+  const label = currentLabel.value || emptyLabel.value
+  return [`${t("graph.field.model")}: ${label}`, optionLine(currentOptions.value)].filter(Boolean).join(", ")
 })
 
 // Provider tabs: group available models by provider, keep availability info

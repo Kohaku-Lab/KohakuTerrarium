@@ -1,10 +1,7 @@
 """The ``/model`` picker data: presets to picker items, picker answers to selectors."""
 
-import pytest
-
 from kohakuterrarium.terminal.ktui.models.items import (
     model_items,
-    model_name,
     selector_of,
 )
 
@@ -101,23 +98,3 @@ class TestSelectorOf:
         assert selector_of(answer) == "codex/gpt-6-astra@reasoning=high"
         only_default = {"value": "codex/gpt-6-astra", "choices": {"speed": "default"}}
         assert selector_of(only_default) == "codex/gpt-6-astra"
-
-
-@pytest.mark.parametrize(
-    ("selector", "shown"),
-    [
-        ("server-127-0-0-1/qwen3-8b", "qwen3-8b"),
-        ("codex/gpt-6@reasoning=high", "gpt-6@reasoning=high"),
-        ("openai/shared", "openai/shared"),
-        ("openrouter/z-ai/glm-5", "z-ai/glm-5"),
-        ("raw-model", "raw-model"),
-    ],
-)
-def test_a_model_is_called_by_its_own_name_unless_another_one_has_it(selector, shown):
-    presets = [
-        {"name": "gpt-6", "provider": "codex"},
-        {"name": "gpt-6", "provider": "openai", "available": False},
-        {"name": "shared", "provider": "openai"},
-        {"name": "shared", "login_provider": "openrouter"},
-    ]
-    assert model_name(selector, presets) == shown

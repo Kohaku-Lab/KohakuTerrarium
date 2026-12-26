@@ -148,7 +148,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     expect(switchAPI).toHaveBeenCalledExactlyOnceWith("selected-session", "immutable-a", SELECTOR)
     expect(snapshotAPI).toHaveBeenCalledOnce()
     expect(wrapper.get(".model-pill").text()).toContain("other")
-    expect(wrapper.get(".model-pill").text()).toContain("reasoning=high, verbosity=low")
+    expect(wrapper.get(".model-pill").text()).toContain("Reasoning high · verbosity low")
     expect(view.model.creatures.find((c) => c.id === "immutable-a").model).toBe(CANONICAL)
     expect(view.model.creatures.find((c) => c.id === "immutable-b").model).toBe(CURRENT)
     expect(chat.modelByTab.worker.llmName).toBe("codex/chat")
@@ -357,7 +357,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     await flushPromises()
     expect(snapshotAPI).toHaveBeenCalledTimes(2)
     expect(wrapper.get(".model-pill").text()).toContain("other")
-    expect(wrapper.get(".model-pill").text()).toContain("reasoning=high, verbosity=low")
+    expect(wrapper.get(".model-pill").text()).toContain("Reasoning high · verbosity low")
     expect(ElMessage.success).toHaveBeenCalledOnce()
   })
 
