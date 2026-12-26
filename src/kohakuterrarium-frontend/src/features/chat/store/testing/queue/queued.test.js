@@ -86,6 +86,9 @@ describe("a message that a running turn takes in", () => {
     injected(chat, [{ type: "text", text: "B" }])
     expect(words(queue())).toEqual(["C"])
     said("to-B")
+    // Only the answer that is written now is drawn as one that grows.
+    const grows = () => roles(chat.messagesByTab.main.filter((one) => one._streaming)).length
+    expect([grows(), chat.messagesByTab.main[0]._streaming]).toEqual([1, false])
     // A trigger or a plugin gives plain text.
     injected(chat, "C")
     expect(queue()).toEqual([])

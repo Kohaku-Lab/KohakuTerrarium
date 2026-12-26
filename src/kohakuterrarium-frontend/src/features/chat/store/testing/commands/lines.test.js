@@ -68,6 +68,7 @@ describe("a line with a slash", () => {
     chat._commandInventoryFetchedAtByTab.main = Date.now()
     const skill = { type: "skill", name: "CodeReview" }
     expect(await chat.prepareSlashSend(TAB, "/codereview focus")).toEqual(skill)
+    expect(await chat.prepareSlashSend(TAB, "/old")).toBeNull()
     chat.markSlashTarget("main", skill)
     vi.spyOn(chat, "loadCommandInventory").mockRejectedValue(new Error("no inventory"))
     expect(await chat.prepareSlashSend(TAB, "/CodeReview focus")).toEqual(skill)
