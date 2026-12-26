@@ -45,6 +45,13 @@ describe("usePacedContent", () => {
     expect(shown.value.endsWith("c")).toBe(true)
   })
 
+  it("lets the first words after a pause through at once", () => {
+    vi.advanceTimersByTime(1000)
+    content.value += "b"
+    vi.advanceTimersByTime(0)
+    expect(shown.value).toBe("ab")
+  })
+
   it("shows the whole text at once when the stream ends", () => {
     content.value = "ab"
     streaming.value = false
