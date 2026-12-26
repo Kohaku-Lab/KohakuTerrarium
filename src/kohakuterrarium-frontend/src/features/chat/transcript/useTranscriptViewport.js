@@ -63,6 +63,8 @@ import { noteView } from "@/features/chat/store/history/held"
 import { smoothScroll } from "@/platform/device/motion"
 import { cssZoom } from "@/platform/textSize/cssZoom"
 
+// A place this near to the kept one is the kept one.
+const SAME_PX = 2
 const NEAR_BOTTOM_PX = 80
 // A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
 const AT_END_PX = 2
@@ -596,9 +598,13 @@ export function useTranscriptViewport({
     // A column that hides and goes at once is told so before `shown` is.
     if (!el || !key || !shown || el.isConnected === false) return
     // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
-    const place = isNearBottom.value
+    const seen = isNearBottom.value
       ? null
       : placeOf(el, readingAnchor) || placeOf(el, captureReadingAnchor(el))
+    // One that was only brought back stays as it was: a view stands on whole pixels of the screen.
+    const before = kept.places.get(key)
+    const same = seen && before?.id === seen.id && Math.abs(before.offset - seen.offset) < SAME_PX
+    const place = same ? before : seen
     if (place) kept.places.set(key, place)
     else kept.places.delete(key)
     const at = place ? around.indexOf(place.id) : -1

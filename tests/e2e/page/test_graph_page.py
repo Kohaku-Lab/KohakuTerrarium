@@ -518,7 +518,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(1500)
         at = chat.evaluate(READS)
         assert at[0] != "Part 89 of the story.", at
-        for view in ("Flow", "Network"):
+        for view in ("Flow", "Network") * 2:
             page.get_by_role("radio", name=view).click()
             node("Otto").locator(".kt-graph-chat").wait_for(timeout=SHOWN)
             page.wait_for_timeout(500)
