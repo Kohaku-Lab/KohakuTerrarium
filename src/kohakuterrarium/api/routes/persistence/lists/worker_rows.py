@@ -12,6 +12,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 
@@ -34,7 +35,8 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
     # It is back, and did not say yet what it runs.
     greeted = record.joining - listed
     returns = record.returns
-    due = {(n, one) for n in returns.settling for one in returns.still_coming(n)}
+    settling = returns.settling if auto_resume_enabled() else ()
+    due = {(n, one) for n in settling for one in returns.still_coming(n)}
     coming = {
         (node, normalize_session_stem(mirror.path_of(graph_id)))
         for node, graph_id in returns.coming | due

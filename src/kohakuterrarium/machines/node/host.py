@@ -275,6 +275,8 @@ async def _greet(
         await on_join(service, node_id)
     except Exception:
         logger.exception("a worker that joined was not taken in", node_id=node_id)
+        # Nobody brings back what ended there any more, so it is not on its way.
+        service._record.returns.settling.discard(node_id)
     service._record.joining.discard(node_id)
     await _send_what_waits(service)
     if while_there is not None:
