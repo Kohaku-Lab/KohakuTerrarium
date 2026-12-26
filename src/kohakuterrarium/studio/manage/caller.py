@@ -13,12 +13,16 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Caller:
-    """The one behind a call; ``home`` is the session it lives in, if any."""
+    """The one behind a call; ``home`` is the session it lives in, if any.
+
+    ``model`` is the one it uses itself, for creatures of its sessions that have none.
+    """
 
     kind: str
     id: str
     name: str
     home: str = ""
+    model: str = ""
 
 
 @dataclass(frozen=True)

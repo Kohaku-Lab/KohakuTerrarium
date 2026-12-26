@@ -15,8 +15,9 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.plugins.permgate import asking
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import LLMNotConfiguredError, NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.llm.profiles.resolve import save_backend
@@ -325,6 +326,7 @@ class TestGemsIntegration:
         await self._others(life, minds)
         await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
+        await self._no_default_model(life, minds, monkeypatch)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
         await self._asked_what_it_costs(life, minds)
@@ -703,6 +705,29 @@ class TestGemsIntegration:
         ruby = dict(total.by(lambda _, one: one.creature))["Ruby"]
         assert own["tokens"] > ruby.tokens
         save_prefs({"kt-locale": None})
+
+    async def _no_default_model(self, life: Life, minds: Minds, monkeypatch) -> None:
+        """What it starts works with its own model where KT has none by default."""
+
+        def nothing_chosen(*_args: Any) -> None:
+            raise LLMNotConfiguredError("No LLM model configured")
+
+        life.ruby.session.creature.agent.switch_model(PRICED)
+        known = {creature.creature_id for creature in life.engine.list_creatures()}
+        minds.gem = [call("kt_start", task="count it", title="Lent"), "It runs."]
+        with monkeypatch.context() as patch:
+            patch.setattr(agent_init, "create_llm_provider", nothing_chosen)
+            await life.ruby.session.creature.agent.inject_input("count", source="chat")
+            await until(lambda: not minds.gem)
+            await life.settled()
+            # It hears that the work is finished.
+            await life.pass_time(60)
+        (new,) = [
+            one for one in life.engine.list_creatures() if one.creature_id not in known
+        ]
+        assert new.agent.llm_identifier() == PRICED
+        said = new.agent.controller.conversation.snapshot_messages()
+        assert "Work finished: 42." in str(said[-1])
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
         """The user talks to it from a chat app; a group there is something else."""

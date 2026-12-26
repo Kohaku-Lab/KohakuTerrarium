@@ -25,6 +25,7 @@ from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
 from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.studio.manage import letters
+from kohakuterrarium.studio.manage.afar.rows import model_of
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.clock import clock_of
 from kohakuterrarium.studio.manage.manage import Manage
@@ -155,7 +156,8 @@ class Desk:
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
-        caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
+        gem, model = self._gem, model_of(self.agent)
+        caller = Caller("gem", gem.id, gem.name, home=self._home(), model=model)
         with clock_of(zone_of(self._gem.settings.timezone)):
             outcome = await self._manage.call(
                 caller, name, args, book=self, worker=self._gem.settings.worker

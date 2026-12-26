@@ -29,7 +29,10 @@ from kohakuterrarium.terrarium.service.direct import (
     send_direct,
     waits_with,
 )
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
+
+logger = get_logger(__name__)
 
 WOKEN = "You are woken when the session ends its turn, fails or asks something."
 WAITING = page_address("waiting")
@@ -290,6 +293,7 @@ async def speak(
     ``reply`` collects the answer of one on this computer. For a machine that is away
     the message waits.
     """
+    await _lend_model(service, caller, view)
     engine, creature = as_engine(service), member.creature
     if creature is None:
         said = await link.ask(
@@ -311,6 +315,30 @@ async def speak(
     send_direct(creature, text, sender=caller.name, kind=kind, reply=reply)
     await until_kept(creature.agent)
     return Spoken(busy, waits_with(question) if asks else None)
+
+
+async def _lend_model(service: Any, caller: Caller, view: SessionView) -> None:
+    """Give the caller's model to creatures of a session it started that have none.
+
+    They have none when neither their config nor a default names one.
+    """
+    began = view.started_by
+    if not caller.model or (began.get("kind"), began.get("id")) != (
+        caller.kind,
+        caller.id,
+    ):
+        return
+    for one in view.members:
+        if one.model or one.guest or one.away:
+            continue
+        try:
+            one.model = await service.switch_model(one.id, caller.model)
+        except Exception as exc:  # noqa: BLE001 - its turn then says what is missing
+            logger.warning(
+                "A creature without a model could not take the one of its manager",
+                creature=one.name,
+                error=str(exc),
+            )
 
 
 def _actions(given: Any) -> dict[str, dict[str, Any]]:
