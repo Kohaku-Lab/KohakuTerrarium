@@ -44,10 +44,10 @@ npm run dev       # the whole site with live reload
 npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
 npm run snippets  # after a change of the code on the front page
-npm test          # runs that code, builds and follows every link here
+npm test          # runs that code, builds and follows every link here; CI does this too
 python tools/looks/make.py  # after a change of the pictures in KT
 python tools/cards/make.py  # after a change of the headlines or of the looks
-npm run test:snippets  # only the code; CI runs this
+npm run test:snippets  # only the code
 ```
 
 Terminal and desktop app are two products: the one-line install is for `kt` and

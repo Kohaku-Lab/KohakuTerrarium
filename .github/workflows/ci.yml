@@ -388,8 +388,8 @@ jobs:
           grep -Fx 'dist/page/index.html' "$RUNNER_TEMP/vscode-package-files.txt"
           ! grep -E '\.(map|test\.cjs)$|^node_modules/' "$RUNNER_TEMP/vscode-package-files.txt"
 
-  # The code on the build page of the website runs against this KT, and the
-  # drawings of the creatures are checked.
+  # Every push of main puts the website online: it is built here with the docs, and
+  # the code it shows runs against this KT.
   site-check:
     needs: [plan]
     if: ${{ !inputs.mac && needs.plan.outputs.site == 'true' }}
@@ -411,9 +411,12 @@ jobs:
       - name: Test the drawings of the creatures
         working-directory: art/creatures
         run: npm test
-      - name: Run the code on the front page of the website
+      # As Cloudflare Pages builds it, from the docs and pages of this commit.
+      - name: Build the website, follow its links and run the code it shows
         working-directory: site
-        run: npm run test:snippets
+        run: |
+          npm install --no-audit --no-fund
+          npm test
 
   package-check:
     if: ${{ !inputs.mac }}
