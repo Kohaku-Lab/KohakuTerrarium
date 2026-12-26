@@ -61,6 +61,19 @@ def test_every_system_runs_every_unit_and_integration_file_once(ci, taken, repo_
     assert all(file in guards for file in GUARDS)
 
 
+def test_a_commit_of_the_docs_alone_runs_the_tests_that_read_them(ci, taken, repo_root):
+    found = taken(ci["docs-check"], [{}])
+    read = {
+        *_all(repo_root, "tests/unit/docs"),
+        "tests/e2e/command/test_scripts_page.py",
+        "tests/integration/packages/test_first_package.py",
+        "tests/integration/packages/test_pages.py",
+        "tests/unit/cli/documented/test_reference.py",
+        "tests/unit/test_tool_doc_shape.py",
+    }
+    assert read <= set(found) and len(found) < 30
+
+
 def test_the_e2e_jobs_run_every_e2e_file_once(ci, taken, repo_root):
     job = ci["test-e2e"]
     found = taken(job, job["strategy"]["matrix"]["include"])

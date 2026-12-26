@@ -2,7 +2,8 @@
 
 GitHub gives an organisation few macOS runners at a time, so a pull request or
 a push to main takes one macOS test job, and the scheduled run takes them all.
-A pull request takes the website job only when it can change the website.
+A pull request takes the website job only when it can change the website. What changes
+the docs, the website and the drawings alone takes only the jobs that read them.
 The choices are printed as GitHub Actions outputs.
 """
 
@@ -33,6 +34,9 @@ SITE_PATHS = (
     "src/kohakuterrarium-frontend/src/state/sessions/members/",
     *CI_PATHS,
 )
+# What these hold runs nowhere in KT; the tests that read it are found by
+# scripts/ci_parts.py.
+BESIDE_THE_CODE = ("docs/", "site/", "art/")
 
 
 def python_cells(event: str) -> list[dict[str, str]]:
@@ -75,6 +79,19 @@ def shell_systems(event: str, changed: list[str] | None) -> list[str]:
     return list(SHELLS)
 
 
+def what_runs(event: str, changed: list[str] | None, superseded: bool) -> str:
+    """Return ``everything``, ``docs`` or ``nothing``.
+
+    A change beside the code runs the jobs that read it, and nothing when a newer
+    commit of main is there, whose run reads the same files.
+    """
+    paths = [path for path in changed or () if path]
+    code = any(not path.startswith(BESIDE_THE_CODE) for path in paths)
+    if event in FULL_EVENTS or not paths or code:
+        return "everything"
+    return "nothing" if superseded else "docs"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event", required=True)
@@ -84,23 +101,28 @@ def main() -> None:
     parser.add_argument(
         "--macos-only", action="store_true", help="For a run on a Mac of our own."
     )
+    parser.add_argument(
+        "--superseded", action="store_true", help="For a push that is not the newest."
+    )
     parser.add_argument("--github-output", type=Path, required=True)
     args = parser.parse_args()
 
     changed = None
     if args.changed_files is not None and args.changed_files.is_file():
         changed = args.changed_files.read_text(encoding="utf-8").split("\n")
+    runs = what_runs(args.event, changed, args.superseded)
     outputs = {
+        "runs": runs,
         "tests": python_cells(args.event),
         "shells": shell_systems(args.event, changed),
-        "site": touches(args.event, changed, SITE_PATHS),
+        "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }
     if args.macos_only:
         outputs["tests"] = [c for c in outputs["tests"] if c["os"] == "macos-latest"]
         outputs["shells"] = ["macos-latest"]
     with args.github_output.open("a", encoding="utf-8") as handle:
         for name, value in outputs.items():
-            line = f"{name}={json.dumps(value)}"
+            line = f"{name}={value if name == 'runs' else json.dumps(value)}"
             print(line)
             handle.write(line + "\n")
 

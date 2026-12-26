@@ -99,10 +99,16 @@ jobs:
         run: |
           tag="${{ steps.decide.outputs.previous_tag }}"
           count=$(git rev-list --count "${tag}..HEAD")
-          conclusion=$(gh run list -R "${GITHUB_REPOSITORY}" \
+          # A run of a commit beside the code has no test job and says nothing of KT.
+          conclusion=""
+          for run in $(gh run list -R "${GITHUB_REPOSITORY}" \
             --workflow ci.yml --limit 50 \
-            --json headSha,conclusion,displayTitle \
-            --jq "[.[] | select(.headSha == \"${GITHUB_SHA}\" and .displayTitle != \"macOS alone\")][0].conclusion")
+            --json databaseId,headSha,displayTitle \
+            --jq ".[] | select(.headSha == \"${GITHUB_SHA}\" and .displayTitle != \"macOS alone\") | .databaseId"); do
+            conclusion=$(gh run view -R "${GITHUB_REPOSITORY}" "${run}" --json conclusion,jobs \
+              --jq 'select(any(.jobs[]; (.name | startswith("test (")) and .conclusion != "skipped")) | .conclusion')
+            [ -z "${conclusion}" ] || break
+          done
           echo "${count} commit(s) since ${tag}; ci.yml: ${conclusion:-<no run>}"
           blocked=""
           [ "${count}" -gt 0 ] || blocked="no commits since ${tag}"
