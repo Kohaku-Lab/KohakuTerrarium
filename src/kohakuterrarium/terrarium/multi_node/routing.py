@@ -150,10 +150,14 @@ def graph_members(service: object, graph_id: str) -> set[str]:
     }
 
 
-def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
-    """Whether the team of a graph may get creatures back that are not there now.
+def may_return(
+    service: "MultiNodeTerrariumService", graph_id: str, target: str = ""
+) -> bool:
+    """Whether the team of a graph may get creatures back that are not there now, or
+    one with the id or name ``target``.
 
     Their machine is away, or it was started again and their session is not resumed.
+    While sessions are being resumed any creature may come.
     """
     record = record_of(service)
     if (
@@ -162,7 +166,17 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
         or any(claim.resumes for claim in service._id_claims)
     ):
         return True
-    return bool(_broken_links(service, graph_id))
+    broken = _broken_links(service, graph_id)
+    if not target:
+        return bool(broken)
+    homes, record = graph_homes(service), record_of(service)
+    missed = {end for link in broken for end in link if homes.get(end[1]) != end[0]}
+    known = [record.creatures_of(place) for place in missed]
+    return any(
+        not creatures
+        or any(target in (o.creature_id, o.name, *o.former_ids) for o in creatures)
+        for creatures in known
+    )
 
 
 def machines_missed(service: "MultiNodeTerrariumService", graph_id: str) -> list[str]:
