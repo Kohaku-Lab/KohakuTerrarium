@@ -27,6 +27,8 @@ END_S = 15.0
 # So many bytes may wait for a slow line before a sender waits too.
 BACKLOG = 4 * 1024 * 1024
 CACHE = Path("~/.cache/kohakuterrarium")
+# How long a file that KT wrote for itself stays.
+OLD_S = 7 * 24 * 3600
 
 
 class Out:
@@ -242,6 +244,7 @@ def _settle() -> None:
         place.mkdir(mode=0o700, parents=True, exist_ok=True)
         place.parent.chmod(0o700)
         tempfile.tempdir = str(place)
+        _clear(place)
     except OSError:
         # A home that cannot be written: the system's folder for such files does.
         pass
@@ -251,6 +254,21 @@ def _settle() -> None:
         return
     if own := shutil.which("python3"):
         os.environ.setdefault("KT_PYTHON", own)
+
+
+def _clear(place: Path) -> None:
+    """Remove what earlier lines wrote and nobody wrote to for ``OLD_S``."""
+    oldest = time.time() - OLD_S
+    for path in place.iterdir():
+        try:
+            if path.lstat().st_mtime > oldest:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                path.unlink()
+        except OSError:
+            continue
 
 
 def run(wire: Any, sent: Any) -> None:

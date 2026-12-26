@@ -34,6 +34,11 @@ def public_node(node: str) -> str | None:
     return node or None
 
 
+def name_of_node(node: str) -> str:
+    """The machine or the place of ``node``, as it stands beside a project."""
+    return node.split("/", 1)[1] if node.startswith("at:") else node
+
+
 def is_windows_path(path: str, node: str, windows: bool | None = None) -> bool:
     """Whether ``path`` follows Windows rules.
 
@@ -121,6 +126,7 @@ __all__ = [
     "clean_path",
     "default_name",
     "is_windows_path",
+    "name_of_node",
     "normalize_node",
     "normalize_path",
     "path_key",

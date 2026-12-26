@@ -9,7 +9,7 @@
           <LookFace v-if="o.kind === 'creature'" :id="o.creature.look" :size="18" />
           <InlineName v-if="o.kind === 'creature'" :value="o.name" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
-          <span v-if="otherMachine(o.creature)" class="kt-text-caption font-normal text-warm-500">{{ otherMachine(o.creature) }}</span>
+          <span v-if="whereabouts(o.creature)" class="kt-text-caption font-normal text-warm-500">{{ whereabouts(o.creature) }}</span>
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
           <GuestMark v-if="o.guest" />
           <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
@@ -29,7 +29,7 @@ import GuestMark from "@/design/marks/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/state/sessions/members/creatures"
+import { conversationOptions, creatureState, creatureWork, whereabouts } from "@/state/sessions/members/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -48,7 +48,7 @@ const { markBy } = useSessionWaits(ctx)
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))
 const { t: it } = useI18n()
 const stateOf = (o) => markBy(o.name, creatureState(o.status, creatureWork(chat, o.key)))
-const heardAs = (o) => rowWords({ name: o.name, kind: o.kind, privileged: o.privileged, beside: otherMachine(o.creature) }, { state: o.kind === "creature" && stateOf(o), unread: o.key !== chat.activeTab && chat.unreadCounts[o.key], t: it })
+const heardAs = (o) => rowWords({ name: o.name, kind: o.kind, privileged: o.privileged, beside: whereabouts(o.creature) }, { state: o.kind === "creature" && stateOf(o), unread: o.key !== chat.activeTab && chat.unreadCounts[o.key], t: it })
 
 const stripEl = ref(null)
 const showChosen = () => stripEl.value?.querySelector("[aria-pressed=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" })

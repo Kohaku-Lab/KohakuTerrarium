@@ -358,5 +358,17 @@
     "function": "lead_dulwich",
     "target": "dulwich",
     "reason": "dulwich takes long to import and is needed only where there is no git."
+  },
+  {
+    "file": "src/kohakuterrarium/hypha/there/boot.py",
+    "function": "started",
+    "target": "kohakuterrarium.hypha.there.hand",
+    "reason": "Runs at the other computer, where no KT is installed: the modules can only be imported once their sources came over the line and the finder that serves them is in sys.meta_path."
+  },
+  {
+    "file": "src/kohakuterrarium/hypha/there/boot.py",
+    "function": "started",
+    "target": "kohakuterrarium.utils.logging",
+    "reason": "Runs at the other computer, where no KT is installed: the modules can only be imported once their sources came over the line and the finder that serves them is in sys.meta_path."
   }
 ]

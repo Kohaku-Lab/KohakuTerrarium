@@ -290,7 +290,7 @@ class AgentInitMixin:
         self.executor._file_read_state = self._file_read_state
         self.known_files = KnownFiles(
             lambda: self.controller.conversation.get_messages(),
-            lambda: self.executor._working_dir,
+            lambda: None if self.hands else self.executor._working_dir,
         )
 
         pwd_guard_mode = getattr(self.config, "pwd_guard", "warn")
@@ -554,7 +554,9 @@ class AgentInitMixin:
                 error=f"Skill '{name}' is disabled. Enable with /skill enable {name}."
             )
 
-        turn = await skill_at_place(self.hands, skill, build_user_skill_turn(skill, args))
+        turn = await skill_at_place(
+            self.hands, skill, build_user_skill_turn(skill, args)
+        )
         return UserCommandResult(output=turn, consumed=False)
 
     async def _prepare_injected_input(

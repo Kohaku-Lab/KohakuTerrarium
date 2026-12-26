@@ -63,6 +63,8 @@ import { isPatient } from "@/features/questions/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useClusterStore } from "@/state/machines/cluster"
+import { machineName } from "@/state/machines/machineName"
+import { isSaidBeside } from "@/state/sessions/projects/projectName"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { isRemoteProject, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useTabsStore } from "@/state/tabs/tabs"
@@ -96,7 +98,7 @@ const marks = useShownMarks()
 const tabs = useTabsStore()
 const editingName = ref(false)
 // What tells it from another of its name; its machine stands beside it anyway.
-const projectAbove = computed(() => (props.project.above === props.project.node ? "" : props.project.above))
+const projectAbove = computed(() => (isSaidBeside(props.project) ? "" : props.project.above))
 const menuAt = ref(null)
 const backdropEl = ref(null)
 const menuEl = ref(null)
@@ -126,7 +128,7 @@ const icon = computed(() => {
 })
 const tooltip = computed(() => {
   const lines = [props.project.path]
-  if (props.project.node) lines.push(t("lab.rail.projects.onNode", { node: props.project.node }))
+  if (props.project.node) lines.push(t("lab.rail.projects.onNode", { node: machineName(props.project.node, t) }))
   if (props.project.exists === false) lines.push(t("lab.rail.projects.missing"))
   return lines.join("\n")
 })

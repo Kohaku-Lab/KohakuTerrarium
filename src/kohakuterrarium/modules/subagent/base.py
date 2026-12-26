@@ -168,7 +168,7 @@ class SubAgent:
         # Everything its own conversation and its creature's named.
         self.known_files = KnownFiles(
             lambda: self.conversation.get_messages(),
-            lambda: self.executor.working_folder,
+            lambda: None if self.executor.hands else self.executor.working_folder,
             known_files,
         )
         self.executor = ChildExecutor(

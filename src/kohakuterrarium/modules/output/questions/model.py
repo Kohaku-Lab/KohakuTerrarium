@@ -210,6 +210,9 @@ def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
         again = "After a yes, without asking again:"
         after = "After a yes, in its own program:" if spec.get("outside") else again
         parts += [say(after), *_indented(spec["then"])]
+        if spec.get("at"):
+            place = f"{spec['at']}:{spec.get('at_folder', '')}"
+            parts.append(say("It runs on {place}", place=place))
     if spec.get("ran"):
         lines = ran_lines(spec, say("failed"))
         parts += [say("It ran:"), *(f"  {one}" for one in lines)]

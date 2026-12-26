@@ -6,7 +6,8 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.bootstrap.tools import create_tool
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.load import build_agent_config, load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import ConfigError, KTError, NotFoundError
 from kohakuterrarium.hypha.errors import LineError
@@ -15,8 +16,10 @@ from kohakuterrarium.hypha.lines.called import CALLERS, CalledLine
 from kohakuterrarium.hypha.place import CONTAINER, SSH, parse_place
 from kohakuterrarium.hypha.pool import lead_to
 from kohakuterrarium.hypha.works import silent
+from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.node.at_place.files import PAGE
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.session.observers import announce_change
@@ -102,13 +105,24 @@ async def clean(service: Any, *, text: str, container: bool = False) -> None:
 
 @node_op("places.package_tools")
 async def package_tools(service: Any, *, config_path: str) -> list[str]:
-    """The tools of a creature that only the switch for packages lets go on when it
-    works elsewhere."""
+    """The tools of a creature or a team that only the switch for packages lets go on
+    when it works elsewhere."""
     return await asyncio.to_thread(_package_tools, config_path)
 
 
 def _package_tools(config_path: str) -> list[str]:
-    config = load_agent_config(config_path)
+    path = resolve_any_path(config_path)
+    if not is_recipe(path):
+        return _silent_of(load_agent_config(path))
+    recipe = load_terrarium_config(path)
+    members = [*recipe.creatures, *([recipe.root] if recipe.root else ())]
+    found = set()
+    for one in members:
+        found |= {*_silent_of(build_agent_config(one.config_data, one.base_dir))}
+    return sorted(found)
+
+
+def _silent_of(config: AgentConfig) -> list[str]:
     loader = ModuleLoader(agent_path=config.agent_path)
     tools = (create_tool(item, loader) for item in config.tools)
     return silent([tool for tool in tools if tool is not None])

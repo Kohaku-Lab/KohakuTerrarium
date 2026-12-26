@@ -33,6 +33,7 @@ class SavedPlace:
         return {
             "name": self.place.name,
             "text": self.place.text,
+            "base": self.place.base,
             "kind": self.place.kind,
             "folder": self.place.folder,
             "for_accounts": self.for_accounts,

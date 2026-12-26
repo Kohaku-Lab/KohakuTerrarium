@@ -24,6 +24,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
+make_instance = deferred("kohakuterrarium.core.loader:make_instance")
 checks_of = deferred("kohakuterrarium.hypha.there.sandbox:checks_of")
 
 Tell = Callable[..., None]
@@ -31,7 +32,13 @@ Tell = Callable[..., None]
 LEFT: dict[int, Any] = {}
 
 
-def _tool(kind: str, config: dict[str, Any], default_timeout: bool) -> Any:
+def _tool(
+    kind: str,
+    config: dict[str, Any],
+    default_timeout: bool,
+    made_with: dict[str, Any] | None,
+) -> Any:
+    """The tool as KT has it; ``made_with`` are the options of one from a package."""
     module, _, name = kind.partition(":")
     found = getattr(importlib.import_module(module), name)
     if isinstance(found, BaseTool):
@@ -39,7 +46,11 @@ def _tool(kind: str, config: dict[str, Any], default_timeout: bool) -> Any:
     config = {**config, "working_dir": config.get("working_dir")}
     if default_timeout:
         config["timeout"] = DefaultTimeout(config["timeout"])
-    return found(ToolConfig(**config))
+    if made_with is None:
+        return found(ToolConfig(**config))
+    tool = make_instance(found, made_with)
+    tool.config = ToolConfig(**config)
+    return tool
 
 
 def folder_here(folder: str) -> Path:
@@ -94,7 +105,8 @@ async def run_tool(tell: Tell, **call: Any) -> dict[str, Any]:
         return {"error": f"The folder of this creature is not there: {folder}"}
     if room := call.get("room"):
         enter_room(Room(int(room)))
-    tool = _tool(call["tool"], call["config"], bool(call.get("default_timeout")))
+    default_timeout = bool(call.get("default_timeout"))
+    tool = _tool(call["tool"], call["config"], default_timeout, call.get("made_with"))
     context = _context(state, folder, call, tell)
     args = call["args"]
     with noting_outside_paths() as notes:

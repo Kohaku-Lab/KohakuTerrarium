@@ -312,12 +312,16 @@ class PermGatePlugin(BasePlugin):
         shown = shown_args(_explained(tool, args, context))
         always = _allowed_as(tool, tool_name)
         choice_file = asking.file_for(ctx)
+        hands = getattr(ctx.host_agent, "hands", None)
+        place = hands if hands is not None and hands.runs(tool) == "there" else None
+        folder = cwd if place is None else place.folder
         event = approval_card(
             tool_name,
             shown,
+            at="" if place is None else place.place.label,
             always=always,
             ends_asking=choice_file is not None,
-            cwd=cwd if getattr(tool, "runs_in_folder", True) else "",
+            cwd=folder if getattr(tool, "runs_in_folder", True) else "",
             job_id=str(kwargs.get("job_id") or ""),
             subagent=kwargs.get("subagent") or "",
             surface=self._surface,

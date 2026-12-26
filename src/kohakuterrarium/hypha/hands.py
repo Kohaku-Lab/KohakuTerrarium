@@ -1,7 +1,6 @@
 """The hands of a creature that works at another place: its tools, files and commands."""
 
 import asyncio
-import base64
 import hashlib
 import math
 import re
@@ -17,14 +16,21 @@ from kohakuterrarium.builtins.tools.media.image_inputs import local_file
 from kohakuterrarium.core.tools.output import most_output
 from kohakuterrarium.core.tools.output_size import output_size
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.hypha.carrying import (
+    THERE_CALLS,
+    CarriedFiles,
+    folder_for,
+    safe_name,
+)
 from kohakuterrarium.hypha.errors import LineError, LineLostError
 from kohakuterrarium.hypha.link import Link, LinkStream
 from kohakuterrarium.hypha.media import look_here
 from kohakuterrarium.hypha.mirror import LeftThere, Mirror
 from kohakuterrarium.hypha.place import Place
 from kohakuterrarium.hypha.pool import CONNECTED, Lead, lead_to
-from kohakuterrarium.hypha.project import ProjectCopy, folder_files
+from kohakuterrarium.hypha.project import ProjectCopy
 from kohakuterrarium.hypha.reads import ReadsThere
+from kohakuterrarium.hypha.web import transport_of
 from kohakuterrarium.hypha.works import (
     HERE,
     THERE,
@@ -37,9 +43,7 @@ from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.llm.room import current_room
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import DefaultTimeout, Tool, ToolResult
-from kohakuterrarium.utils.config_dir import config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.guard import note_outside
 from kohakuterrarium.utils.logging import get_logger
 
@@ -47,16 +51,12 @@ sandbox = deferred_module("kohakuterrarium.builtins.plugins.sandbox.plugin")
 
 logger = get_logger(__name__)
 
-THERE_CALLS = "kohakuterrarium.hypha.there.calls"
-THERE_FILES = "kohakuterrarium.hypha.there.files"
 THERE_STATE = "kohakuterrarium.hypha.there.state"
 CONNECT_S = 20.0
-PIECE = 256 * 1024
 # Arguments that name a picture by its path or by something else.
+# What is no path although it stands where one may: an address, or a name such as ``img:3``.
+_HANDLE = re.compile(r"(?!file:)[a-z][\w+.-]+:", re.IGNORECASE)
 _PICTURES = frozenset({"referenced_image_paths", "image_url", "input_image"})
-# Pieces that are on the way together.
-AT_ONCE = 8
-MAX_FETCHED = 512 * 1024 * 1024
 # How old the copy of the project's instructions may be before a call looks again.
 FOLLOW_S = 30.0
 
@@ -77,7 +77,7 @@ class _Reader:
         self.rows.update((row[0], row) for row in rows)
 
 
-class Hands:
+class Hands(CarriedFiles):
     """What an executor asks instead of this computer.
 
     ``place`` says where. Every call needs the line; without one it is refused and
@@ -96,7 +96,7 @@ class Hands:
         self.on_project: Callable[[], None] | None = None
         self._followed_at = -math.inf
         # The copies of files of there, and what each is a copy of.
-        self._copies: dict[str, str] = {}
+        self._init_files()
         self._lead: Lead | None = None
         self._readers: WeakKeyDictionary[Any, _Reader] = WeakKeyDictionary()
         self._met: WeakKeyDictionary[Link, set[str]] = WeakKeyDictionary()
@@ -196,6 +196,10 @@ class Hands:
     async def stream(self, do: str, **given: Any) -> LinkStream:
         """Open a stream to a function of KT there."""
         return await (await self.link()).stream(do, **given)
+
+    def transport(self) -> Any:
+        """The transport of an ``httpx`` client whose requests go out over there."""
+        return transport_of(self)
 
     def _reader(self, state: Any) -> _Reader:
         """Who asks: each record of reads is one reader."""
@@ -298,6 +302,7 @@ class Hands:
                     is_path = bool(local_file(one))
                 else:
                     is_path = isinstance(one, str) and bool(one.strip())
+                    is_path = is_path and not _HANDLE.match(one)
                 if not is_path:
                     paths.append(one)
                     continue
@@ -344,6 +349,7 @@ class Hands:
                 tell=mirror.hear,
                 tool=_target(tool),
                 config=config,
+                made_with=getattr(tool, "made_with", None),
                 default_timeout=isinstance(tool.config.timeout, DefaultTimeout),
                 limit=limit,
                 args=args,
@@ -427,158 +433,6 @@ class Hands:
                     found.append(dict(box.options))
         return found
 
-    # -- files ------------------------------------------------------------
-
-    async def resolved(self, path: str, context: Any = None) -> str:
-        """What ``path`` of the creature is there; raises where it may not go."""
-        reader = self._reader(getattr(context, "file_read_state", None))
-        return await self.ask(
-            f"{THERE_CALLS}:resolved",
-            who=reader.who,
-            folder=self.place.folder,
-            path=path,
-            sandbox=self.boxes(context),
-        )
-
-    async def facts(self, path: str) -> dict[str, Any]:
-        """Whether a full path of there is a file or folder, its size and its time."""
-        return await self.ask(f"{THERE_FILES}:facts", path=path)
-
-    async def fetch(self, path: str, most: int = MAX_FETCHED) -> bytes:
-        """The bytes of a file there, by its full path."""
-        facts = await self.facts(path)
-        if not facts["exists"]:
-            raise FileNotFoundError(f"File not found: {path}")
-        if not facts["is_file"]:
-            raise IsADirectoryError(f"Not a file: {path}")
-        size = facts["size"]
-        if size > most:
-            raise ValueError(f"The file is too large to bring here: {size} bytes")
-        link, room = await self.link(), asyncio.Semaphore(AT_ONCE)
-
-        async def piece(at: int) -> bytes:
-            async with room:
-                return await link.ask(
-                    f"{THERE_FILES}:piece", path=path, at=at, size=PIECE
-                )
-
-        return b"".join(await asyncio.gather(*map(piece, range(0, size, PIECE))))
-
-    async def brought(self, path: str, context: Any = None) -> Path:
-        """A copy here of a file that the creature named, for a tool that runs here."""
-        there = await self.resolved(path, context)
-        data = await self.fetch(there)
-        return await asyncio.to_thread(self._copy, there, data)
-
-    def _copy(self, there: str, data: bytes) -> Path:
-        """Keep bytes of there under the last part of their name (blocking).
-
-        A file has one place here, so that a changed one is known as the same.
-        """
-        digest = hashlib.sha256(f"{self.place.base}\0{there}".encode()).hexdigest()
-        target = self._brought_folder(digest[:16]) / safe_name(there)
-        self._copies[str(target)] = there
-        if not target.is_file() or target.read_bytes() != data:
-            part = target.with_name(f"{target.name}.part")
-            part.write_bytes(data)
-            replace_file(part, target)
-        return target
-
-    def brought_now(self, path: str, context: Any = None) -> Path:
-        """:meth:`brought` for a thread, which waits; a copy that is here is given back."""
-        if path in self._copies:
-            return Path(path)
-        bringing = self.brought(path, context)
-        return asyncio.run_coroutine_threadsafe(bringing, self._loop).result()
-
-    def beside_now(self, copy: Path, name: str, context: Any = None) -> Path:
-        """The file ``name`` that a copied file names: beside it, or in the folder."""
-        there = self._copies.get(str(copy), "")
-        if there and not name.startswith("/"):
-            try:
-                beside = f"{there.rpartition('/')[0]}/{name}"
-                return self.brought_now(beside, context)
-            except (OSError, ValueError):
-                pass
-        return self.brought_now(name, context)
-
-    def _scratch(self, there: str) -> Path:
-        digest = hashlib.sha256(f"{self.who}\0{there}".encode()).hexdigest()[:16]
-        target = self._brought_folder(digest) / safe_name(there)
-        target.unlink(missing_ok=True)
-        return target
-
-    def _brought_folder(self, name: str) -> Path:
-        return config_subdir("hypha", "brought", name)
-
-    async def put(self, source: Path | bytes, there: str) -> dict[str, Any]:
-        """Write a file of here to a full path there."""
-        data = source
-        if isinstance(source, Path):
-            data = await asyncio.to_thread(source.read_bytes)
-        return await self._pieces(f"{THERE_FILES}:write_piece", data, path=there)
-
-    async def put_kept(self, name: str, data: bytes, context: Any = None) -> str:
-        """Put a file into KT's own folder there, for the creature to read; its path."""
-        digest = hashlib.sha256(data).hexdigest()
-        path = await self._pieces(
-            f"{THERE_FILES}:put_piece", data, name=name, digest=digest
-        )
-        reader = self._reader(getattr(context, "file_read_state", None))
-        await self.ask(f"{THERE_FILES}:allow", who=reader.who, path=path)
-        return path
-
-    async def put_given(self, path: Path) -> str:
-        """Put a file that the user gave there, for the creature to open; its path."""
-        data = await asyncio.to_thread(path.read_bytes)
-        mark = hashlib.sha256(data).hexdigest()[:16]
-        return await self.put_kept(f"given/{mark}/{safe_name(path.name)}", data)
-
-    def given_now(self, path: Path) -> str:
-        """:meth:`put_given` for a thread, which waits."""
-        giving = self.put_given(path)
-        return asyncio.run_coroutine_threadsafe(giving, self._loop).result()
-
-    async def _pieces(self, do: str, data: bytes, **given: Any) -> Any:
-        """Send ``data`` in pieces, one after the other; what the last one gives."""
-        link, done = await self.link(), None
-        for at in range(0, max(len(data), 1), PIECE):
-            last = at + PIECE >= len(data)
-            done = await link.ask(
-                do, data=data[at : at + PIECE], at=at, last=last, **given
-            )
-            if done:
-                return done
-        return done
-
-    async def folder_there(self, folder: Path) -> str:
-        """Where a skill of here lies there, brought first when it is not of there."""
-        if there := self.project.there(folder, self.folder):
-            return there
-        name = f"skills/{safe_name(str(folder))}"
-        mark, files = await asyncio.to_thread(folder_files, folder)
-        home = ""
-        for path, data in files.items():
-            home = await self.put_kept(f"{name}-{mark}/{path}", data)
-            home = home.removesuffix(f"/{path}")
-        return home
-
-    async def diff(self, against: str, of: str) -> tuple[str, bytes]:
-        """The branch and the whole diff of the folder there, as ``git diff`` gives it."""
-        found = await self.ask(
-            "kohakuterrarium.hypha.there.git:diff",
-            folder=self.place.folder,
-            against=against,
-            of=of,
-        )
-        return found["branch"], base64.b64decode(found["data"])
-
-    async def saw(self, path: str, context: Any = None) -> None:
-        """Note that the creature has seen a file which KT opened for it."""
-        reader = self._reader(getattr(context, "file_read_state", None))
-        rows = await self.ask(f"{THERE_FILES}:mark_read", who=reader.who, path=path)
-        self._took(reader, rows)
-
 
 async def _quietly(link: Link, do: str, who: str) -> None:
     try:
@@ -625,19 +479,6 @@ def _result(answer: dict[str, Any]) -> ToolResult:
     )
 
 
-def safe_name(path: str) -> str:
-    """The last part of a path of there, as a name that every system takes."""
-    last = path.replace("\\", "/").rstrip("/").rpartition("/")[2]
-    kept = "".join(c if c.isalnum() or c in "._- " else "_" for c in last)
-    return kept.strip(" .")[-120:] or "file"
-
-
-def folder_for(place: Place) -> Path:
-    """The folder of KT's own that stands here for ``place``, named as people call it."""
-    digest = hashlib.sha256(place.text.encode()).hexdigest()[:8]
-    return config_subdir("hypha", "places", digest, safe_name(place.label))
-
-
 __all__ = [
     "CONNECTED",
     "HERE",
@@ -646,5 +487,4 @@ __all__ = [
     "ToolIsOffError",
     "WITH_FILES",
     "folder_for",
-    "safe_name",
 ]

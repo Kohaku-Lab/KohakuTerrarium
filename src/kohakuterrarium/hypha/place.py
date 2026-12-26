@@ -9,6 +9,8 @@ SSH, CONTAINER, CALLED = "ssh", "container", "called"
 _CONTAINER_NAME = re.compile(r"[A-Za-z0-9][\w.-]*")
 _LOGIN = re.compile(r"(?:[^\s@:/-][^\s@:/]*@)?[A-Za-z0-9_\[][^\s@/]*")
 _PORT = re.compile(r"(.+?):(\d{1,5})")
+# The port behind a host, and a folder behind that.
+_PORT_FIRST = re.compile(r"(\d{2,5})(?::?([/~].*))?")
 _NAMED = re.compile(r"([^<>\n]*?)\s*<([^<>\n]+)>")
 FORMS = (
     "Write user@host, a name of your SSH config, container:NAME or a place you saved, "
@@ -65,6 +67,12 @@ class Place:
         return (found[1], found[2]) if found else (self.target, "")
 
 
+def files_node(home: str | None, base: str) -> str:
+    """How lists and the page name whose files a creature works on: the node ``home`` it
+    lives on, or with a ``base`` the place its tools work at, as reached from there."""
+    return f"at:{home or '_host'}/{base}" if base else home or ""
+
+
 def parse_place(text: str, saved: dict[str, "Place"] | None = None) -> Place:
     """The place ``text`` names, also with a name as :attr:`Place.written` gives it.
 
@@ -84,7 +92,8 @@ def parse_place(text: str, saved: dict[str, "Place"] | None = None) -> Place:
             return replace(place, name=name, folder=_folder(text[len(name) + 1 :]))
     if text.startswith("ssh://"):
         target, slash, folder = text[6:].partition("/")
-        return Place(SSH, _login(target), _folder(slash + folder if folder else ""))
+        whole = folder if folder.startswith("~") else slash + folder
+        return Place(SSH, _login(target), _folder(whole if folder else ""))
     for kind in (CONTAINER, CALLED):
         if text.startswith(f"{kind}:"):
             target, _, folder = text[len(kind) + 1 :].partition(":")
@@ -92,6 +101,8 @@ def parse_place(text: str, saved: dict[str, "Place"] | None = None) -> Place:
                 raise PlaceTextError(f"{target!r} is no name of a {kind}. {FORMS}")
             return Place(kind, target, _folder(folder))
     target, _, folder = text.partition(":")
+    if port := _PORT_FIRST.fullmatch(folder):
+        target, folder = f"{target}:{port[1]}", port[2] or ""
     return Place(SSH, _login(target), _folder(folder))
 
 
@@ -107,7 +118,9 @@ def _folder(text: str) -> str:
         return ""
     if "\0" in text or "\\" in text or re.match(r"[A-Za-z]:", text):
         raise PlaceTextError(f"{text!r} is no folder of a Linux or macOS computer")
+    if text[0] not in "/~":
+        text = f"~/{text}"
     return text if text == "/" else text.rstrip("/")
 
 
-__all__ = ["CALLED", "CONTAINER", "SSH", "Place", "parse_place"]
+__all__ = ["CALLED", "CONTAINER", "SSH", "Place", "files_node", "parse_place"]

@@ -154,7 +154,7 @@ async def check_place(
     """Whether a place answers: ``ok`` with ``about`` and ``ms``, or the ``reason``."""
     place = await found_place(body.text, paths)
     told = await _ask(service, "check", body.node, text=place.text)
-    return {**told, "place": {"text": place.text, "label": place.label}}
+    return {**told, "place": {"base": place.base, "label": place.label}}
 
 
 @router.post("/know-host", dependencies=[Depends(_not_limited)])

@@ -27,7 +27,7 @@ from kohakuterrarium.builtins.plugins.sandbox.roots import (
 )
 from kohakuterrarium.modules.sandbox.profile import SandboxProfile
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.file.own_script import script_of
+from kohakuterrarium.utils.process.own_script import script_of
 
 LAUNCHER = "kohakuterrarium.builtins.plugins.sandbox.landlock_exec"
 

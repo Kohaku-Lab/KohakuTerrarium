@@ -139,6 +139,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 컴퓨터의 파일",
         "Datei auf einem anderen Computer",
     ),
+    "other computer it works on": (
+        "在哪裡工作",
+        "在哪里工作",
+        "作業する場所",
+        "작업하는 곳",
+        "anderer Computer, auf dem sie arbeitet",
+    ),
     "working folder": (
         "工作資料夾",
         "工作目录",
@@ -223,6 +230,7 @@ _KINDS = {
     "search": "search model {name}",
     "file": "file on another computer",
     "folder": "working folder",
+    "place": "other computer it works on",
     "input": "input {name}",
     "output": "output {name}",
     "guard_off.sandbox": "switches the sandbox off",

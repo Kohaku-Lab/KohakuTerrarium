@@ -200,6 +200,8 @@ class RemoteAgent:
         self.config_notes = _config_notes(info)
         self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or "")
+        # the place its tools work at, as ``Hands.to_dict`` has it
+        self.works_at: dict[str, Any] | None = info.get("works_at")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
@@ -239,6 +241,7 @@ class RemoteAgent:
         self.config_notes = _config_notes(info)
         self.standing = list(info.get("standing") or [])
         self.pwd = str(info.get("pwd", "") or self.pwd)
+        self.works_at = info.get("works_at")
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
 

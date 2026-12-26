@@ -72,6 +72,8 @@ def run_command(args: argparse.Namespace) -> int:
             log_stderr=args.log_stderr,
             extra_creatures=list(args.add_creatures),
             extra_channels=list(args.add_channels),
+            at=args.at,
+            package_tools=args.package_tools,
             task=task,
         )
 

@@ -24,8 +24,6 @@ read_page_for = deferred(
     "kohakuterrarium.builtins.plugins.browser.reading:read_page_for"
 )
 
-transport_of = deferred("kohakuterrarium.hypha.web:transport_of")
-
 TIMEOUT_S = 30.0
 USER_AGENT = "Mozilla/5.0 (compatible; KohakuTerrarium/1.0)"
 READER = "https://r.jina.ai/"
@@ -118,7 +116,7 @@ async def by_reader(url: str) -> str:
 async def _get(
     url: str, headers: dict[str, str] | None = None, hands: Any = None
 ) -> Any:
-    goes_out = {} if hands is None else {"transport": transport_of(hands)}
+    goes_out = {} if hands is None else {"transport": hands.transport()}
     async with async_client(
         **goes_out,
         timeout=TIMEOUT_S,

@@ -11,7 +11,10 @@ export function creaturePlace(ctx, tab) {
   if (tab?.startsWith("ch:")) return { pwd: "", node: home }
   const name = creatureNameFor(tab, ctx.chat._rootSourceName)
   const creature = instance?.creatures?.find((c) => c.name === name)
-  return { pwd: creature?.pwd || instance?.pwd || "", node: creature?.home_node || home }
+  return {
+    pwd: creature?.pwd || instance?.pwd || "",
+    node: creature?.files_node || creature?.home_node || home,
+  }
 }
 
 /** `{path, machine}` for the creature at `place`: below its folder, and the machine only when it is not its own. */

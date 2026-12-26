@@ -26,7 +26,7 @@ export function callText(args) {
 
 /**
  * The approval `message` asks for, or null when it is another kind of question:
- * `{ tool, covers, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
+ * `{ tool, covers, subagent, cwd, at, truncated, text, lines, long, allow, always, never, deny }`.
  * `covers` is what "always" holds for. A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
@@ -45,6 +45,8 @@ export function approvalOf(message) {
     covers: payload.always || payload.tool,
     subagent: payload.subagent || "",
     cwd: payload.cwd || "",
+    /** The place it runs at when only the creature's tools are there; `cwd` is a folder of there. */
+    at: payload.at || "",
     truncated: Boolean(payload.truncated),
     text,
     lines,
@@ -109,7 +111,7 @@ const OPTIONS = {
  * `{ prompt, options }`. Of anything but a tool approval they are as they came.
  */
 export function confirmWords(payload, t) {
-  const { tool, always: covers, subagent, prompt = "", options = [] } = payload || {}
+  const { tool, always: covers, subagent, at, prompt = "", options = [] } = payload || {}
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {
@@ -120,7 +122,11 @@ export function confirmWords(payload, t) {
   const what = deedOf(payload, t)
   const question = `chat.widget.${what ? "allowThat" : "allowTool"}${subagent ? "Sub" : ""}`
   return {
-    prompt: t(question, { tool, what, name: subagent }),
+    prompt: t(question, {
+      tool: at ? `${tool} (${at})` : tool,
+      what: at && what ? t("worksAt.doneAt", { what, place: at }) : what,
+      name: subagent,
+    }),
     options: options.map((option) => ({ ...option, label: label(option) })),
   }
 }

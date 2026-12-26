@@ -14,7 +14,7 @@ from kohakuterrarium.hypha.lines.line import START, Line, NoPythonError
 from kohakuterrarium.hypha.lines.python import bring
 from kohakuterrarium.hypha.lines.ssh import open_ssh
 from kohakuterrarium.hypha.link import Link
-from kohakuterrarium.hypha.place import CALLED, CONTAINER, SSH, Place
+from kohakuterrarium.hypha.place import CALLED, CONTAINER, Place, SSH, parse_place
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -158,6 +158,17 @@ def lead_to(place: Place) -> Lead:
     return here[place.base]
 
 
+async def reach(text: str) -> None:
+    """Open the line to a place before anything needs it; raises when there is none. It
+    stays a while for whoever works there."""
+    user, lead = object(), lead_to(parse_place(text))
+    lead.join(user)
+    try:
+        await lead.get()
+    finally:
+        lead.leave(user)
+
+
 async def end_all() -> None:
     """Close every line, when KT ends."""
     leads = list(_leads.get(asyncio.get_running_loop(), {}).values())
@@ -181,4 +192,5 @@ __all__ = [
     "end_unused",
     "lead_to",
     "open_link",
+    "reach",
 ]

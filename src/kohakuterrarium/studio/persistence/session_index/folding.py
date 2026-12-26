@@ -3,6 +3,7 @@
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
+from kohakuterrarium.hypha.place import files_node
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.resume.joined import home_of
 from kohakuterrarium.studio.persistence.teams.teams import team_of
@@ -22,6 +23,7 @@ SAID = "_said"
 _PART_KEYS = (
     "name",
     "node_id",
+    "place",
     "pwd",
     "agents",
     "status",
@@ -31,7 +33,7 @@ _PART_KEYS = (
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
-_ORIGIN = ("node_id", "pwd", "config_path", "config_type", "created_at")
+_ORIGIN = ("node_id", "place", "pwd", "config_path", "config_type", "created_at")
 
 
 def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
@@ -47,7 +49,7 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
     places: dict[str, list[Place]] = {}
     for name, row in by_name.items():
         if _gives_place(name, by_name, teams):
-            places.setdefault(homes[name], []).append(_place_of(row))
+            places.setdefault(homes[name], []).append(place_of_row(row))
     listed: dict[str, Row] = {}
     for row in rows:
         name = str(row.get("name") or "")
@@ -57,7 +59,7 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             if len(team := teams.get(home, ())) > 1:
                 shown = _one_row([by_name[one] for one in team])
             score = {key: row[key] for key in (SCORE, SAID) if key in row}
-            where = places.get(home) or [_place_of(row)]
+            where = places.get(home) or [place_of_row(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
 
@@ -172,7 +174,7 @@ def home_part(name: str, every: Iterable[Row]) -> Row | None:
 
 def places_of(row: Row) -> list[Place]:
     """Every ``(node_id, pwd)`` a listed row stands for."""
-    return row.get(PLACES) or [_place_of(row)]
+    return row.get(PLACES) or [place_of_row(row)]
 
 
 def nodes_of(row: Row) -> set[str]:
@@ -293,12 +295,15 @@ def _gives_place(
     return row is home or _began(row) < _began(home)
 
 
+def place_of_row(row: Row) -> Place:
+    """The raw ``(node, pwd)`` in which a listed session works; ``place`` in a row is the
+    place its tools work at, beside the ``node_id`` it lives on."""
+    node, place = str(row.get("node_id") or ""), str(row.get("place") or "")
+    return files_node(node, place), str(row.get("pwd") or "")
+
+
 def _began(row: Row) -> str:
     return str(row.get("created_at") or "~")
-
-
-def _place_of(row: Row) -> Place:
-    return str(row.get("node_id") or ""), str(row.get("pwd") or "")
 
 
 def _listed_as(
@@ -325,6 +330,7 @@ __all__ = [
     "merged_under",
     "names_of",
     "nodes_of",
+    "place_of_row",
     "places_of",
     "went_into",
     "with_forks",

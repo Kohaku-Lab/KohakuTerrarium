@@ -163,8 +163,9 @@ export const useClusterStore = defineStore("cluster", () => {
     return away.value.find((machine) => machine.nodeId === home) || { nodeId: home, since: null }
   }
 
-  /** Whether a machine can be asked now, as far as the lab status says. */
-  function isThere(nodeId) {
+  /** Whether a machine can be asked now, as far as the lab status says; for a place, the one that reaches it. */
+  function isThere(node) {
+    const nodeId = placeOf(node)?.home || node
     if (!nodeId || nodeId === HOST_SITE_ID || !connected.value) return true
     return connected.value.includes(nodeId)
   }

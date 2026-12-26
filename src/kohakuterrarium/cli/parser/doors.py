@@ -18,7 +18,7 @@ flag.
 import argparse
 import sys
 
-from kohakuterrarium.cli.parser.base import Parser, help_with
+from kohakuterrarium.cli.parser.base import Parser, add_place_args, help_with
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 _LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -43,6 +43,7 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
             "anthropic/claude-sonnet-5.6"
         ),
     )
+    add_place_args(parser)
     session_group = parser.add_mutually_exclusive_group()
     to_file = session_group.add_argument(
         "--session",

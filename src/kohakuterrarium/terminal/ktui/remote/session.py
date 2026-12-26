@@ -302,7 +302,7 @@ class RemoteSession(FrameDispatch):
             unanswered = said.get("code") and said.get("machine")
             if unanswered:
                 raise Unanswered(told, status)
-            raise RemoteError(told, status, said.get("problem"))
+            raise RemoteError(told, status, said.get("problem") or said.get("reason"))
         return response
 
     async def get(self, path: str, *, timeout: Any = 30, **params: Any) -> Any:

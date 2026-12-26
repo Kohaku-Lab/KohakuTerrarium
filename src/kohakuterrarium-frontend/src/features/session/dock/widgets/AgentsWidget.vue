@@ -9,7 +9,7 @@
           <InlineName class="truncate font-medium" :value="c.name" :disabled="!ctx.canRenameCreature(c)" :rename="(name) => ctx.renameCreature(c, name)" />
           <span v-if="isPrivileged(c)" class="i-carbon-security text-iolite kt-text-body shrink-0" :title="t('privileged')" />
           <GuestMark v-if="c.guest" class="kt-text-caption" />
-          <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
+          <SiteChip v-if="mode === 'side'" :node-id="c.files_node || c.home_node || '_host'" />
         </div>
         <ReturnFailed v-if="c.notBack" :failed="c.notBack" @done="ctx.refresh()">
           <div class="kt-text-caption text-warm-500">{{ absentLine(c) }}</div>

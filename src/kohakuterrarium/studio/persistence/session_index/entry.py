@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.hypha.errors import PlaceTextError
+from kohakuterrarium.hypha.place import parse_place
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
@@ -61,6 +63,19 @@ def _worker_of(meta: dict[str, Any]) -> str:
     return "" if node == "_host" else node
 
 
+def _place_in(meta: dict[str, Any]) -> str:
+    """The other place at which the tools of its first creature work, "" for none."""
+    graph = meta.get(MANIFEST_KEY)
+    there = graph.get("creatures") if isinstance(graph, dict) else None
+    first = next((one for one in there or () if isinstance(one, dict)), {})
+    config = first.get("config_snapshot")
+    text = config.get("works_at") if isinstance(config, dict) else None
+    try:
+        return parse_place(text).base if text else ""
+    except PlaceTextError:
+        return ""
+
+
 # Bump for any stored or FTS schema change; the derived sidecar is rebuilt on
 # mismatch. Version 2 added terrarium/config search fields and WAL-aware
 # fingerprints. Version 3 added the persisted conversation-open marker;
@@ -85,7 +100,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 21 has the words of a session only in the table of what was said.
 # Version 23 has the creature that Studio raised in a session.
 # Version 24 has who gave a session, and the answer to a question by its option alone.
-SCHEMA_VERSION = 24
+# Version 25 has the other place at which its tools work.
+SCHEMA_VERSION = 25
 
 # The kind of a keeper that raises creatures (``studio/raising/``).
 STUDIO = "studio"
@@ -158,6 +174,7 @@ SHOWN_FIELDS = (
     "pwd",
     "status",
     "node_id",
+    "place",
     "terrarium_name",
     "conversation_open",
     "has_vector_index",
@@ -225,6 +242,7 @@ class SessionIndexEntry:
     # Whether the primary creature's last turn ended with an error.
     last_turn_failed: bool = False
     lifecycle: dict = field(default_factory=dict)
+    place: str = ""
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
     # A row without it reads like a session without owners, so no rebuild is due.
@@ -319,6 +337,7 @@ class SessionIndexEntry:
             created_at=str(meta.get("created_at", "") or ""),
             format_version=int(meta.get("format_version", 1) or 1),
             node_id=_worker_of(meta),
+            place=_place_in(meta),
             terrarium_name=str(meta.get("terrarium_name", "") or ""),
             conversation_open=bool(meta.get("conversation_open", False)),
             conversation_id=(
@@ -445,6 +464,7 @@ class SessionIndexEntry:
             "turn_count",
             "last_turn_failed",
             "lifecycle",
+            "place",
             "pwd_change_pending",
             "pwd_change_error",
             "owners",

@@ -206,6 +206,7 @@ def create_tool(
                 )
                 if why := not_a_tool(tool):
                     raise ModuleLoadError(why)
+                tool.made_with = raw_options
                 if replay_override is not None:
                     if isinstance(tool, BaseTool):
                         tool.config.request_replay = replay_override

@@ -789,6 +789,8 @@ export const useTabsStore = defineStore("tabs", {
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
+      worksAt = "",
+      packageTools = false,
     }) {
       const { useInstancesStore } = await import("@/state/sessions/instances")
       const instances = useInstancesStore()
@@ -830,8 +832,9 @@ export const useTabsStore = defineStore("tabs", {
         await handOver(last, id)
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
-        if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested, llm })
+        if (!pwd && !worksAt) throw new Error("createSession: pwd required")
+        const start = { onNode, nameSuggested, llm, worksAt, packageTools }
+        id = await instances.create(kind, configPath, pwd, name, start)
       }
       let inst = null
       try {

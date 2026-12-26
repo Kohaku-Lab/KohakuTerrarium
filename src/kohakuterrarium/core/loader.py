@@ -1,6 +1,7 @@
 """Loading of custom components from files and installed packages."""
 
 import copy
+import hashlib
 import importlib
 import importlib.util
 import inspect
@@ -428,9 +429,12 @@ class ModuleLoader:
 
         see_new_libraries()
         note_loading(full_path)
-        # File-backed modules need unique names so identical stems do not collide.
+        # Files of one name must not collide, neither here nor at another place that a
+        # tool is sent to.
         self._module_counter += 1
-        module_name = f"kohaku_custom_{self._module_counter}_{full_path.stem}"
+        text = str(full_path).encode() + full_path.read_bytes()
+        mark = f"{hashlib.sha256(text).hexdigest()[:8]}_{self._module_counter}"
+        module_name = f"kohaku_custom_{mark}_{full_path.stem}"
 
         # A module may import by name what lies beside it or in the agent's
         # ``custom`` folder.

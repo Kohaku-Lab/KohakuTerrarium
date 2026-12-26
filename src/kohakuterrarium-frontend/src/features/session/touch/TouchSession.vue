@@ -44,7 +44,7 @@ import ChatTab from "@/features/session/chat/columns/ChatTab.vue"
 import { conversationRows } from "@/features/session/model/phone/phoneModel"
 import { useLesson } from "@/features/pointing/lessons/useLesson"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { besideSoleName, channelMembers, creatureOfTab, isSessionBusy, otherMachine, rosterPending } from "@/state/sessions/members/creatures"
+import { besideSoleName, channelMembers, creatureOfTab, isSessionBusy, whereabouts, rosterPending } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -105,6 +105,6 @@ const about = computed(() => {
   return [channel.value, description].filter(Boolean).join(" · ")
 })
 // What the open conversation of a team is on, when that is another machine.
-const machineOpen = computed(() => ((ctx.instance.value?.creatures || []).length > 1 ? otherMachine(creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)) : ""))
+const machineOpen = computed(() => ((ctx.instance.value?.creatures || []).length > 1 ? whereabouts(creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)) : ""))
 const line = computed(() => about.value || (isAsking(mark.value) ? waitLine([...asks.value, ...left.value][0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
 </script>

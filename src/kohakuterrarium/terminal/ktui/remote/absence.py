@@ -124,9 +124,26 @@ def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | N
 
 
 def machine_of(creature: Any) -> str:
-    """The other machine it runs on; empty for that of its session."""
+    """The place at which only its tools work, with the folder there, and the other machine
+    it runs on; empty for one that is wholly on the machine of its session."""
     home = getattr(creature, "home", HOST_NODE)
-    return "" if home == HOST_NODE else home
+    said = [place_line(place_of(getattr(creature, "agent", None)))]
+    return " · ".join(filter(None, [*said, "" if home == HOST_NODE else home]))
+
+
+def place_of(agent: Any) -> dict[str, Any] | None:
+    """Where the tools of a creature work when that is elsewhere, and how the line is."""
+    if (hands := getattr(agent, "hands", None)) is not None:
+        return hands.to_dict()
+    return getattr(agent, "works_at", None)
+
+
+def place_line(place: dict[str, Any] | None) -> str:
+    """``Station:/srv/bot``, and that there is no line to it."""
+    if place is None:
+        return ""
+    at = f"{place['label']}:{place['folder']}"
+    return f"{at} ({say('no connection')})" if place["state"] == "lost" else at
 
 
 def absence_of(creature: Any) -> Absence | None:

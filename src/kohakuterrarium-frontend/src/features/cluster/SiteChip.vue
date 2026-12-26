@@ -11,10 +11,11 @@ import { computed } from "vue"
 
 import { machineName } from "@/state/machines/machineName"
 import { useClusterStore } from "@/state/machines/cluster"
+import { placeOf } from "@/platform/api/placeNode"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
-  /** Wire-side node_id ("_host" / "worker-1"). */
+  /** Wire-side node_id ("_host" / "worker-1"), or the node of a place where only tools work. */
   nodeId: { type: String, default: "" },
   /**
    * Hide the chip in standalone mode (most common usage in tables).
@@ -27,7 +28,7 @@ const cluster = useClusterStore()
 const { t } = useI18n()
 
 const hidden = computed(() => {
-  if (props.alwaysShow) return false
+  if (props.alwaysShow || placeOf(props.nodeId)) return false
   // Hide in standalone or single-site labs — chip carries no info.
   return !cluster.isCluster || cluster.siteCount < 2
 })
