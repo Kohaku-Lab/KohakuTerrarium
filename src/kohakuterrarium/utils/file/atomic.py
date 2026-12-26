@@ -108,6 +108,13 @@ def write_user_file(path: Path, data: bytes) -> None:
         path.write_bytes(data)
 
 
+def write_user_text(path: Path, text: str) -> None:
+    """:func:`write_user_file` for a text, with the line ends that the file has."""
+    crlf = path.is_file() and b"\r\n" in path.read_bytes()
+    text = text.replace("\r\n", "\n")
+    write_user_file(path, (text.replace("\n", "\r\n") if crlf else text).encode())
+
+
 def replace_file(source: str | Path, target: str | Path) -> None:
     """Rename over ``target``, also when a program holds one of both for a moment.
 

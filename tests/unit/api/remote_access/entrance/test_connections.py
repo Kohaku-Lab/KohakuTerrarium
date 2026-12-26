@@ -72,7 +72,14 @@ async def test_the_sockets_of_a_removed_device_close_and_others_stay():
 
 async def test_a_device_that_another_server_removed_loses_its_socket():
     allowed, heard = ["phone", "tablet"], []
-    connections = Connections(lambda: None, lambda: list(allowed), look=0.01)
+    faults = [OSError("held"), ValueError("half written")]
+
+    def read():
+        if faults:
+            raise faults.pop()
+        return list(allowed)
+
+    connections = Connections(lambda: None, read, look=0.01)
 
     async def listen(scope, receive, send):
         heard.append((await receive())["code"])

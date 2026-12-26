@@ -173,8 +173,8 @@ class CodexImageClient:
         tokens: CodexTokens | None,
     ) -> httpx.Response:
         headers = {"Authorization": f"Bearer {self.api_key or tokens.access_token}"}
-        if tokens is not None and tokens.account_id:
-            headers["chatgpt-account-id"] = tokens.account_id
+        if tokens is not None and tokens.account:
+            headers["chatgpt-account-id"] = tokens.account
         try:
             return await client.post(
                 f"{self.base_url}/{path}", json=body, headers=headers

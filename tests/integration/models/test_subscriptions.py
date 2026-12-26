@@ -173,6 +173,13 @@ def _saved_login() -> dict:
     return json.loads((config_dir() / "codex-auth.json").read_text(encoding="utf-8"))
 
 
+def _identity(account: str) -> str:
+    """An identity token as OpenAI gives it, which names the account."""
+    claims = {"https://api.openai.com/auth": {"chatgpt_account_id": account}}
+    said = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode()
+    return f"header.{said.rstrip('=')}.signature"
+
+
 def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
     """The current login ends now; its refresh token gives ``access``."""
     chatgpt.good = {access}
@@ -193,6 +200,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert refused.status_code == 401
 
     # The code first, then the page of the browser: both end in the same login.
+    chatgpt.issuer.token[1]["id_token"] = _identity("account-7")
     shown, *_, done = _sign_in(client, "code")
     assert (shown["event"], shown["user_code"]) == ("device_code", "ABCD-1234")
     assert done["event"] == "completed"
@@ -236,6 +244,8 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "consume",
             {"redeem_request_id": "once", "credit_id": "credit-1"},
         )
+    unnamed = client.post(f"{SETTINGS}/codex-reset-consume", json={"credit_id": ""})
+    assert unnamed.status_code == 422 and not chatgpt.requests
 
     where, chat = _open_chat(client, tmp_path)
     with chat as ws:
@@ -254,6 +264,7 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             "second",
             "r-second",
         )
+        assert chatgpt.accounts["generations"] == "account-7"
         drawn = client.get(f"/api/{where}/history").text
         assert "generated_images" in drawn
 
