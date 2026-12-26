@@ -37,7 +37,7 @@ tags:
 - Studio 的 route 在最後開啟的工作區裡工作（`POST /api/studio/workspace/open`），每個帳號一個。標頭 `X-KT-Folder`（百分號編碼的路徑）只為該次請求指定另一個，因此多個視窗可以各用各的工作區。
 - Payload 除非另註明，都是 JSON。
 - 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的 `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應 (`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500)。
-- 該做事的電腦沒有回應時，body 是 `{"code", "detail", "machine"}`，沒有人知道事情做了沒有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久沒有回應，可能還會完成)。`machine_starting` (`503`) 表示什麼都還沒做。啟動時的 code 是 `start_cut_off` 與 `start_slow`，生物加入對話時是 `add_cut_off` 與 `add_slow`。`machine` 為 `_host` 時，是這台電腦上執行生物的 process；KT 會自己重新啟動它。它一再結束而停下時，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再試的時間。
+- 該做事的電腦沒有回應時，body 是 `{"code", "detail", "machine"}`，沒有人知道事情做了沒有：`machine_lost` (`502`，它離線了)、`machine_slow` (`504`，太久沒有回應，可能還會完成)。`machine_starting` (`503`) 表示什麼都還沒做。啟動時的 code 是 `start_cut_off` 與 `start_slow`，生物加入對話時是 `add_cut_off` 與 `add_slow`。`machine` 為 `_host` 時，是這台電腦上執行生物的 process；KT 會自己重新啟動它。它一再結束而停下時，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再試的時間。
 - 啟動、恢復、結束與匯入對話可能需要一段時間。這些 route 接受 `wait=false`：回答會是 `202` 和一個 `operation` id，之後用同一個請求加上 `operation=<id>` 讀取進度，完成時讀到結果。不寫時，請求會等到完成。
 - 設定了管理 token 時，修改設定、套件、電腦或這份安裝的 route 需要 `X-Admin-Token` 標頭；見[登入與 token](../guides/authentication.md)。
 
@@ -100,7 +100,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回對話，並帶 `status: "running"`。負責啟動的電腦沒有回應時，code 為 `start_cut_off` 或 `start_slow`（見 [Response 慣例](#response-慣例)）：如果啟動了，電腦回來或做完後它就會出現在清單裡。 |
 | `POST /api/sessions/active/terrarium` | 啟動一份配方，內容相同。 |
-| `GET /api/sessions/active` | 所有執行中的對話：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`，其中 `creatures` 是數量，`machines` 是對話所在的所有電腦。回答得慢、沒有回答或不在的電腦不會讓其他人等：它的對話以最後已知的狀態列出，`last_known` 寫出那台電腦，不在的電腦也寫在 `parts_away` 裡。標頭 `X-KT-Unanswered-Nodes` 寫出沒有回答的電腦。 |
+| `GET /api/sessions/active` | 所有執行中的對話：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`，其中 `creatures` 是數量，`machines` 是對話所在的所有電腦。回答得慢、沒有回答或離線的電腦不會讓其他人等：它的對話以最後已知的狀態列出，`last_known` 寫出那台電腦，離線的電腦也寫在 `parts_away` 裡。標頭 `X-KT-Unanswered-Nodes` 寫出沒有回答的電腦。 |
 | `GET /api/sessions/active/{session_id}` | 一段對話，用它的 id，或其中一隻生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止對話。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
@@ -142,7 +142,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `POST {creature}/chat` | 送出訊息並等待完整的回答。內容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
-| `POST /api/sessions/{session_id}/task` | 交付一件任務給使用者會對話的那隻生物，等它和它的團隊做完。逐行回傳 JSON：`news`、`ping`，最後是帶有 `answer` 與 `status` 的 `done`。生物所在的電腦斷線時（`news`：`away`、`back`），回答會等它回來。關閉連線就收回任務。 |
+| `POST /api/sessions/{session_id}/task` | 交付一件任務給使用者會對話的那隻生物，等它和它的團隊做完。逐行回傳 JSON：`news`、`ping`，最後是帶有 `answer` 與 `status` 的 `done`。生物所在的電腦離線時（`news`：`away`、`back`），回答會等它回來。關閉連線就收回任務。 |
 | `POST {creature}/input` | 交出訊息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在這則訊息之前給的回答，也就是 `ui_reply` 與 `widget_msg` 訊框，會先於訊息生效。生物的電腦離線時，回答裡會有 `waiting`。 |
 | `POST {creature}/input/answers` | 只交出對問題的回答，不帶訊息，生物的電腦離線時也可以：`{answers}`，訊框與上面相同。`waiting` 列出正在等電腦的回答：`{event_id, action_id, values, machine, ...}`。 |
 | `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等電腦回來的內容，一隻生物的或整個對話的：`inputs` 是訊息，`answers` 是對問題的回答。 |
@@ -330,7 +330,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `GET /api/sessions/open`
 
-對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦不在時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦不在時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。`last_known` 列出有連線但現在沒有回應的電腦，它們那一部分顯示的是先前的樣子。
+對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦離線時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦離線時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。`last_known` 列出有連線但現在沒有回應的電腦，它們那一部分顯示的是先前的樣子。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -352,7 +352,7 @@ Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-刪除對話會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個存下的對話可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的對話的標題）、`node`（有副本的電腦）與 `node_away`（為真時 `node` 只列出不在線的電腦）。
+刪除對話會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個存下的對話可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的對話的標題）、`node`（有副本的電腦）與 `node_away`（為真時 `node` 只列出離線的電腦）。
 
 ### `GET /api/sessions/left-files`
 
@@ -383,7 +383,7 @@ Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error
 恢復一個已存的對話，以及團隊中電腦已連線的其他成員。
 
 - Body：`on_node` 是你選擇的電腦。省略時，團隊成員在自己的電腦上恢復，其他對話在主機上恢復。
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中電腦不在線的生物，格式與對話中的生物相同，並帶有 `away_since`；電腦回來後它們會加入。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中電腦離線的生物，格式與對話中的生物相同，並帶有 `away_since`；電腦回來後它們會加入。
 - 狀態碼：`200`、`400` (前綴有歧義)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`
@@ -489,7 +489,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description`、`closed` 與／或 `attention`。`attention` 只改寫到的欄位，成員也是；`null` 拿掉一個。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的電腦 `held_for` / `not_delivered_to`。 |
-| `GET /api/sessions/rooms` | 每個執行中的對話與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。`waits_for` 依訊息寫出不在的電腦，它們回來後才收到。 |
+| `GET /api/sessions/rooms` | 每個執行中的對話與頻道：最新一則訊息 `last`、使用者還沒讀的數量 `new` 與從哪則開始 `first_new`，以及 `decisions` 的數量。`waits_for` 依訊息寫出離線的電腦，它們回來後才收到。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 使用者讀到了 `message_id`；不給就是全部已讀。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 讓生物現在就讀在頻道裡等著它們的訊息：body 為 `creatures`（它們的 id）；沒寫就是所有生物。回傳 `readers`，也就是有東西可讀的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成員。它們在那之前互相說的話，會等到下一則不是隊友寫的訊息才讀。 |
@@ -530,13 +530,13 @@ Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，使用者打開的頁面發生的腳本錯誤（`version_id` 可以是 `latest`；行號未知時 `line` 為 0）。生物在下一次請求時讀到。返回 `{"told"}`，較早的版本為 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得對話中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `GET /api/pearls` | 所有已儲存對話裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好幾個對話裡沒有改過的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠內文才有的詞，這時 `excerpt` 從找到的地方開始；標題有這些詞的在前，完整的詞排在詞的一部分之前；`title_only` 只搜尋標題。頁面只算讀者看得到的文字。每份內文搜尋前 200,000 字；`cut` 是更長而沒有找到的珍珠數。`projects` 是有珍珠的專案。查詢參數：`search`、`kind`、`project`（id 或 `none`）、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新紀錄檔的 `refresh`。`unread` 是這次來不及讀取的對話數；再請求一次就會接著讀。 |
-| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一顆珍珠，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定，不論對話是否在執行，也不會啟動任何東西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 帶有版本，格式同下方的 `GET {base}`；`state` 是網頁保存的狀態；`running` 是可用於執行中 route 的 `{session, creature}`，沒在執行時為 `null`；`away` 表示擁有對話的 `machine` 不在線；`session` 是它的列。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一顆珍珠，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定，不論對話是否在執行，也不會啟動任何東西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 帶有版本，格式同下方的 `GET {base}`；`state` 是網頁保存的狀態；`running` 是可用於執行中 route 的 `{session, creature}`，沒在執行時為 `null`；`away` 表示擁有對話的 `machine` 離線；`session` 是它的列。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`、`…/content` | 一個版本與它的內容檔，同下方的 `GET {base}/{pearl_id}/versions/{version_id}`。 |
-| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上使用者的版本：`{"based_on", "content", "title"}`。執行中的生物會自己加入；否則寫進存下的對話（在擁有它的電腦上），生物會在下一則訊息時知道。回傳該生物的清單。已有更新的版本時為 `409`，電腦不在線時為 `503`，另一個程式正開著對話時為 `423`。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上使用者的版本：`{"based_on", "content", "title"}`。執行中的生物會自己加入；否則寫進存下的對話（在擁有它的電腦上），生物會在下一則訊息時知道。回傳該生物的清單。已有更新的版本時為 `409`，電腦離線時為 `503`，另一個程式正開著對話時為 `423`。 |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}/restore` | 把那個版本加為最新版，回應相同。 |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/state` | 把 `{"state": {...}}` 併入網頁保存的狀態。 |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/messages` | 從網頁送出 `{"name", "data", "origin"}` 給它的生物；對話沒在執行時為 `400`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論對話是否在執行；另一個程式正開著對話時為 `423`。回傳 `node` 與 `node_waits`：為真時，`node` 中的電腦不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論對話是否在執行；另一個程式正開著對話時為 `423`。回傳 `node` 與 `node_waits`：為真時，`node` 中的電腦離線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是對話 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |
@@ -781,7 +781,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，帶 `download=true` 時沒有上限。回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙盒化的 `Content-Security-Policy`，生物的 HTML 以 `text/plain` 傳回。
 
-- `conversation` 與 `speaker` 指出顯示該檔案的對話和生物，檔案便在該對話所在的電腦上讀取；那台電腦沒有連線時傳回 `503`，code 為 `away`。
+- `conversation` 與 `speaker` 指出顯示該檔案的對話和生物，檔案便在該對話所在的電腦上讀取；那台電腦離線時傳回 `503`，code 為 `away`。
 - `Range` 與 `If-Range` 對本伺服器和其他電腦的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分時傳回 `416`。對其他電腦的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
 
 ### `GET /api/files/space`

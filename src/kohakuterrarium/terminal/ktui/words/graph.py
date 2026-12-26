@@ -371,8 +371,8 @@ WORDS = {
         "#{name} ist bereit",
     ),
     "#{name} is ready, without {missing}: not connected now": (
-        "#{name} 開好了；{missing} 現在沒連上，不在裡面",
-        "#{name} 已准备好，{missing} 目前没有连接，不在里面",
+        "#{name} 開好了；{missing} 離線中，沒有加進去",
+        "#{name} 已准备好，{missing} 目前离线，不在里面",
         "#{name} の準備ができました。{missing} は今つながっていないため入っていません",
         "#{name} 준비됨. {missing}은(는) 지금 연결되어 있지 않아 빠졌습니다",
         "#{name} ist bereit, ohne {missing}: gerade nicht verbunden",

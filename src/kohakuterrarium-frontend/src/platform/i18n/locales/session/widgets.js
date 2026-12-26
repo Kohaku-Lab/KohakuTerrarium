@@ -76,7 +76,7 @@ export default {
     "widget.channels.members": "{n} 位成員",
     "widget.channels.peek": "在聊天旁檢視",
     "widget.channels.last": "{sender}：{text}",
-    "widget.drives.away": "{machine} 沒有連線。它的 Drive 可能沒列出來，或已經變了。",
+    "widget.drives.away": "{machine} 離線中。它的 Drive 可能沒列出來，或已經變了。",
     "widget.drives.empty": "這段對話裡沒有 Drive。",
     "widget.jobs.empty": "目前沒有執行中的工作。",
     "widget.jobs.subagent": "sub-agent",

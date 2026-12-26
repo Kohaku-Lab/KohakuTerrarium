@@ -109,8 +109,8 @@ export default {
       "對話啟動到一半，跑生物的 process 結束了。KohakuTerrarium 會自己重開它。如果對話其實啟動成功，清單裡看得到。",
     "machine.own.addCutOff":
       "加生物到一半，跑生物的 process 結束了。KohakuTerrarium 會自己重開它。如果生物其實加進去了，對話裡看得到。",
-    "machine.notThere": "{machine} 現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
-    "machine.own.notThere": "主機現在沒有連線，所以什麼都沒有改。等它回來後再試一次。",
+    "machine.notThere": "{machine} 現在離線，所以什麼都沒有改。等它回來後再試一次。",
+    "machine.own.notThere": "主機現在離線，所以什麼都沒有改。等它回來後再試一次。",
     "machine.own.lost":
       "跑生物的 process 還沒回應就結束了。KohakuTerrarium 會自己重開它。如果之後看起來什麼都沒變，請再試一次。",
     "machine.own.slow": "跑生物的 process 很久沒回應。這件事可能還是會做完；沒有的話晚點再試。",
@@ -129,7 +129,7 @@ export default {
     "machine.lineBroke": "與 {machine} 的連線中斷了",
     "lab.history.status.away": "電腦離線",
     "lab.history.status.awayOn": "{machine} 離線",
-    "lab.history.status.awayHint": "跑這段對話的電腦沒有連線",
+    "lab.history.status.awayHint": "執行這段對話的電腦離線中",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.sentWhileAway": "送出時 {machines} 離線中，等它回來就會送達。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
@@ -221,7 +221,7 @@ export default {
     "machine.lineBroke": "与 {machine} 的连接断开了",
     "lab.history.status.away": "机器离线",
     "lab.history.status.awayOn": "{machine} 离线",
-    "lab.history.status.awayHint": "运行这个对话的机器没有连接",
+    "lab.history.status.awayHint": "运行这个对话的机器离线",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.sentWhileAway": "发送时 {machines} 离线，等它回来就会送达。",
     "machine.messageLost": "没有送达 {machines}：那里已经没有生物收听这个频道。",

@@ -9,7 +9,7 @@ tags:
 
 # 在脚本里用 KT
 
-`kt run --task` 给生物一个任务，等它手上的活全部干完就退出。`kt resume --task` 在已有的对话里做同样的事。如果某个 KT 正开着那个对话（比如在网页里），任务就在那边执行，那边也看得到。对话跑在另一台机器上、而那台机器断线时，命令会一直等它回来。
+`kt run --task` 给生物一个任务，等它手上的活全部干完就退出。`kt resume --task` 在已有的对话里做同样的事。如果某个 KT 正开着那个对话（比如在网页里），任务就在那边执行，那边也看得到。对话跑在另一台机器上、而那台机器离线时，命令会一直等它回来。
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
