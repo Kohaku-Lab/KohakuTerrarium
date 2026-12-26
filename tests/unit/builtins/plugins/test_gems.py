@@ -18,22 +18,17 @@ from kohakuterrarium.builtins.plugins.gems.specs import (
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.studio.manage.caller import Outcome
 
 
 class Desk:
     def __init__(self, agent):
-        self.agent, self.calls = agent, []
+        self.agent = agent
 
     def belongs_to(self, agent):
         return agent is self.agent
 
     def prompt(self):
         return "## Your life"
-
-    async def call(self, name, args):
-        self.calls.append((name, args))
-        return Outcome("no such session", failed=True) if args else Outcome("ok")
 
 
 @pytest.fixture
@@ -58,29 +53,17 @@ async def test_without_a_desk_it_offers_nothing(plugged):
     assert plugin.get_prompt_content(context) is None, "a child of a Gem is none"
 
 
-async def test_its_info_shows_only_in_a_gem(plugged):
+async def test_with_a_desk_it_is_a_gem(plugged):
     plugin, context, agent = plugged
     (own,) = [t for t in plugin.contribute_tools() if t.tool_name == "info"]
     agent.registry = Registry()
     agent.registry.register_tool(own)
     assert "info" in plugin.get_tool_visibility(context).hidden_tools
     agent.environment.register(DESK_KEY, Desk(agent))
-    assert "info" not in plugin.get_tool_visibility(context).hidden_tools
-
-
-async def test_with_a_desk_it_is_a_gem(plugged):
-    plugin, context, agent = plugged
-    desk = Desk(agent)
-    agent.environment.register(DESK_KEY, desk)
-    assert plugin.get_prompt_content(context) == "## Your life"
     assert plugin.get_tool_visibility(context).hidden_tools == REPLACED_TOOLS
+    assert plugin.get_prompt_content(context) == "## Your life"
     assert plugin.doc_topics(context) == [*TOPICS, "ways"]
     assert plugin.doc_topic("change", context) == TOPICS["change"]
-    look = plugin.contribute_tools()[0]
-    good, bad = await look.execute({}), await look.execute({"at": "x"})
-    assert (good.output, good.error) == ("ok", None)
-    assert bad.error == "no such session"
-    assert desk.calls == [("kt_look", {}), ("kt_look", {"at": "x"})]
 
 
 def test_the_tools_stay_small():

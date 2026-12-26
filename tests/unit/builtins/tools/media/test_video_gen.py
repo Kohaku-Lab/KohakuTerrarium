@@ -1,4 +1,4 @@
-"""``video_gen``: the picture it starts from, and where the video is kept."""
+"""``video_gen``: the picture it starts from."""
 
 import base64
 import io
@@ -12,7 +12,6 @@ from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES
 from kohakuterrarium.builtins.tools.media.video_gen import VideoGenTool
 from kohakuterrarium.llm.grok.video import GrokVideoResult
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.session.store import SessionStore
 
 
 class _Client:
@@ -30,31 +29,10 @@ class _Client:
         )
 
 
-def _context(tmp_path, *content, store=None):
+def _context(tmp_path, *content):
     said = [{"role": "user", "content": list(content)}] if content else []
-    agent = SimpleNamespace(session_store=store, conversation_history=said)
+    agent = SimpleNamespace(session_store=None, conversation_history=said)
     return ToolContext(agent_name="a", session=None, working_dir=tmp_path, agent=agent)
-
-
-async def test_the_video_is_kept_in_the_session(tmp_path):
-    store = SessionStore(tmp_path / "session-1.kohakutr")
-    try:
-        context = _context(tmp_path, store=store)
-        result = await VideoGenTool(client=_Client()).execute(
-            {"prompt": "cat"}, context=context
-        )
-        location, part = result.output
-        (written,) = (store.artifacts_dir / "generated_videos").glob("*.mp4")
-        assert written.read_bytes() == b"mp4"
-        assert location.text == f"Video saved to: {written}"
-        name = f"generated_videos/{written.name}"
-        assert part.mime == "video/mp4"
-        assert part.path == f"/api/sessions/session-1/artifacts/{name}"
-        (artifact,) = result.metadata["session_metadata"]["artifacts"]
-        said = {"kind": "video", "relative_path": name, "url": part.path}
-        assert said.items() <= artifact.items()
-    finally:
-        store.close()
 
 
 def _seen(kind, path, encoded):

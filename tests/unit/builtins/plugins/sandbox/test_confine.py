@@ -64,20 +64,20 @@ def dirs(tmp_path, monkeypatch):
 
 
 class TestBackendChoice:
-    def test_seatbelt_wins_where_both_exist(self, monkeypatch):
-        monkeypatch.setattr(seatbelt, "seatbelt_available", lambda: True)
-        monkeypatch.setattr(landlock, "landlock_available", lambda: True)
-        assert confine.confinement_backend() == confine.SEATBELT
-
-    def test_landlock_where_seatbelt_is_missing(self, monkeypatch):
-        monkeypatch.setattr(seatbelt, "seatbelt_available", lambda: False)
-        monkeypatch.setattr(landlock, "landlock_available", lambda: True)
-        assert confine.confinement_backend() == confine.LANDLOCK
-
-    def test_none_without_either(self, monkeypatch):
-        monkeypatch.setattr(seatbelt, "seatbelt_available", lambda: False)
-        monkeypatch.setattr(landlock, "landlock_available", lambda: False)
-        assert confine.confinement_backend() is None
+    @pytest.mark.parametrize(
+        ("has_seatbelt", "has_landlock", "chosen"),
+        [
+            (True, True, confine.SEATBELT),
+            (False, True, confine.LANDLOCK),
+            (False, False, None),
+        ],
+    )
+    def test_the_backend_of_a_host(
+        self, monkeypatch, has_seatbelt, has_landlock, chosen
+    ):
+        monkeypatch.setattr(seatbelt, "seatbelt_available", lambda: has_seatbelt)
+        monkeypatch.setattr(landlock, "landlock_available", lambda: has_landlock)
+        assert confine.confinement_backend() == chosen
 
     @posix_paths
     def test_seatbelt_argv_carries_the_profile(self, tmp_path):
@@ -134,16 +134,14 @@ class TestEnforceModes:
             )
         assert spawned == []
 
-    async def test_auto_runs_unconfined_where_unsupported(
-        self, spawned, monkeypatch, tmp_path
+    @pytest.mark.parametrize(
+        ("enforce", "backend"), [("auto", None), ("off", "seatbelt")]
+    )
+    async def test_a_command_runs_unconfined_where_the_mode_allows_it(
+        self, spawned, monkeypatch, tmp_path, enforce, backend
     ):
-        monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: None)
-        await SandboxPlugin().run_subprocess_exec(["/bin/true"], cwd=tmp_path)
-        assert spawned == [["/bin/true"]]
-
-    async def test_off_never_confines(self, spawned, monkeypatch, tmp_path):
-        monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: "seatbelt")
-        await SandboxPlugin(os_enforce="off").run_subprocess_exec(
+        monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: backend)
+        await SandboxPlugin(os_enforce=enforce).run_subprocess_exec(
             ["/bin/true"], cwd=tmp_path
         )
         assert spawned == [["/bin/true"]]

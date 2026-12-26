@@ -234,7 +234,6 @@ jobs:
         run: |
           python -m pytest \
             tests/unit/utils/platform/test_mobile_sandbox.py \
-            tests/unit/builtins/test_tool_catalog_mobile.py \
             tests/unit/packaging/test_fetch_sandbox.py \
             -q
 

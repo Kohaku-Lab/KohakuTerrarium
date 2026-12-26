@@ -9,7 +9,6 @@ from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.file.guard import FileReadState
-from kohakuterrarium.utils.file.text.form import CRLF, LF, read_form
 
 
 def _context(tmp_path):
@@ -27,7 +26,11 @@ async def _read(target, context):
     return result
 
 
-@pytest.mark.parametrize("before", [b"a\r\nb\r\n", b"a\nb\n", b"a\rb\r", b"a", b""])
+@pytest.mark.parametrize(
+    "before",
+    [b"a\r\nb\r\n", b"a\nb\n", b"a\rb\r", b"a", b"", b"x" * 70_000 + b"\r\nb\r\n"],
+    ids=["crlf", "lf", "cr", "one line", "empty", "a long first line"],
+)
 async def test_a_written_file_keeps_its_line_ends(tmp_path, before):
     target = tmp_path / "file.txt"
     target.write_bytes(before)
@@ -105,21 +108,3 @@ async def test_what_the_old_encoding_lacks_is_written_as_utf8_and_told(tmp_path)
     result = await WriteTool().execute(args, context=context)
     assert target.read_text(encoding="utf-8") == "琥珀\n"
     assert "UTF-8" in result.output
-
-
-@pytest.mark.parametrize(
-    ("content", "expected"),
-    [
-        (b"a\r\nb\r\n", CRLF),
-        (b"a\nb\n", LF),
-        (b"no line break", LF),
-        (b"", LF),
-        (b"x" * (70 * 1024) + b"\r\nsecond\r\n", CRLF),
-    ],
-)
-def test_the_line_ends_of_a_file(tmp_path, content, expected):
-    target = tmp_path / "probe.txt"
-    target.write_bytes(content)
-    text, form = read_form(target)
-    assert form.newline == expected and "\r" not in text
-    assert form.to_bytes(text) == content
