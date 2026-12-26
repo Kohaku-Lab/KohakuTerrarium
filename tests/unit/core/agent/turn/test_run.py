@@ -379,6 +379,28 @@ async def test_repeated_cancellation_joins_active_cleanup(tmp_path):
         await agent.stop()
 
 
+async def test_a_creature_that_ends_was_not_stopped_by_the_user(tmp_path):
+    """Fault: a goal was paused as by the user when KT itself ended its creature."""
+    llm = _GatedLLM()
+    agent = await _build(tmp_path, llm)
+    wake = TriggerEvent(
+        type="drive_ready",
+        content="DRIVE",
+        context={"delivery_id": "delivery"},
+        stackable=False,
+    )
+    turn = asyncio.create_task(agent.run_event(wake))
+    try:
+        await asyncio.wait_for(llm.entered.wait(), 10)
+        await agent.stop()
+        result = await asyncio.wait_for(turn, 10)
+        assert result.status == "interrupted"
+        assert not result.interrupted_by_user
+    finally:
+        llm.release.set()
+        await asyncio.gather(turn, return_exceptions=True)
+
+
 @pytest.mark.parametrize("withdraw", ["timeout", "cancel"])
 async def test_request_withdrawal_does_not_drop_queued_drive(tmp_path, withdraw):
     llm = _GatedLLM()

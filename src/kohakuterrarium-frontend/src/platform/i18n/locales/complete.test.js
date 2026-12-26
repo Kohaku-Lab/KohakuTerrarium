@@ -3,12 +3,14 @@
  * `untranslated.json`: `{ "<languages>": [keys] }`. The list only gets shorter.
  */
 
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
-import { messages } from "@/platform/i18n/locales"
+import { loadLocale, messages } from "@/platform/i18n/locales"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 
 import untranslated from "./untranslated.json"
+
+beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 const allowed = (locale) =>
   Object.entries(untranslated).flatMap(([locales, keys]) =>

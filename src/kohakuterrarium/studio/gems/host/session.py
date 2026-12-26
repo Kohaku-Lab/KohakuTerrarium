@@ -36,7 +36,7 @@ from kohakuterrarium.studio.manage.targets import (
 from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
 from kohakuterrarium.studio.manage.views import sessions, with_file
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
-from kohakuterrarium.studio.node.sessions.changing.rereading import (
+from kohakuterrarium.studio.node.sessions.changing.remaking import (
     files_state,
     is_at_work,
     renew_prompts,

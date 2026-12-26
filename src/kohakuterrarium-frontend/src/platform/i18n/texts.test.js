@@ -1,15 +1,18 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, posix } from "node:path"
 
 import { parseAst } from "vite"
 import { describe, expect, it, onTestFinished } from "vitest"
 
+import { LANGUAGES } from "@/platform/i18n/languages"
+import { counted } from "@/platform/i18n/counted"
 import { keysAskedFor } from "../../../scripts/vite-first-words.mjs"
 import {
   languageOf,
   misplacedTexts,
+  texts,
   textsChunk,
   textsOf,
   textsWhere,
@@ -90,6 +93,42 @@ describe("the texts of the first screen", () => {
     expect(part(true)).toEqual({ "lab.empty": "Nothing, yet", "c.d": "x", "nav.a": "a" })
     expect(Object.keys(part(false))).toEqual(["lab.other", "z.last"])
     expect(part(false)["lab.other"]({ n: 2 })).toBe("2, more")
+  })
+})
+
+describe("the texts in few modules, as the tests read them", () => {
+  const host = { parse: parseAst, addWatchFile() {} }
+
+  /** The default export of a module with texts, and how many modules it took. */
+  function read(plugin, id) {
+    const path = id.split("?")[0]
+    const virtual = path.startsWith("virtual:")
+    const source = virtual ? plugin.load.call(host, `\0${id}`) : readFileSync(path, "utf8")
+    const code = (!virtual && plugin.transform.call(host, source, id)?.code) || source
+    const imports = parseAst(code).body.filter((node) => node.type === "ImportDeclaration")
+    let modules = 1
+    const values = imports.map((node) => {
+      const from = node.source.value
+      if (from.startsWith("@/")) return counted
+      const part = from.startsWith(".") ? `${posix.join(posix.dirname(path), from)}.js` : from
+      const found = read(plugin, part)
+      modules += found.modules
+      return found.texts
+    })
+    const names = imports.map((node) => node.specifiers[0].local.name)
+    const rest = imports.reduceRight((text, n) => text.slice(0, n.start) + text.slice(n.end), code)
+    const run = new Function(...names, rest.replace(/^export default\b/m, "return"))
+    return { texts: run(...values), modules }
+  }
+  const said = (table) => Object.entries(table).map(([key, text]) => [key, String(text)])
+
+  it.each(LANGUAGES)("are those of the build in %s", (language) => {
+    for (const group of ["start", "session"]) {
+      const id = `virtual:kt-texts/${group}/${language}`
+      const [few, many] = [read(texts({ whole: true }), id), read(texts(), id)]
+      expect(said(few.texts)).toEqual(said(many.texts))
+      expect(few.modules).toBeLessThan(many.modules / 4)
+    }
   })
 })
 

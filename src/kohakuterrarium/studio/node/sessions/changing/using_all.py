@@ -9,7 +9,7 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.own.parts import add_seals, sealed_in
 from kohakuterrarium.session.own.seals import whose
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume

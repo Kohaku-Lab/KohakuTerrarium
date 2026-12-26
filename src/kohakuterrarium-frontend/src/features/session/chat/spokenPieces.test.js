@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { spokenPieces } from "@/features/session/chat/spokenPieces"

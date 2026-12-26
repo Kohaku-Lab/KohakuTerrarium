@@ -21,6 +21,8 @@ from kohakuterrarium.terrarium.creature.naming import record_key, rename_creatur
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
+from tests.helpers.waiting import wait_until
+
 
 class _SlowSummary(ScriptedLLM):
     """Hold the summary request until the test releases it."""
@@ -165,9 +167,12 @@ async def test_compaction_running_during_a_merge_covers_the_copied_events(
     merged = bob.agent.session_store
     assert manager._compact_count == 1
 
-    [compacted] = [
-        e for e in merged.get_events("bob") if e["type"] == "compact_complete"
-    ]
+    def compactions() -> list[dict]:
+        return [e for e in merged.get_events("bob") if e["type"] == "compact_complete"]
+
+    # The store writes in a thread of its own.
+    await wait_until(compactions, what="the compaction in the joined log")
+    [compacted] = compactions()
     covered = [
         e["content"]
         for e in merged.get_events("bob")

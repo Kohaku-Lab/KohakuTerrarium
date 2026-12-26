@@ -94,9 +94,8 @@ class App:
 
 
 def look_of(page) -> tuple[bool, str]:
-    """Whether the page is dark, and how large its text is, once it is there."""
-    page.locator("html[data-reading-size]").wait_for(state="attached", timeout=SHOWN)
-    page.wait_for_load_state("networkidle")
+    """Whether the page is dark, and how large its text is, once KT has told it."""
+    page.wait_for_function("localStorage.getItem('kt.look.own')", timeout=SHOWN)
     return tuple(
         page.evaluate(
             "[document.documentElement.classList.contains('dark'),"
@@ -108,15 +107,14 @@ def look_of(page) -> tuple[bool, str]:
 def choose_text(page, size: str) -> None:
     """Choose the size on the page of settings, and wait until the server has it."""
     chosen = page.locator("[data-place=display]").get_by_text(size, exact=True)
-    chosen.click(timeout=SHOWN)
-    page.wait_for_function(
-        """async (size) => {
-          const answer = await fetch("/api/settings/ui-prefs")
-          return (await answer.json()).values["kt-reading-size"] === size
-        }""",
-        arg=size.lower(),
-        polling=300,
-    )
+
+    def keeps_it(answer) -> bool:
+        asked = answer.request
+        return asked.method == "POST" and f'"{size.lower()}"' in (asked.post_data or "")
+
+    with page.expect_response(keeps_it, timeout=SHOWN) as kept:
+        chosen.click(timeout=SHOWN)
+    assert kept.value.json()["values"]["kt-reading-size"] == size.lower()
 
 
 def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):

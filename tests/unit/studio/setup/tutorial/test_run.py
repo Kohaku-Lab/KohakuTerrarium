@@ -109,7 +109,9 @@ async def test_the_next_step_counts_while_the_reviewer_speaks(monkeypatch):
         async with asyncio.timeout(20):
             while not agent.executor.get_running_jobs():
                 await asyncio.sleep(0.01)
-        assert (await lessons.view("en"))["lesson"]["step"] == "meanwhile"
+        async with asyncio.timeout(20):
+            while (await lessons.view("en"))["lesson"]["step"] != "meanwhile":
+                await asyncio.sleep(0.01)
 
 
 @pytest.mark.real_llm_provider

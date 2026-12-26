@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** Every icon a page asks for exists in the installed set, and UnoCSS sees its name. */
 
 import { readdirSync, readFileSync } from "node:fs"

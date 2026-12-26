@@ -24,13 +24,19 @@ from kohakuterrarium.terminal.ktui.pages.work.goals import (
     GoalDetail,
     Goals,
 )
-from kohakuterrarium.terminal.ktui.pages.work.items import Groups, groups
+from kohakuterrarium.terminal.ktui.pages.work.items import (
+    RUNS,
+    Groups,
+    groups,
+    with_ended,
+)
 from kohakuterrarium.terminal.ktui.pages.work.memory import (
     NOTE_KINDS,
     Memory,
     NoteDetail,
 )
 from kohakuterrarium.terminal.ktui.pages.work.output import JobDetail
+from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.terminal.rich.dialogs.drive.format import enabled_actions
 from kohakuterrarium.utils.logging import get_logger
@@ -59,7 +65,8 @@ class WorkPage:
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
-        # the entry of the call read last and the call, which its creature may keep no more
+        # what the list is on, as it was drawn last, and its call: both may be kept nowhere else
+        self._last: Entry | None = None
         self._call: tuple[str, Job | None] = ("", None)
 
     # -- showing --------------------------------------------------------
@@ -77,7 +84,7 @@ class WorkPage:
     def hide(self) -> None:
         if self.frame.shown:
             self._close_detail()
-            self._call = ("", None)
+            self._last, self._call = None, ("", None)
             self.frame.hide()
             self.shell.interactions.redraw()
 
@@ -92,6 +99,8 @@ class WorkPage:
         return self.shell.forms.is_open
 
     def refresh(self) -> None:
+        """The list goes on from an entry that left; work that ended stays while the list is on
+        it, so that a key meant for it reaches no other."""
         if not self.frame.shown:
             return
         if self._covered:
@@ -122,11 +131,31 @@ class WorkPage:
         at, call = self._call
         read = call if at == self.at else None
         self._groups = groups(self.shell, self.drives.rows, self.at, read)
+        last = self._last
+        if (
+            last is not None
+            and last.action == self.at
+            and self.at not in self._actions()
+        ):
+            if self.at.partition(":")[0] in RUNS:
+                self._groups = with_ended(self._groups, last)
 
     def _actions(self) -> list[str]:
         return [e.action for _, entries in self._groups for e in entries]
 
+    def _remember(self) -> None:
+        listed = (e for _, entries in self._groups for e in entries)
+        self._last = next((e for e in listed if e.action == self.at), None)
+        kind, _, rest = self.at.partition(":")
+        cid, _, job_id = rest.partition(":")
+        entry = self.shell.entries.get(cid)
+        if kind == "job" and entry is not None:
+            job = entry.view.job(job_id)
+            if job is not None:
+                self._call = (self.at, job)
+
     def _draw(self) -> None:
+        self._remember()
         self.frame.rows(self._groups, self.at)
         if not self.frame.reading:
             if self._detail is not None:
@@ -174,9 +203,8 @@ class WorkPage:
                     return TraceDetail(shell, trace, entry.view)
             case "job" if entry is not None:
                 at, call = self._call
-                job = entry.view.job(job_id) or (call if at == item else None)
+                job = call if at == item else None
                 if job is not None:
-                    self._call = (item, job)
                     return JobDetail(shell, job, entry.view.name, cid)
             case "program":
                 row = shell.left_running.find(rest)

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { directionOf, heldRoutes, portRoutes } from "@/features/graph/model/layout/route/ports"

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, market } = vi.hoisted(() => ({ gems: {}, market: {} }))
 vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
@@ -12,6 +12,9 @@ import { stepParts } from "@/features/gems/tell/chat/steps"
 import { fakeGemsAPI } from "@/features/gems/testing"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(["ja", "zh-TW"].map(loadLocale)))
 
 const APP = {
   name: "discord",

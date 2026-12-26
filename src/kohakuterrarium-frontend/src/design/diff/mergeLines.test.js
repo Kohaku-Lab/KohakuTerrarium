@@ -1,3 +1,4 @@
+// @vitest-environment node
 // "Keep both" would lose or misplace lines of the user or of the creature.
 import { expect, it } from "vitest"
 

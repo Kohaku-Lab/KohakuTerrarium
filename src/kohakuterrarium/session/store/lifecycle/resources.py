@@ -101,7 +101,7 @@ class OpenedAnew:
         if store._locks_writers:
             release_writer_lock(store._writer_lock)
             store._writer_lock = None
-            store._writer_lock = acquire_writer_lock(self.path)
+            store._writer_lock = acquire_writer_lock(self.path, brief=store._brief)
 
     def missing(self, recent: Recent) -> dict[str, Waiting]:
         with open_read_file(Path(self.path), snapshot=False) as file:
@@ -158,12 +158,13 @@ class StoreResourceMixin:
 
     _path: str
     _writer_lock: Any
+    _brief: bool
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
     _writes: HeldWrites
     _hold: FileHold
 
-    def _enroll_resources(self, *, writer_lock: bool) -> None:
+    def _enroll_resources(self, *, writer_lock: bool, brief: bool) -> None:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
@@ -171,7 +172,7 @@ class StoreResourceMixin:
         self._let_go = threading.Event()
         # The file with all tables; None until it is open.
         self._vault: Vault | None = None
-        self._locks_writers = writer_lock
+        self._locks_writers, self._brief = writer_lock, brief
         # Closers of what else is open on the session file itself.
         self._in_file_closers: list[Callable[[], None]] = []
         self._hold = FileHold(self._path)
@@ -179,7 +180,7 @@ class StoreResourceMixin:
             register_open_store(self._path, self)
             self._resource_lease = acquire_legacy(self._path, "open")
             if writer_lock:
-                self._writer_lock = acquire_writer_lock(self._path)
+                self._writer_lock = acquire_writer_lock(self._path, brief=brief)
         except BaseException:
             unregister_open_store(self._path, self)
             self._hold.close()
