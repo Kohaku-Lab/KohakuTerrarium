@@ -116,6 +116,7 @@ import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/state/sessions/projects/projectMove"
 import {
   askAgain,
+  keepGrown,
   openBeside,
   patchQuestion,
   withQuestionsBeside,
@@ -6708,6 +6709,7 @@ const _chatStoreOptions = {
           const same = fresh?.id != null ? byId.get(fresh.id) : undefined
           const old = same ?? continued.get(i)
           if (old && old !== toRaw(fresh)) {
+            keepGrown(old, fresh)
             updateRow(old, fresh, { live: !same })
             _endAnswer(old, fresh)
             next[i] = old

@@ -19,7 +19,7 @@ a guide of its own, listed at the end.
 | Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
 | Have a page show you where to press, again | The light bulb of the page, or Settings → **Learn KT** → **On the page itself** | `/lesson` | |
 | Light or dark theme, language | Settings → **Appearance** | `ctrl+k` → **Appearance** | `kt` speaks [the language of the computer](../reference/cli.md#language) |
-| Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
+| Desktop, tablet or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
 | The figures that show what a creature is doing, the one in the chat (off or its size), faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |

@@ -19,13 +19,25 @@ const NOT_ENDED = {
   repliedBy: "",
 }
 
+/** What of a question grows on its card: the listed calls that were made, and what managers said. */
+const GROWING = ["done", "said"]
+
 /** Take in what changed of `message`: nobody waits any more, a listed call was made, a manager spoke. */
 export function patchQuestion(message, patch) {
   if (!isAsked(message)) return
   if (patch.left_open) message.payload = { ...message.payload, wait: false }
-  for (const key of ["done", "said"])
+  for (const key of GROWING)
     if (Array.isArray(patch.state?.[key]))
       message.payload = { ...message.payload, [key]: patch.state[key] }
+}
+
+/** Keep on `fresh`, a question read from the history, what came to the `shown` one while it was read. */
+export function keepGrown(shown, fresh) {
+  if (!isAsked(fresh)) return
+  for (const key of GROWING) {
+    const [had, read] = [shown.payload?.[key] || [], fresh.payload[key] || []]
+    if (had.length > read.length) fresh.payload = { ...fresh.payload, [key]: had }
+  }
 }
 
 /** Open `message` again when it is a question that had ended and is now asked with `payload`. */

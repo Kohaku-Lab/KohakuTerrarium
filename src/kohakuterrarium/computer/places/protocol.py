@@ -51,6 +51,7 @@ class Features:
     ``shared`` marks a place that exists once for the whole computer, such as a
     phone: one creature uses it at a time. ``about`` tells the creature what kind of
     computer it is. ``walled`` is false where programs reach the user's own files.
+    ``sleeps`` is true where the programs of a desk go on after it was shut down.
     ``installs`` is false where nothing is set up that could be deleted, ``keeps`` where
     nothing of a desk stays when it ends. ``with_user`` marks a desktop the user works
     at too; its screens are a :class:`SharedScreen`. ``resets`` is false where a
@@ -67,6 +68,7 @@ class Features:
     walled: bool = True
     installs: bool = True
     keeps: bool = True
+    sleeps: bool = False
     with_user: bool = False
     resets: bool = True
     deaf: str = ""

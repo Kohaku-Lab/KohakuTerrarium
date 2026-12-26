@@ -16,7 +16,8 @@ reached. Type this in the chat of any creature:
 /goal make every test in this folder pass
 ```
 
-It goes on by itself, one turn after another, until the goal is reached. **Stop** holds it
+It goes on by itself, one turn after another, until it finds the goal reached
+([who decides that](#completion-is-authoritative-per-policy)). **Stop** holds it
 until your next message, `/goal pause` until you resume it.
 
 `/goal` needs no setup: it is on in the page, the desktop app, ktui, `kt run` and
@@ -113,7 +114,7 @@ creates a new one, and so does a sentence without an action:
 `/goal make every test pass`.
 
 `/goal set` defaults to `autonomy=continue_when_ready`: the creature goes on
-by itself until the goal is reached. With `autonomy=manual` it works one turn
+by itself until it finds the goal reached. With `autonomy=manual` it works one turn
 now, and `/goal resume` wakes it for the next one.
 `/goal list` shows every live Drive with a goal in the focused creature's graph and
 its assignee, so a Drive assigned to another creature is still visible.

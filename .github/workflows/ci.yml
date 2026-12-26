@@ -141,6 +141,10 @@ jobs:
           --to "${{ runner.temp }}/part.txt"
       - name: Run unit and integration tests
         run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=30 --junitxml=test-times/tests.xml
+      # pytest writes it into the results, which everybody can read.
+      - name: Leave out the name of a Mac of our own
+        if: always() && inputs.mac
+        run: perl -pi -e 'BEGIN { ($n) = `hostname` =~ /([\w-]+)/ } s/\Q$n\E(\.local)?/a-mac/gi' test-times/*.xml
       - name: Keep the seconds of every test
         if: always()
         uses: actions/upload-artifact@v4

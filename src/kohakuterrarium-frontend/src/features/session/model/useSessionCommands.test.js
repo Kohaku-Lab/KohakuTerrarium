@@ -16,7 +16,7 @@ import { loadView } from "@/platform/pageVersion/lazyView"
 
 const mounted = []
 
-function shell({ id = "g1", focused = true, phone = false } = {}) {
+function shell({ id = "g1", focused = true, phone = false, more = {} } = {}) {
   const ctx = createSessionV2({
     instance: ref({ ...PHONE_INSTANCE, id }),
     instanceId: ref(id),
@@ -25,7 +25,7 @@ function shell({ id = "g1", focused = true, phone = false } = {}) {
     phone: ref(phone),
   })
   const wrapper = mount({
-    setup: () => (useSessionCommands(ctx, { phone: ref(phone) }), () => null),
+    setup: () => (useSessionCommands(ctx, { phone: ref(phone), ...more }), () => null),
   })
   mounted.push(wrapper)
   return { ctx, wrapper }
@@ -130,6 +130,16 @@ describe("session commands", () => {
     shell({ phone: true })
     expect(labels()).toHaveLength(6)
     expect(labels()).not.toContain("Go to Workspace")
+    expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(false)
+  })
+
+  it("offers a tablet's layout its pages and the tools, with keys only for a real keyboard", () => {
+    const { wrapper } = shell({ more: { touch: ref(true) } })
+    expect(labels()).not.toContain("Go to Workspace")
+    expect(labels()).toContain("Open Terminal")
+    expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(true)
+    wrapper.unmount()
+    shell({ more: { touch: ref(true), keys: () => false } })
     expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(false)
   })
 

@@ -13,6 +13,7 @@ real provider is asked for. Needs the built page, Playwright and a Chromium, as
 """
 
 import pytest
+from playwright.sync_api import expect
 
 from tests.e2e._kt import Kt
 from tests.helpers.models.fake_model_server import fake_model_server
@@ -123,10 +124,24 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             )
             assert not pill.evaluate(NAME_CUT)
         page.locator("[data-test=v2-composer-model] .model-pill").click()
+        for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
+        expect(for_new).not_to_be_checked()
         menu.locator("[data-test=model-for-new]").click()
         menu.get_by_role("button", name="Save", exact=True).click()
         is_default("acme/think@context=32k,reasoning=medium")
         starts_with("medium", 32_000)
+        # Opened again it tells the truth, also of another choice; a press says why it stays.
+        menu.wait_for(state="hidden", timeout=SHOWN)
+        page.locator("[data-test=v2-composer-model] .model-pill").click()
+        expect(for_new).to_be_checked(timeout=SHOWN)
+        menu.locator("[data-test=model-for-new]").click()
+        menu.locator("[data-test=model-for-new-stays]").wait_for()
+        expect(for_new).to_be_checked()
+        choose("low")
+        expect(for_new).not_to_be_checked()
+        menu.get_by_role("button", name="Cancel", exact=True).click()
+        menu.wait_for(state="hidden", timeout=SHOWN)
+        is_default("acme/think@context=32k,reasoning=medium")
 
         # Written by hand: the short form is read in full, a wrong option is told.
         file = kt.home / "kt" / "llm_profiles.yaml"

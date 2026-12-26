@@ -1,6 +1,7 @@
 """Fire autonomous events at fixed elapsed-time intervals."""
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
@@ -9,6 +10,9 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.clock import Clock
 
 logger = get_logger(__name__)
+
+# One whose time came while nothing ran fires so long after the start.
+OVERDUE_SECONDS = 5.0
 
 
 class TimerTrigger(BaseTrigger):
@@ -76,12 +80,26 @@ class TimerTrigger(BaseTrigger):
         self.clock = Clock()
         self._first_trigger = True
         self._stop_event: asyncio.Event | None = None
-        # When the interval that runs now ends.
+        # When the interval that runs now ends, and whether it began in a run before.
         self._ends: float | None = None
+        self._goes_on = False
+        # Called when an interval has begun, whose end is ``ends`` then.
+        self.on_interval: Callable[[], None] | None = None
+
+    @property
+    def ends(self) -> float | None:
+        """When the interval that runs now ends, as a time of day."""
+        return self._ends
+
+    def go_on(self, ends: float) -> None:
+        """Begin with the rest of an interval that ``ends`` then; before the start."""
+        now = self.clock.now()
+        self._ends = min(max(ends, now + OVERDUE_SECONDS), now + self.interval)
+        self._goes_on = True
 
     def next_at(self) -> float | None:
         now = self.clock.now()
-        if self.immediate and self._first_trigger:
+        if self.immediate and self._first_trigger and not self._goes_on:
             return now
         return max(now, self._ends) if self._ends else now + self.interval
 
@@ -108,7 +126,8 @@ class TimerTrigger(BaseTrigger):
         if not self._running:
             return None
 
-        if self.immediate and self._first_trigger:
+        goes_on, self._goes_on = self._goes_on, False
+        if self.immediate and self._first_trigger and not goes_on:
             self._first_trigger = False
             return self._create_event(
                 EventType.TIMER,
@@ -119,8 +138,13 @@ class TimerTrigger(BaseTrigger):
         self._first_trigger = False
 
         self._ensure_events()
-        self._ends = self.clock.now() + self.interval
-        await self.clock.wait(self.interval, self._stop_event)
+        left = self.interval
+        if goes_on:
+            left = min(left, max(0.0, self._ends - self.clock.now()))
+        self._ends = self.clock.now() + left
+        if self.on_interval is not None:
+            self.on_interval()
+        await self.clock.wait(left, self._stop_event)
         if self._stop_event.is_set() or not self._running:
             return None
         return self.event_at(self.clock.now())

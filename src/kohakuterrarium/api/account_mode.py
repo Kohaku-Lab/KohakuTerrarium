@@ -101,6 +101,21 @@ class AccountMode:
             logger.info("accounts were turned on or off", on=on)
             return saved
 
+    async def reopen(self, meanwhile: Callable[[], Any]) -> None:
+        """Close the sessions of a server whose creatures run in it, and open them again.
+
+        ``meanwhile`` runs in a thread while none is open.
+        """
+        self._switch = asyncio.create_task(self._reopen(meanwhile))
+        await asyncio.shield(self._switch)
+
+    async def _reopen(self, meanwhile: Callable[[], Any]) -> None:
+        async with self._changing:
+            open_sockets(self._app).end_all()
+            await self._stop_everything(not has_accounts(self._state))
+            await asyncio.to_thread(meanwhile)
+            await self._start_everything()
+
     async def _stop_everything(self, on: bool) -> None:
         await _try("accounts", self._unfollow)
         for keeper in self._keepers:

@@ -32,6 +32,8 @@ logger = get_logger(__name__)
 # How often the files are looked at, and how long a worker may take to answer.
 LOOKS_EVERY = 1.0
 TELL_SECONDS = 5.0
+# The kinds of answers to a question, and where each says which button was pressed.
+_BUTTON_IN = {"ui_reply": "action_id", "widget_msg": "name"}
 
 
 class SettingsForAll:
@@ -92,9 +94,10 @@ class SettingsForAll:
 
     def heed(self, node: str, answer: Mapping[str, Any]) -> None:
         """Take in the answer "never ask again" that the user gave a creature of ``node``."""
-        if node in ("", HOST_NODE) or answer.get("type") != "ui_reply":
+        button = _BUTTON_IN.get(str(answer.get("type")))
+        if node in ("", HOST_NODE) or button is None:
             return
-        if asking.is_never_again(answer.get("event_id"), answer.get("action_id")):
+        if asking.is_never_again(answer.get("event_id"), answer.get(button)):
             asking.turn_off(self._choice_file())
 
     def _heed_held(self, message: Message) -> None:

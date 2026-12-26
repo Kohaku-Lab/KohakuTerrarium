@@ -5,7 +5,7 @@
         <h1 class="m-0 truncate text-base leading-5 font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ active.name }}</h1>
         <span class="block truncate text-[12.5px] leading-4 text-warm-600 dark:text-warm-400">{{ t("pearl.version", { n: version.number }) }} · {{ alone.about.value }}</span>
       </div>
-      <button v-else-if="active" type="button" class="flex-1 min-w-0 h-12 px-1.5 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${active.name}. ${v2t('side.canvas.title')}`" data-test="canvas-title" @click="toggle('entries')">
+      <button v-else-if="active" type="button" class="flex-1 min-w-0 h-12 [@media(hover:hover)_and_(pointer:fine)]:flex-initial [@media(hover:hover)_and_(pointer:fine)]:mr-auto [@media(hover:hover)_and_(pointer:fine)]:h-10 px-1.5 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${active.name}. ${v2t('side.canvas.title')}`" data-test="canvas-title" @click="toggle('entries')">
         <span class="flex items-center gap-1 min-w-0 text-base leading-5 font-semibold text-warm-800 dark:text-warm-100"
           ><span class="truncate" data-test="touch-title">{{ active.name }}</span
           ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"

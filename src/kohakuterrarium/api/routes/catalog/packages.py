@@ -170,7 +170,7 @@ async def install(req: InstallRequest):
 
 def installed_answer(done: Installed) -> dict:
     """What the page gets for a package installed on this machine."""
-    told = {"complete": done.complete, "notes": done.told(running=True)}
+    told = {"complete": done.complete, "notes": done.told()}
     return package_answer(done.name, told)
 
 
@@ -230,7 +230,7 @@ async def update_all():
     done = await run_in_io_executor(update_all_and_tell)
     lines = [
         {"text": text, "said": in_all_languages(text)}
-        for message in done.told()
+        for message in done.messages
         for text in (
             [message] if message.startswith("Failed ") else message.split("\n")
         )

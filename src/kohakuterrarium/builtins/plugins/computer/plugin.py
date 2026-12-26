@@ -162,6 +162,16 @@ class ComputerPlugin(BasePlugin):
         await self._stop()
         self._context = None
 
+    def keeps_awake(self) -> bool:
+        """Programs that are open on a desk end with it, but not on a phone that sleeps
+        or on the desktop of the user."""
+        return any(
+            session.running
+            and not session.place.features.sleeps
+            and not session.place.features.with_user
+            for session in self._sessions.values()
+        )
+
     def standing(self) -> str:
         """``open`` with a place to work at, ``closed`` when the user chose none."""
         if self._context is not None and not host_resources_allowed(self._context):

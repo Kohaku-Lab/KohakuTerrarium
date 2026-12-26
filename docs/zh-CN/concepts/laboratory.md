@@ -141,7 +141,7 @@ Studio 和生态瓶走网络做的事，几乎都是 **APP** envelope。APP 带�
 
 请求的命名空间或 type 接收方没有，接收方会马上答复，调用方拿到 `ServiceNotAvailableError`（HTTP 502）。这个答复不会被记住：处理器哪怕下一刻才注册，下一个请求就能用上。没有 request id 的消息永远收不到答复。
 
-其他拿不到结果的请求，也会在超时之前结束，各自抛出 `RequestEndedError` 的一个子类（HTTP 502）：处理器抛了异常，是 `RequestFailedError`，它只说明是哪个操作，traceback 留在出错节点的日志里；对方节点没连上或中途走了，是 `RequestAbortedError`；一个 worker 向另一个 worker 请求只有主机能请求的东西，是 `RequestRefusedError`。
+其他拿不到结果的请求，也会在超时之前结束，各自抛出 `RequestEndedError` 的一个子类（HTTP 502）：处理器抛了异常，是 `RequestFailedError`，它只说明是哪个操作，traceback 留在出错节点的日志里；对方节点离线或中途走了，是 `RequestAbortedError`；一个 worker 向另一个 worker 请求只有主机能请求的东西，是 `RequestRefusedError`。
 
 `GET /api/nodes` 会在 worker 的 `unreachable` 状态旁边给出原因。`GET /api/sessions/active` 的响应头 `X-KT-Unanswered-Nodes` 列出没答复的 worker，它们的对话按最后一次知道的样子列出。
 
@@ -230,7 +230,7 @@ Studio 的读取 API（历史、查看器、搜索、fork）都读镜像，从�
 按事件做镜像，而不是定期拍快照，有两个原因：
 
 1. **实时读取。** 事件一到，Studio 的历史查看器就能显示；不用轮询，也不会出现“过几秒才一致”的意外。
-2. **扛得住断线。** worker 聊到一半掉线，主机手上仍有掉线前的全部事件（Studio 照常响应历史查询）。worker 重连后，tee 先问镜像有什么，从 worker 的文件里补齐缺的部分，再从下一个事件接着发。
+2. **扛得住断线。** worker 聊到一半离线，主机手上仍有离线前的全部事件（Studio 照常响应历史查询）。worker 重连后，tee 先问镜像有什么，从 worker 的文件里补齐缺的部分，再从下一个事件接着发。
 
 代价是一个对话存在两个地方。我们始终认 worker 的文件为准；镜像是为了读起来方便，也是继续对话时推*回* worker 的那份磁盘映像（见下文）。
 
@@ -353,7 +353,7 @@ Lab 设计里的两条不变量在这里照样成立：
 
 - **`terrarium.files`**：经 Lab APP 做的、限定范围的文件读写。五种 scope：`workspace://<creature>`、`memory://<creature>`、`package://<name>`、`recipe://<id>`、`config://`。超过 512 KB 的内容流式读写；提交是原子且幂等的（被接管的 SessionStore 正打开着的目标文件不会重写，见 `_op_write_commit`）。
 - **`studio.deploy`**：`push_creature_bundle` 遍历一只生物的文件夹，给每个文件算 SHA，经 `terrarium.files` 推过去，再原子改名到 `recipe://<name>/...`。靠哈希检查，重复推送是幂等的，已经有这个配方的 worker 不会重新下载。之后改过的文件，或者另一个同名配方，会单独放进旁边的文件夹。
-- **`terrarium.node`**：节点操作。Studio 按名字请求，操作在托管生物的节点上执行，本地引擎和 worker 用同一份代码：聊天、终端、读取和监视文件、子代理的聊天记录，以及插件、工具和触发器的页面。节点掉线时，它上面生物的 WebSocket 以代码 1012 关闭，正在通过 HTTP 返回的聊天回答以 503 结束，它替主机开的 shell 也一并结束。
+- **`terrarium.node`**：节点操作。Studio 按名字请求，操作在托管生物的节点上执行，本地引擎和 worker 用同一份代码：聊天、终端、读取和监视文件、子代理的聊天记录，以及插件、工具和触发器的页面。节点离线时，它上面生物的 WebSocket 以代码 1012 关闭，正在通过 HTTP 返回的聊天回答以 503 结束，它替主机开的 shell 也一并结束。
 - worker 的文件系统看不到某个路径时，用路径形式的 `add_creature("./my-creature/")` 会被**拒绝**。先用 `studio.deploy` 把文件包推过去，再用 worker 那边的 `recipe://` 路径创建。
 
 ## 集群合成一个来显示

@@ -58,6 +58,7 @@ class ConnectBody(BaseModel):
     model: str = ""
     api: str = ""
     same_computer: bool = False
+    beside: bool = False
 
 
 class CodeBody(BaseModel):

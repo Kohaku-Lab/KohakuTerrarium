@@ -10,6 +10,7 @@ from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.studio.catalog.packages.packages import (
     Installed,
     install_and_tell,
+    note_old_code,
     packages_with_state,
     uninstall_package_op,
     update_and_tell,
@@ -97,6 +98,7 @@ class StudioCatalogAdapter:
             editable=editable,
             name=name_override,
         )
+        await asyncio.to_thread(note_old_code, done)
         return {"installed": done.name, **_told(done)}
 
     async def _op_uninstall(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -121,11 +123,12 @@ class StudioCatalogAdapter:
         if not isinstance(name, str) or not name:
             raise ValueError("name is required")
         code, message, done = await asyncio.to_thread(update_and_tell, name)
+        await asyncio.to_thread(note_old_code, done)
         return {"code": code, "message": message, **_told(done)}
 
 
 def _told(done: Installed) -> dict[str, Any]:
-    return {"complete": done.complete, "notes": done.told(running=True)}
+    return {"complete": done.complete, "notes": done.told()}
 
 
 __all__ = ["StudioCatalogAdapter"]

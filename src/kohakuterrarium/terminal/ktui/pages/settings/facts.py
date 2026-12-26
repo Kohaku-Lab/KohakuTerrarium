@@ -103,16 +103,18 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
 
 
 def installed_rows(
-    installed: list[dict[str, Any]], newer: dict[str, Newer]
+    installed: list[dict[str, Any]], newer: dict[str, Newer], old: list[str]
 ) -> list[Row]:
-    """The installed packages with their versions, and what is newer than one."""
+    """The installed packages with their versions, and what is newer than one; ``old``
+    names those of which this KT still runs the former code."""
     rows = []
     for package in installed:
         ahead = newer.get(package["name"])
         said = ahead and say(
             ahead.sentence, version=ahead.version, command=ahead.command
         )
-        detail = " · ".join(filter(None, (str(package["version"]), said)))
+        waits = package["name"] in old and say("used once you open KT again")
+        detail = " · ".join(filter(None, (str(package["version"]), said, waits)))
         rows.append(Row(package["name"], detail))
     return rows
 

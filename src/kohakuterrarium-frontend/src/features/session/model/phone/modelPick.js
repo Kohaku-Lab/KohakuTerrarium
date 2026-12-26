@@ -7,28 +7,9 @@
  */
 
 import { byFamily } from "@/features/models/inventory/modelOrder"
+import { findEntry, parseSelector, providerOf } from "@/features/models/named/selector"
 
-export const providerOf = (m) => m?.provider || m?.login_provider || "unknown"
-
-/** {provider, name, selections} of a selector; bare names have no provider. */
-export function parseSelector(value) {
-  const raw = String(value || "")
-  if (!raw) return { provider: "", name: "", selections: {} }
-  const [base, variations] = raw.split("@", 2)
-  let provider = ""
-  let name = base.trim()
-  const slash = name.indexOf("/")
-  if (slash >= 0) {
-    provider = name.slice(0, slash).trim()
-    name = name.slice(slash + 1).trim()
-  }
-  const selections = {}
-  for (const part of (variations || "").split(",")) {
-    const [group, option] = part.split("=", 2)
-    if (group?.trim() && option?.trim()) selections[group.trim()] = option.trim()
-  }
-  return { provider, name, selections }
-}
+export { findEntry, parseSelector, providerOf }
 
 /** The selector for a pick; variation groups sorted, empty options dropped. */
 export function buildSelector(provider, name, selections = {}) {
@@ -66,19 +47,6 @@ export function presetsFor(models, provider, query = "") {
   const q = query.trim().toLowerCase()
   const found = (models || []).filter((m) => providerOf(m) === provider && matches(m, q))
   return byFamily(found).sort((a, b) => byAvailability(a, b) || byFront(a, b))
-}
-
-/** The inventory entry `selector` names: exact provider/name, else a bare-name or model-id match. */
-export function findEntry(models, selector) {
-  const { provider, name } = parseSelector(selector)
-  if (!name) return null
-  const list = models || []
-  return (
-    (provider && list.find((m) => providerOf(m) === provider && m.name === name)) ||
-    list.find((m) => m.name === name) ||
-    list.find((m) => m.model === name) ||
-    null
-  )
 }
 
 /** Variation groups of an entry as [{name, options}]. */

@@ -22,14 +22,15 @@ from kohakuterrarium.packages.locations import (
 )
 from kohakuterrarium.packages.resolve import link_missing
 from kohakuterrarium.studio.catalog.packages.packages import (
+    NEW_CODE,
     install_and_tell,
     list_installed_packages,
     load_agent_info,
     normalize_package_name,
     resolve_edit_target,
     uninstall_package_op,
-    update_all_packages_op,
-    update_package_op,
+    update_all_and_tell,
+    update_and_tell,
 )
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.secrets import hide_logins
@@ -168,6 +169,8 @@ def install_cli(
         print(say(there if editable else "{name} is installed.", name=done.name))
     for note in done.notes:
         print(f"- {reason(note)}")
+    if done.new_code:
+        print(say(NEW_CODE))
     if not done.complete:
         again = "Fix that, and install it once more: {command}"
         print(say(again, command=f"kt install {hide_logins(source)}"))
@@ -213,12 +216,14 @@ def update_cli(target: str | None = None, update_all: bool = False) -> int:
     """Update installed git-backed packages."""
     if update_all:
         with _git_asks():
-            rc, messages, updated, skipped = update_all_packages_op()
-        for msg in messages:
+            done = update_all_and_tell()
+        for msg in done.messages:
             _print_outcome(msg)
         counted = "{updated} updated, {skipped} left as they are."
-        print(say(counted, updated=updated, skipped=skipped))
-        return rc
+        print(say(counted, updated=done.updated, skipped=done.skipped))
+        if done.new_code:
+            print(say(NEW_CODE))
+        return done.code
 
     if not target:
         print(say(_WHICH, command="kt update --all"))
@@ -229,8 +234,10 @@ def update_cli(target: str | None = None, update_all: bool = False) -> int:
         print(say(_WHICH, command="kt update --all"))
         return 1
     with _git_asks():
-        rc, msg = update_package_op(name)
-    _print_outcome(msg)
+        rc, msg, updated = update_and_tell(name)
+    _print_outcome("\n".join([msg, *updated.notes]))
+    if updated.new_code:
+        print(say(NEW_CODE))
     return rc
 
 

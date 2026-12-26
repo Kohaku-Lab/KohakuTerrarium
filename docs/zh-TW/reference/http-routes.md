@@ -11,7 +11,8 @@ tags:
 
 伺服器會回應的每個位址。怎麼用、回什麼、聊天協定和慣例看 [HTTP API](http.md)。
 
-這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
+這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，
+不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
 
 ## 執行中的對話
 
@@ -668,6 +669,7 @@ tags:
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
+| `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
 | `POST /api/node/start` | Start a stopped process now, before its next try. |  |
 | `GET /api/nodes` | List this computer and the connected workers with best-effort creature counts. |  |

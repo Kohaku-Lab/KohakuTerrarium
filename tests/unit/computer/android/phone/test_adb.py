@@ -57,8 +57,8 @@ async def test_a_phone_that_is_not_there_is_lost(server):
 
 async def test_a_command_without_an_end(server, android):
     await server.start()
-    phone = Phone(server, f"emulator-{running.PORTS.start}")
-    await android._start_phone("one", running.PORTS.start)
+    phone = Phone(server, f"emulator-{running.PORTS[0]}")
+    await android._start_phone("one", running.PORTS[0])
     android.phone.scripts = {"endless": (-1, "begin")}
     command = "timeout -s KILL 9 sh -c endless"
     with pytest.raises(ScreenError, match="longer than 0.1 s"):
@@ -69,10 +69,10 @@ async def test_a_command_without_an_end(server, android):
 
 async def test_a_file_arrives_whole(server, android, tmp_path):
     await server.start()
-    await android._start_phone("one", running.PORTS.start)
+    await android._start_phone("one", running.PORTS[0])
     data = bytes(range(256)) * 1000
     (tmp_path / "file").write_bytes(data)
-    await Phone(server, f"emulator-{running.PORTS.start}").send_file(
+    await Phone(server, f"emulator-{running.PORTS[0]}").send_file(
         tmp_path / "file", "/data/x"
     )
     assert android.phone.files["/data/x"] == data

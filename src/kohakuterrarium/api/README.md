@@ -23,6 +23,7 @@ account, or in the one node of a server without accounts.
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
 | `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
+| `new_code.py` | Finds nodes that run the former code of updated packages, and starts their creatures again once nothing would be lost |
 | `auth/` | Host token, admin token, accounts and their nodes; see `auth/README.md` |
 | `push/` | Notifications for devices on which no page is open (Web Push); see `push/README.md` |
 | `remote_access/` | Use from other devices: entrance, pairing, ways to it; see `remote_access/README.md` |

@@ -410,6 +410,7 @@ export function useTranscriptViewport({
   function updateNearBottom() {
     const el = viewportEl.value
     if (!el || !shown) return
+    lookForEnd()
     isNearBottom.value =
       atEnd.value && textEnd(el) - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
     remember(el)
@@ -439,7 +440,20 @@ export function useTranscriptViewport({
     return at - el.scrollTop - el.clientHeight <= AT_END_PX
   }
 
+  // Whether the whole last line is in view: what is below it then is only the room of a figure.
+  const seesEnd = ref(false)
+  /** How far the end of the last line is below the top of the view, in px of the view. */
+  function lastLineAt(el) {
+    const row = el.firstElementChild?.lastElementChild
+    return row ? topOf(el, row) + row.offsetHeight - el.scrollTop : Infinity
+  }
+  function lookForEnd() {
+    const el = viewportEl.value
+    if (el && shown) seesEnd.value = atEnd.value && lastLineAt(el) <= el.clientHeight + 1
+  }
+
   function letGo(el) {
+    lookForEnd()
     const left = textEnd(el) - el.scrollTop - el.clientHeight
     isNearBottom.value = atEnd.value && (gesture.acting() ? left < 1 : left <= AT_END_PX)
     remember(el)
@@ -525,6 +539,7 @@ export function useTranscriptViewport({
     growthObserver = new ResizeObserver(() => {
       if (!shown) return
       drawnEnd = textEnd(viewport)
+      lookForEnd()
       if (!followGrowth || tailFrame !== null) return
       if (noticeUp(viewport) === "reader") return
       if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
@@ -574,12 +589,9 @@ export function useTranscriptViewport({
     if (!shown || !height || height === viewportHeight || isNearBottom.value || !atEnd.value)
       return false
     if (Math.abs(viewport.clientWidth - viewportWidth) >= 1) return false
-    const row = [...viewport.querySelectorAll("[data-message-key]")].at(-1)
-    if (!row) return false
     // The browser may have moved a view that became higher.
     const moved = viewport.scrollTop - lastScrollTop
-    if (topOf(viewport, row) + row.offsetHeight - viewport.scrollTop + moved > viewportHeight + 1)
-      return false
+    if (lastLineAt(viewport) + moved > viewportHeight + 1) return false
     viewport.scrollTop = lastScrollTop + viewportHeight - height
     viewportHeight = height
     remember(viewport)
@@ -600,6 +612,7 @@ export function useTranscriptViewport({
         isNearBottom.value ||
         (atEnd.value && textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX)
       if (keepLastLine(viewport)) return
+      lookForEnd()
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -833,6 +846,7 @@ export function useTranscriptViewport({
         }
         scrolledUp = false
         scrolledDown = false
+        lookForEnd()
         savePosition()
       })
     },
@@ -1088,6 +1102,7 @@ export function useTranscriptViewport({
   return {
     viewportEl,
     isNearBottom,
+    seesEnd,
     messages,
     tailSignature,
     processing,

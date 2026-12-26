@@ -101,8 +101,8 @@ WORDS = {
         "KT startet im Hintergrund…",
     ),
     "No other machine is connected.": (
-        "目前沒有連上別台電腦。",
-        "目前没有连上别的机器。",
+        "目前沒有別台電腦加入。",
+        "目前没有别的机器加入。",
         "ほかのマシンは接続していません。",
         "연결된 다른 컴퓨터가 없습니다.",
         "Keine andere Maschine ist verbunden.",

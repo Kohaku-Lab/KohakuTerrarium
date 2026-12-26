@@ -36,7 +36,7 @@
         <SettingsRow :title="t('settings.prefs.readingSize')">
           <Segments :model-value="theme.readingSize" :options="readingSizeOptions" :label="t('settings.prefs.readingSize')" @update:model-value="theme.setReadingSize" />
         </SettingsRow>
-        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
+        <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t(oneOnly ? 'density.tabletLater' : 'density.layoutHint')">
           <Segments :model-value="layout" :options="layoutOptions" :label="t('density.layout')" @update:model-value="setOverride" />
         </SettingsRow>
       </SettingsGroup>
@@ -85,12 +85,14 @@ const theme = useThemeStore()
 const auth = useAuthStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
-const { isCompact, override, setOverride } = useDensity()
+const { isCompact, columns, override, setOverride } = useDensity()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
-const LAYOUTS = ["auto", "compact", "desktop"]
+const LAYOUTS = ["auto", "compact", "tablet", "desktop"]
 const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
+// Two columns were chosen and have no room now.
+const oneOnly = computed(() => override.value === "tablet" && columns.value === 1)
 const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label: t(`looks.size.${value}`) })))
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 

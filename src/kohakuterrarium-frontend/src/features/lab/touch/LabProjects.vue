@@ -1,7 +1,7 @@
 <template>
   <section data-test="lab-projects-few">
     <LabCap v-if="few.length" :title="t('lab.rail.projects.title')" />
-    <div v-for="p in few" :key="p.id" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-project-${p.id}`">
+    <div v-for="p in few" :key="p.id" class="kt-row kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-project-${p.id}`">
       <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-project-open" @click="$emit('open', p)">
         <span class="shrink-0 text-[17px]" :class="p.exists === false ? 'i-carbon-folder-off text-coral' : isRemoteProject(p) ? 'i-carbon-cloud text-warm-500' : 'i-carbon-folder text-warm-500'" />
         <span class="flex-1 min-w-0">

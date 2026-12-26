@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { HINT, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import AddressForm from "@/features/setup/screen/sources/AddressForm.vue"
@@ -52,7 +52,8 @@ import ValueForm from "@/features/setup/screen/ValueForm.vue"
 /**
  * Every way to a model: what was found on the host, the subscriptions, then the others. What is
  * typed, or done outside KT first, opens under its row. `pick` carries the source
- * and what was typed, `{value, api, key}`; `search` looks at the host again.
+ * and what was typed, `{value, api, key}`; `search` looks at the host again. A program whose
+ * steps are done by then is picked by itself.
  * The slot `subscriptions` is the last row under these. The slot `first` stands under what was found, the default one before the other ways.
  */
 const props = defineProps({
@@ -92,4 +93,9 @@ function pick(source) {
   if (opens(source)) open.value = open.value === source.id ? "" : source.id
   else emit("pick", source, {})
 }
+
+const opened = computed(() => ["found", "other"].flatMap((list) => props.view[list]).find((source) => source.id === open.value))
+watch(opened, (now, before) => {
+  if (now && now.id === before?.id && before.usable === false && now.usable) emit("pick", now, {})
+})
 </script>

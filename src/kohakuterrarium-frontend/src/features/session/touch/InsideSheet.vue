@@ -14,7 +14,7 @@
       <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.creatures')}`" data-test="inside-add-creature" data-control="session.add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
-    <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
+    <div v-for="row in creatures" :key="row.key" class="kt-row kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
           <CreatureMark :state="row.mark" />
@@ -37,7 +37,7 @@
       <LessonEntry v-if="creatures.length > 1" id="channels" :busy="isSessionBusy(ctx.chat)" />
       <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" data-control="session.add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
-    <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
+    <div v-for="row in channels" :key="row.key" class="kt-row kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-channel-${row.name}`" :data-control="`channel.open:${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 text-center font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
         <span class="flex-1 min-w-0">

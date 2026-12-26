@@ -37,7 +37,7 @@ tags:
 - Studio 的路由在最近一次打开的工作区里干活（`POST /api/studio/workspace/open`），每个账号一个。请求头 `X-KT-Folder`（百分号编码的路径）只为这一个请求另指一个目录，这样几个窗口可以各用各的。
 - 除非另有说明，请求和响应都是 JSON。
 - 错误响应体是 `{"detail": "<message>"}`。Studio 层抛带类型的 `kohakuterrarium.errors` 异常，由 `api/app.py` 里唯一的适配器映射成状态码（`NotFoundError` → 404，`ConflictError` → 409，`InvalidRequestError`/`ValueError` → 400，其他 `KTError` → 500）。
-- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器没了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重新启动。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
+- 该干活的那台机器没有回应时，响应体是 `{"code", "detail", "machine"}`，这时谁也不知道事情做没做：`machine_lost`（`502`，机器离线了），`machine_slow`（`504`，耗时太长，事情仍可能做完）。`machine_starting`（`503`）表示还什么都没做。启动时的 code 是 `start_cut_off` 和 `start_slow`，生物加入对话时是 `add_cut_off` 和 `add_slow`。`machine` 为 `_host` 时，指的是在这台电脑上运行生物的进程，KT 会自己把它重新启动。它一再退出、于是被停下的那段时间里，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次尝试的时间。
 - 启动、继续、结束、导入对话都可能很慢。这些路由接受 `wait=false`：先返回 `202` 和一个 `operation` id，之后发同样的请求、加上 `operation=<id>` 查进度，完成后拿到结果。不带它时，请求会一直等。
 - 设了管理员 Token 后，改设置、包、机器或这份安装的路由要带 `X-Admin-Token` 请求头，见[登录与 Token](../guides/authentication.md)。
 
@@ -615,11 +615,15 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `GET /api/node`
 
-生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。`WS /ws/changes` 用 `node` 这一类通知它的变化。
+生物在服务器进程里运行时是 `{"separate": false, "state": "ready"}`。否则 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，还有 `since`（秒）、`crashes`、`exit_code`、`left_out`（没有重新打开的对话）和 `next_try`（KT 下次启动停掉进程的时间，1970 年起的秒数，否则 `null`）。`busy` 的进程超过 `KT_LOOP_END_SECONDS` 再多 10 秒没回应时，`hangs` 为 true；页面这时会提供重启，它没做完的轮次交给用户决定。两种情况都有 `disk_full`：KT 的磁盘是不是满了、因而只能读。生物还在用包更新前的代码时，另有 `old_code`：`packages` 是这些包，`losses` 是重启正在等的东西（每条格式见下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次启动的部分；`by_hand` 为 true 时（手机上的应用），只有 `POST /api/node/restart` 会重启生物。`WS /ws/changes` 用 `node` 这一类通知它的变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-立刻启动停掉的进程，或者关掉它的对话、在新进程里重新打开。两者返回内容同 `GET /api/node`；生物在服务器进程里运行时返回 `409`。
+立刻启动停掉的进程，或者关掉它的对话、在新进程里重新打开。两者返回内容同 `GET /api/node`。生物在服务器进程里运行时，`start` 返回 `409`；`restart` 则会重新打开所有账号的对话，需要管理员身份。
+
+### `GET /api/node/losses`
+
+现在重启生物会结束哪些东西，每条是 `{kind, creature, name, why}`；对话会自动回来。`kind` 可能是 `turn`、`command`、`terminal`、`line`（`!` 命令，内容在 `name`）、`browser`、`computer`、`mcp`、`plugin`、`unsaved`、`time`、`job`、`others` 或 `unknown`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 
@@ -784,7 +788,7 @@ Windows 上 `roots` 是已分配的盘符。不带 `path` 时逐个检查每个�
 
 文件的原始字节和媒体类型。查询参数和错误同 `GET /api/files/read`，生物的文件上限 32 MB，除非带 `download=true`。响应带 `X-Content-Type-Options: nosniff`；HTML、SVG 和 XML 还带一个沙箱化的 `Content-Security-Policy`，生物的 HTML 按 `text/plain` 返回。
 
-- `conversation` 和 `speaker` 指出显示这个文件的对话和生物，这时文件从那个对话所在的机器读；机器没连上时返回 `503`，code 为 `away`。
+- `conversation` 和 `speaker` 指出显示这个文件的对话和生物，这时文件从那个对话所在的机器读；机器离线时返回 `503`，code 为 `away`。
 - `Range` 和 `If-Range` 对本机和其他机器的文件都有效：返回 `206` 和对应部分，文件里没有这部分时返回 `416`。对别的机器的文件一次要多个范围时，给整个文件。传输途中文件变了，响应会中断。
 
 ### `GET /api/files/space`

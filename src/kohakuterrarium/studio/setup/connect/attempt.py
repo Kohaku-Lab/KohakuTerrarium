@@ -19,7 +19,7 @@ from kohakuterrarium.llm.profiles import companies as providers, login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
-from kohakuterrarium.studio.setup import approvals, state
+from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.connect.locate import locate
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
@@ -127,7 +127,7 @@ class Attempt:
         program = PROGRAMS.get(self._request.provider)
         if program is None:
             raise InvalidRequestError(f"Unknown program: {self._request.provider}")
-        if not installed(program):
+        if not await asyncio.to_thread(installed, program):
             self._check(
                 "package", "running", package=program.package, repo=program.repo
             )
@@ -148,14 +148,24 @@ class Attempt:
         except (ModelDiscoveryError, asyncio.TimeoutError) as error:
             raise program_problem(program, error) from error
         self._check("program", "ok", program=program.name)
-        await asyncio.to_thread(state.update, creature=program.creature)
+        stays = await asyncio.to_thread(self._stays)
+        if not stays:
+            await asyncio.to_thread(state.update, creature=program.creature)
         await asyncio.to_thread(approvals.decide)
+        text = message("done.creature", self._lang, creature=program.creature)
         self._emit(
             "done",
             model="",
             creature=program.creature,
-            text=message("done.creature", self._lang, creature=program.creature),
+            text=self._beside(program.name) if stays else text,
         )
+
+    def _stays(self) -> bool:
+        """Whether what KT begins with is left as it is."""
+        return self._request.beside and readiness.connected(state.load())
+
+    def _beside(self, name: str) -> dict[str, Any]:
+        return message("done.beside", self._lang, name=name)
 
     async def _connect_model(self, target: Target, wanted: str = "") -> None:
         wanted = self._request.model or wanted
@@ -204,8 +214,12 @@ class Attempt:
                 else:
                     self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
-        await asyncio.to_thread(_save, target, choice)
-        await asyncio.to_thread(state.update, creature="")
+        stays = await asyncio.to_thread(self._stays)
+        # One that begins with a creature of its own may have no model yet.
+        default = await asyncio.to_thread(readiness.usable_model) if stays else ""
+        await asyncio.to_thread(_save, target, choice, default)
+        if not stays:
+            await asyncio.to_thread(state.update, creature="")
         await asyncio.to_thread(approvals.decide)
         if not tools:
             self._say("note", "note.no_tools", model=model)
@@ -215,7 +229,11 @@ class Attempt:
             "done",
             model=choice.identifier,
             creature="",
-            text=message("done.connected", self._lang, model=model),
+            text=(
+                self._beside(name)
+                if default
+                else message("done.connected", self._lang, model=model)
+            ),
         )
 
     async def _target(self) -> Target:
@@ -350,14 +368,17 @@ def _from_address(request: ConnectRequest) -> Target:
     return replace(found[0], elsewhere=tuple(found[1:]))
 
 
-def _save(target: Target, choice: check.Choice) -> None:
-    """Store the key, the provider, the preset and the default, or none of them."""
+def _save(target: Target, choice: check.Choice, default: str = "") -> None:
+    """Store the key, the provider, the preset and the default, or none of them.
+
+    The default is what was chosen, or ``default``.
+    """
     before = stored_key(target.provider) if target.key else ""
     if target.key:
         save_api_key(target.provider, target.key)
     try:
         preset = choice.preset if choice.new else None
-        adopt_model(choice.identifier, target.backend, preset)
+        adopt_model(default or choice.identifier, target.backend, preset)
     except Exception:
         if target.key:
             save_api_key(target.provider, before)

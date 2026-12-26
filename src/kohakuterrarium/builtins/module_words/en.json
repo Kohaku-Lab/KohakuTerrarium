@@ -234,6 +234,7 @@
   "settings.moduleInfo.plugin.browser.standing.off": "This creature does not use the browser: its option says off.",
   "settings.moduleInfo.plugin.browser.standing.closed": "The browser is not turned on.",
   "settings.moduleInfo.plugin.browser.standing.missing": "The browser is turned on, but there is none yet.",
+  "settings.moduleInfo.plugin.browser.standing.never": "There is no browser for this kind of computer.",
   "settings.moduleInfo.plugin.computer.standing.closed": "No computer to work at is turned on.",
   "settings.moduleInfo.subagent.critic": "Checks code, a change or a plan for concrete problems. It only reads.",
   "settings.moduleInfo.subagent.explore": "Finds the answer to a question in the working folder and says where it stands. It only reads.",

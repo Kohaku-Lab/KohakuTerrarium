@@ -1755,6 +1755,10 @@ export const ownNodeAPI = {
     const { data } = await api.post("/node/restart")
     return data
   },
+  async losses() {
+    const { data } = await api.get("/node/losses")
+    return data
+  },
 }
 
 export const settingsAPI = {

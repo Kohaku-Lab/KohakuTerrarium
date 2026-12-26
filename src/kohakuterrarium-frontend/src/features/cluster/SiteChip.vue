@@ -1,6 +1,7 @@
 <template>
-  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="label">
-    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor" />
+  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="gone ? t('machine.away', { machine: label }) : label">
+    <span v-if="gone" class="i-carbon-cloud-offline shrink-0 w-2.5 h-2.5 -ml-px" role="img" :aria-label="t('machine.awayShort')" />
+    <span v-else class="w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor" />
     <span class="truncate py-0.5 -my-0.5">{{ label }}</span>
   </span>
 </template>
@@ -32,6 +33,8 @@ const hidden = computed(() => {
 })
 
 const label = computed(() => machineName(props.nodeId, t))
+
+const gone = computed(() => !cluster.isThere(props.nodeId))
 
 const palette = computed(() => cluster.colorFor(props.nodeId))
 

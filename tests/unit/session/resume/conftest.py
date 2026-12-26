@@ -6,6 +6,7 @@ from kohakuterrarium.core.agent.workspace import WorkspaceController
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.scratchpad import Scratchpad
+from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -36,6 +37,10 @@ class BareCreature:
         self.native_tool_options = None
         self.tool_options = None
         self.workspace = WorkspaceController(self)
+        self.trigger_manager = TriggerManager(self._hear)
+
+    async def _hear(self, event):
+        pass
 
     def refresh_system_prompt(self):
         pass

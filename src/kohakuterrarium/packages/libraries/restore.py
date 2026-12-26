@@ -20,6 +20,7 @@ from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.paths import scheme_site_dirs
 from kohakuterrarium.packages.libraries.missing import listed_in, missing_among
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.libraries.state import (
     found_all,
     is_wanting,
@@ -74,6 +75,8 @@ def bring_back(
 
 def _look(tell: Callable[[list[str]], None] | None) -> dict[str, str]:
     importlib.invalidate_caches()
+    # What another process of KT has installed is not missing.
+    see_new_libraries()
     unwanted = left_out()
     declared = {
         name: (root, needs)

@@ -17,6 +17,7 @@ from kohakuterrarium.errors import (
     PackagePathNotFoundError,
     PackageRefError,
 )
+from kohakuterrarium.packages.in_use import note_loading
 from kohakuterrarium.packages.installed.needed import named_in
 from kohakuterrarium.packages.locations import (
     get_package_root,
@@ -24,6 +25,7 @@ from kohakuterrarium.packages.locations import (
     missing_link,
     project_dir,
 )
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.utils.file.look import once
@@ -168,7 +170,7 @@ def is_package_ref(path: str) -> bool:
 
 
 def ensure_package_importable(package_name: str) -> bool:
-    """Add a package's root to sys.path so its Python modules are importable.
+    """Make the Python modules of a package and its libraries importable.
 
     Called before importing plugin/tool modules from a package.
     Returns True if the path was added (or already present).
@@ -176,6 +178,8 @@ def ensure_package_importable(package_name: str) -> bool:
     pkg_root = get_package_root(package_name)
     if pkg_root is None:
         return False
+    see_new_libraries()
+    note_loading(pkg_root)
     root_str = str(pkg_root)
     if root_str not in sys.path:
         sys.path.insert(0, root_str)

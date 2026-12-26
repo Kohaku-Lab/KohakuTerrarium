@@ -1,9 +1,11 @@
 """The ``attach.terminal`` stream: a shell in the working folder of a creature."""
 
 import json
+from collections import Counter
 from typing import Any
 
 from kohakuterrarium.studio.node.attach.pty.router import pty_session, session_cwd
+from kohakuterrarium.studio.node.attach.running import terminals
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -38,7 +40,12 @@ async def attach_terminal(
         raise PermissionError("Your account is limited and has no terminal.")
     cwd = session_cwd(service.engine.get_creature(creature_id))
     port.ready({"cwd": cwd})
-    await pty_session(_PortSocket(port), cwd)
+    counted = terminals.setdefault(service.engine, Counter())
+    counted[creature_id] += 1
+    try:
+        await pty_session(_PortSocket(port), cwd)
+    finally:
+        counted[creature_id] -= 1
 
 
 __all__ = ["attach_terminal"]

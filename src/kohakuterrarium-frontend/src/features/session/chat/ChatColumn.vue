@@ -10,7 +10,7 @@
       <template v-if="room.channel.value || room.pill.value" #over>
         <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />
-        <JumpToLatest v-else :show="!viewport.isNearBottom.value" @jump="conversation.jumpToLatest" />
+        <JumpToLatest v-else :show="!viewport.isNearBottom.value && !viewport.seesEnd.value" @jump="conversation.jumpToLatest" />
       </template>
       <template v-if="!room.channel.value" #end><StoppedDrives :tab-key="tabKey" @decided="viewport.followAfterSend()" /></template>
     </ChatTranscript>

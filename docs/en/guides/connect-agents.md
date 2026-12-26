@@ -51,7 +51,9 @@ do? The answer decides how it comes in.
 
 1. Choose the program. The row says whether it is on this computer and signed in, and what to do
    when it is not. With [several machines](laboratory.md), choose first on which one it runs.
-2. **Use it** installs the package when it is missing and checks the program. No model is asked.
+2. **Use it** checks the program. While its package is missing the button says **Install … and use
+   it**: KT then installs the package, checks the program and sends one short request to a model.
+   After your sign-in KT does this by itself. The default model stays when there is one.
 3. Choose its model and its name, and add it. Without a session you choose a folder, and a new
    session starts with it.
 
@@ -81,7 +83,8 @@ iOS lets no app start another program.
    page**, sign in there, copy the code that the page shows, come back and press **Paste the
    code**. You sign in to the program, not to KT: the program keeps the login, KT stores nothing
    of it.
-3. Go on with **Use it**, as on a computer.
+3. KT goes on by itself: it installs the package, asks the program and tries a model. If a part of
+   it fails, the reason and **Try again** stand there.
 
 The row shows the version and its size, **Update** when the maker has a newer one, and **Remove**,
 which leaves the login and the settings of the program. Creatures there also have `bash` and `git`.

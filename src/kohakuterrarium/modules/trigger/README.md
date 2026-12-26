@@ -20,6 +20,8 @@ controller's event queue.
 
 Both timers wait in short steps on `utils/timing/clock.py`: a time that was slept through comes
 once when the computer wakes, and a schedule follows a clock or time zone that is changed.
+The end of a running interval is kept in the session, so that a timer goes on with the rest of it
+after a restart (`go_on`); one that is overdue fires once, `OVERDUE_SECONDS` after the start.
 
 `event_at(at)` is what a trigger with a clock sends at that time. In a session whose metadata
 has `clock_rests` such a trigger wakes nobody (`core/trigger_manager.py`); `fire` sends its

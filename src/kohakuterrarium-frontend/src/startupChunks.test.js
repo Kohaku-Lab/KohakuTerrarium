@@ -15,7 +15,7 @@ import {
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
-import { shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
+import { chosenShellHint, shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
 import { namePage, partIcons } from "../scripts/vite-later-icons.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
@@ -354,6 +354,28 @@ describe("startup check", () => {
     expect(asked(["zh-Hant-HK", "en"])).toEqual(["/assets/texts-zh-TW-a.js"])
     expect(asked(["fr", "de-AT"])).toEqual(["/assets/texts-de-a.js"])
     expect(asked(["de"], "en")).toEqual([])
+  })
+
+  it("asks for the shell of the chosen layout only where the screen would not", () => {
+    const tag = (media, href) => ({ attrs: { media, href } })
+    const script = chosenShellHint([
+      tag(TOUCH_MEDIA, "/touch.js"),
+      tag(DESKTOP_MEDIA, "/desk.js"),
+      tag(DESKTOP_MEDIA, "/parts.js"),
+    ])
+    const asked = (chosen, screen) => {
+      const head = document.createElement("head")
+      const page = { head, createElement: (name) => document.createElement(name) }
+      const run = new Function("document", "localStorage", "matchMedia", script)
+      const kept = { getItem: (key) => (key === "kt.density.override" ? chosen : null) }
+      run(page, kept, (media) => ({ matches: media === screen }))
+      return [...head.children].map((link) => link.getAttribute("href"))
+    }
+    expect(asked("tablet", DESKTOP_MEDIA)).toEqual(["/touch.js"])
+    expect(asked("desktop", TOUCH_MEDIA)).toEqual(["/desk.js", "/parts.js"])
+    expect(asked("compact", TOUCH_MEDIA)).toEqual([])
+    expect(asked(null, DESKTOP_MEDIA)).toEqual([])
+    expect(asked("of a later version", DESKTOP_MEDIA)).toEqual([])
   })
 
   it("tells what every screen loads from the shell only one kind of screen asks for", () => {

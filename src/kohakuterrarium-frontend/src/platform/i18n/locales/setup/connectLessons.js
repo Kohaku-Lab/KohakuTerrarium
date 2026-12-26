@@ -38,9 +38,7 @@ export default {
     "connect.program.command": "Copy this, run it in a terminal on that computer and sign in.",
     "connect.program.elsewhere":
       "{program} runs on a computer. This opens the way to the KT there: scan its QR code.",
-    "connect.program.look": "Signed in? Then let KT look again.",
-    "connect.program.again":
-      "Now choose it. KT installs its package and asks {program} whether you are signed in.",
+    "connect.program.look": "Signed in? Then let KT look again. It then continues by itself.",
     "connect.openrouter.way":
       "One OpenRouter key gives you the models of many companies. You pay for what you use.",
     "connect.openrouter.page":
@@ -56,7 +54,7 @@ export default {
       "Paste the key from the provider's page. A server of your own often needs none: then press “{send}”.",
     "connect.program.keep":
       "KT gets {program} from its maker and installs it on this phone. This takes a few minutes.",
-    "connect.program.keepSignIn": "Now {program} asks for your login.",
+    "connect.program.keepSignIn": "Now {program} asks for your login. KT then continues by itself.",
   },
   "zh-TW": {
     "connect.show": "一步一步帶我做",
@@ -90,8 +88,7 @@ export default {
     "connect.program.command": "複製這行指令，在那台電腦的終端機執行並登入。",
     "connect.program.elsewhere":
       "{program} 要在電腦上執行。這裡會帶你連到那台電腦的 KT：掃描它的 QR code。",
-    "connect.program.look": "登入好了嗎？讓 KT 再找一次。",
-    "connect.program.again": "現在選它。KT 會安裝它的套件，並詢問 {program} 你是否已登入。",
+    "connect.program.look": "登入好了嗎？讓 KT 再找一次，之後它會自己繼續。",
     "connect.openrouter.way": "一把 OpenRouter 金鑰就能使用很多公司的模型，用多少付多少。",
     "connect.openrouter.page":
       "在那裡登入、建立金鑰並馬上複製：金鑰只會顯示這一次。大多數模型需要帳號裡有餘額。",
@@ -102,7 +99,7 @@ export default {
       "維持原樣就好，除非供應商有說明是哪一種。有些供應商的 OpenAI 和 Anthropic 網址不同。",
     "connect.own.key": "貼上供應商頁面上的金鑰。自己的伺服器通常不需要：直接按「{send}」。",
     "connect.program.keep": "KT 會從原廠取得 {program}，裝在這支手機上。需要幾分鐘。",
-    "connect.program.keepSignIn": "接著 {program} 要你登入。",
+    "connect.program.keepSignIn": "接下來 {program} 會要你登入，之後 KT 會自己繼續。",
   },
   "zh-CN": {
     "connect.show": "一步一步带我做",
@@ -136,8 +133,7 @@ export default {
     "connect.program.command": "复制这行命令，在那台电脑的终端运行并登录。",
     "connect.program.elsewhere":
       "{program} 要在电脑上运行。这里会带你连到那台电脑的 KT：扫描它的二维码。",
-    "connect.program.look": "登录好了吗？让 KT 再找一次。",
-    "connect.program.again": "现在选它。KT 会安装它的包，并询问 {program} 你是否已登录。",
+    "connect.program.look": "登录好了吗？让 KT 再找一次，之后它会自己继续。",
     "connect.openrouter.way": "一个 OpenRouter 密钥就能使用很多公司的模型，用多少付多少。",
     "connect.openrouter.page":
       "在那里登录、创建密钥并马上复制：密钥只会显示这一次。大多数模型需要账号里有余额。",
@@ -148,7 +144,7 @@ export default {
       "保持原样就好，除非供应商有说明是哪一种。有些供应商的 OpenAI 和 Anthropic 网址不同。",
     "connect.own.key": "粘贴供应商页面上的密钥。自己的服务器通常不需要：直接按“{send}”。",
     "connect.program.keep": "KT 会从厂商那里下载 {program}，装在这部手机上。需要几分钟。",
-    "connect.program.keepSignIn": "接着 {program} 要你登录。",
+    "connect.program.keepSignIn": "接下来 {program} 会让你登录，之后 KT 会自己继续。",
   },
   ja: {
     "connect.show": "手順を順番に見る",
@@ -189,9 +185,7 @@ export default {
       "これをコピーし、そのコンピューターのターミナルで実行してログインします。",
     "connect.program.elsewhere":
       "{program} はコンピューターで動きます。ここから、そこの KT に接続します。QR コードを読み取ってください。",
-    "connect.program.look": "ログインしたら、KT にもう一度探させます。",
-    "connect.program.again":
-      "これを選びます。KT がパッケージをインストールし、ログイン済みかを {program} に確認します。",
+    "connect.program.look": "ログインしたら、KT にもう一度探させます。あとは自動で続きます。",
     "connect.openrouter.way":
       "OpenRouter のキー 1 つで、多くの会社のモデルを使えます。料金は使った分だけです。",
     "connect.openrouter.page":
@@ -207,7 +201,7 @@ export default {
       "プロバイダーのページのキーを貼り付けます。自分のサーバーなら、たいていは不要です。そのまま「{send}」を押します。",
     "connect.program.keep":
       "KT が {program} を提供元から取得し、このスマホにインストールします。数分かかります。",
-    "connect.program.keepSignIn": "次に {program} へのサインインです。",
+    "connect.program.keepSignIn": "次に {program} にログインします。あとは KT が自動で続けます。",
   },
   ko: {
     "connect.show": "단계별로 보여 주기",
@@ -246,9 +240,8 @@ export default {
     "connect.program.command": "이것을 복사해 그 컴퓨터의 터미널에서 실행하고 로그인하세요.",
     "connect.program.elsewhere":
       "{program}: 컴퓨터에서 실행되는 프로그램입니다. 여기서 그 컴퓨터의 KT에 연결합니다. QR 코드를 스캔하세요.",
-    "connect.program.look": "로그인했나요? 그러면 KT에서 다시 찾아보세요.",
-    "connect.program.again":
-      "이제 선택하세요. KT가 패키지를 설치하고 로그인했는지 {program}에 물어봅니다.",
+    "connect.program.look":
+      "로그인했나요? 그러면 KT에서 다시 찾아보세요. 그다음은 KT가 알아서 계속합니다.",
     "connect.openrouter.way":
       "OpenRouter 키 하나로 여러 회사의 모델을 쓸 수 있습니다. 사용한 만큼 비용을 냅니다.",
     "connect.openrouter.page":
@@ -263,7 +256,8 @@ export default {
       "제공자 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
     "connect.program.keep":
       "KT가 {program} 프로그램을 제공사에서 받아 이 휴대폰에 설치합니다. 몇 분 걸립니다.",
-    "connect.program.keepSignIn": "이제 {program} 로그인 차례입니다.",
+    "connect.program.keepSignIn":
+      "이제 {program} 로그인 차례입니다. 그다음은 KT가 알아서 계속합니다.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",
@@ -304,9 +298,8 @@ export default {
       "Kopiere das, führe es in einem Terminal auf diesem Computer aus und melde dich an.",
     "connect.program.elsewhere":
       "{program} läuft auf einem Computer. Hier verbindest du dich mit dem KT dort: Scanne seinen QR-Code.",
-    "connect.program.look": "Angemeldet? Dann lass KT erneut suchen.",
-    "connect.program.again":
-      "Wähle es jetzt aus. KT installiert das Paket und fragt {program}, ob du angemeldet bist.",
+    "connect.program.look":
+      "Angemeldet? Dann lass KT erneut suchen. Danach geht es von selbst weiter.",
     "connect.openrouter.way":
       "Ein Schlüssel von OpenRouter öffnet die Modelle vieler Firmen. Du zahlst, was du verbrauchst.",
     "connect.openrouter.page":
@@ -322,6 +315,7 @@ export default {
       "Füge den Schlüssel von der Seite des Anbieters ein. Ein eigener Server braucht oft keinen: Drücke dann „{send}“.",
     "connect.program.keep":
       "KT holt {program} beim Hersteller und installiert es auf diesem Handy. Das dauert ein paar Minuten.",
-    "connect.program.keepSignIn": "Jetzt fragt {program} nach deiner Anmeldung.",
+    "connect.program.keepSignIn":
+      "Jetzt fragt {program} nach deiner Anmeldung. Danach macht KT von selbst weiter.",
   },
 }

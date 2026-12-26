@@ -18,6 +18,10 @@ vi.mock("@/state/setup/setupApi", () => ({
 }))
 vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({}) }))
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: (url) => opened.push(url) }))
+vi.mock("@/state/connect/keptApi", () => ({ keptAPI: { look: vi.fn() } }))
+vi.mock("@/features/setup/screen/sources/ProgramSignIn.vue", () => ({
+  default: { name: "ProgramSignIn", emits: ["done", "close"], render: () => null },
+}))
 vi.mock("@/platform/clipboard/clipboard", () => ({ copyText: async () => {} }))
 vi.mock("@/features/places/places", () => ({
   openPlace: () => {
@@ -27,6 +31,7 @@ vi.mock("@/features/places/places", () => ({
 
 import PointLayer from "@/features/pointing/PointLayer.vue"
 import { end, step } from "@/features/pointing/pointing"
+import { keptAPI } from "@/state/connect/keptApi"
 import { setup } from "@/state/setup/state"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 
@@ -192,10 +197,30 @@ it("leads from a program that is not there to the one that answers", async () =>
   // Not there yet: the guide does not say that it can be chosen.
   expect(await press("setup.search")).toBeNull()
   api.detect.mockResolvedValue(ownerView({ found: [program({ usable: true, here: true })] }))
-  expect(await press("setup.search")).toBe("setup.use:program:claude-code")
   wire.scripts.push([{ ...done, creature: "@kt-claude-code/creatures/claude" }])
-  expect(await press(way)).toBe("setup.done")
+  expect(await press("setup.search")).toBe("setup.done")
+  expect(wire.requests).toMatchObject([{ kind: "program", provider: "claude-code" }])
   expect(document.querySelector('[data-test="point-note"]').textContent).toContain("Claude Code")
+})
+
+it("goes on by itself after the sign-in on a phone, over a package that did not come", async () => {
+  const kept = { version: "2.0.1", size: 3e8, stage: "", fault: "", expects: {} }
+  keptAPI.look.mockResolvedValue({ kept, signing_in: false })
+  const signedOut = ownerView({ other: [program({ usable: false, kept })] })
+  const way = "setup.way:program:claude-code"
+  expect(await begin("claude", signedOut)).toBe(way)
+  expect(await press(way)).toBe("setup.keep.sign-in")
+  await press("setup.keep.sign-in")
+  await vi.dynamicImportSettled()
+  await now()
+  const here = program({ usable: true, installs: true, here: true, kept })
+  api.detect.mockResolvedValue(ownerView({ found: [here] }))
+  wire.scripts.push([problem("retry", "other_way")], [done])
+  parts[1].getComponent({ name: "ProgramSignIn" }).vm.$emit("done")
+  expect(await now()).toBe("setup.problem")
+  document.querySelector('[data-test="setup-act-retry"]').click()
+  expect(await now()).toBe("setup.done")
+  expect(wire.requests).toHaveLength(2)
 })
 
 it("passes over the installation where the program is signed in already", async () => {

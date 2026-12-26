@@ -3,7 +3,7 @@
     <template v-if="$slots.end && viewport.atEnd.value && !page?.hasNewer" #end><slot name="end" /></template>
   </ChatTranscriptSection>
   <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
-    <slot name="over"><JumpToLatest :show="viewport.messages.value.length > 0 && !viewport.isNearBottom.value" @jump="conversation.jumpToLatest" /></slot>
+    <slot name="over"><JumpToLatest :show="viewport.messages.value.length > 0 && !viewport.isNearBottom.value && !viewport.seesEnd.value" @jump="conversation.jumpToLatest" /></slot>
   </Teleport>
 </template>
 

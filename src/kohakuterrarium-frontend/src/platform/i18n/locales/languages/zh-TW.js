@@ -574,7 +574,7 @@ export default {
   "chat.file.notImage": "這個檔案不是可顯示的圖片。",
   "chat.file.remote":
     "這隻生物那台電腦上的 KohakuTerrarium 版本太舊，沒辦法在這裡顯示它的檔案。請到那台更新。",
-  "chat.file.away": "這個檔案所在的電腦現在沒有連線。",
+  "chat.file.away": "這個檔案所在的電腦現在離線。",
   "chat.file.notRunning": "要先啟動這段對話，才能讀工作資料夾裡的檔案。",
   "chat.file.invalid": "這不是有效的檔案路徑。",
   "chat.file.failed": "無法讀取檔案：{error}",

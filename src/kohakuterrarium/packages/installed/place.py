@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from kohakuterrarium.packages.fingerprint import file_digests
+from kohakuterrarium.packages.fingerprint import code_digests
 from kohakuterrarium.packages.installed.changes import (
     carry_over,
     changed_files,
@@ -56,7 +56,7 @@ def put(new: Path, name: str, report: Report, **record) -> Path:
     if is_link(target):
         target.unlink()
     elif target.exists():
-        if _code(target) != _code(new):
+        if code_digests(target) != code_digests(new):
             report.new_code.append(name)
         carry_over(name, target, new, changed_files(target), report)
         before = _beside(name, "bak")
@@ -91,11 +91,6 @@ def take_out(name: str, report: Report) -> bool:
     put_aside(name, gone, changed, report)
     _discard(gone)
     return True
-
-
-def _code(root: Path) -> dict[str, str]:
-    files = file_digests(root).items()
-    return {name: content for name, content in files if name.endswith(".py")}
 
 
 def _move(source: Path, target: Path) -> None:

@@ -892,7 +892,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `remove <id>` | 移除一台已配对的设备并断开它。 |
 | `forget <way>` | 忘掉 `cloudflare-fixed` 或 `ngrok` 的设置和它的设备。已经在对方公司账号里创建的东西仍留在那里。 |
 | `page [<address>]` | 打印一个验证码，让另一个 KT 的页面能使用这个 KT，并问你是否同意。带上那个页面的地址时，还会给出一个链接，打开即带好验证码。只用于没有设登录的 KT。 |
-| `allow-public`、`refuse-public` | 让来自互联网的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。 |
+| `allow-public`、`refuse-public` | 让经过隧道或用公网域名过来的请求访问没有设登录的 KT，因为你自己的隧道或反向代理会检查谁能进来；`refuse-public` 撤销这一项。 |
 | `--way` | 设备怎样连到这台电脑。`home`：家庭网络。`cloudflare-quick`：经 Cloudflare 的互联网临时地址（实验功能）；没有 `cloudflared` 时会下载。`cloudflare-fixed`：你自己在 Cloudflare 上的域名下的名称。`ngrok`：你 ngrok 账号的地址。后两种第一次使用时会问你设置。 |
 | `--home-dir` | 服务器的配置文件夹，用于它启动时带了 `--home-dir` 的情况。 |
 

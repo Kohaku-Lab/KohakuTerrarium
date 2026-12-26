@@ -22,11 +22,17 @@ class UserLine:
     """``apart``: without the terminal of KT, as in a server, where nobody sits at it."""
 
     def __init__(self, line: str, folder: str, apart: bool = False) -> None:
-        self._line, self._folder, self._apart = line, folder, apart
+        self.text, self._folder, self._apart = line, folder, apart
         self._output: NewestOutput | None = None
         self._stopping = asyncio.Event()
         self._news = asyncio.Event()
         self._ended: dict[str, Any] | None = None
+        self._over = False
+
+    @property
+    def is_running(self) -> bool:
+        """Whether it goes on, or a program it started does."""
+        return not self._over
 
     def stop(self) -> None:
         self._stopping.set()
@@ -61,6 +67,7 @@ class UserLine:
             self._end(stopped=True)
             raise
         finally:
+            self._over = True
             if self._output is not None:
                 self._output.close()
 
@@ -97,7 +104,7 @@ class UserLine:
         elif self._apart:
             options = {"start_new_session": True}
         return await TerminalCommand.start(
-            self._line,
+            self.text,
             cwd=self._folder,
             stdout=output.writer,
             stderr=asyncio.subprocess.STDOUT,

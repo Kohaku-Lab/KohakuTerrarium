@@ -2,6 +2,16 @@
 
 const DESKTOP_MIN = 768
 
+/** Where a browser keeps the layout that was chosen for it, and the shell of each choice but `auto`. */
+export const CHOSEN_LAYOUT = "kt.density.override"
+export const SHELL_OF = {
+  compact: "touch",
+  tablet: "touch",
+  desktop: "desk",
+  regular: "desk",
+  expansive: "desk",
+}
+
 /** Whether it is the touch shell: for a finger whatever the width, for a mouse in a narrow window. */
 export const isTouchScreen = ({ coarse, width }) => coarse || width < DESKTOP_MIN
 

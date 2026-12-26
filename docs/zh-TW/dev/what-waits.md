@@ -15,7 +15,7 @@ tags:
 1. **狀態在生物那裡。** `WidgetService.open_asks()` 有它停下來等的所有 id，`QuestionDesk.listed` 有每一個還沒回答的問題，包括生物自己繼續往下做的那些。問題也在這裡結束：在任何地方回答、被收回或換成新版本、時間到了、「永不再問」放行，或者生物沒了。
 2. **引擎會說出來。** `Creature._turn_changed` 比較所有未回答的 id，每次變化都是一個 `CREATURE_TURN` 事件。`SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的 process、節點 process 和每一台工作電腦聽到它，電腦離開或回來時也會聽到。
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個對話給出 `waiting`、`asks`、`questions`、`stopped_drives`、`cut_off`，以及總數 `to_decide`。KT 外面的 agent 不在任何對話裡問的，在 `GET /api/symbionts`。一個問題在各處的 id 都一樣。
-4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生者的問題、在睡著的對話裡回絕的問題）用 `tell_asked(service)` 說。為不在的電腦保存的回答，或把它收回，另外以 `held` 這一類說出：打開著的聊天會重新讀取保存著的內容。
+4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生者的問題、在睡著的對話裡回絕的問題）用 `tell_asked(service)` 說。為離線電腦保存的回答，或把它收回，另外以 `held` 這一類說出：打開著的聊天會重新讀取保存著的內容。
 
 `to_decide` 只在一處計算：`studio/persistence/listed/waiting.py`。`kt` 的清單和 `/resume` 顯示這台電腦上的伺服器給的數字；沒有伺服器列出的對話，則按檔案來算（`to_decide_in_files`）。
 
@@ -50,7 +50,7 @@ Studio 的對話以它所做的生物稱呼，不叫飼育員：伺服器把名�
 ## 狀態的界限
 
 - **藏起來的頁面**只有在自己外面還顯示著什麼（標題、圖示、系統匣、通知）時才留著連線，而且只聽上面兩份清單（`platform/ws/serverChanges/feed.js` 的 `hearHidden`）。伺服器有消息時為它讀，沒有時每 32 秒讀一次。手機會讓藏起來的頁面睡著，由網頁推播代替。
-- **不在的電腦**沒有引擎可問，所以它的問題從對話的副本裡讀（`studio/attach/asked_away.py`），並以 `away_at` 寫明電腦。它們和別的一樣列出、計數、通知，每一處都會說明電腦回來時才聽到回答。回答由主機保存（`studio/attach/held_inputs.py`）；從那時起這個問題不再等誰，收回回答後又會出現。將被停止的、已在別的電腦上繼續的，什麼都不問。
+- **離線的電腦**沒有引擎可問，所以它的問題從對話的副本裡讀（`studio/attach/asked_away.py`），並以 `away_at` 寫明電腦。它們和別的一樣列出、計數、通知，每一處都會說明電腦回來時才聽到回答。回答由主機保存（`studio/attach/held_inputs.py`）；從那時起這個問題不再等誰，收回回答後又會出現。將被停止的、已在別的電腦上繼續的，什麼都不問。
 - **停止的對話**保留它還沒回答的問題，回答會把對話帶回來。被移除的生物會把它的問題一起帶走。
 - **節點行程睡著或正在啟動的帳號**（`OwnDirectory.is_current` 為 false），清單按對話的檔案來寫（`api/routes/persistence/lists/without_process.py`），所以這期間回絕的問題不會再列出來。
 - **KT 重新啟動之後**，`ask` 的未回答問題會從對話裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。

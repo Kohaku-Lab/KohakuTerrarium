@@ -291,6 +291,7 @@
   "settings.moduleInfo.plugin.browser.standing.off": "這隻生物不使用瀏覽器：它的選項設為關閉。",
   "settings.moduleInfo.plugin.browser.standing.closed": "瀏覽器沒有開啟。",
   "settings.moduleInfo.plugin.browser.standing.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
+  "settings.moduleInfo.plugin.browser.standing.never": "這種電腦沒有可用的瀏覽器。",
   "settings.moduleInfo.plugin.computer.standing.closed": "還沒有開啟任何可供它使用的電腦。",
   "settings.moduleInfo.tool.add_schedule": "照時鐘叫醒自己：每天、每小時、每幾分鐘，或只在某幾天。",
   "settings.moduleInfo.tool.add_timer": "每隔幾秒叫醒自己一次，反覆去看同一件事。",

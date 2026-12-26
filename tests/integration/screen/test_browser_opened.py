@@ -313,6 +313,22 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     await house.close()
 
 
+async def test_no_creature_has_a_browser_where_there_can_be_none(tmp_path, monkeypatch):
+    """As on a phone: also who names it is offered no tool that never works."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setattr(PROGRAM, "can_be_here", lambda: False)
+    operations.load()
+    house = House(Terrarium(session_dir=str(tmp_path / "sessions")))
+    await house.ask("PUT", open=True)
+    plain = await house.move_in(tmp_path, "plain")
+    always = "    options: {use: 'on'}\n"
+    named = await house.move_in(tmp_path, "named", NAMED + always)
+    for one in (plain, named):
+        assert not await has_browser(one)
+        assert standing(one) == "never" and "browser_navigate" in kept_from(one)
+    await house.close()
+
+
 async def test_the_login_of_the_window_replaces_an_older_one(
     site, tmp_path, monkeypatch
 ):

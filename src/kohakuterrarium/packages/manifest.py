@@ -1,6 +1,5 @@
 """Manifest IO + validation + dependency installation helpers."""
 
-import importlib
 import importlib.metadata
 import json
 import os
@@ -19,10 +18,10 @@ import yaml
 
 from kohakuterrarium import __version__
 from kohakuterrarium.errors import ConfigError, PackageError
-from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.missing import listed_in, missing_among
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -445,12 +444,6 @@ def _run_pip(python: list[str], args: list[str]) -> None:
         _install_without_pip(python, args)
 
 
-def _activate_installed_deps() -> None:
-    """Make the redirected package-dependency sites importable in this process."""
-    activate_package_deps(str(Path(__file__).resolve().parents[2]))
-    importlib.invalidate_caches()
-
-
 def _pip_install(args: list[str], *, what: str) -> bool:
     """Install ``args`` into the interpreter environment, or a private prefix when redirected.
 
@@ -547,7 +540,7 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
         )
 
     if redirected:
-        _activate_installed_deps()
+        see_new_libraries()
 
 
 def get_package_framework_hints(pkg_root: Path | None) -> dict[str, str]:

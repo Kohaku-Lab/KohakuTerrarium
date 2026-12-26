@@ -51,8 +51,8 @@
       <p v-if="waits && channelRows.length" class="m-0 kt-text-caption text-warm-500" data-test="channels-wait">{{ waits }}</p>
       <div v-for="row in channelRows" :key="row.name" class="flex items-center gap-2 kt-text-caption">
         <button class="font-mono text-aquamarine-shadow dark:text-aquamarine-light hover:underline truncate text-left flex-1" @click="selectChannel(row.name)">≋ {{ row.name }}</button>
-        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
-        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :aria-pressed="row.send" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :aria-pressed="row.listen" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
       </div>
       <div v-if="!channelRows.length" class="kt-text-caption text-warm-400">{{ t("graph.empty.noChannels") }}</div>
     </section>

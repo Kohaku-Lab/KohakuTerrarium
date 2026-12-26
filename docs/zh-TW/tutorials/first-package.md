@@ -278,7 +278,7 @@ __pycache__/
 | 改了 | 從什麼時候生效 |
 |---|---|
 | `config.yaml`、提示詞 | 下一個使用這隻生物的對話 |
-| Python 程式碼、`kohaku.yaml` | KT 的 process 下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己 process 的伺服器，也可以用「設定」→**行為**→**重新啟動生物** |
+| Python 程式碼、`kohaku.yaml` | KT 的 process 下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；用 app 或伺服器的話，也可以按「設定」→**行為**→**重新啟動生物** |
 | **工具與外掛**裡的設定 | 這段對話的下一次呼叫 |
 
 沒有 `-e` 時，`kt install` 會複製一份：每次修改後都要重新安裝。

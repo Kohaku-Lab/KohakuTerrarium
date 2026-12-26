@@ -23,8 +23,8 @@
 
     <template v-if="edge.kind === 'channel' && editable">
       <div class="flex gap-1.5">
-        <button class="kt-graph-toggle" :class="sends ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" @click="toggle('send', !sends)">{{ t("graph.edge.mode.send") }}</button>
-        <button class="kt-graph-toggle" :class="listens ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" @click="toggle('listen', !listens)">{{ t("graph.edge.mode.listen") }}</button>
+        <button class="kt-graph-toggle" :class="sends ? 'kt-graph-toggle--on' : ''" :aria-pressed="sends" :disabled="!!waits" @click="toggle('send', !sends)">{{ t("graph.edge.mode.send") }}</button>
+        <button class="kt-graph-toggle" :class="listens ? 'kt-graph-toggle--on' : ''" :aria-pressed="listens" :disabled="!!waits" @click="toggle('listen', !listens)">{{ t("graph.edge.mode.listen") }}</button>
       </div>
     </template>
 

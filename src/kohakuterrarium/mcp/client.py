@@ -144,6 +144,7 @@ class MCPClientManager:
         self._lock = asyncio.Lock()
         self._ended: set[str] = set()  # servers that ended by themselves
         self._listing: set[asyncio.Task[None]] = set()
+        self._used: set[str] = set()  # servers that were asked since they connected
         # The working folder of the creature, where programs start.
         self.folder: Callable[[], Path | None] = lambda: None
         # The rules of the creature for the programs and addresses of servers.
@@ -155,6 +156,15 @@ class MCPClientManager:
     @property
     def servers(self) -> dict[str, MCPServerInfo]:
         return self._servers
+
+    @property
+    def used_programs(self) -> set[str]:
+        """The servers that run here and may remember what a tool did."""
+        return {
+            name
+            for name in self._used & self._servers.keys()
+            if normalize_mcp_transport(self._servers[name].config.transport) == "stdio"
+        }
 
     def may_connect(self, config: MCPServerConfig) -> bool:
         """Whether creatures here may use the server; under limits none is started."""
@@ -431,6 +441,7 @@ class MCPClientManager:
             await conn.aclose()
 
         self._sessions.pop(name, None)
+        self._used.discard(name)
 
         if remove_server:
             info = self._servers.pop(name, None)
@@ -505,6 +516,7 @@ class MCPClientManager:
             if not self._offers(server_name, tool_name):
                 raise ValueError(self._no_such_tool(server_name, tool_name))
 
+        self._used.add(server_name)
         return await self._ask(
             server_name, lambda session: session.call_tool(tool_name, arguments=args)
         )

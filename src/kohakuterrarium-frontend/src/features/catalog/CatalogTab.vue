@@ -46,6 +46,8 @@
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
 
+    <NewCodeLine class="mx-3 tight:mx-4 mt-2" />
+
     <!-- Content -->
     <div class="flex-1 overflow-y-auto p-3 tight:px-4 [@media(max-width:767px)_and_(max-height:700px),(max-height:480px)]:flex-none [@media(max-width:767px)_and_(max-height:700px),(max-height:480px)]:overflow-visible">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
@@ -127,6 +129,7 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
+import NewCodeLine from "@/features/catalog/newer/NewCodeLine.vue"
 import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"

@@ -319,8 +319,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Läuft noch, wartet aber nur auf Anfragen: {jobs}. Der Befehl wartet nicht darauf; es läuft in KT weiter.",
     ),
     "There is no connection to {machine} at the moment. The answer comes once it is back.": (
-        "目前連不到 {machine}。它回來後就會有回答。",
-        "现在连不上 {machine}。它回来后就会有回答。",
+        "{machine} 目前離線。它回來後就會有回答。",
+        "{machine} 现在离线。它回来后就会有回答。",
         "現在 {machine} に接続できません。戻ると回答が届きます。",
         "지금은 {machine}에 연결할 수 없습니다. 다시 연결되면 답이 옵니다.",
         "Zurzeit gibt es keine Verbindung zu {machine}. Die Antwort kommt, sobald die Verbindung wieder da ist.",

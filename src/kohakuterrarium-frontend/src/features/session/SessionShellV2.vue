@@ -63,7 +63,7 @@ const emit = defineEmits(["stop"])
 
 // Chat and Workspace both host a chat column, so Chat stays cached only while Workspace is not shown.
 const ALWAYS_KEPT = ["StatusTab", "DebugTab", "SettingsTab"]
-const { isCompact } = useDensity()
+const { isCompact, columns, byFinger } = useDensity()
 const chat = useChatStore()
 provide("chatStore", chat)
 const ctx = provideSessionV2(
@@ -92,7 +92,7 @@ provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useRoomCounts(ctx)
 useEditorLink(ctx)
-useSessionCommands(ctx, { phone: isCompact })
+useSessionCommands(ctx, { phone: computed(() => isCompact.value && columns.value === 1), touch: isCompact, keys: () => !byFinger.value && (!isCompact.value || columns.value === 2) })
 
 // "Open chat" leads to the chat, whatever page of the session is open.
 const tabs = useTabsStore()

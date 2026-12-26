@@ -276,6 +276,8 @@ triggers:
 
 可用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己定時間，給它 `add_schedule` 工具（看[工具與 sub-agent](#工具與-sub-agent)）。已經在跑的生物，可以由你（看[下面](#定時提醒)）、[Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 定時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作看[概念：觸發器](../concepts/modules/trigger.md)。
 
+間隔一分鐘以上的 `timer`，KT 重新啟動後會接著原本的時間算：每四小時一次的，如果只剩一小時，就在一小時後觸發。時間在 KT 沒開的時候到了，啟動幾秒後補觸發一次，只補一次。
+
 ### 定時提醒
 
 你可以用自己的話，在固定時間告訴執行中的生物一件事，例如每 30 分鐘「重讀一次你的規則，對照你正在做的事」：
