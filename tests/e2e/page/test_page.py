@@ -23,6 +23,7 @@ Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
+import contextlib
 import base64
 import io
 import json
@@ -1260,9 +1261,13 @@ def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
         page.keyboard.press("End")
         page.keyboard.type(" and more")
         page.keyboard.press("ControlOrMeta+s")
-        wait_until_sync(
-            lambda: files["one"].read_text() == "of one and more", what="the saved file"
-        )
+
+        def saved():
+            # Windows refuses to open a file in the moment it is replaced.
+            with contextlib.suppress(PermissionError):
+                return files["one"].read_text() == "of one and more"
+
+        wait_until_sync(saved, what="the saved file")
         assert files["two"].read_text() == "of two"
         page.close()
 
