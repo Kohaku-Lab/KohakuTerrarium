@@ -143,6 +143,16 @@ def test_the_prompt_is_put_together_from_all_a_creature_builds_on(
     assert load_agent_config(tmp_path / "own").system_prompt == prompt
 
 
+def test_the_prompt_file_a_creature_has_from_its_base_is_said_once(tmp_path):
+    files = {
+        "base/config.yaml": "system_prompt_file: base.md\n",
+        "base/base.md": "BASE",
+        "own/config.yaml": "base_config: ../base\n",
+    }
+    _write(tmp_path, files)
+    assert load_agent_config(tmp_path / "own").system_prompt == "BASE"
+
+
 def test_a_prompt_whose_context_file_is_gone_stays_as_it_is_written(tmp_path):
     config = {
         "system_prompt": "hello {{ character }}!",
