@@ -185,6 +185,20 @@ class TestGrantsHandOff:
 
 
 class TestLauncher:
+    def test_confine_argv_runs_the_launcher_by_path(self):
+        argv = landlock.confine_argv(["ls", "-l"], 7)
+        assert argv == [
+            sys.executable,
+            "-I",
+            "-S",
+            str(landlock.LAUNCHER),
+            "--grants-fd",
+            "7",
+            "--",
+            "ls",
+            "-l",
+        ]
+
     def test_handled_rights_follow_the_kernel_abi(self):
         abi1 = landlock_exec.handled_writes(1)
         assert not abi1 & landlock_exec.REFER
@@ -192,7 +206,13 @@ class TestLauncher:
         assert landlock_exec.handled_writes(3) & landlock_exec.TRUNCATE
 
     @pytest.mark.parametrize(
-        "argv", [["--grants-fd", "3", "true"], ["[]", "--", "true"]]
+        "argv",
+        [
+            ["--grants-fd", "3", "true"],
+            ["[]", "--", "true"],
+            ["--grants-fd", "999999", "true", "--"],
+            ["[]", "999999", "--", "true"],
+        ],
     )
     def test_without_a_separator_or_a_descriptor_nothing_starts(
         self, monkeypatch, argv
