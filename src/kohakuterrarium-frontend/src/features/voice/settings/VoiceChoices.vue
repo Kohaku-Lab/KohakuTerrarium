@@ -65,7 +65,9 @@ const unfolded = ref(false)
 /** Those made for the language of the page come first, then those for many. */
 const fit = (one) => (one.languages.includes(locale.value) && locale.value !== "en" ? 2 : one.languages.length ? 0 : 1)
 const here = computed(() => [...settings.value.local].sort((a, b) => fit(b) - fit(a)))
-const others = computed(() => settings.value.models.filter((one) => one.kind !== "here"))
+/** Services without a key that have a row of their own to paste one. */
+const offered = computed(() => new Set(mayChange.value ? settings.value.offered.map((one) => one.name) : []))
+const others = computed(() => settings.value.models.filter((one) => one.kind !== "here" && !(offered.value.has(one.provider) && !usable(one))))
 const usable = (one) => one.available || one.own || one.selector === settings.value.model
 const locked = computed(() => others.value.filter((one) => !usable(one)).length)
 const shown = computed(() => others.value.filter((one) => unfolded.value || usable(one)))

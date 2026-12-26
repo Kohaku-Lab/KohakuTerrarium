@@ -61,22 +61,11 @@ class Offered:
 
     name: str
     title: str
-    base_url: str
-    key_env: str
     key_page: str
 
 
 OFFERED = {
-    one.name: one
-    for one in (
-        Offered(
-            "groq",
-            "Groq",
-            f"https://{GROQ_HOST}/openai/v1",
-            "GROQ_API_KEY",
-            "https://console.groq.com/keys",
-        ),
-    )
+    one.name: one for one in (Offered("groq", "Groq", "https://console.groq.com/keys"),)
 }
 
 

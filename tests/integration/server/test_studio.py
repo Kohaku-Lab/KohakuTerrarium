@@ -1999,6 +1999,7 @@ class TestStudioIntegration:
                 "deepseek",
                 "opencode-go",
                 "minimax",
+                "groq",
             }
             grok = baseline_backends["grok-subscription"]
             assert {

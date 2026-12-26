@@ -1084,7 +1084,7 @@ presets:
 
 两个可选标记说明插件能怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：预设上写 `background: true` 表示它是该供应商做这类活的小模型，`background: false` 表示不用它。后端上写 `parallel: false` 表示它的服务器不该在生物自己的请求之外再收到请求；没写时，本机或私有网络上的服务器默认如此。
 
-内置供应商（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`）删不掉。`backends:` 下写同名条目会整个替换内置的那个，所以它的字段要写全，包括 `backend_type`。生物的 `controller.base_url` 和 `controller.api_key_env` 不会改变供应商：它们只用于没有预设描述的内联 `model`。
+内置供应商（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`、`groq`）删不掉。`backends:` 下写同名条目会整个替换内置的那个，所以它的字段要写全，包括 `backend_type`。生物的 `controller.base_url` 和 `controller.api_key_env` 不会改变供应商：它们只用于没有预设描述的内联 `model`。
 
 `subagent_models` 让你不改打包好的生物配置就能给子代理设默认模型。key 要和最终的 `SubAgentConfig.name` 完全一致。匹配到的条目会覆盖“没写模型”以及配置里的占位值 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在那个子代理配置上的具体选择器仍然优先；表里没有的条目继承父 LLM。这个映射在创建子代理时读取，所以修改只影响之后的任务。聊天记录和轨迹（Trace）里的条目会记下每个新任务实际绑定的模型，优先记标准 profile 选择器，没有就记原始模型 id。
 
