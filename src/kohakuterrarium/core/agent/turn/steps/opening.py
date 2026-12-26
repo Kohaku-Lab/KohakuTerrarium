@@ -219,6 +219,8 @@ class AgentOpeningMixin:
     def _advance_turn_for_user_input(self) -> None:
         """Bump turn_index + allocate a collision-safe branch_id for a fresh
         user turn (was inline in ``_process_event``)."""
+        if self._session_output is not None:
+            self._session_output.turn_passes()
         if self._turn_index > 0 and self._branch_id > 0:
             self._parent_branch_path = list(self._parent_branch_path)
             self._parent_branch_path.append((self._turn_index, self._branch_id))

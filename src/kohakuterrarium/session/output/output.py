@@ -444,6 +444,10 @@ class SessionOutput(
         self._rebind_assistant_round(event_id)
         self._boundary = None
 
+    def turn_passes(self) -> None:
+        """Record what is still kept of the turn, before one that follows has a row."""
+        self._write_hook_times()
+
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0

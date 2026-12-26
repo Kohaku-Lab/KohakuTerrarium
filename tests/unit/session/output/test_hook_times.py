@@ -1,5 +1,8 @@
 """The calls of plugin hooks are one row a turn; a call that blocked is its own."""
 
+from kohakuterrarium import Terrarium
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.creatures.recording import agent_at
 
 
@@ -65,3 +68,21 @@ async def test_calls_stay_with_the_turn_they_were_made_in(record):
         (row.get("turn_index"), [called["hook"] for called in row["hooks"]])
         for row in await log.rows("plugin_hook_timing")
     ] == [(None, ["on_load"]), (1, ["on_event", "on_turn_end"])]
+
+
+async def test_what_a_turn_leaves_stands_before_the_question_of_the_next(tmp_path):
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            AgentConfig(name="a", system_prompt="plain"),
+            llm=ScriptedLLM(["an answer"]),
+            session=tmp_path / "s.kohakutr",
+        )
+        agent = creature.agent
+        await agent.run("one")
+        # A hook that ran on after the end of the turn.
+        late = {"hook": "on_turn_end", "plugin": "p", "duration_ms": 1}
+        agent.output_router.notify_activity("plugin_hook_timing", "", metadata=late)
+        await agent.run("two")
+        rows = await agent.session_store.run(agent.session_store.get_events, "a")
+        turns = [row["turn_index"] for row in rows if row.get("turn_index")]
+        assert set(turns) == {1, 2} and turns == sorted(turns)
