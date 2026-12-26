@@ -89,11 +89,11 @@ subagents:
 ```
 
 The old tool names keep one config working on both. The short form `- read` needs 3.0:
-2.2.7 reads only `{ name: read, type: builtin }`.
+2.2.7 needs at least `{ name: read }`.
 
 A creature no longer takes a turn for every message of a channel. It reads one at once
 when `@name` or an answer is for it, when it is the only listener, or when the user
-writes to the channel; the others together a little later. A team that relied on
+writes to a channel in which it wrote lately; the others together a little later. A team that relied on
 every message opening a turn for everyone gets that back with one line at the channel:
 
 ```yaml
@@ -119,14 +119,14 @@ if kwargs.get("tool_name") in ("search_memory", "search_history"):
     return {**args, "k": 5}
 ```
 
-Some helpers that the documentation never showed are gone:
+Some helpers that no guide and no reference page of 2.2 showed are gone:
 
 | Gone | Instead |
 |---|---|
 | `utils.async_utils`: `run_with_timeout`, `to_thread`, `gather_with_concurrency`, `first_result`, `retry_async`, `collect_async_iterator`, `AsyncQueue` | `asyncio.wait_for`, `asyncio.to_thread`, `asyncio.Semaphore` and `asyncio.wait`, or a few lines of your own |
 | `utils.logging`: `suppress_logging`, `restore_logging`, `disable_colors` | the standard `logging` module |
 | `modules.subagent`: `InteractiveSubAgent`, `InteractiveOutput`, `ContextUpdate` | nothing: sub-agents answer their parent |
-| `llm.codex.auth.oauth_login` | nothing; in a test that replaces it, pass `raising=False` to `monkeypatch.setattr` |
+| `llm.codex.auth.oauth_login` | `llm.codex.sign_in.flow.oauth_login`, with keyword arguments only; in a test that replaces the old one, pass `raising=False` to `monkeypatch.setattr` |
 | `core.conversation.sanitize` | nothing: every tool call in a request has its answer by itself |
 | `push_event` and `push_event_sync` of the controller | `context.inject_event(event)` in a plugin, for 2.2 and 3.0; `agent.post_event(event)` elsewhere |
 
@@ -151,12 +151,16 @@ The hooks get the messages as dictionaries of their own, as in 2.2, and nothing 
 
 Three things act differently without an error:
 
+- A tool class without `execution_mode` runs direct: the turn waits for its result. In 2.2 it ran in the background.
+  If your tool works for minutes, write `execution_mode = ExecutionMode.BACKGROUND`. Functions with
+  `@kohakuterrarium.tool` ran direct in 2.2 too.
 - `context.inject_event(event)` of a plugin wakes a creature that is at rest: it begins a turn. In 2.2 the event waited there for the next turn.
 - What your code puts into `context.session.scratchpad` is found by its name, but the model no
   longer sees it in the list of its notes. Say the name in the answer of the tool.
-- A `pre_llm_call` hook that puts changing text near the beginning, such as the time after the
-  system prompt, still works, and makes the provider read the whole conversation anew each
-  time. Add it as the last message.
+
+As on 2.2, a `pre_llm_call` hook that puts changing text near the beginning, such as the time after the
+system prompt, works, and makes the provider read the whole conversation anew each time. Add it as the
+last message.
 
 A test that expects `max_turns == 14` of the built-in `explore` or `critic` fails: they have
 no fixed number of turns.
@@ -192,8 +196,8 @@ only 3.0 has.
 
 ## A Python program
 
-The twelve example programs of 2.2.7 that need no Discord bot run on 3.0 with the same
-calls, one of them only after the first change here:
+3.0 still has every call of the twelve example programs of 2.2.7 that need no Discord bot.
+One of them needs the first change here:
 
 <!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
@@ -220,7 +224,7 @@ the two that listed packages to install (`registry/remote` and `catalog/registry
 
 ## After an update with pip
 
-KT 3.0 works with `pymupdf` 1.x. KT 2.2 took any version, and `pymupdf` 2.x brings about 60 MB of libraries
+KT 3.0 works with `pymupdf` 1.x. KT 2.2 set no upper limit, and `pymupdf` 2.x brings about 60 MB of libraries
 that KT does not use. An update takes `pymupdf` back and leaves those. pip then says:
 
 ```text
@@ -266,7 +270,8 @@ Without a login, anyone who reaches an open page can run commands on the compute
 2. Compare both names in code.
 3. Write `framework: ">=2.2.0,<4.0.0"`.
 4. Run your tests with both versions, each in its own virtual environment, and
-   `kt validate` with 3.0. 2.2 has no such command; there, build the creature once with
+   `kt validate` with 3.0. 2.2 has no such command for a package; there, `kt doctor <folder>` builds one
+   creature with the model you have set up. Without a model, build it once with
    `await Agent.build(path, llm=ScriptedLLM(["ok"]), io="headless")`.
 
 When a package needs something only 3.0 has, publish it as a new version with
