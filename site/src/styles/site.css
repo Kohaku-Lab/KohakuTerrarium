@@ -188,6 +188,17 @@
   }
 }
 
+/* Under a finger the texts of the bar are larger, so its names need more room. */
+@media (pointer: coarse) and (max-width: 1239px) {
+  .top.plain .top-nav {
+    display: none;
+  }
+
+  .site-menu {
+    display: block;
+  }
+}
+
 /* With six names the bar just fits at this width. */
 @media (min-width: 900px) and (max-width: 939px) {
   .top-nav a {
