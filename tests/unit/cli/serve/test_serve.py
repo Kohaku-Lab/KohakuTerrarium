@@ -4,8 +4,10 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -274,7 +276,9 @@ class TestRecordedServer:
                 end()
 
         monkeypatch.setattr(serve, "_ask_to_end", ask)
-        monkeypatch.setattr(serve.time, "sleep", end)
+        # Of this module alone: threads of other tests may sleep at any moment.
+        clock = SimpleNamespace(time=time.time, monotonic=time.monotonic, sleep=end)
+        monkeypatch.setattr(serve, "time", clock)
         assert _stop() == 0
         assert capsys.readouterr().out.count("alice, bob") == 1
 
