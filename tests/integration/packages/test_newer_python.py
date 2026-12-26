@@ -18,6 +18,7 @@ from kohakuterrarium.packages import manifest
 from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.libraries import restore, state
+from kohakuterrarium.packages.locations import get_package_root
 from tests.helpers.packages.wheels import write_wheel
 
 pytestmark = pytest.mark.timeout(120)
@@ -141,6 +142,7 @@ async def test_a_library_that_another_kt_installed_is_there_for_a_running_one(
     write_wheel(index, "demo-top", "1.1.0", {"demo_top.py": "WORD = 'hello'\n"})
     install_package(str(package(tmp_path, "newer", "demo-top>=1.1")))
     assert old_code()["libraries"] == ["demo-top"]
+    assert restore.lacking(get_package_root("newer")) == []
 
 
 def test_what_only_the_former_python_loads_beside_it_is_replaced(
