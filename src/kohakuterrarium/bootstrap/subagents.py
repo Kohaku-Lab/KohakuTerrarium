@@ -239,6 +239,9 @@ def create_subagent_config(
                 config_note(note, subagent_name=item.name)
                 return None
 
+            folder = creature.memory.get("path") if creature else None
+            if folder and config.memory_path:
+                config = replace(config, memory_path=str(folder))
             return _with_entry(config, item)
 
         case "custom" | "package":
