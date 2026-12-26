@@ -66,6 +66,15 @@ jobs:
           if [ -n "${newest}" ] && [ "${newest}" != "${GITHUB_SHA}" ]; then
             echo "SUPERSEDED=--superseded" >> "${GITHUB_ENV}"
           fi
+      - name: Fetch the pyproject.toml before a push or a pull request
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        # Without it the other versions of Python run too.
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/pyproject.toml?ref=${BEFORE}" \
+            -H "Accept: application/vnd.github.raw" > before.toml || rm -f before.toml
       - name: Choose the matrices
         id: matrix
         run: >-
@@ -74,6 +83,7 @@ jobs:
           ${{ inputs.mac && '--macos-only' || '' }}
           ${SUPERSEDED:-}
           --changed-files changed.txt
+          --project-before before.toml
           --github-output "${GITHUB_OUTPUT}"
 
   # Checks of the source that run nothing of KT. Each runs also after a failed one.

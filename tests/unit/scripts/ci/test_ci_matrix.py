@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[4]
 ci_matrix = load_script("scripts/ci_matrix.py")
 
 
-def _versions(event: str, changed: list[str] | None = None) -> dict[str, list[str]]:
+def _versions(event: str, others: bool) -> dict[str, list[str]]:
     found: dict[str, set[str]] = {}
-    for cell in ci_matrix.python_cells(event, changed):
+    for cell in ci_matrix.python_cells(event, others):
         found.setdefault(cell["os"], set()).add(cell["python-version"])
     return {system: sorted(versions) for system, versions in found.items()}
 
@@ -24,26 +24,52 @@ WINDOWS = ["3.12", "3.13"]
 
 
 @pytest.mark.parametrize(
-    ("event", "changed", "windows", "linux", "macos"),
+    ("event", "others", "windows", "linux", "macos"),
     [
-        ("push", ["src/a.py", "tests/helpers/a.py", ""], ["3.13"], ["3.13"], ["3.13"]),
-        ("pull_request", ["tests/conftest.py"], ["3.13"], ["3.13"], ["3.13"]),
-        ("push", ["src/a.py", "pyproject.toml"], WINDOWS, EVERY, ["3.13"]),
-        ("push", ["scripts/ci_parts.py"], WINDOWS, EVERY, ["3.13"]),
-        ("push", [".github/workflows/ci.yml"], WINDOWS, EVERY, ["3.13"]),
-        ("push", None, WINDOWS, EVERY, ["3.13"]),
-        ("schedule", None, WINDOWS, EVERY, EVERY),
-        ("workflow_dispatch", None, WINDOWS, EVERY, EVERY),
+        ("push", False, ["3.13"], ["3.13"], ["3.13"]),
+        ("pull_request", False, ["3.13"], ["3.13"], ["3.13"]),
+        ("push", True, WINDOWS, EVERY, ["3.13"]),
+        ("schedule", False, WINDOWS, EVERY, EVERY),
+        ("workflow_dispatch", False, WINDOWS, EVERY, EVERY),
     ],
 )
 def test_every_system_is_there_and_every_python_in_a_full_run(
-    event, changed, windows, linux, macos
+    event, others, windows, linux, macos
 ):
-    assert _versions(event, changed) == {
+    assert _versions(event, others) == {
         "windows-latest": windows,
         "ubuntu-latest": linux,
         "macos-latest": macos,
     }
+
+
+@pytest.mark.parametrize(
+    ("changed", "before", "every"),
+    [
+        (["src/a.py", "tests/helpers/a.py", "tests/conftest.py"], "x>=1", False),
+        (["src/a.py", "pyproject.toml"], "x>=1", False),
+        (["pyproject.toml"], "x>=2", True),
+        (["pyproject.toml"], None, True),
+        (["pyproject.toml"], '"', True),
+        (["scripts/ci_parts.py"], "x>=1", True),
+        ([".github/actions/install-kt/action.yml"], "x>=1", True),
+        ([".github/workflows/ci.yml"], "x>=1", True),
+        ([".github/workflows/android.yml"], "x>=1", False),
+        (None, "x>=1", True),
+    ],
+)
+def test_other_packages_or_another_ci_bring_every_python(
+    monkeypatch, tmp_path, changed, before, every
+):
+    def project(name: str, package: str, lines: int) -> Path:
+        file = tmp_path / name
+        text = f'[project]\ndependencies = ["{package}"]\n[tool.ruff]\nline-length = {lines}\n'
+        file.write_text(text, "utf-8")
+        return file
+
+    monkeypatch.setattr(ci_matrix, "PROJECT", project("pyproject.toml", "x>=1", 88))
+    was = tmp_path / "missing" if before is None else project("before.toml", before, 80)
+    assert ci_matrix.every_python(changed, was) is every
 
 
 def test_the_first_twenty_jobs_have_every_system():

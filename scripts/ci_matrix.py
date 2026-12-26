@@ -10,12 +10,18 @@ The choices are printed as GitHub Actions outputs.
 
 import argparse
 import json
+import tomllib
 from pathlib import Path
 
-PYTHONS = ("3.12", "3.13", "3.14")
+# The versions of Python that CI tests on each system. pythonnet (the pywebview
+# Windows backend) has no 3.14 wheel.
+PYTHONS = {
+    "ubuntu-latest": ("3.12", "3.13", "3.14"),
+    "windows-latest": ("3.12", "3.13"),
+    "macos-latest": ("3.12", "3.13", "3.14"),
+}
+# The one that a push takes on every system.
 MAIN_PYTHON = "3.13"
-# pythonnet (the pywebview Windows backend) has no 3.14 wheel.
-NO_WHEEL = ("windows-latest", "3.14")
 # How many jobs share the tests of one Python version, so that each ends in about
 # eight minutes; see scripts/ci_parts.py.
 PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
@@ -37,32 +43,53 @@ SITE_PATHS = (
     "src/kohakuterrarium-frontend/src/state/sessions/members/",
     *CI_PATHS,
 )
-# What a version of Python can answer otherwise than the next: how CI installs and
-# tests, and which packages.
-EVERY_PYTHON_PATHS = (*CI_PATHS, ".github/actions/", "scripts/ci_", "pyproject.toml")
+# What can come out otherwise with another version of Python: how CI installs and
+# tests, and the packages that these tables of pyproject.toml name.
+EVERY_PYTHON_PATHS = (*CI_PATHS, ".github/actions/", "scripts/ci_")
+PACKAGES = ("dependencies", "optional-dependencies", "requires-python")
+PROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 # What these hold runs nowhere in KT; the tests that read it are found by
 # scripts/ci_parts.py.
 BESIDE_THE_CODE = ("docs/", "site/", "art/")
 
 
-def python_cells(event: str, changed: list[str] | None = None) -> list[dict[str, str]]:
+def other_packages(before: Path | None) -> bool:
+    """Return whether pyproject.toml asks for other packages than the one ``before``.
+
+    One that cannot be read counts as other.
+    """
+    try:
+        was, now = (
+            tomllib.loads(file.read_text(encoding="utf-8"))["project"]
+            for file in (before, PROJECT)
+        )
+    except (AttributeError, KeyError, OSError, ValueError):
+        return True
+    return any(was.get(name) != now.get(name) for name in PACKAGES)
+
+
+def every_python(changed: list[str] | None, before: Path | None) -> bool:
+    """Return whether a push has to take the other versions of Python too."""
+    if changed is None or _names(changed, EVERY_PYTHON_PATHS):
+        return True
+    return PROJECT.name in changed and other_packages(before)
+
+
+def python_cells(event: str, others: bool = False) -> list[dict[str, str]]:
     """Return the ``{os, python-version, part}`` cells of the test job.
 
     Every system runs every test, on ``MAIN_PYTHON``. The other versions come with a full
-    run, and but for macOS with a change that can matter to them. GitHub runs 20 jobs of an
-    organisation at once and takes the first ones first, so they come last.
+    run, and but for macOS with ``others``. GitHub runs 20 jobs of an organisation at once
+    and takes the first ones first, so they come last.
     """
-    others = [version for version in PYTHONS if version != MAIN_PYTHON]
-    cells = [(system, MAIN_PYTHON) for system in PARTS]
-    if event in FULL_EVENTS:
-        cells += [("macos-latest", version) for version in others]
-    if event in FULL_EVENTS or changed is None or _names(changed, EVERY_PYTHON_PATHS):
-        cells += [
-            (system, version)
-            for system in ("windows-latest", "ubuntu-latest")
-            for version in others
-            if (system, version) != NO_WHEEL
-        ]
+    full = event in FULL_EVENTS
+    cells = [(system, MAIN_PYTHON) for system in PYTHONS]
+    cells += [
+        (system, version)
+        for system, versions in PYTHONS.items()
+        for version in versions
+        if version != MAIN_PYTHON and (full or (others and system != "macos-latest"))
+    ]
     return [
         {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}
         for os, version in cells
@@ -115,6 +142,9 @@ def main() -> None:
         "--changed-files", type=Path, help="File with one changed path per line."
     )
     parser.add_argument(
+        "--project-before", type=Path, help="The pyproject.toml before the change."
+    )
+    parser.add_argument(
         "--macos-only", action="store_true", help="For a run on a Mac of our own."
     )
     parser.add_argument(
@@ -129,7 +159,7 @@ def main() -> None:
     runs = what_runs(args.event, changed, args.superseded)
     outputs = {
         "runs": runs,
-        "tests": python_cells(args.event, changed),
+        "tests": python_cells(args.event, every_python(changed, args.project_before)),
         "shells": shell_systems(args.event, changed),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }

@@ -49,7 +49,7 @@ def _all(root: Path, *tiers: str) -> set[str]:
 
 
 def test_every_system_runs_every_unit_and_integration_file_once(ci, taken, repo_root):
-    cells = ci_matrix.python_cells("push", ["src/a.py"])
+    cells = ci_matrix.python_cells("push")
     systems = {(cell["os"], cell["python-version"]) for cell in cells}
     assert len(systems) == 3
     for system in systems:
