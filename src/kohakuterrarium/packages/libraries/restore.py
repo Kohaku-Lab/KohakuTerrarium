@@ -78,15 +78,15 @@ def _look(tell: Callable[[list[str]], None] | None) -> dict[str, str]:
     # What another process of KT has installed is not missing.
     see_new_libraries()
     unwanted = left_out()
-    declared = {
+    asked = {
         name: (root, needs)
         for name, root in _package_roots()
-        if str(root) not in unwanted and (needs := list(_declared(root)))
+        if str(root) not in unwanted and (needs := list(declared(root)))
     }
     useless = _built_for_another_python()
     lacking = {
         name: root
-        for name, (root, needs) in declared.items()
+        for name, (root, needs) in asked.items()
         if useless or any(_is_missing(need) for need in needs)
     }
     if lacking and tell is not None:
@@ -115,7 +115,7 @@ def _package_roots() -> Iterator[tuple[str, Path]]:
             yield package["name"], root
 
 
-def _declared(root: Path) -> Iterator[str]:
+def declared(root: Path) -> Iterator[str]:
     """What a package asks pip for, one requirement or pip option each."""
     try:
         yield from named_libraries(root)
@@ -130,7 +130,7 @@ def lacking(root: Path) -> list[str]:
 
     What only pip can read, such as an address, is not among them.
     """
-    return missing_among(_declared(root))
+    return missing_among(declared(root))
 
 
 def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = None):
@@ -206,4 +206,4 @@ def _one_process() -> Iterator[None]:
         lock.__exit__()
 
 
-__all__ = ["bring_back", "lacking"]
+__all__ = ["bring_back", "declared", "lacking"]

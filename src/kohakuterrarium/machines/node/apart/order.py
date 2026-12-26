@@ -10,6 +10,9 @@ from kohakuterrarium.utils.limits import Limits
 FRESH = "fresh"
 AGAIN = "again"
 AFTER_CRASH = "after_crash"
+# What the host writes before it closes the pipe of a process that is to end. A pipe that
+# closes without it was left by a host that is gone.
+END = b"end\n"
 
 
 @dataclass(frozen=True)
@@ -63,4 +66,4 @@ class NodeOrder:
         return cls(**{**data, "rights": rights, "left_out": tuple(data["left_out"])})
 
 
-__all__ = ["AFTER_CRASH", "AGAIN", "FRESH", "NodeOrder", "Rights"]
+__all__ = ["AFTER_CRASH", "AGAIN", "END", "FRESH", "NodeOrder", "Rights"]

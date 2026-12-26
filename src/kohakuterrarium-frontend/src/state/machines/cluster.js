@@ -25,6 +25,11 @@
  *     started again there.
  *   - ``goingOn`` has the ids of teams that run on while the machine of
  *     their first part, which has the same id, is away or brings it back.
+ *   - ``disconnected`` has when the user disconnected a machine, in ms: it stays off. Such a
+ *     one in ``away`` has it as ``disconnectedAt``.
+ *   - ``unlisted`` names those the user took off the list of machines; ``listed`` are the
+ *     others of ``away``.
+ *   - ``older`` names the connected ones that are too old to stay off.
  *   - ``newer`` names the ones that cannot join until this server is updated.
  *   - ``silent`` names the ones that are connected and do not answer.
  *   - ``clocks`` has by how many seconds the clock of a connected one is ahead of the
@@ -101,6 +106,10 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
   const connected = ref(null)
   const newer = ref([])
+  /** @type {import('vue').Ref<Record<string, number>>} */
+  const disconnected = ref({})
+  const unlisted = ref([])
+  const older = ref([])
   const silent = ref([])
   const clocks = ref({})
 
@@ -117,11 +126,14 @@ export const useClusterStore = defineStore("cluster", () => {
   const hostSite = computed(() => sites.value.find((s) => s.isHost) || null)
   const workerSites = computed(() => sites.value.filter((s) => !s.isHost))
 
+  const listed = computed(() => away.value.filter(({ nodeId }) => !unlisted.value.includes(nodeId)))
+
   /** Changes whenever a machine leaves, comes back, or loses a session to another one. */
   const awayKey = computed(() =>
     [
-      ...away.value.map(({ nodeId, sessions, creatures, stopping }) => [
+      ...away.value.map(({ nodeId, disconnectedAt, sessions, creatures, stopping }) => [
         nodeId,
+        disconnectedAt || "",
         ...sessions,
         ...Object.entries({ ...creatures, ...stopping }).flat(),
       ]),
@@ -209,8 +221,16 @@ export const useClusterStore = defineStore("cluster", () => {
     newer.value = (status?.newer || [])
       .map((machine) => machine.node_id)
       .filter((nodeId) => !connected.value.includes(nodeId))
+    disconnected.value = Object.fromEntries(
+      (status?.disconnected || []).map((machine) => [machine.node_id, machine.at * 1000]),
+    )
+    unlisted.value = status?.unlisted || []
+    older.value = (status?.clients || [])
+      .filter((client) => client.stays_off === false)
+      .map((client) => client.node_id)
     away.value = gone.map((machine) => ({
       nodeId: machine.node_id,
+      disconnectedAt: disconnected.value[machine.node_id] || null,
       since: machine.last_seen ? machine.last_seen * 1000 : null,
       sessions: machine.sessions || [],
       removed: machine.removed || [],
@@ -248,6 +268,9 @@ export const useClusterStore = defineStore("cluster", () => {
     goingOn.value = []
     connected.value = null
     newer.value = []
+    disconnected.value = {}
+    unlisted.value = []
+    older.value = []
     silent.value = []
     clocks.value = {}
   }
@@ -389,6 +412,9 @@ export const useClusterStore = defineStore("cluster", () => {
     goingOn,
     connected,
     newer,
+    disconnected,
+    unlisted,
+    older,
     silent,
     clocks,
     // getters
@@ -399,6 +425,7 @@ export const useClusterStore = defineStore("cluster", () => {
     hostSite,
     workerSites,
     awayKey,
+    listed,
     // actions
     awayOf,
     isThere,

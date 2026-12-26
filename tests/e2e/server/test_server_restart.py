@@ -15,6 +15,10 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
    had it, counts once.
 3. Server 3 boots with ``KT_AUTO_RESUME=0`` after a graceful stop of
    server 2: nothing is restored.
+
+A second journey ends ``kt serve`` alone, once by its process id and once with
+``kt serve stop``: the process of the creatures closes its sessions both times, and only
+after the stop does a turn go on by itself.
 """
 
 import json
@@ -33,8 +37,10 @@ from websockets.sync.client import connect
 
 from kohakuterrarium.session.history.inbound import as_shown
 
+from tests.e2e._kt import Kt
 from tests.e2e._words import started, telling
 from tests.helpers.network.ports import free_port
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -446,10 +452,10 @@ def test_crashed_server_restores_running_sessions(tmp_path):
             alpha_row["last_reply"],
             alpha_row["turn_count"],
         ) == ("quick question", "Quick answer.", 2)
-        assert (alpha_row["stop_reason"], by_title["gamma-gone"]["stop_reason"]) == (
-            "shutdown",
-            "user",
-        )
+        # On Windows nothing asks a process to end: `stop` ends the server by force there.
+        ended = "crash" if sys.platform == "win32" else "shutdown"
+        assert alpha_row["stop_reason"] == ended
+        assert by_title["gamma-gone"]["stop_reason"] == "user"
         quote = s3.client.get(
             f"/api/sessions/{alpha_row['name']}/exchanges", params={"limit": 3}
         ).json()
@@ -479,3 +485,62 @@ def _quiet_post(base: str, path: str, body: dict) -> None:
         httpx.post(base + path, json=body, timeout=120)
     except httpx.HTTPError:
         pass
+
+
+def test_only_an_end_that_was_asked_for_lets_a_turn_go_on_by_itself(tmp_path):
+    long = {"response": LONG_REPLY, "match": "long task", "delay_per_chunk": 0.2}
+    goes_on = {"response": "Continuing the task.", "match": "runs you, restarted"}
+    kt = Kt(tmp_path / "home", [long, goes_on, long, goes_on])
+    creature, *_ = _write_fixtures(tmp_path)
+    # A server brings back what one at the same port had.
+    port = str(free_port())
+
+    with kt.serve(port=int(port)) as server:
+        body = {"config_path": str(creature), "pwd": str(kt.work), "name": "beta"}
+        made = server.post("/api/sessions/active/creature", body)
+        sid, cid = made["session_id"], made["creatures"][0]["creature_id"]
+        path = f"/api/sessions/{sid}/creatures/{cid}"
+
+        def works() -> bool:
+            page = client.get(f"{path}/history", params={"stream": "events"}).json()
+            return page["is_processing"] and bool(page["live"]["text"])
+
+        def went_on() -> int:
+            shown = client.get(f"{path}/history", params={"stream": "snapshot"})
+            # Nothing yet while the server still brings the session back.
+            said = shown.json().get("messages") or []
+            return str(said).count("Continuing the task.")
+
+        def left_open() -> list[dict]:
+            [row] = client.get("/api/sessions/open").json()
+            return row["cut_off"]
+
+        client = server.http
+        server.post(f"{path}/input", {"content": "long task", "event_id": "one"})
+        wait_until_sync(works, what="the first long turn", timeout=60)
+        server.kill()
+    # The process of the creatures sees that its server is gone, saves and ends.
+    wait_until_sync(lambda: not kt.runs(), what="the last process", timeout=60)
+
+    assert kt.run("serve", "start", "--port", port).returncode == 0
+    client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60)
+    try:
+        wait_until_sync(left_open, what="the turn that was cut off", timeout=60)
+        [cut] = left_open()
+        assert (cut["creatures"], cut["unexpected"]) == (["beta"], True)
+        assert not cut["crashed"] and not went_on()
+        answer = client.post(f"/api/sessions/{sid}/go-on", json={"id": cut["id"]})
+        assert len(answer.json()["going"]) == 1
+        wait_until_sync(lambda: went_on() == 1, what="the turn to go on", timeout=60)
+
+        again = {"content": "long task", "event_id": "two"}
+        client.post(f"{path}/input", json=again).raise_for_status()
+        wait_until_sync(works, what="the second long turn", timeout=60)
+        assert kt.run("serve", "stop").returncode == 0
+        wait_until_sync(lambda: not kt.runs(), what="the last process", timeout=60)
+        assert kt.run("serve", "start", "--port", port).returncode == 0
+        wait_until_sync(lambda: went_on() == 2, what="the second to go on", timeout=60)
+        assert not left_open()
+    finally:
+        client.close()
+        kt.run("serve", "stop")

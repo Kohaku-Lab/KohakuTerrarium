@@ -304,6 +304,23 @@ describe("creature store — local draft autosave", () => {
     expect(s.config.description).toBe("typed last")
   })
 
+  it("writes what was typed last as the page is left, also when another creature opens meanwhile", async () => {
+    creatureAPI.load.mockImplementation(async (name) => ({ ...FIXTURE, name, path: `/ws/${name}` }))
+    const written = []
+    creatureAPI.save.mockImplementation(async (name, body) => {
+      written.push([name, body.config.description])
+      return { ...FIXTURE, name, path: `/ws/${name}`, config: body.config }
+    })
+    validateAPI.creature.mockResolvedValue({ ok: true, errors: [], warnings: [] })
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    s.patch("description", "typed last")
+    const left = s.save({ leaving: true })
+    await Promise.all([left, s.load("beta")])
+    expect(written).toEqual([["alpha", "typed last"]])
+    expect([s.name, s.config.description, s.dirty]).toEqual(["beta", "a test", false])
+  })
+
   it("keeps the drafts of two creatures of one name apart", async () => {
     const copy = { ...FIXTURE, path: "/home/me/creatures/alpha" }
     const s = useStudioCreatureStore()

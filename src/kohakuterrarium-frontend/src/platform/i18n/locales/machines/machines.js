@@ -41,7 +41,7 @@ export default {
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
-    "machine.composerUnread": "Not reachable: its file cannot be read",
+    "machine.composerUnread": "Not reachable: it did not come back",
     "machine.oldAddress":
       "This computer had the address {address} when it joined. If it does not come back, run the command above there once more.",
     "machine.clockAhead": "Its clock is {time} ahead. The lists here are corrected.",
@@ -58,6 +58,10 @@ export default {
     "machine.awaySince": "{machine} is away since {time}.",
     "machine.sinceShort": "away since {time}",
     "machine.awayShort": "away",
+    "machine.parted": "disconnected since {time}",
+    "machine.partedSentence": "{machine} is disconnected since {time}.",
+    "machine.partedHint":
+      "It stays off until you connect it again under Settings > Machines, or on that computer.",
     "machine.newer": "Has a newer KohakuTerrarium. Update the one here, then start it there again.",
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
@@ -97,7 +101,7 @@ export default {
     "machine.countAway": "{n} away",
     "machine.keptAsOf": "As of {time}. {machine} is away.",
     "machine.keptThere": "These messages are on {machine}. They show here once it is back.",
-    "machine.keptUnread": "These messages are in the file of {name}, which cannot be read.",
+    "machine.keptUnread": "These messages are in the file of {name}. They show once it is back.",
     "machine.removed": "The creatures of this session were removed.",
     "machine.partAway": "{machine} is away. What {names} did there since shows once it is back.",
     "machine.partGone": "What ran on {machine} is no longer saved here.",
@@ -135,7 +139,7 @@ export default {
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.rerunThen": "{machine} 離線中，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
-    "machine.composerUnread": "它的紀錄檔讀不出來，訊息送不到",
+    "machine.composerUnread": "它沒能恢復，訊息送不到",
     "machine.oldAddress":
       "它加入時這台電腦的位址是 {address}，現在已經換了。如果它沒有自己回來，請在那裡再執行一次上面的指令。",
     "machine.clockAhead": "它的時鐘快了 {time}，這裡的清單已經校正。",
@@ -151,6 +155,9 @@ export default {
     "machine.awaySince": "{machine} 從 {time} 起離線。",
     "machine.sinceShort": "{time} 起離線",
     "machine.awayShort": "離線",
+    "machine.parted": "{time} 中斷連線",
+    "machine.partedSentence": "{machine} 已在 {time} 中斷連線。",
+    "machine.partedHint": "它會一直離線，直到你在「設定」>「電腦」或那台電腦上重新連線。",
     "machine.newer": "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
     "machine.awayTitle": "離線",
     "machine.noSessions": "沒有對話在等它。",
@@ -190,7 +197,7 @@ export default {
     "machine.countAway": "{n} 台離線",
     "machine.keptAsOf": "截至 {time} 的內容，{machine} 離線中。",
     "machine.keptThere": "這些訊息在 {machine} 上，它回來後就會顯示。",
-    "machine.keptUnread": "「{name}」的訊息存在它的紀錄檔裡，但這個檔案讀不出來。",
+    "machine.keptUnread": "「{name}」的訊息在它的紀錄檔裡，等它恢復才看得到。",
     "machine.removed": "這段對話的生物都已移除。",
     "machine.partAway": "{machine} 離線中。{names} 之後在那裡做的事，等它回來才看得到。",
     "machine.partGone": "在 {machine} 上跑的那部分，這裡已經沒有保存了。",
@@ -227,7 +234,7 @@ export default {
     "machine.messageLost": "没有送达 {machines}：那里已经没有生物收听这个频道。",
     "machine.rerunThen": "{machine} 离线了，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
-    "machine.composerUnread": "它的记录文件读不出来，消息送不到",
+    "machine.composerUnread": "它没能恢复，消息送不到",
     "machine.oldAddress":
       "它加入时这台电脑的地址是 {address}，现在已经换了。如果它没有自己回来，请在那里再运行一次上面的命令。",
     "machine.clockAhead": "它的时钟快了 {time}，这里的列表已经校正。",
@@ -243,6 +250,9 @@ export default {
     "machine.awaySince": "{machine} 从 {time} 起离线。",
     "machine.sinceShort": "{time} 起离线",
     "machine.awayShort": "离线",
+    "machine.parted": "{time} 已断开",
+    "machine.partedSentence": "{machine} 已在 {time} 断开连接。",
+    "machine.partedHint": "它会一直离线，直到你在“设置”>“机器”或那台机器上重新连接。",
     "machine.newer": "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
     "machine.awayTitle": "离线",
     "machine.noSessions": "没有对话在等它。",
@@ -282,7 +292,7 @@ export default {
     "machine.countAway": "{n} 个离线",
     "machine.keptAsOf": "截至 {time} 的内容，{machine} 离线。",
     "machine.keptThere": "这些消息在 {machine} 上，它回来后就会显示。",
-    "machine.keptUnread": "“{name}”的消息存在它的记录文件里，但这个文件读不出来。",
+    "machine.keptUnread": "“{name}”的消息在它的记录文件里，等它恢复才看得到。",
     "machine.removed": "这个对话里的生物都已移除。",
     "machine.partAway": "{machine} 离线。{names} 之后在那边做的事，等它回来才会显示。",
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
@@ -328,7 +338,7 @@ export default {
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
     "machine.rerunThen": "{machine} は接続されていません。戻ると、保存して再実行できます。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
-    "machine.composerUnread": "ファイルを読み込めないため、届きません",
+    "machine.composerUnread": "復元できなかったため、届きません",
     "machine.oldAddress":
       "参加したとき、このコンピューターのアドレスは {address} でした。今は変わっています。戻らない場合は、上のコマンドをそこでもう一度実行してください。",
     "machine.clockAhead": "時計が {time} 進んでいます。ここの一覧では補正しています。",
@@ -346,6 +356,10 @@ export default {
     "machine.awaySince": "{machine} は {time} から接続されていません。",
     "machine.sinceShort": "{time} から未接続",
     "machine.awayShort": "未接続",
+    "machine.parted": "{time} に切断",
+    "machine.partedSentence": "{machine} は {time} に切断しました。",
+    "machine.partedHint":
+      "「設定」>「マシン」か、そのマシンでもう一度接続するまで、切れたままです。",
     "machine.newer":
       "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
     "machine.awayTitle": "未接続のマシン",
@@ -387,7 +401,7 @@ export default {
     "machine.countAway": "{n} 体は未接続",
     "machine.keptAsOf": "{time} 時点の内容です。{machine} は接続されていません。",
     "machine.keptThere": "このメッセージは {machine} にあります。戻るとここに表示されます。",
-    "machine.keptUnread": "このメッセージは {name} のファイルにありますが、読み込めません。",
+    "machine.keptUnread": "このメッセージは {name} のファイルにあり、復元されると表示されます。",
     "machine.removed": "このセッションのクリーチャーは削除されました。",
     "machine.partAway":
       "{machine} は接続されていません。その後 {names} がそこで行ったことは、戻ると表示されます。",
@@ -436,7 +450,7 @@ export default {
     "machine.rerunThen":
       "{machine}이(가) 연결되어 있지 않습니다. 다시 연결되면 저장하고 다시 실행할 수 있습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
-    "machine.composerUnread": "파일을 읽을 수 없어 메시지를 받지 못합니다",
+    "machine.composerUnread": "되살리지 못해 메시지를 받지 못합니다",
     "machine.oldAddress":
       "참가할 때 이 컴퓨터의 주소는 {address}였고 지금은 바뀌었습니다. 돌아오지 않으면 위 명령을 그곳에서 다시 실행하세요.",
     "machine.clockAhead": "시계가 {time} 빠릅니다. 이곳의 목록은 보정되어 있습니다.",
@@ -454,6 +468,9 @@ export default {
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
     "machine.sinceShort": "{time}부터 연결 끊김",
     "machine.awayShort": "연결 끊김",
+    "machine.parted": "{time}에 연결을 끊음",
+    "machine.partedSentence": "{time}에 {machine}의 연결을 끊었습니다.",
+    "machine.partedHint": "설정 > 컴퓨터나 그 컴퓨터에서 다시 연결할 때까지 끊긴 채로 있습니다.",
     "machine.newer":
       "그쪽 KohakuTerrarium이 더 최신 버전입니다. 이쪽을 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
@@ -494,7 +511,7 @@ export default {
     "machine.countAway": "{n}마리 연결 안 됨",
     "machine.keptAsOf": "{time} 기준 내용입니다. {machine}이(가) 연결되어 있지 않습니다.",
     "machine.keptThere": "이 메시지는 {machine}에 있습니다. 돌아오면 여기에 표시됩니다.",
-    "machine.keptUnread": "이 메시지는 {name}의 파일에 있지만 읽을 수 없습니다.",
+    "machine.keptUnread": "이 메시지는 {name}의 파일에 있으며, 되살아나면 표시됩니다.",
     "machine.removed": "이 세션의 크리처가 모두 제거되었습니다.",
     "machine.partAway":
       "{machine}이(가) 연결되어 있지 않습니다. 그 뒤 {names}이(가) 거기서 한 일은 다시 연결되면 표시됩니다.",
@@ -544,7 +561,7 @@ export default {
     "machine.rerunThen":
       "{machine} ist nicht da. Speichern und erneut ausführen geht, sobald sie wieder da ist.",
     "machine.composer": "Nachricht… {machine} erhält sie nach der Rückkehr",
-    "machine.composerUnread": "Nicht erreichbar: Datei nicht lesbar",
+    "machine.composerUnread": "Nicht erreichbar: nicht wiederhergestellt",
     "machine.oldAddress":
       "Beim Beitritt hatte dieser Computer die Adresse {address}; sie hat sich geändert. Kommt die Maschine nicht zurück, führe den Befehl oben dort noch einmal aus.",
     "machine.clockAhead": "Die Uhr geht {time} vor. Die Listen hier sind berichtigt.",
@@ -563,6 +580,10 @@ export default {
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",
     "machine.sinceShort": "getrennt seit {time}",
     "machine.awayShort": "getrennt",
+    "machine.parted": "hier getrennt um {time}",
+    "machine.partedSentence": "{machine} wurde um {time} hier getrennt.",
+    "machine.partedHint":
+      "Sie bleibt getrennt, bis du sie unter Einstellungen > Maschinen oder auf jenem Computer wieder verbindest.",
     "machine.newer":
       "Hat ein neueres KohakuTerrarium. Aktualisiere erst das hier, dann starte es dort neu.",
     "machine.awayTitle": "Nicht verbunden",
@@ -606,7 +627,8 @@ export default {
     "machine.changeBack": "änderbar, sobald sie wieder läuft",
     "machine.countAway": "{n} nicht verbunden",
     "machine.keptAsOf": "Stand {time}. {machine} ist nicht verbunden.",
-    "machine.keptUnread": "Diese Nachrichten sind in der Datei von {name}, die nicht lesbar ist.",
+    "machine.keptUnread":
+      "Diese Nachrichten sind in der Datei von {name} und erscheinen, sobald sie wiederhergestellt ist.",
     "machine.keptThere":
       "Diese Nachrichten liegen auf {machine}. Sie erscheinen hier nach der Rückkehr.",
     "machine.removed": "Die Kreaturen dieser Sitzung wurden entfernt.",

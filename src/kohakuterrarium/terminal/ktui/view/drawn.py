@@ -34,6 +34,8 @@ NOTICES = {
     "line",
     "open_question",
 }
+# what a command answered; the history titles it a little differently
+ANSWER = "markdown_notice"
 # drawn as it happens and from the history with times that differ a little
 TIMED = {"turn_took"}
 
@@ -129,7 +131,8 @@ class Drawn:
         for call in calls:
             other = _other(*call)
             came[other] += 1
-            again = call[0] in NOTICES | TIMED and came[other] > self._others[other]
+            counted = call[0] in NOTICES | TIMED | {ANSWER}
+            again = counted and came[other] > self._others[other]
             if again or other not in self._others:
                 left.append(call)
         return left
@@ -172,6 +175,8 @@ def _other(method: str, args: tuple) -> tuple | None:
         return JOB_ENDS[method], "end", args[0]
     if method in TIMED:
         return (method,)
+    if method == ANSWER:
+        return method, _plain(args[1])
     return (method, str(args[0])) if method in NOTICES else None
 
 
@@ -191,7 +196,8 @@ def _alike(mine: Said, theirs: Said, my_last: bool, their_last: bool) -> bool:
 
 
 def _after(calls: list[Call], theirs: Said, mine: Said) -> list[Call]:
-    """The calls after one that is drawn; of a reply that is drawn in part also its rest."""
+    """The calls after one that is drawn; of a reply that is drawn in part also its rest,
+    with what stands between its texts."""
     if theirs.kind == "text" and theirs.text.startswith(mine.text):
         left = len(mine.text)
         for place in theirs.calls:
@@ -200,6 +206,8 @@ def _after(calls: list[Call], theirs: Said, mine: Said) -> list[Call]:
             if size > left:
                 return [("text", (_beyond(text, left),)), *calls[place + 1 :]]
             left -= size
+            if not left:
+                return calls[place + 1 :]
     return calls[theirs.calls[-1] + 1 :]
 
 

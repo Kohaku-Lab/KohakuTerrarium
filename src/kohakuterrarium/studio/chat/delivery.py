@@ -214,9 +214,17 @@ class Delivery:
         place.sent, place.parts = entry.get("until", entry["seq"]), 0
         place.sending = place.batch = None
         self._alone = False
-        if not self._writing.id:
-            self._writing = Writing(self._app, place)
         self._record.save()
+
+    def _begin_next(self, entry: dict[str, Any], written: str) -> None:
+        """``entry`` is there, and what was ``written`` when it was sent belongs to it.
+
+        What came since then is of the answer after it. A message of the user completes none.
+        """
+        wanted, said = self._writing.wanted, links_as_words(entry["text"])
+        if not entry["user"] and (wanted == written or said.startswith(wanted)):
+            self._writing.over()
+        self._writing = self._writing.following()
 
     def _is_completed(self) -> bool:
         """Whether something that waits is the whole of the answer that is shown."""
@@ -254,6 +262,7 @@ class Delivery:
             return
         text, pictures = await self._stickers(entry)
         writing, waiting = self._writing, self.waiting()
+        written = writing.wanted
         answers = not (entry["user"] or entry.get("reply_to") or place.parts)
         messages = outgoing(
             self._app,
@@ -290,11 +299,14 @@ class Delivery:
             self.newest, place.sending = sent, None
             place.has_said(sent, message.text)
             if message.draft:
-                self._writing, self._over = Writing(self._app, place), False
+                self._begin_next(entry, written)
+                self._over = False
             place.parts += 1
             if place.parts >= len(messages):
                 break
             self._record.save()
+        if not self._writing.id:
+            self._begin_next(entry, written)
         self._done(entry)
 
     async def _stickers(self, entry: dict[str, Any]) -> tuple[str, list[str]]:
@@ -328,6 +340,8 @@ class Delivery:
     async def _pass_over(self, entry: dict[str, Any]) -> None:
         """Leave this entry out and say so in the place."""
         lang = language_of(entry["text"], self._link.language)
+        if not self._writing.id:
+            self._begin_next(entry, self._writing.wanted)
         self._done(entry)
         notice = Outgoing(
             NOT_ACCEPTED[lang], last=self.place.heard, last_at=self.place.heard_at

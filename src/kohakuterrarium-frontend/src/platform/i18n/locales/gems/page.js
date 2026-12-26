@@ -168,7 +168,7 @@ export default {
     "gems.page.talk": "聊天",
     "gems.page.noAnswer": "KT 沒有回應，這一頁會再試。",
     "gems.page.stoppedUntil":
-      "跑生物的 process 一直掛掉，{time} 再試一次，成功後這隻 Gems 會繼續。",
+      "跑生物的 process 一再意外結束，{time} 再試一次，成功後這隻 Gems 會繼續。",
     "gems.page.stopped": "跑生物的 process 重新啟動後，它才會再醒來。",
     "gems.page.failed": "上次醒來沒有做完：{error}。{when} 再試一次。",
     "gems.page.elsewhere": "這隻 Gems 住在這台電腦的另一個 KT 裡，請到那邊看。",

@@ -47,7 +47,7 @@
     <!-- Event detail drawer -->
     <el-drawer v-model="detailOpen" :title="t('sessionViewer.detail.title')" direction="rtl" size="40%" :modal="false" :destroy-on-close="false">
       <div class="h-full min-h-0 flex flex-col">
-        <SubagentConversationPanel v-if="conversationRef" :session-id="conversationSessionId" :parent="conversationRef.parent" :job-id="conversationRef.jobId" :name="conversationRef.name" :run="conversationRef.run" :live="false" fill show-back @back="onCloseConversation" />
+        <SubagentConversationPanel v-if="conversationRef" :session-id="conversationSessionId" :parent="conversationRef.parent" :speaker="detail.labelOf(conversationRef.parent)" :job-id="conversationRef.jobId" :name="conversationRef.name" :run="conversationRef.run" :live="false" fill show-back @back="onCloseConversation" />
         <TraceEventDetail v-else :event="selectedEvent" :parent-agent="rollup.agent || filters.agent" :completed-job-ids="completedJobIds" @open-conversation="onOpenSubagent" />
       </div>
     </el-drawer>

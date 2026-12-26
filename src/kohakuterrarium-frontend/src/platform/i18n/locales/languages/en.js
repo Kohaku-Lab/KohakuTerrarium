@@ -1212,8 +1212,19 @@ export default {
   "cluster.settings.refresh": "Refresh",
   "cluster.settings.headers.actions": "Actions",
   "cluster.settings.disconnect": "Disconnect",
-  "cluster.settings.disconnectConfirm": ({ node }) =>
-    `A creature on ${node} is still working. Disconnect it anyway? It can reconnect with a valid token.`,
+  "cluster.settings.disconnectNote":
+    "Its creatures finish what they are doing. What you send them waits here. It stays off until you connect it again, here or on that computer.",
+  "cluster.settings.disconnectNoteOlder":
+    "Its KohakuTerrarium is older, so it connects again by itself after a moment. Block keeps it out.",
+  "cluster.settings.connectAgain": "Connect again",
+  "cluster.settings.connectingAgain": "{node} connects again within a few seconds if KT runs there",
+  "cluster.settings.remove": "Take off this list",
+  "cluster.settings.removeNote": "Its sessions stay. It is here again as soon as it connects.",
+  "cluster.settings.removeNoteParted":
+    "Its sessions stay. After this, it can only be connected again on that computer.",
+  "cluster.settings.removed": "{node} is off the list",
+  "cluster.settings.disconnectConfirm":
+    "Creatures on {node} are still working. They go on there. Their questions and what you send them wait until it is connected again. Disconnect it?",
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
   "cluster.settings.blockNote": "It cannot join again, under any name, until you unblock it.",
@@ -1504,6 +1515,11 @@ export default {
   "graph.toast.sendFailed": "Could not post to the channel",
   "tray.show": "Show KohakuTerrarium",
   "tray.waiting": "Waiting for you",
+  "tray.tip.waiting": "{n} waiting for you",
+  "tray.tip.failed": "{n} failed",
+  "tray.tip.running": "{n} running",
+  "tray.tip.finished": "{n} finished",
+  "tray.tip.and": ", ",
   "tray.sessions": "Sessions",
   "tray.newSession": "New session",
   "tray.openFolder": "Open folder as session...",

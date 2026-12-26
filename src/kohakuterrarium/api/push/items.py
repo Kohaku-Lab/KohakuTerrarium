@@ -22,7 +22,7 @@ OUTSIDE, GEMS = "symbiont:", "gem:"
 # How a turn ends that its user stopped, which is no news to them.
 STOPPED_BY_USER = "interrupted"
 # How a turn ended that waits for the user since a restart of KT.
-CUT_OFF, CRASHED = "cut_off", "crashed"
+CUT_OFF, CRASHED, UNEXPECTED = "cut_off", "crashed", "unexpected"
 _GOES_ON = ("running", "waiting")
 
 
@@ -121,6 +121,10 @@ def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
         yield {"id": id, "creature": drive["creature"], "text": drive.get("title")}
 
 
+def _how(one: dict[str, Any]) -> str:
+    return next((how for how in (CRASHED, UNEXPECTED) if one.get(how)), CUT_OFF)
+
+
 def _cut_off(row: dict[str, Any], names: tuple[str, ...]) -> Iterable[Item]:
     """What each restart cut off in a session and waits for the user."""
     for one in row.get("cut_off") or ():
@@ -134,7 +138,7 @@ def _cut_off(row: dict[str, Any], names: tuple[str, ...]) -> Iterable[Item]:
             session=_name_of(row),
             who=", ".join(who),
             called=", ".join(_called(row, name) or name for name in who),
-            how=CRASHED if one.get("crashed") else CUT_OFF,
+            how=_how(one),
             here=bool(row.get("is_live")),
             saved=str(row.get("saved_name") or ""),
         )

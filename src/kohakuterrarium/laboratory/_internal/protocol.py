@@ -48,6 +48,9 @@ SEGMENTED_SESSIONS_SINCE = "1.1"
 SHARED_PATHS_SINCE = "1.1"
 """From this laboratory version on a worker sends each branch path of a page once."""
 
+STAYS_OFF_SINCE = "1.1"
+"""From this laboratory version on a worker stays off when the user disconnects it."""
+
 HOST_NODE_ID = "_host"
 """Sentinel NodeId for the host. Both sides know this convention.
 
@@ -81,6 +84,11 @@ def host_can_serve(worker: str, host: str = LAB_PROTOCOL_VERSION) -> bool:
         return _numbers(worker) <= _numbers(host)
     except ValueError:
         return False
+
+
+def stays_off(worker: str) -> bool:
+    """Whether a worker of this laboratory version stays off when it is disconnected."""
+    return host_can_serve(STAYS_OFF_SINCE, worker)
 
 
 def may_answer(worker: str, namespace: str) -> bool:
@@ -143,6 +151,8 @@ class HelloPayload:
             when the client sends none.
         now: What the clock of the client says, in seconds since 1970; None when the
             client does not say.
+        again: Whether the user of that computer wants to join again after the
+            client was disconnected at the host.
     """
 
     protocol_version: str
@@ -154,6 +164,7 @@ class HelloPayload:
     private: bool | None = None
     machine: str = ""
     now: float | None = None
+    again: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -167,6 +178,7 @@ class HelloPayload:
             "private": self.private,
             "machine": self.machine,
             "now": self.now,
+            "again": self.again,
         }
 
     @classmethod
@@ -203,6 +215,7 @@ class HelloPayload:
             private=None if data.get("private") is None else bool(data["private"]),
             machine=str(data.get("machine") or ""),
             now=_time_in(data),
+            again=data.get("again") is True,
         )
 
 
@@ -285,12 +298,13 @@ class RejectPayload:
     """Host → client handshake-failure payload.
 
     Sent in response to an invalid Hello (auth failure, protocol mismatch,
-    name conflict, …). The connection should be closed after sending.
+    name conflict, …), and with ``"disconnected"`` to a connected client that the user
+    disconnects. The connection should be closed after sending.
 
     Attributes:
         reason: Short, machine-readable category. Conventional values:
             ``"protocol_mismatch"``, ``"auth_failed"``, ``"invalid_name"``,
-            ``"name_conflict"``, ``"blocked"``.
+            ``"name_conflict"``, ``"blocked"``, ``"disconnected"``.
         detail: Human-readable details for logging.
     """
 
@@ -449,4 +463,5 @@ __all__ = [
     "parse_hello",
     "parse_reject",
     "parse_welcome",
+    "stays_off",
 ]

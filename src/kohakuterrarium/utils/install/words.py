@@ -39,6 +39,13 @@ WORDS: Table = {
         "{package} {version}: 맞지 않음, 필요한 버전 {needs}",
         "{package} {version} passt nicht, gebraucht wird {needs}",
     ),
+    "{package} {version} is newer than the one KT is tested with; nothing needs to be done": (
+        "{package} {version} 比 KT 測試過的版本新，不需要處理",
+        "{package} {version} 比 KT 测试过的版本新，不需要处理",
+        "{package} {version} は KT で確認済みのものより新しいバージョンです。何もする必要はありません",
+        "{package} {version}: KT에서 테스트한 버전보다 새 버전이며, 따로 할 일은 없음",
+        "{package} {version} ist neuer als die mit KT getestete Version; du musst nichts tun",
+    ),
     "files of {package} are missing or not its own": (
         "{package} 的檔案有缺少或不是它原來的",
         "{package} 的文件有缺少或不是它原来的",

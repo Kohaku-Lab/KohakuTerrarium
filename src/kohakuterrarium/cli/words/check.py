@@ -8,6 +8,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정 폴더에 쓸 수 있음",
         "Konfigurationsordner beschreibbar",
     ),
+    "An earlier KT left libraries that nothing here needs any more ({size} MB): {names}. They do no harm. If you do not use them yourself, remove them with:": (
+        "舊版 KT 留下了一些現在用不到的函式庫（{size} MB）：{names}。留著沒有壞處。如果你自己也沒在用，可以這樣移除：",
+        "旧版 KT 留下了一些现在用不到的库（{size} MB）：{names}。留着没有坏处。如果你自己也没在用，可以这样移除：",
+        "以前の KT が入れたライブラリーのうち、もう必要のないものが残っています（{size} MB）：{names}。残っていても害はありません。自分で使っていなければ、次のコマンドで削除できます：",
+        "이전 KT가 설치한 라이브러리 중 이제 필요 없는 것이 남아 있습니다({size} MB): {names}. 그대로 두어도 해는 없습니다. 직접 쓰지 않는다면 다음 명령으로 제거하세요:",
+        "Ein früheres KT hat Bibliotheken zurückgelassen, die hier nichts mehr braucht ({size} MB): {names}. Sie schaden nicht. Wenn du sie nicht selbst verwendest, entferne sie mit:",
+    ),
     "way to the internet": (
         "連得到網際網路",
         "通往互联网",

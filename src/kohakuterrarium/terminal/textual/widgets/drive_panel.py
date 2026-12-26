@@ -5,6 +5,8 @@ actions; all user-controlled text is escaped before Textual renders it.
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from functools import partial
 from typing import Any
 
@@ -13,6 +15,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.css.query import NoMatches
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
@@ -267,6 +270,16 @@ class DriveScreen(ModalScreen[None]):
                 classes="drive-hint",
             )
 
+    def _work(self, work: Callable[[], Awaitable[None]], **how: Any) -> None:
+        """Run ``work`` beside the screen. When that closes meanwhile, nothing is left to
+        show it on."""
+
+        async def while_open() -> None:
+            with suppress(NoMatches):
+                await work()
+
+        self.run_worker(while_open, **how)
+
     def on_mount(self) -> None:
         self.query_one("#drive-container", Vertical).border_title = say("Drives")
         table = self.query_one("#drive-list", DataTable)
@@ -276,8 +289,8 @@ class DriveScreen(ModalScreen[None]):
                 f"[yellow]{say('this session has no drive runtime')}[/yellow]"
             )
             return
-        self.run_worker(self._reload, exclusive=True, group="drive-reload")
-        self.run_worker(self._watch_events, exclusive=True, group="drive-watch")
+        self._work(self._reload, exclusive=True, group="drive-reload")
+        self._work(self._watch_events, exclusive=True, group="drive-watch")
 
     async def _reload(self) -> None:
         if self._service is None:
@@ -351,7 +364,7 @@ class DriveScreen(ModalScreen[None]):
             return
         self._selected = index
         row = self._rows[index]
-        self.run_worker(
+        self._work(
             partial(self._load_detail, row["drive_id"]),
             exclusive=True,
             group="drive-detail",
@@ -416,8 +429,13 @@ class DriveScreen(ModalScreen[None]):
 
         def _on_confirm(ok: bool) -> None:
             if ok:
-                self.run_worker(
-                    self._apply_action(action_id, record.drive_id, record.revision),
+                self._work(
+                    partial(
+                        self._apply_action,
+                        action_id,
+                        record.drive_id,
+                        record.revision,
+                    ),
                     exclusive=False,
                 )
 
@@ -429,7 +447,9 @@ class DriveScreen(ModalScreen[None]):
         if not text or not (0 <= self._selected < len(self._views)):
             return
         record = self._views[self._selected].record
-        self.run_worker(self._report_progress(record.drive_id, text), exclusive=False)
+        self._work(
+            partial(self._report_progress, record.drive_id, text), exclusive=False
+        )
 
     async def _apply_action(self, action_id: str, drive_id: str, revision: int) -> None:
         if self._service is None:
@@ -496,20 +516,20 @@ class DriveScreen(ModalScreen[None]):
 
     def action_reload(self) -> None:
         if self._service is not None:
-            self.run_worker(self._reload, exclusive=True, group="drive-reload")
+            self._work(self._reload, exclusive=True, group="drive-reload")
 
     def action_cycle_filter(self) -> None:
         self._filter_idx = (self._filter_idx + 1) % len(STATUS_FILTERS)
         self._selected = 0
         if self._service is not None:
-            self.run_worker(self._reload, exclusive=True, group="drive-reload")
+            self._work(self._reload, exclusive=True, group="drive-reload")
 
     def action_cycle_scope(self) -> None:
         idx = SCOPES.index(self._scope) if self._scope in SCOPES else 0
         self._scope = SCOPES[(idx + 1) % len(SCOPES)]
         self._selected = 0
         if self._service is not None:
-            self.run_worker(self._reload, exclusive=True, group="drive-reload")
+            self._work(self._reload, exclusive=True, group="drive-reload")
 
     def action_cycle_creature(self) -> None:
         """Scope the panel to the next member of the graph."""
@@ -524,7 +544,7 @@ class DriveScreen(ModalScreen[None]):
         self._creature_id = target
         self._selected = 0
         if self._service is not None:
-            self.run_worker(self._reload, exclusive=True, group="drive-reload")
+            self._work(self._reload, exclusive=True, group="drive-reload")
 
     def action_new_goal(self) -> None:
         if self._service is None:
@@ -535,7 +555,7 @@ class DriveScreen(ModalScreen[None]):
 
     def _on_goal_submitted(self, text: str | None) -> None:
         if text:
-            self.run_worker(self._create_goal(text), exclusive=False)
+            self._work(partial(self._create_goal, text), exclusive=False)
 
     async def _create_goal(self, objective: str) -> None:
         """Create a drive with a goal, assigned to the scoped creature."""

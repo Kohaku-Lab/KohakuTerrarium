@@ -154,7 +154,13 @@ def status_cmd(args: argparse.Namespace) -> None:
 
 def leave_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
-    place.ask("leave")
-    hook = place.load().get("hook")
+    # What waits for messages must know it before KT ends the seat.
+    hook = place.update(leaving=True).get("hook")
+    try:
+        place.ask("leave")
+    except BaseException:
+        if place.path.exists():
+            place.update(leaving=False)
+        raise
     place.forget()
     print(f"You left. The hook is out of {hook}." if hook else "You left.")

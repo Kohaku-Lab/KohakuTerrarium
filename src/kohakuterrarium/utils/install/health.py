@@ -1,6 +1,7 @@
 """What is missing, does not fit or was damaged among the libraries of this KT."""
 
 import csv
+import importlib
 import importlib.metadata as metadata
 import re
 import sys
@@ -20,14 +21,16 @@ MISSING = "missing"
 UNFIT = "unfit"
 DAMAGED = "damaged"
 MOVED = "moved"
+NEWER = "newer"
 
 _LIBRARY = re.compile(r"\.(py|pyd|so|dll|dylib)$")
+_MODULE = re.compile(r"\.(py|pyd|so)$")
 _TESTS = {"test", "tests"}
 
 
 @dataclass(frozen=True)
 class Fault:
-    """One package that keeps KT from working, and why."""
+    """One package that keeps KT from working, and why; a ``NEWER`` one does not yet."""
 
     package: str
     kind: str
@@ -73,6 +76,43 @@ def _needs(package: metadata.Distribution, extras: set[str]) -> Iterator[Require
             yield need
 
 
+def _is_newer(need: Requirement, version: str) -> bool:
+    """Whether ``version`` is only above what KT is tested with.
+
+    ``~=`` in the line of ``pyproject.toml`` says that a newer version breaks KT.
+    """
+    if any(spec.operator == "~=" for spec in need.specifier):
+        return False
+    failed = {
+        spec.operator for spec in need.specifier if not spec.contains(version, True)
+    }
+    return failed <= {"<", "<="}
+
+
+def _modules(package: metadata.Distribution) -> set[str]:
+    """The topmost modules of ``package``, also those in a folder that several share."""
+    paths = [file.parts for file in package.files or () if _MODULE.search(file.name)]
+    folders = {parts[:-1] for parts in paths if parts[-1] == "__init__.py"}
+    top = {f for f in folders if not any(f[:n] in folders for n in range(1, len(f)))}
+    top |= {(parts[0].partition(".")[0],) for parts in paths if len(parts) == 1}
+    return {
+        ".".join(parts)
+        for parts in top
+        if not any(name in _TESTS or name.startswith("_") for name in parts)
+    }
+
+
+def _imports(package: metadata.Distribution) -> bool:
+    """Whether the modules of ``package`` can be loaded; false when it names none."""
+    names = sorted(_modules(package))
+    try:
+        for name in names:
+            importlib.import_module(name)
+    except Exception:
+        return False
+    return bool(names)
+
+
 def _is_put_here() -> bool:
     """Whether an installer laid this code, rather than a checkout."""
     here = Path(__file__).resolve()
@@ -92,7 +132,8 @@ def faults() -> list[Fault]:
     """Every package in the way of this KT, itself included; reads their file lists.
 
     How well the libraries of a library fit is left to them: only what KT asks for itself
-    can be ``UNFIT``. ``MOVED``: the folder has another name than when KT was installed.
+    can be ``UNFIT``, or ``NEWER`` when it is only above KT's limit and can be loaded.
+    ``MOVED``: the folder has another name than when KT was installed.
     """
     own = _installed(NAME)
     if own is None:
@@ -120,7 +161,9 @@ def faults() -> list[Fault]:
             fits = need.specifier.contains(package.version, prereleases=True)
             if parent is own and not fits:
                 specifier = str(need.specifier)
-                found[key[0]] = Fault(need.name, UNFIT, package.version, specifier)
+                newer = _is_newer(need, package.version) and _imports(package)
+                kind = NEWER if newer else UNFIT
+                found[key[0]] = Fault(need.name, kind, package.version, specifier)
             elif not _is_whole(package):
                 found.setdefault(key[0], Fault(need.name, DAMAGED, package.version))
     return sorted(
@@ -128,4 +171,4 @@ def faults() -> list[Fault]:
     )
 
 
-__all__ = ["DAMAGED", "MISSING", "MOVED", "UNFIT", "Fault", "faults"]
+__all__ = ["DAMAGED", "MISSING", "MOVED", "NEWER", "UNFIT", "Fault", "faults"]

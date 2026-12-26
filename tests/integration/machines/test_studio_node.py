@@ -184,6 +184,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert await ask("sessions.questions_since", name=sid) == {}
     await ask("sessions.decline_question", name=sid, question="gone")
+    late = {"action": "submit", "values": {"text": "Blue"}, "ts": 1.0}
+    assert not await ask("sessions.answer_question", name=sid, question="gone", **late)
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
@@ -191,6 +193,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
     assert await ask("creatures.running_jobs") == 0
+    assert await ask("creatures.left_running") == []
+    assert await ask("creatures.end_left_running", left_id="gone") is None
     await ask("creatures.reload_credentials")
 
     # What it has said.

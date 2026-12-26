@@ -130,13 +130,13 @@ export const answerActions = {
 
   _sendAnswer(eventId, entry) {
     const { tab, answer } = entry
-    if (this.machineAwayAt(tab)) {
+    if (this.machineAwayAt(tab) || this._isOffSocket(tab)) {
       this._letAnswerWait(eventId, entry)
       entry.handing ??= this._handOver(eventId, entry).finally(() => (entry.handing = null))
       return
     }
     const linked = this._ws?.readyState === WebSocket.OPEN && !serverSilent.value
-    if (!linked || this._isOffSocket(tab)) return this._letAnswerWait(eventId, entry)
+    if (!linked) return this._letAnswerWait(eventId, entry)
     entry.socket = this._ws
     delete this.answersOut[eventId]
     const message = this._findWidgetMessage(tab, eventId)
@@ -145,14 +145,19 @@ export const answerActions = {
     this._socketWatch?.sent()
   },
 
-  /** Give the server an answer to hold for a machine that is away; what fails is tried again. */
+  /**
+   * Give the server an answer for a creature that no connection of this page reaches; it holds
+   * one for a machine that is away. What fails is tried again.
+   */
   async _handOver(eventId, entry) {
     try {
       const frames = [frameOf(eventId, entry)]
       const { waiting } = await terrariumAPI.sendAnswers(this._instanceGraphId, entry.tab, frames)
       if (this._answers?.get(eventId) !== entry) return
-      if (waiting.length) this._noteHeld(eventId, entry, waiting[0].machine)
-      else this._settleAnswer(eventId)
+      if (waiting.length) return this._noteHeld(eventId, entry, waiting[0].machine)
+      const message = this._findWidgetMessage(entry.tab, eventId)
+      if (message) message.answerWaits = false
+      this._settleAnswer(eventId)
     } catch (err) {
       console.warn("Answer not handed over:", err)
       this._planReview()

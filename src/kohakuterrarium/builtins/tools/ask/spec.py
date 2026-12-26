@@ -79,6 +79,19 @@ _GIT_WORDS = re.compile(
 )
 
 
+# A note that asks for words beside the choice, such as "say in a remark who pays".
+_ASKS_WORDS = re.compile(
+    r"\b(?:say|tell|write|add|give|name|put|state|leave|enter)\b[^.;\n]{0,60}"
+    r"\b(?:remarks?|comments?|in (?:your own )?words|in the (?:text )?(?:field|box))\b"
+    r"|\b(?:remark|comment)[^.;\n]{0,30}\b(?:say|tell|who|which|what|how)\b"
+    r"|(?:備註|备注|附註|附注|留言|註明|注明)"
+    r"|コメント(?:に|で|欄)|備考|ひとこと"
+    r"|(?:의견|메모|비고|댓글)(?:에|란|으로|로)"
+    r"|\b(?:Bemerkung|Anmerkung|Kommentar)\b",
+    re.IGNORECASE,
+)
+
+
 def left_out(args: dict[str, Any]) -> str:
     """What the asker may have forgotten in the work it hands in, "" for nothing.
 
@@ -194,10 +207,21 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
         option = {"id": str(number), "label": name}
         if note := str(one.get("note") or one.get("description") or "").strip():
             option["description"] = note
+        if remark := _remark(one.get("remark"), note):
+            option["remark"] = remark
         if show := await shown_items(_entries(one.get("show")), shelf, question_id):
             option["show"] = show
         found.append(option)
     return found
+
+
+def _remark(raw: Any, note: str) -> str:
+    """What the user should say in words with an option, "" for nothing."""
+    if isinstance(raw, str) and raw.strip().lower() not in ("true", "false"):
+        return _line(raw)
+    if raw is False or str(raw).lower() == "false":
+        return ""
+    return _line(note) if raw or _ASKS_WORDS.search(note) else ""
 
 
 def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:

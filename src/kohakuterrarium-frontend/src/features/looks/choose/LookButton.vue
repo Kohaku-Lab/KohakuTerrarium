@@ -29,6 +29,10 @@ const { t } = useI18n()
   background: none;
   cursor: pointer;
 }
+/* The mark of KT is a tile. */
+.look-button:has(> img) {
+  border-radius: 22.5%;
+}
 .look-button:hover {
   box-shadow: 0 0 0 2px var(--kg-mark-iolite, var(--kg-ink-iolite));
 }
