@@ -128,7 +128,7 @@ def test_a_file_already_in_the_folder_is_left_alone(tmp_path):
     "name, content",
     [
         ("notes.txt", "hello"),
-        ("plan.kohakutr.bak", "hello"),
+        ("plan.kohakutr.bak", _database),
         ("plan", "hello"),
         ("fake.kohakutr", "this is not sqlite" * 50),
         ("gone.kohakutr", None),
@@ -140,8 +140,8 @@ def test_what_is_no_session_is_refused_and_leaves_nothing(tmp_path, name, conten
     source, sessions = tmp_path / "downloads" / name, tmp_path / "sessions"
     source.parent.mkdir(exist_ok=True)
     sessions.mkdir()
-    if content is Path.mkdir:
-        source.mkdir()
+    if callable(content):
+        content(source)
     elif content:
         source.write_text(content)
     with pytest.raises(SessionImportError):

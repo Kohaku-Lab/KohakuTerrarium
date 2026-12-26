@@ -68,7 +68,7 @@ def test_without_being_asked_for_they_stay(tmp_path):
 
 
 def test_the_artifacts_of_a_session_on_its_own_go(tmp_path):
-    alone, other = _save(tmp_path, "alone"), _save(tmp_path, "other")
+    alone, other = _save(tmp_path, "alone"), _save(tmp_path, "alone-2")
     _copy(other, tmp_path / "fork.kohakutr", "fork")
     _delete(alone)
     assert not artifacts_folder(alone).exists()
