@@ -58,7 +58,9 @@ gems/
 - A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the
   last such one (`GemState.looked_at`), so that it does not have to ask: what runs and
   which sessions have something new (`Manage.glance`), and what was committed and written in
-  every project, on each machine (`Manage.changed`, `studio/manage/changed/`).
+  every project, on each machine (`Manage.changed`, `studio/manage/changed/`). What KT could
+  not find out is told as not known, never left out, and told once it is known: the time stays
+  where it was, and for a machine that did not answer in `GemState.silent`.
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.

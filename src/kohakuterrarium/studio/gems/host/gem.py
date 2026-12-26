@@ -8,7 +8,7 @@ from typing import Any, Callable
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.gems.host.desk import Desk
+from kohakuterrarium.studio.gems.host.desk import Around, Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
 from kohakuterrarium.studio.gems.host.traces import left_behind
 from kohakuterrarium.studio.gems.host.turn import TurnReport, cost_of, run_turn
@@ -458,7 +458,7 @@ class LivingGem:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news, began = self._news(state.news_seen), time.time()
         self.desk.wrote = {e["path"] for e in news if is_letter(e)}
-        replaced, shortened = "", 0
+        replaced, shortened, around = "", 0, Around()
         try:
             creature = await self.session.ready()
             if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
@@ -467,10 +467,8 @@ class LivingGem:
             # News alone do not have it look at everything.
             looks = not news or not OF_ITS_DAY.isdisjoint(reasons)
             looked_at = state.looked_at or state.last_end
-            around, changed = ("", ""), []
             if looks and looked_at is not None:
-                around = await self.desk.around(looked_at)
-                changed = await self.desk.changed(looked_at)
+                around = await self.desk.look_around(looked_at)
             text = wake_text(
                 self.gem,
                 now=now,
@@ -481,10 +479,10 @@ class LivingGem:
                 states=await self._session_states(),
                 held=self.places.tell_held(),
                 shortened=bool(shortened),
-                changed=changed,
+                changed=around.projects,
                 looked_at=looked_at,
                 unopened=self.folder.results.unopened(),
-                around=around,
+                around=(around.runs, around.sessions),
                 language=await self.desk.language(),
             )
             if replaced:
@@ -515,8 +513,8 @@ class LivingGem:
             self._failed(report.error, reasons)
         else:
             state.failures, state.unfinished, state.error = 0, kept, ""
-            if report.outcome == "done" and looks:
-                state.looked_at = now
+            if report.outcome == "done" and looks and around.whole:
+                state.looked_at, state.silent = now, around.silent
             state.news_seen = max(state.news_seen, told)
             state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()
