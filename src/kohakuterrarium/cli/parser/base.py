@@ -25,8 +25,8 @@ _MISTAKES = (
     ("argument {name}: invalid {kind} value: '{value}'", "{name} cannot be '{value}'."),
 )
 _CHOICE = re.compile(
-    r"argument (?P<name>\S+): invalid choice: '(?P<value>.*?)' "
-    r"\(choose from (?P<choices>.*)\)",
+    r"argument (?P<name>\S+): invalid choice: '(?P<value>.*?)'"
+    r"(?:, maybe you meant '.*?'\?)? \(choose from (?P<choices>.*)\)",
     re.DOTALL,
 )
 

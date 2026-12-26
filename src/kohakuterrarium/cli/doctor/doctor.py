@@ -10,6 +10,8 @@ config and what is open are listed after the checks and change nothing about it.
 import asyncio
 import importlib
 import importlib.util
+import platform
+import sys
 
 from kohakuterrarium import validate
 from kohakuterrarium.cli.entry.window import installed_app, window_missing
@@ -104,6 +106,17 @@ def _compiled_packages() -> str:
             "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
         )
     return ", ".join(loaded)
+
+
+def _fault_of_python() -> list[str]:
+    """A line about a fault of this version of Python that keeps KT from starting."""
+    if not (3, 15) <= sys.version_info < (3, 15, 2):
+        return []
+    text = (
+        "Python {version} has a fault that can keep KT from starting now and then. "
+        "Python 3.15.2 and newer do not have it."
+    )
+    return [say(text, version=platform.python_version())]
 
 
 def _window() -> str:
@@ -300,7 +313,7 @@ def doctor_cli(
             line += f"  {detail}"
         print(line)
         all_ok = all_ok and ok
-    for line in newer_lines(newer):
+    for line in _fault_of_python() + newer_lines(newer):
         print(f" ! {line}")
     for warning in warnings:
         print(f" ! {told(warning, WORDS, say)}")

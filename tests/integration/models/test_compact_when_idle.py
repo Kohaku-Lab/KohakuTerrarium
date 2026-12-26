@@ -50,9 +50,10 @@ class _World:
         await self.settled()
 
     async def settled(self) -> None:
-        # The watch works a while before it starts a compaction or waits again.
+        # The watch works a while before it starts a compaction or waits again, partly in
+        # threads: on a computer with much to do both it and this take longer.
         for _ in range(40):
-            await asyncio.sleep(0.005)
+            await asyncio.to_thread(time.sleep, 0.005)
             await self.agent.compact_manager.wait_for_current()
 
     def compactions(self) -> list[dict]:
