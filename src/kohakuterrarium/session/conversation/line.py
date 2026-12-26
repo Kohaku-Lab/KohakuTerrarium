@@ -25,7 +25,7 @@ from kohakuterrarium.session.history.settled import (
     settled_answers,
 )
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
-from kohakuterrarium.session.history.told import JOB_TOLD
+from kohakuterrarium.session.history.told import JOB_TOLD, OWED, ended_jobs
 from kohakuterrarium.session.store.events.carried import is_repeated
 from kohakuterrarium.session.store.events.digest import COMPACT_TYPES, job_of
 from kohakuterrarium.session.store.records.conversation.lines import (
@@ -44,6 +44,8 @@ _REWRITES = frozenset({*COMPACT_TYPES, REWOUND_EVENT, "context_cleared"})
 _OF_A_CALL = frozenset({"tool_call", "tool_result", JOB_TOLD})
 _WORDS = frozenset({"text_chunk", "assistant_message"})
 _NOWHERE = None, None
+# How many answers back the end of a job may stand that no message tells yet.
+_ANSWERS_BACK = 3
 # The answer to a call that nobody finished.
 LOST = "Interrupted: Interrupted by session resume"
 
@@ -98,6 +100,19 @@ def _tells_of(message: dict, turn: int) -> bool:
         return False
     inputs = compact_source_path_from_event(message.get("metadata") or {})
     return inputs is None or any(one >= turn for one, _ in inputs)
+
+
+def _answers_back(lines: Lines, name: str, line: SavedLine) -> int:
+    """The newest event that the log had some answers before the end of ``line``."""
+    row, left = line.row, _ANSWERS_BACK
+    while before := row["of"]:
+        last = row["pieces"][-1] if row["pieces"] else None
+        left -= isinstance(last, dict) and last["role"] == "assistant"
+        if not left:
+            break
+        if (row := lines.head(name, before)) is None:
+            return line.row["after"]
+    return row["after"]
 
 
 class SavedLines:
@@ -287,6 +302,7 @@ class SavedLines:
             and event["event_id"] in live
             and str(event.get("tool_call_id") or job_of(event)) in waiting
         }
+        untold = self._untold(line, live)
         held = {
             (metadata.get("turn_index"), metadata.get("branch_id"))
             for message in line.messages
@@ -306,6 +322,8 @@ class SavedLines:
                 event["event_id"] > after
                 or event.get("type") in _OF_A_CALL
                 and job_of(event) in asked
+                or event.get(OWED)
+                and job_of(event) in untold
             )
         ]
         behind = _without_words_of(line, behind)
@@ -316,6 +334,25 @@ class SavedLines:
         changed = [len(messages) - 1] if messages and len(joined) < len(rest) else []
         found = self._prepared(line, [*messages, *joined], view)
         return {**found, "changed": changed}
+
+    def _untold(self, line: SavedLine, live: Collection[int]) -> set[str]:
+        """The jobs whose end came while the model wrote, and that no message tells."""
+        begun, after = _answers_back(self._lines, self._name, line), line.row["after"]
+        ended = {
+            job_of(event)
+            for event in self.events
+            if event.get(OWED)
+            and begun < event["event_id"] <= after
+            and event["event_id"] in live
+            and not is_repeated(event)
+        }
+        if not ended:
+            return ended
+        known = [one.get("metadata") or {} for one in line.messages]
+        told = {str(job) for one in known for job in one.get("job_ids") or ()}
+        told |= {str(one["job_id"]) for one in known if one.get("job_id")}
+        rows = [event for event in self.events if event["event_id"] in live]
+        return ended - told - ended_jobs(rows)
 
     def _rest(
         self, messages: list[dict], behind: list[dict], view: dict[int, int]
@@ -390,7 +427,9 @@ def read_log_end(
     if any((chosen or {}).get(turn, branch) != branch for turn, branch in path):
         return None
     line = store.lines.read(name, number)
-    begun = _begun_before(store.lines, name, line)
+    begun = min(
+        _begun_before(store.lines, name, line), _answers_back(store.lines, name, line)
+    )
     awaited = awaited_answers([one.get("metadata") or {} for one in line.messages])
     with store.digest_lock:
         floor = digest.seq_floor(begun)

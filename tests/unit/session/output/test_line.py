@@ -8,7 +8,9 @@ import pytest
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.sessions.live_copy import copy_of_live
 from tests.unit.session.readonly.files import damage
 
 QUESTIONS = [f"question {number}" for number in range(8)]
@@ -106,6 +108,34 @@ async def test_what_lies_before_a_new_beginning_is_not_needed(tmp_path, change):
     with closing(SessionStore(tmp_path / "s.kohakutr")) as store:
         assert _saved(store) == said
     assert await _resumed(tmp_path) == said
+
+
+async def test_a_compaction_while_a_turn_opens_loses_no_question(tmp_path):
+    """It ends when the log has the question already and the conversation does not."""
+    killed = tmp_path / "killed"
+
+    class Compacts(BasePlugin):
+        name = "compacts"
+
+        async def on_event(self, event=None):
+            if event.content != "one more":
+                return
+            assert agent.compact_manager.trigger_compact()
+            await agent.compact_manager.wait_for_current()
+            await agent._session_output.drain()
+            agent.session_store.flush()
+            copy_of_live(tmp_path, killed)
+
+    async with Terrarium() as engine:
+        agent = await _creature(engine, tmp_path)
+        agent.compact_manager._llm = ScriptedLLM(["what was said"])
+        for text in QUESTIONS:
+            await agent.run(text)
+        await agent.add_plugin(Compacts())
+        await agent.run("one more")
+    said = await _resumed(killed)
+    assert "what was said" in str(said)
+    assert [text for _, text in said].count("one more") == 1, said
 
 
 async def test_half_an_answer_is_told_once_after_a_restart(tmp_path):

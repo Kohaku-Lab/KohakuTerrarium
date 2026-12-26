@@ -32,13 +32,22 @@ class Moments:
         self._seen: list[tuple[int, object]] = []
         self._into: Path | None = None
         self._one_at_a_time = threading.Lock()
+        # Whether rows are committed as they are written, not some of them together.
+        self.one_by_one = False
         opened = HeldWrites.open
 
         def watched(writes, vault) -> None:
             opened(writes, vault)
             vault.batch = self._watched(writes, vault)
 
+        soon, at_once = HeldWrites.soon, HeldWrites.at_once
         monkeypatch.setattr(HeldWrites, "open", watched)
+
+        def soon_or_now(writes):
+            now = self.one_by_one and not writes.holding
+            return (at_once if now else soon)(writes)
+
+        monkeypatch.setattr(HeldWrites, "soon", soon_or_now)
         for name in ("add", "update", "remove"):
             monkeypatch.setattr(registry.LiveSessions, name, self._after(name))
 
