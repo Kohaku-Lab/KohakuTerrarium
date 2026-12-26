@@ -1,7 +1,9 @@
 """Choose the systems, Python versions and optional jobs of one CI run.
 
-GitHub gives an organisation few macOS runners at a time, so a pull request or
-a push to main takes one macOS test job, and the scheduled run takes them all.
+A pull request or a push to main runs every test on each system with one Python; the
+scheduled runs and those by hand take every version, and Linux on ARM. GitHub gives an
+organisation few macOS runners at a time, so the other versions on macOS come with
+these alone.
 A pull request takes the website job only when it can change the website. What changes
 the docs, the website and the drawings alone takes only the jobs that read them.
 The choices are printed as GitHub Actions outputs.
@@ -9,13 +11,28 @@ The choices are printed as GitHub Actions outputs.
 
 import argparse
 import json
+import tomllib
 from pathlib import Path
 
-PYTHONS = ("3.12", "3.13", "3.14")
-MACOS_DEFAULT_PYTHON = "3.13"
+# The versions of Python that CI tests on each system.
+PYTHONS = {
+    "ubuntu-latest": ("3.12", "3.13", "3.14"),
+    "windows-latest": ("3.12", "3.13", "3.14"),
+    "macos-latest": ("3.12", "3.13", "3.14"),
+    # Where the runtime and the packages for it are built.
+    "ubuntu-22.04-arm": ("3.13",),
+}
+# What a push takes; the rest comes with a full run.
+AT_A_PUSH = ("ubuntu-latest", "windows-latest", "macos-latest")
+MAIN_PYTHON = "3.13"
 # How many jobs share the tests of one Python version, so that each ends in about
 # eight minutes; see scripts/ci_parts.py.
-PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
+PARTS = {
+    "ubuntu-latest": 2,
+    "windows-latest": 5,
+    "macos-latest": 3,
+    "ubuntu-22.04-arm": 2,
+}
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
 CI_PATHS = (".github/workflows/ci.yml", "scripts/ci_matrix.py")
@@ -34,23 +51,54 @@ SITE_PATHS = (
     "src/kohakuterrarium-frontend/src/state/sessions/members/",
     *CI_PATHS,
 )
+# What can come out otherwise with another version of Python: how CI installs and
+# tests, and the packages that these tables of pyproject.toml name.
+EVERY_PYTHON_PATHS = (*CI_PATHS, ".github/actions/", "scripts/ci_")
+PACKAGES = ("dependencies", "optional-dependencies", "requires-python")
+PROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 # What these hold runs nowhere in KT; the tests that read it are found by
 # scripts/ci_parts.py.
 BESIDE_THE_CODE = ("docs/", "site/", "art/")
 
 
-def python_cells(event: str) -> list[dict[str, str]]:
+def other_packages(before: Path | None) -> bool:
+    """Return whether pyproject.toml asks for other packages than the one ``before``.
+
+    One that cannot be read counts as other.
+    """
+    try:
+        was, now = (
+            tomllib.loads(file.read_text(encoding="utf-8"))["project"]
+            for file in (before, PROJECT)
+        )
+    except (AttributeError, KeyError, OSError, ValueError):
+        return True
+    return any(was.get(name) != now.get(name) for name in PACKAGES)
+
+
+def every_python(changed: list[str] | None, before: Path | None) -> bool:
+    """Return whether a push has to take the other versions of Python too."""
+    if changed is None or _names(changed, EVERY_PYTHON_PATHS):
+        return True
+    return PROJECT.name in changed and other_packages(before)
+
+
+def python_cells(event: str, others: bool = False) -> list[dict[str, str]]:
     """Return the ``{os, python-version, part}`` cells of the test job.
 
-    GitHub runs 20 jobs of an organisation at once and takes the first ones first, so
-    every system comes before the other versions of Python.
+    The systems of ``AT_A_PUSH`` run every test, on ``MAIN_PYTHON``. All the rest comes
+    with a full run, and their other versions but for macOS with ``others``. GitHub runs 20
+    jobs of an organisation at once and takes the first ones first, so they come last.
     """
-    cells = [("ubuntu-latest", "3.13"), ("windows-latest", "3.13")]
-    macos = PYTHONS if event in FULL_EVENTS else (MACOS_DEFAULT_PYTHON,)
-    cells += [("macos-latest", version) for version in macos]
-    # pythonnet (the pywebview Windows backend) has no 3.14 wheel.
-    cells += [("windows-latest", "3.12")]
-    cells += [("ubuntu-latest", version) for version in PYTHONS if version != "3.13"]
+    full = event in FULL_EVENTS
+    cells = [(system, MAIN_PYTHON) for system in AT_A_PUSH]
+    cells += [
+        (system, version)
+        for system, versions in PYTHONS.items()
+        for version in versions
+        if (system, version) not in cells
+        and (full or (others and system in ("ubuntu-latest", "windows-latest")))
+    ]
     return [
         {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}
         for os, version in cells
@@ -66,6 +114,10 @@ def touches(event: str, changed: list[str] | None, paths: tuple[str, ...]) -> bo
     """
     if event != "pull_request" or changed is None:
         return True
+    return _names(changed, paths)
+
+
+def _names(changed: list[str], paths: tuple[str, ...]) -> bool:
     return any(path.startswith(paths) for path in changed)
 
 
@@ -77,6 +129,12 @@ def shell_systems(event: str, changed: list[str] | None) -> list[str]:
     if touches(event, changed, SHELL_PATHS):
         return [*SHELLS, "macos-latest"]
     return list(SHELLS)
+
+
+def browser_systems(event: str) -> list[str]:
+    """Return the systems whose jobs open a real browser."""
+    arm = [system for system in PYTHONS if system.endswith("-arm")]
+    return ["ubuntu-latest", *(arm if event in FULL_EVENTS else ())]
 
 
 def what_runs(event: str, changed: list[str] | None, superseded: bool) -> str:
@@ -99,6 +157,9 @@ def main() -> None:
         "--changed-files", type=Path, help="File with one changed path per line."
     )
     parser.add_argument(
+        "--project-before", type=Path, help="The pyproject.toml before the change."
+    )
+    parser.add_argument(
         "--macos-only", action="store_true", help="For a run on a Mac of our own."
     )
     parser.add_argument(
@@ -113,8 +174,9 @@ def main() -> None:
     runs = what_runs(args.event, changed, args.superseded)
     outputs = {
         "runs": runs,
-        "tests": python_cells(args.event),
+        "tests": python_cells(args.event, every_python(changed, args.project_before)),
         "shells": shell_systems(args.event, changed),
+        "browsers": browser_systems(args.event),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }
     if args.macos_only:
