@@ -1,6 +1,7 @@
 """Give the conversations of a session their rows."""
 
 from collections.abc import Callable
+from functools import partial
 
 from kohakuterrarium.session.conversation.older.rows import line_before_rows
 from kohakuterrarium.session.conversation.older.runs import runs_before_rows
@@ -18,13 +19,16 @@ from kohakuterrarium.utils.progress import counted_work, report_progress
 logger = get_logger(__name__)
 
 
-def _teller() -> Callable[[float], None]:
-    """Tells of each hundredth of the work on one creature that is over."""
+def _teller(creatures: int) -> Callable[[int, float], None]:
+    """Tells of each hundredth of the work on all ``creatures`` that is over.
+
+    It is told how many of them are done, and the share of the next one.
+    """
     told = 0
 
-    def tell(share: float) -> None:
+    def tell(done: int, share: float) -> None:
         nonlocal told
-        if (now := int(100 * share)) > told:
+        if (now := int(100 * (done + share) / creatures)) > told:
             told = now
             report_progress("migrating", told, 100)
 
@@ -39,12 +43,14 @@ def give_rows(store: SessionStore) -> list[str]:
     """
     saved = saved_agents(store)
     changed = []
-    for agent in dict.fromkeys([*saved, *(store.meta.get("agents") or ())]):
-        report_progress("migrating")
+    agents = list(dict.fromkeys([*saved, *(store.meta.get("agents") or ())]))
+    tell = _teller(len(agents))
+    for done, agent in enumerate(agents):
+        tell(done, 0)
         if store.lines.last(agent):
             continue
         try:
-            with counted_work(_teller()):
+            with counted_work(partial(tell, done)):
                 line_before_rows(store, agent, store.get_events(agent))
         except Exception as error:
             if isinstance(error, (OSError, KohakuVaultError)) and not is_damage(error):
@@ -61,6 +67,8 @@ def give_rows(store: SessionStore) -> list[str]:
             continue
         if unreadable_rows(store, agent):
             changed.append(agent)
+    if agents:
+        tell(len(agents), 0)
     runs_before_rows(store)
     for agent in saved:
         forget_whole(store.state, store.conversation, agent)

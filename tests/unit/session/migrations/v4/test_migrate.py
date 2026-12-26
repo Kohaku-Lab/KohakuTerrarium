@@ -381,13 +381,13 @@ def test_migration_reports_each_phase_and_its_row_count(tmp_path):
     phases = [report[0] for report in seen]
     assert phases[0] == "copying" and phases[-1] == "compacting"
     rows = [r for r in seen if r[0] == "migrating" and r[2] is not None]
-    # First the events are counted, then the work on each conversation in hundredths.
+    # First the events are counted, then the work on the conversations in hundredths.
     parts = [[]]
     for _, done, total in (report[:3] for report in rows):
         if parts[-1] and done <= parts[-1][-1][0]:
             parts.append([])
         parts[-1].append((done, total))
-    assert len(parts) == 1 + 2
+    assert len(parts) == 2
     for part in parts:
         [total] = {total for _, total in part}
         assert part[-1][0] == total > 20
