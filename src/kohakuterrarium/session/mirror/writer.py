@@ -1,7 +1,6 @@
 """The host's end of a mirrored session: write what its machine sends into a file."""
 
 import shutil
-from collections import deque
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -23,7 +22,6 @@ from kohakuterrarium.session.mirror.files import (
     MirrorFilesMixin,
     delete_database,
     is_file_name,
-    write_waiting,
 )
 from kohakuterrarium.session.mirror.metadata import MirrorMetadataMixin
 from kohakuterrarium.session.mirror.owners import MirrorOwnersMixin
@@ -31,6 +29,7 @@ from kohakuterrarium.session.mirror.parts import MirrorPartsMixin
 from kohakuterrarium.session.run_sync.receive import RunReceiver
 from kohakuterrarium.session.state_sync.receive import StateReceiver
 from kohakuterrarium.session.store.records.conversation.key_order import event_in_order
+from kohakuterrarium.session.store.lifecycle.alone import write_alone
 from kohakuterrarium.session.sync.wire import NAMESPACE, event_ends
 from kohakuterrarium.utils.logging import get_logger
 
@@ -125,7 +124,7 @@ class SessionMirrorWriter(
             )
             if not isinstance(body.get("meta"), dict):
                 logger.warning("session-sync mirror: bad meta for %s", session_id)
-            elif gone or self._opens(session_id):
+            elif gone or (self._opens(session_id) and not self._is_taken(session_id)):
                 self._apply_meta(session_id, body, msg.sender_node)
             else:
                 self._late.keep(session_id, "meta", (body, msg.sender_node))
@@ -172,17 +171,12 @@ class SessionMirrorWriter(
             event_type = data.get("type", "")
             # SessionStore re-stamps the event type; preserve all other payload data.
             payload = {k: v for k, v in data.items() if k not in ("type",)}
+            event = agent, event_type, payload
             if not self._opens(session_id):
-                self._late.keep(session_id, "event", (agent, event_type, payload))
-                self.on_event(session_id, event_type)
-                return
-            store = self.store_for(session_id)
-            waiting = self._waiting.setdefault(store, deque())
-            waiting.append((agent, event_type, payload))
-            await store.run(write_waiting, store, waiting)
-            # Stamp origin only after persistence; the first stamp wins.
-            if sender:
-                store.meta.setdefault("on_node", sender)
+                self._late.keep(session_id, "event", (event, sender))
+            elif await self._write_event(session_id, event, sender) and sender:
+                # Stamp origin only after persistence; the first stamp wins.
+                self.store_for(session_id).meta.setdefault("on_node", sender)
             self.on_event(session_id, event_type)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
@@ -197,8 +191,8 @@ class SessionMirrorWriter(
         A worker whose session another machine has now is told which part to send.
         """
         if session_id in self._late:
-            # Raises while it cannot be opened: the worker asks again.
-            self.store_for(session_id)
+            # Raises while it cannot be written: the worker asks again.
+            self._bring_late(session_id)
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)
@@ -214,7 +208,7 @@ class SessionMirrorWriter(
             return
         try:
             store = self.store_for(session_id)
-            await store.run(keep_channel_message, store, body)
+            await store.run(write_alone, store, keep_channel_message, store, body)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
                 "session-sync mirror: channel message failed for %s", session_id

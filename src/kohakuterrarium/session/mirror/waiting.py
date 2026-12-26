@@ -1,0 +1,75 @@
+"""Events for the host's copy of a session, from their arrival until they are written."""
+
+from collections import deque
+from collections.abc import Iterable
+from typing import Any
+
+from kohakuterrarium.core.memory.team.board import keep_from_events
+from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import write_alone
+
+# The agent, the type and the data of an event.
+Event = tuple[str, str, dict[str, Any]]
+
+# How many are written at once.
+_WRITE_BATCH = 256
+
+
+class WaitingEvents:
+    """The events for one open ``store``, in their order.
+
+    Every event has a :meth:`write` of its own, which writes all that wait, up to a limit.
+    Once one was refused, the store writes none of them any more.
+    """
+
+    def __init__(self, store: SessionStore) -> None:
+        self._store = store
+        self._events: deque[Event] = deque()
+        self._refused = False
+
+    def __len__(self) -> int:
+        return len(self._events)
+
+    def add(self, event: Event) -> None:
+        self._events.append(event)
+
+    def write(self) -> None:
+        """Write what waits (requires blocking).
+
+        Raises :class:`SessionLockedError` when somebody else has the file open to write,
+        or wrote there since this store counts its events.
+        """
+        if self._refused:
+            raise SessionLockedError(f"Not written to {self._store.path}")
+        if not self._events:
+            return
+        try:
+            write_alone(self._store, self._write)
+        except SessionLockedError:
+            self._refused = True
+            raise
+
+    def _write(self) -> None:
+        events = [self._events[at] for at in range(min(len(self), _WRITE_BATCH))]
+        write_events(self._store, events)
+        for _ in events:
+            self._events.popleft()
+
+    def take_all(self) -> list[Event]:
+        """What was not written, which does not wait here any more."""
+        left = list(self._events)
+        self._events.clear()
+        return left
+
+
+def write_events(store: SessionStore, events: Iterable[Event]) -> None:
+    """Append events, unless somebody else has written behind those that ``store`` knows."""
+    events = list(events)
+    if any(map(store.is_behind, {agent for agent, *_ in events})):
+        raise SessionLockedError(f"Somebody else has written to {store.path}")
+    store.append_together(events)
+    keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
+
+
+__all__ = ["Event", "WaitingEvents", "write_events"]

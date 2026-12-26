@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from contextlib import closing
 
 import pytest
 
@@ -184,4 +185,50 @@ async def test_a_session_its_worker_no_longer_runs_leaves_the_list():
             await follow_sessions(service)
             assert set(registry) == {kept.graph_id, "elsewhere"}
         finally:
+            await engine.shutdown()
+
+
+@pytest.mark.parametrize("taken_over", [False, True])
+async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
+    tmp_path, taken_over
+):
+    """Fault: ``kt resume --here`` goes on with a session whose machine still sends its
+    last records, and one takes the place of the other in the file."""
+    async with laboratory("w1") as (host, worker):
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        engine = Terrarium()
+        attacher = WorkerSessionAttacher(engine, worker, session_dir=tmp_path / "w1")
+        store = SessionStore(str(tmp_path / "w1" / "s1.kohakutr"))
+        store.init_meta("s1", "agent", "/c", "/w", ["alice"])
+
+        def say(where, text):
+            where.append_event("alice", "text", {"content": text})
+
+        def said():
+            with closing(SessionStore.open_readonly(mirror.path_of("s1"))) as copy:
+                return [event["content"] for event in copy.get_events("alice")]
+
+        try:
+            engine._session_stores["s1"] = store
+            say(store, "there")
+            await wait_until(lambda: mirror.path_of("s1").exists() and said())
+            here = SessionStore(mirror.path_of("s1"), writer_lock=True)
+            if taken_over:
+                # The machine sends what it has besides as a part of its own.
+                here.meta["on_node"] = "_host"
+            say(here, "here")
+            here.flush()
+            say(store, "the last there")
+            await asyncio.sleep(0.5)
+            say(here, "and here again")
+            here.close(update_status=False)
+            told = ["there", "here", "and here again"]
+            if not taken_over:
+                told.append("the last there")
+                await wait_until(lambda: told[-1] in said(), timeout=10)
+            assert said() == told
+        finally:
+            attacher.close_all()
+            mirror.close()
+            store.close()
             await engine.shutdown()

@@ -1,22 +1,23 @@
 """The files of the mirrors a host keeps, and which of them are open."""
 
 import asyncio
-from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.core.memory.team.board import keep_from_events
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.machines.parts import PARTS_FOLDER, is_part
 from kohakuterrarium.session.mirror.late import LateMessages
 from kohakuterrarium.session.mirror.left_open import Unused
+from kohakuterrarium.session.mirror.waiting import WaitingEvents, write_events
 from kohakuterrarium.session.occupancy.registry import is_replaced
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.run_state import read_lifecycle
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import alone_in, is_open_to_write
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -25,9 +26,6 @@ DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
 # In the mirror directory: the saved files that sessions are mirrored into.
 SAVED_PATHS_FILE = "continued.json"
-
-# Waiting events the mirror writes at once.
-_WRITE_BATCH = 256
 
 # Between two looks whether a mirror is mended.
 _LOOK_SECONDS = 0.05
@@ -38,6 +36,7 @@ class MirrorFilesMixin:
 
     # Owned by the owners part.
     _deleted: set[str]
+    _may_write: Callable[[str, str], bool]
     # Owned by the metadata part.
     _apply_meta: Callable[..., None]
     # Owned by the writer.
@@ -50,10 +49,12 @@ class MirrorFilesMixin:
         self._unused = Unused(self._rest_unused)
         # Saved files outside ``mirror_dir`` that a worker continues.
         self._saved_paths = PathList(self._mirror_dir / SAVED_PATHS_FILE)
-        # Per open store, the events that wait to be written, in order.
-        self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
-        # What came for mirrors that cannot be opened, as on a full disk.
-        self._late = LateMessages(self.store_for)
+        # Per open store, the events that wait to be written.
+        self._waiting: WeakKeyDictionary[SessionStore, WaitingEvents] = (
+            WeakKeyDictionary()
+        )
+        # What came for mirrors that cannot be written, each with its machine.
+        self._late = LateMessages(self._bring_late)
 
     @property
     def folder(self) -> Path:
@@ -139,17 +140,67 @@ class MirrorFilesMixin:
             return False
         return True
 
+    def _is_taken(self, session_id: str) -> bool:
+        """Whether somebody else has the file open to write, as ``kt resume --here``."""
+        return is_open_to_write(self.path_of(session_id))
+
+    async def _write_event(self, session_id: str, event: Any, sender: str) -> bool:
+        """Write an event of ``sender`` with what waits before it; False when it is late."""
+        store = self.store_for(session_id)
+        waiting = self._waiting.setdefault(store, WaitingEvents(store))
+        waiting.add(event)
+        try:
+            await store.run(waiting.write)
+            return True
+        except SessionLockedError as error:
+            logger.info(
+                "session-sync: somebody else writes the copy of %r, what comes for it waits",
+                session_id,
+                error=str(error),
+            )
+        for one in waiting.take_all():
+            self._late.keep(session_id, "event", (one, sender))
+        if self._stores.get(session_id) is store:
+            # The next one counts the events of the file anew.
+            self.release(session_id)
+        return False
+
+    def _bring_late(self, session_id: str) -> None:
+        """Write what is late for a session; raises while that cannot be written."""
+        if self._is_taken(session_id):
+            raise SessionLockedError(f"Session is open: {self.path_of(session_id)}")
+        self.release(session_id)
+        self.store_for(session_id)
+        if session_id in self._late:
+            raise SessionLockedError(f"Session is open: {self.path_of(session_id)}")
+
     def _write_late(self, session_id: str, store: SessionStore) -> None:
-        for kind, item in self._late.take(session_id):
-            try:
-                if kind == "meta":
-                    self._apply_meta(session_id, *item)
-                else:
-                    write_waiting(store, deque([item]))
-            except Exception:  # pragma: no cover - mirroring must not affect the source
-                logger.exception(
-                    "session-sync: late %s failed for %s", kind, session_id
-                )
+        """Write what is late from the machine that has the session.
+
+        Another one sends its messages again, as a part of its own.
+        """
+        late = self._late.take(session_id)
+        if not late:
+            return
+        try:
+            with alone_in(store.path):
+                for kind, (item, sender) in late:
+                    if self._may_write(session_id, sender):
+                        self._write_one(session_id, store, kind, item, sender)
+                store.flush_or_hold()
+        except SessionLockedError:
+            self._late.give_back(session_id, late)
+
+    def _write_one(
+        self, session_id: str, store: SessionStore, kind: str, item: Any, sender: str
+    ) -> None:
+        try:
+            if kind == "meta":
+                self._apply_meta(session_id, item, sender)
+            else:
+                write_events(store, [item])
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception("session-sync: late %s failed for %s", kind, session_id)
 
     def _close_files(self) -> None:
         self._late.stop()
@@ -233,15 +284,6 @@ def delete_database(path: Path) -> None:
         path.with_name(path.name + ending).unlink(missing_ok=True)
 
 
-def write_waiting(store: SessionStore, waiting: deque) -> None:
-    """Write what waits, up to a limit; every waiting event has a call of its own."""
-    count = min(len(waiting), _WRITE_BATCH)
-    if count:
-        events = [waiting.popleft() for _ in range(count)]
-        store.append_together(events)
-        keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
-
-
 def is_file_name(session_id: Any) -> bool:
     """Whether a session id is one plain file name, without any path in it."""
     return (
@@ -258,5 +300,4 @@ __all__ = [
     "MirrorFilesMixin",
     "delete_database",
     "is_file_name",
-    "write_waiting",
 ]

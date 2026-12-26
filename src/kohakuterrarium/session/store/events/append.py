@@ -141,6 +141,10 @@ class EventAppendMixin:
         """The sequence number the agent's next event gets."""
         return self._event_seq.get(agent, 0)
 
+    def is_behind(self, agent: str) -> bool:
+        """Whether the file has an event of ``agent`` that this store does not count."""
+        return f"{agent}:e{self.event_sequence(agent):06d}" in self.events
+
     def _next_event_seq(self, agent: str, event_type: str) -> int:
         """Get and increment the event sequence counter for an agent."""
         seq = self._event_seq.get(agent, 0)

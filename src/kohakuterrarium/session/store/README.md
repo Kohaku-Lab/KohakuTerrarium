@@ -28,6 +28,7 @@ store/
 │   ├── lock.py          writer lock, closing of the file
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
 │   ├── brief.py         opened_briefly          a saved session written to for a moment, which an opening waits for
+│   ├── alone.py         write_alone             one write of the host's copy, whose file others may open between two of them
 │   ├── tables.py        open_store_tables       the file, opened once, and its tables
 │   ├── marker.py        the format a file says it has
 │   └── version.py       format detection and fail-closed writable admission
