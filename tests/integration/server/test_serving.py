@@ -830,6 +830,24 @@ class TestServingIntegration:
             assert code == 0 and f"(process {second['pid']})" in out
             assert match(second["pid"], second["process"], None).ended
             assert not answers(second["url"])
+
+            # A setup that ended the server puts its file back and restarts it.
+            monkeypatch.setenv("KT_AUTO_RESUME", "1")
+            given = {**second["given"], "no_resume": True}
+            serve._save_state({**second, "given": given})
+            assert kt_serve("restart")[0] == 0
+            third = serve._load_state()
+            assert third["url"] == second["url"] and answers(third["url"])
+            assert third["given"] == given
+            kt_serve("stop")
+
+            # The command ends with a reason where the folder is none.
+            (no_folder := tmp_path / "a file").write_text("x", encoding="utf-8")
+            with pytest.raises(OSError) as refused:
+                kt_serve("start", "--port", port, "--home-dir", str(no_folder))
+            assert refused.value.__cause__ is not refused.value
+            monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+            monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
         finally:
             kt_serve("stop")
 

@@ -290,7 +290,9 @@ def _write_through(store: SessionStore) -> None:
         run_apart("take_writing", store.path, busy=_HELD_SECONDS)
         _write_now(store)
     except (KohakuVaultError, sqlite3.Error, OSError) as error:
-        raise computer_refusal(error, store.path) or error from error
+        if refusal := computer_refusal(error, store.path):
+            raise refusal from error
+        raise
 
 
 def _write_now(store: SessionStore) -> None:

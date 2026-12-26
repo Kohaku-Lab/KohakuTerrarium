@@ -11,27 +11,43 @@ function Write-Note([string[]] $Lines) {
     $Lines -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
 }
 
-# What a person has open that runs in the app's Python, a line each. Left out are
-# the server, workers and the app's window, which the uninstaller ends itself, and all that one of these or an open one started.
-function Get-Open {
+# The programs of the app's Python that a person has open, each with whether another of them started it. Left out are
+# the server, workers and the app's window, which setup or the uninstaller ends itself, and all that one of these started.
+function Find-Open {
     $all = @{}
     Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
     $ours = @($all.Values | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase') })
     $ended = @($all.Values | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
     $ended += @($ours | Where-Object { $_.CommandLine -match '__run-server|\\(server-)?at-login\\keeper\.py' })
-    $lines = foreach ($one in $ours) {
-        if ($one.ProcessId -in $ended.ProcessId) { continue }
-        $from, $seen = [int] $one.ParentProcessId, @([int] $one.ProcessId)
-        while ($all[$from] -and $from -notin $seen -and $from -notin $ours.ProcessId -and $from -notin $ended.ProcessId) {
-            $seen += $from
+    foreach ($one in $ours) {
+        $line, $from = @([int] $one.ProcessId), [int] $one.ParentProcessId
+        while ($all[$from] -and $from -notin $line) {
+            $line += $from
             $from = [int] $all[$from].ParentProcessId
         }
-        if ($from -in $ours.ProcessId -or $from -in $ended.ProcessId) { continue }
+        if ($line | Where-Object { $_ -in $ended.ProcessId }) { continue }
+        $inner = [bool] ($line | Select-Object -Skip 1 | Where-Object { $_ -in $ours.ProcessId })
+        [pscustomobject] @{ Process = $one; Inner = $inner }
+    }
+}
+
+# What a person has open, a line each.
+function Get-Open($Found = (Find-Open)) {
+    $lines = foreach ($one in ($Found | Where-Object { -not $_.Inner }).Process) {
         $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
         if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
         "$words  (process $($one.ProcessId))"
     }
     $lines | Select-Object -First 6
+}
+
+# Ends what a person has open, as Windows does for a silent .msi, and names it.
+function Stop-Open {
+    $found = @(Find-Open)
+    if (-not $found) { return }
+    'KohakuTerrarium was still open and was closed for the installation:'
+    Get-Open $found
+    $found.Process | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 }
 
 # Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
@@ -50,18 +66,90 @@ function Invoke-SelfUninstall([string[]] $Words) {
     & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py') @Words
 }
 
-# Ends the server of `kt serve start` that runs from the app's Python and holds its files. KT ends it itself, with
+# The servers of `kt serve start` that run from an installed app, each with the file that describes it.
+# Not the one a login started, nor one that a command started for itself.
+function Get-Servers {
+    $all = @{}
+    Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
+    foreach ($one in $all.Values) {
+        if (-not $one.ExecutablePath -or $one.CommandLine -notmatch '__run-server .*--state-path (?:"([^"]+)"|(\S+))') { continue }
+        $file = "$($Matches[1])$($Matches[2])"
+        if ($one.CommandLine -match ' --idle-exit ' -or $all[[int] $one.ParentProcessId].CommandLine -match '__serve-at-login') { continue }
+        $folder = Split-Path -Parent (Split-Path -Parent $one.ExecutablePath)
+        if (-not (Test-Path -LiteralPath (Join-Path $folder 'kohakuterrarium.exe'))) { continue }
+        [pscustomobject] @{ File = $file; Program = $one.ExecutablePath; Id = $one.ProcessId }
+    }
+}
+
+# Keeps in KT_SERVERS_FILE how the servers that run were started; a stop takes their own files away.
+function Save-Servers {
+    foreach ($one in Get-Servers) {
+        if (-not (Test-Path -LiteralPath $one.File)) { continue }
+        $kept = @{ File = $one.File; State = [IO.File]::ReadAllText($one.File) } | ConvertTo-Json -Compress
+        Add-Content -Encoding Unicode -LiteralPath $env:KT_SERVERS_FILE $kept
+    }
+}
+
+# The folder with the settings of KT.
+function Get-Settings {
+    if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
+}
+
+# Runs kt with WORDS for the server that FILE and STATE describe, where the command that started it ran.
+# Setup does not wait longer than three minutes for it.
+function Invoke-ForServer([string] $File, $State, [string[]] $Words) {
+    $run = Split-Path -Parent $File
+    $settings = if ($State.given.home_dir) { Split-Path -Parent $run } elseif ($State.home) { $State.home } else { Get-Settings }
+    $before = $env:KT_CONFIG_DIR, $env:KT_SERVER_RUN_DIR, $env:KT_START_IN
+    if ($settings -ne (Join-Path $env:USERPROFILE '.kohakuterrarium')) { $env:KT_CONFIG_DIR = $settings } else { $env:KT_CONFIG_DIR = $null }
+    $env:KT_SERVER_RUN_DIR = if ($run -ne (Join-Path $settings 'run')) { $run }
+    $env:KT_START_IN = if ($State.cwd -and (Test-Path -LiteralPath $State.cwd)) { $State.cwd }
+    $order = "-I `"$(Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py')`" $Words"
+    $kt = Start-Process -FilePath "$($python)python.exe" -ArgumentList $order -NoNewWindow -PassThru
+    if (-not $kt.WaitForExit(180000)) { taskkill /PID $kt.Id /T /F }
+    $env:KT_CONFIG_DIR, $env:KT_SERVER_RUN_DIR, $env:KT_START_IN = $before
+}
+
+# Ends the servers of `kt serve start` that run from the app's Python and hold its files. KT ends them itself, with
 # everything saved; one that is still there, as that of a KT 2, is ended as the workers are.
 function Stop-Server {
-    $servers = {
-        Get-CimInstance Win32_Process | Where-Object {
-            $_.ExecutablePath -and $_.CommandLine -match '__run-server' -and
-            $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
-        }
+    $servers = { Get-Servers | Where-Object { $_.Program.StartsWith($python, 'OrdinalIgnoreCase') } }
+    foreach ($one in & $servers) {
+        $state = if (Test-Path -LiteralPath $one.File) { [IO.File]::ReadAllText($one.File) | ConvertFrom-Json }
+        Invoke-ForServer $one.File $state 'serve', 'stop'
     }
-    if (-not (& $servers)) { return }
-    Invoke-SelfUninstall 'serve', 'stop'
-    foreach ($one in & $servers) { taskkill /PID $one.ProcessId /T /F }
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.ExecutablePath -and $_.CommandLine -match '__run-server' -and
+        $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
+    } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }
+}
+
+# Starts the servers of KT_SERVERS_FILE again as they were started, and names those that do not run then.
+function Start-Servers {
+    if (-not (Test-Path -LiteralPath $env:KT_SERVERS_FILE)) { return }
+    $kept = @{}
+    Get-Content -Encoding Unicode -LiteralPath $env:KT_SERVERS_FILE | ForEach-Object { $one = $_ | ConvertFrom-Json; $kept[$one.File] = $one.State }
+    foreach ($file in $kept.Keys) {
+        if ($file -in @(Get-Servers).File) { continue }
+        $text = $kept[$file]
+        $state = $text | ConvertFrom-Json
+        # KT 2 has one place for it, whichever folder its settings are in.
+        if (-not $state.home) { $file = Join-Path (Get-Settings) 'run\web.json' }
+        # `kt serve restart` reads there what the server was started with.
+        $null = New-Item -ItemType Directory -Force (Split-Path -Parent $file)
+        [IO.File]::WriteAllText($file, $text)
+        Invoke-ForServer $file $state 'serve', 'restart' | Out-Null
+        if ($file -in @(Get-Servers).File) { continue }
+        $port = if ($state.port -and $state.port -ne 8001) { " --port $($state.port)" }
+        $folder = if ($state.given.home_dir) { " --home-dir `"$($state.given.home_dir)`"" }
+        "The KT server at $($state.url) did not start again. To start it: kt serve start$port$folder"
+    }
+}
+
+# Puts the note into the Application log of Windows, where an .msi writes what it did.
+function Write-Log {
+    $text = [IO.File]::ReadAllText($env:KT_NOTE_FILE)
+    if ($text) { [Diagnostics.EventLog]::WriteEntry('Application', "KohakuTerrarium setup: $text", 'Warning', 1) }
 }
 
 # Has the start of the app at login name this app when the one it named is gone.
@@ -144,8 +232,7 @@ function Remove-Commands {
 }
 
 function Get-Runtime {
-    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
-    [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
+    [IO.Path]::GetFullPath((Join-Path (Get-Settings) 'runtime'))
 }
 
 # Removes the releases the app unpacked, unless the commands of the one-line installer run from there.
@@ -160,9 +247,13 @@ function Remove-Releases {
 switch ($Action) {
     'open' { Write-Note (Get-Open) }
     'before' { Stop-Workers }
-    'leave' { Invoke-SelfUninstall }
-    'before-install' { Stop-Workers; Stop-Server; Remove-OtherPython }
+    'leave' { Stop-Server; Invoke-SelfUninstall }
+    'save-servers' { Save-Servers }
+    'before-install' { Save-Servers; Stop-Workers; Stop-Server; Remove-OtherPython }
+    'close-open' { Write-Note (Stop-Open) }
     'after-install' { Update-AppStart }
+    'start-servers' { Write-Note (Start-Servers) }
+    'log' { Write-Log }
     'end-server' { Stop-Server }
     'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {

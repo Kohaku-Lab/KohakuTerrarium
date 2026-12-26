@@ -154,7 +154,9 @@ rights of an administrator unless setup has them.
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
 and `bootstrap/` with the libraries of packages in them. An update does neither: before it copies files, setup
 ends the server of `kt serve start` and the workers, which run from `python/` and hold its files
-(`before-install` in `installer.ps1`), and starts again what a login starts. An uninstaller that
+(`before-install` in `installer.ps1`), and starts them again afterwards: the workers and the server of a login by
+their own start, one of `kt serve start` with `kt serve restart`, which reads the options from the server's own file
+(`save-servers`, `start-servers`). A server that does not run then is named in the last window. An uninstaller that
 another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
 are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
 `setup.exe` holds (`KT_REPLACING`) from its first window on (`KtGuiInit`). Commands and starts that name the
@@ -163,7 +165,10 @@ folder of the old KT follow the app at its next start (`refresh_installed_shims`
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
 next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
-before that sign-in is not touched. `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. The `.msi` leaves
+before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. Where setup
+replaces files without it, the message of NSIS about a file in use names the KT that is open (`KtOpen`). With `/S`
+setup closes that KT, as Windows does for a silent `.msi`. What `/S` and `/P` have to say is in the Application log of
+Windows, under the source `Application`, for they have no last window. The `.msi` leaves
 that to the dialog of Windows; its silent uninstall closes what is open, which only a property of the whole
 package could change, for updates too.
 
