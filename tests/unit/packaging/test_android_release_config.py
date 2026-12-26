@@ -68,7 +68,12 @@ def test_a_trial_shares_nothing_with_the_installed_app(tmp_path):
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
     words = "packaging/android/template/app/src/main/res"
     shutil.copytree(ROOT / words, tmp_path / words)
+    ground = tmp_path / words / "drawable" / "kt_icon_ground.xml"
+    amber = ground.read_text(encoding="utf-8")
     trial.rename(tmp_path)
+    # Side by side on one home screen, the two are told apart by their colour.
+    colours = [re.findall("#[0-9A-F]{6}", text) for text in (amber, ground.read_text())]
+    assert len(colours[1]) == 2 and not set(colours[0]) & set(colours[1])
 
     text = (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
     made = tomllib.loads(text)["tool"]["briefcase"]

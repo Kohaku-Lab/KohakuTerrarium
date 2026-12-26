@@ -153,14 +153,15 @@ def copy_resources(template_dir: Path, generated: Path) -> int:
 
     ``xml/network_security_config.xml`` is among them: Briefcase's own permits
     cleartext to the phone itself only, and it outweighs the attribute
-    ``usesCleartextTraffic``.
+    ``usesCleartextTraffic``. So is the launcher icon, whose ground Briefcase would
+    make of one colour.
     """
     src_root = template_dir / "app" / "src" / "main" / "res"
     if not src_root.is_dir():
         print(f"error: template res dir missing: {src_root}", file=sys.stderr)
         return 1
     dst_root = generated / "src" / "main" / "res"
-    for src in src_root.rglob("*.xml"):
+    for src in (path for path in src_root.rglob("*") if path.is_file()):
         dst = dst_root / src.relative_to(src_root)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
