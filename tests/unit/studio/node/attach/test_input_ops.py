@@ -1,4 +1,4 @@
-"""Attach terminal notices during a real turn handoff."""
+"""What becomes of an input that a client typed."""
 
 import asyncio
 
