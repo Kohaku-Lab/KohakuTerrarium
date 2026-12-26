@@ -1,14 +1,14 @@
 # Packages for apt, dnf, winget and Homebrew
 
-Two packages: `kt` (terminal and server) and `kohakuterrarium` (desktop app). What a user does with
+Two packages: `kt` (terminal and server) and `kohakuterrarium` (desktop app); winget has the desktop app
+alone, because it deletes the files of a KT that runs. What a user does with
 them is in `docs/en/guides/package-managers.md`; this page is about making and publishing them.
 
 | | Package | Holds | Made by |
 |---|---|---|---|
 | apt, dnf | `kt`, `kohakuterrarium` | Python, launcher, the release unpacked and compiled | `linux/build_packages.py` |
-| winget | `KohakuLab.kt` | Python, launcher, the release packed | `terminal/build_portable.py` |
 | winget | `KohakuLab.KohakuTerrarium` | the setup `.exe` of the release | Tauri |
-| Homebrew | formula `kt` | as winget's `kt` | `terminal/build_portable.py` |
+| Homebrew | formula `kt` | Python, launcher, the release packed | `terminal/build_portable.py` |
 | Homebrew | cask `kohakuterrarium` | the `.dmg` of the release | Tauri |
 
 The package manager alone updates `kt`, and on Linux the desktop app: `installed-by.json` tells the
@@ -23,7 +23,7 @@ server and the workers in the background, which save their sessions, and names a
 
 | What | Where |
 |---|---|
-| `.deb`, `.rpm`, `.zip`, `.tar.gz` | the GitHub release of the version |
+| `.deb`, `.rpm`, `.tar.gz` | the GitHub release of the version |
 | apt and dnf lists, public keys, source files | branch `package-index` of this repository, one commit, written only by the workflow |
 | The address users see | `terrarium.kohaku-lab.org/apt` and `/rpm`: redirects of the site (`repository/redirects.txt`) to that branch and, for apt's `pool/`, to the release |
 | Formula and cask | `Kohaku-Lab/homebrew-tap` |
@@ -44,7 +44,7 @@ Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest fi
 
 `.github/workflows/release.yml`:
 
-1. `build-linux-packages`, `build-portable`: build on Linux and Windows, install or run there.
+1. `build-linux-packages`: build on Linux, install and run there.
 2. `package-indexes`: sign, write lists and winget manifests. A dry run does this with a throwaway key
    and then installs, runs and removes the packages in fresh containers.
 3. `publish-package-indexes`, `publish-winget`: after the release exists. winget gets stable releases
@@ -58,7 +58,7 @@ Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest fi
 | `PACKAGE_SIGNING_KEY` | secret | signs the apt and dnf lists and the `.rpm` files |
 | `PACKAGE_SIGNING_KEYRING` | variable | the public halves of the signing key and of the spare |
 | `HOMEBREW_TAP_DEPLOY_KEY` | secret | writes to `Kohaku-Lab/homebrew-tap`, and only there |
-| `WINGET_TOKEN` | secret, optional | opens the winget pull requests |
+| `WINGET_TOKEN` | secret, optional | opens the winget pull request |
 
 ## Set it up once
 
@@ -84,12 +84,11 @@ gh secret set HOMEBREW_TAP_DEPLOY_KEY --repo Kohaku-Lab/KohakuTerrarium < tap-ke
 
 Then delete `tap-key` and `tap-key.pub`.
 
-**winget.** The first pull requests are better opened by hand, since a reviewer may ask something.
-Download the artifact `package-indexes` of the release run, then for each of the two folders:
+**winget.** The first pull request is better opened by hand, since a reviewer may ask something.
+Download the artifact `package-indexes` of the release run, then:
 
 ```powershell
 winget install Microsoft.WingetCreate
-wingetcreate submit winget\KohakuLab.kt\<version>
 wingetcreate submit winget\KohakuLab.KohakuTerrarium\<version>
 ```
 

@@ -6,7 +6,7 @@ verb is a thin client over :mod:`launcher.update_runner`:
 - **Launcher install** (active pointer + interpreter under
   ``runtime/versions/``) → call :func:`launcher.update_runner.run_update`
   with optional one-shot overrides (`--channel`, `--feed-url`, `--pin`).
-- **System package** (apt, dnf, brew, winget) → name the command of that package
+- **System package** (apt, dnf, brew) → name the command of that package
   manager; the files are left alone.
 - **Anything else** (dev install via ``pip install -e .``, lab worker
   node, pipx) → refuse with a one-line explanation.

@@ -34,9 +34,7 @@ class KtCommand:
 
 def _command(path: Path) -> KtCommand:
     python, wrapped = started_by(path)
-    # a program beside its python/ folder, as winget unpacks it
-    beside = path.resolve().parent / "python" / "python.exe"
-    package = package_install(python or beside)
+    package = package_install(python) if python else None
     return KtCommand(path, python, wrapped, package)
 
 

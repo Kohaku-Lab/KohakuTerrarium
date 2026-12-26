@@ -1,10 +1,9 @@
 """Write the winget manifests of one release, ready for ``winget validate``.
 
-``KohakuLab.KohakuTerrarium``  the desktop app, from the setup .exe: it installs for one
-                               user without administrator rights, and updates itself
-``KohakuLab.kt``               the terminal commands, from ``packaging/terminal/build_portable.py``
+``KohakuLab.KohakuTerrarium`` is the desktop app, from the setup .exe: it installs for one
+user without administrator rights, and updates itself.
 
-Writes ``<out>/<id>/<version>/`` with three files for each package.
+Writes ``<out>/<id>/<version>/`` with three files.
 
 Usage::
 
@@ -34,6 +33,9 @@ LOCALE = {
 }
 
 
+PACKAGE = "KohakuLab.KohakuTerrarium"
+
+
 def desktop(version: str) -> tuple[str, dict, dict]:
     """The setup file, what is installed and how it is described."""
     core = re.match(r"\d+\.\d+\.\d+", version)[0]
@@ -51,27 +53,6 @@ def desktop(version: str) -> tuple[str, dict, dict]:
         "ShortDescription": "Build and run teams of AI agents in a desktop app.",
     }
     return f"KohakuTerrarium_{core}_x64-setup.exe", installer, words
-
-
-def terminal(version: str) -> tuple[str, dict, dict]:
-    installer = {
-        "InstallerType": "zip",
-        "NestedInstallerType": "portable",
-        "ArchiveBinariesDependOnPath": True,
-        "NestedInstallerFiles": [
-            {"RelativeFilePath": f"{name}.exe", "PortableCommandAlias": name}
-            for name in ("kt", "kt-ui", "kt-cli", "kt-tui", "kt-link")
-        ],
-    }
-    words = {
-        "PackageName": "KohakuTerrarium for the terminal",
-        "Moniker": "kt",
-        "ShortDescription": "Build and run teams of AI agents in the terminal and as a server.",
-    }
-    return f"kt-{version}-win-x64.zip", installer, words
-
-
-PACKAGES = {"KohakuLab.KohakuTerrarium": desktop, "KohakuLab.kt": terminal}
 
 
 def yaml(value: object, indent: str = "") -> str:
@@ -93,8 +74,8 @@ def yaml(value: object, indent: str = "") -> str:
     return "".join(lines)
 
 
-def write(identifier: str, args: argparse.Namespace) -> Path:
-    file, installer, words = PACKAGES[identifier](args.version)
+def write(args: argparse.Namespace) -> Path:
+    file, installer, words = desktop(args.version)
     digest = hashlib.sha256((args.assets / file).read_bytes()).hexdigest().upper()
     source = {
         "Architecture": "x64",
@@ -102,18 +83,18 @@ def write(identifier: str, args: argparse.Namespace) -> Path:
         "InstallerSha256": digest,
     }
     notes = {"PackageUrl": SITE, "ReleaseNotesUrl": args.notes_url}
-    folder = args.out / identifier / args.version
+    folder = args.out / PACKAGE / args.version
     folder.mkdir(parents=True, exist_ok=True)
     for name, kind, body in (
         ("", "version", {"DefaultLocale": "en-US"}),
         (".installer", "installer", {**installer, "Installers": [source]}),
         (".locale.en-US", "defaultLocale", {**LOCALE, **words, **notes}),
     ):
-        head = {"PackageIdentifier": identifier, "PackageVersion": args.version}
+        head = {"PackageIdentifier": PACKAGE, "PackageVersion": args.version}
         tail = {"ManifestType": kind, "ManifestVersion": SCHEMA}
         body = {key: item for key, item in body.items() if item}
         text = yaml({**head, **body, **tail})
-        (folder / f"{identifier}{name}.yaml").write_text(
+        (folder / f"{PACKAGE}{name}.yaml").write_text(
             "# yaml-language-server: $schema=https://aka.ms/winget-manifest."
             f"{kind}.{SCHEMA}.schema.json\n{text}",
             encoding="utf-8",
@@ -129,8 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notes-url", default="")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    for identifier in PACKAGES:
-        print(write(identifier, args))
+    print(write(args))
     return 0
 
 
