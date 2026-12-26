@@ -139,9 +139,9 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
         box = page.locator("textarea:visible").last
         page.locator(".kt-transcript-viewport:visible").last.hover()
         page.mouse.wheel(0, -60)
+        page.wait_for_function("() => now().above < 200", timeout=SHOWN)
         page.wait_for_timeout(600)
         beside = at_rest()["above"]
-        assert beside < 200, "nobody scrolled"
         assert not page.locator("[data-test=jump-to-latest]").count()
         for write in (SENTENCE * 16, ""):
             page.evaluate("() => void (seen.length = 0)")

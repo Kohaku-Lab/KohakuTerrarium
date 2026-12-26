@@ -8,7 +8,7 @@
   <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled && !isSavingNote(message)" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled && !isSavingNote(message)" class="room-row--note" :class="{ 'room-row--flash': flashing }" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
     <template v-if="message.note?.kind === 'needs_converter'" #note>
       <GetConverter class="mt-1" :node="chat.machineOfTab?.(messageTab) || ''" :size-mb="message.note.size_mb">
         <template #ready>

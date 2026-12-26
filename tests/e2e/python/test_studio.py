@@ -696,6 +696,7 @@ class TestProgStudioJourney:
                 "deepseek",
                 "opencode-go",
                 "minimax",
+                "groq",
             }
             studio.identity.llm.save_backend(
                 "acme",

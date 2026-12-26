@@ -1,9 +1,8 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
-import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
-import { failureOf } from "@/features/voice/hearing/failure"
+import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
 import { hearingModel, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
@@ -23,7 +22,7 @@ const LEVELS = 28
  * the box and gives `{ undo, stands }`.
  *
  * `state` is `idle`, `opening`, `recording`, `writing`, `failed`, `dropped` or `written`; `problem`
- * says why nothing was heard: `{ code, detail }`. A recording stays until it is written down or
+ * says why nothing was heard: `{ code, detail, minutes }`. A recording stays until it is written down or
  * thrown away.
  */
 export function useVoiceInput({ place, names, write }) {
@@ -41,8 +40,8 @@ export function useVoiceInput({ place, names, write }) {
 
   const hasRecording = computed(() => state.value === "failed" && problem.value?.kept === true)
 
-  function fail(code, { detail = "", kept = false } = {}) {
-    problem.value = { code, detail, kept }
+  function fail(code, { detail = "", minutes = 0, kept = false } = {}) {
+    problem.value = { code, detail, minutes, kept }
     state.value = "failed"
   }
 
@@ -166,7 +165,7 @@ export function useVoiceInput({ place, names, write }) {
       if (lost) void dropRecording(recording.place)
       if (place() !== recording.place) return rest()
       if (lost) kept = null
-      fail(code, { detail: apiErrorDetail(error), kept: !lost })
+      fail(code, { ...aboutFailure(error), kept: !lost })
     }
   }
 

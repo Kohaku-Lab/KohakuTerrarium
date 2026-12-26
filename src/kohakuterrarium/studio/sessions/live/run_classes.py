@@ -352,13 +352,14 @@ def _cut_by(
     :func:`apply_run_classes` has them.
 
     One that was left to the user before counts only when it did then, and for the
-    restart of that time, also when it only had something to read.
+    restart of that time, also when it only had something to read, and whoever closed the
+    session since and opened it again.
     """
-    if not restart:
-        return None
     known = (record or {}).get("cut_by")
     if verdict == LEFT_TO_USER or (known and verdict == run_state.IDLE):
         return known
+    if not restart:
+        return None
     at = (record or {}).get("last_beat") or time.time()
     return {"id": restart, "at": at, **{key: True for key in how if how[key]}}
 

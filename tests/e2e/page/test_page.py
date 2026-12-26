@@ -12,7 +12,8 @@ A message that was sent, and one that waits, is changed and given pictures and f
 What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
 in the sidebar, the bar of a phone, or an older link.
 The size of the text of single places stays as they set it.
-While the model does not answer, the page says when it is asked again.
+While the model does not answer, the page says when it is asked again, and leads to
+where the turn broke off.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They download stickers there and send
@@ -352,6 +353,17 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         say("Dead again?")
         waits.wait_for(timeout=SHOWN)
         answer("Stop trying")
+        # The question itself leads to where the turn broke off, by the keyboard too.
+        name = re.compile(r"^Continue where it broke off\? Go to")
+        question = page.get_by_role("button", name=name)
+        question.wait_for(timeout=SHOWN)
+        view = page.locator(".kt-transcript-viewport:visible").first
+        left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
+        view.hover()
+        page.mouse.wheel(0, -500)
+        wait_until_sync(lambda: view.evaluate(left) > 100, what="the text further up")
+        question.press("Enter")
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="where it broke off")
         page.locator("[data-test=turn-go-on]").click(timeout=SHOWN)
         shows("Awake again.")
         page.locator("[data-test=rail-settings]").click()

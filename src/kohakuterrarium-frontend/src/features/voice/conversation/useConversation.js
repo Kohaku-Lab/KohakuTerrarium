@@ -1,14 +1,13 @@
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
-import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording } from "@/platform/prefs/keptRecordings"
 import { followVoice } from "@/features/voice/conversation/pauses"
 import { isEcho, joinPieces, openEnded } from "@/features/voice/conversation/said"
 import { keepAwake } from "@/features/voice/conversation/keepAwake"
 import { talking } from "@/features/voice/conversation/talking"
-import { failureOf } from "@/features/voice/hearing/failure"
-import { lookForModel } from "@/features/voice/hearing/model"
+import { aboutFailure, failureOf } from "@/features/voice/hearing/failure"
+import { hearsNear, lookForModel } from "@/features/voice/hearing/model"
 import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
 import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"
@@ -25,7 +24,9 @@ import {
 const NOBODY_MS = 5 * 60 * 1000
 const LOOK_MS = 5000
 const LEVELS = 28
-/** What is being said is shown before its end: when it is so long, and so often. */
+/** So long a piece goes to a service that counts requests; most sentences are one. */
+const WHOLE_S = 8
+/** What is being said is shown before its end by a model that is near: when it is so long, and so often. */
 const SHOWN_FROM_S = 1.2
 const SHOWN_EVERY_MS = 2000
 
@@ -63,7 +64,6 @@ export function useConversation({ place, at, names, write, send }) {
   /** The look at a sentence that goes on: how it is ended, and when it began. */
   let looking = null
   let lookedAt = 0
-  let looksAhead = true
   let overReading = false
   let echoes = 0
   let here = ""
@@ -89,7 +89,7 @@ export function useConversation({ place, at, names, write, send }) {
     if (missing) return fail(missing)
     state.value = "opening"
     talking.value = at()
-    void lookForModel()
+    const known = lookForModel()
     try {
       const opened = await openMicrophone({
         heard: (samples, level) => mine === round && hear(samples, level),
@@ -97,13 +97,15 @@ export function useConversation({ place, at, names, write, send }) {
       })
       if (mine !== round) return void opened.close()
       microphone = opened
+      await known
+      if (mine !== round) return
     } catch (error) {
       if (mine !== round) return
       // The app of a phone was left before anything was heard.
       if (reasonOf(error) === "off") return pause("away")
       return fail(reasonOf(error))
     }
-    ear = followVoice({ pause: pauseThatEnds.value })
+    ear = followVoice({ pause: pauseThatEnds.value, ...(!hearsNear.value && { whole: WHOLE_S }) })
     ear.over(!!reading.value)
     state.value = "open"
     lastWord = Date.now()
@@ -135,8 +137,8 @@ export function useConversation({ place, at, names, write, send }) {
   }
   const taken = () => pause()
 
-  function fail(code, { detail = "", kept = false } = {}) {
-    problem.value = { code, detail, kept }
+  function fail(code, { detail = "", minutes = 0, kept = false } = {}) {
+    problem.value = { code, detail, minutes, kept }
     state.value = "failed"
     close()
     goOnReading()
@@ -169,7 +171,7 @@ export function useConversation({ place, at, names, write, send }) {
 
   /** Show what is being said before it has ended; what is handed over later replaces it. */
   async function lookAhead() {
-    if (!looksAhead || looking || waiting.value.length || !speaks.value) return
+    if (!hearsNear.value || looking || waiting.value.length || !speaks.value) return
     if (Date.now() - lookedAt < SHOWN_EVERY_MS) return
     const samples = ear.soFar()
     if (!samples || secondsOf(samples) < SHOWN_FROM_S) return
@@ -181,8 +183,8 @@ export function useConversation({ place, at, names, write, send }) {
       // The user types meanwhile: only the whole of it is added.
       if (written && !written.stands()) return
       show([...texts, openEnded(text.trim())])
-    } catch (error) {
-      if (failureOf(error) === "too_many") looksAhead = false
+    } catch {
+      /* The whole of it is written down later. */
     } finally {
       if (looking === mine) looking = null
     }
@@ -214,19 +216,24 @@ export function useConversation({ place, at, names, write, send }) {
 
   async function writeDown() {
     while (waiting.value.length && state.value !== "failed") {
-      const [piece] = waiting.value
+      // What has come together goes as one; an answer that comes back is told by its piece.
+      const pieces = overReading ? waiting.value.slice(0, 1) : waiting.value
       asked = new AbortController()
       const { signal } = asked
       try {
-        const { text } = await voiceAPI.hear(toWav(piece.samples), aboutIt(), signal)
+        const { text } = await voiceAPI.hear(
+          toWav(joined(pieces.map((one) => one.samples))),
+          aboutIt(),
+          signal,
+        )
         if (signal.aborted) return
         add(text)
       } catch (error) {
         if (signal.aborted) return
         const code = failureOf(error)
-        if (code !== "silent") return keep(code, apiErrorDetail(error))
+        if (code !== "silent") return keep(code, aboutFailure(error))
       }
-      waiting.value = waiting.value.slice(1)
+      waiting.value = waiting.value.slice(pieces.length)
     }
     if (saved && !waiting.value.length) {
       saved = false
@@ -236,8 +243,8 @@ export function useConversation({ place, at, names, write, send }) {
   }
 
   /** The pieces wait here and in the browser until they can be written down. */
-  function keep(code, detail) {
-    fail(code, { detail, kept: true })
+  function keep(code, about) {
+    fail(code, { ...about, kept: true })
     saved = true
     const samples = joined(waiting.value.map((one) => one.samples))
     void keepRecording(here, { place: here, samples, ...aboutIt(), at: Date.now() })

@@ -6,7 +6,7 @@
     <span v-if="hears && hearingModel" class="min-w-0 max-w-32 truncate text-warm-500 max-md:hidden" :title="t('voice.goesTo', { model: hearingModel })">{{ hearingModel }}</span>
     <span class="ml-auto shrink-0 flex items-center gap-1">
       <button v-if="reading" type="button" :class="LOUD" data-test="talk-hush" @mousedown.prevent @click="stopReading()">{{ t("talk.hush") }}</button>
-      <button v-if="chooses" type="button" :class="LOUD" @click="chooseModel">{{ t("voice.choose") }}</button>
+      <button v-if="repair" type="button" :class="LOUD" @click="repair.go()">{{ t(repair.label) }}</button>
       <button v-if="failed" type="button" :class="LOUD" data-test="talk-retry" @click="talk.open()">{{ t("voice.retry") }}</button>
       <button v-else-if="talk.state.value === 'paused'" type="button" :class="LOUD" data-test="talk-go-on" @click="talk.open()">{{ t("talk.goOn") }}</button>
       <button v-else type="button" :class="QUIET" data-test="talk-pause" @mousedown.prevent @click="talk.pause()">{{ t("talk.pause") }}</button>
@@ -19,8 +19,8 @@
 import { computed } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"
-import { OF_MODEL } from "@/features/voice/hearing/failure"
-import { chooseModel, hearingModel } from "@/features/voice/hearing/model"
+import { repairOf } from "@/features/voice/hearing/failure"
+import { hearingModel } from "@/features/voice/hearing/model"
 import VoiceLevels from "@/features/voice/hearing/VoiceLevels.vue"
 import { reading, stopReading } from "@/features/voice/reading/reader"
 
@@ -38,7 +38,7 @@ const LOUD = `${BUTTON} font-medium text-iolite dark:text-iolite-light hover:bg-
 const { t } = useI18n()
 const failed = computed(() => props.talk.state.value === "failed")
 const hears = computed(() => props.talk.state.value === "open")
-const chooses = computed(() => failed.value && OF_MODEL.has(props.talk.problem.value?.code))
+const repair = computed(() => failed.value && repairOf(props.talk.problem.value?.code))
 /** What goes on now, the nearest to the user first. */
 const doing = computed(() => {
   const state = props.talk.state.value
@@ -59,8 +59,8 @@ const sign = computed(() => SIGNS[doing.value] || "i-carbon-microphone text-cora
 const said = computed(() => {
   const name = props.name
   if (failed.value) {
-    const { code, detail, kept } = props.talk.problem.value || {}
-    return [t(`voice.failed.${code}`, { detail }), kept && t("voice.kept")].filter(Boolean).join(" ")
+    const { code, kept, ...about } = props.talk.problem.value || {}
+    return [t(`voice.failed.${code}`, about), kept && t("voice.kept")].filter(Boolean).join(" ")
   }
   if (doing.value === "paused") return t(`talk.paused.${props.talk.reason.value}`)
   if (doing.value === "opening") return t("voice.opening")

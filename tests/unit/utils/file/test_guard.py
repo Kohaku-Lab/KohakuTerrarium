@@ -50,8 +50,11 @@ def test_a_file_must_be_read_before_it_is_written(tmp_path):
     # Another time alone, as of a copy, is no other file.
     assert check_read_before_write(state, str(path)) is None
     path.write_text("another")
-    refused = check_read_before_write(state, str(path))
-    assert "modified since last read" in refused
+    # The clock of files is coarse: a write right after the first may get its time.
+    for when in (later + 10_000_000, state.get(str(path)).mtime_ns):
+        os.utime(path, ns=(when, when))
+        refused = check_read_before_write(state, str(path))
+        assert "modified since last read" in refused
 
 
 class TestTheWorkingFolder:

@@ -1,5 +1,6 @@
-/* The light on a message somebody was led to. */
-.room-row--flash::before {
+/* The light on a message somebody was led to; of a row that is a note, on its line alone. */
+.room-row--flash:not(.room-row--note)::before,
+.room-row--flash.room-row--note :deep(.kt-conversation-file-note)::before {
   content: "";
   position: absolute;
   inset: 0 -0.625rem -0.375rem;
@@ -7,6 +8,13 @@
   background: var(--kg-wash-iolite);
   pointer-events: none;
   animation: room-flash 2.2s forwards;
+}
+.room-row--note :deep(.kt-conversation-file-note) {
+  position: relative;
+}
+.room-row--flash.room-row--note :deep(.kt-conversation-file-note)::before {
+  inset: 0;
+  border-radius: 0 0.5rem 0.5rem 0;
 }
 @keyframes room-flash {
   60% {
@@ -17,7 +25,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-row--flash::before {
+  .room-row--flash:not(.room-row--note)::before,
+  .room-row--flash.room-row--note :deep(.kt-conversation-file-note)::before {
     animation-duration: 2.2s !important;
     animation-timing-function: step-end;
   }

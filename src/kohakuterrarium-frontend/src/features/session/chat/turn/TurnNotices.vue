@@ -10,7 +10,7 @@
   <p v-else-if="keptLine" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-warm-500" role="status" data-test="kept-as-of"><span class="shrink-0 i-carbon-cloud-offline" />{{ keptLine }}</p>
   <div v-else-if="cutOff" class="kt-tap mb-1.5 flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption" role="status" data-test="turn-cut-off">
     <span class="shrink-0" :class="ASKS_SIGN" />
-    <span class="min-w-0 text-amber-shadow dark:text-amber-light">{{ t("node.goOnAsk") }}</span>
+    <button type="button" class="min-w-0 border-0 bg-transparent p-0 text-left text-amber-shadow dark:text-amber-light underline decoration-dotted underline-offset-3 hover:decoration-solid" :title="t('node.toCutOff')" :aria-label="`${t('node.goOnAsk')} ${t('node.toCutOff')}`" data-test="turn-show-break" @click="emit('showBreak')">{{ t("node.goOnAsk") }}</button>
     <button type="button" class="ml-auto shrink-0 px-2.5 py-0.5 rounded-md bg-iolite text-white font-medium hover:bg-iolite-shadow disabled:opacity-60" :disabled="asking" data-test="turn-go-on" @click="goOn">{{ t("node.goOn") }}</button>
   </div>
 </template>
@@ -33,7 +33,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Over the composer: that the session is not saved for now, why the creature does not answer, up to when its messages
  * reach while its machine is away, why it did not come back, or that its last turn was
- * cut off, with a button that has it go on. Writing to it does too.
+ * cut off, with a button that has it go on. Writing to it does too. The question itself
+ * leads to where the turn broke off (`showBreak`).
  */
 const props = defineProps({
   instance: { type: Object, default: null },
@@ -49,6 +50,7 @@ const props = defineProps({
   /** Whether `machine` does not answer and nothing else says so. */
   silent: { type: Boolean, default: false },
 })
+const emit = defineEmits(["showBreak"])
 
 const { t, locale } = useI18n()
 const node = useNodeProcessStore()

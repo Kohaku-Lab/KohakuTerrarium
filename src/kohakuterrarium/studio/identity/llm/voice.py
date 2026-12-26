@@ -7,8 +7,7 @@ from typing import Any
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import check_profiles_readable, load_backends
 from kohakuterrarium.llm.profiles.companies import info
-from kohakuterrarium.llm.profiles.resolve import provider_available, save_backend
-from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.profiles.resolve import provider_available
 from kohakuterrarium.llm.voice import choice
 from kohakuterrarium.llm.voice.local.catalog import MODELS
 from kohakuterrarium.llm.voice.local.place import FETCHING, PLACE
@@ -100,22 +99,12 @@ def remove_model(provider: str, model: str) -> bool:
 
 
 def add_service(name: str, key: str) -> None:
-    """Keep the key of an offered service, which becomes a provider like any other."""
-    offered = OFFERED.get(name)
-    if offered is None:
+    """Keep the key of an offered service."""
+    if name not in OFFERED:
         raise ValueError(f"No service is called {name!r}")
     if not key.strip():
         raise ValueError("The key is empty")
     check_profiles_readable()
-    if name not in load_backends():
-        save_backend(
-            LLMBackend(
-                name=offered.name,
-                backend_type="openai",
-                base_url=offered.base_url,
-                api_key_env=offered.key_env,
-            )
-        )
     save_api_key(name, key.strip())
 
 

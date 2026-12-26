@@ -9,14 +9,19 @@ import { openSettingsSection } from "@/state/settings/settingsNav"
 /** The model that hears, with the service it belongs to; "" while it is not known. */
 export const hearingModel = ref("")
 
+/** Whether nobody counts what it is asked, as on the computer of KT. */
+export const hearsNear = ref(false)
+
 /** Find it out anew, and give it. */
 export async function lookForModel() {
   try {
     const { model, usual, models } = await voiceAPI.settings()
     const found = models.find((one) => one.selector === (model || usual))
     hearingModel.value = [found?.name, found?.provider_title].filter(Boolean).join(" · ")
+    hearsNear.value = !!found?.near
   } catch {
     hearingModel.value = ""
+    hearsNear.value = false
   }
   return hearingModel.value
 }
@@ -30,3 +35,7 @@ export function chooseModel() {
   choiceWanted.value = true
   openSettingsSection("models", { anchor: "voice-model" })
 }
+
+/** Lead to the keys of the services, or who may not change them to the voice settings of their own. */
+export const changeKey = () =>
+  openSettingsSection(useAuthStore().mayChangeHost ? "providers" : "voice")

@@ -182,6 +182,7 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 - **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Port 8001 is taken.** `kt web` and `kt serve` use the next free port and print the address. Choose another one with `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
+- **The page says that the browser is too old.** It needs Chrome or Edge 97, Firefox 104, or Safari 16.4 (iPhone and iPad: iOS 16.4) or newer. **Try it anyway** is there where the page still opens; parts of it do not work then.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
 - **`kt app` opens no window.** When `pywebview` is missing, the terminal names the command that installs it. For anything else `~/.kohakuterrarium/app.log` says why. `kt web` works without a window.
 

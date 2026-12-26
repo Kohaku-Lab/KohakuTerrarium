@@ -26,7 +26,6 @@ const LEARNS = framesIn(0.5)
 const BEFORE = framesIn(0.5)
 /** After so short a pause what was said so far is handed over, when it is so long. */
 const GAP = framesIn(0.4)
-const PIECE = framesIn(1.2)
 /** Without any pause it is cut at the quietest place of its end. */
 const LONGEST = framesIn(12)
 const CUT_IN = framesIn(2)
@@ -48,12 +47,13 @@ function quantile(values, share) {
 /**
  * Follows one microphone. `take(samples)` gives what happened, in its order:
  * `{ kind: "began" }`, `{ kind: "piece", samples }` for each stretch that can be written
- * down, and `{ kind: "ended" }` when nothing was said for `pause` seconds. `over(true)` says
- * that something is read aloud meanwhile, `soFar()` is what is being said, null in a
- * pause, `end()` gives the rest.
+ * down, and `{ kind: "ended" }` when nothing was said for `pause` seconds. A piece of `whole`
+ * seconds does not wait for that. `over(true)` says that something is read aloud meanwhile,
+ * `soFar()` is what is being said, null in a pause, `end()` gives the rest.
  */
-export function followVoice({ pause }) {
+export function followVoice({ pause, whole = 1.2 }) {
   const ends = framesIn(pause)
+  const enough = framesIn(whole)
   let rest = new Int16Array(0)
   let room = []
   let echo = null
@@ -98,7 +98,7 @@ export function followVoice({ pause }) {
     piece.push(one)
     quiet = one.loud ? 0 : quiet + 1
     if (quiet >= ends) return finish()
-    if (quiet === GAP && loudIn(piece) && piece.length >= PIECE) {
+    if (quiet === GAP && loudIn(piece) && piece.length >= enough) {
       const said = cutOut(piece)
       piece = piece.slice(-MARGIN)
       return [said]

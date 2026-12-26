@@ -171,9 +171,12 @@ def check_read_before_write(
     except OSError:
         return None  # can't stat, let the write attempt handle it
 
-    if current_mtime_ns != record.mtime_ns and (
-        not record.digest or _digest(str(resolved)) != record.digest
-    ):
+    # Two writes shortly after each other can leave the same time.
+    if record.digest:
+        changed = _digest(str(resolved)) != record.digest
+    else:
+        changed = current_mtime_ns != record.mtime_ns
+    if changed:
         return (
             f"Cannot write to '{path}': file was modified since last read. "
             "Read it again to see the current contents before writing."

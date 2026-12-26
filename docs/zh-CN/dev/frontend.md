@@ -130,6 +130,10 @@ src/kohakuterrarium-frontend/src/
 
 <a id="不停的小动画"></a>
 
+## 太旧的浏览器
+
+`index.html` 里有一小段 script，检查页面少不了、旧浏览器却没有的东西：`Array.findLast`（Chrome 97、Firefox 104）和正则表达式的 lookbehind（Safari 16.4）。缺了其中一样，或者页面自己的代码读不懂时，它会加载 `public/old-browser.js`，告诉用户浏览器太旧。这两段都是 2009 年的 JavaScript，不用页面上的任何东西。第一个画面或对话如果开始用更新的功能，就把它加进这个检查，也要提高 Android 应用里 `BrowserPart.java` 的 `OLDEST`。
+
 ## 一直在跑的小动画
 
 转圈的环、呼吸的线条，每画一帧就要付一次整个窗口重绘的代价。所以只要有任务在跑就一直摆着的动画，改成分步走，每秒 30 步，而且全部在同一时刻迈步：`platform/device/inStep.js` 让每个动画都从 1/30 秒的节拍上开始。新动画用 `steps()`，时长里每 1/30 秒一步（1 秒就是 `steps(30)`）。只出现一下的，或者要移动很多 px 的，保持平滑动画。

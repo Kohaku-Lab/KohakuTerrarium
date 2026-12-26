@@ -18,7 +18,8 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
 
 A second journey ends ``kt serve`` alone, once by its process id and once with
 ``kt serve stop``: the process of the creatures closes its sessions both times, and only
-after the stop does a turn go on by itself.
+after the stop does a turn go on by itself. The session of the first time comes back as one
+from elsewhere; loaded again, it still waits for the user in every list.
 """
 
 import json
@@ -27,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import suppress
+from contextlib import closing, suppress
 from pathlib import Path
 
 import httpx
@@ -36,6 +37,7 @@ import pytest
 from websockets.sync.client import connect
 
 from kohakuterrarium.session.history.inbound import as_shown
+from kohakuterrarium.session.store import SessionStore
 
 from tests.e2e._kt import Kt
 from tests.e2e._words import started, telling
@@ -521,6 +523,10 @@ def test_only_an_end_that_was_asked_for_lets_a_turn_go_on_by_itself(tmp_path):
         server.kill()
     # The process of the creatures sees that its server is gone, saves and ends.
     wait_until_sync(lambda: not kt.runs(), what="the last process", timeout=60)
+    # Nothing in the file says any more that it was made on this computer.
+    (saved,) = kt.sessions(".kohakutr")
+    with closing(SessionStore(saved)) as store:
+        store.meta["own_parts"] = {}
 
     assert kt.run("serve", "start", "--port", port).returncode == 0
     client = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60)
@@ -529,6 +535,26 @@ def test_only_an_end_that_was_asked_for_lets_a_turn_go_on_by_itself(tmp_path):
         [cut] = left_open()
         assert (cut["creatures"], cut["unexpected"]) == (["beta"], True)
         assert not cut["crashed"] and not went_on()
+
+        def left_out() -> list[dict]:
+            found = client.get(f"/api/sessions/active/{sid}/creatures").json()
+            return [part for one in found for part in one["standing"]]
+
+        def asks() -> tuple:
+            [row] = client.get("/api/sessions/open").json()
+            turn = client.get(f"/api/sessions/active/{sid}").json()["creatures"][0]
+            return row["cut_off"], row["to_decide"], turn["turn"]["cut_off"]
+
+        # Used with all that its file names, or closed and opened by hand: the lists ask
+        # the same as the chat, about the same end of KT.
+        assert left_out() and asks() == ([cut], 1, True)
+        used = client.post(f"/api/sessions/active/{sid}/use-all-parts")
+        assert used.json() == {"session_id": sid} and not left_out()
+        assert asks() == ([cut], 1, True)
+        client.delete(f"/api/sessions/active/{sid}").raise_for_status()
+        client.post(f"/api/sessions/{saved.stem}/resume").raise_for_status()
+        assert asks() == ([cut], 1, True) and not went_on()
+
         answer = client.post(f"/api/sessions/{sid}/go-on", json={"id": cut["id"]})
         assert len(answer.json()["going"]) == 1
         wait_until_sync(lambda: went_on() == 1, what="the turn to go on", timeout=60)

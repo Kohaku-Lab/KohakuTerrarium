@@ -45,6 +45,8 @@ _KNOWN = (
     ProviderInfo("kimi-code", "Kimi Code", "https://www.kimi.com/code/console"),
     ProviderInfo("glm-coding", "GLM Coding Plan", "https://open.bigmodel.cn"),
     ProviderInfo("opencode-go", "OpenCode Go", "https://opencode.ai"),
+    # Without the page for its keys, setup offers it to nobody who looks for a model.
+    ProviderInfo("groq", "Groq"),
     ProviderInfo("codex", "ChatGPT"),
     ProviderInfo("grok-subscription", "Grok"),
     ProviderInfo(

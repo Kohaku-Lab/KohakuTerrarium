@@ -71,6 +71,8 @@ def collect(monkeypatch, seconds):
 
 @pytest.fixture
 def chat(monkeypatch):
+    # What a test before this one left connected is no fault of this one.
+    monkeypatch.setattr(connections, "_open", {})
     for module in (connections, delivery):
         monkeypatch.setattr(module, "FIRST_WAIT_S", 0.05)
     collect(monkeypatch, 0.05)

@@ -66,8 +66,28 @@ trouble.
 tier, paste a key in the same place. Another provider, or a server of your own that answers at
 `/audio/transcriptions`, takes its model under **Add another model**.
 
+An unpaid account at Groq has 100 recordings a day for each model and 10 a minute (December 2026):
+plenty for the microphone button, little for long talks. When the minute is used up, KT waits and goes on by
+itself. When the day is, the line over the box says in how many minutes you can speak again, and
+keeps the recording.
+
 With [accounts](authentication.md) on, everybody uses the model the administrator chose, and only the
 administrator downloads one. The words of each account are its own.
+
+### How exact they are
+
+Thirty sentences about programming, ten each in Chinese with English words, in English and in
+German, spoken by computer voices without noise. KT told each model the names, as it always does.
+
+| Model                                                | Right words | Right names and terms | Time for a sentence |
+| ---------------------------------------------------- | ----------- | --------------------- | ------------------- |
+| Qwen3-ASR 0.6B Taiwan, here, without a graphics card | 94 %        | 66 of 76              | 0.7 s               |
+| Whisper large v3 turbo, at Groq                      | 95 %        | 61 of 76              | 0.4 s               |
+| Whisper large v3, at Groq                            | 96 %        | 64 of 76              | 0.5 s               |
+
+Without the names it is 54 to 58 of 76. The model on this computer is best in Chinese (97 %) and
+weakest in German (89 %). Five minutes in one recording took Groq 2 seconds and this computer
+32. Your own voice in a room with noise is harder for all of them.
 
 ## Names
 
@@ -101,7 +121,8 @@ The headset beside the microphone begins a conversation by voice. The app on a p
 elsewhere **Settings → Voice → Button for talking** does. It is the ordinary conversation, with
 all of its text on the screen:
 
-- What you say appears in the message box while you speak. When you pause, it is sent.
+- What you say appears in the message box: while you speak with a model on this computer, sentence
+  by sentence with a service. When you pause, it is sent.
 - The answer is read aloud while it is written, also what a creature says between its tools.
 - Begin to speak, press a key or press **Quiet**, and it is silent. The creature goes on
   working; **Stop** ends its turn, as always. A cough only interrupts it for a moment.
@@ -110,9 +131,9 @@ all of its text on the screen:
 - **Pause** closes the microphone. It also closes when you leave KT or when nobody has said a word for
   five minutes. What was not sent by then stays in the message box.
 
-The microphone is open all the time, but only what sounds like speech goes to the model. With a
-service that is more than with the microphone button: a long sentence is sent several times, so that you see it
-while you speak. A model on this computer costs nothing.
+The microphone is open all the time, but only what sounds like speech goes to the model. A
+service gets a sentence as one request, because many count requests and take a smallest price for
+each. A model on this computer costs nothing.
 
 On loudspeakers a device may not tell your voice from its own. Then **Quiet** or a headset helps.
 

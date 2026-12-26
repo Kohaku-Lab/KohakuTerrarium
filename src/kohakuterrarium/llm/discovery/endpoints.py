@@ -19,6 +19,13 @@ CATALOG_KEY_ENVS = {
     "minimax": "MINIMAX_API_KEY",
 }
 
+# Services KT knows for speech alone; it brings no models for chats of them.
+SPEECH_ENDPOINTS = {"groq": "https://api.groq.com/openai/v1"}
+SPEECH_KEY_ENVS = {"groq": "GROQ_API_KEY"}
+
+# A user may have a provider of their own by one of these names.
+SHARED_NAMES = (*CATALOG_ENDPOINTS, *SPEECH_ENDPOINTS)
+
 _QWEN_WORKSPACE = re.compile(
     r"https://[a-z0-9-]+\.(?:cn-beijing|ap-southeast-1|cn-hongkong|ap-northeast-1|eu-central-1)"
     r"\.maas\.aliyuncs\.com/compatible-mode/v1"

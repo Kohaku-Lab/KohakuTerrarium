@@ -51,8 +51,8 @@ class VoiceServer:
         self.asked: list[HeardRequest] = []
         # What the next recordings hold, one each; the last one stays.
         self.texts = ["ok"]
-        # For the next request, or for all while ``is_down``.
-        self.refusal: tuple[int, dict[str, Any]] | None = None
+        # For the next request, or for all while ``is_down``: status, body and headers.
+        self.refusal: tuple | None = None
         self.is_down = False
         self.app = FastAPI()
         for path in ("/v1", "/openai/v1", "/api/v1"):
@@ -72,7 +72,7 @@ class VoiceServer:
         if refusal := self.refusal:
             if not self.is_down:
                 self.refusal = None
-            return JSONResponse(refusal[1], refusal[0])
+            return JSONResponse(refusal[1], refusal[0], *refusal[2:])
         known = _FIELDS.get(host)
         if known is not None and (unknown := said.keys() - known):
             message = f"Unknown parameter: {sorted(unknown)}"

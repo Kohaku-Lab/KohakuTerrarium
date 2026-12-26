@@ -26,7 +26,7 @@
     <template v-else>
       <span class="shrink-0" :class="wrong ? 'i-carbon-warning text-amber-shadow dark:text-amber-light' : 'i-carbon-microphone-off text-warm-500'" aria-hidden="true" />
       <span class="flex-1 basis-48 min-w-0 text-warm-700 dark:text-warm-200 break-words" role="status" data-test="voice-problem">{{ said }}</span>
-      <button v-if="chooses" type="button" :class="LOUD" data-test="voice-choose" @click="chooseModel">{{ t("voice.choose") }}</button>
+      <button v-if="repair" type="button" :class="LOUD" data-test="voice-choose" @click="repair.go()">{{ t(repair.label) }}</button>
       <button v-if="again" type="button" :class="LOUD" data-test="voice-retry" @click="voice.retry()">{{ t(state === "dropped" ? "voice.getBack" : "voice.retry") }}</button>
       <button type="button" :class="[QUIET, 'inline-flex items-center']" :title="t(again ? 'voice.forget' : 'voice.close')" :aria-label="t(again ? 'voice.forget' : 'voice.close')" data-test="voice-dismiss" @click="voice.dismiss()"><span :class="again ? 'i-carbon-trash-can' : 'i-carbon-close'" /></button>
     </template>
@@ -39,8 +39,8 @@ import { computed, watch } from "vue"
 import { say } from "@/platform/device/say"
 import { useI18n } from "@/platform/i18n/i18n"
 import VoiceLevels from "@/features/voice/hearing/VoiceLevels.vue"
-import { OF_MODEL } from "@/features/voice/hearing/failure"
-import { chooseModel, hearingModel } from "@/features/voice/hearing/model"
+import { repairOf } from "@/features/voice/hearing/failure"
+import { hearingModel } from "@/features/voice/hearing/model"
 
 /** Over a message box: what goes on with a recording, how to end it, and what one can do when nothing came of it. */
 const props = defineProps({
@@ -57,11 +57,11 @@ const problem = computed(() => props.voice.problem.value)
 const shown = computed(() => state.value !== "idle")
 const wrong = computed(() => state.value === "failed" && problem.value?.code !== "waits")
 const again = computed(() => state.value === "dropped" || props.voice.hasRecording.value)
-const chooses = computed(() => state.value === "failed" && OF_MODEL.has(problem.value?.code))
+const repair = computed(() => state.value === "failed" && repairOf(problem.value?.code))
 const said = computed(() => {
   if (state.value === "dropped") return t("voice.dropped")
-  const { code, detail, kept } = problem.value || {}
-  const why = t(`voice.failed.${code}`, { detail })
+  const { code, kept, ...about } = problem.value || {}
+  const why = t(`voice.failed.${code}`, about)
   return kept ? `${why} ${t("voice.kept")}` : why
 })
 const time = computed(() => {

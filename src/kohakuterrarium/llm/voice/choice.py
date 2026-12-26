@@ -8,6 +8,7 @@ speaks, and the creature gets the text.
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.pictures.models import host_of
 from kohakuterrarium.llm.presets.store import (
     get_voice_settings,
@@ -26,7 +27,6 @@ from kohakuterrarium.llm.profiles.resolve import provider_available
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.voice.local.service import LocalVoice
 from kohakuterrarium.llm.voice.models import (
-    OFFERED,
     name_of,
     price_of,
     shipped_models,
@@ -72,7 +72,11 @@ class ProviderVoice(VoiceService):
 
 @dataclass(frozen=True)
 class VoiceChoice:
-    """One model of one service. ``kind`` is ``here``, ``package`` or ``provider``."""
+    """One model of one service. ``kind`` is ``here``, ``package`` or ``provider``.
+
+    ``near`` is one that can be asked as often as one likes: it runs on this computer or
+    in its network, where nobody counts requests.
+    """
 
     provider: str
     title: str
@@ -81,6 +85,7 @@ class VoiceChoice:
     service: VoiceService = field(repr=False)
     own: bool = False
     price: float | None = None
+    near: bool = False
 
     @property
     def selector(self) -> str:
@@ -99,6 +104,7 @@ class VoiceChoice:
             "available": self.model.ready,
             "own": self.own,
             "price_per_hour": self.price,
+            "near": self.near,
         }
 
 
@@ -107,7 +113,8 @@ def list_models(caller: Caller = _NOBODY) -> list[VoiceChoice]:
     blocking."""
     here = LocalVoice()
     found = [
-        VoiceChoice(HERE, "", "here", model, here) for model in here.models(caller)
+        VoiceChoice(HERE, "", "here", model, here, near=True)
+        for model in here.models(caller)
     ]
     for name, (title, service) in package_services().items():
         found += [
@@ -133,15 +140,15 @@ def _place(provider: str) -> tuple[int, str]:
 
 
 def _of_provider(backend: LLMBackend, model: str, own: bool = False) -> VoiceChoice:
-    offered = OFFERED.get(backend.name)
     return VoiceChoice(
         backend.name,
-        offered.title if offered else info(backend.name).name,
+        info(backend.name).name,
         "provider",
         VoiceModel(model, name_of(model), ready=provider_available(backend.name)),
         ProviderVoice(backend),
         own,
         price_of(host_of(backend), model),
+        is_local_endpoint(interpolate_env_vars(backend.base_url)),
     )
 
 

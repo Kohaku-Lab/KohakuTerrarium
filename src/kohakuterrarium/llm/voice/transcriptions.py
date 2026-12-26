@@ -1,9 +1,11 @@
 """The endpoint ``audio/transcriptions`` as OpenAI has it, and Groq, OpenRouter, Mistral
 and the servers for one's own computer after it."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.llm.pictures.models import OPENAI_HOST, OPENROUTER_HOST
+from kohakuterrarium.llm.recovery.errors import retry_after
 from kohakuterrarium.llm.voice.models import MISTRAL_HOST
 from kohakuterrarium.llm.voice.service import Heard, VoiceError
 from kohakuterrarium.llm.voice.words import as_prompt
@@ -16,6 +18,9 @@ httpx = deferred_module("httpx")
 LONGEST_S = 720.0
 _ANSWER_WAIT_S = 180.0
 _CONNECT_WAIT_S = 15.0
+# The limit of a minute is waited for, that of a day is told.
+_WAITED_FOR_S = 15.0
+_WAITS = 3
 # Whisper reads 224 tokens of a text before the recording and no more.
 _PROMPT_TOKENS = 200
 # Languages OpenAI names with their country.
@@ -51,7 +56,24 @@ def fields(heard: Heard, host: str) -> dict[str, Any]:
 async def transcribe(
     heard: Heard, *, base_url: str, host: str, key: str, transport: Any = None
 ) -> str:
-    """What the service at ``base_url`` hears in the recording."""
+    """What the service at ``base_url`` hears in the recording.
+
+    When it takes no more requests for some seconds, they are waited for.
+    """
+    waits = 0
+    while True:
+        try:
+            return await _asked(heard, base_url, host, key, transport)
+        except VoiceError as exc:
+            if waits == _WAITS or not 0 < exc.wait <= _WAITED_FOR_S:
+                raise
+            waits += 1
+            await asyncio.sleep(exc.wait)
+
+
+async def _asked(
+    heard: Heard, base_url: str, host: str, key: str, transport: Any
+) -> str:
     wait = httpx.Timeout(_ANSWER_WAIT_S, connect=_CONNECT_WAIT_S)
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     url = f"{base_url.rstrip('/')}/audio/transcriptions"
@@ -92,7 +114,11 @@ def _refused(answer: Any, host: str) -> VoiceError:
         error = error.get("message") or error
     # A service may repeat the key it was given.
     why = "" if code == "bad_key" else f": {str(error)[:300]}"
-    return VoiceError(f"{host} answered HTTP {answer.status_code}{why}", code)
+    wait = 0.0
+    if code == "too_many":
+        said = httpx.HTTPStatusError("", request=answer.request, response=answer)
+        wait = max(0.0, retry_after(said) or 0.0)
+    return VoiceError(f"{host} answered HTTP {answer.status_code}{why}", code, wait)
 
 
 __all__ = ["LONGEST_S", "fields", "transcribe"]
