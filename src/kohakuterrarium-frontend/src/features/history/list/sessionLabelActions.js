@@ -3,10 +3,11 @@
  * summary written again. Each resolves true when something was saved.
  */
 
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
-import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
+import { ElMessageBox } from "@/design/dialog/questions"
 import { sessionAPI } from "@/platform/api/api"
+import { loadPart } from "@/platform/pageVersion/lazyView"
 import { useProjectsStore } from "@/state/sessions/projects/projects"
 
 function failure(t, err) {
@@ -56,6 +57,9 @@ export async function regenerateSummary(t, key) {
   try {
     const { failed } = (await sessionAPI.refreshSummary(key)) || {}
     if (failed) {
+      const { saidOfService } = await loadPart(
+        () => import("@/features/chat/message/refused/refusedTool.js"),
+      )
       const why = saidOfService(t, failed) || failed
       const message = `${t("lab.history.summaryRefused")}\n${why}`
       ElMessage.warning({ message, duration: 8000, customClass: "whitespace-pre-line" })

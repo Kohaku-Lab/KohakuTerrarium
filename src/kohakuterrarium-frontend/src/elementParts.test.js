@@ -53,7 +53,7 @@ describe("parts of Element Plus", () => {
     )
   })
 
-  it("bring what lets Back close a dialog or drawer, also when the build names them", () => {
+  it("bring what lets Back close a dialog, a drawer or a question, also when the build names them", () => {
     const back = 'import "@/platform/navigation/dialogBack";'
     const serve = (code, id) => elementParts().transform(code, id)?.code
     for (const line of [
@@ -64,7 +64,9 @@ describe("parts of Element Plus", () => {
       expect(serve(line, "C:\\src\\platform\\navigation\\dialogBack.js")).not.toContain(back)
     }
     expect(serve('import { ElButton } from "element-plus"', "/src/A.vue")).not.toContain(back)
-    expect(backImport(["ElMessageBox"])).toBe("")
+    const question = 'import "@/platform/navigation/questionBack";'
+    expect(backImport(["ElMessageBox"], "/src/features/A.vue")).toBe(question)
+    expect(backImport(["ElMessageBox"], "/src/platform/navigation/questionBack.js")).toBe("")
   })
 
   it("stop the build when the library has no such part", () => {

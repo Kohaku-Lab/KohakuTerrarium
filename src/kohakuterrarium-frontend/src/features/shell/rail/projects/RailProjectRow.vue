@@ -47,8 +47,8 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElMessageBox } from "element-plus"
 
+import { ElMessageBox } from "@/design/dialog/questions"
 import InlineName from "@/design/InlineName.vue"
 import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"

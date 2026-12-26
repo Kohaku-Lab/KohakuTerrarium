@@ -1,5 +1,5 @@
 import { phoneChosen } from "@/features/accounts/hosts/places/useAppPlace"
-import { kept } from "@/features/pointing/lessons/lessons"
+import { kept } from "@/features/pointing/lessons/kept"
 import { onThisPhone } from "@/platform/device/phoneApp"
 import { setup, unfinished, wasFine } from "@/state/setup/state"
 
