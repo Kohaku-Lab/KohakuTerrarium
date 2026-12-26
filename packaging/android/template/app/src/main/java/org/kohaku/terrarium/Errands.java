@@ -14,6 +14,7 @@ import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -40,6 +41,7 @@ public class Errands extends JobService {
     private static final String FOLDER = "errands";
     private static final int JOB = 71;
     private static final long AGAIN_MS = 30_000;
+    private static final long LOOK_MS = 400;
     // One after the other, in the order in which they were given.
     private static final ExecutorService LINE = Executors.newSingleThreadExecutor();
 
@@ -137,10 +139,7 @@ public class Errands extends JobService {
         String status;
         JSONObject said = new JSONObject();
         try {
-            Kt.Answer answer = Kt.send(
-                context, errand.optString("kt"), "POST", errand.optString("path"),
-                errand.optJSONObject("body")
-            );
+            Kt.Answer answer = ask(context, errand);
             said = answer.said;
             status = statusOf(answer);
         } catch (IOException e) {
@@ -152,6 +151,21 @@ public class Errands extends JobService {
         if (!stays || about == null && !status.equals(WAITS)) file.delete();
         if (about != null) Notices.became(context, about, status, said.optString("machine"));
         return !status.equals(WAITS);
+    }
+
+    /** Send it; to a KohakuTerrarium that starts as soon as it answers. */
+    private static Kt.Answer ask(Context context, JSONObject errand) throws IOException {
+        String kt = errand.optString("kt");
+        while (true) {
+            try {
+                return Kt.send(
+                    context, kt, "POST", errand.optString("path"), errand.optJSONObject("body")
+                );
+            } catch (IOException e) {
+                if (!Kt.starts(kt)) throw e;
+                SystemClock.sleep(LOOK_MS);
+            }
+        }
     }
 
     private static String statusOf(Kt.Answer answer) {

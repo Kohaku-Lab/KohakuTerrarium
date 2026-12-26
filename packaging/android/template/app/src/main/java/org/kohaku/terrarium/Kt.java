@@ -10,6 +10,7 @@ package org.kohaku.terrarium;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.util.Log;
 import android.webkit.CookieManager;
 
@@ -33,6 +34,9 @@ final class Kt {
     private static final int CONNECT_MS = 6_000;
     // A session that sleeps is resumed for an answer.
     private static final int READ_MS = 60_000;
+    // That of the phone takes seconds to start, longer with many conversations.
+    private static final long STARTS_MS = 60_000;
+    private static volatile long startsUntil;
 
     /** What came back: ``status`` of HTTP, and the JSON, empty when it was none. */
     static final class Answer {
@@ -85,11 +89,17 @@ final class Kt {
 
     /** Start that of the phone; the user has just done something, so Android lets it begin. */
     static void wakePhone(Context context) {
+        startsUntil = SystemClock.elapsedRealtime() + STARTS_MS;
         try {
             context.startForegroundService(new Intent(context, KohakuHostService.class));
         } catch (RuntimeException e) {
             Log.w("KtKnown", "KohakuTerrarium was not started", e);
         }
+    }
+
+    /** Whether that of the phone was woken so lately that it may answer in a moment. */
+    static boolean starts(String kt) {
+        return PHONE.equals(kt) && SystemClock.elapsedRealtime() < startsUntil;
     }
 
     /** Where it answers; empty while that of the phone does not run. */
