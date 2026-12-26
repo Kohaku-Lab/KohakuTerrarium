@@ -3,8 +3,9 @@
 import json
 import os
 import re
-import sys
+import socket
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps, new_code
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.packages.in_use import forget_code
 from kohakuterrarium.packages.install import update_package
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.testing.llm_seam import install_llm_seam
@@ -109,7 +111,6 @@ def server(request, tmp_path, monkeypatch):
     monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
     install_llm_seam(monkeypatch, scripted_factory(str(script)))
     monkeypatch.setattr(new_code, "LOOK_SECONDS", 0.2)
-    before = set(sys.modules)
     deps.set_service(None)
     with TestClient(create_app()) as client:
         server = _Server(client)
@@ -117,9 +118,7 @@ def server(request, tmp_path, monkeypatch):
         yield server
     deps.set_service(None)
     close_session_index()
-    for name in set(sys.modules) - before:
-        if name.startswith("plants_"):
-            del sys.modules[name]
+    forget_code()
 
 
 def test_the_new_code_comes_into_use_by_itself(server, tmp_path):
@@ -161,6 +160,32 @@ def test_the_new_code_comes_into_use_by_itself(server, tmp_path):
         server.ask("POST", "/node/restart")
         wait_until_sync(lambda: server.old_code() is None, timeout=60)
         wait_until_sync(lambda: server.uses(400), timeout=60, interval=0.5)
+
+
+def test_a_model_that_is_being_connected_is_waited_for(server, tmp_path):
+    """Fault: the first screen installs the package of a program and tries its model,
+    while KT takes the modules of packages out of its memory."""
+    if not server.name.endswith("same"):
+        pytest.skip("what is set up runs in the process of the server")
+    plants = _Package(tmp_path, server.name, 100)
+    server.ask("POST", "/registry/install", url=plants.tree.root.as_uri())
+    server.begin(f"@{plants.name}/creatures/fern", tmp_path)
+    assert server.waters() == "100"
+    with socket.create_server(("127.0.0.1", 0)) as silent, ThreadPoolExecutor() as pool:
+        url = f"http://127.0.0.1:{silent.getsockname()[1]}/v1"
+        body = {"kind": "server", "base_url": url, "model": "m"}
+        setup = pool.submit(server.client.post, "/api/setup/connect", json=body)
+        asked, _ = silent.accept()
+        plants.publish(200)
+        server.ask("POST", f"/registry/{plants.name}/update")
+        waits = wait_until_sync(server.old_code, timeout=30)
+        assert {one["kind"] for one in waits["losses"]} == {"job"}
+        assert server.waters() == "100"
+        asked.close()
+        silent.close()
+        assert setup.result(timeout=60).status_code == 200
+    wait_until_sync(lambda: server.old_code() is None, timeout=60)
+    wait_until_sync(lambda: server.uses(200), timeout=60, interval=0.5)
 
 
 def test_the_app_on_a_phone_leaves_it_to_its_user(server, tmp_path, monkeypatch):
