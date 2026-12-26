@@ -267,6 +267,14 @@ def pytest_xdist_auto_num_workers(config):
     return max(0, min(count, MAX_TEST_WORKERS))
 
 
+@pytest.fixture
+def protection():
+    """What replaces things for every test; ``monkeypatch.undo()`` in a test leaves it."""
+    patch = pytest.MonkeyPatch()
+    yield patch
+    patch.undo()
+
+
 @pytest.fixture(autouse=True)
 def isolate_global_state():
     """Snapshot every module-global registry used by the framework.
@@ -439,7 +447,7 @@ def _fresh_model_registry():
 
 
 @pytest.fixture(autouse=True)
-def _default_isolated_config_dir(request, tmp_path, monkeypatch):
+def _default_isolated_config_dir(request, tmp_path, protection):
     """Belt-and-braces: every test gets a tmp ``KT_CONFIG_DIR``.
 
     Any code path that saves a profile / api key / mcp server / ui pref
@@ -466,13 +474,13 @@ def _default_isolated_config_dir(request, tmp_path, monkeypatch):
     earlier.parent.mkdir(parents=True, exist_ok=True)
     earlier.touch()
     os.utime(earlier, (0, 0))
-    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
-    monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+    protection.setenv("KT_CONFIG_DIR", str(home))
+    protection.delenv("KT_SERVER_RUN_DIR", raising=False)
     # ``setenv`` first: what a test starts through the launcher ends with the test.
-    monkeypatch.setenv("KT_LAUNCHER_EXEC", "")
-    monkeypatch.delenv("KT_LAUNCHER_EXEC")
+    protection.setenv("KT_LAUNCHER_EXEC", "")
+    protection.delenv("KT_LAUNCHER_EXEC")
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
-    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
+    protection.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield
     # The live-session list keeps one open file per config dir; close it so tmp cleanup can delete it.
     live = sys.modules.get("kohakuterrarium.studio.sessions.live.registry")
@@ -481,16 +489,16 @@ def _default_isolated_config_dir(request, tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _creatures_in_this_process(request, tmp_path, monkeypatch):
+def _creatures_in_this_process(request, tmp_path, protection):
     """Creatures run where a test can reach them; a server of the e2e tier runs as shipped."""
     if _E2E_DIR in Path(request.node.path).parents:
-        monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
+        protection.delenv("KT_NODE_PROCESS", raising=False)
     else:
-        monkeypatch.setenv("KT_NODE_PROCESS", "same")
+        protection.setenv("KT_NODE_PROCESS", "same")
 
 
 @pytest.fixture(autouse=True)
-def _isolated_home(tmp_path_factory, monkeypatch):
+def _isolated_home(tmp_path_factory, protection):
     """Give every test a private home and temp root under a uuid-named folder.
 
     HOME / USERPROFILE / XDG dirs and TMP / TEMP / TMPDIR (inherited by child
@@ -504,41 +512,41 @@ def _isolated_home(tmp_path_factory, monkeypatch):
     home.mkdir()
     temp.mkdir()
     for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(home))
+        protection.setenv(name, str(home))
     for name, sub in (
         ("XDG_CONFIG_HOME", ".config"),
         ("XDG_DATA_HOME", ".local/share"),
         ("XDG_STATE_HOME", ".local/state"),
         ("XDG_CACHE_HOME", ".cache"),
     ):
-        monkeypatch.setenv(name, str(home / sub))
-    monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
+        protection.setenv(name, str(home / sub))
+    protection.setenv("CODEX_HOME", str(home / ".codex"))
     for name in ("TMPDIR", "TEMP", "TMP"):
-        monkeypatch.setenv(name, str(temp))
-    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+        protection.setenv(name, str(temp))
+    protection.setattr(tempfile, "tempdir", str(temp))
     return root
 
 
 @pytest.fixture(autouse=True)
-def _no_real_user_path(monkeypatch):
+def _no_real_user_path(protection):
     """The PATH in the registry of whoever runs the tests is neither read nor written."""
     value = [r"C:\Tools"]
-    monkeypatch.setattr(user_path, "_read_registry_path", lambda: value[0])
-    monkeypatch.setattr(
+    protection.setattr(user_path, "_read_registry_path", lambda: value[0])
+    protection.setattr(
         user_path, "_write_registry_path", lambda new: value.__setitem__(0, new)
     )
 
 
 @pytest.fixture(autouse=True)
-def login_registry(monkeypatch):
+def login_registry(protection):
     """What starts at the login of whoever runs the tests is neither read nor written."""
     fake = FakeWinreg()
-    monkeypatch.setattr(login_entries, "winreg", fake)
+    protection.setattr(login_entries, "winreg", fake)
     return fake
 
 
 @pytest.fixture(autouse=True)
-def _no_real_provider_login(monkeypatch):
+def _no_real_provider_login(protection):
     """Make a test fail loudly instead of opening a real provider login."""
 
     async def _refuse(*args, **kwargs):
@@ -547,31 +555,31 @@ def _no_real_provider_login(monkeypatch):
     def _no_browser(url, *args, **kwargs):
         raise AssertionError(f"a test tried to open a browser: {url}")
 
-    monkeypatch.setattr("kohakuterrarium.llm.codex.sign_in.flow.oauth_login", _refuse)
-    monkeypatch.setattr("webbrowser.open", _no_browser)
+    protection.setattr("kohakuterrarium.llm.codex.sign_in.flow.oauth_login", _refuse)
+    protection.setattr("webbrowser.open", _no_browser)
 
 
 @pytest.fixture(autouse=True)
-def _no_inherited_provider_keys(monkeypatch):
+def _no_inherited_provider_keys(protection):
     """Hide the operator's provider API keys (``OPENAI_API_KEY`` ...) from tests.
 
     ``get_api_key`` falls back to these variables, so an operator shell with a
     real key changes results. A test that needs a key sets it itself.
     """
     for name in set(PROVIDER_KEY_MAP.values()) | set(CATALOG_KEY_ENVS.values()):
-        monkeypatch.delenv(name, raising=False)
+        protection.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
-def _llm_seam(request, monkeypatch):
+def _llm_seam(request, protection):
     """Route every provider factory to ``ScriptedLLM`` and refuse real providers.
 
     ``@pytest.mark.real_llm_provider`` lifts both for a test that builds
     provider classes against fake transports.
     """
     if request.node.get_closest_marker("real_llm_provider") is None:
-        install_llm_seam(monkeypatch)
-        forbid_real_providers(monkeypatch.setattr)
+        install_llm_seam(protection)
+        forbid_real_providers(protection.setattr)
 
 
 @pytest.fixture(autouse=True)
@@ -583,26 +591,26 @@ def _block_network(request):
 
 
 @pytest.fixture(autouse=True)
-def _resume_window_shadow(monkeypatch):
+def _resume_window_shadow(protection):
     """Every digest-backed resume and compaction must agree with the whole log."""
-    monkeypatch.setattr(
+    protection.setattr(
         "kohakuterrarium.session.resume.resume.read_resume_window",
         resume_shadow.shadowed_read_resume_window,
     )
-    monkeypatch.setattr(
+    protection.setattr(
         "kohakuterrarium.core.compact.branch._indexed_compact_inputs",
         resume_shadow.shadowed_compact_inputs,
     )
-    monkeypatch.setattr(
+    protection.setattr(
         "kohakuterrarium.session.conversation.message_history._indexed_turn_content",
         resume_shadow.shadowed_turn_content,
     )
-    monkeypatch.setattr(
+    protection.setattr(
         "kohakuterrarium.core.agent.history.messages.prepare_beside",
         resume_shadow.shadowed_prepare_beside,
     )
     # Small sessions must still cross a mark, or no test would resume a window.
-    monkeypatch.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)
+    protection.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)
     resume_shadow.FAILURES.clear()
     yield
     failures = list(resume_shadow.FAILURES)

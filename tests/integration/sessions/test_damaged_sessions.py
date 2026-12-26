@@ -443,11 +443,11 @@ async def test_a_repair_waits_for_who_is_just_reading_the_file(tmp_path, monkeyp
             reader.close()
             time.sleep(seconds)
 
-        monkeypatch.setattr(mend, "salvage", meanwhile)
         clock = SimpleNamespace(monotonic=time.monotonic, sleep=reads_no_more)
-        monkeypatch.setattr(atomic, "time", clock)
-        await asyncio.to_thread(ensure_latest_version, path, thorough=True)
-    monkeypatch.undo()
+        with monkeypatch.context() as patch:
+            patch.setattr(mend, "salvage", meanwhile)
+            patch.setattr(atomic, "time", clock)
+            await asyncio.to_thread(ensure_latest_version, path, thorough=True)
     had, notes = await _write(path, "the third question")
     assert had == FIRST and [note["kind"] for note in notes] == ["damaged"]
 
