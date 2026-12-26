@@ -108,6 +108,11 @@ MARK_TAIL = ((5.4, 9.8), (7.6, 8.7), (10.1, 10.6), (10.7, 14.2), (10.2, 17.2))
 MARK_TAIL += ((11.3, 20.9), (9, 22.4), (6.7, 20.8), (5.5, 16.5), (5, 13))
 MARK_HEAD = ((0, 8.3), (3.6, 9.2), (6.2, 11.9), (6.8, 15.2), (5.6, 18.2))
 MARK_HEAD += ((3, 20.4), (0, 21.6))
+# Her hair ends in this fringe, given from the left edge to the right one; below it the
+# face is open, with this part of the size of the head.
+MARK_FRINGE = ((0, 16.6), (6.4, 16.6), (9.6, 12.5), (11.2, 14.5), (13.2, 12.2))
+MARK_FRINGE += ((17.7, 16.6), (24, 16.6), (24, 24), (0, 24))
+MARK_FACE = 0.8
 # Its size in a themed icon of Android, whose safe circle is 66 of 108 parts.
 MARK_THEMED = 52 / 108
 
@@ -183,7 +188,7 @@ def _curve(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
 
 @lru_cache
 def mark(unit: int = 80) -> Image.Image:
-    """KT in one colour, drawn on a grid of 24 units: antlers, a head with a hairband and two eyes, two tails."""
+    """KT in one colour, drawn on a grid of 24 units: antlers, hair with a fringe and two tails, an open face with two eyes."""
     shape = Image.new("L", (24 * unit, 24 * unit))
     pen = ImageDraw.Draw(shape)
 
@@ -213,11 +218,16 @@ def mark(unit: int = 80) -> Image.Image:
     head = _curve(right + [(24 - x, y) for x, y in right[-2:0:-1]])
     line([*head, head[0]], 1.8, 0)
     pen.polygon([(x * unit, y * unit) for x, y in head], fill=255)
-    turns = [math.radians(turn) for turn in range(200, 341, 2)]
-    band = [(12 + 7.6 * math.cos(turn), 16 + 5.6 * math.sin(turn)) for turn in turns]
-    line(band, 1.25, 0)
-    for x in (9, 15):
-        oval(x, 16.1, 1.35, 2, 0)
+    face, below = Image.new("L", shape.size), Image.new("L", shape.size)
+    inner = [
+        (12 + (x - 12) * MARK_FACE, 16.5 + (y - 16.5) * MARK_FACE) for x, y in head
+    ]
+    for layer, edge in ((face, inner), (below, MARK_FRINGE)):
+        points = [(x * unit, y * unit) for x, y in edge]
+        ImageDraw.Draw(layer).polygon(points, fill=255)
+    shape.paste(0, mask=ImageChops.multiply(face, below))
+    for x in (9.3, 14.7):
+        oval(x, 17.1, 1.1, 1.7)
     out = Image.new("RGBA", shape.size, (255, 255, 255, 0))
     out.putalpha(shape)
     return out

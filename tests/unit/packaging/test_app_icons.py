@@ -122,12 +122,12 @@ def test_macos_finds_every_size_with_the_margin_of_its_grid(bundle):
 
 
 def _antlers(path: Path) -> list[tuple[float, float]]:
-    """Where the antlers are, as parts of the side from the middle: blue, in the upper third."""
+    """Where the antlers are, as parts of the side from the middle: light blue, in the upper third."""
     picture = Image.open(path).convert("RGBA").resize((216, 216))
     found = []
     for at in range(216 * 80):
         red, _, blue, alpha = picture.getpixel((at % 216, at // 216))
-        if alpha > 200 and blue - red > 60:
+        if alpha > 200 and blue > 190 and blue - red > 60:
             found.append((at % 216 / 216 - 0.5, at // 216 / 216 - 0.5))
     assert len(found) > 500, path.name
     return found
