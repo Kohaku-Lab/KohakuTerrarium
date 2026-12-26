@@ -50,7 +50,7 @@
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <template v-else><ComposerModelPicker :tab-key="tabKey" /><ComposerAsking :tab-key="tabKey" /></template>
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
-        <span class="flex-1" />
+        <span ref="rowSpace" class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
@@ -110,6 +110,7 @@ import StickerButton from "@/features/stickers/StickerButton.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useGiveWay } from "@/design/dom/useGiveWay"
 import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
@@ -171,6 +172,9 @@ const removeGuest = () =>
   )
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
+// The name of the model is the last thing in the row to be cut.
+const rowSpace = ref(null)
+useGiveWay(() => rowSpace.value?.parentElement, ["titles", "options", "asking", "figures", "provider"])
 const room = useRoom()
 const box = { focus: () => composerEl.value?.textarea?.focus({ preventScroll: true }) }
 room?.useComposer(box)

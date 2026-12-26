@@ -81,7 +81,7 @@ provideModelSwitcherContext({
 <style scoped>
 .kt-v2-composer-model :deep(.model-pill) {
   min-width: 0;
-  max-width: 20rem;
+  max-width: none;
   min-height: 1.75rem;
   padding: 0.1rem 0.5rem;
   gap: 0.35rem;
@@ -92,9 +92,11 @@ provideModelSwitcherContext({
 .kt-v2-composer-model :deep(.model-pill:hover:not(.is-disabled)) {
   color: var(--kc-text);
 }
-@container (max-width: 34rem) {
-  .kt-v2-composer-model :deep(.model-pill-variation) {
-    display: none;
-  }
+[data-gone~="titles"] .kt-v2-composer-model :deep(.model-pill-options),
+[data-gone~="options"] .kt-v2-composer-model :deep(.model-pill-options-short) {
+  display: none;
+}
+[data-gone~="titles"]:not([data-gone~="options"]) .kt-v2-composer-model :deep(.model-pill-options-short) {
+  display: inline;
 }
 </style>

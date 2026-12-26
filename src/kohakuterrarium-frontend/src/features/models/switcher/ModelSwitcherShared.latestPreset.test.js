@@ -171,7 +171,7 @@ describe("ModelSwitcherShared latest_preset", () => {
     expect(chips.map((c) => c.text()).join("|")).toContain("low")
     expect(chips.map((c) => c.text()).join("|")).toContain("fast")
     const titles = wrapper.findAll(".variation-group-title").map((t) => t.text())
-    expect(titles).toEqual(["effort", "speed"])
+    expect(titles).toEqual(["Effort", "Speed"])
     // The context suggestions follow the latest window.
     expect(wrapper.get('[data-test="model-context"]').text()).toContain("131.1k (model)")
     expect(buttonByText(wrapper, "Update & switch")).toBeTruthy()

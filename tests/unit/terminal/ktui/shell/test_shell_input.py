@@ -49,9 +49,10 @@ class Typing:
 
 
 @asynccontextmanager
-async def _typing(folder, script, unsent=()):
-    """``unsent`` are messages of an earlier process, which the user decides about."""
-    app = App(backend="test", size=(100, 30), interrupt="event", mode="fullscreen")
+async def _typing(folder, script, unsent=(), columns=100, model=""):
+    """``unsent`` are messages of an earlier process, which the user decides about;
+    ``model`` is what the creature is said to run."""
+    app = App(backend="test", size=(columns, 30), interrupt="event", mode="fullscreen")
     llm = ScriptedLLM(script)
     config = AgentConfig(
         name="ann",
@@ -68,7 +69,9 @@ async def _typing(folder, script, unsent=()):
             creature.agent.hold_unsent(one)
         settings = KtuiConfig(renderer="fullscreen")
         shell = KtuiShell(engine, creature.creature_id, settings, app=app)
-        shell.attach(creature).view.wait_for(creature.agent.waiting_events)
+        view = shell.attach(creature).view
+        view.wait_for(creature.agent.waiting_events)
+        view.usage.model = model or view.usage.model
         running = asyncio.create_task(shell.run())
         try:
             await shell.mounted.wait()
@@ -76,6 +79,21 @@ async def _typing(folder, script, unsent=()):
         finally:
             shell.exit()
             await asyncio.wait_for(running, 10)
+
+
+@pytest.mark.parametrize(
+    ("columns", "shown"),
+    [
+        (100, "gemini-4-helium-preview · Mode auto · Thinking xhigh ─╮"),
+        (56, "gemini-4-helium-preview · auto · xhigh ─╮"),
+        (44, "gemini-4-helium-preview ─╮"),
+        (30, "gemini-4-hel…-preview ─╮"),
+    ],
+)
+async def test_the_input_names_the_model_however_narrow_it_is(columns, shown, tmp_path):
+    model = "agy/gemini-4-helium-preview@mode=auto,thought_level=xhigh"
+    async with _typing(tmp_path, [], columns=columns, model=model) as typing:
+        await typing.shows(shown)
 
 
 @pytest.mark.parametrize(

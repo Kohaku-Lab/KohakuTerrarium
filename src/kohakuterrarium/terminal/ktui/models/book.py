@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.terminal.ktui.models.called import called, called_in
 from kohakuterrarium.terminal.ktui.models.lists import (
     ProviderList,
     read_lists,
     reason,
 )
-from kohakuterrarium.terminal.ktui.models.items import model_name
 from kohakuterrarium.terminal.ktui.models.offers import SAVED_AS
 from kohakuterrarium.terminal.ktui.models.sources import (
     CHANGED,
@@ -68,10 +68,17 @@ class ModelBook:
         return listed
 
     def called(self, selector: str) -> str:
-        """The name of a model among those of the creature on the screen."""
+        """A model among those of the creature on the screen, by its name and options."""
         if not selector:
             return ""
-        return model_name(selector, self.listed(self.shell.focused).presets)
+        return called(selector, self.listed(self.shell.focused).presets)
+
+    def called_in(self, room: int, selector: str, beside: str) -> str:
+        """The same with ``beside``, as much as goes into ``room`` cells."""
+        if not selector:
+            return beside
+        presets = self.listed(self.shell.focused).presets
+        return called_in(room, selector, presets, beside)
 
     def look(self, entry: "Entry", again: str = "") -> None:
         """The providers' lists are looked at: reads them, once until :meth:`forget`.

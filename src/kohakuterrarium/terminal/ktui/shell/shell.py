@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from kohakutui import App, Event
 from kohakutui.ui import Button, Card, Component, Composer, Node, Stack
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
@@ -86,6 +87,8 @@ from kohakuterrarium.utils.wording.answered import answered_line
 
 logger = get_logger(__name__)
 
+# what the box of the input draws besides its title and the model
+_BORDER = 9
 # a paste longer than this many lines shows as one "[Pasted text …]" token in the input
 FOLD_PASTE_LINES = 12
 
@@ -804,9 +807,9 @@ class KtuiShell(ShellInput):
         if guest_of(self.focused.creature) is not None:
             return name, say("outside KT")
         pct = view.usage.context_pct()
-        model = self.models.called(view.usage.model)
-        parts = (model, say("ctx {pct}%", pct=pct) if pct is not None else "")
-        return name, " · ".join(p for p in parts if p)
+        fill = say("ctx {pct}%", pct=pct) if pct is not None else ""
+        room = self.chat_columns() - _BORDER - cell_len(name)
+        return name, self.models.called_in(room, view.usage.model, fill)
 
     def reworded(self) -> None:
         """The language of the user changed: what stands on the screen all the time is said

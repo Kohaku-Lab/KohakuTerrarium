@@ -268,6 +268,14 @@ WORDS = {
         "자식 크리처의 모델({name})",
         "Das Modell der Kind-Kreaturen ({name})",
     ),
+    # the options of a model
+    "Reasoning": ("推理", "推理", "推論", "추론", "Denkaufwand"),
+    "Effort": ("強度", "强度", "強さ", "강도", "Aufwand"),
+    "Speed": ("速度", "速度", "速度", "속도", "Tempo"),
+    "Mode": ("模式", "模式", "モード", "모드", "Modus"),
+    "Thinking": ("思考", "思考", "思考", "사고", "Denken"),
+    "Cache": ("快取", "缓存", "キャッシュ", "캐시", "Cache"),
+    "Context": ("context", "上下文", "コンテキスト", "컨텍스트", "Kontext"),
     "The model for compactions": (
         "壓縮用的模型",
         "压缩用的模型",

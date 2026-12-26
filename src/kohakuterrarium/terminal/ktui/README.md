@@ -23,6 +23,7 @@ creature in it, `kt resume` goes on with a session.
 | `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
 | `models/book.py` | `ModelBook`: presets and providers' lists per creature, for the Settings page and ctrl+k; uses a listed model |
 | `models/lists.py` | Reads the providers' lists side by side, each given out as it arrives |
+| `models/called.py` | What a model is called on the screen with its options, whole or in the room there is |
 | `models/items.py` | Picker items from KT presets, answers back to selectors |
 | `models/offers.py` | Picker items from a provider's list (`catalog_rows`), and what choosing one saves |
 | `models/pictures.py` | `Draws`: the model that draws for a creature or for all, and how many of the last pictures go along |

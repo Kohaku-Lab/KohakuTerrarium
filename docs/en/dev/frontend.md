@@ -213,6 +213,8 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
   desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
   without their names (`useWordsFit`).
+- In the row below the message the name of the model is cut last: the options of the model, the words of the other
+  buttons and the provider go first, in this order, one by one (`useGiveWay`).
 
 ## Lines of a page
 
