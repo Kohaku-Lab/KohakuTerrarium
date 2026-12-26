@@ -470,3 +470,16 @@ async def test_what_it_needs_and_does_not_get(
     friend.commit()
     done = await ask("POST", "/registry/plants/update")
     assert done["complete"] and done["notes"] == []
+
+    # KT itself works with no such version: the update says so, and the old one stays.
+    text = _manifest("1.0.2", pots.as_uri())
+    friend.write("kohaku.yaml", f"{text}python_dependencies: ['httpx<0.1']\n")
+    friend.commit()
+    failed = await ask("POST", "/registry/plants/update", 500)
+    assert failed["detail"].startswith("plants needs httpx<0.1") and failed["said"]
+    [row] = [r for r in await ask("GET", "/studio/packages") if r["name"] == "plants"]
+    assert (row["version"], row["lacks"]) == ("1.0.1", [])
+    source = {"spec": friend.root.as_uri(), "name": "again"}
+    failed = await ask("POST", "/catalog/marketplace/install", 500, **source)
+    assert "httpx<0.1" in failed["detail"]
+    assert locations.get_package_root("again") is None

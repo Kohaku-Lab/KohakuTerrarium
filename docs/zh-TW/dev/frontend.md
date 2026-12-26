@@ -16,6 +16,7 @@ Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocke
 
 ```bash
 # Dev server (hot reload，透過 proxy 指到 Python API)
+# 最後加上 `-- --host 0.0.0.0`，同一個網路裡的手機也打得開，API 也一起開放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (寫入 src/kohakuterrarium/web_dist)
@@ -94,6 +95,8 @@ src/kohakuterrarium-frontend/src/
 `features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入 `draw(row, message, context)`，不加開關。對話的輸入框是 `features/chat/composer/ChatComposer.vue`。
 
 對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
+
+對話還在進行時去讀的歷史，可能比較晚才回來。先後順序以紀錄裡的為準，不是看哪個回應最後到：即時的 frame 帶著自己在紀錄裡的位置（`log_position`），每次讀取會說自己讀到哪個位置（`live.position`）；讀到的位置還不到最後顯示的那個 frame，這份歷史就不放上畫面，而是重新要一次（`features/chat/store/history/upToDate.js`）。頁面自己做的、在紀錄裡沒有位置的改動，用 `_changedHere(tab)` 記下來。這裡做了、但紀錄裡還沒有的東西（回答、訊息、widget 的狀態），不管放上哪一份歷史，都蓋在它上面，直到伺服器有了為止。所以新增一種 frame 時，它的處理函式不用另外處理這件事；頁面上新增會改到列的動作，就要呼叫 `_changedHere`。
 
 一輪改了哪些檔案，在每個地方都是同一張卡片 `features/chat/changes/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`（圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`features/chat/store/commandResults.js`）。
 

@@ -64,6 +64,10 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     """Return the URL of a server bound to ``host``, then notes on who can reach it."""
     lines = [probe_url(host, port)]
     if is_loopback(host):
+        lines.append(
+            "Only this computer reaches this address. To let others in, start it with "
+            "--host 0.0.0.0, or a service with KT_HTTP_HOST=0.0.0.0."
+        )
         return lines
     if host in ("", "0.0.0.0", "::"):
         address = lan_address()
@@ -72,8 +76,9 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     if not protected:
         lines.append(
             "WARNING: no login is set. Anyone who can reach this address can run "
-            "commands on this computer. See the authentication guide, or use "
-            "--host 127.0.0.1."
+            "commands on this computer. If it has a public IP address, that is "
+            f"everyone on the internet: http://<IP address>:{port} asks for nothing. "
+            "See the authentication guide, or use --host 127.0.0.1."
         )
     return lines
 

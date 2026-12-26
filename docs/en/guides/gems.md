@@ -36,6 +36,10 @@ you log in: Settings → **Startup** → **Start at login**, or `kt serve at-log
 setup of a Gems offers it as well. The desktop app has **Start at login** under Settings →
 **Desktop**.
 
+Where KT runs [on an Android phone by itself](use-from-outside.md#the-android-app), a Gems wakes only while
+Android lets the app run. One that wakes every day belongs on a computer; the app shows it there with
+**Connect to my computer**.
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |

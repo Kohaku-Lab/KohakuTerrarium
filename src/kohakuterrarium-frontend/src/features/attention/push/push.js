@@ -11,6 +11,7 @@ import { pushAPI } from "@/features/attention/push/api"
 import { keepPush, keptPush } from "@/features/attention/push/kept"
 import { readyNotices } from "@/features/attention/store/noticeWorker"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { translate } from "@/platform/i18n/i18n"
@@ -33,10 +34,11 @@ export const push = reactive({
 
 /**
  * Why this page cannot have them, "" when it can: `desktop` (the app shows its own),
- * `otherHost`, `insecure`, `homescreen`, `unsupported` or `denied`.
+ * `app` (that of a phone), `otherHost`, `insecure`, `homescreen`, `unsupported` or `denied`.
  */
 export function whyNoPush() {
   if (hasDesktopHost() || inEditor()) return "desktop"
+  if (inPhoneApp()) return "app"
   if (!useHostsStore().isSameOrigin) return "otherHost"
   if (!window.isSecureContext) return "insecure"
   // Safari on an iPhone or iPad has them only for a page of the home screen.

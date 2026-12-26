@@ -40,7 +40,7 @@ it("drains bounded head pages atomically and shares a prefetch refresh with the 
     applyReplay,
     getSourceKey: () => "source",
     getInstanceGeneration: () => 0,
-    getMutationGeneration: () => mutation,
+    getStand: () => ({ changes: mutation }),
   })
   await controller.initialize()
   expect(applyReplay.mock.calls[0][1].head).toBe(true)
@@ -102,7 +102,7 @@ it("marks only head reads as authoritative processing state", async () => {
     applyReplay,
     getSourceKey: () => "source",
     getInstanceGeneration: () => 0,
-    getMutationGeneration: () => 0,
+    getStand: () => ({ changes: 0 }),
   })
   await controller.initialize()
   expect(applyReplay.mock.calls[0][1].head).toBe(true)

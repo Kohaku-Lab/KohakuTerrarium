@@ -95,7 +95,7 @@ kt serve start --mode lab-host \
 
 網頁仍然在 `--host:--port`（預設 `127.0.0.1:8001`），和單機時一樣；`--lab-bind` 是*另外*給 worker 連的位址。
 
-`kt host` 是簡寫，給一開始就要讓別台電腦連進來的伺服器用：它留在前景，網頁開在 `0.0.0.0:8001`，worker 的連接埠是 `0.0.0.0:8100`。`kt serve start` 的各個選項，以及 `kt host` 的連接埠、token、設定資料夾，也可以寫在環境變數或 `host.yaml` 裡，見[不用旗標的伺服器設定](../reference/cli.md#不用旗標的伺服器設定)。
+`kt host` 是簡寫，給一開始就要讓 worker 連進來的伺服器用：它留在前景，worker 的連接埠是 `0.0.0.0:8100`。網頁開在 `127.0.0.1:8001`，只有這台電腦打得開；加上 `--host 0.0.0.0` 才會開放。`kt serve start` 的各個選項，以及 `kt host` 的位址、連接埠、token、設定資料夾，也可以寫在環境變數或 `host.yaml` 裡，見[不用旗標的伺服器設定](../reference/cli.md#不用旗標的伺服器設定)。
 
 ## 連接一個 worker
 

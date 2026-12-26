@@ -19,7 +19,8 @@ where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
 ```bash
-# Dev server (hot reload, points at the Python API via proxy)
+# Dev server (hot reload, points at the Python API via proxy; `-- --host 0.0.0.0` at the end
+# lets a phone on your network open it, and the API with it)
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
@@ -110,6 +111,13 @@ that needs a row of its own form passes `draw(row, message, context)` instead of
 Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
+A history that is read while the conversation goes on may come late. What decides is the order in the log, not which answer
+came last: a live frame carries its place there (`log_position`), a read says up to which place it reaches (`live.position`),
+and one that does not reach to the frame shown last is not placed but asked for again (`features/chat/store/history/upToDate.js`).
+A change without a place in the log, which the page made itself, is noted with `_changedHere(tab)`. What was done here and is not
+in the log yet (an answer, a message, the state of a widget) lies over every history until the server has it. So a handler of a
+new kind of frame needs no care of its own; a new action of the page that changes rows calls `_changedHere`.
 
 What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one

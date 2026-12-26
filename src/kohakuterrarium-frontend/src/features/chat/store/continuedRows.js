@@ -103,3 +103,11 @@ export function placesOfParts(parts) {
     return `${place}|${counts.get(place)}`
   })
 }
+
+/** `next`, the rows of a history, with those of `prev` that were sent here and are in no history yet. */
+export function withOnTheirWay(prev, next) {
+  const sent = prev.filter((row) => row._onItsWay)
+  if (!sent.length) return next
+  const there = new Set(next.flatMap((row) => [row.eventId, row.saidAs]))
+  return [...next, ...sent.filter((row) => !there.has(row.eventId))]
+}

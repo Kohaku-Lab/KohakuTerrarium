@@ -15,6 +15,7 @@ tags:
 
 ```bash
 # Dev server (hot reload, points at the Python API via proxy)
+# 最后加上 `-- --host 0.0.0.0`，同一网络里的手机也能打开，API 也一起开放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
@@ -97,6 +98,8 @@ src/kohakuterrarium-frontend/src/
 挂载哪些行、跟随末尾、读者看到了哪里、分页，都在 `features/chat/transcript/` 里。某个地方需要不一样的行，就传一个 `draw(row, message, context)`，不要加开关。对话的输入框是 `features/chat/composer/ChatComposer.vue`。
 
 一个对话连续跑了几个小时后，页面只留最新的一段（`features/chat/store/history/held.js`）；更早的内容等有人往上滚时再读回来。读者停在末尾上方时，或者离开时停在那里，什么都不会被丢掉。所以 `messagesByTab` 从来不保证是完整的聊天记录：要完整的就问服务器。
+
+对话还在进行时读历史，读到的可能是旧的。以什么为准，看的是日志里的顺序，而不是哪个响应最后到：实时帧带着自己在日志里的位置（`log_position`），一次读取会说明它读到了哪个位置（`live.position`）；没读到页面上最后显示的那一帧的，不采用，重新请求一次（`features/chat/store/history/upToDate.js`）。页面自己做的、日志里没有位置的改动，用 `_changedHere(tab)` 记下来。在这里做过、日志里还没有的东西（一个回答、一条消息、某个小组件的状态），在服务器拿到之前一直盖在每一份历史上面。所以新增一种帧的处理函数不用自己操心；页面上新增一个会改动行的操作，要调用 `_changedHere`。
 
 一轮改了什么，在每个界面上都是同一张卡片 `features/chat/changes/TurnChanges.vue`：地方够就整张展开；带 `folded` 时（关系图节点、工作区侧边栏）收成一行，点开就是整张；手机有单独看一个改动的页面，所以传 `show`。用户输入命令后得到的回答，是日志里的一行（`session/command_answers.py`），重新加载的对话和已保存的对话都能看到。它还会发给所有打开着这个对话的窗口，窗口靠 `answer_id` 认出自己已经有的那一份；日志读到之前，页面先显示自己手里的副本（`features/chat/store/commandResults.js`）。
 

@@ -172,6 +172,21 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 通过 HTTP 访问服务器的程序，2.2 的 REST 路由都还在，只有两个列出可安装包的接口例外（`registry/remote` 和 `catalog/registry`）。它们现在是 `GET /api/catalog/marketplace/packages`。
 
+## 给别的电脑连的服务器
+
+在 2.2，`kt host`、`kt-aio` 和 `python -m kohakuterrarium.api.main` 会把网页开在这台电脑的所有网络上，不管你有没有要求。在 3.0，你自己开放之前，网页只有这台电脑能打开。worker 照旧连得上。
+
+| 怎么启动的 | 更新之后 | 要改的话 |
+|---|---|---|
+| `kohakuterrarium-all.service` | 只有这台电脑能打开网页 | 开放：把 `KT_HTTP_HOST=0.0.0.0` 写进 `/etc/kohakuterrarium/all.env`，再重新启动服务 |
+| 你自己的 unit 或脚本，用 `kt host` 或 `api.main` 而没有 `--host` | 只有这台电脑能打开网页 | 开放：加上 `--host 0.0.0.0` |
+| `kohakuterrarium-host.service` | 和以前一样开放，因为 unit 文件里写了地址 | 关闭：再运行一次 `sudo kt service install --host`，然后重新启动服务 |
+| 用 `-p 8001:8001` 的容器 | 和以前一样开放 | 关闭：`-p 127.0.0.1:8001:8001` |
+
+`sudo kt service status --all`（或 `--host`）会说谁能打开网页。再运行一次 `kt service install --host` 时，Token 和文件夹都保持原样，worker 照样连得上；加上 `--http-host 0.0.0.0`，网页就继续开放。
+
+没有登录时，能连到网页的人都能在这台电脑上执行命令。开放之前，先设置[登录](authentication.md)。
+
 ## 一个包同时支持 2.2 和 3.0
 
 1. 配置里保留旧的工具名，每个条目用完整写法。

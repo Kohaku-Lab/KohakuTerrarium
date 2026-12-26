@@ -10,6 +10,7 @@ const TAB_BUCKETS = [
   "eventsByTab",
   "historyPageByTab",
   "_historyPositionByTab",
+  "_shownPositionByTab",
   "branchViewByTab",
   "_browsedBranchByTab",
   "branchOperationByTab",

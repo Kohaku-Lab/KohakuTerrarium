@@ -308,6 +308,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "Blocked",
   "settings.prefs.notificationPermission.unsupported": "Unavailable",
   "settings.prefs.notificationPermission.homescreen": "Home screen needed",
+  "settings.prefs.notificationPermission.app": "Not in the app yet",
   "settings.prefs.notificationPermissionHint.default":
     "Your browser needs explicit permission before it can send system notifications.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -316,6 +317,8 @@ export default {
     "System notifications are unavailable in this environment.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "Safari on an iPhone or iPad shows notifications only for pages on the home screen: tap Share, then Add to Home Screen, and open KT from there.",
+  "settings.prefs.notificationPermissionHint.app":
+    "The Android app does not show notifications yet. When KT runs on your computer and has an https address, open that address in Chrome on this phone and switch them on there.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser system notifications are not available inside kt app. Use Desktop window attention below.",
   "settings.prefs.dynamicTitle": "Numbers in the window title",

@@ -346,18 +346,18 @@ public class KohakuHostService extends Service {
     }
 
     private void createNotificationChannel() {
-        // minSdk = 26, so we always have NotificationChannel.
+        // minSdk = 26, so we always have NotificationChannel.  One that is
+        // there takes the new words and keeps what the user chose for it.
         NotificationManager nm =
             (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-            NotificationChannel chan = new NotificationChannel(
-                CHANNEL_ID,
-                "KohakuTerrarium host",
-                NotificationManager.IMPORTANCE_LOW
-            );
-            chan.setDescription("Keeps the agent host running in the background");
-            nm.createNotificationChannel(chan);
-        }
+        if (nm == null) return;
+        NotificationChannel chan = new NotificationChannel(
+            CHANNEL_ID,
+            Words.of(this, "note_kind"),
+            NotificationManager.IMPORTANCE_LOW
+        );
+        chan.setDescription(Words.of(this, "note_kind_about"));
+        nm.createNotificationChannel(chan);
     }
 
     private Notification buildNotification() {
@@ -370,10 +370,8 @@ public class KohakuHostService extends Service {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
         return new Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("KohakuTerrarium")
-            .setContentText(ending
-                ? "Saving the sessions.  Stops by itself."
-                : "Host running.  Tap to open.")
+            // Android writes the name of the app above it.
+            .setContentTitle(Words.of(this, ending ? "note_saving" : "note_running"))
             .setSmallIcon(Words.id(this, "drawable", "kt_notice"))
             .setContentIntent(pending)
             .setOngoing(true)

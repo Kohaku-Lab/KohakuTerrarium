@@ -117,6 +117,11 @@ class RemoteRouter:
             object.__setattr__(output, "_router", self)
 
     @property
+    def machine(self) -> str:
+        """The machine that what it asks about is done on; empty for the server's own."""
+        return self.agent.session.home_of(self.agent.creature_id)
+
+    @property
     def away_at(self) -> str:
         """The machine of the creature while that is away: it gets an answer later."""
         away = self.agent.absence

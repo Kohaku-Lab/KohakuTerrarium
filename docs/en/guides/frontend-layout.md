@@ -51,7 +51,7 @@ its button in the dock takes it away again.
 One view beside the chat at a time: canvas, a file, a sub-agent's run, a second look at a conversation,
 a drive, the terminal, the screen a creature works on, the graph, or a pinned window. Drag its edge to change the width.
 
-The terminal is a PTY shell (bash / PowerShell) in the creature's working directory.
+The terminal is a PTY shell (the shell of your account; PowerShell on Windows) in the creature's working directory.
 
 ### Two conversations
 

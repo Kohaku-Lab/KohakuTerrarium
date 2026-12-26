@@ -266,6 +266,24 @@ def test_the_layout_of_a_tablet_can_be_chosen_everywhere(tmp_path, browser):
         page.locator("textarea:visible").fill("Hello")
         page.keyboard.press("Enter")
         page.get_by_text("I am here.").first.wait_for()
+
+        # Under the mouse the open row stays one surface, from edge to edge.
+        def edges():
+            box = page.locator(f"div:has(> {row})").bounding_box()
+            return [
+                page.screenshot(
+                    clip={"x": x, "y": box["y"] + 8, "width": 1, "height": 1}
+                )
+                for x in (box["x"] + 4, box["x"] + box["width"] - 4)
+            ]
+
+        page.mouse.move(1000, 300)
+        left, right = edges()
+        assert left == right
+        for part in (row, f"{row} + [data-test=lab-session-more]"):
+            page.locator(part).hover()
+            over_left, over_right = edges()
+            assert over_left == over_right != left
         page.locator(row).click(button="right")
         page.locator("[role=dialog]").wait_for()
         page.keyboard.press("Escape")

@@ -443,11 +443,12 @@ Three first-party Docker images on GHCR. Pick the shape:
 
 ```bash
 # AIO: lab-host + an embedded worker in one container
-docker run -d -p 8001:8001 -v kt:/home/kt/.kohakuterrarium \
+# (-p 8001:8001 opens the page to other computers; set a login first)
+docker run -d -p 127.0.0.1:8001:8001 -v kt:/home/kt/.kohakuterrarium \
   ghcr.io/kohaku-lab/kohakuterrarium:2.0.0
 
 # Host + workers (different boxes): two images, same shared token
-docker run -d -p 8001:8001 -p 8100:8100 \
+docker run -d -p 127.0.0.1:8001:8001 -p 8100:8100 \
   -e KT_HOST_TOKEN=$TOKEN ghcr.io/kohaku-lab/kohakuterrarium-host:2.0.0
 docker run -d -e KT_HOST_URL=ws://host:8100 -e KT_HOST_TOKEN=$TOKEN \
   -e KT_CLIENT_NAME=worker-a ghcr.io/kohaku-lab/kohakuterrarium-client:2.0.0

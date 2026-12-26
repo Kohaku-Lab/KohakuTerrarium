@@ -44,7 +44,7 @@ tags:
 
 聊天旁边一次只显示一个视图：画布、文件、子代理的运行过程、某段聊天的另一个视图、Drive、终端、生物正在操作的屏幕、关系图，或固定下来的窗口。拖边缘改宽度。
 
-终端是生物工作目录里的一个 PTY shell（bash / PowerShell）。
+终端是生物工作目录里的一个 PTY shell（用你账号的 shell；Windows 上是 PowerShell）。
 
 ### 两个对话
 

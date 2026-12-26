@@ -159,6 +159,7 @@ TEXTS: dict[str, str] = {
     "action.sign_in": "Anmelden",
     "problem.package_version.title": "{package} passt noch nicht zu dieser KT-Version",
     "problem.package_version.cause": "Keine veröffentlichte Version des Pakets erlaubt diese Version von KT.",
+    "problem.package_version.library": "Es braucht eine Python-Bibliothek in einer anderen Version, als dieses KT sie hat.",
     "problem.package_install.title": "{package} konnte nicht installiert werden",
     "problem.package_install.cause": "Der Download oder ein Teil davon ist fehlgeschlagen.",
     "problem.signed_out.title": "{program} ist nicht angemeldet",

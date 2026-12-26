@@ -39,7 +39,7 @@ services:
   kt:
     image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
-      - "8001:8001"   # Studio web UI + API
+      - "127.0.0.1:8001:8001"   # Studio web UI + API
       - "8100:8100"   # Lab; optional, only needed for external workers
     environment:
       # If omitted, the entrypoint generates one and logs it to stderr.
@@ -69,6 +69,8 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 打开 `http://localhost:8001`，Studio 界面里能看到一个已连接的 worker，叫 `local-1`。
 
+网页只有这台电脑能打开。把 `"127.0.0.1:8001:8001"` 写成 `"8001:8001"`，就会开放给这台电脑的所有网络；请先设置[登录](authentication.md)。
+
 <a id="何时使用-aio"></a>
 
 ### 什么时候用 AIO
@@ -95,7 +97,7 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 services:
   host:
     image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
-    ports: ["8001:8001"]
+    ports: ["127.0.0.1:8001:8001"]
     secrets: [kt_host_token]
     environment:
       KT_HOST_TOKEN_FILE: /run/secrets/kt_host_token
