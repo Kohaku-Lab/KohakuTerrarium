@@ -148,7 +148,7 @@ def wait_cmd(args: argparse.Namespace) -> None:
                 try:
                     _wake_until_replaced(place, args.only, is_mine, prompt)
                 except LinkError as exc:
-                    if exc.code == "link_void":
+                    if exc.code == "link_void" and not place.left:
                         _told_at_last(prompt, str(exc))
                     raise
         else:
@@ -254,9 +254,11 @@ def hear_cmd(args: argparse.Namespace) -> None:
         except LinkError as exc:
             if exc.code != "link_void":
                 raise
+            if place.left:
+                return
             print(f"From KT: {exc}")
             raise SystemExit(HAS_NEWS) from exc
-        if not messages:
+        if not messages or place.was_left():
             return
         data = place.load()
         print(f"New in KT for you, {data['name']}:")
