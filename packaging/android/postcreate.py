@@ -407,6 +407,13 @@ _ANDROID_STRIP_EXTRAS: dict[str, str] = {
     "uvicorn": "uvicorn",  # Preserve the base package without native extras.
 }
 
+# Pure-Python packages that ask for exactly one version of a package in
+# ``_ANDROID_URL_REFS``: the version that goes with the wheel there. pip ends the
+# build when the two do not fit.
+_ANDROID_PINS: dict[str, str] = {
+    "pydantic": "2.12.0",  # pydantic-core 2.41.1
+}
+
 # Packages that need to be installed from a direct URL on Android
 # (no Chaquopy wheel + native-code build = pip can't resolve via
 # the curated index).  Each entry is:
@@ -456,9 +463,8 @@ _ANDROID_URL_REFS: dict[str, dict[str, object]] = {
             "v2026.05.23"
         ),
         # pydantic-core's version on Android tracks our
-        # android-dep-collection manifest (currently 2.41.1).
-        # When pydantic bumps in pyproject.toml, the manifest +
-        # release tag on the collection repo also need to bump.
+        # android-dep-collection manifest (currently 2.41.1), and
+        # ``_ANDROID_PINS`` names the pydantic that asks for it.
         # See dep/android-dep-collection/manifest.toml.
         "filename": ("pydantic_core-{version}-cp313-cp313-android_24_{abi_tag}.whl"),
         "pinned_version": "2.41.1",
@@ -650,6 +656,9 @@ def patch_android_requirements(generated: Path) -> int:
                 continue
             if pkg_lower in _ANDROID_STRIP_EXTRAS:
                 patched.append(_strip_extras(stripped, pkg_lower))
+                continue
+            if pkg_lower in _ANDROID_PINS and _is_dep_spec_for(stripped, pkg_name):
+                patched.append(f"{pkg_lower}=={_ANDROID_PINS[pkg_lower]}")
                 continue
             # URL-ref replacement.  ``pkg_name`` here is the raw
             # form Briefcase emitted (e.g. ``pydantic-core``);

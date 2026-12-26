@@ -43,7 +43,7 @@ Behind a proxy or on a company network: [Company and school networks](company-ne
 
 ### With pip (to use KT from your own Python code)
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip into a virtual environment (only Python 3.12 and newer is tested; current Linux distributions refuse `pip install` outside one):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip into a virtual environment (only Python 3.12 and newer is tested; with 3.15, take 3.15.2 or newer: the versions before it can fail while KT starts; current Linux distributions refuse `pip install` outside one):
 
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
