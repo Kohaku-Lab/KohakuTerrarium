@@ -5,12 +5,14 @@ what a kill left of the next: a half answer, the ends of calls, a message.
 """
 
 from collections.abc import Collection, Iterator, Mapping
+from copy import deepcopy
 from functools import cached_property
 from itertools import takewhile
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
+from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
     REWOUND_EVENT,
@@ -307,8 +309,13 @@ class SavedLines:
             )
         ]
         behind = _without_words_of(line, behind)
-        messages = [*line.messages, *self._rest(line.messages, behind, view)]
-        return self._prepared(line, messages, view)
+        rest = self._rest(line.messages, behind, view)
+        messages = [*line.messages[:-1], *deepcopy(line.messages[-1:])]
+        # Slips that were put on the last message after the row was written.
+        joined = join_loose_slips(messages, rest)
+        changed = [len(messages) - 1] if messages and len(joined) < len(rest) else []
+        found = self._prepared(line, [*messages, *joined], view)
+        return {**found, "changed": changed}
 
     def _rest(
         self, messages: list[dict], behind: list[dict], view: dict[int, int]

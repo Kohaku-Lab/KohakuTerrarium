@@ -66,6 +66,25 @@ async def test_a_step_that_the_file_did_not_take_leaves_no_hole(tmp_path, monkey
     assert await _resumed(tmp_path) == said
 
 
+async def test_a_slip_behind_the_last_readable_row_stays_on_its_message(tmp_path):
+    """The log has a slip that no row tells of, as in a copy made during the turn."""
+    async with Terrarium() as engine:
+        agent = await _creature(engine, tmp_path)
+        agent.add_slip("look at the till", source="note")
+        await agent.run(QUESTIONS[0])
+        said = _said(agent)
+        first, *later = agent.session_store.lines.stored("a")
+    assert later
+    for number, _ in later:
+        damage(tmp_path / "s.kohakutr", "messages", f"l:a:{number:08d}")
+    llm = ScriptedLLM(["later"])
+    async with await Terrarium.resume(tmp_path / "s.kohakutr", llm=llm) as engine:
+        [creature] = engine
+        assert _said(creature.agent) == said
+        await creature.agent.run(QUESTIONS[1])
+        assert str(llm.call_log[-1]).count("look at the till") == 1
+
+
 @pytest.mark.parametrize("change", ["compacted", "cleared"])
 async def test_what_lies_before_a_new_beginning_is_not_needed(tmp_path, change):
     """So a session that was compacted often opens as fast as a short one."""
