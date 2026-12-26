@@ -291,6 +291,34 @@ async def test_cleanup_failure_is_reported_without_leaving_running_job(runtime_o
         assert model.closed and _session(runtime)["state"] == "closed"
 
 
+async def test_a_second_close_goes_on_when_the_first_one_fails(runtime_of):
+    model = Provider()
+    model.fail = True
+    async with runtime_of("subagent", model) as runtime:
+        submitted = await runtime.delegation.submit("worker", "task")
+        await runtime.wait(submitted["job_id"], 60)
+        close = runtime.delegation.close_session
+        first, second = asyncio.Event(), asyncio.Event()
+        model.release = first
+        model.closing.clear()
+        closes = [asyncio.create_task(close(submitted["session_id"])) for _ in "ab"]
+        try:
+            await asyncio.wait_for(model.closing.wait(), 5)
+            model.release = second
+            model.closing.clear()
+            first.set()
+            with pytest.raises(RuntimeError, match="cleanup failed"):
+                await closes[0]
+            await asyncio.wait_for(model.closing.wait(), 5)
+            assert _session(runtime)["state"] == "busy"
+        finally:
+            model.fail = False
+            first.set()
+            second.set()
+            await asyncio.gather(*closes, return_exceptions=True)
+        assert _session(runtime)["state"] == "closed"
+
+
 async def test_close_racing_new_turn_cannot_restart_a_closed_session(runtime_of):
     async with runtime_of("creature", ScriptedLLM(["reply"])) as runtime:
         first = await runtime.delegation.submit("worker", "first")

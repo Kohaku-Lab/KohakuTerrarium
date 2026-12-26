@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server import service
 from kohakuterrarium.mcp_server.service import start, status, stop
+from kohakuterrarium.mcp_server.setup import SetupSession
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.process.interpreter import python_command
 
@@ -43,6 +44,17 @@ def test_a_restart_that_cannot_start_does_not_stop(tmp_path, store, record, inva
     assert not store.stop_path.exists()
 
 
+def test_no_other_command_comes_between_stop_and_start(store, record, monkeypatch):
+    def spawn(*_args, **_options):
+        assert FileLock(store.command_lock.path).is_taken()
+        raise OSError("the new server starts here")
+
+    monkeypatch.setattr(subprocess, "Popen", spawn)
+    with pytest.raises(OSError, match="starts here"):
+        service.restart(store)
+    assert not FileLock(store.command_lock.path).is_taken()
+
+
 def test_corrupt_runtime_with_live_lock_reports_unknown_health(store, record):
     store.runtime_path.write_text("{broken")
     with store.instance_lock:
@@ -52,6 +64,38 @@ def test_corrupt_runtime_with_live_lock_reports_unknown_health(store, record):
         for command in (stop, service.restart):
             with pytest.raises(RuntimeError, match="no process was signalled"):
                 command(store)
+        # Whoever holds the lock works with this secret.
+        with pytest.raises(RuntimeError, match="stop this endpoint"):
+            service.rotate(store)
+    assert store.load() == record
+
+
+def test_a_new_secret_keeps_the_settings_and_ends_an_open_setup(store):
+    before = store.configure(
+        public_origin="https://old.example", port=9123, tunnel="external"
+    )
+    open_setup = SetupSession.open(store)
+    told = str(service.rotate(store))
+    after = store.load()
+    assert after.secret != before.secret
+    assert after.model_copy(update={"secret": before.secret}) == before
+    assert before.secret not in told and after.secret not in told
+    with pytest.raises(ValueError, match="changed"):
+        open_setup.save(before)
+    assert store.load() == after
+
+
+def test_a_new_secret_the_disk_refuses_leaves_the_old_one(store, record, monkeypatch):
+    def refuse(_source, _target):
+        raise OSError("the disk is full")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("kohakuterrarium.hosting.records.os.replace", refuse)
+        with pytest.raises(OSError, match="is full"):
+            service.rotate(store)
+    assert store.load() == record
+    assert not list(store.directory.glob("*.tmp")), "a file holds the new secret"
+    assert service.rotate(store)["rotated"]
 
 
 def test_a_temporary_run_is_refused_beside_a_running_setup(store, record):

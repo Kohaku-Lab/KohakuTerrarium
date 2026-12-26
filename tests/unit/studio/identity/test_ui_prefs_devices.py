@@ -36,6 +36,8 @@ def seen(names, *keys, **more):
         ("kt.attention.notifyWaiting", True),
         ("kt.models.recent.host.user", False),
         ("kt.looksLike", False),
+        ("kt.voice.talk", True),
+        ("kt.voice.language", False),
         ("kt.offer.away.x", False),
     ],
 )

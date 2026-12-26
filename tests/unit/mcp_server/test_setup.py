@@ -46,10 +46,20 @@ def cloudflare(tmp_path, store):
         ({"ngrok_bin": "kt-missing-test-binary"}, ValueError),
         ({"ngrok_config": "missing.yml"}, OSError),
         ({"public_origin": "http://example.com"}, ValueError),
+        ({"public_origin": "https://user:secret@example.com"}, ValueError),
+        ({"public_origin": "https://example.com/path"}, ValueError),
         ({"tunnel": "external", "ngrok_bin": sys.executable}, ValueError),
         ({"ngrok_config": "missing.yml", "clear_ngrok_config": True}, ValueError),
     ],
-    ids=["no such program", "no such file", "not https", "other mode", "set and clear"],
+    ids=[
+        "no such program",
+        "no such file",
+        "not https",
+        "credentials in the address",
+        "a path in the address",
+        "other mode",
+        "set and clear",
+    ],
 )
 def test_a_refused_change_leaves_the_saved_record(store, options, error):
     _set_up(store, **ORIGIN, ngrok_bin=sys.executable)

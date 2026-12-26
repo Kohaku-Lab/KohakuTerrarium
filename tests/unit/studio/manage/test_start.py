@@ -20,6 +20,7 @@ async def test_the_same_call_starts_one_session(desk):
 async def test_nothing_waits_for_approval_until_the_user_wants_it(desk):
     await desk("kt_start", task="x", title="X")
     session_id, creature = _only(desk)
+    assert list(desk.book.follows.values()) == [True], "each of its turns is told"
     plugins = creature.agent.plugins
     assert not plugins.is_enabled("permgate")
     await desk.life.service.toggle_plugin(creature.creature_id, "permgate", True)

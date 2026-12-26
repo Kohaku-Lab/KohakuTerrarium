@@ -139,9 +139,10 @@ CFG = SubAgentConfig(name="x", tools=[*BASE, "grep"], description="a" + "b")
     assert cg.update_existing(source, form, None) == source.replace('"x"', "'y'")
 
 
-def test_a_blank_class_name_keeps_the_one_it_has():
+@pytest.mark.parametrize("field, value", [("class_name", ""), ("execution_mode", "x")])
+def test_a_field_that_says_nothing_of_use_keeps_what_is_there(field, value):
     source, cg = _source("tools"), get_codegen("tools")
-    form = {**cg.parse_back(source)["form"], "class_name": ""}
+    form = {**cg.parse_back(source)["form"], field: value}
     assert cg.update_existing(source, form, None) == source
 
 

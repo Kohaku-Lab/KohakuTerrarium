@@ -9,7 +9,8 @@ import pytest
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.manage.targets import main_creature
 from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import answer_approval, question_of
+from kohakuterrarium.utils.config_dir import config_dir
 
 from tests.helpers.waiting import wait_until
 
@@ -71,6 +72,22 @@ async def test_words_to_a_creature_that_asks_say_how_to_answer(desk):
     assert answered.did["do"] == "answered"
     await asyncio.wait_for(turn, 10)
     assert question_of(creature) is None
+    assert (await desk("kt_send", to=question, text="red")).failed, "it is answered"
+
+
+async def test_only_the_user_gives_an_approval(desk):
+    creature = await desk.life.creature("helper", "Careful")
+    turn = asyncio.create_task(creature.agent.run("[direct from me] change the file"))
+    await wait_until(lambda: question_of(creature) is not None)
+    waits = question_of(creature)
+    assert waits.is_approval and waits.choices
+    for choice in waits.choices:
+        said = await desk("kt_send", to=waits.id, text=choice["id"])
+        assert said.failed and "for the user" in said.text
+    assert question_of(creature).id == waits.id
+    answer_approval(waits, False, user="me")
+    await asyncio.wait_for(turn, 10)
+    assert not (config_dir() / "colour.txt").exists()
 
 
 async def test_two_sessions_of_one_name_need_the_id(desk):

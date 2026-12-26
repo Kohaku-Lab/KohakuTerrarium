@@ -72,7 +72,9 @@ class _Endpoint:
                 **os.environ,
                 "PYTHONPATH": str(Path(__file__).resolve().parents[3] / "src"),
                 "TUNNEL_TOKEN": "unrelated-token",
+                "TUNNEL_TOKEN_FILE": "unrelated-token.txt",
                 "TUNNEL_CRED_CONTENTS": "unrelated-credentials",
+                "TUNNEL_CRED_FILE": "unrelated-credentials.json",
                 "KT_CONFIG_DIR": str(self.home),
             },
             cwd=self.folder,
@@ -164,6 +166,7 @@ class TestTheCommand:
         tools.write_text(
             json.dumps({"workspace": str(workspace), "tools": [{"name": "read"}]})
         )
+        port, own_tools = free_port(), tools.read_bytes()
         record = folder / "connection.json"
         record.write_text(
             json.dumps(
@@ -172,7 +175,7 @@ class TestTheCommand:
                     "workspace": identity,
                     "secret": "a" * 43,
                     "public_origin": "https://kt-mcp-test.invalid",
-                    "port": free_port(),
+                    "port": port,
                     "tunnel": "external",
                     "tools_config": str(tools),
                 }
@@ -183,7 +186,9 @@ class TestTheCommand:
         code, migrated = endpoint.cli("migrate", *where, "--name", "legacy")
         try:
             assert code == 0 and migrated["migrated"] and not migrated["running"]
-            assert endpoint.store.load().secret != "a" * 43
+            taken_over = endpoint.store.load()
+            assert taken_over.secret != "a" * 43
+            assert (taken_over.port, taken_over.tunnel) == (port, "external")
             endpoint.start()
             # ``start`` makes the folder it ran in a workspace, too.
             assert "legacy" in (places := await endpoint.workspaces())
@@ -193,7 +198,7 @@ class TestTheCommand:
             assert not read.isError and "original" in read.structuredContent["output"]
             code = {"workspace_id": "legacy", "code": "print('disabled')"}
             assert (await endpoint.call("python", code)).isError
-            assert record.read_bytes() == before
+            assert (record.read_bytes(), tools.read_bytes()) == (before, own_tools)
         finally:
             endpoint.end()
 
@@ -444,8 +449,7 @@ class TestTheCommand:
         (home / "tunnel").write_text(
             "import json,os,sys,time\nfrom pathlib import Path\n"
             "p = Path(sys.argv[sys.argv.index('--config') + 1])\n"
-            "assert 'TUNNEL_TOKEN' not in os.environ\n"
-            "assert 'TUNNEL_CRED_CONTENTS' not in os.environ\n"
+            "assert not [name for name in os.environ if name.startswith('TUNNEL_')]\n"
             "Path('cloudflare-observed.json').write_text(p.read_text())\n"
             "time.sleep(60)\n"
         )

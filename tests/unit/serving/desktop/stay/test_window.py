@@ -105,6 +105,14 @@ def test_a_window_joins_the_waiting_server_and_leaves_it_again(start):
     assert process.wait(5) == 0 and not path.exists()
 
 
+def test_a_server_that_never_was_ready_is_not_left_and_gets_no_record(start):
+    starting = start(answers=False)
+    starting.path.unlink()
+    server = window.FoundServer(starting.about)
+    assert not window.leave_server(server, starting.path, 0.1)
+    assert not starting.path.exists()
+
+
 def test_a_server_of_another_kt_ends_first(start):
     old = start(code="old")
     assert window.join_server() is None

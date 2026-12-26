@@ -544,6 +544,7 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     await life.pass_time(HOUR)
     (wake,) = life.wakes(start)
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
+    assert not wake["nothing"], "who wrote has been read"
 
 
 async def test_a_session_it_stops_itself_was_not_stopped_by_its_user(life, ruby):
