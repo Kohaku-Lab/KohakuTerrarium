@@ -118,7 +118,7 @@ class EventDigest(LineageTree):
         self._path_node = ROOT
 
     def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
-        """``path_of(node)`` as lists, extending the ancestors' paths in ``known``."""
+        """The path of ``node`` as lists, extending the ancestors' paths in ``known``."""
         chain = []
         while node != ROOT and node not in known:
             chain.append(node)
