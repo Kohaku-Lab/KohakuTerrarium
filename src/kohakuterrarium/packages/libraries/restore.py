@@ -78,7 +78,7 @@ def _look(tell: Callable[[list[str]], None] | None) -> dict[str, str]:
     # What another process of KT has installed is not missing.
     see_new_libraries()
     unwanted = left_out()
-    declared = {
+    asked = {
         name: (root, needs)
         for name, root in _package_roots()
         if str(root) not in unwanted and (needs := list(declared(root)))
@@ -86,7 +86,7 @@ def _look(tell: Callable[[list[str]], None] | None) -> dict[str, str]:
     useless = _built_for_another_python()
     lacking = {
         name: root
-        for name, (root, needs) in declared.items()
+        for name, (root, needs) in asked.items()
         if useless or any(_is_missing(need) for need in needs)
     }
     if lacking and tell is not None:
