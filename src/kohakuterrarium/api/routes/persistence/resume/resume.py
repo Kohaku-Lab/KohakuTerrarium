@@ -1133,10 +1133,10 @@ async def _resume_with_workers(
             [],
             records=records,
         )
-        if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
-            raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, asyncio.CancelledError):
             raise
+        if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
+            raise _partial_dirty(exc, rollback_errors) from exc
         raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
     resumed_creatures: list[dict] = [
@@ -1162,8 +1162,8 @@ async def _resume_with_workers(
     if callable(list_creatures):
         try:
             roster = await list_creatures(nodes={on_node})
-        except asyncio.CancelledError as exc:
-            rollback_errors = await rollback_cluster_resume(
+        except asyncio.CancelledError:
+            await rollback_cluster_resume(
                 service,
                 {"single": (sid, meta, on_node)},
                 [],
@@ -1172,8 +1172,6 @@ async def _resume_with_workers(
                 [controller_snapshot],
                 records=records,
             )
-            if rollback_errors:
-                raise _partial_dirty(exc, rollback_errors) from exc
             raise
         except Exception:  # pragma: no cover - defensive
             roster = ()
@@ -1215,9 +1213,11 @@ async def _resume_with_workers(
             [controller_snapshot],
             records=records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors or isinstance(exc, RemoteMirrorRollbackError):
             raise _partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 

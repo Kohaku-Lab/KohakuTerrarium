@@ -329,7 +329,7 @@ async def _push(
                     body={"graph_id": resumed_sid},
                     timeout=60.0,
                 )
-            except BaseException:
+            except Exception:
                 pass
         elif transferred and worker_path:
             try:
@@ -360,7 +360,7 @@ async def _push(
                     body={"scope": "config://", "path": str(PurePosixPath(rel).parent)},
                     timeout=30.0,
                 )
-            except BaseException:
+            except Exception:
                 pass
         if isinstance(exc, asyncio.CancelledError):
             raise
