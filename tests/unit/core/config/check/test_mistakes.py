@@ -193,6 +193,16 @@ def test_a_trigger_class_says_which_option_it_needs(tmp_path):
         ("mcp_servers: [files]", "mcp_servers[0]", "command"),
         ("system_prompt_file: gone.md", "system_prompt_file", "gone.md"),
         ("plugins: {budget: {}}", "plugins", "[budget]"),
+        *(
+            (text, key, "sanitize_orphan_tool_calls")
+            for text, key in (
+                ("sanitize_orphan_tool_calls: true", "sanitize_orphan_tool_calls"),
+                (
+                    "controller: {sanitize_orphan_tool_calls: false}",
+                    "controller.sanitize_orphan_tool_calls",
+                ),
+            )
+        ),
         ("tools: [{name: read, doc: a.md}]", "tools[0].doc", "prompts/tools/read.md"),
         (
             "plugins: [{name: sandbox, options: {env: filtered, tmp: private}}]",

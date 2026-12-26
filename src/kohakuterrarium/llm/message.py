@@ -3,7 +3,7 @@ Define typed text, file, image, and conversation message structures.
 """
 
 from copy import copy, deepcopy
-from dataclasses import dataclass, field
+from dataclasses import FrozenInstanceError, dataclass, field
 from typing import Any, Literal, TypeVar
 
 from kohakuterrarium.utils.wording.answered import answered_in, answered_line
@@ -341,6 +341,20 @@ class FittedText:
     texts: dict[int, str]
 
 
+def _says_how(cls: type) -> type:
+    """Have whoever sets a field of a message read how one is changed."""
+
+    def refuse(self: Any, name: str, value: Any) -> None:
+        raise FrozenInstanceError(
+            f"A message never changes, so its {name!r} cannot be set; "
+            f"conversation.change(message, {name}=...) puts another one in its place"
+        )
+
+    cls.__setattr__ = refuse
+    return cls
+
+
+@_says_how
 @dataclass(frozen=True)
 class Message:
     """Conversation message with multimodal content and provider-owned extra fields.
@@ -474,6 +488,7 @@ class Message:
         return isinstance(self.content, list)
 
 
+@_says_how
 @dataclass(frozen=True)
 class SystemMessage(Message):
     """System message that sets up the conversation context."""
@@ -484,6 +499,7 @@ class SystemMessage(Message):
         super().__init__(role="system", content=content, **kwargs)
 
 
+@_says_how
 @dataclass(frozen=True)
 class UserMessage(Message):
     """User message supporting text and multimodal content."""
@@ -499,6 +515,7 @@ class UserMessage(Message):
         super().__init__(role="user", content=content, name=name, **kwargs)
 
 
+@_says_how
 @dataclass(frozen=True)
 class AssistantMessage(Message):
     """Assistant message in the conversation."""
@@ -509,6 +526,7 @@ class AssistantMessage(Message):
         super().__init__(role="assistant", content=content, name=name, **kwargs)
 
 
+@_says_how
 @dataclass(frozen=True)
 class ToolMessage(Message):
     """Tool result message supporting multimodal outputs."""
