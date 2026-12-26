@@ -22,8 +22,8 @@ export default {
   ],
   'ex.living_graph.p': [
     'It starts as one creature. For this job it spawns two more and connects them. When the job is done, it is alone again.',
-    '一開始只有一隻。接到工作，它生出兩隻，接好線。做完了，又只剩它自己。',
-    '一开始只有一只。接到工作，它生出两只，接好线。做完了，又只剩它自己。',
+    '一開始只有一隻。接到工作，它開出兩隻幫手，接好線。做完了，又只剩它自己。',
+    '一开始只有一只。接到工作，它创建两个帮手，把它们连起来。做完了，又只剩它自己。',
   ],
   'ex.living_graph.root': ['builds the team and takes it apart', '組隊，做完就解散', '组队，做完就解散'],
   'ex.living_graph.writer': ['writes the sheet', '寫說明', '写说明'],
@@ -37,7 +37,7 @@ export default {
   'ex.another_machine.linux-tester': ['runs the tests on the other one', '在另一台跑測試', '在另一台跑测试'],
   'ex.another_machine.need': [
     'First let the second computer in: Settings → Machines → “Let other machines join” shows the command for it. Both need `@kt-biome`. [How it works](/docs/guides/laboratory)',
-    '先讓第二台電腦加入：設定 → 機器 →「讓別台機器加入」，那裡有要在它上面執行的指令。兩台都要裝 `@kt-biome`。[怎麼運作](/docs/guides/laboratory)',
+    '先讓第二台電腦加入：設定 → 電腦 →「讓別台電腦加入」，那裡有要在它上面執行的指令。兩台都要裝 `@kt-biome`。[怎麼運作](/docs/guides/laboratory)',
     '先让第二台电脑加入：设置 → 机器 → “让别的机器加入”，那里有要在它上面执行的命令。两台都要装 `@kt-biome`。[怎么运作](/docs/guides/laboratory)',
   ],
   'ex.hand_in.p': [
@@ -101,7 +101,7 @@ export default {
   'ex.next': [
     'None of these fits? [Make one of your own](https://karyo.kohaku-lab.org/en/terrarium), in Python or with a few lines of config.',
     '都不合用？[自己做一隻](https://karyo.kohaku-lab.org/zh-TW/terrarium)，用 Python，或寫幾行設定。',
-    '都不合用？[自己做一只](https://karyo.kohaku-lab.org/zh-CN/terrarium)，用 Python，或写几行配置。',
+    '都不合适？[自己做一只](https://karyo.kohaku-lab.org/zh-CN/terrarium)，用 Python，或写几行配置。',
   ],
   'shelf.living_graph': ['Builds its own team', '自己組隊', '自己组队'],
   'shelf.another_machine': ['Works on two computers', '在兩台電腦上做事', '在两台电脑上做事'],

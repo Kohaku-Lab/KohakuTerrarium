@@ -3,8 +3,8 @@ export default {
   'dl.title': ['Download KohakuTerrarium', '下載 KohakuTerrarium', '下载 KohakuTerrarium'],
   'dl.lead': [
     'It comes in two forms. They keep their settings, sessions and creatures in the same place, so you can also have both.',
-    '它有兩種裝法。設定、工作階段和生物都放在同一個地方，所以兩種都裝也可以。',
-    '它有两种装法。设置、会话和生物都放在同一个地方，所以两种都装也可以。',
+    '它有兩種裝法。設定、對話紀錄和生物都放在同一個地方，所以兩種都裝也可以。',
+    '它有两种装法。设置、对话记录和生物都放在同一个地方，所以两种都装也可以。',
   ],
   'dl.version': ['Version {version}, {date}. [What changed]({notes})', '{version} 版，{date}。[改了什麼]({notes})', '{version} 版，{date}。[改了什么]({notes})'],
 
@@ -28,9 +28,9 @@ export default {
   ],
   'term.after': ['After that', '裝好以後', '装好以后'],
   'term.ui': ['opens the terminal front end', '打開終端機介面', '打开终端界面'],
-  'term.serve': ['keeps a server running; its web page is at `127.0.0.1:8001`', '讓伺服器在背景跑，網頁在 `127.0.0.1:8001`', '让服务器在后台运行，网页在 `127.0.0.1:8001`'],
+  'term.serve': ['keeps a server running; its web page is at `127.0.0.1:8001`', '讓伺服器在背景執行，網頁在 `127.0.0.1:8001`', '让服务器在后台运行，网页在 `127.0.0.1:8001`'],
   'term.update': ['installs the newest version', '裝上最新版', '装上最新版'],
-  'term.remove': ['removes it and leaves your sessions', '移除，但留下你的工作階段', '卸载，但留下你的会话'],
+  'term.remove': ['removes it and leaves your sessions', '移除，但留下你的對話紀錄', '卸载，但保留你的对话记录'],
   'term.needs': [
     'Runs on Windows x64, macOS on Apple silicon, and Linux x64 or arm64 with glibc 2.28 or newer (not Alpine).',
     '支援 Windows x64、Apple 晶片的 macOS，以及 glibc 2.28 以上的 Linux x64 與 arm64（不含 Alpine）。',
@@ -49,7 +49,7 @@ export default {
   ],
   'pkg.more': ['[Update and remove](/docs/guides/package-managers)', '[更新與移除](/docs/guides/package-managers)', '[更新与卸载](/docs/guides/package-managers)'],
   'term.docker': ['With Docker', '用 Docker', '用 Docker'],
-  'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看[主機權杖](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机令牌](/docs/guides/authentication)。'],
+  'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看 [host token](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机 Token](/docs/guides/authentication)。'],
 
   'app.h': ['Desktop app', '桌面程式', '桌面应用'],
   'app.p': [
@@ -66,16 +66,16 @@ export default {
   'file.deb-arm64': ['Debian and Ubuntu, arm64', 'Debian 與 Ubuntu，arm64', 'Debian 与 Ubuntu，arm64'],
   'file.rpm-x64': ['Fedora and openSUSE, x64', 'Fedora 與 openSUSE，x64', 'Fedora 与 openSUSE，x64'],
   'file.rpm-arm64': ['Fedora and openSUSE, arm64', 'Fedora 與 openSUSE，arm64', 'Fedora 与 openSUSE，arm64'],
-  'file.apk': ['Android app', 'Android app', 'Android app'],
+  'file.apk': ['Android 应用', 'Android app', 'Android app'],
   'app.windows': ['The installers are not signed yet. If SmartScreen stops one, choose **More info**, then **Run anyway**.', '安裝程式還沒有簽章。如果被 SmartScreen 擋下，選**其他資訊**，再選**仍要執行**。', '安装程序还没有签名。如果被 SmartScreen 拦下，选**更多信息**，再选**仍要运行**。'],
   'app.macos': ['The app is not signed yet. The first time, open **System Settings**, **Privacy & Security**, and choose **Open Anyway**. There is no build for Intel.', 'App 還沒有簽章。第一次打開時，到**系統設定**的**隱私權與安全性**選**強制打開**。沒有 Intel 版。', '应用还没有签名。第一次打开时，到**系统设置**的**隐私与安全性**选**仍要打开**。没有 Intel 版。'],
-  'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself. A .deb or .rpm that you download yourself is not updated until you add our source.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新。自己下載的 .deb 或 .rpm 要加入我們的來源以後才會更新。', '适用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新。自己下载的 .deb 或 .rpm 要添加我们的源以后才会更新。'],
+  'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself. A .deb or .rpm that you download yourself is not updated until you add our source.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新。自己下載的 .deb 或 .rpm 要加入我們的來源以後才會更新。', '适用于 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新。自己下载的 .deb 或 .rpm 要添加我们的源以后才会更新。'],
 
   'phone.h': ['On a phone or tablet', '手機與平板', '手机与平板'],
   'phone.p': [
     'The browser of an Android phone, iPhone or iPad can open a server that runs on your computer. The Android app also brings a KohakuTerrarium of its own.',
     'Android 手機、iPhone 和 iPad 的瀏覽器都能打開跑在你電腦上的伺服器。Android app 也可以不靠電腦，直接在手機上跑。',
-    'Android 手机、iPhone 和 iPad 的浏览器都能打开跑在你电脑上的服务器。Android app 也可以不靠电脑，直接在手机上跑。',
+    'Android 手机、iPhone 和 iPad 的浏览器都能打开跑在你电脑上的服务器。Android 应用也可以不靠电脑，直接在手机上跑。',
   ],
   'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
 
