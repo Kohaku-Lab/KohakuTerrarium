@@ -31,6 +31,7 @@ FILE = "file"
 GUARD_OFF = "guard_off"
 GUARD_OPTIONS = "guard_options"
 ALLOWED = "allowed"
+PLACE = "place"
 
 _LISTS = {
     "tools": "tool",
@@ -146,6 +147,8 @@ def parts_of(config: Mapping[str, Any]) -> Iterator[Part]:
         if isinstance(block, Mapping) and isinstance(block.get("embedding"), Mapping):
             yield from search_part(block["embedding"], (key, "embedding"))
     yield from _shares(config)
+    if place := str(config.get("works_at") or ""):
+        yield Part(PLACE, "", place, form_of(PLACE, place), ("works_at",))
 
 
 def server_part(entry: Mapping[str, Any], place: At = ()) -> Part:
@@ -317,6 +320,7 @@ __all__ = [
     "MODEL_KEYS",
     "MODEL_OPTIONS",
     "OPTIONS",
+    "PLACE",
     "Part",
     "SEARCH",
     "TRIGGER",

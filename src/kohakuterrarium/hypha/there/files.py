@@ -1,0 +1,114 @@
+"""Files of this place for KT, in pieces."""
+
+import hashlib
+import os
+import shutil
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.hypha.there.state import creature
+from kohakuterrarium.utils.file.atomic import replace_file
+
+CACHE = Path("~/.cache/kohakuterrarium")
+# Of a file that KT fetches whole.
+MAX_FETCHED = 512 * 1024 * 1024
+
+
+def facts(path: str) -> dict[str, Any]:
+    """What a path is here."""
+    found = Path(path)
+    try:
+        stat = found.stat()
+    except OSError:
+        return {"exists": False}
+    return {
+        "exists": True,
+        "is_file": found.is_file(),
+        "is_dir": found.is_dir(),
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+        "path": str(found.resolve()),
+    }
+
+
+def piece(path: str, at: int, size: int) -> bytes:
+    """``size`` bytes of a file from ``at`` on; fewer at its end."""
+    with open(path, "rb") as file:
+        file.seek(at)
+        return file.read(size)
+
+
+def mark_read(who: str, path: str) -> list[list[Any]]:
+    """Note that ``who`` has seen a file which KT opened for it."""
+    stat = os.stat(path)
+    state = creature(who)
+    state.reads.record_read(path, stat.st_mtime_ns, False, stat.st_mtime)
+    return state.news()
+
+
+def put_piece(name: str, at: int, last: bool, digest: str, data: bytes) -> str:
+    """Take in a file for KT's own folder here, and give its path once it is whole.
+
+    ``name`` is a relative path of KT; a file that is there with it stays.
+    """
+    base = CACHE.expanduser().resolve()
+    target = (base / name).resolve()
+    if not target.is_relative_to(base):
+        raise PermissionError(f"{name} is not in the folder of KT")
+    if at == 0 and target.is_file() and _digest(target) == digest:
+        return str(target)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    part = target.with_name(f".{target.name}.part")
+    with part.open("r+b" if at else "wb") as file:
+        file.seek(at)
+        file.write(data)
+    if not last:
+        return ""
+    if _digest(part) != digest:
+        part.unlink()
+        raise OSError(f"{name} did not arrive whole")
+    replace_file(part, target)
+    return str(target)
+
+
+def write_piece(path: str, at: int, last: bool, data: bytes) -> dict[str, Any] | None:
+    """Write a file of the user in pieces; what it is once it is whole."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(f".{target.name}.kt-part")
+    with part.open("r+b" if at else "wb") as file:
+        file.seek(at)
+        file.write(data)
+    if not last:
+        return None
+    replace_file(part, target)
+    return facts(path)
+
+
+def allow(who: str, path: str) -> None:
+    """Let ``who`` read a file that KT put here."""
+    creature(who).allow(path)
+
+
+def remove_kept() -> None:
+    """Take away the one folder that KT has here."""
+    shutil.rmtree(CACHE.expanduser(), ignore_errors=True)
+
+
+def _digest(path: Path) -> str:
+    found = hashlib.sha256()
+    with path.open("rb") as file:
+        while data := file.read(1024 * 1024):
+            found.update(data)
+    return found.hexdigest()
+
+
+__all__ = [
+    "allow",
+    "facts",
+    "mark_read",
+    "piece",
+    "put_piece",
+    "remove_kept",
+    "write_piece",
+]

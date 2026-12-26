@@ -202,6 +202,13 @@ def noting_outside_paths() -> Iterator[list[str]]:
         _notes.reset(token)
 
 
+def note_outside(note: str) -> None:
+    """Add what the guard of another computer noted about the paths of this call."""
+    notes = _notes.get()
+    if notes is not None:
+        notes.append(note)
+
+
 class OpenPaths(Protocol):
     """Tells which paths are closed to a creature whatever its config says."""
 

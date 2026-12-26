@@ -39,6 +39,9 @@ class ExecutorContextMixin:
     def _init_parts_state(self) -> None:
         # Hears what the user has to know of a tool from outside KT.
         self.tell_note: Tell | None = None
+        # Of a creature that works on another computer (``hypha/hands.py``): what runs its
+        # tools there; None for one that works here.
+        self.hands: Any = None
         self._parts: dict[str, Part] = {}
 
     @property
@@ -93,6 +96,11 @@ class ExecutorContextMixin:
 
     def _run_of(self, tool: Tool) -> Callable[..., Any]:
         """What runs ``tool`` once every plugin hook has seen the arguments."""
+        run = self._run_here(tool)
+        return run if self.hands is None else self.hands.run_of(tool, run)
+
+    def _run_here(self, tool: Tool) -> Callable[..., Any]:
+        """What runs ``tool`` on this computer."""
         known = self._parts.get(tool.tool_name)
         if known is None or known.about is not tool:
             known = part(tool.tool_name, tool, tell=self.tell_note)
@@ -211,6 +219,8 @@ class ExecutorContextMixin:
             file_read_state=self._file_read_state,
             path_guard=self._path_guard,
             known_files=getattr(self._agent, "known_files", None),
+            hands=self.hands,
+            plugins=self._execution_plugins,
         )
         plugins = self._execution_plugins
         if plugins is not None and hasattr(plugins, "collect_runtime_services"):

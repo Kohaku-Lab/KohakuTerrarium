@@ -24,6 +24,7 @@ from kohakuterrarium.api.auth.gates.entrance_mark import (
 )
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
+from kohakuterrarium.api.places.door import DOOR
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
 from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import (
@@ -93,6 +94,10 @@ class EntranceGate:
             await Response(status_code=503)(scope, receive, send)
             return
         headers = Headers(scope=scope)
+        if scope["path"].startswith(DOOR) and self.is_for_here(headers):
+            # A machine that lends its hands: the code in the path is what lets it in.
+            await self._app(scope, receive, send)
+            return
         known = self.for_devices and self.is_for_here(headers)
         device = self._device_of(headers) if known else None
         if device is None:

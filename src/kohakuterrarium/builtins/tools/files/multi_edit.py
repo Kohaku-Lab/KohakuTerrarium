@@ -113,6 +113,7 @@ def _answer(path: str, notes: list[str], original: str, final: str) -> str:
 class MultiEditTool(BaseTool):
     """Apply multiple ordered search/replace edits to a single file."""
 
+    works = "there"
     needs_context = True
     path_arguments = {"path": "write"}
     # An answer may change a file and then use it: its calls keep their order.

@@ -316,6 +316,7 @@ def _subprocess_runner(context: Any) -> Any:
 class ShellTool(BaseTool):
     """Execute a command with the selected shell and working directory."""
 
+    works = "there"
     runs_code = True
     needs_context = True
     # Commands are opaque, so those of one answer cannot be proven independent.

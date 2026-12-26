@@ -38,6 +38,7 @@ class DriveTool(BaseTool):
     here is sent to the other machines of the graph.
     """
 
+    works = "here"
     needs_context = True
     require_privileged = False
 

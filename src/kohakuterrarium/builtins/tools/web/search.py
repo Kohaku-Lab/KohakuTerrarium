@@ -212,6 +212,7 @@ class DeepSeekSearchBackend:
 class WebSearchTool(BaseTool):
     """Search using a configured backend without changing the caller's LLM."""
 
+    works = "here"
     needs_context = True
     changes_nothing = True
     supports_background = True

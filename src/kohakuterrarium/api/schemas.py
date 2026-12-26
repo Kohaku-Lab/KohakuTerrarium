@@ -16,6 +16,8 @@ class TerrariumCreate(BaseModel):
     name: str | None = None  # Defaults to the recipe name.
     name_suggested: bool = False  # The client made ``name``, nobody typed it.
     on_node: str | None = None  # Absence selects the Laboratory host.
+    works_at: str | None = None  # Another place for the tools; see hypha/place.py.
+    package_tools_here: bool | None = None  # Tools of packages go on here all the same.
     watched: bool = False  # A person sees the session and can be asked.
 
 
@@ -43,6 +45,8 @@ class CreatureAdd(BaseModel):
     llm: str | None = None  # The model to start with instead of the config's.
     listen_channels: list[str] = []
     send_channels: list[str] = []
+    works_at: str | None = None  # Another place for the tools; see hypha/place.py.
+    package_tools_here: bool | None = None  # Tools of packages go on here all the same.
     watched: bool = False  # A person sees the session and can be asked.
 
     @model_validator(mode="after")
@@ -165,6 +169,8 @@ class AgentCreate(BaseModel):
     name: str | None = None  # Defaults to the creature configuration name.
     name_suggested: bool = False  # The client made ``name``, nobody typed it.
     on_node: str | None = None  # Absence selects the Laboratory host.
+    works_at: str | None = None  # Another place for the tools; see hypha/place.py.
+    package_tools_here: bool | None = None  # Tools of packages go on here all the same.
     watched: bool = False  # A person sees the session and can be asked.
 
 

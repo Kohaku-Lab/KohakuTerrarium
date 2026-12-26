@@ -12,6 +12,7 @@ from kohakuterrarium.core.conversation.file_note import (
     file_note_text,
 )
 from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.mcp.client import (
     ConnectReplaced,
     MCPClientManager,
@@ -102,6 +103,8 @@ async def connect_servers(
     """
     entries = agent.config.mcp_servers or () if entries is None else entries
     entries = [one for one in entries if isinstance(one, dict)]
+    if (hands := getattr(agent, "hands", None)) is not None:
+        entries = _with_address(agent, entries, hands)
 
     async def connect(entry: dict[str, Any]) -> None:
         if (error := await _connect_entry(agent._mcp_manager, entry)) is not None:
@@ -109,6 +112,22 @@ async def connect_servers(
         settled()
 
     await asyncio.gather(*map(connect, entries))
+
+
+def _with_address(
+    agent: Any, entries: list[dict[str, Any]], hands: Any
+) -> list[dict[str, Any]]:
+    """The servers that need no program here, for a creature that works elsewhere."""
+    kept = []
+    for entry in entries:
+        if entry.get("url"):
+            kept.append(entry)
+            continue
+        why = (
+            f"it is a program of this computer, and its work is on {hands.place.label}"
+        )
+        _tell_missing(agent, str(entry.get("name") or ""), KTError(why))
+    return kept
 
 
 def _tell_missing(agent: Any, name: str, error: Exception) -> None:

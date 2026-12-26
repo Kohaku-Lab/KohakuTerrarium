@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.builtins.tools.subprocess.newest_output import NewestText
-from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
+from kohakuterrarium.studio.node.at_place.streams import user_line
 from kohakuterrarium.terminal.ktui.format import clock, one_line
 from kohakuterrarium.terminal.ktui.plain import Plain
 from kohakuterrarium.terminal.ktui.shell.attach import working_dir
@@ -38,9 +38,9 @@ class Running(Protocol):
 
 class _Here:
     def __init__(
-        self, line: str, folder: str, spawn: Callable[[Awaitable], Any]
+        self, line: str, agent: Any, spawn: Callable[[Awaitable], Any]
     ) -> None:
-        self._line = UserLine(line, folder)
+        self._line = user_line(agent, line, str(working_dir(agent)))
         self._spawn = spawn
         self.stop = self._line.stop
 
@@ -69,9 +69,7 @@ class UserCommand:
         agent = entry.agent
         in_server = getattr(agent, "shell_line", None)
         self._runs: Running = (
-            _Here(line, str(working_dir(agent)), shell.spawn)
-            if in_server is None
-            else in_server(line)
+            _Here(line, agent, shell.spawn) if in_server is None else in_server(line)
         )
         self._output = NewestText()
         self._plain = Plain()

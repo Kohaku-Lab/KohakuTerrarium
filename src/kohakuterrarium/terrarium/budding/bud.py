@@ -90,10 +90,12 @@ def buds_place(engine: "Terrarium") -> Path:
 def why_same_folder(engine: "Terrarium", creature: Creature) -> str:
     """Why a bud of ``creature`` has to work in the same folder, or empty (blocking).
 
-    One of ``limited``, ``sandbox`` and those of :func:`why_not`.
+    One of ``limited``, ``elsewhere``, ``sandbox`` and those of :func:`why_not`.
     """
     if limits_of(creature) is not None:
         return "limited"
+    if getattr(creature.agent, "hands", None) is not None:
+        return "elsewhere"
     if child_workspace_refusal(creature.agent, str(buds_place(engine))):
         return "sandbox"
     return why_not(folder_of(creature))
@@ -249,6 +251,7 @@ async def _own_folder(
 
 _WHY = {
     "limited": "this account starts no programs, and Git is one.",
+    "elsewhere": "it works on another computer.",
     "sandbox": "its sandbox keeps it in that folder.",
     "not_a_repository": "it is not a Git project.",
     "no_git": "Git is not installed.",

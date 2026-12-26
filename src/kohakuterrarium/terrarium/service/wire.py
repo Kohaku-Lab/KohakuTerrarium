@@ -123,6 +123,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "screens": list(c.screens),
         "stopped_drives": list(c.stopped_drives),
         "pwd": c.pwd,
+        "works_at": c.works_at,
         **({"bud_of": dict(c.bud_of)} if c.bud_of else {}),
         **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
@@ -168,6 +169,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         stopped_drives=tuple(d.get("stopped_drives") or ()),
         bud_of=dict(d["bud_of"]) if d.get("bud_of") else None,
         pwd=str(d.get("pwd") or ""),
+        works_at=d.get("works_at"),
         prepared=bool(d.get("prepared")),
     )
 

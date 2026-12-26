@@ -222,7 +222,7 @@ class AgentPromptMixin:
     def follow_working_folder(self) -> None:
         """Compose again when the prompt tells of another folder than the present one."""
         told = getattr(self, "_prompt_folder", None)
-        if told is not None and told != str(self.executor._working_dir):
+        if told is not None and told != self.told_folder:
             self.refresh_system_prompt()
 
     def follow_plugin_prompts(self) -> None:

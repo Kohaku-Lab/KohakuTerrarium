@@ -10,11 +10,13 @@ import os
 import signal
 import struct
 from collections.abc import Sequence
-
-from starlette.websockets import WebSocket, WebSocketDisconnect
+from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from starlette.websockets import WebSocket
 
 logger = get_logger(__name__)
 
@@ -123,7 +125,7 @@ async def _cleanup(
 
 
 async def pty_session(
-    websocket: WebSocket, cwd: str, command: Sequence[str] = ()
+    websocket: "WebSocket", cwd: str, command: Sequence[str] = ()
 ) -> int | None:
     """Run a login shell, or ``command``, until the PTY or the websocket side closes.
 
@@ -195,8 +197,10 @@ async def pty_session(
                     cols = msg.get("cols", 80)
                     winsize = struct.pack("HHHH", rows, cols, 0, 0)
                     fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
-        except WebSocketDisconnect:
-            pass
+        except Exception as left:
+            # Named by its class: at another place there is no library of web servers.
+            if type(left).__name__ != "WebSocketDisconnect":
+                raise
 
     tasks = []
     ended = False

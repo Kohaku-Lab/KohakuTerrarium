@@ -104,6 +104,8 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if shelf.agent is not None and (pearl := await _pearl(shelf.agent, text)):
         return pearl
     context, found = shelf.context, False
+    if (hands := getattr(context, "hands", None)) is not None:
+        return await _of_there(hands, text, shelf, question_id)
     if context is not None:
         try:
             path = resolve_tool_path(text, context)
@@ -131,6 +133,24 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     return item | await _copy(item, data, shelf, question_id)
 
 
+async def _of_there(
+    hands: Any, text: str, shelf: Shelf, question_id: str
+) -> dict[str, Any]:
+    """A file of the other computer that the creature works on."""
+    path = await hands.resolved(text, shelf.context)
+    facts = await hands.facts(path)
+    if not facts.get("is_file"):
+        raise ValueError(
+            f"`show` has no file, pearl or link {text!r}. Paths, those of commands too, "
+            f"begin in {hands.folder}. A branch is shown by `git diff main`"
+        )
+    name = path.removeprefix(f"{hands.folder.rstrip('/')}/")
+    item = {"kind": "file", "path": path, "name": name, "works_at": hands.place.text}
+    if facts["size"] > MAX_COPIED:
+        return item | {"size": facts["size"]}
+    return item | await _copy(item, await hands.fetch(path), shelf, question_id)
+
+
 async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
     named = _NUMBERED.fullmatch(text)
     pearl_id, number = (named[1], int(named[2])) if named else (text, None)
@@ -152,10 +172,15 @@ async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if (asked := _GIT_DIFF.fullmatch(text)) is None:
         raise ValueError("`show` takes `git diff`, `git diff main` or `git diff A...B`")
     folder = str(getattr(shelf.context, "working_dir", None) or Path.cwd())
+    hands = getattr(shelf.context, "hands", None)
     try:
-        branch, data = await asyncio.to_thread(
-            whole_diff, folder, asked[1] or "", asked[2] or ""
-        )
+        if hands is not None:
+            folder = hands.folder
+            branch, data = await hands.diff(asked[1] or "", asked[2] or "")
+        else:
+            branch, data = await asyncio.to_thread(
+                whole_diff, folder, asked[1] or "", asked[2] or ""
+            )
     except KTError as error:
         raise ValueError(f"`{text}` cannot be shown: {error}") from error
     if not data:
@@ -167,6 +192,8 @@ async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
         # Changes that are not committed enter the branch they are on.
         "against": asked[1] or branch,
     }
+    if hands is not None:
+        git["works_at"] = hands.place.text
     item = {"kind": "file", "name": f"{branch or 'changes'}.diff", "git": git}
     return item | await _copy(item, data, shelf, question_id)
 

@@ -74,6 +74,7 @@ from kohakuterrarium.skills import (
     build_user_skill_turn,
     discover_skills,
 )
+from kohakuterrarium.skills.at_place import skill_at_place
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
@@ -129,6 +130,7 @@ class AgentInitMixin:
     def _init_registry(self) -> None:
         """Register configured tools, remove unsupported native tools, then inject offered ones."""
         self.registry = Registry()
+        self.registry.hands = self._open_place()
         self._auto_provider_tools: set[str] = set()
         init_tools(
             self.config,
@@ -229,6 +231,7 @@ class AgentInitMixin:
     def _init_executor(self) -> None:
         """Initialize background executor."""
         self.executor = Executor()
+        self.executor.hands = self.registry.hands
         self.executor.background_mover = self._background_mover
 
         for tool_name in self.registry.list_tools():
@@ -263,13 +266,17 @@ class AgentInitMixin:
         )
         # The runtime working directory is independent of config-relative agent_path.
         explicit_pwd = getattr(self, "_explicit_pwd", None)
-        if explicit_pwd:
+        if stands_for := self._init_place():
+            self.executor._working_dir = stands_for
+        elif explicit_pwd:
             tell_missing_folder(explicit_pwd)
             self.executor._working_dir = Path(explicit_pwd).resolve()
         else:
             self.executor._working_dir = Path.cwd()
         for name in self.registry.list_tools():
             tool = self.registry.get_tool(name)
+            if self.hands is not None:
+                break
             if problem := folder_problem(tool, self.executor._working_dir):
                 config_problem(getattr(self, "_strict", True), problem)
         if hasattr(self.config, "agent_path") and self.config.agent_path:
@@ -279,7 +286,7 @@ class AgentInitMixin:
                     self.config.agent_path / memory_config["path"]
                 )
 
-        self._file_read_state = FileReadState()
+        self._file_read_state = self.hands.reads if self.hands else FileReadState()
         self.executor._file_read_state = self._file_read_state
         self.known_files = KnownFiles(
             lambda: self.controller.conversation.get_messages(),
@@ -445,7 +452,7 @@ class AgentInitMixin:
         )
         plugin_context = self._prompt_plugin_context()
         # The folder the prompt tells of; a later one is told beside a message.
-        self._prompt_folder = str(self.executor._working_dir) if self.executor else ""
+        self._prompt_folder = self.told_folder
         # Supply standard runtime variables expected by prompt templates.
         prompt_extra_context: dict = {
             "agent_name": self.config.name,
@@ -472,6 +479,7 @@ class AgentInitMixin:
             visibility=visibility,
             renderers=router_renderers(getattr(self, "output_router", None)),
             working_folder=self._prompt_folder,
+            place=self.place_note,
         )
 
     def _prompt_plugin_context(self) -> PluginContext:
@@ -546,10 +554,8 @@ class AgentInitMixin:
                 error=f"Skill '{name}' is disabled. Enable with /skill enable {name}."
             )
 
-        return UserCommandResult(
-            output=build_user_skill_turn(skill, args),
-            consumed=False,
-        )
+        turn = await skill_at_place(self.hands, skill, build_user_skill_turn(skill, args))
+        return UserCommandResult(output=turn, consumed=False)
 
     async def _prepare_injected_input(
         self,

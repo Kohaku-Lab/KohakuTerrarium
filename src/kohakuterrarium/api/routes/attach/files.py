@@ -3,6 +3,7 @@
 The handlers delegate filesystem policy and behavior to the Studio attachment
 layer while preserving the URL shapes expected by existing frontend callers.
 ``node`` names the machine that holds the files; without it they are this server's.
+``at`` names a creature: the files are those of the place it works at.
 """
 
 import asyncio
@@ -25,7 +26,7 @@ from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileW
 from kohakuterrarium.errors import InvalidRequestError, WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
-from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, PlaceFiles
 from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
@@ -109,12 +110,19 @@ class _FilesHere:
         return await workspace_files.upload_file(path, chunks, replace=replace)
 
 
+Files = _FilesHere | NodeFiles
+
+
 def get_files(
     node: str = HOST_NODE,
+    at: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
-) -> _FilesHere | NodeFiles:
-    """The files of the machine a request names."""
+) -> Files:
+    """The files of the machine a request names, or those ``at`` the place where a
+    creature works."""
+    if at:
+        return PlaceFiles(service(), at)
     if node == HOST_NODE:
         return _FilesHere(paths)
     return NodeFiles(service(), node, private_closed=not paths.everything)
@@ -128,9 +136,7 @@ def _is_scoped(session: str | None, creature: str | None) -> bool:
 
 
 @router.get("/tree")
-async def get_file_tree(
-    root: str, depth: int = 1, files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def get_file_tree(root: str, depth: int = 1, files: Files = Depends(get_files)):
     """Return a bounded file tree for lazy branch expansion.
 
     The default depth of one lets callers request deeper branches only when the
@@ -140,9 +146,7 @@ async def get_file_tree(
 
 
 @router.get("/find")
-async def find_file(
-    root: str, query: str = "", files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def find_file(root: str, query: str = "", files: Files = Depends(get_files)):
     """Find files below a folder by a part of their name, the best match first."""
     return await files.find(root, query)
 
@@ -150,7 +154,7 @@ async def find_file(
 @router.get("/browse")
 async def browse_directories(
     path: str | None = None,
-    files: _FilesHere | NodeFiles = Depends(get_files),
+    files: Files = Depends(get_files),
     folder: Path | None = Depends(get_account_folder),
 ):
     """Return browsable directories, on this server with the caller's own folder first.
@@ -170,7 +174,7 @@ async def read_file(
     creature: str | None = None,
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
-    files: _FilesHere | NodeFiles = Depends(get_files),
+    files: Files = Depends(get_files),
 ):
     """Read a file and return its content with metadata.
 
@@ -201,7 +205,7 @@ async def read_file_raw(
     speaker: str = "",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
-    files: _FilesHere | NodeFiles = Depends(get_files),
+    files: Files = Depends(get_files),
     media: ConversationMedia = Depends(get_conversation_media),
 ):
     """Serve a file's bytes with its media type; how ``file://`` media loads.
@@ -237,15 +241,13 @@ async def read_file_raw(
 
 
 @router.get("/space")
-async def get_free_space(path: str, files: _FilesHere | NodeFiles = Depends(get_files)):
+async def get_free_space(path: str, files: Files = Depends(get_files)):
     """Return the free bytes of the disk that ``path`` is on or would be on."""
     return await files.space(path)
 
 
 @router.post("/write")
-async def write_file(
-    req: FileWrite, files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def write_file(req: FileWrite, files: Files = Depends(get_files)):
     """Write content to a file, creating parent directories if needed."""
     return await files.write(req.path, req.content)
 
@@ -260,7 +262,7 @@ async def upload_file(
     folder: str = "attachments",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
-    files: _FilesHere | NodeFiles = Depends(get_files),
+    files: Files = Depends(get_files),
 ):
     """Save the request body, the bytes of one file, as ``path``.
 
@@ -284,24 +286,18 @@ async def upload_file(
 
 
 @router.post("/rename")
-async def rename_file(
-    req: FileRename, files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def rename_file(req: FileRename, files: Files = Depends(get_files)):
     """Rename or move a file/directory."""
     return await files.rename(req.old_path, req.new_path)
 
 
 @router.post("/delete")
-async def delete_file(
-    req: FileDelete, files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def delete_file(req: FileDelete, files: Files = Depends(get_files)):
     """Delete a file, or a directory with all it holds."""
     return await files.delete(req.path)
 
 
 @router.post("/mkdir")
-async def make_directory(
-    req: FileMkdir, files: _FilesHere | NodeFiles = Depends(get_files)
-):
+async def make_directory(req: FileMkdir, files: Files = Depends(get_files)):
     """Create a directory, including parent directories."""
     return await files.mkdir(req.path)

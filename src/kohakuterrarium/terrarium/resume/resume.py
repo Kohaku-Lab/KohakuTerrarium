@@ -92,6 +92,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import (
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
+from kohakuterrarium.utils.config_dir import is_folder
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -660,7 +661,7 @@ async def _resume_terrarium_body(
     # resume must not change the process-wide working directory.
     saved_pwd = meta.get("pwd")
     pwd = pwd or saved_pwd
-    if not (pwd and os.path.isdir(pwd)):
+    if not (pwd and is_folder(pwd)):
         source = "override" if pwd != saved_pwd else "saved"
         raise SessionNotResumableError(
             f"The {source} working directory is missing or invalid: {pwd!r}. "

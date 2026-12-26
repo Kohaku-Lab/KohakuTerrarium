@@ -57,6 +57,8 @@ class _SessionsNS:
         name: str | None = None,
         on_node: str = "_host",
         watched: bool = False,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_creature(
             self._studio._service,
@@ -66,6 +68,8 @@ class _SessionsNS:
             name=name,
             on_node=on_node,
             watched=watched,
+            works_at=works_at,
+            package_tools_here=package_tools_here,
         )
 
     async def start_terrarium(
@@ -77,6 +81,8 @@ class _SessionsNS:
         name: str | None = None,
         on_node: str = "_host",
         watched: bool = False,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
     ) -> _session_handles.Session:
         return await _session_lifecycle.start_terrarium(
             self._studio._service,
@@ -86,6 +92,8 @@ class _SessionsNS:
             name=name,
             on_node=on_node,
             watched=watched,
+            works_at=works_at,
+            package_tools_here=package_tools_here,
         )
 
     def list(self) -> "list[_session_handles.SessionListing]":

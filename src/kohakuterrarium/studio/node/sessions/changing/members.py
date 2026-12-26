@@ -35,16 +35,34 @@ async def add_creature(
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
+    **placed: Any,
 ) -> str:
     """Add a creature to a session and return its id; a failure removes it again.
 
-    ``llm`` is its model instead of the config's.
+    ``llm`` is its model instead of the config's. ``placed`` has ``works_at`` and
+    ``package_tools_here``; without them it works where all others of the session do.
     """
     if not has_session(service.engine, session_id):
         raise NotFoundError(f"session {session_id!r} not found")
     return await service.engine.arrivals.run(
-        _add_creature(service, session_id, config, llm, is_privileged, start, watched)
+        _add_creature(
+            service, session_id, config, llm, is_privileged, start, watched, placed
+        )
     )
+
+
+def _place_of_all(engine: Any, session_id: str) -> dict[str, Any]:
+    """The other place that every creature of a session works at; empty when they do not
+    share one."""
+    found = {
+        (one.place.written, one.packages_too) if one else None
+        for one in (
+            getattr(engine.get_creature(cid).agent, "hands", None)
+            for cid in engine.get_graph(session_id).resident_ids
+        )
+    }
+    place = found.pop() if len(found) == 1 else None
+    return dict(zip(("works_at", "package_tools_here"), place)) if place else {}
 
 
 async def _add_creature(
@@ -55,6 +73,7 @@ async def _add_creature(
     is_privileged: bool | None,
     start: bool,
     watched: bool,
+    placed: dict[str, Any],
 ) -> str:
     engine = service.engine
     if engine.host_resources:
@@ -68,6 +87,7 @@ async def _add_creature(
         pwd=session_pwd(service, session_id),
         io="hosted",
         settings=asking_first() if watched else None,
+        **(placed or _place_of_all(engine, session_id)),
     )
     creature_id = creature.creature_id
     try:

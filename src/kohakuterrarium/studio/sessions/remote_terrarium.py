@@ -4,6 +4,7 @@ import asyncio
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
+from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.laboratory.bundle import (
@@ -43,6 +44,7 @@ async def start_remote_terrarium(
     llm: str | None,
     on_node: str,
     watched: bool = False,
+    placed: dict[str, Any] | None = None,
 ) -> Session:
     """Deploy and apply one complete recipe on one explicitly selected worker."""
     if on_node == "_host":
@@ -77,6 +79,7 @@ async def start_remote_terrarium(
                 models=models,
                 defaults=defaults,
                 session_name=session_name,
+                placed=placed,
             )
         # A worker too old to do so leaves the defaults and the start to the host.
         staged = bool(defaults) and not all(one.prepared for one in creatures)

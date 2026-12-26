@@ -36,6 +36,7 @@ _AROUND = 400
 class GrepTool(BaseTool):
     """Search text files with a regular expression and optional glob filter."""
 
+    works = "there"
     changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}

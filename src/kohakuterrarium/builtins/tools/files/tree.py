@@ -194,6 +194,7 @@ def _named(names: Iterable[str]) -> str:
 class TreeTool(BaseTool):
     """List a bounded directory tree and annotate Markdown metadata."""
 
+    works = "there"
     changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}

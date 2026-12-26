@@ -25,6 +25,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_plugin_failures,
 )
 from kohakuterrarium.core.agent.notes.parts import tell_lost_limits, wire_part_notes
+from kohakuterrarium.core.agent.place import AgentPlaceMixin
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -75,6 +76,7 @@ class Agent(
     AgentTurnMixin,
     AgentPromptMixin,
     AgentExtensionsMixin,
+    AgentPlaceMixin,
     AgentInitMixin,
     AgentCourseMixin,
     AgentWaitingMixin,

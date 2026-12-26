@@ -83,6 +83,17 @@ def enabled_visibility(registry: Any) -> ToolVisibility | None:
     )
 
 
+def place_visibility(registry: Any) -> ToolVisibility | None:
+    """Restriction hiding tools that a creature has not at the place it works at; None
+    for one that works here."""
+    hands = getattr(registry, "hands", None)
+    if hands is None:
+        return None
+    tools = [registry.get_tool(name) for name in registry.list_tools()]
+    off = frozenset(hands.off(tools))
+    return ToolVisibility(hidden_tools=off) if off else None
+
+
 def aside_visibility(registry: Any) -> ToolVisibility | None:
     """Restriction hiding what a small context has no room for; None when all fits."""
     aside = getattr(registry, "tools_aside", None)
@@ -124,6 +135,7 @@ def visible_catalog(
     for restriction in (
         renderer_visibility(registry, router_renderers(router)),
         enabled_visibility(registry),
+        place_visibility(registry),
         None if aside else aside_visibility(registry),
     ):
         if restriction is not None:

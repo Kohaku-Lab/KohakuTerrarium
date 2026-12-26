@@ -52,6 +52,7 @@ _REMARK_BYTES = 200
 class WebFetchTool(BaseTool):
     """Return a web page as bounded Markdown using the best available backend."""
 
+    works = "here"
     needs_context = True
     changes_nothing = True
     supports_background = True
@@ -164,7 +165,7 @@ class WebFetchTool(BaseTool):
         """The page itself first; a browser when it shows too little; then the reader."""
         reading = _Reading(url)
         try:
-            answer = await reading.attempt("httpx", ways.ask(url))
+            answer = await reading.attempt("httpx", ways.ask(url, context))
             if answer is not None and answer.is_text and not answer.is_html:
                 return reading.done("httpx", answer.text)
             plain = PageText("", thin=True)

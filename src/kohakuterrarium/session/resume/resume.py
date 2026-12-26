@@ -1,6 +1,5 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
-import os
 from collections.abc import Mapping
 from contextlib import nullcontext
 from functools import cached_property, partial
@@ -81,6 +80,7 @@ from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.config_dir import is_folder
 
 logger = get_logger(__name__)
 
@@ -515,7 +515,7 @@ def _rebuild_resumed_agent(
 
     saved_pwd = meta.get("pwd")
     pwd = pwd_override or saved_pwd
-    if not (pwd and os.path.isdir(pwd)):
+    if not (pwd and is_folder(pwd)):
         source = "override" if pwd_override else "saved"
         raise SessionNotResumableError(
             f"The {source} working directory is missing or invalid: {pwd!r}. "

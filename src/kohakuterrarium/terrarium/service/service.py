@@ -711,6 +711,8 @@ class LocalTerrariumService(
         on_node: str = "_host",
         name: str | None = None,
         enroll: bool = False,
+        works_at: str | None = None,
+        package_tools_here: bool | None = None,
     ) -> CreatureInfo:
         if on_node != self._node_id:
             raise ValueError(
@@ -724,6 +726,8 @@ class LocalTerrariumService(
             creature_id=creature_id,
             llm=llm,
             pwd=pwd,
+            works_at=works_at,
+            package_tools_here=package_tools_here,
             start=start,
             is_privileged=is_privileged,
             parent_creature_id=parent_creature_id,
@@ -1052,6 +1056,11 @@ class LocalTerrariumService(
 
     async def set_working_dir(self, creature_id: str, new_path: str) -> str:
         creature = self._engine.get_creature(creature_id)
+        if (hands := getattr(creature.agent, "hands", None)) is not None:
+            there = await hands.resolved(new_path)
+            await creature.agent.work_at(hands.place.at(there).written)
+            await self._engine.checkpoint_graph(creature.graph_id)
+            return there
         applied = _agent_set_working_dir(creature.agent, new_path)
         creature.build_pwd = applied
         await self._engine.checkpoint_graph(creature.graph_id)

@@ -53,6 +53,7 @@ _DATA_IMAGE_RE = re.compile(
 class VideoGenTool(BaseTool):
     """Generate a video through xAI's asynchronous video API."""
 
+    works = "here_with_files"
     execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_hosts = (XAI_HOST,)

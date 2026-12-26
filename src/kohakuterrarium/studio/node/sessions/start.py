@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
+from kohakuterrarium.hypha.saved import placed_as
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
@@ -53,6 +54,15 @@ def normalize_pwd(pwd: str | None) -> str | None:
     return resolved
 
 
+def _folder_of(members: list[Any], pwd: str | None) -> str:
+    """The folder a session is listed under: that of members at another place stands
+    here for the one there."""
+    away = [one for one in members if one.agent.hands is not None]
+    if away and len(away) == len(members):
+        return away[0].agent.workspace.get()
+    return pwd or str(default_workdir())
+
+
 async def start_creature(
     service: Any,
     *,
@@ -64,11 +74,15 @@ async def start_creature(
     watched: bool = False,
     comes_back: bool = True,
     clock_rests: bool = False,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> Session:
     """Start a session of one creature; a failed start leaves nothing behind.
 
     ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.as_start`.
     With ``clock_rests`` its timers and schedules wake nobody in this session.
+    ``works_at`` is another place for its tools, ``package_tools_here`` the word for
+    those of packages.
     """
     _live.track(service.engine)
     _index_hooks.follow(service.engine)
@@ -83,6 +97,7 @@ async def start_creature(
             name=name,
             watched=watched,
             clock_rests=clock_rests,
+            placed=placed_as(works_at, package_tools_here),
         ),
         partial(_take_back, service),
         comes_back=comes_back,
@@ -99,6 +114,7 @@ async def _start_creature(
     name: str | None,
     watched: bool,
     clock_rests: bool,
+    placed: dict[str, Any],
 ) -> Session:
     source = config_path or config
     if source is None:
@@ -120,6 +136,7 @@ async def _start_creature(
         io="hosted",
         start=False,
         settings={"defaults": defaults},
+        **placed,
     )
     cid = creature.creature_id
     try:
@@ -143,7 +160,7 @@ async def _start_creature(
         # The user may have renamed it meanwhile.
         "name": (meta_for(service).get(sid) or {}).get("name") or creature.name,
         "config_path": config_path or "",
-        "pwd": pwd or str(default_workdir()),
+        "pwd": _folder_of([creature], pwd),
         "created_at": now_iso(),
     }
     _summary.track(engine)
@@ -162,6 +179,8 @@ async def start_terrarium(
     watched: bool = False,
     comes_back: bool = True,
     clock_rests: bool = False,
+    works_at: str | None = None,
+    package_tools_here: bool | None = None,
 ) -> Session:
     """Apply a recipe into a fresh graph and start every creature.
 
@@ -180,6 +199,7 @@ async def start_terrarium(
             llm=llm,
             watched=watched,
             clock_rests=clock_rests,
+            placed=placed_as(works_at, package_tools_here),
         ),
         partial(_take_back, service),
         comes_back=comes_back,
@@ -196,6 +216,7 @@ async def _start_terrarium(
     llm: str | None,
     watched: bool,
     clock_rests: bool,
+    placed: dict[str, Any],
 ) -> Session:
     defaults = session_defaults(watched)
     engine = service.engine
@@ -221,6 +242,7 @@ async def _start_terrarium(
         start=False,
         io="hosted",
         settings={"defaults": defaults},
+        **placed,
     )
     sid = graph.graph_id
     # In the order the recipe added them: a root starts last.
@@ -267,7 +289,7 @@ async def _start_terrarium(
     meta_for(service)[sid] = {
         "name": (meta_for(service).get(sid) or {}).get("name") or name or cfg.name,
         "config_path": config_path or "",
-        "pwd": pwd or str(default_workdir()),
+        "pwd": _folder_of(members, pwd),
         "created_at": now_iso(),
         "has_root": cfg.root is not None,
     }

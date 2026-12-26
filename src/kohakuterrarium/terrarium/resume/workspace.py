@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,
     parse_manifest,
 )
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 
 
 class WorkspaceStatus(str, Enum):
@@ -164,6 +165,9 @@ def preflight_workspace_resume(
         pwd = creature.pwd if isinstance(creature.pwd, str) and creature.pwd else None
         away = creature.creature_id in unread
         status = WorkspaceStatus.VALID if away else _workspace_status(pwd)
+        if creature.config_snapshot.get("works_at"):
+            # Its folder here only stands for the one at the other place.
+            status, pwd = WorkspaceStatus.VALID, pwd or str(default_workdir())
         if pwd is not None and creature.creature_id in closed_members:
             status = WorkspaceStatus.NOT_OPEN
         members.append(WorkspaceMember(creature.creature_id, pwd, status))

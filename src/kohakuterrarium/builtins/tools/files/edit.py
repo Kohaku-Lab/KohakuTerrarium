@@ -255,6 +255,7 @@ def _shortened(run: list[str]) -> list[str]:
 class EditTool(BaseTool):
     """Edit one file through exact replacement or standard unified diffs."""
 
+    works = "there"
     needs_context = True
     path_arguments = {"path": "write"}
     # An answer may change a file and then use it: its calls keep their order.

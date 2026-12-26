@@ -179,12 +179,28 @@ def config_subdir(*parts: str) -> Path:
     return path
 
 
+# Folders of KT's own that stand here for one at another computer.
+_STAND_INS = ("hypha", "places")
+
+
+def is_folder(path: str) -> bool:
+    """Whether ``path`` is a folder; one of KT's own that stands for a folder elsewhere
+    is made again when it is gone."""
+    if os.path.isdir(path):
+        return True
+    if not Path(path).is_relative_to(config_dir().joinpath(*_STAND_INS)):
+        return False
+    Path(path).mkdir(parents=True, exist_ok=True)
+    return True
+
+
 __all__ = [
     "MIRRORED_SESSIONS",
     "OWN_SESSIONS",
     "START_LOCK",
     "config_dir",
     "config_subdir",
+    "is_folder",
     "for_reader",
     "for_strangers",
     "own_home",

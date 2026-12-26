@@ -28,6 +28,7 @@ logger = get_logger(__name__)
 class InfoTool(BaseTool):
     """Load full documentation for a tool or sub-agent."""
 
+    works = "here"
     changes_nothing = True
     needs_context = True
 

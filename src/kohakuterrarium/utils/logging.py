@@ -526,6 +526,15 @@ def enable_file_logging(name: str | None = None) -> None:
     root_logger.addHandler(_handler)
 
 
+def log_nowhere() -> None:
+    """Keep no log in this process, whose computer is not that of KT."""
+    global _handler
+    _handler = logging.NullHandler()
+    root_logger = logging.getLogger("kohakuterrarium")
+    root_logger.handlers[:] = [_handler]
+    root_logger.propagate = False
+
+
 def current_log_path() -> Path | None:
     """The file this process logs to, made at its first line; ``None`` when it keeps none."""
     return _handler.path() if isinstance(_handler, _ProcessLogFile) else None
