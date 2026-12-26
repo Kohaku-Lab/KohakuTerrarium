@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { computed, ref } from "vue"
 import { expect, it } from "vitest"
 

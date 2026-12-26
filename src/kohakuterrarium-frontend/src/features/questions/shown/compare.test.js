@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { newInPatch, patchFiles, textHunks } from "@/features/questions/shown/compare"

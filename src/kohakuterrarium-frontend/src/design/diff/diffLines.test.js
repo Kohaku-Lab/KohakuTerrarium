@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { changedPart, gapBefore, movePick, parsePatch, partOf, replacementHunk } from "./diffLines"

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { lineOfWords } from "@/features/questions/shown/textPlace"
