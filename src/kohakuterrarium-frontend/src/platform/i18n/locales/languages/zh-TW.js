@@ -301,12 +301,15 @@ export default {
   "settings.prefs.notificationPermission.denied": "已封鎖",
   "settings.prefs.notificationPermission.unsupported": "不可用",
   "settings.prefs.notificationPermission.homescreen": "需加入主畫面",
+  "settings.prefs.notificationPermission.app": "App 還不支援",
   "settings.prefs.notificationPermissionHint.default": "瀏覽器需要你的明確許可才能傳送系統通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被封鎖，請在瀏覽器的網站設定中重新允許。",
   "settings.prefs.notificationPermissionHint.unsupported": "目前環境不支援系統通知。",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone 和 iPad 的 Safari 只讓主畫面上的網頁傳送通知：按「分享」，選「加入主畫面」，再從那裡打開 KT。",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android App 還不能顯示通知。如果 KT 在電腦上執行、而且有 https 網址，用這支手機的 Chrome 打開那個網址，再從那裡打開通知。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 內不支援瀏覽器系統通知，請使用下方的桌面視窗提醒。",
   "settings.prefs.dynamicTitle": "視窗標題上的數字",

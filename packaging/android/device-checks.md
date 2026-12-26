@@ -68,11 +68,11 @@ Wrong: "it does not start on this phone".  Copy the whole line; it says what the
 
 | Do | You must see |
 |---|---|
-| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving the sessions.  Stops by itself." and is gone a few seconds later |
+| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving your sessions, then it stops by itself." (in the language of the phone) and is gone a few seconds later |
 | Read the log | `task removed; ending the host`, then `the host has saved and returned`, at most about 5 seconds apart; no `FATAL EXCEPTION` |
 | Open KT again | As under "After every check" |
 
-Wrong: the notification stays, "Host running" is there again without you opening KT, or the
+Wrong: the notification stays, "Runs on this phone" is there again without you opening KT, or the
 second line is missing in the log.
 
 ## 2. Swipe it away and open it at once
