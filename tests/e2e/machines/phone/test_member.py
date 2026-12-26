@@ -1,7 +1,6 @@
 """The phone as a machine of a computer: the program that the app starts beside its KT."""
 
 import asyncio
-import json
 import os
 import subprocess
 import sys
@@ -10,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.utils.file.atomic import read_json, remove_file
 from tests.e2e.machines._lab_harness import (
     LAB_TOKEN,
     OP_TIMEOUT,
@@ -47,11 +47,11 @@ class _App:
         command = [sys.executable, "-m", "kohakuterrarium.cli.worker.phone"]
         return subprocess.Popen(command, env=environment)
 
+    def told(self, what: str) -> str:
+        return (read_json(self.own / "member.json") or {}).get(what, "")
+
     def state(self) -> str:
-        try:
-            return json.loads((self.own / "member.json").read_text("utf-8"))["state"]
-        except FileNotFoundError:
-            return ""
+        return self.told("state")
 
     async def end(self, member: subprocess.Popen) -> int:
         (self.own / "shutdown").touch()
@@ -97,8 +97,8 @@ async def test_one_that_was_disconnected_there_comes_back_when_it_is_switched_on
                     await wait_until(lambda: app.state() == "parted", timeout=START)
                     assert await app.end(member) == 0
                     # The phone was restarted, and nobody has switched it on again.
+                    remove_file(app.own / "member.json")
                     member = app.start(host.lab_ws_url, since=since)
-                    await wait_until(lambda: app.state() == "not_yet", timeout=START)
                 await wait_until(lambda s=state: app.state() == s, timeout=START)
                 assert await app.end(member) == 0
             finally:
@@ -110,9 +110,7 @@ async def test_the_app_is_told_why_the_computer_is_not_reached(tmp_path):
     member = app.start("ws://127.0.0.1:9")
     try:
         await wait_until(lambda: app.state() == "not_yet", timeout=START)
-        file = app.own / "member.json"
-        why = lambda: json.loads(file.read_text("utf-8"))["why"]  # noqa: E731
-        await wait_until(lambda: "127.0.0.1:9" in why(), timeout=START)
+        await wait_until(lambda: "127.0.0.1:9" in app.told("why"), timeout=START)
         assert await app.end(member) == 0
     finally:
         member.kill()

@@ -320,12 +320,7 @@ def _ends_when_asked(server: uvicorn.Server) -> str | None:
     if sys.platform != "win32":
         return None
     event = StopEvent()
-
-    def wait() -> None:
-        event.wait()
-        server.should_exit = True
-
-    threading.Thread(target=wait, daemon=True, name="kt-stop").start()
+    event.tell(lambda: setattr(server, "should_exit", True))
     return event.name
 
 

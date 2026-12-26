@@ -566,7 +566,7 @@ CHANGES = {
     "approvals": ({"ask": False}, {"ask": "perhaps"}),
     "logs": ({"keep_days": 3}, {"keep_days": 1.5}),
     "open-file": ({"tell": "off"}, {"tell": "sometimes"}),
-    "pictures": ({"faces": "off", "size": "none"}, {"size": "huge"}),
+    "pictures": ({"faces": "off", "size": "none", "moves": "off"}, {"size": "huge"}),
     "tray": (
         {"tray": "on", "keep_awake": "never", "shortcut": "Ctrl+Alt+K"},
         {"keep_awake": "always"},

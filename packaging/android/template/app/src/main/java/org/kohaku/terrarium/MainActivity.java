@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private TextView statusView;
-    private Button computerButton;
+    private Button statusButton;
     private Places places;
     private final PageBridge pageBridge = new PageBridge();
     private Look look;
@@ -192,6 +192,7 @@ public class MainActivity extends Activity {
     /** Start the host of this phone and show its page as soon as it answers. */
     private void beginPhone() {
         probeHandler.removeCallbacksAndMessages(null);
+        if (saysTooOld()) return;
         String refusal = Pythons.refusal(this);
         if (!refusal.isEmpty()) {
             showStatus(lostNote + refusal);
@@ -259,7 +260,7 @@ public class MainActivity extends Activity {
             webView = null;
         }
         statusView = null;
-        computerButton = null;
+        statusButton = null;
         super.onDestroy();
     }
 
@@ -272,16 +273,15 @@ public class MainActivity extends Activity {
         statusView.setPadding(48, 96, 48, 16);
         root.addView(statusView);
 
-        computerButton = new Button(this);
-        computerButton.setAllCaps(false);
-        computerButton.setVisibility(View.GONE);
-        computerButton.setOnClickListener((view) -> openComputer(places.computer(), null));
+        statusButton = new Button(this);
+        statusButton.setAllCaps(false);
+        statusButton.setVisibility(View.GONE);
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         );
         buttonParams.setMargins(40, 16, 40, 16);
-        root.addView(computerButton, buttonParams);
+        root.addView(statusButton, buttonParams);
 
         webView = new WebView(this);
         webView.setVisibility(View.GONE);
@@ -384,7 +384,7 @@ public class MainActivity extends Activity {
             1.0f
         );
         root.addView(webView, webParams);
-        look = new Look(this, root, statusView, computerButton);
+        look = new Look(this, root, statusView, statusButton);
         setContentView(root);
     }
 
@@ -478,13 +478,13 @@ public class MainActivity extends Activity {
 
     private void showPage() {
         statusView.setVisibility(View.GONE);
-        computerButton.setVisibility(View.GONE);
+        statusButton.setVisibility(View.GONE);
         webView.setVisibility(View.VISIBLE);
     }
 
     private void showStatus(String text) {
         webView.setVisibility(View.GONE);
-        computerButton.setVisibility(View.GONE);
+        statusButton.setVisibility(View.GONE);
         statusView.setText(text);
         statusView.setVisibility(View.VISIBLE);
     }
@@ -492,8 +492,25 @@ public class MainActivity extends Activity {
     /** A button to the computer used last, while the phone has no page to offer it. */
     private void offerComputer() {
         if (places.computer().isEmpty()) return;
-        computerButton.setText(words("computer_open", places.computerName()));
-        computerButton.setVisibility(View.VISIBLE);
+        offer(
+            words("computer_open", places.computerName()),
+            () -> openComputer(places.computer(), null)
+        );
+    }
+
+    private void offer(String text, Runnable what) {
+        statusButton.setText(text);
+        statusButton.setOnClickListener((view) -> what.run());
+        statusButton.setVisibility(View.VISIBLE);
+    }
+
+    /** True where no page can be shown: the screen then says what to update. */
+    private boolean saysTooOld() {
+        if (!BrowserPart.isTooOld(webView)) return false;
+        String name = BrowserPart.name(this);
+        showStatus(words("browser_old", name));
+        offer(words("browser_update", name), () -> BrowserPart.openStore(this));
+        return true;
     }
 
     // ── from one KohakuTerrarium to another ──────────────────────────
@@ -505,6 +522,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadComputer(String address) {
+        if (saysTooOld()) return;
         shownHost = 0;
         showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);

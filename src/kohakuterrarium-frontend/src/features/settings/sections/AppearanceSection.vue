@@ -22,6 +22,9 @@
         <SettingsRow v-if="looksShown" data-test="settings-looks-size" :title="t('looks.size')" :hint="t('looks.sizeHint')">
           <Segments v-model="chatSize" :options="sizeOptions" :label="t('looks.size')" />
         </SettingsRow>
+        <SettingsRow v-if="looksShown" data-test="settings-looks-moves" :title="t('looks.moves')" :hint="t('looks.movesHint')">
+          <Segments v-model="movement" :options="movementOptions" :label="t('looks.moves')" />
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
@@ -66,7 +69,7 @@ import { computed } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
-import { CHAT_SIZES, chatSize, facesShown, looksShown } from "@/features/looks/store/shown"
+import { CHAT_SIZES, chatSize, facesShown, looksAnimated, looksShown } from "@/features/looks/store/shown"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -102,6 +105,11 @@ const enterOptions = computed(() => ENTER_CHOICES.map((value) => ({ id: value, l
 // Two columns were chosen and have no room now.
 const oneOnly = computed(() => override.value === "tablet" && columns.value === 1)
 const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label: t(`looks.size.${value}`) })))
+const movementOptions = computed(() => ["on", "off"].map((value) => ({ id: value, label: t(`looks.moves.${value}`) })))
+const movement = computed({
+  get: () => (looksAnimated.value ? "on" : "off"),
+  set: (value) => (looksAnimated.value = value === "on"),
+})
 const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.

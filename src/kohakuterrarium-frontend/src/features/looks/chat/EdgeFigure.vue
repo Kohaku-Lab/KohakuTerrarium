@@ -1,5 +1,5 @@
 <template>
-  <div ref="edge" class="edge-figure" :class="{ 'is-carried': carried, 'is-put': !slides }" :style="{ ...ground, height: `${px * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
+  <div ref="edge" class="edge-figure" :class="{ 'is-carried': carried, 'is-put': !slides, 'is-still': !looksMove }" :style="{ ...ground, height: `${px * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ left: `${x}px`, width: `${px}px`, height: `${px}px`, rotate: lean ? `${lean}deg` : null }">
       <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="px" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
@@ -19,7 +19,7 @@ import { useFigureDrag } from "@/features/looks/chat/figureDrag"
 import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import { MARGIN, groundOf } from "@/features/looks/chat/ground"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
-import { PHONE_PX, chatPlace, chatSize } from "@/features/looks/store/shown"
+import { PHONE_PX, chatPlace, chatSize, looksAnimated, looksMove } from "@/features/looks/store/shown"
 import { useTilt } from "@/features/looks/play/tilt"
 import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -27,7 +27,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The creature of a conversation leaning on the upper edge of what lies below
  * the transcript, at the right end, with its helpers beside it. The pointer
- * goes through all of them; a right click or a long press on her offers another look and to have no figure in the chats.
+ * goes through all of them; a right click or a long press on her offers another look, a still picture and to have no figure in the chats.
  * She can be carried aside, also beside the composer (`ground.js`), and stays there in every chat of this device.
  * The conversation ends above her where she stands under it. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
@@ -132,11 +132,12 @@ useFigureMenu(
   (at) => up.value && !!figure.value?.meets(at),
   (at) => (menu.value = at),
 )
-const entries = computed(() => [...(props.changes ? [{ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" }] : []), { id: "left", label: t("looks.left"), icon: "i-carbon-arrow-left" }, { id: "right", label: t("looks.right"), icon: "i-carbon-arrow-right" }, ...(chatPlace.value === null ? [] : [{ id: "back", label: t("looks.back"), icon: "i-carbon-reset" }]), { id: "hide", label: t("looks.hideHere"), icon: "i-carbon-view-off" }])
+const entries = computed(() => [...(props.changes ? [{ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" }] : []), { id: "left", label: t("looks.left"), icon: "i-carbon-arrow-left" }, { id: "right", label: t("looks.right"), icon: "i-carbon-arrow-right" }, ...(chatPlace.value === null ? [] : [{ id: "back", label: t("looks.back"), icon: "i-carbon-reset" }]), { id: "moves", label: t(looksAnimated.value ? "looks.stand" : "looks.animate"), icon: looksAnimated.value ? "i-carbon-pause" : "i-carbon-play" }, { id: "hide", label: t("looks.hideHere"), icon: "i-carbon-view-off" }])
 function pick(id) {
   menu.value = null
   if (id === "look") return emit("change")
   if (id === "back") return (chatPlace.value = null)
+  if (id === "moves") return (looksAnimated.value = !looksAnimated.value)
   if (id === "left" || id === "right") return keepAt(standsAt + (id === "left" ? -px.value : px.value))
   chatSize.value = "none"
   ElMessage({ message: t("looks.hidden"), type: "info", duration: HIDDEN_MS })
@@ -382,9 +383,7 @@ onBeforeUnmount(() => {
   position: absolute;
   bottom: 8px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .edge-figure__seat {
-    transition: none;
-  }
+.edge-figure.is-still .edge-figure__seat {
+  transition: none;
 }
 </style>

@@ -2,7 +2,7 @@
   <span v-if="actor" ref="root" hidden />
   <Teleport v-if="actor && layer" :to="layer">
     <div class="card-figure" :class="{ 'is-right': end.side === 'right', 'is-inside': end.inside }" :style="place" aria-hidden="true" data-test="node-look" :data-up="up">
-      <Transition name="card-figure">
+      <Transition name="card-figure" :css="looksMove">
         <span v-if="up" class="card-figure__rise"><ActingFigure ref="figure" :look="looks[end.look].value" :situation="situation" :stopped="!!creature.interrupted" :holds="holds" :size="end.size" :stage="stage" @greeted="wake" @away="onHer = false" /></span>
       </Transition>
       <HelperAnimals v-if="up && end.helpers && creature.helpers" class="card-figure__helpers" :subagents="those('subagents')" :commands="those('commands')" :height="animals" />
@@ -34,7 +34,7 @@ import { shownStatus } from "@/state/sessions/members/creatureStatus"
 import { figureOfGem, gemOfCreature } from "@/state/gems/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import { lookOf } from "@/features/looks/store/catalog"
-import { looksShown } from "@/features/looks/store/shown"
+import { looksMove, looksShown } from "@/features/looks/store/shown"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { FIRST_ROW, boxesAt, edgeAbove, freePlace, isUnder, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
@@ -320,12 +320,6 @@ watch(
 .card-figure-enter-from,
 .card-figure-leave-to {
   transform: translateY(140%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-figure-enter-active,
-  .card-figure-leave-active {
-    transition: none;
-  }
 }
 :global([data-soft]) {
   transition: opacity 0.15s;

@@ -223,7 +223,7 @@ plugins:
 
 - `io:`：从包里加载的输入/输出模块类
 - `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
-- `voice_services:`：听用户说话，或把文字读出来的服务（[自定义模块](custom-modules.md#语音服务)）
+- `voice_services:`：听写用户语音或朗读文字的服务（[自定义模块](custom-modules.md#语音服务)）
 - `stickers:`：[贴纸包](stickers.md#自己的贴纸包)，写 `name` 和文件夹的 `path`
 - `triggers:`：从包里加载的触发器类
 - `skills:`：生物能发现的过程性技能包（`SKILL.md`）

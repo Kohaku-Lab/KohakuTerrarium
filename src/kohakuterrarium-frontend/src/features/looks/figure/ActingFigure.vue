@@ -17,13 +17,15 @@ import { inBox, touches } from "@/features/looks/figure/shape"
 import { looksMove } from "@/features/looks/store/shown"
 import { onReturn } from "@/features/looks/play/away"
 import { breathOf, natureOf } from "@/features/looks/play/nature"
+import { createStills } from "@/features/looks/play/still"
 import { createTempo } from "@/features/looks/play/tempo"
 import { createVisit } from "@/features/looks/play/visit"
 import { lineIsFree, lineIsSlow } from "@/platform/api/lineUse"
 
 /**
  * A figure that acts what happens to the creature it stands for, at the pace of `tempo.js`.
- * An idle one answers the pointer, which goes through it.
+ * An idle one answers the pointer, which goes through it. Without movement it shows one
+ * picture for what happens (`still.js`), and nothing runs until something else does.
  */
 const props = defineProps({
   // One of the catalog.
@@ -93,19 +95,32 @@ function ready(name) {
 let tempo = null
 const POP = [{ transform: "scale(1.07, 0.88)" }, { transform: "scale(0.96, 1.05)", offset: 0.55 }, { transform: "none" }]
 
-/** Makes the sheet as large as a frame of `name`, with a pixel for each one of the screen. */
-function fit({ width, height, columns, ms }, image) {
+/** The size of a frame in the picture of a loop. */
+const frameOf = ({ columns, ms }, image) => ({ width: image.width / columns, height: image.height / Math.ceil(ms.length / columns) })
+
+/** Makes the sheet as large as a `frame` of a loop, with a pixel for each one of the screen. */
+function fit({ width, height, ms }, frame) {
   const { style } = sheet.value
   style.width = `${width * 100}%`
   style.height = `${height * 100}%`
   const over = ms.length === 1 ? ((width - 1) / 2) * props.size - props.free : 0
   style.left = over > 0 ? `calc(50% - ${over}px)` : ""
-  const frame = { width: image.width / columns, height: image.height / Math.ceil(ms.length / columns) }
   const sharp = Math.min(1, (sheet.value.getBoundingClientRect().width * devicePixelRatio) / frame.width)
   const [across, up] = [frame.width, frame.height].map((px) => Math.ceil(px * sharp))
   if (sheet.value.width !== across) sheet.value.width = across
   if (sheet.value.height !== up) sheet.value.height = up
-  return frame
+}
+/** Draws `from` ({x, y, width, height}) of `picture` on the whole sheet. */
+function paint(picture, from) {
+  const { width, height } = sheet.value
+  const paper = sheet.value.getContext("2d")
+  paper.imageSmoothingQuality = "high"
+  paper.clearRect(0, 0, width, height)
+  paper.drawImage(picture, from.x, from.y, from.width, from.height, 0, 0, width, height)
+}
+function measure(loop, image) {
+  frame = frameOf(loop, image)
+  fit(loop, frame)
 }
 
 let shown = -1
@@ -113,6 +128,7 @@ let frame = null
 let pose = ""
 /** Whether `at` lies on what is drawn of her now. */
 function meets(at) {
+  if (cut) return touches(sheet.value, at, cut, whole(cut))
   if (!playing.value) return touches(still.value, at, still.value, { x: 0, y: 0, width: still.value.naturalWidth, height: still.value.naturalHeight })
   const image = here.get(playing.value)
   return !!image && touches(sheet.value, at, image, partOf(shown))
@@ -154,26 +170,69 @@ function show(at) {
   if (name !== playing.value) {
     playing.value = name
     shown = -1
-    if (name) frame = fit(loop, here.get(name))
+    if (name) measure(loop, here.get(name))
     box.value.animate?.(POP, { duration: 150, easing: "ease-out" })
     still.value.style.visibility = name ? "hidden" : ""
     sheet.value.style.visibility = name ? "visible" : ""
   }
   if (!name || at.frame === shown) return
   // Its place may have another size by now.
-  if (at.frame < shown) frame = fit(loop, here.get(name))
+  if (at.frame < shown) measure(loop, here.get(name))
   shown = at.frame
-  const { width, height } = sheet.value
-  const paper = sheet.value.getContext("2d")
-  paper.imageSmoothingQuality = "high"
-  paper.clearRect(0, 0, width, height)
-  const part = partOf(shown)
-  paper.drawImage(here.get(name), part.x, part.y, part.width, part.height, 0, 0, width, height)
+  paint(here.get(name), partOf(shown))
+}
+
+// Of one that does not move: which picture it is to show, and that picture, cut out of its loop.
+let stills = null
+let posed = null
+let cut = null
+const whole = ({ width, height }) => ({ x: 0, y: 0, width, height })
+const stands = computed(() => visible.value && !looksMove.value)
+/** Shows the picture of what happens now. The loop it is from is let go as soon as it is cut out. */
+async function stand() {
+  const at = stills.at(performance.now(), props.situation, { holds: props.holds, finished: !props.stopped })
+  if (!stands.value || !comes.value) return
+  if (!at) return rest()
+  const { look } = props
+  if (posed?.look === look && posed.name === at.name && posed.frame === at.frame) return
+  const address = look.files[at.name]
+  if (!address) return awaited.add(at.name)
+  awaited.delete(at.name)
+  const mine = (posed = { ...at, look })
+  const image = new Image()
+  image.src = address
+  let part = null
+  try {
+    await image.decode()
+    const loop = look.loops[at.name]
+    const { width, height } = frameOf(loop, image)
+    part = await createImageBitmap(image, (at.frame % loop.columns) * width, Math.floor(at.frame / loop.columns) * height, width, height)
+  } catch {
+    if (mine === posed) posed = null
+    return
+  }
+  if (mine !== posed || !sheet.value) return part.close()
+  cut?.close()
+  cut = part
+  playing.value = at.name
+  still.value.style.visibility = "hidden"
+  sheet.value.style.visibility = "visible"
+  drawCut()
+}
+function drawCut() {
+  fit(posed.look.loops[playing.value], cut)
+  paint(cut, whole(cut))
+}
+function letGo() {
+  posed = null
+  cut?.close()
+  cut = null
 }
 
 function rest() {
   props.stage?.leave(me)
   emit("away")
+  letGo()
   playing.value = move.value = ""
   if (box.value) box.value.style.transform = pose = ""
   if (still.value) still.value.style.visibility = ""
@@ -190,12 +249,24 @@ watch(
     // What a user has drawn for work means work.
     const answers = look.id?.startsWith("own-") && { greets: ["idle"] }
     tempo = createTempo(look.loops, { acts: look.acts, nature: natureOf(look.id), breath: breathOf(look.id), ready, ...places, ...answers })
+    stills = createStills(look)
     stir(draw)
   },
   { immediate: true },
 )
-watch([() => props.situation, () => props.holds, () => [...awaited].filter((name) => props.look.files[name]).length], () => stir(draw))
-watch(acts, (moves, _, onCleanup) => (moves ? onCleanup(onClock(draw)) : rest()), { immediate: true })
+// How many of the pictures that had no address have one now.
+const arrived = computed(() => [...awaited].filter((name) => props.look.files[name]).length)
+watch([() => props.situation, () => props.holds, arrived], () => stir(draw))
+watch(
+  acts,
+  (moves, _, onCleanup) => {
+    rest()
+    if (moves) onCleanup(onClock(draw))
+  },
+  { immediate: true },
+)
+watch([looksMove, stands, comes, arrived, () => props.look, () => props.situation, () => props.holds], () => !looksMove.value && stand(), { immediate: true, flush: "post" })
+watch([() => props.size, () => props.free], () => cut && posed && drawCut(), { flush: "post" })
 
 function welcome() {
   if (!acts.value) return
@@ -208,6 +279,7 @@ onMounted(() => leaves.push(watchInView(root.value, (seen) => (visible.value = s
 onBeforeUnmount(() => {
   for (const leave of leaves) leave()
   props.stage?.leave(me)
+  letGo()
 })
 
 defineExpose({

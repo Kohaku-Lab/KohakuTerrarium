@@ -10,7 +10,7 @@ import { watchInView } from "@/features/looks/figure/inView"
 import { looksMove } from "@/features/looks/store/shown"
 import { ANIMALS } from "@/features/looks/helpers/animals"
 
-/** An axolotl or a fish that swims on the spot, or holds still. */
+/** An axolotl or a fish that swims on the spot, or holds still in one picture. */
 const props = defineProps({
   kind: { type: String, required: true },
   height: { type: Number, default: 28 },
@@ -28,10 +28,19 @@ function draw(now) {
   let left = (now + ahead) % ms.reduce((a, b) => a + b, 0)
   let cell = 0
   while (left >= ms[cell]) left -= ms[cell++]
-  if (root.value) root.value.style.backgroundPositionX = `${(cell / (ms.length - 1)) * 100}%`
+  show(cell)
   return now + ms[cell] - left
 }
-watchEffect((onCleanup) => !props.still && visible.value && looksMove.value && onCleanup(onClock(draw)))
+function show(cell) {
+  if (root.value) root.value.style.backgroundPositionX = `${(cell / (animal.value.ms.length - 1)) * 100}%`
+}
+watchEffect(
+  (onCleanup) => {
+    if (!props.still && visible.value && looksMove.value) onCleanup(onClock(draw))
+    else show(animal.value.still)
+  },
+  { flush: "post" },
+)
 
 let leave = () => {}
 onMounted(() => (leave = watchInView(root.value, (seen) => (visible.value = seen))))

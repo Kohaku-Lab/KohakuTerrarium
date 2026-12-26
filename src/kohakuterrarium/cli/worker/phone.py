@@ -7,7 +7,6 @@ the environment, reads its state from a file and ends it with a marker, as
 """
 
 import asyncio
-import json
 import os
 import sys
 import time
@@ -27,6 +26,7 @@ from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.setup.start import STARTER_PACKAGE
 from kohakuterrarium.utils.config_dir import config_dir, speaks_from
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import (
     default_workdir,
@@ -142,12 +142,12 @@ def _share(phone: str) -> None:
 def _tell(state: str, why: str) -> None:
     """Leave for the app how the connection stands: ``state`` is a :class:`LinkChange`, or
     ``failed`` once nothing is tried any more."""
-    path = config_dir() / STATE_FILE
-    fresh = path.with_name(f"{STATE_FILE}.part")
-    fresh.write_text(
-        json.dumps({"state": state, "why": why, "at": time.time()}), encoding="utf-8"
-    )
-    fresh.replace(path)
+    told = {"state": state, "why": why, "at": time.time()}
+    try:
+        write_json(config_dir() / STATE_FILE, told)
+    except OSError as exc:
+        # The app shows the state of before; the connection itself goes on.
+        logger.warning("the app is not told how the phone stands", error=str(exc))
 
 
 if __name__ == "__main__":

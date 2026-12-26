@@ -5,6 +5,8 @@
     <string name="host_late">Starting KohakuTerrarium… This takes longer than usual.</string>
     <string name="host_down">KohakuTerrarium stopped on this phone. Leave the app and open it again.</string>
     <string name="host_pages">This phone uses memory pages of 16 KB. KohakuTerrarium cannot run with them on Android 15. Turn off “Boot with 16 KB page size” in the developer options, or update the phone to Android 16.</string>
+    <string name="browser_old">“%1$s” on this phone is too old to show KohakuTerrarium. Update it in the store, then open KohakuTerrarium again.</string>
+    <string name="browser_update">Update %1$s</string>
     <string name="computer_connecting">Connecting to %1$s…</string>
     <string name="computer_lost">%1$s does not answer.</string>
     <string name="computer_open">Open %1$s</string>

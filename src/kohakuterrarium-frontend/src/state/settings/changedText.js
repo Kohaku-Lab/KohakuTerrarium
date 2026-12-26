@@ -50,6 +50,7 @@ export const LABELS = {
   "pictures.shown": "looks.title",
   "pictures.faces": "looks.faces",
   "pictures.size": "looks.size",
+  "pictures.moves": "looks.moves",
   "node.process": "settings.node.title",
   "updates.at_start": "software.mode.title",
   "updates.channel": "software.channel.title",

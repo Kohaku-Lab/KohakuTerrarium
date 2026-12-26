@@ -1,10 +1,11 @@
 /**
- * KT's own looks by id, as `{id, name, color, given, loops, files}`: `loops` by
- * name as `{columns, ms, width, height, tall}`, `files` the address of every
- * picture by its name. A picture is fetched when it is drawn.
+ * KT's own looks by id, as `{id, name, color, given, loops, stills, files}`: `loops` by
+ * name as `{columns, ms, width, height, tall}`, `stills` which frame stands for what
+ * without movement, `files` the address of every picture by its name. A picture is fetched when it is drawn.
  */
 
 import looks from "../../../../../kohakuterrarium/looks/looks.json"
+import stills from "../../../../../kohakuterrarium/looks/stills.json"
 import loops from "@/features/looks/pictures/girls/loops.json"
 
 const pictures = import.meta.glob("../pictures/girls/*/*.webp", {
@@ -14,7 +15,10 @@ const pictures = import.meta.glob("../pictures/girls/*/*.webp", {
 })
 
 export const ownLooks = new Map(
-  Object.entries(looks).map(([id, look]) => [id, { id, ...look, loops: loops[id], files: {} }]),
+  Object.entries(looks).map(([id, look]) => [
+    id,
+    { id, ...look, loops: loops[id], stills: stills[id], files: {} },
+  ]),
 )
 for (const [path, url] of Object.entries(pictures)) {
   const [id, file] = path.split("/").slice(-2)

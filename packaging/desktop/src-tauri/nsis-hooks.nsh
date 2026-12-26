@@ -65,6 +65,11 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${EndIf}
 !macroend
 
+; The bundler's code that comes after it has Windows close the app, which saves its sessions first.
+!macro KT_SAY_WAIT
+  DetailPrint "If ${PRODUCTNAME} is open, it saves its sessions and closes now. This can take half a minute."
+!macroend
+
 ; Without a last window, what was noted goes where Windows keeps it.
 !macro KT_LOG
   ${If} $R7 != ""
@@ -108,6 +113,27 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${EndIf}
 !macroend
 
+; Starts the workers and the server of a login again that installer.ps1 ended.
+!macro KT_START_WORKERS
+  ClearErrors
+  FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r
+  ${IfNot} ${Errors}
+    FileReadWord $R8 $R7 ; the byte order mark
+    ${Do}
+      ClearErrors
+      FileReadUTF16LE $R8 $R7
+      ${If} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      ${TrimNewLines} "$R7" $R7
+      ${If} $R7 != ""
+        Exec '$R7'
+      ${EndIf}
+    ${Loop}
+    FileClose $R8
+  ${EndIf}
+!macroend
+
 ; What the page about an installed KT does next is known to the uninstaller it runs. On the page for the
 ; same version of setup.exe only "Uninstall" runs one: that is a farewell. nsis-english.nsh inserts it:
 ; the bundler includes that file outside of every section, where VERSION and UNINSTKEY are known.
@@ -122,12 +148,28 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
       !insertmacro KT_RUN "save-servers"
     ${EndIf}
   FunctionEnd
+
+  ; An installation that ended before its end leaves nothing stopped, unless the old KT is gone: its uninstaller goes
+  ; with it, and that of the new one is written last.
+  Function .onInstFailed
+    InitPluginsDir
+    ${If} ${FileExists} "$INSTDIR\uninstall.exe"
+      !insertmacro KT_START_WORKERS
+      ${If} ${FileExists} "$PLUGINSDIR\kt-servers.txt"
+        !insertmacro KT_RUN "start-servers"
+        !insertmacro KT_RUN "log"
+      ${EndIf}
+    ${EndIf}
+  FunctionEnd
 !macroend
 
-; A worker or server that starts at login runs from the app's own Python and holds its files open.
+; A worker or server that starts at login runs from the app's own Python and holds its files open. Whether an open app
+; may be closed is asked first (the bundler's code, which asks again later and then finds none): Cancel changes nothing.
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro KT_REMOVE_MSI
   !insertmacro KT_OWN_FOLDER
+  !insertmacro KT_SAY_WAIT
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   InitPluginsDir
   File "/oname=$PLUGINSDIR\python-runtime.json" "${KT_HOOKS}\..\python-runtime.json"
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_NEW_PYTHON", t "$PLUGINSDIR\python-runtime.json")'
@@ -154,23 +196,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ; What `winget uninstall` runs; without it winget opens the window of the uninstaller and says that it is done.
   WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
   !insertmacro KT_RUN "after-install"
-  ClearErrors
-  FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r
-  ${IfNot} ${Errors}
-    FileReadWord $R8 $R7 ; the byte order mark
-    ${Do}
-      ClearErrors
-      FileReadUTF16LE $R8 $R7
-      ${If} ${Errors}
-        ${ExitDo}
-      ${EndIf}
-      ${TrimNewLines} "$R7" $R7
-      ${If} $R7 != ""
-        Exec '$R7'
-      ${EndIf}
-    ${Loop}
-    FileClose $R8
-  ${EndIf}
+  !insertmacro KT_START_WORKERS
   StrCpy $KtFinish "$(MUI_TEXT_FINISH_INFO_TEXT)"
   ${If} ${FileExists} "$PLUGINSDIR\kt-servers.txt"
     DetailPrint "Starting the KT server again..."
@@ -216,6 +242,8 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
       ${EndIf}
     ${Loop}
   ${EndIf}
+  !insertmacro KT_SAY_WAIT
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro KT_RUN "before"
   ${If} $KtReplaced = 1
     !insertmacro KT_RUN "end-server"

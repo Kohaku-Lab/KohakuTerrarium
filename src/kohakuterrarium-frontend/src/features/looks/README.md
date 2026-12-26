@@ -3,17 +3,17 @@
 A look is the small dragon girl that stands for a creature or a Gems and acts out what it is doing.
 `src/kohakuterrarium/looks/` says which there are and gives them out; this folder draws them.
 
-| Folder      | What is in it                                                                                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch for all, the one for faces, and the figure in the chat with its sizes (`shown.js`)                                                          |
-| `choose/`   | the choice of a look: `LookChoice.vue` for a Gems, a creature that runs (`askForLook()` opens `CreatureLook.vue`) and one in Studio                                                                                                                        |
-| `own/`      | where a user makes one: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                                                                                                                                 |
-| `play/`     | what a figure acts (`situation.js`), when it plays what (`tempo.js`), small moves of a whole picture (`moves.js`) and which of them each look likes (`nature.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
-| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                                                                                                              |
-| `chat/`     | the figure leaning on the composer                                                                                                                                                                                                                         |
-| `graph/`    | the figure on or in a card of the graph                                                                                                                                                                                                                    |
-| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                                                                                                                   |
-| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                                                                                                                  |
+| Folder      | What is in it                                                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch for all, the one for faces, and the figure in the chat with its sizes, and whether they move (`shown.js`)                                                                                 |
+| `choose/`   | the choice of a look: `LookChoice.vue` for a Gems, a creature that runs (`askForLook()` opens `CreatureLook.vue`) and one in Studio                                                                                                                                                                      |
+| `own/`      | where a user makes one: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                                                                                                                                                                               |
+| `play/`     | what a figure acts (`situation.js`), when it plays what (`tempo.js`), what one without movement shows (`still.js`), small moves of a whole picture (`moves.js`) and which of them each look likes (`nature.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
+| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                                                                                                                                                            |
+| `chat/`     | the figure leaning on the composer                                                                                                                                                                                                                                                                       |
+| `graph/`    | the figure on or in a card of the graph                                                                                                                                                                                                                                                                  |
+| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                                                                                                                                                                 |
+| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                                                                                                                                                                |
 
 ## Who has which
 
@@ -58,8 +58,23 @@ desktop app and of the VS Code extension.
   than the last; `wait` is kept for a question. One that has fallen asleep wakes up, stands still for a
   moment and moves. It happens once until the pointer has left her box. A tap that meets no control does
   the same. At work, waiting, stopped or away she does not answer.
-- Out of view, in a hidden tab or with reduced motion asked for: the still picture, and nothing runs.
+- Out of view or in a hidden tab: the leaning picture, and nothing runs.
 - In the graph she stays for nine seconds after work, to be glad or sorry. Three move at once; one that waits for the user goes first, then the one the pointer is on.
+
+## Without movement
+
+The user chooses it in Settings or in the menu of the figure (`looksAnimated` in `store/shown.js`); until
+then the motion setting of the system decides. Each figure then shows one picture for what happens
+(`play/still.js`): at work that of `work` and that of `busy` take turns, one for each piece of work; after
+20 seconds of work or more a glad act, after a failure a sorry one, both until the next thing happens.
+
+`src/kohakuterrarium/looks/stills.json` is the one table of the frames, as `"loop/number"` counted from 1. A
+look without the loop `wait` has a frame of another loop there. In a look a user has made
+the first frame of each loop stands for it.
+
+The picture is cut out of the sheet of its loop, which is let go right after. So there is no second set of files,
+a change of the picture costs one decoding of a sheet, and between two changes there is no timer and
+nothing is drawn. She does not answer the pointer then and does not slide.
 
 ## Where they stand
 

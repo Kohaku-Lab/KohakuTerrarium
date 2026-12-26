@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "none yet: download one, or set the key of a service": (
         "還沒有：下載一個，或設定一家服務的金鑰",
-        "还没有：下载一个，或设置一家服务的密钥",
+        "还没有：下载一个，或设置某个服务的密钥",
         "まだなし：ダウンロードするか、サービスのキーを設定してください",
         "아직 없음: 하나를 내려받거나 서비스의 키를 설정하세요",
         "noch keines: lade eines herunter oder hinterlege den Schlüssel eines Dienstes",
@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No words of your own are kept.": (
         "還沒有你自己加的詞。",
-        "还没有你自己加的词。",
+        "还没有自定义词汇。",
         "自分で追加した言葉はありません。",
         "직접 추가한 단어가 없습니다.",
         "Du hast noch keine eigenen Wörter eingetragen.",

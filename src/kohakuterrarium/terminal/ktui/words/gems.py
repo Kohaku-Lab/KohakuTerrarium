@@ -710,7 +710,7 @@ WORDS = {
     ),
     "Write it as: when charging, when unplugged, when tag desk or when arrived home.": (
         "請寫成 when charging（開始充電）、when unplugged（拔掉充電線）、when tag 書桌（感應貼紙）或 when arrived 家裡（到了那裡）。",
-        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）、when tag 书桌（碰一下贴纸）或 when arrived 家里（到了那里）。",
+        "请写成 when charging（开始充电）、when unplugged（拔掉充电线）、when tag 书桌（碰一下标签）或 when arrived 家里（到了那里）。",
         "when charging（充電開始）、when unplugged（充電をやめた）、when tag desk（タグにタッチ）、when arrived 家（着いたとき）のように書いてください。",
         "when charging(충전 시작), when unplugged(충전기 분리), when tag desk(태그에 대기), when arrived 집(도착)처럼 쓰세요.",
         "Schreibe es so: when charging, when unplugged, when tag desk oder when arrived Zuhause.",

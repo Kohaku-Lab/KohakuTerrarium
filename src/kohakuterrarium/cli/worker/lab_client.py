@@ -54,7 +54,11 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_resolver,
 )
 from kohakuterrarium.packages.installed.newer import keep_looking
-from kohakuterrarium.hosting.at_login.here import RunningHere, set_worker
+from kohakuterrarium.hosting.at_login.here import (
+    RunningHere,
+    ends_when_asked,
+    set_worker,
+)
 from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.ending import end_process_soon
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
@@ -431,6 +435,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             loop.call_soon_threadsafe(stop_event.set)
 
         signal.signal(signal.SIGINT, _on_sigint_win)
+        ends_when_asked(lambda: loop.call_soon_threadsafe(stop_event.set))
     else:
 
         def _on_signal_posix():

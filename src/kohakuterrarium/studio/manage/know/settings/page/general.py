@@ -55,7 +55,10 @@ def _pictures(here: Here) -> str:
     size = here.prefs.get(page.PICTURES_SIZE_KEY) or "small"
     chat = "no figure" if size == "none" else size
     faces = "" if here.prefs.get(page.PICTURES_FACES_KEY, "1") != "0" else "no "
-    return f"on, {chat} in the chat, {faces}faces in lists"
+    still = (
+        "" if here.prefs.get(page.PICTURES_MOVES_KEY, "1") != "0" else ", not moving"
+    )
+    return f"on, {chat} in the chat, {faces}faces in lists{still}"
 
 
 def _attention(here: Here) -> str:
