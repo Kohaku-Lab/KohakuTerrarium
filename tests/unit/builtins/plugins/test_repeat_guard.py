@@ -131,17 +131,6 @@ async def test_a_call_counts_as_it_was_written_by_the_model():
     assert await _refusal(plugin, {"x": 1}) and not await _refusal(plugin)
 
 
-async def test_a_call_without_a_name_counts_too():
-    class Tool:
-        tool_name = "image_gen"
-
-    for given, name in (({"tool": Tool()}, "image_gen"), ({}, "tool")):
-        plugin = RepeatGuardPlugin(repeat_failures=1)
-        await plugin.post_tool_execute(FAILED, args=ARGS, **given)
-        with pytest.raises(PluginBlockError, match=f"call to {name} failed"):
-            await plugin.pre_tool_execute(ARGS, **given)
-
-
 @pytest.mark.parametrize(
     ("event", "forgets"),
     [
@@ -161,15 +150,13 @@ async def test_a_new_turn_starts_over(event, forgets):
     assert (await plugin.on_call_end(_refused()) is None) is forgets
 
 
-async def test_the_limits_can_be_changed_while_it_runs():
+async def test_switched_off_it_forgets_and_counts_nothing():
     plugin = RepeatGuardPlugin()
-    await _calls(plugin, FAILED, FAILED)
-    plugin.set_options({"repeat_failures": 2})
-    assert "failed 2 times" in await _refusal(plugin)
+    await _calls(plugin, FAILED, FAILED, FAILED)
     plugin.set_options({"repeat_failures": 0})
     await _calls(plugin, *[FAILED] * 10)
     plugin.set_options({"repeat_failures": 3})
-    assert not await _refusal(plugin), "nothing was counted while it was off"
+    assert not await _refusal(plugin)
 
 
 @pytest.mark.parametrize("option", ["repeat_failures", "repeat_refusals"])

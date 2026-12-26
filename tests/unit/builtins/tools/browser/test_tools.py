@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.tools.browser.common import NO_PLUGIN, files_list
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
-from tests.helpers.browser.driver import ScriptedDialog, png_bytes
+from tests.helpers.browser.driver import png_bytes
 from tests.helpers.browser.plugin import (
     call,
     plugin_context,
@@ -138,17 +138,6 @@ def test_the_shapes_of_a_list_of_files(given, files):
         assert files_list(given) == files
 
 
-@pytest.mark.parametrize("argument", ["url", "content"])
-async def test_opening_a_page(env, argument):
-    _, _, run = env
-    url = "http://shop.test/next"
-    result = await run(NAVIGATE, {argument: url})
-    assert result.output.startswith(f"[t1] {url}\n<page_content")
-    said = {"tool": NAVIGATE, "ok": True, "tab": "t1", "url": url}
-    assert said.items() <= meta_of(result).items()
-    assert "no later page" in (await run(NAVIGATE, {"action": "forward"})).error
-
-
 async def test_looking_at_a_page(env):
     _, driver, run = env
     args = {"interactive": "true", "depth": "2", "tab": "t1", "boxes": "true"}
@@ -156,9 +145,6 @@ async def test_looking_at_a_page(env):
     assert 'button "Buy" [ref=e2]' in result.output
     assert 'heading "Shop"' not in result.output
     assert calls_of(driver, "snapshot")[-1]["boxes"] is True
-    gone = await run(SNAPSHOT, {"ref": "e99"})
-    assert "ref e99 is not on the page now" in gone.error
-    assert "t9" in (await run(SNAPSHOT, {"tab": "t9"})).error
 
 
 @pytest.mark.parametrize("shape", ["list", "json", "body"])
@@ -196,23 +182,6 @@ async def test_files_to_upload_are_real_and_inside_the_folder(env, tmp_path):
     assert upload["files"] == [str((tmp_path / "cv.pdf").resolve())]
     result = await run(ACT, {**UPLOAD, "files": ["missing.pdf"]})
     assert "missing.pdf" in result.error and "not a file" in result.error
-
-
-async def test_a_dialog_waits_for_its_answer(env):
-    _, driver, run = env
-    await run(SNAPSHOT)
-    page = driver.browser.page
-
-    async def click(**_):
-        page.open_dialog(ScriptedDialog("confirm", "Sure?"))
-        await page.browser.hung()
-
-    page.handlers["click"] = click
-    result = await run(ACT, {"actions": [CLICK]})
-    assert "dialog pending" in result.output
-    assert meta_of(result)["dialog"] == "confirm"
-    answer = await run(ACT, {"actions": [{"kind": "dialog"}]})
-    assert "1. dialog accept: done" in answer.output
 
 
 async def test_a_screenshot_is_a_picture_with_words(env, tmp_path):

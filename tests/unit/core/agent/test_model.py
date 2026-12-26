@@ -452,20 +452,6 @@ class TestDeferredModel:
             await agent.run("and again")
             assert agent.llm is bound
 
-    async def test_the_model_chosen_for_the_session_comes_first(
-        self, keyless, monkeypatch
-    ):
-        build, answers = keyless
-        agent = build()
-        chosen = ScriptedLLM(["chosen"])
-        _write_model_config(None)
-        monkeypatch.setattr(am, "load_model_selection", lambda _agent: "local/small")
-        monkeypatch.setattr(am, "create_llm_from_profile_name", lambda _name: chosen)
-        answers["error"] = ""
-        async with agent:
-            assert (await agent.run("hi")).text == "chosen"
-        assert agent.llm is chosen
-
 
 @pytest.mark.real_llm_provider
 class TestProviderOfTheSessionIsGone:

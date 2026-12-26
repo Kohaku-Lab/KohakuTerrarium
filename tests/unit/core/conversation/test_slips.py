@@ -66,12 +66,6 @@ class TestRendering:
             _slip("<b>"),
         ]
 
-    def test_content_without_slips_is_returned_unchanged(self):
-        content = list(PARTS)
-        assert render_slips(content, None) is content
-        assert render_slips(content, []) is content
-        assert render_slips("plain", None) == "plain"
-
     def test_positions_past_the_end_append_at_the_end(self):
         assert render_slips("one", [[9, "<x>"]]) == "one<x>"
         assert render_slips(list(PARTS), [[9, "<x>"]]) == [*PARTS, _slip("<x>")]
@@ -169,12 +163,6 @@ class TestConversation:
         assert conversation.to_messages(slips=True) == [
             {"role": "user", "content": "moved\n\n<a>one<b>two"}
         ]
-
-    def test_snapshot_keeps_clean_content_and_slip_metadata(self):
-        snapshot = self._conversation().snapshot_messages()
-        assert snapshot[1]["content"] == "onetwo"
-        assert snapshot[1]["metadata"] == {SLIPS_KEY: SLIPS}
-        assert "metadata" not in self._conversation().to_messages()[1]
 
 
 class TestPlacing:

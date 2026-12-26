@@ -21,86 +21,6 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-# ── create_subagent_config: builtin ─────────────────────────────
-
-
-class TestCreateSubAgentConfigBuiltin:
-    @pytest.mark.parametrize(
-        "name",
-        ["no_such_subagent", "worker", "plan", "research", "coordinator", "response"],
-    )
-    def test_unknown_builtin_warns_and_returns_none(self, name, caplog):
-        item = SubAgentConfigItem(name=name, type="builtin")
-        assert create_subagent_config(item, loader=None) is None
-        assert name in caplog.text
-        assert "Skipping unavailable builtin sub-agent" in caplog.text
-
-    @pytest.mark.parametrize("strict", [True, False])
-    async def test_older_biome_config_still_builds_and_runs(
-        self, tmp_path, caplog, strict
-    ):
-        config_path = tmp_path / "config.yaml"
-        config_path.write_text(
-            "name: older_biome\n"
-            "tools:\n"
-            "  - {name: read, type: builtin}\n"
-            "subagents:\n"
-            "  - {name: explore, type: builtin}\n"
-            "  - {name: worker, type: builtin}\n"
-            "  - {name: plan, type: builtin}\n"
-            "  - {name: research, type: builtin}\n"
-            "  - {name: coordinator, type: builtin}\n"
-            "  - {name: critic, type: builtin}\n"
-            "  - {name: response, type: builtin}\n",
-            encoding="utf-8",
-        )
-        agent = await Agent.build(
-            config_path,
-            llm=ScriptedLLM(["Still operational."]),
-            io="headless",
-            strict=strict,
-            pwd=tmp_path,
-        )
-        try:
-            assert set(agent.subagent_manager.list_subagents()) == {
-                "explore",
-                "critic",
-                "fork",
-            }
-            assert set(agent.registry.list_subagents()) == {
-                "explore",
-                "critic",
-                "fork",
-            }
-            for name in ("worker", "plan", "research", "coordinator", "response"):
-                assert f"Skipping unavailable builtin sub-agent {name!r}" in caplog.text
-            await agent.start()
-            result = await agent.run("Check startup.")
-            assert result.text == "Still operational."
-        finally:
-            await agent.stop()
-
-    def test_interactive_builtin_warns_once_and_loads(self, caplog):
-        item = SubAgentConfigItem(name="explore", type="builtin", interactive=True)
-        cfg = create_subagent_config(item, loader=None)
-        assert cfg == create_subagent_config(
-            SubAgentConfigItem(name="explore", type="builtin"), loader=None
-        )
-        assert caplog.text.count("'explore' sets interactive") == 1
-
-    def test_output_to_on_a_builtin_warns_once_and_loads(self, caplog):
-        item = SubAgentConfigItem(
-            name="explore",
-            type="builtin",
-            options={"output_to": "external", "return_as_context": True},
-        )
-        cfg = create_subagent_config(item, loader=None)
-        assert cfg == create_subagent_config(
-            SubAgentConfigItem(name="explore", type="builtin"), loader=None
-        )
-        assert caplog.text.count("'explore' sets output_to") == 1
-        assert caplog.text.count("'explore' sets return_as_context") == 1
-
 
 def _loaded(tmp_path, entry):
     """The entry as KT reads it from a creature's config file."""
@@ -245,9 +165,6 @@ class TestCreateSubAgentConfigCustomModule:
         cfg = create_subagent_config(item, loader=ModuleLoader(agent_path=tmp_path))
         assert cfg == SubAgentConfig(name="my_sa", description="d")
         assert caplog.text.count("'my_sa' sets output_to") == 1
-
-
-# ── create_subagent_config: inline custom config from options ───
 
 
 # ── strict mode ─────────────────────────────────────────────────

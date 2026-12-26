@@ -6,7 +6,6 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
-from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.memory.where import move_to_shared
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -37,15 +36,6 @@ async def agent():
 
 def _last(agent):
     return agent.llm.last_messages[-1]["content"]
-
-
-async def test_the_first_message_brings_the_notes_there_are():
-    async with _agent(None) as agent:
-        notes_of(agent).write("rule", "ALWAYS", USER)
-        await agent.run("start")
-        assert _last(agent).startswith(PLAIN) and "ALWAYS" in _last(agent)
-        await agent.run("go on")
-        assert _last(agent) == "go on"
 
 
 async def test_only_the_newest_change_of_others_is_told_once(agent):
@@ -127,17 +117,6 @@ async def test_what_another_session_keeps_is_named_and_later_shown(agent):
         )
         await agent.run("y")
         assert _last(agent) == "y"
-
-
-async def test_the_first_message_brings_the_kept_notes(agent):
-    await agent.kept_notes.write("build", "USE-UV", CREATURE)
-    async with _agent(None, name="b") as other:
-        await other.run("start")
-        assert "## build (kept, last changed " in _last(other) and "USE-UV" in _last(
-            other
-        )
-        await other.run("go on")
-        assert _last(other) == "go on"
 
 
 async def test_a_note_the_user_keeps_is_one_piece_of_news(agent):

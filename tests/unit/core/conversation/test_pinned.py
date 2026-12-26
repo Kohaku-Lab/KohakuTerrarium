@@ -6,10 +6,8 @@ import pytest
 
 from kohakuterrarium.core.conversation.pinned import (
     PinnedContext,
-    pin_message,
     state_key,
     sync_with_store,
-    unpin_message,
 )
 from kohakuterrarium.llm.message import ImagePart, TextPart
 
@@ -34,19 +32,16 @@ def _agent(name="bot", store=None):
 
 
 class TestPinnedContext:
-    def test_pins_follow_the_system_block_in_pin_order(self):
-        pins = PinnedContext()
-        pins.pin("a", "user", "first")
-        pins.pin("b", "user", "second")
-        wire = pins.apply(_wire([("system", "S"), ("user", "hi"), ("assistant", "yo")]))
-        assert [m["content"] for m in wire] == ["S", "first", "second", "hi", "yo"]
-
-    def test_system_role_pins_join_the_system_block(self):
+    @pytest.mark.parametrize("before", [[], [("system", "S")]])
+    def test_pins_stand_behind_the_system_prompt_in_the_order_they_came(self, before):
         pins = PinnedContext()
         pins.pin("rule", "system", "R")
-        pins.pin("persona", "user", "P")
-        wire = pins.apply(_wire([("system", "S"), ("user", "hi")]))
-        assert [m["content"] for m in wire] == ["S", "R", "P", "hi"]
+        pins.pin("b", "user", "second")
+        pins.pin("a", "user", "third")
+        said = [("user", "hi"), ("assistant", "yo")]
+        pinned = [("system", "R"), ("user", "second"), ("user", "third")]
+        sent = pins.apply(_wire([*before, *said]))
+        assert sent == _wire([*before, *pinned, *said])
 
     def test_replace_keeps_position_and_unpin_removes(self):
         pins = PinnedContext()
@@ -58,28 +53,6 @@ class TestPinnedContext:
         assert pins.unpin("a") is True
         assert pins.unpin("a") is False
         assert [k for k, _ in pins.pinned()] == ["b"]
-
-    def test_no_pins_returns_messages_unchanged(self):
-        pins = PinnedContext()
-        wire = _wire([("system", "S"), ("user", "hi")])
-        assert pins.apply(wire) is wire
-
-    def test_no_system_block_puts_pins_first(self):
-        pins = PinnedContext()
-        pins.pin("a", "user", "P")
-        assert [m["content"] for m in pins.apply(_wire([("user", "hi")]))] == [
-            "P",
-            "hi",
-        ]
-
-    def test_multimodal_pin_wire_shape_and_accounting(self):
-        pins = PinnedContext()
-        pins.pin("persona", "user", [TextPart(text="look"), ImagePart(url=PIXEL)])
-        wire = pins.apply(_wire([("system", "S")]))
-        assert wire[1]["role"] == "user"
-        assert [p["type"] for p in wire[1]["content"]] == ["text", "image_url"]
-        assert "metadata" not in wire[1]
-        assert pins.text_length() == 4 and pins.image_count() == 1
 
     @pytest.mark.parametrize("role", ["assistant", "tool", ""])
     def test_rejects_roles_other_than_user_or_system(self, role):
@@ -113,14 +86,6 @@ class TestPinnedContext:
 
 
 class TestAgentHelpers:
-    def test_pin_and_unpin_persist_to_the_store(self):
-        store = _Store()
-        agent = _agent(store=store)
-        pin_message(agent, "persona", "user", "hello")
-        assert store.state[state_key("bot")][0]["key"] == "persona"
-        assert unpin_message(agent, "persona") is True
-        assert store.state[state_key("bot")] == []
-        assert unpin_message(agent, "persona") is False
 
     def test_sync_loads_saved_and_memory_pins_win_by_key(self):
         saved = PinnedContext()

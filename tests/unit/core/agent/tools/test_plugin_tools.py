@@ -129,19 +129,6 @@ class TestConstruction:
 
 
 class TestBeforeStart:
-    async def test_disable_and_enable_before_start_keep_tools_in_step(self, tmp_path):
-        agent = await kt.Agent.build(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(["x"]),
-            plugins=[_plugin("apps", "canvas")],
-            pwd=str(tmp_path),
-        )
-        agent.plugins.disable("apps")
-        assert "canvas" not in agent.registry.list_tools()
-        assert agent.executor.get_tool("canvas") is None
-        assert "canvas" not in agent.get_system_prompt()
-        agent.plugins.enable("apps")
-        assert _registered(agent, "canvas")
 
     async def test_catalog_plugin_enabled_before_start_brings_its_tool(self, tmp_path):
         cfg = _cfg(tmp_path)

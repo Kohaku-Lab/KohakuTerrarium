@@ -1,319 +1,139 @@
-"""Unit tests for :mod:`kohakuterrarium.core.controller.plugins`."""
+"""What plugins and packages bring to a controller, and what a broken one may not break."""
 
-import types
+import sys
+from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from kohakuterrarium.commands.base import BaseCommand, CommandResult
-from kohakuterrarium.core.controller import plugins as cp
-from kohakuterrarium.core.controller.plugins import (
-    BUILTIN_COMMANDS,
-    register_controller_command,
-    register_plugin_and_package_commands,
-    run_post_llm_call_chain,
-)
-from kohakuterrarium.llm.message import create_message
+from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
+from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.parsing.patterns import ParserConfig
+from kohakuterrarium.packages.install import install_package
+from kohakuterrarium.testing.agent import TestAgentBuilder
+from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.creatures.asked import asked
 
-# ── stubs ────────────────────────────────────────────────────────
-
-
-class _StubRouter:
-    def __init__(self):
-        self.calls: list[tuple] = []
-
-    def notify_activity(self, kind, message, metadata=None):
-        self.calls.append((kind, message, metadata))
+COMMAND = """
+from kohakuterrarium.commands.base import BaseCommand, CommandResult
 
 
-class _StubController:
-    def __init__(
-        self,
-        plugins=None,
-        last_text="hello",
-        usage=None,
-        model="m",
-    ):
-        self.plugins = plugins
-        self.answer = create_message("assistant", last_text)
-        self._last_usage = usage or {}
-        self.llm = types.SimpleNamespace(model=model)
-        self.output_router = _StubRouter()
-        self._commands: dict = {}
-        self._parser_config = ParserConfig(
-            known_tools=set(),
-            known_subagents=set(),
-            known_commands=set(),
-        )
-
-    def register_command(self, name, cmd, override=False):
-        register_controller_command(self, name, cmd, override=override)
-
-
-class _StubPlugin(BasePlugin):
-    """Minimal plugin that overrides ``post_llm_call`` to rewrite text."""
-
-    def __init__(self, name: str, replacement: str | None = None, raises=False):
-        self.name = name
-        self.replacement = replacement
-        self.raises = raises
-
-    async def post_llm_call(self, messages, text, usage, model=""):
-        if self.raises:
-            raise RuntimeError("nope")
-        return self.replacement if self.replacement is not None else text
-
-
-class _StubPluginManager(PluginManager):
-    """Mimics PluginManager._applicable_plugins / collect_commands."""
-
-    def __init__(self, plugins=None, commands_map=None):
-        super().__init__()
-        self._plugins = list(plugins or [])
-        self._commands = commands_map or []
-
-    def _applicable_plugins(self):
-        return list(self._plugins)
-
-    def collect_commands(self):
-        return list(self._commands)
-
-
-class _StubCmd(BaseCommand):
-    @property
-    def command_name(self):
-        return "stub"
-
-    @property
-    def description(self):
-        return "stub command"
+class Weigh(BaseCommand):
+    command_name = "weigh"
+    description = "Weigh it."
 
     async def _execute(self, args, context):
-        return CommandResult(content="ok")
+        return CommandResult(content="two grams")
+"""
 
 
-# ── run_post_llm_call_chain ──────────────────────────────────────
+class _Measure(BaseCommand):
+    command_name = "measure"
+    description = "Measure it."
+
+    async def _execute(self, args, context):
+        return CommandResult(content="three inches")
 
 
-class TestRunPostLLMCallChain:
+class _Rewriting(BasePlugin):
+    def __init__(self, name, answer):
+        super().__init__()
+        self.name, self.answer = name, answer
 
-    async def test_plugin_rewrites_emits_edit_marker(self):
-        plug = _StubPlugin(name="rewriter", replacement="HELLO")
-        mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController(plugins=mgr, last_text="hello")
-        await run_post_llm_call_chain(c, [])
-        # Last message rewritten.
-        assert c.answer.content == "HELLO"
-        # Marker emitted.
-        assert c.output_router.calls
-        kind, msg, meta = c.output_router.calls[0]
-        assert kind == "assistant_message_edited"
-        assert "rewriter" in msg
-        assert meta["edited_by"] == ["rewriter"]
-        assert meta["final_length"] == 5
-
-    async def test_plugin_exception_skipped(self):
-        boom = _StubPlugin(name="boom", raises=True)
-        ok = _StubPlugin(name="ok", replacement="rewritten")
-        mgr = _StubPluginManager(plugins=[boom, ok])
-        c = _StubController(plugins=mgr, last_text="hello")
-        await run_post_llm_call_chain(c, [])
-        # Boom's failure swallowed; second plugin still rewrites.
-        assert c.answer.content == "rewritten"
-        assert c.output_router.calls[0][2]["edited_by"] == ["ok"]
-
-    async def test_plugin_returns_non_string_ignored(self):
-        class _BadPlugin(BasePlugin):
-            name = "bad"
-
-            async def post_llm_call(self, messages, text, usage, model=""):
-                return 42  # non-string
-
-        mgr = _StubPluginManager(plugins=[_BadPlugin()])
-        c = _StubController(plugins=mgr, last_text="hello")
-        await run_post_llm_call_chain(c, [])
-        assert c.answer.content == "hello"
+    async def post_llm_call(self, messages, response, usage, model=""):
+        if self.answer is None:
+            raise RuntimeError("plugin bug")
+        return self.answer
 
 
-# ── register_controller_command ──────────────────────────────────
+class _Commanding(BasePlugin):
+    name = "commanding"
+
+    def __init__(self, *names):
+        super().__init__()
+        self.names = names
+
+    def contribute_commands(self):
+        return {name: _Measure() for name in self.names}
 
 
-class TestRegisterControllerCommand:
-
-    def test_builtin_rejected_without_override(self):
-        c = _StubController()
-        with pytest.raises(ValueError, match="built-in"):
-            register_controller_command(c, next(iter(BUILTIN_COMMANDS)), _StubCmd())
-
-    def test_duplicate_rejected_without_override(self):
-        c = _StubController()
-        register_controller_command(c, "x", _StubCmd())
-        with pytest.raises(ValueError, match="Duplicate"):
-            register_controller_command(c, "x", _StubCmd())
+def _controller(*plugins, answer="hello"):
+    controller = TestAgentBuilder().with_llm_script([answer]).build().controller
+    controller.plugins = PluginManager()
+    for plugin in plugins:
+        controller.plugins.register(plugin)
+    return controller
 
 
-# ── register_plugin_and_package_commands ─────────────────────────
+def _register(controller):
+    agent = SimpleNamespace(controller=controller, plugins=controller.plugins)
+    register_plugin_and_package_commands(agent)
 
 
-class TestRegisterPluginAndPackageCommands:
+@pytest.fixture
+def install(tmp_path, monkeypatch):
+    """Install a package of the given name with these entries as its commands."""
+    monkeypatch.setattr(sys, "path", list(sys.path))
 
-    def test_registers_plugin_commands(self, monkeypatch):
-        monkeypatch.setattr(cp, "list_packages", lambda: [])
-        c = _StubController()
+    def install(name, commands):
+        folder = tmp_path / name
+        folder.mkdir()
+        manifest = {"name": name, "version": "0.1.0", "commands": commands}
+        (folder / "kohaku.yaml").write_text(yaml.safe_dump(manifest), "utf-8")
+        (folder / f"{name}_commands.py").write_text(COMMAND, "utf-8")
+        install_package(str(folder))
 
-        plug = _StubPlugin(name="p")
-        cmd = _StubCmd()
-        mgr = _StubPluginManager(commands_map=[(plug, {"my_cmd": cmd})])
-        agent = types.SimpleNamespace(controller=c, plugins=mgr)
-        register_plugin_and_package_commands(agent)
-        assert "my_cmd" in c._commands
-
-    def test_plugin_collision_without_override_raises(self, monkeypatch):
-        monkeypatch.setattr(cp, "list_packages", lambda: [])
-        c = _StubController()
-        register_controller_command(c, "x", _StubCmd())
-
-        plug = _StubPlugin(name="p")
-        # No command_override attribute → defaults to False.
-        mgr = _StubPluginManager(commands_map=[(plug, {"x": _StubCmd()})])
-        agent = types.SimpleNamespace(controller=c, plugins=mgr)
-        with pytest.raises(ValueError, match="Duplicate"):
-            register_plugin_and_package_commands(agent)
-
-    def test_package_command_loaded(self, monkeypatch):
-        c = _StubController()
-
-        called = {}
-
-        def fake_ensure(pkg_name):
-            called["pkg"] = pkg_name
-
-        monkeypatch.setattr(cp, "ensure_package_importable", fake_ensure)
-
-        # Build a tiny module with a Command class.
-        import sys
-
-        mod = types.ModuleType("test_pkg_cmd_mod")
-
-        class _PkgCmd(BaseCommand):
-            @property
-            def command_name(self):
-                return "pkgcmd"
-
-            @property
-            def description(self):
-                return "pkg"
-
-            async def _execute(self, args, context):
-                return CommandResult(content="ok")
-
-        mod._PkgCmd = _PkgCmd
-        sys.modules["test_pkg_cmd_mod"] = mod
-
-        monkeypatch.setattr(
-            cp,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "pkg",
-                    "commands": [
-                        {
-                            "name": "pkgcmd",
-                            "module": "test_pkg_cmd_mod",
-                            "class": "_PkgCmd",
-                        }
-                    ],
-                }
-            ],
-        )
-        agent = types.SimpleNamespace(controller=c, plugins=None)
-        register_plugin_and_package_commands(agent)
-        assert "pkgcmd" in c._commands
-        assert called["pkg"] == "pkg"
-
-    def test_package_command_collision_across_packages(self, monkeypatch):
-        monkeypatch.setattr(cp, "ensure_package_importable", lambda n: None)
-        monkeypatch.setattr(
-            cp,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "a",
-                    "commands": [{"name": "x", "module": "m", "class": "C"}],
-                },
-                {
-                    "name": "b",
-                    "commands": [{"name": "x", "module": "m", "class": "C"}],
-                },
-            ],
-        )
-        c = _StubController()
-        agent = types.SimpleNamespace(controller=c, plugins=None)
-        with pytest.raises(ValueError, match="Collision"):
-            register_plugin_and_package_commands(agent)
-
-    def test_package_command_missing_fields_skipped(self, monkeypatch):
-        monkeypatch.setattr(cp, "ensure_package_importable", lambda n: None)
-        monkeypatch.setattr(
-            cp,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "p",
-                    "commands": [
-                        # Missing module/class — silently skipped.
-                        {"name": "x"},
-                        # Missing name — skipped earlier.
-                        {"module": "m", "class": "C"},
-                        # Wrong type — skipped.
-                        "not a dict",
-                    ],
-                }
-            ],
-        )
-        c = _StubController()
-        agent = types.SimpleNamespace(controller=c, plugins=None)
-        register_plugin_and_package_commands(agent)  # must not raise
-        assert "x" not in c._commands
-
-    def test_package_command_import_failure_logged_and_skipped(self, monkeypatch):
-        monkeypatch.setattr(cp, "ensure_package_importable", lambda n: None)
-        monkeypatch.setattr(
-            cp,
-            "list_packages",
-            lambda: [
-                {
-                    "name": "p",
-                    "commands": [
-                        {
-                            "name": "broken",
-                            "module": "definitely_missing_module_xyz",
-                            "class": "C",
-                        }
-                    ],
-                }
-            ],
-        )
-        c = _StubController()
-        agent = types.SimpleNamespace(controller=c, plugins=None)
-        register_plugin_and_package_commands(agent)
-        assert "broken" not in c._commands
+    return install
 
 
-class TestEditMarkerEmitFailure:
-    async def test_emit_failure_swallowed(self):
-        """Emit failure in ``_emit_edit_marker`` is logged but not raised."""
-        plug = _StubPlugin(name="rewriter", replacement="HELLO")
-        mgr = _StubPluginManager(plugins=[plug])
+async def test_a_plugin_that_answers_nonsense_leaves_the_others_their_say():
+    recorder = OutputRecorder()
+    controller = _controller(
+        _Rewriting("broken", None), _Rewriting("number", 42), _Rewriting("kind", "HI")
+    )
+    controller.output_router = OutputRouter(recorder)
+    await asked(controller, create_user_input_event("say hello"))
+    assert controller.answer.content == "HI"
+    [edited] = recorder.activities_of_type("assistant_message_edited")
+    assert "kind" in edited.detail
+    assert "broken" not in edited.detail and "number" not in edited.detail
 
-        # Make router.notify_activity raise.
-        class _BadRouter:
-            def notify_activity(self, *a, **kw):
-                raise RuntimeError("boom")
 
-        c = _StubController(plugins=mgr, last_text="hello")
-        c.output_router = _BadRouter()
-        # Must not raise — defensive try/except.
-        await run_post_llm_call_chain(c, [])
+async def test_the_model_uses_the_commands_of_plugins_and_packages(install):
+    module = "scales_commands"
+    install(
+        "scales",
+        [
+            {"name": "bare"},
+            {"module": module, "class": "Weigh"},
+            "not a dict",
+            {"name": "broken", "module": "no_module_of_that_name", "class": "C"},
+            {"name": "weigh", "module": module, "class": "Weigh"},
+        ],
+    )
+    controller = _controller(
+        _Commanding("measure"), answer="[/measure][measure/] [/weigh][weigh/]"
+    )
+    _register(controller)
+    await asked(controller, create_user_input_event("go"))
+    said = controller.answer.get_text_content()
+    assert "three inches" in said and "two grams" in said
+
+
+@pytest.mark.parametrize("name", ["info", "taken"])
+def test_a_command_cannot_take_the_name_of_another(name):
+    controller = _controller(_Commanding(name))
+    controller.register_command("taken", _Measure())
+    with pytest.raises(ValueError, match=name):
+        _register(controller)
+
+
+def test_two_packages_with_one_command_name_are_refused(install):
+    for name in ("left", "right"):
+        entry = {"name": "weigh", "module": f"{name}_commands", "class": "Weigh"}
+        install(name, [entry])
+    with pytest.raises(ValueError, match="left, right"):
+        _register(_controller())

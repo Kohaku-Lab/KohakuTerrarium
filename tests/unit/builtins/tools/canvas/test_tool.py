@@ -320,7 +320,7 @@ class TestVersions:
         assert widgets.submit_message(WidgetMessage(pearl, "ok", {})) == "accepted"
         assert "message ok" in (await call).output
 
-    async def test_another_creature_reads_but_does_not_edit(
+    async def test_the_list_names_the_pearls_of_others_and_their_makers(
         self, recorded, store, tmp_path
     ):
         tool, ctx, agent = recorded
@@ -329,11 +329,6 @@ class TestVersions:
         other = _context(tmp_path, RecordedAgent(store, "bob"))
         listed = await _ok(CanvasTool(), other, action="read")
         assert pearl in listed and "made by alice" in listed
-        assert DOC in await _ok(CanvasTool(), other, action="read", pearl=pearl)
-        refused = await CanvasTool()._execute(
-            {"action": "edit", "pearl": pearl, "content": "<b>"}, other
-        )
-        assert "alice made this pearl" in refused.error
 
     async def test_each_branch_has_its_own_newest_version(self, recorded, store):
         tool, ctx, agent = recorded

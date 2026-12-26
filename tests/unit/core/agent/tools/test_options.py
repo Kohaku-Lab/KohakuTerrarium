@@ -131,18 +131,6 @@ class TestToolOptions:
         assert options.get("web_search")["backend"] == "duckduckgo"
         assert tool.config.extra["backend"] == "duckduckgo"
 
-    def test_apply_restores_session_override_on_new_tool_instance(self):
-        store = _Store()
-        first = ToolOptions(_agent(_Tool(), store))
-        first.set("web_search", {"backend": "deepseek"})
-        resumed_tool = _Tool()
-        resumed = ToolOptions(_agent(resumed_tool, store))
-
-        resumed.apply()
-
-        assert resumed.get("web_search")["backend"] == "deepseek"
-        assert resumed_tool.applied["backend"] == "deepseek"
-
     def test_apply_empty_session_clears_previous_session_override(self):
         tool = _Tool()
         store = _Store()

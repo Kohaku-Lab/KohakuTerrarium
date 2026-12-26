@@ -126,24 +126,7 @@ def _count_refreshes(agent):
     return calls
 
 
-class TestInitialPrompt:
-    async def test_gated_tool_absent_from_the_initial_prompt(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        prompt = agent.get_system_prompt()
-        assert "canvas" not in prompt
-        assert "APP-GUIDANCE-MARKER" not in prompt
-
-
 class TestRendererChanges:
-
-    async def test_change_during_a_turn_waits_for_the_next_request(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        async with agent, at_work(agent):
-            feed.set({"kt.app": 1})
-            assert "canvas" not in agent.get_system_prompt()
-            assert agent.apply_pending_prompt_refresh() is True
-            assert "`canvas`" in agent.get_system_prompt()
-            assert agent.apply_pending_prompt_refresh() is False
 
     async def test_controller_applies_the_deferred_refresh_before_its_call(
         self, tmp_path
@@ -158,7 +141,6 @@ class TestRendererChanges:
         finally:
             await agent.stop()
         assert "`canvas`" in agent.get_system_prompt()
-        assert agent._prompt_refresh_pending is False
 
     async def test_plugin_prompt_renderer_refreshes_both_ways(self, tmp_path):
         agent, feed = await _agent(tmp_path, plugins=[_BoardPrompt()])

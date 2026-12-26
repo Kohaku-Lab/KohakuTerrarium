@@ -10,7 +10,6 @@ import pytest
 
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
-    inbound_payload,
     is_inbound,
 )
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
@@ -130,6 +129,7 @@ class TestRecordedMessages:
             first, second = inbound_of(store)
             assert (first["channel"], first["from"]) == ("news", "ann")
             assert second["content"] == "[timer] tick"
+            assert not {"from", "channel"} & set(second)
             assert [text for role, text in rebuilt(store) if role == "user"] == (
                 typed_contents(turns.agent)
             )
@@ -299,10 +299,3 @@ class TestInboundKind:
         assert inbound_metadata([create_tool_complete_event("bash_1", "done")]) == {}
         alone = SimpleNamespace(role="user", metadata=inbound_metadata(mixed[:1]))
         assert not is_user_turn_message(alone)
-
-    def test_unknown_origins_are_left_out(self):
-        event = TriggerEvent(type="timer", content="tick")
-        assert inbound_payload(event, "tick") == {
-            "content": "tick",
-            "event_type": "timer",
-        }

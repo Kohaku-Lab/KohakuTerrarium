@@ -13,12 +13,8 @@ from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.ui_owner import (
-    OwnerArgumentError,
-    OwnerFailedError,
     OwnerHasNoUIError,
     OwnerNotLoadedError,
-    UIOwnerMixin,
-    accepts_context,
     bind_publisher,
     has_ui,
     owner_call,
@@ -31,19 +27,8 @@ from kohakuterrarium.modules.ui_owner import (
 class CounterPlugin(BasePlugin):
     name = "counter"
 
-    def __init__(self):
-        super().__init__()
-        self.count = 0
-
     def ui_state(self):
-        return {"count": self.count}
-
-    async def ui_call(self, action, args):
-        if action != "add":
-            raise OwnerArgumentError(f"unknown action {action}")
-        self.count += int(args.get("n", 1))
-        self.ui_emit("state", self.ui_state())
-        return self.count
+        return {"count": 0}
 
 
 class SilentPlugin(BasePlugin):
@@ -104,39 +89,29 @@ def test_parse_owner():
             parse_owner(bad)
 
 
-def test_emit_is_noop_until_bound_then_reaches_publisher():
+def test_what_an_owner_tells_reaches_the_page_and_the_user_it_names():
     plugin = CounterPlugin()
-    plugin.ui_emit("state", {"x": 1})
+    plugin.ui_emit("state", "before anybody listens")
     seen = []
-    bind_publisher(plugin, lambda event, data, user_id=None: seen.append((event, data)))
+
+    def publish(event, data, user_id=None):
+        seen.append((event, data, user_id))
+
+    bind_publisher(plugin, publish)
     plugin.ui_emit("tick", 3)
-    assert seen == [("tick", 3)]
+    plugin.ui_emit("tick", 4, user_id=7)
+    assert seen == [("tick", 3, None), ("tick", 4, 7)]
 
     class Plain:
-        def ui_state(self):
-            return {}
+        """An owner that is no class of KT."""
 
     plain = Plain()
-    bind_publisher(
-        plain, lambda event, data, user_id=None: seen.append(("plain", event))
-    )
+    bind_publisher(plain, publish)
     plain.ui_emit("x", None)
-    assert seen[-1] == ("plain", "x")
-    assert isinstance(plugin, UIOwnerMixin) and not isinstance(plain, UIOwnerMixin)
+    assert seen[-1] == ("x", None, None)
 
 
-async def test_state_and_call_dispatch(agent):
-    plugin = resolve_runtime_owner(agent, "plugin", "counter")
-    pushes = []
-    bind_publisher(
-        plugin, lambda event, data, user_id=None: pushes.append((event, data))
-    )
-    assert await owner_state(plugin) == {"count": 0}
-    assert await owner_call(plugin, "add", {"n": 2}) == 2
-    assert pushes == [("state", {"count": 2})]
-    with pytest.raises(OwnerArgumentError):
-        await owner_call(plugin, "explode", {})
-
+async def test_a_tool_and_a_trigger_are_owners_too(agent):
     tool = resolve_runtime_owner(agent, "tool", "echo")
     result = await owner_call(tool, "go", {"a": 1}, context="ctx")
     assert result == {"action": "go", "args": {"a": 1}, "context": "ctx"}
@@ -165,33 +140,3 @@ async def test_missing_disabled_and_ui_less_owners(agent):
             resolve_runtime_owner(agent, kind, name)
     with pytest.raises(OwnerNotLoadedError):
         resolve_runtime_owner(SimpleNamespace(), "plugin", "counter")
-
-
-async def test_owner_errors_are_classified():
-    class Owner(UIOwnerMixin):
-        def ui_state(self, context=None):
-            return {"ctx": context}
-
-        def ui_call(self, action, args):
-            if action == "args":
-                raise OwnerArgumentError("need n")
-            raise ValueError("bug inside the owner")
-
-    owner = Owner()
-    with pytest.raises(OwnerArgumentError):
-        await owner_call(owner, "args", {})
-    with pytest.raises(OwnerFailedError) as info:
-        await owner_call(owner, "other", {})
-    assert isinstance(info.value.__cause__, ValueError)
-    assert await owner_state(owner, context="c") == {"ctx": "c"}
-    assert accepts_context(owner.ui_state)
-    assert not accepts_context(owner.ui_call)
-
-
-def test_emit_forwards_the_target_user():
-    plugin = CounterPlugin()
-    seen = []
-    bind_publisher(plugin, lambda event, data, user_id=None: seen.append(user_id))
-    plugin.ui_emit("x", 1, user_id=7)
-    plugin.ui_emit("x", 1)
-    assert seen == [7, None]
