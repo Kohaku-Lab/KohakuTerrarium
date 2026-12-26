@@ -58,6 +58,8 @@ def test_a_browser_only_this_user_of_the_mac_has_is_found(tmp_path, monkeypatch)
     app = tmp_path / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     app.parent.mkdir(parents=True)
     app.touch()
+    # Whatever this computer has for all users.
+    monkeypatch.setattr(Path, "is_file", lambda path: path == app)
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     assert program_of("chrome") == app

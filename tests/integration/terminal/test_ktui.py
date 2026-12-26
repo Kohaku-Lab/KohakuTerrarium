@@ -1736,8 +1736,9 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "row1? · 1 of 4" in screen(), "the first")
             app.inject({"key": "enter"})
+            # it is announced a moment before its dialog is drawn
             await _until(lambda: "row2? · 2 of 4" in screen(), "the second")
-            assert "› ✗  Deny" in screen()
+            await _until(lambda: "› ✗  Deny" in screen(), "its dialog")
             app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
             app.sync()
             await asyncio.sleep(0.1)
@@ -1762,8 +1763,8 @@ class TestKtuiWorkflow:
             # one that arrives soon after an answer follows it too, on Deny
             monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 600)
             soon = approval("soon-1", "Allow tool: soon1?")
-            await _until(lambda: "soon1?" in screen(), "it opened by itself")
-            assert "› ✗  Deny" in screen()
+            await _until(lambda: "soon1?" in screen(), "it is announced")
+            await _until(lambda: "› ✗  Deny" in screen(), "it opened by itself")
             app.inject({"key": "enter"})
             assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
             # not once something was typed, also when the input is empty again

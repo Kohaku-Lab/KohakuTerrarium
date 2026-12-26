@@ -20,6 +20,7 @@ from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.held import writes
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
@@ -81,6 +82,9 @@ def looks(monkeypatch):
     for path, _by in kept_files():
         release(str(path))
     counts = Counter()
+    # Once a second at most an open session looks whether its file is still the same; how
+    # many do so in one reading depends on when they were opened.
+    monkeypatch.setattr(writes, "_LOOK_SECONDS", 600)
 
     def counted(owner, name, label=None):
         real = getattr(owner, name)
