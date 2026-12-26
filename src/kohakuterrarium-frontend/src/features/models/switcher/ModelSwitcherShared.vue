@@ -120,7 +120,10 @@
 
         <PicturesRow v-if="pictures" :told="pictures" class="-my-1 shrink-0" @toggle="picturing = true" />
 
-        <el-checkbox v-if="saveForNew" v-model="alsoForNew" class="self-start !h-auto max-md:min-h-9" data-test="model-for-new">{{ t("switcher.alsoForNew") }}</el-checkbox>
+        <div v-if="forNew" class="flex flex-col gap-1">
+          <el-checkbox :model-value="isForNew || wanted" class="self-start !h-auto max-md:min-h-9" data-test="model-for-new" @change="tickForNew">{{ t("switcher.alsoForNew") }}</el-checkbox>
+          <p v-if="stays && isForNew" class="m-0 kt-text-caption text-warm-600 dark:text-warm-400 break-words" role="status" data-test="model-for-new-stays">{{ t("switcher.forNewAlready", { model: modelLine(forNew.selector.value, models, t) }) }}</p>
+        </div>
 
         <!-- Footer: selector preview + actions -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-warm-100 dark:border-warm-800">
@@ -161,7 +164,8 @@ import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import CreaturePictures from "@/features/models/pictures/CreaturePictures.vue"
 import PicturesRow from "@/features/models/pictures/PicturesRow.vue"
 import ModelName from "@/features/models/named/ModelName.vue"
-import { optionLine, optionTitle, optionWords } from "@/features/models/named/optionWords"
+import { modelLine, optionLine, optionTitle, optionWords, sameChoice } from "@/features/models/named/optionWords"
+import { parseSelector } from "@/features/models/named/selector"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -416,27 +420,6 @@ function hasVariations(preset) {
   return !!preset?.variation_groups && Object.keys(preset.variation_groups).length > 0
 }
 
-function parseSelector(value) {
-  const raw = String(value || "")
-  if (!raw) return { provider: "", name: "", selections: {} }
-  const [base, selector] = raw.split("@", 2)
-  let provider = ""
-  let name = base.trim()
-  if (name.includes("/")) {
-    const slash = name.indexOf("/")
-    provider = name.slice(0, slash).trim()
-    name = name.slice(slash + 1).trim()
-  }
-  const selections = {}
-  if (selector) {
-    selector.split(",").forEach((part) => {
-      const [group, option] = part.split("=", 2)
-      if (group && option) selections[group.trim()] = option.trim()
-    })
-  }
-  return { provider, name, selections }
-}
-
 const providerOf = (preset) => preset.provider || preset.login_provider || ""
 
 // The saved preset the current selector names: by ``provider/name``, then
@@ -576,18 +559,30 @@ function onPickTarget(target) {
   ctx.selectTarget(target)
 }
 
-// A tick in the picker of a creature: the model also becomes the one new creatures start with.
-const saveForNew = computed(() => toValue(ctx.saveForNew) || null)
-const alsoForNew = ref(false)
+// In the picker of a creature: ticked while new creatures start with the drafted model, or once
+// it is to be saved for them.
+const newCreatures = ctx.forNew?.(popoverVisible)
+const forNew = computed(() => (newCreatures?.may() ? newCreatures : null))
+const isForNew = computed(() => sameChoice(forNew.value?.selector.value, draftSelector.value, models.value))
+const wanted = ref(false)
+const keepsForNew = computed(() => !!forNew.value && wanted.value && !isForNew.value)
+// Whether a press was told that the tick cannot be taken away here.
+const stays = ref(false)
+watch(draftSelector, () => (stays.value = false))
+function tickForNew(on, event) {
+  if (!isForNew.value) return void (wanted.value = on)
+  stays.value = true
+  event.target.checked = true
+}
 const switches = computed(() => needsUpdate.value || !isCurrent(draftSelector.value))
 const canApply = computed(() => {
   if (!canPickModel.value || !draftSelector.value || contextInvalid.value || draftPresetData.value?.provider_missing) return false
   if (showCatalog.value && !catalogBackend.value.available) return false
-  return switches.value || (!!saveForNew.value && alsoForNew.value)
+  return switches.value || keepsForNew.value
 })
 
 const buttonLabel = computed(() => {
-  if (!switches.value && alsoForNew.value) return t("common.save")
+  if (!switches.value && keepsForNew.value) return t("common.save")
   if (needsUpdate.value) return t("switcher.updateSwitch")
   if (ctx.setting) return t("switcher.use")
   return needsSave.value ? t("switcher.saveSwitch") : t("switcher.switch")
@@ -638,7 +633,7 @@ async function updateCatalogSelection(row) {
 async function applySelection() {
   const modelName = draftSelector.value
   if (applying.value || !canApply.value) return
-  const keep = alsoForNew.value && saveForNew.value
+  const keep = keepsForNew.value
   const target = selectedTarget.value
   const wasTerrarium = isTerrarium.value
   applying.value = true
@@ -654,7 +649,7 @@ async function applySelection() {
       // A host that keeps a setting says itself what was saved.
       if (!ctx.setting) ElMessage.success(label)
     }
-    if (keep) await keepForNew(keep, modelName)
+    if (keep) await keepForNew(modelName)
     popoverVisible.value = false
   } catch (err) {
     ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))
@@ -663,9 +658,9 @@ async function applySelection() {
   }
 }
 
-async function keepForNew(save, selector) {
+async function keepForNew(selector) {
   try {
-    ElMessage.success(t("switcher.savedForNew", { model: await save(selector) }))
+    ElMessage.success(t("switcher.savedForNew", { model: modelLine(await newCreatures.save(selector), models.value, t) }))
     await refreshModels()
   } catch (err) {
     ElMessage.error(t("switcher.newNotSaved", { error: err?.response?.data?.detail || err?.message || err }))
@@ -678,7 +673,7 @@ watch(popoverVisible, (open) => {
   if (!open) return
   picturing.value = false
   ctx.pictures?.load()
-  alsoForNew.value = false
+  wanted.value = stays.value = false
   searchQuery.value = ""
   resetDraftFromCurrent()
   revalidateIfStale().then(() => reconcileDraft())

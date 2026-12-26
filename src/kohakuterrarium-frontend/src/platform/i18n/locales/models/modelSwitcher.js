@@ -49,6 +49,8 @@ export default {
       "Default of the model; type a length for new creatures to start with another.",
     "switcher.alsoForNew": "Also for new creatures",
     "switcher.savedForNew": "New creatures start with {model}",
+    "switcher.forNewAlready":
+      "New creatures already start with {model}. To change that, choose another model and tick this again.",
     "switcher.newNotSaved": "The model for new creatures was not saved: {error}",
     "switcher.selector": "Selector",
     "switcher.use": "Use this model",
@@ -109,6 +111,7 @@ export default {
     "switcher.contextHintNew": "模型的預設值；輸入長度，讓新的生物用別的值開始。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物會用 {model}",
+    "switcher.forNewAlready": "新的生物已經在用 {model}。想改的話，先選別的模型，再勾這裡。",
     "switcher.newNotSaved": "沒有存下新生物的模型：{error}",
     "switcher.selector": "選擇器",
     "switcher.use": "使用這個模型",
@@ -169,6 +172,7 @@ export default {
     "switcher.contextHintNew": "模型的默认值；输入长度，让新的生物用别的值开始。",
     "switcher.alsoForNew": "新的生物也用它",
     "switcher.savedForNew": "新的生物会用 {model}",
+    "switcher.forNewAlready": "新的生物已经在用 {model}。想改的话，先选别的模型，再勾这里。",
     "switcher.newNotSaved": "没有保存新生物的模型：{error}",
     "switcher.selector": "选择器",
     "switcher.use": "使用这个模型",
@@ -233,6 +237,8 @@ export default {
       "モデルの既定値です。長さを入力すると、新しいクリーチャーはその長さで始まります。",
     "switcher.alsoForNew": "新しいクリーチャーにも使う",
     "switcher.savedForNew": "新しいクリーチャーは {model} を使います",
+    "switcher.forNewAlready":
+      "新しいクリーチャーはすでに {model} を使います。変えるには、別のモデルを選んでから、もう一度ここにチェックを入れてください。",
     "switcher.newNotSaved": "新しいクリーチャー用のモデルを保存できませんでした：{error}",
     "switcher.selector": "セレクター",
     "switcher.use": "このモデルを使う",
@@ -297,6 +303,8 @@ export default {
       "모델의 기본값입니다. 새 크리처가 다른 길이로 시작하게 하려면 입력하세요.",
     "switcher.alsoForNew": "새 크리처에도 사용",
     "switcher.savedForNew": "새 크리처는 {model}을(를) 사용합니다",
+    "switcher.forNewAlready":
+      "새 크리처는 이미 {model}을(를) 사용합니다. 바꾸려면 다른 모델을 고른 다음 여기를 다시 선택하세요.",
     "switcher.newNotSaved": "새 크리처의 모델을 저장하지 못했습니다: {error}",
     "switcher.selector": "선택자",
     "switcher.use": "이 모델 사용",
@@ -362,6 +370,8 @@ export default {
       "Standard des Modells; gib eine Länge ein, damit neue Kreaturen mit einer anderen starten.",
     "switcher.alsoForNew": "Auch für neue Kreaturen",
     "switcher.savedForNew": "Neue Kreaturen starten mit {model}",
+    "switcher.forNewAlready":
+      "Neue Kreaturen starten bereits mit {model}. Um das zu ändern, wähle ein anderes Modell und setze den Haken hier wieder.",
     "switcher.newNotSaved": "Das Modell für neue Kreaturen wurde nicht gespeichert: {error}",
     "switcher.selector": "Selektor",
     "switcher.use": "Dieses Modell nutzen",
