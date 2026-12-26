@@ -16,8 +16,8 @@ from kohakuterrarium.studio.manage.unattended import (
     mark_started,
     started_by,
 )
+from kohakuterrarium.studio.node.sessions.changing.remaking import renew_prompts
 from kohakuterrarium.studio.node.sessions.changing.rereading import (
-    renew_prompts,
     reread_saved,
     reread_session,
 )
