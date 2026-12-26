@@ -1,7 +1,10 @@
-import { expect, it } from "vitest"
+import { beforeAll, expect, it } from "vitest"
 
 import { translate } from "@/platform/i18n/i18n"
 import { daysText, readDays } from "@/platform/time/dayNames"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-TW"))
 
 const t = (key, params) => translate("en", key, params)
 

@@ -45,12 +45,16 @@ def test_each_account_has_its_own_and_nobody_the_shared_ones(app, tmp_path):
     alice, bob, nobody = (TestClient(app) for _ in range(3))
     for client, name in ((alice, "alice"), (bob, "bob")):
         client.post("/api/auth/login", json={"username": name, "password": "x"})
-    saved = alice.post(WHERE, json={"values": {"theme": "dark"}})
-    assert saved.json()["values"]["theme"] == "dark"
-    bob.post(WHERE, json={"values": {"theme": "light"}})
-    themes = [c.get(WHERE).json()["values"]["theme"] for c in (alice, bob, nobody)]
-    assert themes == ["dark", "light", "system"]
-    assert (tmp_path / "users" / "1" / "ui_prefs.json").is_file()
+    chosen = {"theme": "dark", "kt-locale": "ja"}
+    saved = alice.post(WHERE, json={"values": chosen}).json()["values"]
+    assert saved.items() >= chosen.items()
+    bob.post(WHERE, json={"values": {"theme": "light", "kt-locale": "de"}})
+    seen = [c.get(WHERE).json()["values"] for c in (alice, bob, nobody)]
+    assert [one["theme"] for one in seen] == ["dark", "light", "system"]
+    assert [one.get("kt-locale") for one in seen] == ["ja", "de", None]
+    for name in ("ui_prefs.json", "ui_prefs_devices.json"):
+        assert (tmp_path / "users" / "1" / name).is_file()
+        assert not (tmp_path / name).exists()
 
 
 def test_a_browser_is_known_by_its_cookie_and_not_by_its_address(app):

@@ -5,7 +5,8 @@ or the address of the page changed. A value that was set for every device stands
 user's own preferences and counts until something newer is chosen on the device.
 
 A device has one name or several: the first is its own, and the next ones say where to look
-for what was not chosen under it. What it chooses is kept under all of them.
+for what was not chosen under it. What it chooses is kept under all of them; what it only
+tells of itself, because nothing is known of it yet, is no choice of the computer it is on.
 """
 
 import json
@@ -26,8 +27,15 @@ from kohakuterrarium.studio.identity.ui_prefs.shared import (
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
-# What was chosen last on the computer that KT runs on, in whichever browser.
+# What was chosen last on the computer that KT runs on, in whichever browser. A phone or
+# tablet can have an address of this computer too (a cable, a tunnel, an app with its own
+# KT), and has a look of its own.
 THIS_COMPUTER = "computer"
+_AT_THIS_COMPUTER = {
+    "desktop": THIS_COMPUTER,
+    "tablet": f"{THIS_COMPUTER}:tablet",
+    "phone": f"{THIS_COMPUTER}:phone",
+}
 # Those that changed something last stay.
 MOST_DEVICES = 200
 
@@ -45,6 +53,11 @@ class Look(NamedTuple):
 
 def devices_path(user_id: int | None = None) -> Path:
     return ui_prefs_path(user_id).with_name("ui_prefs_devices.json")
+
+
+def at_this_computer(screen: str) -> str:
+    """The name of what has an address of this computer, by its kind of screen."""
+    return _AT_THIS_COMPUTER[screen]
 
 
 def load_for(
@@ -66,15 +79,23 @@ def load_for(
 
 def here(user_id: int | None = None) -> dict[str, Any]:
     """The preferences as the computer that KT runs on has them (blocking)."""
-    return load_for((THIS_COMPUTER,), user_id).values
+    kept = _read(devices_path(user_id))
+    names = (name for name in _AT_THIS_COMPUTER.values() if name in kept)
+    return load_for((next(names, THIS_COMPUTER),), user_id).values
 
 
 def save_for(
-    names: Sequence[str], values: dict[str, Any], user_id: int | None = None
+    names: Sequence[str],
+    values: dict[str, Any],
+    user_id: int | None = None,
+    *,
+    told: bool = False,
 ) -> dict[str, Any]:
     """Keep ``values``, each where it belongs; returns all preferences of the device.
 
     None drops a choice. What belongs to a device without a name is only given back.
+    ``told``: the browser has these and nobody chose them now, so they only fill what is
+    missing under its own name.
     """
     now = time.time_ns() // 1_000_000
     own = {k: [v, now] for k, v in values.items() if is_of_the_device(k)}
@@ -82,8 +103,10 @@ def save_for(
         save_prefs(rest, user_id=user_id)
     if not names:
         return _seen(load_prefs(user_id), own)
-    if own:
-        _change(user_id, dict.fromkeys(names, own))
+    shared = _AT_THIS_COMPUTER.values() if told else ()
+    keep = [name for name in names if name not in shared]
+    if own and keep:
+        _change(user_id, dict.fromkeys(keep, own), only_missing=told)
     return load_for(names, user_id).values
 
 
@@ -94,8 +117,10 @@ def merge_devices(source: int | None, target: int | None) -> None:
         _change(target, theirs)
 
 
-def _change(user_id: int | None, news: dict[str, _Choices]) -> None:
-    """Add ``news``; of two choices the newer one stays."""
+def _change(
+    user_id: int | None, news: dict[str, _Choices], *, only_missing: bool = False
+) -> None:
+    """Add ``news``; of two choices the newer one stays, or the one that is there."""
     path = devices_path(user_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     with alone(path):
@@ -105,7 +130,8 @@ def _change(user_id: int | None, news: dict[str, _Choices]) -> None:
                 devices[device] = _in_common(load_prefs(user_id))
             kept = devices.setdefault(device, {})
             for key, choice in choices.items():
-                if key not in kept or choice[1] >= kept[key][1]:
+                is_newer = key in kept and choice[1] >= kept[key][1]
+                if key not in kept or (is_newer and not only_missing):
                     kept[key] = choice
         text = json.dumps(_last_ones(devices), ensure_ascii=False, sort_keys=True)
         write_atomic(path, text.encode("utf-8"), keep_access=True)
@@ -114,7 +140,7 @@ def _change(user_id: int | None, news: dict[str, _Choices]) -> None:
 
 def _last_ones(devices: dict[str, _Choices]) -> dict[str, _Choices]:
     def changed_at(device: str) -> float:
-        if device == THIS_COMPUTER:
+        if device in _AT_THIS_COMPUTER.values():
             return float("inf")
         return max((at for _, at in devices[device].values()), default=0)
 
@@ -170,6 +196,7 @@ __all__ = [
     "Look",
     "MOST_DEVICES",
     "THIS_COMPUTER",
+    "at_this_computer",
     "devices_path",
     "here",
     "load_for",

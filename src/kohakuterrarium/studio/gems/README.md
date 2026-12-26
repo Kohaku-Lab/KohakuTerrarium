@@ -54,6 +54,13 @@ gems/
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
   Of the texts of earlier wakes `wake_text.shorter` leaves out the list and what ran then.
+- `host/session.py` makes the creature of the saved session anew from its present files
+  (`take_files` of `studio/node/sessions/changing/remaking.py`) whenever it loads the session, and has it loaded
+  again for that after an hour's pause (`follow_files`). `GemState.files_seen` is the state of the files
+  it was last made of. What was picked in the session stays; files that cannot be used change nothing and the
+  next wake says so.
+- The creature and the session follow a new name (`GemState.called`). `record/names.py` gives the present name for
+  a former one, for the lists that say who started a session.
 - A missed time within `EARLY_S` before the first one of a day is that one: `GemState.early_at`
   notes it, and the slot does not come again.
 - Every time that a Gems is told is by the clock of its user (`timezone`): what is told in

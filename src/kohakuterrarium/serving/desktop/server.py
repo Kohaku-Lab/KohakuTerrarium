@@ -35,6 +35,7 @@ from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
 
+explained_text = deferred("kohakuterrarium.utils.install.trouble:explained_text")
 refresh_installed_shims = deferred(
     "kohakuterrarium.hosting.installs.shims:refresh_installed_shims"
 )
@@ -212,7 +213,8 @@ def _serve_shell(
     except (Exception, SystemExit) as exc:
         logger.exception("Desktop server startup failed")
         try:
-            _publish_state(state_path, status="error", error=str(exc))
+            said = explained_text(exc) or str(exc)
+            _publish_state(state_path, status="error", error=said)
         except OSError:
             pass
         mark_startup(

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { createTempo } from "@/features/looks/play/tempo"

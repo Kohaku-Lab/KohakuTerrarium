@@ -383,6 +383,7 @@ through any more. Such a test waits with `page.wait_for_timeout` or has no liste
 | `server/test_settings.py` | HTTP+WS: the configuration surface: identity/profiles/keys, MCP registry, default-model, UI prefs, native-tool & plugin options |
 | `page/test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → connection ends with a message under way → server killed and started again under the open page |
 | `command/test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
+| `command/test_kt_not_whole.py` | a checkout is pulled and not installed again: every door names the library that is missing or too old, and the command that brings it |
 | `page/test_machines_page.py` | the page Machines in Chromium: a Gems frames the switch → a port in use → another port → the copied command run by a second `kt` → off → on, at the width of a phone too |
 | `machines/test_join.py` | multi-node, real processes: machines join by the switch, are away while it is off with their creatures at work, come back, also after a restart; `--mode lab-host` wins |
 | `machines/test_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |

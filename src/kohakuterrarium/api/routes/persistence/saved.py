@@ -45,6 +45,7 @@ from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.lists.kept import (
+    call_starters,
     kept_names,
     raised_in,
     raised_now,
@@ -331,6 +332,7 @@ def _list_via_index(
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
+    call_starters(result.get("sessions", []), *(folder for folder, _ in listed))
     records = [Records.at(session_dir) for session_dir, _owner in listed]
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.

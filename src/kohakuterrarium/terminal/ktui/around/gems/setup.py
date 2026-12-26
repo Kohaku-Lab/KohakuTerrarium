@@ -437,9 +437,9 @@ ITEMS = (
     Item("name", "Name", lambda _, v: v["name"], _typed("name", "Its name")),
     Item(
         "purpose",
-        "What it is for",
+        "What it is for, and who it is",
         lambda _, v: v["purpose"],
-        _typed("purpose", "What it is for"),
+        _typed("purpose", "What it is for, who it is and how it speaks"),
     ),
     Item("model", "Model", lambda _, v: v["model"] or say("The default model"), _model),
     Item(

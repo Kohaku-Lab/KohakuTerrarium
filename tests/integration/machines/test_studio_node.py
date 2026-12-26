@@ -28,7 +28,7 @@ from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.setup.detect import logins

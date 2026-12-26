@@ -246,16 +246,25 @@ describe("uiPrefs of a device", () => {
     })
 
     await ensureUIPrefsLoaded()
-    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(5000)
 
-    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledTimes(1)
-    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledWith({
+    const told = {
       theme: "light",
       "kt.looks": "0",
       "kt.textSizes": { chat: 1.2 },
       "kt.attention.attentionSound": true,
       "kt.rail.width": "300",
-    })
+    }
+    expect(settingsAPI.updateUIPrefs.mock.calls).toEqual([[told, { told: true }]])
+  })
+
+  it("does not bring back what another page of the browser took away", async () => {
+    setHybridPref("kt.density.override", "compact")
+    await vi.advanceTimersByTimeAsync(5000)
+    localStorage.removeItem("kt.density.override")
+    window.dispatchEvent(new StorageEvent("storage", { key: "kt.density.override" }))
+    expect(getHybridPrefSync("kt.density.override")).toBe(null)
+    expect(readLocalPref("kt.density.override")).toBe(null)
   })
 
   it("gives a browser back what it lost, also to who has read before", async () => {

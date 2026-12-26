@@ -1,8 +1,10 @@
 """Public API for building and running agent systems with KohakuTerrarium."""
 
+import functools
 import importlib
 import os
 import sys
+import warnings
 from importlib.machinery import PathFinder
 
 
@@ -125,15 +127,33 @@ __all__ = [
 ]
 
 
+@functools.cache
+def _warn_of_old_libraries() -> None:
+    """Warn whoever uses a checkout that asks for newer libraries than it has."""
+    checkout = importlib.import_module("kohakuterrarium.utils.install.checkout")
+    if checkout.asks_anew():
+        trouble = importlib.import_module("kohakuterrarium.utils.install.trouble")
+        if lines := trouble.outdated_lines():
+            warnings.warn("\n".join(lines), RuntimeWarning, stacklevel=3)
+
+
 def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    if module_path.startswith("kohakuterrarium.terrarium"):
-        hooks = importlib.import_module("kohakuterrarium.studio.hooks")
-        hooks.register_group_hooks()
-    module = importlib.import_module(module_path)
-    value = module if name in {"errors", "validate"} else getattr(module, name)
+    _warn_of_old_libraries()
+    try:
+        if module_path.startswith("kohakuterrarium.terrarium"):
+            hooks = importlib.import_module("kohakuterrarium.studio.hooks")
+            hooks.register_group_hooks()
+        module = importlib.import_module(module_path)
+        value = module if name in {"errors", "validate"} else getattr(module, name)
+    except Exception as error:
+        trouble = importlib.import_module("kohakuterrarium.utils.install.trouble")
+        if not (said := trouble.explained_text(error)):
+            raise
+        errors = importlib.import_module("kohakuterrarium.errors")
+        raise errors.InstallNotWholeError(said) from error
     globals()[name] = value
     return value
 

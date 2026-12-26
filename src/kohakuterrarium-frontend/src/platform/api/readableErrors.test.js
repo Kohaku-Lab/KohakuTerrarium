@@ -1,9 +1,12 @@
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, expect, it } from "vitest"
+import { afterEach, beforeAll, expect, it } from "vitest"
 
 import { RequestError, createClient } from "@/platform/api/client"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(["ja", "zh-TW"].map(loadLocale)))
 
 afterEach(() => document.documentElement.removeAttribute("lang"))
 

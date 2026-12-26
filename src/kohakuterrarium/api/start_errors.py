@@ -7,9 +7,11 @@ from fastapi import HTTPException
 
 from kohakuterrarium.errors import KTError, NotFoundError, error_text
 from kohakuterrarium.packages.installed.at_fault import with_package
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+explained_text = deferred("kohakuterrarium.utils.install.trouble:explained_text")
 
 
 @contextmanager
@@ -22,7 +24,9 @@ def reasons_told() -> Iterator[None]:
         raise
     except Exception as error:
         logger.error("Start failed", error=str(error), exc_info=True)
-        said = with_package(error, error_text(error) or type(error).__name__)
+        said = explained_text(error) or with_package(
+            error, error_text(error) or type(error).__name__
+        )
         raise HTTPException(500, said) from error
 
 

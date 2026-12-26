@@ -51,7 +51,7 @@ LABELS = {
     "computer-places.network": "Internet",
     "computer-places.project_folder": "Project folder",
     "gems.name": "Name",
-    "gems.purpose": "What it is for",
+    "gems.purpose": "What it is for, and who it is",
     "gems.model": "Model",
     "gems.looks_after": "Pay special attention to",
     "gems.creature": "Made from",

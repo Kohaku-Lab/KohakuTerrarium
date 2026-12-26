@@ -76,13 +76,17 @@
   unicode-bidi: plaintext;
 }
 
+/* A button with a colour of its own keeps it. */
+:where(.kt-chat-composer__shell, .kt-chat-composer__chip) button {
+  background: transparent;
+  color: inherit;
+}
+
 .kt-chat-composer__shell button,
 .kt-chat-composer__chip button {
   min-width: 2rem;
   min-height: 2rem;
   border: 0;
-  background: transparent;
-  color: inherit;
   cursor: pointer;
 }
 

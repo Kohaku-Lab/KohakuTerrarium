@@ -26,7 +26,9 @@ export default {
     "gems.setup.lengthWhole": "As long as the model can hold",
     "gems.setup.lengthHint":
       "Every wake reads the whole conversation again, so a shorter one costs less. Older parts are summed up, earlier with a model that holds less; its memory and its list stay.",
-    "gems.setup.purpose": "What it is for",
+    "gems.setup.purpose": "What it is for, and who it is",
+    "gems.setup.purposeHint":
+      "Its character and how it speaks belong here too, such as: A little proud, short answers, but always finishes what it starts.",
     "gems.setup.purposeStart": "Look after this KT. Find what could be better, and do it.",
     "gems.setup.attention": "Pay special attention to",
     "gems.setup.attentionNone": "nothing in particular",
@@ -104,7 +106,9 @@ export default {
     "gems.setup.lengthWhole": "模型裝得下多少就留多少",
     "gems.setup.lengthHint":
       "它每次醒來都會重讀整段對話，短一點比較省。較舊的部分會整理成摘要，模型裝不下這麼多時會更早整理；記憶和清單都留著。",
-    "gems.setup.purpose": "要它做什麼",
+    "gems.setup.purpose": "要它做什麼、它是誰",
+    "gems.setup.purposeHint":
+      "個性和講話方式也寫在這裡，例如：有點傲嬌，回話很短，但交代的事一定做完。",
     "gems.setup.purposeStart": "顧好這個 KT，找出能變好的地方，然後去做。",
     "gems.setup.attention": "特別留意",
     "gems.setup.attentionNone": "沒有特別指定",
@@ -180,7 +184,9 @@ export default {
     "gems.setup.lengthWhole": "模型装得下多少就留多少",
     "gems.setup.lengthHint":
       "它每次醒来都会重读整段聊天记录，短一点比较省。较旧的部分会整理成摘要，模型装不下这么多时会更早整理；记忆和清单都留着。",
-    "gems.setup.purpose": "要它做什么",
+    "gems.setup.purpose": "它的任务和个性",
+    "gems.setup.purposeHint":
+      "它的个性和说话方式也写在这里，比如：有点傲娇，话不多，但开了头的事一定做完。",
     "gems.setup.purposeStart": "照看好这个 KT，找出能变好的地方，然后去做。",
     "gems.setup.attention": "特别留意",
     "gems.setup.attentionNone": "没有特别指定",
@@ -257,7 +263,9 @@ export default {
     "gems.setup.lengthWhole": "モデルに入るだけ",
     "gems.setup.lengthHint":
       "起きるたびに会話をすべて読み直すので、短いほど安く済みます。古い部分は要約され、容量の小さいモデルではもっと早く要約されます。メモリとリストは残ります。",
-    "gems.setup.purpose": "してほしいこと",
+    "gems.setup.purpose": "役目と性格",
+    "gems.setup.purposeHint":
+      "性格や話し方もここに書きます。例：ちょっとプライドが高くて返事は短め、でも始めたことは必ずやり遂げる。",
     "gems.setup.purposeStart": "この KT を見守り、よくできるところを見つけて、実行してください。",
     "gems.setup.attention": "特に気にかけるもの",
     "gems.setup.attentionNone": "指定なし",
@@ -335,7 +343,9 @@ export default {
     "gems.setup.lengthWhole": "모델이 담을 수 있는 만큼",
     "gems.setup.lengthHint":
       "깨어날 때마다 대화 전체를 다시 읽으므로 짧을수록 비용이 적게 듭니다. 오래된 부분은 요약되며, 담을 수 있는 양이 적은 모델에서는 더 일찍 요약됩니다. 메모리와 목록은 그대로 남습니다.",
-    "gems.setup.purpose": "맡길 일",
+    "gems.setup.purpose": "맡길 일과 성격",
+    "gems.setup.purposeHint":
+      "성격과 말투도 여기에 적습니다. 예: 조금 도도하고 대답은 짧지만, 시작한 일은 꼭 끝낸다.",
     "gems.setup.purposeStart": "이 KT를 돌보고, 더 나아질 수 있는 점을 찾아 실행해 주세요.",
     "gems.setup.attention": "특별히 신경 쓸 것",
     "gems.setup.attentionNone": "따로 정하지 않음",
@@ -415,7 +425,9 @@ export default {
     "gems.setup.lengthWhole": "So lang, wie das Modell es fasst",
     "gems.setup.lengthHint":
       "Bei jedem Aufwachen liest es das ganze Gespräch neu, ein kürzeres kostet also weniger. Ältere Teile werden zusammengefasst, bei einem kleineren Modell früher; Gedächtnis und Liste bleiben.",
-    "gems.setup.purpose": "Wofür es da ist",
+    "gems.setup.purpose": "Aufgabe und Charakter",
+    "gems.setup.purposeHint":
+      "Auch sein Charakter und seine Art zu sprechen gehören hierher, zum Beispiel: Ein bisschen stolz, antwortet knapp, bringt aber immer zu Ende, was es anfängt.",
     "gems.setup.purposeStart":
       "Kümmere dich um dieses KT. Finde, was besser sein könnte, und tu es.",
     "gems.setup.attention": "Besonders beachten",

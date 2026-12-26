@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createGenerator } from "unocss"
 import { expect, it } from "vitest"
 

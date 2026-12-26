@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** The noun after a number says one thing for 1 and several for 2; a creature is never called an agent. */
 
 import { beforeAll, describe, expect, it } from "vitest"

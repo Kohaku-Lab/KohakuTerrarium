@@ -5,6 +5,7 @@ released automatically when a process exits.
 """
 
 import os
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,10 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.found_at import refused
 
 logger = get_logger(__name__)
+
+# How long somebody who writes for a moment is waited for, and between two looks.
+_BRIEF_WAIT = 10.0
+_PAUSE = 0.02
 
 
 def unique_lock_authorities(targets: list[Path], suffix: str) -> list[str]:
@@ -31,19 +36,27 @@ def unique_lock_authorities(targets: list[Path], suffix: str) -> list[str]:
     return [by_lock[key] for key in sorted(by_lock)]
 
 
-def acquire_writer_lock(path: str) -> FileLock:
+def acquire_writer_lock(path: str, *, brief: bool = False) -> FileLock:
     """Acquire the writer lock for session ``path``.
 
     Return the held lock for release at store close. If another writer owns it,
     raise :class:`SessionLockedError` with the holder's name and process identifier. A
     holder in this same process is reported as such: the message points at the
     live session rather than at a second instance that does not exist.
+
+    ``brief``: it is given back within a moment, by the thread that takes it. Whoever
+    wants the lock meanwhile waits here for that instead of being refused.
     """
-    lock = FileLock(path + ".lock")
+    lock = FileLock(path + ".lock", brief=brief)
     try:
-        lock.acquire()
+        _acquire_after_brief(lock)
     except FileLockBusy as exc:
         holder = exc.holder_pid
+        if lock.is_held_briefly():
+            raise SessionLockedError(
+                f"Session is being changed: {path}. Try again in a moment.",
+                holder_pid=holder,
+            ) from exc
         if holder is not None and holder == os.getpid():
             raise SessionLockedError(
                 f"Session is open in this process (pid {holder}): {path}. "
@@ -56,6 +69,22 @@ def acquire_writer_lock(path: str) -> FileLock:
             holder_pid=holder,
         ) from exc
     return lock
+
+
+def _acquire_after_brief(lock: FileLock) -> None:
+    """Take ``lock``; one that is held for a moment is waited for (requires blocking)."""
+    end = time.monotonic() + _BRIEF_WAIT
+    was_brief = True
+    while True:
+        try:
+            return lock.acquire()
+        except FileLockBusy:
+            # Who has just taken it has not noted yet how long: it is looked at twice.
+            is_brief = lock.is_held_briefly()
+            if not (is_brief or was_brief) or time.monotonic() > end:
+                raise
+            was_brief = is_brief
+        time.sleep(_PAUSE)
 
 
 def is_open_elsewhere(path: str | Path) -> bool:

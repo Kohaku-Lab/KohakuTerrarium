@@ -1,7 +1,7 @@
 /** The Drives in the settings, against a machine that keeps what is saved. */
 
 import { flushPromises, mount } from "@vue/test-utils"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import ElementPlus, { ElMessage } from "element-plus"
 
@@ -36,6 +36,9 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => ({
 
 import DriveSettingsPanel from "./DriveSettingsPanel.vue"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-CN"))
 
 const at = (panel, name) => panel.find(`[data-test="${name}"]`)
 const isOn = (panel, name) => at(panel, name).classes("is-checked")

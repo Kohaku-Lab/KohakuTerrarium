@@ -3,6 +3,7 @@
     <label class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.purpose") }}</span>
       <el-input v-model="draft.purpose" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" data-test="gem-purpose" />
+      <span :class="HINT">{{ t("gems.setup.purposeHint") }}</span>
     </label>
     <div class="flex flex-col gap-1.5">
       <button type="button" class="kt-tap-around self-start max-w-full flex items-center gap-1.5 text-left" :aria-expanded="open" data-test="gem-attention" @click="open = !open">
@@ -42,7 +43,7 @@ import { nameOf } from "@/features/gems/model/diary"
 import { HINT, LABEL } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What the Gem is for: its purpose, and folders to pay special attention to. */
+/** What the Gem is for and who it is, and folders to pay special attention to. */
 const props = defineProps({
   projects: { type: Array, required: true },
   // Whether KT has told its projects.

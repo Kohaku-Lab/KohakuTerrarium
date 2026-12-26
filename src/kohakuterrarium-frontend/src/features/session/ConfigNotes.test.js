@@ -1,11 +1,14 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { computed, defineComponent, h, nextTick, ref } from "vue"
 
 import ConfigNotes from "./ConfigNotes.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-TW"))
 
 const FILE = "C:\\Users\\me\\bots\\alice\\config.yaml: "
 const SLIP = {

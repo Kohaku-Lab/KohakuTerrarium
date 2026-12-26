@@ -181,6 +181,11 @@ function flushOnHide() {
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("pagehide", flushOnHide)
+  // Another page of this browser chose something later than this one.
+  window.addEventListener("storage", ({ key }) => {
+    backendCache.delete(key)
+    pending.delete(key)
+  })
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushOnHide()
   })
@@ -220,22 +225,26 @@ const among = (names) => (key) =>
  * Tell the server, which knows nothing of this device yet, all that the browser keeps of
  * `names`; one with a dot at its end is a beginning. It keeps what comes with `values` too.
  */
-function tellAll(names, values) {
+async function tellAll(names, values) {
   if (!hasLocalStorage()) return
   for (const key of Object.keys(values).filter(among(names)))
     if (values[key] != null && readLocalPref(key) == null)
       writeLocalPref(key, asStored(values[key]))
+  const told = {}
   for (const key of Object.keys(localStorage).filter(among(names))) {
     if (pending.has(key)) continue
     try {
-      const value = asTold(readLocalPref(key))
-      backendCache.set(key, value)
-      pending.set(key, value)
+      told[key] = asTold(readLocalPref(key))
+      backendCache.set(key, told[key])
     } catch {
       /* What cannot be read is lost to the page as well. */
     }
   }
-  scheduleBackendFlush()
+  try {
+    await server.updateUIPrefs(told, { told: true })
+  } catch {
+    /* The server still knows nothing then, and the next start tells it. */
+  }
 }
 
 /**
@@ -289,7 +298,7 @@ export async function ensureUIPrefsLoaded(opts = {}) {
         takeEverywhere(values)
         // Who has read already did so without them.
         const back = Object.keys(values).filter((key) => readLocalPref(key) == null)
-        if (data?.is_new) tellAll(names, values)
+        if (data?.is_new) void tellAll(names, values)
         if (back.length) for (const listener of [...listeners]) listener(back)
         return values
       })

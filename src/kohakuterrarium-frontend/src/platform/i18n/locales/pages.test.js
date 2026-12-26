@@ -3,7 +3,7 @@
 import { mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { describe, expect, it, vi } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import drives from "./sessions/drives"
 import library from "./shell/library"
@@ -59,6 +59,9 @@ import InspectorHeader from "@/features/shell/tabs/kinds/inspector/InspectorHead
 import PlaceholderTab from "@/features/shell/tabs/kinds/PlaceholderTab.vue"
 import StatsTab from "@/features/shell/tabs/kinds/StatsTab.vue"
 import { SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("ko"))
 
 const SOURCES = import.meta.glob(
   [

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { columnsOf, waysOf } from "@/features/studio/design/team/stage/places"

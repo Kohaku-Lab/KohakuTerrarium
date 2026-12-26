@@ -4,7 +4,7 @@ With accounts each has their own, without them all callers share them. What belo
 device, such as the theme and the sizes, is read and kept for the device that asks.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -21,11 +21,15 @@ from kohakuterrarium.studio.identity.ui_prefs import (
 
 router = Router()
 
+Screen = Literal["desktop", "tablet", "phone"]
+
 
 class UIPrefsUpdateRequest(BaseModel):
-    """Carry UI preference keys and replacement values."""
+    """Preferences by name; ``told``: what the browser has, not what was chosen now."""
 
     values: dict[str, Any] = Field(default_factory=dict)
+    told: bool = False
+    screen: Screen = "desktop"
 
 
 @router.get("/ui-prefs")
@@ -33,6 +37,7 @@ async def get_ui_prefs(
     request: Request,
     response: Response,
     known: bool = False,
+    screen: Screen = "desktop",
     user: User | None = Depends(get_optional_user),
 ):
     """Return the preferences as the device that asks has them.
@@ -41,7 +46,7 @@ async def get_ui_prefs(
     ``is_new``: nothing is kept for the device, so the page tells what it has of
     ``of_the_device``, names of which one with a dot at its end is a beginning.
     """
-    names = known_device(request, response)
+    names = known_device(request, response, screen)
     look = await run_in_io_executor(
         load_for, names, user.id if user else None, is_known=known
     )
@@ -60,9 +65,13 @@ async def update_ui_prefs(
     user: User | None = Depends(get_optional_user),
 ):
     """Keep preferences, those of a device for the device that asks."""
-    names = known_device(request, response)
+    names = known_device(request, response, req.screen)
     return {
         "values": await run_in_io_executor(
-            save_for, names, req.values or {}, user.id if user else None
+            save_for,
+            names,
+            req.values or {},
+            user.id if user else None,
+            told=req.told,
         )
     }

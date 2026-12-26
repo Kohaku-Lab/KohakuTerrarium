@@ -5,12 +5,16 @@ import importlib
 import importlib.metadata as metadata
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from kohakuterrarium.utils.install.kind import NAME, started_by
+from kohakuterrarium.utils.install.kind import NAME, checkout_folder, started_by
 
+try:
+    from kohakuterrarium.utils.file.text.toml import tomllib
+except ImportError:  # Python 3.10, and it can be what is missing
+    tomllib = None
 try:
     from packaging.requirements import InvalidRequirement, Requirement
     from packaging.utils import canonicalize_name
@@ -62,8 +66,21 @@ def _is_whole(package: metadata.Distribution) -> bool:
     return True
 
 
-def _needs(package: metadata.Distribution, extras: set[str]) -> Iterator[Requirement]:
-    for text in package.requires or ():
+def _asked_by_kt(own: metadata.Distribution) -> list[str]:
+    """What KT asks for. What an installer wrote down of a checkout is as old as that
+    install, so there the file of the checkout says it."""
+    folder = checkout_folder()
+    if folder is not None and tomllib is not None:
+        try:
+            text = (folder / "pyproject.toml").read_text(encoding="utf-8")
+            return tomllib.loads(text)["project"]["dependencies"]
+        except (OSError, ValueError, KeyError):
+            pass
+    return own.requires or []
+
+
+def _needs(texts: Iterable[str], extras: set[str]) -> Iterator[Requirement]:
+    for text in texts:
         try:
             need = Requirement(text)
         except InvalidRequirement:
@@ -149,7 +166,8 @@ def faults() -> list[Fault]:
     waiting: list[tuple[metadata.Distribution, set[str]]] = [(own, set())]
     while waiting:
         parent, extras = waiting.pop()
-        for need in _needs(parent, extras):
+        asked = _asked_by_kt(own) if parent is own else parent.requires or []
+        for need in _needs(asked, extras):
             key = (canonicalize_name(need.name), ",".join(sorted(need.extras)))
             if key in seen:
                 continue
@@ -171,4 +189,33 @@ def faults() -> list[Fault]:
     )
 
 
-__all__ = ["DAMAGED", "MISSING", "MOVED", "NEWER", "UNFIT", "Fault", "faults"]
+def outdated() -> list[Fault]:
+    """The libraries too old for what a checkout asks for since KT was installed from it.
+
+    Reads only what changed since then, so that it can be asked at every start.
+    """
+    own = _installed(NAME)
+    if own is None or Requirement is None or checkout_folder() is None:
+        return []
+    known = {str(need) for need in _needs(own.requires or [], set())}
+    found = []
+    for need in _needs(_asked_by_kt(own), set()):
+        if str(need) in known or (package := _installed(need.name)) is None:
+            continue
+        version = package.version
+        fits = need.specifier.contains(version, prereleases=True)
+        if not fits and not _is_newer(need, version):
+            found.append(Fault(need.name, UNFIT, version, str(need.specifier)))
+    return found
+
+
+__all__ = [
+    "DAMAGED",
+    "MISSING",
+    "MOVED",
+    "NEWER",
+    "UNFIT",
+    "Fault",
+    "faults",
+    "outdated",
+]

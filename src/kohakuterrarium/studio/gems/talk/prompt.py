@@ -58,6 +58,7 @@ _FIGURE = """
 itself. When you feel like it, `figure` in a kt_work call you make anyway has it show
 something until you wake again, how the wake went or your mood: {acts}. Never make a
 call for it alone."""
+_PURPOSE = "What you are for and who you are, in the words of your user:"
 _TEXT = """\
 ## Your life as a Gems
 
@@ -181,7 +182,7 @@ def prompt(
     return _TEXT.format(
         name=gem.name,
         rhythm=RHYTHM[gem.settings.rhythm],
-        purpose=f"\nWhat you are for: {gem.purpose.strip()}\n" if gem.purpose else "",
+        purpose=f"\n{_PURPOSE} {gem.purpose.strip()}\n" if gem.purpose else "",
         reach=_REACH.format(
             files=_FILES if everywhere else _ACCOUNT_FILES,
             places=_ATTENTION.format(places=places) if places else "",
