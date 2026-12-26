@@ -126,6 +126,29 @@ async def test_a_resume_right_after_gives_one_turn(busy, stop, who):
     assert (await manager.get_drive(record.drive_id)).status is DriveStatus.ACTIVE
 
 
+@pytest.mark.parametrize("by_user", [True, False])
+async def test_only_a_stop_by_the_user_pauses_a_drive_that_waits(busy, by_user):
+    # The faults: a stopped creature starts again by itself, and a drive stays paused
+    # because KT ended.
+    manager, record, worker, llm, chat = busy
+    if by_user:
+        worker.agent.interrupt()
+    else:
+        await worker.agent.stop()
+    llm.release.set()
+    await asyncio.gather(chat, return_exceptions=True)
+
+    async def settled():
+        return "admitted" not in await _states(manager, record)
+
+    await _until(settled)
+    await manager.dispatcher.dispatch_once()
+    await manager.dispatcher.drain()
+    assert llm.call_count == 0
+    status = (await manager.get_drive(record.drive_id)).status
+    assert status is (DriveStatus.PAUSED if by_user else DriveStatus.ACTIVE)
+
+
 async def test_other_work_in_the_queue_stays(busy):
     manager, record, worker, llm, chat = busy
     other = asyncio.create_task(worker.agent.run("second question"))

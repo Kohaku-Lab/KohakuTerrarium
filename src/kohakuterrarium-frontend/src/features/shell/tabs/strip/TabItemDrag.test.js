@@ -37,7 +37,6 @@ let tabs
 let wrapper
 let content
 let restorePoint
-let restoreRaf
 
 function stubTab(el) {
   el.getBoundingClientRect = () => ({

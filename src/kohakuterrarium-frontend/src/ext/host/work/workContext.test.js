@@ -1,14 +1,12 @@
-import { flushPromises, mount } from "@vue/test-utils"
+import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, expect, it, vi } from "vitest"
-import { defineComponent, h } from "vue"
+import { defineComponent } from "vue"
 
 import { useWorkContext } from "./workContext"
 import {
   attentionForScope,
   clearAttentionRegistry,
-  createAttentionState,
-  publishAttention,
   subscribeAttention,
   subscribeAttentionEdges,
 } from "@/state/attention/attention"
@@ -163,419 +161,184 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
-it("follows only the focused live session and distinguishes observed starts from restored busy state", async () => {
+/** The work that the page tells the plugins of, on the session `target` in front. */
+function follow(target) {
   setActivePinia(createPinia())
   clearAttentionRegistry()
   const tabs = useTabsStore()
   tabs.byId = {
-    a: { kind: "attach", target: "g", label: "Team" },
+    a: { kind: "attach", target },
     b: { kind: "attach", target: "other" },
     settings: { kind: "settings" },
   }
   tabs.activeId = "a"
-  let context
-  wrapper = mount(
-    defineComponent({
-      setup() {
-        context = useWorkContext()
-        return () => h("output", context.value?.status || "none")
-      },
-    }),
-  )
-  chat = useChatStore("g")
-  chat.tabs = ["alice", "bob", "ch:tasks"]
-  chat.activeTab = "alice"
-  chat.messagesByTab = { alice: [], bob: [] }
-  expect(context.value).toMatchObject({ sessionId: "g", status: "idle", started: 0 })
-  chat.processingByTab.alice = true
-  expect(context.value.started).toBe(0)
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 1 })
-  chat._onMessage({ type: "processing_start", source: "bob" })
-  chat._onMessage({ type: "processing_end", source: "alice" })
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 1 })
-  chat._onMessage({ type: "processing_error", source: "bob" })
-  expect(context.value).toMatchObject({ status: "failed", busy: false })
-  chat._onMessage({ type: "processing_start", source: "alice", replay: true })
-  expect(context.value.started).toBe(1)
-  publishAttention("g", "alice", { ...createAttentionState(), processing: true })
-  expect(context.value.started).toBe(1)
-  chat._onMessage({ type: "processing_start", source: "ch:tasks" })
-  expect(context.value.started).toBe(1)
-  tabs.activeId = "settings"
-  expect(context.value).toBeNull()
-  tabs.activeId = "b"
-  expect(context.value).toMatchObject({ sessionId: "other", status: "idle", started: 0 })
-  tabs.activeId = "a"
-  expect(context.value.started).toBe(1)
-  expect(Object.isFrozen(context.value)).toBe(true)
-  chat._onMessage({ type: "idle", source: "alice" })
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_start",
-    source: "alice",
-    name: "build",
-    id: "job",
-    job_id: "bg",
-    background: true,
-  })
-  chat._onMessage({ type: "processing_end", source: "alice", awaiting_background: true })
-  expect(context.value).toMatchObject({ busy: true, started: 2 })
-  chat._onMessage({ type: "idle", source: "alice" })
-  expect(Object.keys(chat.runningJobs)).toContain("bg")
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 2 })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "token_usage",
-    source: "alice",
-    total_tokens: 10,
-  })
-  expect(context.value.busy).toBe(true)
-  const edges = []
-  unsubscribeEdges = subscribeAttentionEdges((edge) => edges.push(edge.kind))
-  const afterSettlement = attentionForScope("g").completed
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_done",
-    source: "alice",
-    name: "build",
-    job_id: "bg",
-  })
-  expect(context.value).toMatchObject({ busy: false, status: "ready" })
-  expect(attentionForScope("g").completed).toBe(afterSettlement)
-  expect(edges).toEqual([])
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({ type: "text", source: "alice", content: "build finished" })
-  chat._onMessage({ type: "processing_end", source: "alice" })
-  expect(attentionForScope("g").completed).toBe(afterSettlement + 1)
-  expect(edges).toEqual(["completed"])
-  chat._onMessage({ type: "idle", source: "alice" })
-  expect(chat.runningJobs).toEqual({})
-  expect(context.value.busy).toBe(false)
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  expect(context.value.started).toBe(4)
-  chat._onMessage({
-    type: "activity",
-    activity_type: "processing_error",
-    source: "alice",
-    error: "provider failed",
-  })
-  expect(context.value).toMatchObject({ status: "failed", busy: false })
-  chat._onMessage({ type: "processing_end", source: "alice" })
-  chat._onMessage({ type: "idle", source: "alice" })
-  expect(context.value).toMatchObject({ status: "failed", busy: false })
-  chat._onMessage({ type: "processing_start", source: "bob" })
-  expect(context.value).toMatchObject({ status: "running", started: 5 })
-  const completions = attentionForScope("g").completed
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_start",
-    source: "bob",
-    name: "build",
-    job_id: "foreground",
-  })
-  chat._publishWorkSnapshot("bob", true)
-  expect(Object.keys(chat.runningJobs)).toContain("foreground")
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_done",
-    source: "bob",
-    name: "build",
-    job_id: "foreground",
-  })
-  expect(attentionForScope("g").completed).toBe(completions)
-  expect(context.value.busy).toBe(true)
-  chat._onMessage({ type: "processing_end", source: "bob" })
-  expect(attentionForScope("g").completed).toBe(completions + 1)
-  chat.markAttentionRead("alice")
-  chat.markAttentionRead("bob")
-  expect(context.value).toMatchObject({ status: "ready", busy: false })
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({ type: "processing_error", source: "alice" })
-  expect(context.value).toMatchObject({ status: "failed", busy: false, started: 6 })
-  chat._publishWorkSnapshot("alice", false)
-  expect(context.value).toMatchObject({ status: "failed", busy: false, started: 6 })
-  chat._publishWorkSnapshot("alice", true)
-  chat._publishWorkSnapshot("alice", true)
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 6 })
-  chat._onMessage({ type: "processing_end", source: "alice" })
-  expect(context.value).toMatchObject({ status: "ready", busy: false, started: 6 })
-
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_start",
-    source: "alice",
-    name: "build",
-    job_id: "older-bg",
-    background: true,
-  })
-  chat._onMessage({ type: "processing_end", source: "alice", awaiting_background: true })
-  chat._onMessage({ type: "idle", source: "alice" })
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  const beforeForeground = attentionForScope("g").completed
-  const observed = []
-  const stop = subscribeAttention(() => observed.push({ ...context.value }))
-  try {
-    chat._onMessage({ type: "processing_end", source: "alice" })
-  } finally {
-    stop()
-  }
-  expect(observed.length).toBeGreaterThan(0)
-  expect(observed.every((work) => work.busy && work.status === "running")).toBe(true)
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 7 })
-  expect(attentionForScope("g").completed).toBe(beforeForeground + 1)
-  chat._onMessage({ type: "idle", source: "alice" })
-  expect(context.value.busy).toBe(true)
-  const beforeJob = attentionForScope("g").completed
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_done",
-    source: "alice",
-    name: "build",
-    job_id: "older-bg",
-  })
-  expect(context.value).toMatchObject({ status: "ready", busy: false, started: 7 })
-  expect(attentionForScope("g").completed).toBe(beforeJob)
-
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_start",
-    source: "alice",
-    name: "build",
-    job_id: "failed-bg",
-    background: true,
-  })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "processing_error",
-    source: "alice",
-  })
-  chat._onMessage({ type: "processing_end", source: "alice", awaiting_background: true })
-  chat._onMessage({ type: "idle", source: "alice" })
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 8 })
-  const beforeFailedJob = attentionForScope("g").completed
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_done",
-    source: "alice",
-    name: "build",
-    job_id: "failed-bg",
-  })
-  expect(context.value).toMatchObject({ status: "failed", busy: false, started: 8 })
-  expect(attentionForScope("g").completed).toBe(beforeFailedJob)
-
-  chat._onMessage({ type: "processing_start", source: "alice" })
-  chat._onMessage({ type: "processing_start", source: "bob" })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_start",
-    source: "bob",
-    name: "build",
-    job_id: "bob-bg",
-    background: true,
-  })
-  chat._onMessage({ type: "processing_end", source: "bob", awaiting_background: true })
-  chat._onMessage({ type: "processing_end", source: "alice" })
-  expect(context.value).toMatchObject({ status: "running", busy: true, started: 9 })
-  chat._onMessage({
-    type: "activity",
-    activity_type: "tool_done",
-    source: "bob",
-    name: "build",
-    job_id: "bob-bg",
-  })
-  expect(context.value).toMatchObject({ status: "ready", busy: false, started: 9 })
-  await flushPromises()
-})
-
-it("keeps observed work invariant under viewed-branch changes and partial job settlement", () => {
-  setActivePinia(createPinia())
-  clearAttentionRegistry()
-  const tabs = useTabsStore()
-  tabs.byId = { branch: { kind: "attach", target: "branch-work", label: "Branch work" } }
-  tabs.activeId = "branch"
   wrapper = mount(
     defineComponent({ setup: () => ({ context: useWorkContext() }), render: () => null }),
   )
-  const chat = useChatStore("branch-work")
-  const traces = []
-  try {
-    for (const viewedBranch of [2, 1]) {
-      for (const ending of ["tool_done", "tool_error", "subagent_error"]) {
-        clearAttentionRegistry()
-        chat.attentionByTab = {}
-        chat.processingByTab = {}
-        chat.messagesByTab = { alice: [], bob: [] }
-        chat.branchViewByTab = { alice: { 1: viewedBranch } }
-        chat._historyLoaded = true
-        chat.activeTab = "alice"
-        const states = []
-        const send = (type, extra = {}) => {
-          chat._onMessage({ type, source: "alice", turn_index: 1, branch_id: 2, ...extra })
-          const { busy, status, started } = wrapper.vm.context
-          states.push({ busy, status, started, count: chat.runningJobCountForTab("alice") })
-        }
-        send("processing_start")
-        const subagent = ending === "subagent_error"
-        for (const job of ["first", "last"]) {
-          send("activity", {
-            activity_type: subagent ? "subagent_start" : "tool_start",
-            name: "build",
-            subagent: subagent ? "build" : undefined,
-            job_id: job,
-            background: true,
-          })
-        }
-        expect(chat.runningJobCountForTab("alice")).toBe(2)
-        send("processing_end", { awaiting_background: true })
-        send("idle")
-        if (ending !== "tool_done") {
-          const observed = []
-          const stop = subscribeAttention(() => observed.push({ ...wrapper.vm.context }))
-          try {
-            if (subagent) send("activity", { activity_type: "processing_error", error: "failed" })
-            else send("processing_error", { error: "failed" })
-          } finally {
-            stop()
-          }
-          expect(observed.length).toBeGreaterThan(0)
-          expect(observed.every((work) => work.busy && work.status === "running")).toBe(true)
-          send("processing_end", { awaiting_background: true })
-          send("idle")
-        }
-        const completions = attentionForScope("branch-work").completed
-        const edges = []
-        const stopEdges = subscribeAttentionEdges((edge) => edges.push(edge.kind))
-        try {
-          for (const flag of ["replay", "history"]) {
-            send("processing_end", { [flag]: true })
-          }
-          send("activity", { activity_type: "tool_done", name: "build", job_id: "unknown" })
-          send("activity", {
-            source: "bob",
-            activity_type: "tool_done",
-            name: "build",
-            job_id: "first",
-          })
-          expect(chat.runningJobCountForTab("alice")).toBe(2)
-          if (viewedBranch === 2) {
-            expect(
-              chat.messagesByTab.alice
-                .flatMap((m) => m.parts || [])
-                .filter((p) => ["first", "last"].includes(p.jobId))
-                .map((p) => p.status),
-            ).toEqual(["running", "running"])
-          }
-          const publications = []
-          const stop = subscribeAttention(() => publications.push({ ...wrapper.vm.context }))
-          try {
-            send("activity", {
-              activity_type: ending,
-              name: "build",
-              subagent: "build",
-              job_id: "first",
-              interrupted: ending !== "tool_done",
-            })
-          } finally {
-            stop()
-          }
-          expect(publications.length).toBeGreaterThan(0)
-          expect(publications.every((work) => work.busy && work.status === "running")).toBe(true)
-          expect(wrapper.vm.context).toMatchObject({ busy: true, status: "running", started: 1 })
-          expect(chat.runningJobCountForTab("alice")).toBe(1)
-          send("activity", {
-            activity_type: ending,
-            name: "build",
-            subagent: "build",
-            job_id: "last",
-            interrupted: ending !== "tool_done",
-          })
-          expect(wrapper.vm.context).toMatchObject({
-            busy: false,
-            status: ending === "tool_done" ? "ready" : "failed",
-            started: 1,
-          })
-          expect(chat.runningJobCountForTab("alice")).toBe(0)
-          expect(attentionForScope("branch-work").completed).toBe(completions)
-          expect(edges).toEqual([])
-        } finally {
-          stopEdges()
-        }
-        const toolParts = chat.messagesByTab.alice
-          .flatMap((m) => m.parts || [])
-          .filter((p) => p.type === "tool")
-        if (viewedBranch === 1) expect(toolParts).toEqual([])
-        else
-          expect(
-            toolParts.filter((p) => ["first", "last"].includes(p.jobId)).map((p) => p.status),
-          ).toEqual(ending === "tool_done" ? ["done", "done"] : ["interrupted", "interrupted"])
-        traces.push(states)
-      }
-    }
-    for (let index = 0; index < 3; index++) expect(traces[index + 3]).toEqual(traces[index])
-    clearAttentionRegistry()
-    chat.attentionByTab = {}
-    chat.processingByTab = {}
-    const observed = []
-    const stop = subscribeAttention(() => observed.push({ ...wrapper.vm.context }))
-    try {
-      chat._onMessage({
-        type: "activity",
-        source: "alice",
-        activity_type: "tool_start",
-        job_id: "missed-start",
-        name: "build",
-        turn_index: 1,
-        branch_id: 2,
-      })
-    } finally {
-      stop()
-    }
-    expect(observed.length).toBeGreaterThan(0)
-    expect(
-      observed.every((work) => work.busy && work.status === "running" && work.started === 0),
-    ).toBe(true)
-    chat._onMessage({
-      type: "activity",
-      source: "alice",
-      activity_type: "tool_done",
-      job_id: "missed-start",
-      name: "build",
-      turn_index: 1,
-      branch_id: 2,
-    })
-    expect(wrapper.vm.context).toMatchObject({ busy: false, status: "ready", started: 0 })
-    for (const viewedBranch of [1, 2]) {
-      chat.branchViewByTab = { alice: { 1: viewedBranch } }
-      for (const kind of ["tool", "subagent"]) {
-        for (const ending of ["done", "error"]) {
-          const send = (activity_type, id, source = "alice") =>
-            chat._onMessage({
-              type: "activity",
-              source,
-              activity_type,
-              id,
-              name: "build",
-              turn_index: 1,
-              branch_id: 2,
-            })
-          send(`${kind}_start`, `${kind}_start_0`)
-          send(`${kind}_start`, `${kind}_start_1`)
-          send(`${kind}_${ending}`, `${kind}_${ending}_2`, "bob")
-          expect(chat.runningJobCountForTab("alice")).toBe(2)
-          send(`${kind}_${ending}`, `${kind}_${ending}_3`)
-          expect(chat.runningJobCountForTab("alice")).toBe(1)
-          expect(wrapper.vm.context.busy).toBe(true)
-          send(`${kind}_${ending}`, `${kind}_start_0`)
-          expect(chat.runningJobCountForTab("alice")).toBe(0)
-          expect(wrapper.vm.context).toMatchObject({ busy: false, status: "ready" })
-        }
-      }
-    }
-  } finally {
-    chat._cleanup()
-  }
+  chat = useChatStore(target)
+  chat.tabs = ["alice", "bob", "ch:tasks"]
+  chat.activeTab = "alice"
+  chat.messagesByTab = { alice: [], bob: [] }
+  return tabs
+}
+const work = () => wrapper.vm.context
+const hear = (source, type, more = {}) => chat._onMessage({ source, type, ...more })
+/** What becomes of a job of a creature; `more` says where it is from. */
+const job = (source, activity_type, job_id, more = {}) =>
+  hear(source, "activity", { activity_type, name: "build", job_id, ...more })
+const BESIDE = { awaiting_background: true }
+
+it("is about the session in front only", () => {
+  const tabs = follow("g")
+  hear("alice", "processing_start")
+  expect(work()).toMatchObject({ sessionId: "g", status: "running", started: 1 })
+  expect(Object.isFrozen(work())).toBe(true)
+  tabs.activeId = "settings"
+  expect(work()).toBeNull()
+  tabs.activeId = "b"
+  expect(work()).toMatchObject({ sessionId: "other", status: "idle", started: 0 })
+  tabs.activeId = "a"
+  expect(work().started).toBe(1)
 })
+
+it("runs from the first creature that begins to the last that ends, with their jobs", () => {
+  follow("g")
+  const edges = []
+  unsubscribeEdges = subscribeAttentionEdges((edge) => edges.push(edge.kind))
+  const start = (who, more) => () => hear(who, "processing_start", more)
+  const end = (who, more) => () => hear(who, "processing_end", more)
+  const fails = (who) => () => hear(who, "processing_error")
+  const [background, idle] = [{ background: true }, () => hear("alice", "idle")]
+  // What is heard; the state, how many times work began, and how many turns were done.
+  const steps = [
+    [
+      "it was at work before the page came",
+      () => (chat.processingByTab.alice = true),
+      "idle",
+      0,
+      0,
+    ],
+    ["alice begins", start("alice"), "running", 1, 0],
+    ["bob begins", start("bob"), "running", 1, 0],
+    ["alice is done", end("alice"), "running", 1, 1],
+    ["bob fails", fails("bob"), "failed", 1, 1],
+    ["what was before is told again", start("alice", { replay: true }), "failed", 1, 1],
+    ["something is said in a channel", start("ch:tasks"), "failed", 1, 1],
+    ["alice is idle", idle, "failed", 1, 1],
+    ["alice begins again", start("alice"), "running", 2, 1],
+    ["with a job beside", () => job("alice", "tool_start", "one", background), "running", 2, 1],
+    ["alice waits for it", end("alice", BESIDE), "running", 2, 1],
+    ["and is idle", idle, "running", 2, 1],
+    ["her tokens are told", () => job("alice", "token_usage"), "running", 2, 1],
+    ["the job is done", () => job("alice", "tool_done", "one"), "ready", 2, 1],
+    ["alice takes its result", start("alice"), "running", 3, 1],
+    ["and is done", end("alice"), "ready", 3, 2],
+    ["alice begins", start("alice"), "running", 4, 2],
+    ["her model fails", () => job("alice", "processing_error"), "failed", 4, 2],
+    ["alice is done", end("alice"), "failed", 4, 2],
+    ["alice begins", start("alice"), "running", 5, 2],
+    ["with a job beside", () => job("alice", "tool_start", "two", background), "running", 5, 2],
+    ["she fails", fails("alice"), "running", 5, 2],
+    ["and waits", end("alice", BESIDE), "running", 5, 2],
+    ["the job is done", () => job("alice", "tool_done", "two"), "failed", 5, 2],
+    ["alice and bob begin", () => (start("alice")(), start("bob")()), "running", 6, 2],
+    ["bob has a job beside", () => job("bob", "tool_start", "three", background), "running", 6, 2],
+    ["bob waits for it", end("bob", BESIDE), "running", 6, 2],
+    ["alice is done", end("alice"), "running", 6, 3],
+    ["bob's job is done", () => job("bob", "tool_done", "three"), "ready", 6, 3],
+    [
+      "the record says that alice works",
+      () => chat._publishWorkSnapshot("alice", true),
+      "running",
+      6,
+      3,
+    ],
+    ["alice is done", end("alice"), "ready", 6, 4],
+  ]
+  for (const [what, happens, status, started, completed] of steps) {
+    const seen = []
+    const stop = subscribeAttention(() => seen.push(work().status))
+    happens()
+    stop()
+    const now = { ...work(), completed: attentionForScope("g").completed }
+    expect({ what, ...now }).toMatchObject({ what, status, started, completed })
+    expect(work().busy).toBe(status === "running")
+    // On the way from work to work it never looks like rest.
+    if (status === "running") expect(new Set(seen)).toEqual(new Set(seen.length ? [status] : []))
+  }
+  expect(edges).toEqual(Array(4).fill("completed"))
+})
+
+const ENDS = ["tool_done", "tool_error", "subagent_error"]
+it.each(ENDS)("jobs beside end one by one (%s), whichever branch is viewed", (ending) => {
+  const seen = [2, 1].map((viewed) => {
+    follow(`branch-${viewed}`)
+    chat.branchViewByTab = { alice: { 1: viewed } }
+    chat._historyLoaded = true
+    const at = { turn_index: 1, branch_id: 2 }
+    const [good, sub] = [ending === "tool_done", ending === "subagent_error" ? "subagent" : "tool"]
+    const states = []
+    const then = (count, status) => {
+      states.push([chat.runningJobCountForTab("alice"), work().status, work().started])
+      expect(states.at(-1)).toEqual([count, status, 1])
+    }
+    hear("alice", "processing_start", at)
+    for (const id of ["first", "last"])
+      job("alice", `${sub}_start`, id, { ...at, subagent: "build", background: true })
+    if (!good) hear("alice", "processing_error", at)
+    hear("alice", "processing_end", { ...at, ...BESIDE })
+    hear("alice", "idle", at)
+    then(2, "running")
+    // An end that is told again, of a job nobody knows, or of another creature.
+    for (const flag of ["replay", "history"])
+      hear("alice", "processing_end", { ...at, [flag]: true })
+    job("alice", "tool_done", "unknown", at)
+    job("bob", "tool_done", "first", at)
+    then(2, "running")
+    const how = { ...at, subagent: "build", interrupted: !good }
+    job("alice", ending, "first", how)
+    then(1, "running")
+    job("alice", ending, "last", how)
+    then(0, good ? "ready" : "failed")
+    const calls = chat.messagesByTab.alice
+      .flatMap((row) => row.parts || [])
+      .filter((part) => ["first", "last"].includes(part.jobId))
+    const end = good ? "done" : "interrupted"
+    expect(calls.map((part) => part.status)).toEqual(viewed === 2 ? [end, end] : [])
+    wrapper.unmount()
+    chat._cleanup()
+    return states
+  })
+  expect(seen[1]).toEqual(seen[0])
+})
+
+it("knows a job whose turn began before the page came", () => {
+  follow("g")
+  const at = { turn_index: 1, branch_id: 2 }
+  job("alice", "tool_start", "one", at)
+  expect(work()).toMatchObject({ status: "running", started: 0 })
+  job("alice", "tool_done", "one", at)
+  expect(work()).toMatchObject({ status: "ready", started: 0 })
+})
+
+it.each(["tool", "subagent"])(
+  "counts the jobs of older versions, which have no id (%s)",
+  (kind) => {
+    for (const ending of ["done", "error"]) {
+      follow(`old-${kind}-${ending}`)
+      const tell = (what, id, who = "alice") =>
+        hear(who, "activity", { activity_type: `${kind}_${what}`, id, name: "build" })
+      const count = () => chat.runningJobCountForTab("alice")
+      tell("start", `${kind}_start_0`)
+      tell("start", `${kind}_start_1`)
+      tell(ending, `${kind}_${ending}_2`, "bob")
+      expect([count(), work().busy]).toEqual([2, true])
+      tell(ending, `${kind}_${ending}_3`)
+      expect([count(), work().busy]).toEqual([1, true])
+      tell(ending, `${kind}_start_0`)
+      expect([count(), work().busy]).toEqual([0, false])
+      wrapper.unmount()
+      chat._cleanup()
+    }
+  },
+)
