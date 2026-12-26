@@ -36,6 +36,15 @@ def test_a_team_on_other_machines_is_where_it_began(began, home):
     assert (listing.session_id, listing.node_id) == ("ga", session.home_node)
 
 
+def test_a_team_shows_the_creatures_whose_machine_is_there():
+    svc = _Workers(("w1", "ga"), ("away", "gb"))
+    for sid, node in (("ga", "w1"), ("gb", "away")):
+        known = {"name": sid, "on_node": node, "creature_id": f"{sid}-1"}
+        lifecycle.meta_for(svc)[sid] = known
+    shown = lifecycle.get_session(svc, "ga").creatures
+    assert [one["creature_id"] for one in shown] == ["ga-1"]
+
+
 def test_a_team_is_listed_once_its_absent_members_are_known():
     """Until then it would stand beside the saved session of the whole team."""
     svc = _Workers()

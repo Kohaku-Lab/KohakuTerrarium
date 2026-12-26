@@ -87,13 +87,14 @@ async def test_a_frame_that_makes_no_sense_changes_nothing(kind, frame, status):
     assert not router.inline_ui.get(1, 1, BLOCK)
 
 
-async def test_only_an_app_speaks_as_one():
+@pytest.mark.parametrize("said, taken", [("evil", "renderer"), ("app", "app")])
+async def test_only_an_app_speaks_as_one(said, taken):
     agent, sent = _Agent(), []
-    frame = {"event_id": "w1", "name": "go", "data": "no map", "origin": "evil"}
+    frame = {"event_id": "w1", "name": "go", "data": "no map", "origin": said}
     handle_widget_msg(frame, agent, "alice", sent.append)
     await agent.output_router.widgets.drain()
     (event,) = agent.injected
-    assert (event.context["origin"], event.context["data"]) == ("renderer", {})
+    assert (event.context["origin"], event.context["data"]) == (taken, {})
     assert sent[0]["status"] == "accepted"
 
 
@@ -114,6 +115,7 @@ async def test_a_state_is_confirmed_only_when_the_session_has_it(full):
     handle_widget_state(frame, agent, None, "alice", sent.append)
     await wait_until(lambda: done and (full or sent))
     assert done == [[]]
+    assert agent.output_router.widgets.find("w1").state == {"a": 1}
     assert [(s["status"], s["confirm"]) for s in sent] == (
         [] if full else [("accepted", "c1")]
     )
