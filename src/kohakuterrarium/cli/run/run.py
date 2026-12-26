@@ -40,7 +40,7 @@ from kohakuterrarium.cli.run.recipe_terminal import (
 )
 from kohakuterrarium.cli.run.end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.stopped import StoppedRun
+from kohakuterrarium.cli.stopped import STOPPED, StoppedRun
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
@@ -184,7 +184,7 @@ def run_agent_cli(
                 stopped=stopped,
             )
             return asyncio.run(watched(stopped.ends_with(run)))
-    except KeyboardInterrupt:
+    except STOPPED:
         return stopped.told()
     except Exception as exc:
         _print_error(exc)

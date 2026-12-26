@@ -179,14 +179,15 @@ def _said(url: str, session_id: str) -> list:
     return [e["content"] for e in events if e["type"] in kinds]
 
 
-async def _until_said(url: str, session_id: str, count: int) -> list:
-    """The same once it is ``count`` things."""
+async def _until(read: Callable[[str, str], list], url: str, sid: str, count: int):
+    """What ``read`` gives once it is ``count`` things. The terminal runs in this loop, so
+    the server is asked beside it."""
     for _ in range(100):
-        said = await asyncio.to_thread(_said, url, session_id)
-        if len(said) >= count:
+        found = await asyncio.to_thread(read, url, sid)
+        if len(found) >= count:
             break
         await asyncio.sleep(0.2)
-    return said
+    return found
 
 
 def _posted(url: str, session_id: str) -> list[str]:
@@ -485,7 +486,7 @@ async def _story(
     await terminal.shows("› first words", "› second words")
     assert "did not arrive" not in terminal.screen
     said = ["hello", "change it", "first words", "second words"]
-    assert await _until_said(url, session_id, 4) == said
+    assert await _until(_said, url, session_id, 4) == said
 
     road.cut()
     terminal.line("third words")
@@ -495,7 +496,7 @@ async def _story(
     terminal.line("posted once")
     await terminal.shows("connection lost")
     road.mend()
-    await wait_until(lambda: _posted(url, session_id), what="the post")
+    assert await _until(_posted, url, session_id, 1) == ["posted once"]
     await terminal.hides("not sent yet")
     await terminal.goes_to("alice")
     await terminal.shows("› third words")
@@ -532,7 +533,7 @@ async def _story(
     terminal.keys("tab")
     await terminal.shows("> compare with @two.txt")
     terminal.keys("enter")
-    *before_it, parts = await _until_said(url, session_id, 6)
+    *before_it, parts = await _until(_said, url, session_id, 6)
     assert before_it == said
     await terminal.shows("› compare with @two.txt", "⎘ report.pdf")
     paths = [
