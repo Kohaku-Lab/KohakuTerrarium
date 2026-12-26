@@ -61,7 +61,7 @@ from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
     remap_row,
 )
-from kohakuterrarium.session.store.records.subagents import line_of, with_line
+from kohakuterrarium.session.store.records.run_facts import line_of, with_line
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.renames import renamed
 from kohakuterrarium.utils.logging import get_logger

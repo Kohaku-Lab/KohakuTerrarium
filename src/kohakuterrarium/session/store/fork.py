@@ -37,7 +37,7 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
     saved_agents,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
-from kohakuterrarium.session.store.records.subagents import line_of
+from kohakuterrarium.session.store.records.run_facts import line_of
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,

@@ -24,7 +24,7 @@ from kohakuterrarium.session.run_sync.marks import (
 )
 from kohakuterrarium.session.state_sync.values import from_text
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.subagents import RunKey
+from kohakuterrarium.session.store.records.run_facts import RunKey
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

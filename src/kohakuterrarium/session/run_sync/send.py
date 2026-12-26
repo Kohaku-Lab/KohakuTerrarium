@@ -18,7 +18,7 @@ from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.run_sync.marks import HELD, end_of, mark
 from kohakuterrarium.session.state_sync.values import digest, to_text
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.subagents import RunKey, line_of
+from kohakuterrarium.session.store.records.run_facts import RunKey, line_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -6,11 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.subagents import (
-    RunKey,
-    line_of,
-    with_line,
-)
+from kohakuterrarium.session.store.records.run_facts import RunKey, line_of, with_line
 
 
 class RunsHeld:

@@ -5,7 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.session.store.records.subagents import (
+from kohakuterrarium.session.store.records.run_facts import (
     INHERITED_COUNT,
     RunKey,
     line_of,

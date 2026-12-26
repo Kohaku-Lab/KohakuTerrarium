@@ -19,11 +19,7 @@ from kohakuterrarium.session.store.records.conversation.lines import (
 )
 from kohakuterrarium.session.store.records.conversation.runs import NOT_COMPACTED
 from kohakuterrarium.session.store.records.conversation.snapshot import compact_state
-from kohakuterrarium.session.store.records.subagents import (
-    UNREAD,
-    line_of,
-    with_line,
-)
+from kohakuterrarium.session.store.records.run_facts import UNREAD, line_of, with_line
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:

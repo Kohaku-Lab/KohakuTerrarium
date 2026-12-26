@@ -14,7 +14,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.discovery import IN_BESIDE
 from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.conversation.lines import RUN_PREFIX
-from kohakuterrarium.session.store.records.subagents import line_of
+from kohakuterrarium.session.store.records.run_facts import line_of
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
     drop_secrets,
