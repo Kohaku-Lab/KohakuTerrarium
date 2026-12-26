@@ -15,7 +15,7 @@
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
-          <ModelName v-if="currentLabel" class="font-mono kt-text-caption" :name="currentLabel" data-test="model-pill-name" />
+          <ModelName v-if="currentLabel" class="kt-text-caption" :name="currentLabel" data-test="model-pill-name" />
           <span v-else class="kt-text-body truncate">{{ emptyLabel }}</span>
           <template v-if="currentOptions.length">
             <span class="model-pill-options kt-text-micro text-warm-500" :class="!ctx.setting && 'min-w-0 shrink-[9999] truncate'">{{ optionLine(currentOptions) }}</span>
