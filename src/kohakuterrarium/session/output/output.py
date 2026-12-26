@@ -442,6 +442,7 @@ class SessionOutput(
         self._open_text.rebind(store, self._event_key_prefix)
         self._run.rebind(store, self._event_key_prefix)
         self._rebind_assistant_round(event_id)
+        self._rebind_written(event_id)
         self._boundary = None
 
     def turn_passes(self) -> None:

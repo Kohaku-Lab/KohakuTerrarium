@@ -3,6 +3,7 @@
 import pytest
 
 from tests.helpers.sessions.older_conversations import save_whole
+from tests.helpers.sessions.saved_lines import save_on
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
@@ -160,6 +161,85 @@ def test_results_given_as_a_user_message_count_when_marked(
         assert creature.shown[2:4] == ["RESULT 1", "RESULT 2"]
     else:
         assert creature.shown == [message["content"] for message in snapshot]
+
+
+def _told(how: str, output: str) -> list[dict]:
+    line, metadata = f"[Tool slowbg_1 completed]\n{output}", {"origin_known": False}
+    if how == "by name":
+        line = output
+        metadata |= {"kind": TOOL_FEEDBACK_KIND, "job_ids": ["slowbg_1"]}
+    message = {"role": "user", "content": line, "metadata": metadata}
+    return [] if how == "never" else [message]
+
+
+@pytest.mark.parametrize("native", [True, False], ids=["native", "in text"])
+@pytest.mark.parametrize("has_ended", [True, False])
+@pytest.mark.parametrize("how", ["never", "by name", "in words"])
+def test_a_result_that_an_earlier_version_did_not_tell_is_told_once(
+    store, bare_creature, native, has_ended, how
+):
+    """Those took the word that a call goes on for its end, and a kill lost the end."""
+    word = (
+        "[slowbg running in background as job slowbg_1. The result will arrive as a "
+        "separate message.]"
+    )
+    call = {"id": "b1", "type": "function"}
+    call["function"] = {"name": "slowbg", "arguments": "{}"}
+    asked = {"role": "assistant", "content": "Now."}
+    said = {"role": "user", "content": f"{word}\n\n[Tool other completed]\nx"}
+    said["metadata"] = {"kind": TOOL_FEEDBACK_KIND, "job_ids": ["other"]}
+    ids = {"call_id": "slowbg_1"}
+    if native:
+        ids["tool_call_id"] = "b1"
+        asked["tool_calls"] = [call]
+        said = {"role": "tool", "tool_call_id": "b1", "name": "slowbg", "content": word}
+        said["metadata"] = {"job_id": "slowbg_1", "tool_result_phase": "final"}
+    add(store, "user_message", 1, 1, content="start bg")
+    add(store, "tool_call", 1, 1, name="slowbg", **ids)
+    if has_ended:
+        add(store, "tool_result", 1, 1, name="slowbg", call_id="slowbg_1", output="END")
+    add(store, "text_chunk", 1, 1, content="later", chunk_seq=0)
+    answer = {"role": "assistant", "content": "later"}
+    start = {"role": "user", "content": "start bg"}
+    messages = [start, asked, said, *_told(how, "END" * has_ended), answer]
+    save_on(store, "alice", messages, [(1, 1)])
+    for _ in range(2):
+        creature = bare_creature()
+        inject_saved_state(creature, store, "alice")
+        assert str(creature.shown).count("END") == has_ended
+        assert len(creature.shown) == len(messages) + (
+            how == "never" and has_ended and not native
+        )
+        save_on(store, "alice", creature.messages, [(1, 1)])
+
+
+def test_a_sub_agent_whose_call_only_the_answer_names_takes_no_other_result_along(
+    store, bare_creature
+):
+    """2.2 wrote the id of such a call only into the answer that made it."""
+    calls = [
+        {
+            "id": number,
+            "type": "function",
+            "function": {"name": name, "arguments": "{}"},
+        }
+        for number, name in (("c1", "explore"), ("c2", "slowbg"))
+    ]
+    message = {"role": "assistant", "content": "Now.", "tool_calls": calls}
+    ids = {"call_id": "slowbg_1"}
+    add(store, "user_message", 1, 1, content="start")
+    add(store, "assistant_round_start", 1, 1)
+    add(store, "text_chunk", 1, 1, content="Now.", chunk_seq=0)
+    add(store, "subagent_call", 1, 1, name="explore", job_id="agent_1", task="look")
+    add(store, "tool_call", 1, 1, name="slowbg", tool_call_id="c2", **ids)
+    add(store, "assistant_message", 1, 1, message=message)
+    add(store, "tool_result", 1, 1, name="slowbg", output="SEEN", **ids)
+    add(store, "assistant_round_start", 1, 1)
+    add(store, "text_chunk", 1, 1, content="half", chunk_seq=0)
+    add(store, "subagent_result", 1, 1, name="explore", job_id="agent_1", output="END")
+    creature = bare_creature()
+    inject_saved_state(creature, store, "alice")
+    assert creature.shown == ["start", "Now.", "END", "SEEN", "half"]
 
 
 def summarize(store, up_to, branch, path=None, results=None):

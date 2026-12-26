@@ -16,6 +16,9 @@ from kohakuterrarium.llm.message import Message, content_parts_to_dicts
 from kohakuterrarium.session.store.events.digest import job_of
 
 JOB_TOLD = "job_told"
+# In the event of a result: the model reads of it in a message that comes later, whose
+# ``job_told`` event names the job.
+OWED = "owed"
 
 
 def told_row(
@@ -213,6 +216,7 @@ def in_call_order(messages: list[dict[str, Any]], running: Collection[int]) -> N
 
 __all__ = [
     "JOB_TOLD",
+    "OWED",
     "ended_jobs",
     "in_call_order",
     "place_ahead",
