@@ -295,6 +295,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "누가 페이지를 열 수 있는지 보려면 sudo로 실행하세요.",
         "Wer die Seite öffnen kann, siehst du, wenn du dies mit sudo ausführst.",
     ),
+    "New token for the workers, keep it: {token}": (
+        "給 worker 用的新 token，請保存好：{token}",
+        "给 worker 用的新 Token，请保存好：{token}",
+        "ワーカー用の新しいトークンです。控えておいてください：{token}",
+        "워커용 새 토큰입니다. 보관하세요: {token}",
+        "Neuer Token für die Worker, bewahre ihn auf: {token}",
+    ),
+    "The token for the workers is the same as before: {token}\nTo set another one, add --host-token.": (
+        "給 worker 用的 token 跟以前一樣：{token}\n要換的話，加上 --host-token。",
+        "给 worker 用的 Token 和以前一样：{token}\n要换的话，加上 --host-token。",
+        "ワーカー用のトークンは以前と同じです：{token}\n変えるには --host-token を付けます。",
+        "워커용 토큰은 전과 같습니다: {token}\n바꾸려면 --host-token을 붙이세요.",
+        "Der Token für die Worker ist derselbe wie zuvor: {token}\nFür einen anderen gib --host-token an.",
+    ),
     "Name of the worker: {name}": (
         "worker 名稱：{name}",
         "worker 名称：{name}",

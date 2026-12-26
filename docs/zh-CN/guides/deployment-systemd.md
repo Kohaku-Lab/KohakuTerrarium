@@ -165,7 +165,7 @@ cat ./kohakuterrarium-host.service
 
 ## 换设置
 
-换一个 Token 或地址，再运行一次 `kt service install`，新设置就写进去了。正在运行的服务要重启后才用新的，重启命令会打印出来。没有另外给的地址和端口保持原样，你自己加在 `/etc/kohakuterrarium/` 里的设置也会留着。例外是 2.2 写的 `--host 0.0.0.0`：那是 2.2 的默认值，不会沿用，安装时会告诉你。同一台机器上的所有 worker 共用 `client.env`：
+换一个 Token 或地址，再运行一次 `kt service install`，新设置就写进去了。正在运行的服务要重启后才用新的，重启命令会打印出来。没有重新指定的 Token、文件夹、地址和端口都保持原样，你自己加在 `/etc/kohakuterrarium/` 里的设置也会留着。例外是 2.2 写的 `--host 0.0.0.0`：那是 2.2 的默认值，不会沿用，安装时会告诉你。同一台机器上的所有 worker 共用 `client.env`：
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
