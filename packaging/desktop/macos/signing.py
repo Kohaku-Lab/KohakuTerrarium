@@ -469,6 +469,7 @@ def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
 def submit(run: Run, notary: Mapping[str, str], file: Path) -> None:
     """Have Apple check ``file``; an error carries the list of what Apple objects to."""
     tool = ["xcrun", "notarytool"]
+    print(f"[signing] waiting for Apple to check {file.name}")
     with notary_login(notary) as login:
         done = run(
             [
@@ -615,6 +616,8 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
 
 
 if __name__ == "__main__":
+    # The log of the workflow gives each line its time only when it comes at once.
+    sys.stdout.reconfigure(line_buffering=True)
     try:
         sys.exit(main())
     except SigningError as error:
