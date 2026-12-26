@@ -50,7 +50,7 @@ picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it
 | `.../public/favicon.png`, `favicon-512.png` | notifications of the page, and the page installed as an app of Chrome or Edge |
 | `.../public/favicon-tile-*.png` | the page on a home screen: 180 pixels on an iPhone or iPad, the others ("maskable" in `manifest.webmanifest`) on Android |
 | `docs/docs-assets/favicon.png` | the tab of the documentation |
-| `site/src/assets/favicon.png`, `logo.webp`, `images/readme/logo.webp` | the tab and the header of the website, the title of the README; written only where these folders are |
+| the pictures of the website and of the README's title (`SITE_ASSETS` and `README_IMAGES` in `make_icons.py`) | written only where these folders are |
 | `extensions/vscode/media/kohaku-icon.png`, `kohaku-tab.png`, `kohaku-mark.png` | VS Code: the extension in its list and in the stores, the tab of the page, the activity bar |
 
 Notes on single formats:
