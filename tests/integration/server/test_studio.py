@@ -1651,9 +1651,13 @@ class TestStudioIntegration:
                     studio.service, session_id, "ghost-channel", "hi"
                 )
             sent = await _topology.send_to_channel(
-                studio.service, session_id, "ops", "status check", sender="human"
+                studio.service, session_id, "ops", "status check", sender="scout"
             )
-            assert sent.message_id
+            kept = await studio.sessions.chat.history(session_id, "ch:ops")
+            (said,) = [
+                one for one in kept["events"] if one["content"] == "status check"
+            ]
+            assert (said["sender"], said["message_id"]) == ("scout", sent.message_id)
 
             # --- output wiring: list the creature's edges ---------------
             wiring = studio.sessions.list_output_wiring(creature_id)
