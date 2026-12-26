@@ -135,7 +135,7 @@ function tell(frames, position) {
   frames.forEach((one, at) => chat._onMessage({ ...one, log_position: position + at }))
 }
 
-const OF_THE_CLOCK = ["id", "timestamp", "startedAt", "began", "waitChangedAt"]
+const NOT_SHOWN = ["id", "timestamp", "startedAt", "began", "waitChangedAt", "_historyDetails"]
 /** What the page shows, but for ids and times it makes up by itself. */
 const screen = () =>
   JSON.parse(
@@ -145,7 +145,7 @@ const screen = () =>
         blocks: chat.inlineUiStateByTab.root,
         jobs: chat.runningJobs,
       },
-      (key, value) => (OF_THE_CLOCK.includes(key) ? undefined : value),
+      (key, value) => (NOT_SHOWN.includes(key) ? undefined : value),
     ),
   )
 const asked = () => chat.messagesByTab.root.find((one) => one.eventId === ASKED)
@@ -200,6 +200,26 @@ describe("a history that comes later than what happened since", () => {
     give(channel())
     await reading
     expect(chat.messagesByTab["ch:c"].map((one) => one.content)).toEqual(["first", "second"])
+  })
+
+  it.each([
+    ["a machine that is silent", { is_processing: null }],
+    ["a process that is held up", { is_processing: true, from_file: true }],
+  ])("keeps the reply being written, which the copy of %s does not know", async (_, copy) => {
+    await open()
+    tell(FRAMES.text, 20)
+    const before = screen()
+    expect(JSON.stringify(before)).toContain("more")
+    for (let times = 0; times < 2; times++) {
+      expect(await readWhile(() => {}, page(LOG, 0, { live: undefined, ...copy }))).toBe(true)
+      expect(screen()).toEqual(before)
+    }
+    // What is written next goes on from there, and the creature's own word replaces it.
+    tell([frame("text", { content: " and on" })], 21)
+    expect(JSON.stringify(screen())).toContain("more and on")
+    const all = [...LOG, row("text_chunk", { content: "more and on.", chunk_seq: 1 })]
+    await readWhile(() => {}, page(all, 30))
+    expect(JSON.stringify(screen()).match(/more and on/g)).toHaveLength(1)
   })
 
   it("leaves a question as the last word on it says, whichever answer comes last", async () => {

@@ -78,7 +78,7 @@ function keepParts(old, fresh) {
 
 /**
  * `next` with the end of an answer that only `prev` shows: the log was read from the copy of
- * a machine that left in the middle of it, and `continued` are the `continuedRows` of both.
+ * a machine that left or fell silent in the middle of it, and `continued` are the `continuedRows` of both.
  */
 export function withCutAnswer(prev, next, continued) {
   const at = lastOf(next)
