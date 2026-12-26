@@ -31,15 +31,6 @@ export function patchQuestion(message, patch) {
       message.payload = { ...message.payload, [key]: patch.state[key] }
 }
 
-/** Keep on `fresh`, a question read from the history, what came to the `shown` one while it was read. */
-export function keepGrown(shown, fresh) {
-  if (!isAsked(fresh)) return
-  for (const key of GROWING) {
-    const [had, read] = [shown.payload?.[key] || [], fresh.payload[key] || []]
-    if (had.length > read.length) fresh.payload = { ...fresh.payload, [key]: had }
-  }
-}
-
 /** Open `message` again when it is a question that had ended and is now asked with `payload`. */
 export function askAgain(message, payload) {
   if (!isAsked(message) || isOpenQuestion(message)) return
