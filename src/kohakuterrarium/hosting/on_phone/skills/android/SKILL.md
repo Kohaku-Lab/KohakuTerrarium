@@ -103,14 +103,14 @@ A picture goes on a page with
 It becomes a picture, which you can look at with the tool `read`.
 
 ```python
-from java import jclass
+from java import jclass, jint
 File = jclass("java.io.File")
 Bitmap = jclass("android.graphics.Bitmap")
 opened = jclass("android.os.ParcelFileDescriptor").open(File("report.pdf"), 0x10000000)
 pages = jclass("android.graphics.pdf.PdfRenderer")(opened)
 page = pages.openPage(0)
 picture = Bitmap.createBitmap(page.getWidth() * 2, page.getHeight() * 2, jclass("android.graphics.Bitmap$Config").ARGB_8888)
-picture.eraseColor(-1)
+picture.eraseColor(jint(-1))
 page.render(picture, None, None, 1)
 out = jclass("java.io.FileOutputStream")("page-1.png")
 picture.compress(jclass("android.graphics.Bitmap$CompressFormat").PNG, 100, out)
