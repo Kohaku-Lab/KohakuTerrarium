@@ -12,6 +12,8 @@ name: Android
 #     With ``trial`` it builds "KT 測試", an app of its own beside the
 #     installed KT (``packaging/android/trial.py``), and offers the APK
 #     itself, not zipped, at an address the summary of the run names.
+#     From ``main`` it has the key of the release, so that it installs over
+#     the trial before it; from any other ref a key of its own.
 #
 # Steps:
 #   1. Set up Python + Briefcase Android prerequisites (JDK, Android SDK)
@@ -21,7 +23,7 @@ name: Android
 #      ``sandbox_manifest.toml`` names, at present nothing.  Cached.
 #   3. ``briefcase build android`` — Briefcase packs Python + framework
 #      + Vue web_dist + the bin dir into the APK.
-#   4. (Tag only) Sign the AAB + APK with the release keystore.
+#   4. (Tag, or a trial from main) Sign with the release keystore.
 #   5. Upload artifacts to the GitHub release.
 #
 # Binaries are NEVER committed to git — only the pinned versions + SHA256
@@ -51,7 +53,7 @@ on:
         type: string
         default: ""
       trial:
-        description: "Build KT 測試 to try on a phone: beside the installed KT, with a key of its own"
+        description: "Build KT 測試 to try on a phone, beside the installed KT; from main it goes over the one before"
         type: boolean
         default: false
   # release.yml calls this: it builds ``ref``, stamped as ``version`` (and the
@@ -97,9 +99,9 @@ jobs:
     # (``workflow_dispatch`` without ``sign=true``) still run — the
     # ``Sign + package`` step short-circuits when the secrets aren't
     # present, so the environment association is a no-op for the
-    # debug-APK path.  A trial build has no environment, so it has none of these
-    # secrets.
-    environment: ${{ !inputs.trial && 'release' || '' }}
+    # debug-APK path.  A trial build has the environment on ``main`` of our own
+    # repository alone; from any other ref it has none of these secrets.
+    environment: ${{ (!inputs.trial || github.ref == 'refs/heads/main' && github.repository == 'Kohaku-Lab/KohakuTerrarium') && 'release' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -275,19 +277,23 @@ jobs:
           briefcase build android || { sleep 60; briefcase build android; }
 
       - name: Package release (unsigned)
-        # Run for releases + signed or tagged dispatches.  When the
+        # Run for releases, trials + signed or tagged dispatches.  When the
         # signing secrets are absent the ``Sign release artifacts``
         # step below short-circuits and the unsigned APK / AAB still
         # land on the release for inspection.
-        if: "!inputs.trial && (github.ref_type == 'tag' || inputs.sign)"
+        if: inputs.trial || github.ref_type == 'tag' || inputs.sign
         run: |
           briefcase package android -p apk --adhoc-sign
-          briefcase package android -p aab --adhoc-sign
+          if [ "${{ inputs.trial }}" != true ]; then
+            briefcase package android -p aab --adhoc-sign
+          fi
           echo "=== dist/ after package ==="
           ls -la dist/ || true
 
+      # The secrets are in this step alone: what runs before it is code of others too.
       - name: Sign release artifacts
-        if: "!inputs.trial && (github.ref_type == 'tag' || inputs.sign)"
+        id: sign
+        if: inputs.trial && github.ref == 'refs/heads/main' && github.repository == 'Kohaku-Lab/KohakuTerrarium' || !inputs.trial && (github.ref_type == 'tag' || inputs.sign)
         env:
           # Four secrets read from the ``release`` environment
           # (see ``environment: release`` on this job above).
@@ -304,6 +310,7 @@ jobs:
             echo "::warning::No signing secrets configured; uploading unsigned artifacts."
             exit 0
           fi
+          trap 'rm -f "${RUNNER_TEMP}/release.jks"' EXIT
           echo "${ANDROID_KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.jks"
 
           # Pick the newest installed build-tools (apksigner +
@@ -328,7 +335,8 @@ jobs:
             aligned="${base}-aligned.apk"
             signed="${base}-signed.apk"
             echo "zipalign + sign: ${apk}"
-            "${ZIPALIGN}" -p -f 4 "${apk}" "${aligned}"
+            # Programs start from 16 KB pages on newer phones; older ones take them too.
+            "${ZIPALIGN}" -f -P 16 4 "${apk}" "${aligned}"
             "${APKSIGNER}" sign \
               --ks "${RUNNER_TEMP}/release.jks" \
               --ks-key-alias "${ANDROID_KEY_ALIAS}" \
@@ -339,7 +347,7 @@ jobs:
               --v3-signing-enabled true \
               --out "${signed}" \
               "${aligned}"
-            "${APKSIGNER}" verify --verbose "${signed}"
+            "${APKSIGNER}" verify --verbose --print-certs "${signed}"
             # Replace the unsigned dist/*.apk with the signed copy
             # so the rename + upload steps below pick up the
             # canonical file (and clean up intermediates).
@@ -362,15 +370,19 @@ jobs:
             jarsigner -verify -verbose "${aab}" | tail -5
           done
 
-          rm -f "${RUNNER_TEMP}/release.jks"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
           echo "=== signed dist/ ==="
           ls -la dist/
 
-      - name: Package and sign the trial app
+      - name: Sign the trial app with a key of its own
+        if: inputs.trial && steps.sign.outputs.signed != 'true'
+        run: python packaging/android/trial.py sign
+
+      - name: Name the trial app
         if: inputs.trial
         run: |
-          briefcase package android -p apk --adhoc-sign
-          python packaging/android/trial.py sign dist/trial/KT-trial-arm64.apk
+          mkdir -p dist/trial
+          mv dist/*.apk dist/trial/KT-trial-arm64.apk
           # bash and git are under the GPL: their sources stand beside the app.
           cp build/android-programs-sources.tar dist/trial/KT-trial-programs-sources.tar
 
@@ -400,7 +412,12 @@ jobs:
           {
             echo "KT 測試: ${{ steps.trial.outputs.artifact-url }}"
             echo
-            echo "Open it in the browser of the phone, signed in to GitHub. An earlier KT 測試 is removed first."
+            echo "Open it in the browser of the phone, signed in to GitHub."
+            if [ "${{ steps.sign.outputs.signed }}" = true ]; then
+              echo "It has the key of the release and goes over an earlier one from main; what was done in it stays."
+            else
+              echo "It has a key of its own: an earlier KT 測試 is removed first, with what was done in it."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage + rename artifacts
