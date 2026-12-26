@@ -31,10 +31,12 @@ function Find-Open {
     }
 }
 
-# What a person has open, a line each.
-function Get-Open($Found = (Find-Open)) {
+# What a person has open, a line each. ForAll leaves out what was typed after the command: a key or the words of
+# a prompt can stand there, and every account of the computer reads the log.
+function Get-Open($Found = (Find-Open), [switch] $ForAll) {
     $lines = foreach ($one in ($Found | Where-Object { -not $_.Inner }).Process) {
         $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
+        if ($ForAll -and $words -cmatch '^kt\b') { $words = if ($words -cmatch '^kt [a-z][a-z-]*(?= |$)') { $Matches[0] } else { 'kt' } }
         if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
         "$words  (process $($one.ProcessId))"
     }
@@ -46,7 +48,7 @@ function Stop-Open {
     $found = @(Find-Open)
     if (-not $found) { return }
     'KohakuTerrarium was still open and was closed for the installation:'
-    Get-Open $found
+    Get-Open $found -ForAll
     $found.Process | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 }
 

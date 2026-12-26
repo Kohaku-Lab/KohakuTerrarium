@@ -6,7 +6,10 @@ of in an installed app.
 
 import argparse
 import json
+import os
 import re
+import subprocess
+import sys
 
 import pytest
 
@@ -300,6 +303,66 @@ def test_setup_knows_the_servers_it_starts_again():
     args = parser.parse_args(line.split())
     assert (args.state_path, args.idle_exit) == ("web.json", 5)
     assert "--state-path " in script and " --idle-exit " in script
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path):
+    """Every account of the computer reads that log; the box on the desktop says more."""
+    lines = [
+        "-m kohakuterrarium run secret/creature --llm secret",
+        "-m kohakuterrarium.launcher worker --token secret",
+        '-m kohakuterrarium "secret words of a prompt"',
+        "-m kohakuterrarium --token secret run",
+        "-m kohakuterrarium Secret",
+        "-m kohakuterrarium",
+        "C:\\work\\secret.py",
+    ]
+    (tmp_path / "lines.json").write_text(json.dumps(lines), encoding="utf-8")
+    code = """
+        . ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER)))
+        $id = 900000000  # no process has it
+        $lines = [IO.File]::ReadAllText($env:KT_LINES) | ConvertFrom-Json
+        $open = foreach ($line in $lines) {
+            $id++
+            $one = @{ ProcessId = $id; Name = 'python.exe'; CommandLine = "python.exe $line" }
+            [pscustomobject] @{ Process = [pscustomobject] $one; Inner = $false }
+        }
+        function Find-Open { $open }
+        function Stop-Process { }
+        $first, $second = $open[0..3], $open[4..6]
+        $open = $first; Stop-Open
+        $open = $second; Stop-Open
+        '--'
+        Get-Open $first
+    """
+    removal = ROOT / "src/kohakuterrarium/launcher/removal.ps1"
+    env = {
+        **os.environ,
+        "KT_INSTALLER": str(TAURI / "installer.ps1"),
+        "KT_REMOVAL": str(removal),
+        "KT_LINES": str(tmp_path / "lines.json"),
+        "KT_APP_PYTHON": str(tmp_path / "app" / "python") + "\\",
+    }
+    ran = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert ran.returncode == 0 and not ran.stderr, ran.stderr
+    logged, shown = ran.stdout.split("--\n", 1)[0], ran.stdout.rsplit("--\n", 1)[1]
+    assert re.findall(r"^(.+?)  \(process \d+\)$", logged, re.M) == [
+        "kt run",
+        "kt worker",
+        "kt",
+        "kt",
+        "kt",
+        "kt",
+        "python.exe",
+    ]
+    assert "secret" not in logged.lower()
+    assert "kt run secret/creature --llm secret  (process 900000001)" in shown
 
 
 def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
