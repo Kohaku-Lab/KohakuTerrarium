@@ -48,13 +48,13 @@ jobs:
   meta:
     runs-on: ubuntu-latest
     outputs:
-      ref: ${{ steps.m.outputs.ref }}
       version: ${{ steps.m.outputs.version }}
       channel: ${{ steps.m.outputs.channel }}
       tag: ${{ steps.m.outputs.tag }}
       title: ${{ steps.m.outputs.title }}
       prerelease: ${{ steps.m.outputs.prerelease }}
       stamp: ${{ steps.m.outputs.stamp }}
+      # What every job checks out: a branch can move while the run goes on.
       sha: ${{ steps.m.outputs.sha }}
       keep_nightlies: ${{ steps.m.outputs.keep_nightlies }}
       max_releases: ${{ steps.m.outputs.max_releases }}
@@ -75,9 +75,6 @@ jobs:
         id: m
         shell: bash
         run: |
-          ref="${{ inputs.ref }}"
-          [ -n "${ref}" ] || ref="${GITHUB_REF}"
-
           # A dispatched version wins; a tag push carries its own; otherwise
           # pyproject is the source of truth.
           version="${{ inputs.version }}"
@@ -142,7 +139,6 @@ jobs:
 
           {
             echo "publish=${publish}"
-            echo "ref=${ref}"
             echo "build_id=$(date -u +%Y%m%d%H%M%S)-$(git rev-parse --short=7 HEAD)"
             echo "notes_since=${notes_since}"
             echo "version=${version}"
@@ -166,7 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
           submodules: true
 
       - uses: actions/setup-python@v5
@@ -257,7 +253,7 @@ jobs:
     steps: &release-tree-steps
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
           submodules: true
 
       - uses: ./.github/actions/setup-python
@@ -353,7 +349,7 @@ jobs:
     steps: &terminal-runtime-steps
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: ./.github/actions/setup-python
         with:
@@ -391,7 +387,7 @@ jobs:
     steps: &channel-manifest-steps
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -521,7 +517,7 @@ jobs:
       - &desktop-checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
           submodules: true
 
       - uses: actions/setup-python@v5
@@ -691,7 +687,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -748,7 +744,7 @@ jobs:
     steps: &portable-steps
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: ./.github/actions/setup-python
         with:
@@ -804,7 +800,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -931,7 +927,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
           submodules: true
 
       - uses: actions/download-artifact@v4
@@ -1021,7 +1017,7 @@ jobs:
       # history so the notes can list commits back to the previous release.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -1174,7 +1170,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: package-indexes
@@ -1451,7 +1447,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: portable-macos-arm64
@@ -1479,7 +1475,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -1567,7 +1563,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.meta.outputs.ref }}
+          ref: ${{ needs.meta.outputs.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: portable-macos-arm64
