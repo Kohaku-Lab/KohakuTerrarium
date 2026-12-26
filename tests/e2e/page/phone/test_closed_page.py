@@ -744,7 +744,8 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
 
 def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
     asks = {"match": "Paint", "response": ASKS.replace("@@wait=true\n", "")}
-    kt = Kt(tmp_path / "home", [asks, {"response": "Asked."}] * 2)
+    looks = {"match": "Look around", "response": "Looked."}
+    kt = Kt(tmp_path / "home", [looks, *[asks, {"response": "Asked."}] * 2])
     kt.command = "tests.helpers.network.kt_push_service"
     kt.env |= {"KT_AUTH_MULTI_USER": "required", "KT_NODE_PROCESS": "separate"}
     # The process of an account that has nothing to do ends after ten seconds.
@@ -762,10 +763,6 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
     def session(server) -> dict:
         (row,) = server.get("/api/sessions/open")
         return row
-
-    def asked_and_ended(said: dict[str, dict]) -> list[str]:
-        shown = [id for id, one in said.items() if one["do"] == "show"]
-        return sorted(shown, key=lambda id: not said[id]["asks"])
 
     with serving(service) as push_url:
         kt.env["KT_TEST_PUSH_SERVICE"] = push_url
@@ -794,7 +791,8 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
                 other.post(chat, {"content": words, "event_id": words})
 
             say("Paint it")
-            asked, ended = asked_and_ended(heard(2))
+            # That its turn ended is no message beside the question, nor after it.
+            (asked,) = heard(1)
             name = session(desk)["saved_name"]
 
             def is_asleep() -> bool:
@@ -829,11 +827,13 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
 
             wait_until_sync(is_awake, what="the node to wake", timeout=60)
 
-            # The next turn takes the place of the one before.
             say("Paint more")
-            said = heard(3)
-            assert said[ended]["do"] == "close"
-            asked, ended = asked_and_ended(said)
+            said = heard(1)
+            (asked,) = said
+            say("Look around")
+            (ended,) = found = heard(1)
+            said |= found
+            assert (said[asked]["asks"], said[ended]["asks"]) == (asked, "")
             # Read on a page of the other server, it is no news on the phone.
             context = browser.new_context(locale="en-US")
             cookies = dict(desk.http.cookies).items()
@@ -846,7 +846,7 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
                 page.goto(f"{desk.url}/?open={'/'.join(notice['place'])}")
 
             tap(said[ended])
-            page.get_by_text("Asked.").last.wait_for(timeout=SHOWN)
+            page.get_by_text("Looked.").last.wait_for(timeout=SHOWN)
             (closed,) = heard(1).items()
             assert (closed[0], closed[1]["do"]) == (ended, "close")
             # The question is answered where its session runs; here it is listed.

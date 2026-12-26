@@ -146,7 +146,7 @@ export default {
       "直接在通知上回答：点选项，或自己输入。需要你允许的事，会打开应用让你决定。",
     "settings.push.previewHint": "关闭后，通知只说是谁在问，也没有选项可点。",
     "settings.push.works": "生物替你工作的时候",
-    "settings.push.worksHint": "离开应用之后，用一则静音通知显示谁在做你交代的事、做了多久。",
+    "settings.push.worksHint": "离开应用之后，用一条静音通知显示谁在做你交代的事、做了多久。",
     "atHand.title": "在这部手机上",
     "atHand.hint": "分享不用设置：在任何应用点分享，选 KT，或直接选第一排的生物。",
     "atHand.widget": "在桌面显示谁在等你",
@@ -171,7 +171,7 @@ export default {
     "phone.member.refused": "没拿到电脑的通行码。只有那台电脑上 KT 的管理员能打开这个开关。",
     "phone.tag": "写入 NFC 标签（实验功能）",
     "phone.tag.hint":
-      "写好后贴在书桌或门上，用手机碰一下，就会唤醒在等这张标签的生物和 Gems。要唤醒谁，就到它设置醒来时间的地方填这个标签名称。标签上原有的内容会被覆盖。",
+      "写好后贴在书桌或门上，用手机碰一下，就会唤醒在等这张标签的生物和 Gems。要唤醒谁，就在设置它醒来时间的地方选上这个标签。标签上原有的内容会被覆盖。",
     "phone.tag.name": "标签名称",
     "phone.tag.example": "书桌",
     "phone.tag.opens": "碰一下时打开",

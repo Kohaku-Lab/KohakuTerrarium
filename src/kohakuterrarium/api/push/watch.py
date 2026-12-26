@@ -272,7 +272,7 @@ class AccountWatch:
                     told, seen = [*theirs.told], [*theirs.seen]
                     self._known[id] = replace(theirs, told=told, seen=seen)
             elif theirs.item.kind != WAITS and (known.over or theirs.over):
-                if theirs.over:
+                if theirs.over and theirs.item.at >= known.item.at:
                     # Its server takes the notifications away.
                     known.over, known.told = True, []
             elif not here and (theirs.item.here or by < self._told.id):
@@ -285,11 +285,14 @@ class AccountWatch:
             known = self._known.get(id)
             if known is None and id in others:
                 continue
+            if known is not None and known.item.asks and item.at > known.item.at:
+                # The turn went on with the answer, and has ended for good.
+                known = None
             if known is None:
                 since = item.since or (0.0 if self._was_there(item) else now)
                 known = self._known[id] = Known(item, since)
             known.item = item
-            known.over = known.over or item.how == STOPPED_BY_USER
+            known.over = known.over or item.asks or item.how == STOPPED_BY_USER
 
     def _was_there(self, item: Item) -> bool:
         """Whether an item is from before the first look, and so no news."""

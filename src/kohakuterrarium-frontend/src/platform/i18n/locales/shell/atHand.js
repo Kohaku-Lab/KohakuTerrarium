@@ -14,7 +14,7 @@ export default {
   "zh-CN": {
     "atHand.give": "要交给谁？",
     "atHand.write": "要写给谁？",
-    "atHand.lost": "有 {n} 个文件没有拿到：文件太大，或是那个应用没有交出来。",
+    "atHand.lost": "有 {n} 个文件没有拿到：文件太大，或者那个应用没有交出来。",
   },
   ja: {
     "atHand.give": "誰に渡しますか？",

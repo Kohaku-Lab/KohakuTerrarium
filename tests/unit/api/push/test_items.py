@@ -55,22 +55,22 @@ def test_the_end_of_a_turn_that_a_person_asked_for(turn, asked, before, how):
 
 
 @pytest.mark.parametrize(
-    "asked_later, state, kinds",
+    "asked_later, state, asks",
     [
         # The turn put a question to the user and rests: the question says it all.
-        (60, "completed", {"waits"}),
+        (60, "completed", {"waits": False, "ended": True}),
         # The question is of an earlier turn, so that the end of this one is news.
-        (-60, "completed", {"waits", "ended"}),
-        (60, "running", {"waits", "works"}),
+        (-60, "completed", {"waits": False, "ended": False}),
+        (60, "running", {"waits": False, "works": False}),
     ],
 )
-def test_a_turn_that_ended_with_a_question_is_told_once(asked_later, state, kinds):
+def test_a_turn_that_ended_with_a_question_is_told_by_it(asked_later, state, asks):
     at = datetime.fromisoformat(ASKED).timestamp() + asked_later
     question = {"id": "q", "creature": "ann", "wait": False, "asked_at": at}
     read = read_items(
         [_row(turn=_turn(state), asked_at=ASKED, questions=[question])], {}
     )
-    assert {item.kind for item in read.items.values()} == kinds
+    assert {item.kind: item.asks for item in read.items.values()} == asks
     assert read.asked == {"s": ASKED}
 
 
