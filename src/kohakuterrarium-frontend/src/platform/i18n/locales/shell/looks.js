@@ -15,6 +15,13 @@ export default {
     "looks.size.small": "Small",
     "looks.size.medium": "Medium",
     "looks.size.large": "Large",
+    "looks.moves": "Movement of the figures",
+    "looks.movesHint":
+      "Animated figures move all the time. Still ones show one picture that only changes when something happens: at work, waiting for you, asleep. Until you choose, KT follows the motion setting of the system.",
+    "looks.moves.on": "Animated",
+    "looks.moves.off": "Still",
+    "looks.stand": "Keep it still",
+    "looks.animate": "Animate it",
     "looks.hideHere": "Hide it here",
     "looks.hidden":
       "The figure is hidden in every chat on this device. Settings > Appearance > Figure in the chat brings it back.",
@@ -38,6 +45,13 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
+    "looks.moves": "桌寵動不動",
+    "looks.movesHint":
+      "「動畫」會一直動。「不動」只顯示一張圖，狀態變了才換：做事、等你回覆、睡著。還沒選過時，跟著系統的「減少動態效果」。",
+    "looks.moves.on": "動畫",
+    "looks.moves.off": "不動",
+    "looks.stand": "讓它不動",
+    "looks.animate": "讓它動",
     "looks.hideHere": "不在聊天裡顯示",
     "looks.hidden": "這台裝置的聊天都不再顯示桌寵。要找回來：設定 > 外觀 > 聊天裡的桌寵。",
     "looks.pick": "形象",
@@ -60,6 +74,13 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
+    "looks.moves": "桌宠动不动",
+    "looks.movesHint":
+      "“动画”会一直动。“不动”只显示一张图，状态变了才换：做事、等你回复、睡着。还没选过时，跟随系统的“减少动态效果”。",
+    "looks.moves.on": "动画",
+    "looks.moves.off": "不动",
+    "looks.stand": "让它不动",
+    "looks.animate": "让它动",
     "looks.hideHere": "不在聊天里显示",
     "looks.hidden": "这台设备的聊天都不再显示桌宠。要找回来：设置 > 外观 > 聊天里的桌宠。",
     "looks.pick": "形象",
@@ -85,6 +106,13 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
+    "looks.moves": "キャラクターの動き",
+    "looks.movesHint":
+      "「アニメーション」では常に動きます。「静止画」では 1 枚の絵になり、作業中、返事待ち、睡眠中など状態が変わったときだけ替わります。選ぶまではシステムの「視差効果を減らす」設定に従います。",
+    "looks.moves.on": "アニメーション",
+    "looks.moves.off": "静止画",
+    "looks.stand": "動きを止める",
+    "looks.animate": "動かす",
     "looks.hideHere": "チャットに表示しない",
     "looks.hidden":
       "この端末のすべてのチャットでキャラクターを隠しました。設定 > 外観 > チャットのキャラクターで元に戻せます。",
@@ -111,6 +139,13 @@ export default {
     "looks.size.small": "작게",
     "looks.size.medium": "보통",
     "looks.size.large": "크게",
+    "looks.moves": "캐릭터의 움직임",
+    "looks.movesHint":
+      "'애니메이션'은 계속 움직입니다. '정지'는 그림 한 장만 보여 주며 작업 중, 답변 대기, 잠듦처럼 상태가 바뀔 때만 바뀝니다. 고르기 전에는 시스템의 '동작 줄이기' 설정을 따릅니다.",
+    "looks.moves.on": "애니메이션",
+    "looks.moves.off": "정지",
+    "looks.stand": "움직임 멈추기",
+    "looks.animate": "움직이게 하기",
     "looks.hideHere": "채팅에서 숨기기",
     "looks.hidden":
       "이 기기의 모든 채팅에서 캐릭터를 숨겼습니다. 설정 > 모양 > 채팅의 캐릭터에서 다시 표시할 수 있습니다.",
@@ -137,6 +172,13 @@ export default {
     "looks.size.small": "Klein",
     "looks.size.medium": "Mittel",
     "looks.size.large": "Groß",
+    "looks.moves": "Bewegung der Figuren",
+    "looks.movesHint":
+      "Animierte Figuren bewegen sich ständig. Stille zeigen ein Bild, das nur wechselt, wenn etwas passiert: bei der Arbeit, wenn sie auf dich warten, im Schlaf. Bis du wählst, gilt die Bewegungseinstellung des Systems.",
+    "looks.moves.on": "Animiert",
+    "looks.moves.off": "Still",
+    "looks.stand": "Stillhalten lassen",
+    "looks.animate": "Animieren",
     "looks.hideHere": "Hier ausblenden",
     "looks.hidden":
       "Die Figur ist auf diesem Gerät in jedem Chat ausgeblendet. Unter Einstellungen > Darstellung > Figur im Chat kommt sie zurück.",

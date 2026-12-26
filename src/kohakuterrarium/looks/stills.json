@@ -1,0 +1,35 @@
+{
+  "aquamarine": { "work": "work/6", "busy": "busy/5", "wait": "wait/9" },
+  "black-jade": { "work": "work/16", "busy": "busy/5", "wait": "busy/16" },
+  "celestite": { "work": "work/6", "busy": "busy/10", "wait": "work/1" },
+  "coral": { "work": "work/13", "busy": "busy/5", "wait": "busy/13" },
+  "fluorite": { "work": "work/2", "busy": "busy/13", "wait": "busy/4" },
+  "iolite": { "work": "work/10", "busy": "busy/4", "wait": "busy/16" },
+  "jade": { "work": "work/6", "busy": "busy/14", "wait": "busy/2" },
+  "kohaku": {
+    "work": "work/12",
+    "busy": "busy/9",
+    "wait": "wait/13",
+    "idle": "idle/8",
+    "sleep": "sleep/4"
+  },
+  "kt": {
+    "work": "work/5",
+    "busy": "busy/4",
+    "wait": "wait/8",
+    "idle": "idle/6",
+    "sleep": "sleep/5"
+  },
+  "lapis": { "work": "work/13", "busy": "busy/5", "wait": "busy/16" },
+  "moss-agate": { "work": "work/5", "busy": "busy/13", "wait": "wait/11" },
+  "obsidian": { "work": "work/4", "busy": "busy/12", "wait": "wait/13" },
+  "onyx": { "work": "work/11", "wait": "wait/10" },
+  "opal": { "work": "work/12", "busy": "busy/7", "wait": "busy/1" },
+  "rubellite": { "work": "work/1", "busy": "busy/8", "wait": "busy/1" },
+  "sapphire": { "work": "work/6", "busy": "busy/3", "wait": "work/1" },
+  "shell": { "work": "work/8", "wait": "wait/12" },
+  "sunstone": { "work": "work/6", "busy": "busy/2", "wait": "work/11" },
+  "taaffeite": { "work": "work/2", "busy": "busy/5", "wait": "wait/6" },
+  "axolotl": { "swim": "swim/4" },
+  "fish": { "swim": "swim/10" }
+}

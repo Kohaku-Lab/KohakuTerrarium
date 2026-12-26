@@ -23,7 +23,7 @@ a guide of its own, listed at the end.
 | Whether Enter sends a message on this device | Settings → **Appearance** → **Display** → **Enter key on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
-| The figures that show what a creature is doing, the one in the chat (off or its size), faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
+| The figures that show what a creature is doing, the one in the chat (off or its size), whether they move, faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
 | Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
@@ -76,6 +76,11 @@ Drag the figure with the mouse or a finger to where it is not in your way: along
 box, or into the free space beside it, where it covers no text. It stays there in every chat on
 this device. Its menu has **Move left**, **Move right** and **Back to its place**. It still makes
 way for an open window and comes back afterwards.
+
+**Movement of the figures** can be **Still**: each then shows one picture that changes only when
+something happens, so you still see who works, waits for you or sleeps. The menu of the figure has
+it as **Keep it still**. As long as you have not chosen, they are still where your system
+asks for less motion.
 
 A creature gets one at random and keeps it. To choose another, right-click the figure on
 the message box, or keep a finger on it, and pick **Change look**. The same entry is in the

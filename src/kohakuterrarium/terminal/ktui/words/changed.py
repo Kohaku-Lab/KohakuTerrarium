@@ -170,6 +170,13 @@ WORDS = {
         "채팅에서의 크기",
         "Größe im Chat",
     ),
+    "Animated figures": (
+        "桌寵會動",
+        "桌宠会动",
+        "キャラクターを動かす",
+        "움직이는 캐릭터",
+        "Animierte Figuren",
+    ),
     "Where creatures run": (
         "生物在哪裡執行",
         "生物在哪里运行",

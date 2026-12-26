@@ -1,12 +1,17 @@
 /** The small animals beside a figure: an axolotl for each sub-agent at work, a fish for each command in the background. */
 
+import stills from "../../../../../kohakuterrarium/looks/stills.json"
 import described from "@/features/looks/pictures/animals/animals.json"
 import axolotl from "@/features/looks/pictures/animals/axolotl.webp?url&no-inline"
 import fish from "@/features/looks/pictures/animals/fish.webp?url&no-inline"
+import { stillIn } from "@/features/looks/play/still"
 
+const stillOf = (kind) => stillIn({ swim: described[kind] }, stills[kind], "swim").frame
+
+/** Each as `{ms, width, height, still, url}`: `still` is the frame it shows while it does not move. */
 export const ANIMALS = {
-  axolotl: { ...described.axolotl, url: axolotl },
-  fish: { ...described.fish, url: fish },
+  axolotl: { ...described.axolotl, still: stillOf("axolotl"), url: axolotl },
+  fish: { ...described.fish, still: stillOf("fish"), url: fish },
 }
 
 /** How many of each kind are drawn; the rest is a number. */
