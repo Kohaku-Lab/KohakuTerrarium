@@ -27,6 +27,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /** The keys that work on this page now. */
 const open = defineModel({ type: Boolean, default: false })
+// Only what stands in for this window while it loads is closed by the page.
+defineEmits(["close"])
 
 const { t } = useI18n()
 const palette = usePaletteStore()
