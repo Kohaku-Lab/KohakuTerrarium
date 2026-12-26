@@ -69,7 +69,8 @@ class LineOutputMixin:
 
     def line_renumbered(self) -> None:
         """The messages have changed as the rows of the store have; no row says it."""
-        self._line_known = self._agent.controller.conversation.get_messages()
+        if self._line_row is not None:
+            self._line_known = self._agent.controller.conversation.get_messages()
 
     def line_changed(self) -> None:
         """Note how the conversation goes on from the last row."""
@@ -139,7 +140,9 @@ class LineOutputMixin:
             goes_on = before.result() if before is not None else 0
         except Exception:
             # The row before did not reach the store: this one holds everything.
-            goes_on, pieces, is_same = 0, messages, False
+            goes_on = 0
+        if not goes_on:
+            pieces, is_same = messages, False
         if is_same and goes_on == store.lines.last(name):
             # It came back to where the session stands.
             return goes_on
