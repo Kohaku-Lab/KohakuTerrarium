@@ -10,13 +10,13 @@
         <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
       </div>
     </SettingsRow>
-    <PictureModel />
-    <CompactWhenIdle v-if="usable" />
+    <PictureModel @settled="pictures = true" />
+    <CompactWhenIdle v-if="usable" @settled="idle = true" />
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
@@ -29,14 +29,21 @@ import { connectModel } from "@/state/setup/state"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Which model new creatures start with and which one writes the summaries, each with its picker. */
+/** Which model new creatures start with and which one writes the summaries, each with its picker. `settled` tells that no further row comes. */
 const props = defineProps({
   inUse: { type: Object, required: true }, // of `useModelsInUse`
   models: { type: Array, default: () => [] },
 })
+const emit = defineEmits(["settled"])
 
 const { t } = useI18n()
 const usable = computed(() => props.models.some((model) => model.available !== false))
+const pictures = ref(false)
+const idle = ref(false)
+watch(
+  () => pictures.value && (idle.value || !usable.value),
+  (all) => all && emit("settled"),
+)
 /** Why the default model does not work now. */
 const problem = computed(() => {
   const key = props.inUse.keys.value.default

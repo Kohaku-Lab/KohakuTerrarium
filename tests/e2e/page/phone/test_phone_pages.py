@@ -119,6 +119,10 @@ CUT_OFF = """() => [...document.querySelectorAll("[data-test=touch-nav] button")
   })
   .map((one) => one.dataset.test)"""
 ZOOM = "document.documentElement.currentCSSZoom"
+LEAVES_AT_ONCE = """() => {
+  document.querySelector("[data-test=touch-nav-catalog]").click()
+  location.reload()
+}"""
 
 
 def test_the_pages_of_the_phone(tmp_path, browser):
@@ -298,9 +302,24 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         headlines.first.wait_for(timeout=SHOWN)
         assert headlines.all_inner_texts() == [SAVED[-1]]
         assert page.locator("[data-test=touch-main] textarea").is_visible()
-        # A tap on a model opens it, and never the buttons a mouse finds on its row.
+        # A page that is left at once is the one that is there again.
+        page.evaluate(LEAVES_AT_ONCE)
+        page.locator("[data-test=touch-nav-catalog][aria-current=page]").wait_for(
+            timeout=SHOWN
+        )
+        # A tap on a model opens it, and never the buttons a mouse finds on its row. The
+        # models come once nothing more comes above them.
+        row, too_early = page.locator("[data-model-row]"), []
+
+        def still_to_come(route):
+            too_early.append(row.count())
+            route.continue_()
+
+        for above in ("pictures", "compact-idle"):
+            page.route(f"**/api/settings/{above}", still_to_come)
         page.goto(f"{server.url}/?open=settings/models")
-        page.locator("[data-model-row]").first.wait_for(timeout=SHOWN)
+        row.first.wait_for(timeout=SHOWN)
+        assert len(too_early) >= 2 and not any(too_early), too_early
         assert not page.locator("[data-row-default]:visible").count()
         page.locator("[data-model-row]").first.tap()
         page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)

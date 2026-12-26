@@ -2,6 +2,7 @@
 
 import { onBeforeUnmount, ref } from "vue"
 
+import { ownPx } from "@/platform/device/pageZoom"
 import { swallowClick } from "@/platform/navigation/swallowClick"
 
 const HOLD_MS = 480
@@ -61,7 +62,7 @@ export function useRowTouch({ enabled, onHold, onPull }) {
         press.pulling = true
         swallowClick()
       }
-      pull.value = Math.max(-PULL_MOST_PX, Math.min(0, dx))
+      pull.value = Math.max(-PULL_MOST_PX, Math.min(0, ownPx(dx)))
     },
     onPointerup() {
       if (!press) return

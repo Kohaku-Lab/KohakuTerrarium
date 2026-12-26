@@ -5,6 +5,8 @@
 
 import { onBeforeUnmount, onMounted } from "vue"
 
+import { ownPx } from "@/platform/device/pageZoom"
+
 /** The viewport `from` ({x, y, zoom}) after two points `before` went to `now`; `clamp` keeps the zoom in its limits. */
 export function pinched(from, before, now, clamp = (zoom) => zoom) {
   const middle = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
@@ -33,7 +35,7 @@ export function usePinch({ el, getViewport, setViewport, limits, began }) {
     const { left, top } = el.value.getBoundingClientRect()
     return [...event.touches]
       .slice(0, 2)
-      .map((touch) => ({ x: touch.clientX - left, y: touch.clientY - top }))
+      .map((touch) => ({ x: ownPx(touch.clientX - left), y: ownPx(touch.clientY - top) }))
   }
 
   function take(event) {

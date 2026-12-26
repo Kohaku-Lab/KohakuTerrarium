@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { ElDrawer } from "element-plus"
 
 import SettingsRow from "@/design/settings/SettingsRow.vue"
@@ -19,10 +19,12 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The model that draws for every creature that has the tool, unless its conversation names another. */
+const emit = defineEmits(["settled"]) // it is known whether the row is there
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const all = usePictureSettings()
 const settings = all.settings
+watch(all.settled, () => emit("settled"))
 const open = ref(false)
 
 const found = (selector) => settings.value.models.find((one) => one.selector === selector)

@@ -6,7 +6,7 @@
  *
  * Listens for the ``kt:tabs:dirty`` event the store dispatches on
  * every CRUD action (debounced 50 ms to coalesce bursts during reorder
- * + open + activate sequences).
+ * + open + activate sequences), and at once when the page is left.
  */
 
 import { onBeforeUnmount, onMounted } from "vue"
@@ -29,7 +29,18 @@ export function useTabPersistence() {
 
   function onDirty() {
     clearTimeout(timer)
-    timer = setTimeout(() => keepTabs(tabs.serializeToStorage()), DEBOUNCE_MS)
+    timer = setTimeout(keep, DEBOUNCE_MS)
+  }
+
+  function keep() {
+    timer = null
+    keepTabs(tabs.serializeToStorage())
+  }
+
+  function onLeave() {
+    if (timer === null) return
+    clearTimeout(timer)
+    keep()
   }
 
   function loadFromStorage() {
@@ -49,6 +60,7 @@ export function useTabPersistence() {
   onMounted(() => {
     if (typeof window !== "undefined") {
       window.addEventListener("kt:tabs:dirty", onDirty)
+      window.addEventListener("pagehide", onLeave)
     }
     loadFromStorage()
   })
@@ -56,6 +68,7 @@ export function useTabPersistence() {
   onBeforeUnmount(() => {
     if (typeof window !== "undefined") {
       window.removeEventListener("kt:tabs:dirty", onDirty)
+      window.removeEventListener("pagehide", onLeave)
     }
     clearTimeout(timer)
   })

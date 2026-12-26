@@ -1,5 +1,7 @@
 import { nextTick, onMounted, watch } from "vue"
 
+import { ownRect } from "@/platform/device/pageZoom"
+
 // So much of the next button stays on the screen: the row goes on there.
 const NEXT = 32
 
@@ -9,8 +11,8 @@ export function useChosenInView(row, chosen) {
     await nextTick()
     const button = row.value?.querySelector('[aria-pressed="true"]')
     if (!button) return
-    const box = row.value.getBoundingClientRect()
-    const at = button.getBoundingClientRect()
+    const box = ownRect(row.value.getBoundingClientRect())
+    const at = ownRect(button.getBoundingClientRect())
     if (at.left - NEXT < box.left) row.value.scrollLeft += at.left - NEXT - box.left
     else if (at.right + NEXT > box.right) row.value.scrollLeft += at.right + NEXT - box.right
   }

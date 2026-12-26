@@ -29,6 +29,7 @@ import {
 } from "@/platform/desktop/hostBridge"
 import { dragOutPosition, ghostTransition, popOutSession } from "@/features/shell/popout/popout"
 import { edgeOf } from "@/features/shell/tabs/strip/dropEdge"
+import { ownPx } from "@/platform/device/pageZoom"
 
 const GRAB_THRESHOLD = 4
 const GRABBING_CLASS = "kt-tab-dragging"
@@ -273,7 +274,7 @@ function _beginDrag(ev) {
   const rect = press.el?.getBoundingClientRect?.()
   const width = rect?.width > 0 ? rect.width : DEFAULT_TAB_WIDTH
   const height = rect?.height > 0 ? rect.height : 32
-  _dragWidth = width
+  _dragWidth = ownPx(width)
   _avatar.value = {
     id: press.tab,
     groupId: press.groupId,

@@ -15,6 +15,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { holdPointer } from "@/design/dom/holdPointer"
 import { fingerInput } from "@/features/screen/fingerInput"
 import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/screen/screenInput"
+import { pageZoom } from "@/platform/device/pageZoom"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useTakesKeys } from "@/platform/keyboard/keys/useTakesKeys"
@@ -95,9 +96,9 @@ onMounted(() => {
   watch(belowEl, (el) => el && sizes.observe(el), { immediate: true, flush: "post" })
   watch(props.live.picture, draw, { immediate: true, flush: "sync" })
   watch(
-    [drawn, () => props.size],
-    ([[width]]) => {
-      const share = (width * (window.devicePixelRatio || 1)) / props.size[0]
+    [drawn, () => props.size, pageZoom],
+    ([[width], , zoom]) => {
+      const share = (width * zoom * (window.devicePixelRatio || 1)) / props.size[0]
       emit("fit", share >= NEARLY ? null : props.size.map((side) => Math.round(side * share)))
     },
     { immediate: true },
@@ -111,7 +112,7 @@ let timer = 0
 let pressed = false
 
 const at = (event) => pointAt(event, imgEl.value.getBoundingClientRect(), props.size)
-const finger = fingerInput({ send, at, share: () => drawn.value[0] / props.size[0], touched: () => props.touched })
+const finger = fingerInput({ send, at, share: () => imgEl.value.getBoundingClientRect().width / props.size[0], touched: () => props.touched })
 const byFinger = (event) => event.pointerType === "touch"
 
 function flush() {
