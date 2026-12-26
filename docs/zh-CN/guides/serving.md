@@ -183,7 +183,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **`kt serve status` 说不确定服务器是不是在运行。** 记录的那个进程号确实有进程在用，但 `kt serve` 认不出是不是自己的服务器。照打印出来的提示做：是服务器就手动结束它，不是就删掉 `~/.kohakuterrarium/run/web.json`。
 - **端口 8001 被占用。** `kt web` 和 `kt serve` 会换下一个空闲端口并打印地址。想指定就用 `--port`。
 - **`kt web` 没有打开浏览器。** 它只打印网址，你自己打开。
-- **网页说浏览器版本太旧。** 需要 Chrome 或 Edge 97、Firefox 104、Safari 16.4（iPhone 和 iPad 是 iOS 16.4）以上。网页还打得开时会有“还是试试看”，但有些地方不能用。
+- **网页说浏览器版本太旧。** 需要 Chrome 或 Edge 97、Firefox 104、Safari 16.4（iPhone 和 iPad 是 iOS 16.4）以上。网页还打得开时会有“仍要尝试”，但有些地方不能用。
 - **别的电脑连不上后台服务器。** 你绑定的是 `127.0.0.1`。先设置登录（[登录与 Token](authentication.md)），再用 `--host 0.0.0.0` 重新启动。启动信息会给出其他设备用的地址；没设登录时还会警告：连得到服务器的人都能在这台电脑上执行命令。
 - **`kt app` 没弹出窗口。** 缺 `pywebview` 时，终端会给出安装它的命令。其他原因看 `~/.kohakuterrarium/app.log`。`kt web` 不需要窗口，也能用。
 
