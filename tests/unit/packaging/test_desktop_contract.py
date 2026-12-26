@@ -10,6 +10,7 @@ import re
 import pytest
 
 from kohakuterrarium.cli import open_in_app
+from kohakuterrarium.cli.commands import COMMANDS
 from kohakuterrarium.hosting import desktop_launch
 from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
@@ -275,6 +276,14 @@ def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
     assert re.search(removes, f"{kind.PREFIX}0123456789ab")
 
 
+def test_setup_ends_the_server_that_runs_from_the_app():
+    """One it does not know holds the files open, and setup cannot replace them."""
+    script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
+    ends = script.split("function Stop-Server")[1]
+    name = re.search(r"CommandLine -match '([^']+)'", ends)[1]
+    assert COMMANDS[name].runs == "serve.serve:run_server_internal"
+
+
 def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
     """Under another name the .msi installs into the folder of a removed setup.exe."""
     conf = _json("tauri.conf.json")
@@ -306,13 +315,45 @@ def test_an_uninstaller_is_told_that_the_other_installer_takes_its_place():
     assert given[-1].startswith("_?=")
 
 
+def _bundler() -> str:
+    tools = (ROOT / "src/kohakuterrarium-frontend/package.json").read_text("utf-8")
+    return json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
+
+
 def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():
     """A newer bundler may ask for words that this copy of its file does not have."""
     windows = _json("tauri.conf.json")["bundle"]["windows"]
     words = TAURI / windows["nsis"]["customLanguageFiles"]["English"]
-    tools = (ROOT / "src/kohakuterrarium-frontend/package.json").read_text("utf-8")
-    bundler = json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
-    assert f"@tauri-apps/cli {bundler}," in words.read_text(encoding="utf-8")
+    assert f"@tauri-apps/cli {_bundler()}," in words.read_text(encoding="utf-8")
+
+
+def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
+    """A hook its template does not insert is left out of setup.exe without a word.
+
+    ``nsis/installer-<version>.nsi`` is crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi
+    of the tag tauri-cli-v<version>; another bundler needs its own.
+    """
+    kept = ROOT / f"tests/unit/packaging/nsis/installer-{_bundler()}.nsi"
+    template = kept.read_text(encoding="utf-8")
+    nsis = _json("tauri.conf.json")["bundle"]["windows"]["nsis"]
+    ours = (TAURI / nsis["installerHooks"]).read_text(encoding="utf-8")
+    ours += (TAURI / nsis["customLanguageFiles"]["English"]).read_text(encoding="utf-8")
+
+    macros = set(re.findall(r"^!macro (\w+)", ours, re.M))
+    assert macros <= set(re.findall(r"!insertmacro (\w+)", ours + template))
+    functions = set(re.findall(r"^ *Function (\S+)", ours + template, re.M))
+    assert set(re.findall(r"^ *Call (\w+)", ours, re.M)) <= functions
+
+    declared = set(re.findall(r"^Var (\w+)", ours + template, re.M))
+    built_in = {"INSTDIR", "PLUGINSDIR", "SYSDIR", "TEMP", "HWNDPARENT"}
+    registers = {f"{kind}{number}" for kind in ("", "R") for number in range(10)}
+    used = set(re.findall(r"(?<!\$)\$(\w+)", re.sub(r"\$\\[rnt]", " ", ours)))
+    assert used <= declared | built_in | registers
+
+    find = re.search(
+        r"^Function FindWixInstall$(.*?)^FunctionEnd", template, re.M | re.S
+    )
+    assert re.findall(r"StrCpy (\S+) \"SOFTWARE", find[1]) == ["$R6"]
 
 
 def test_every_package_names_a_manager_the_launcher_knows():

@@ -50,6 +50,20 @@ function Invoke-SelfUninstall([string[]] $Words) {
     & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py') @Words
 }
 
+# Ends the server of `kt serve start` that runs from the app's Python and holds its files. KT ends it itself, with
+# everything saved; one that is still there, as that of a KT 2, is ended as the workers are.
+function Stop-Server {
+    $servers = {
+        Get-CimInstance Win32_Process | Where-Object {
+            $_.ExecutablePath -and $_.CommandLine -match '__run-server' -and
+            $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
+        }
+    }
+    if (-not (& $servers)) { return }
+    Invoke-SelfUninstall 'serve', 'stop'
+    foreach ($one in & $servers) { taskkill /PID $one.ProcessId /T /F }
+}
+
 # Has the start of the app at login name this app when the one it named is gone.
 function Update-AppStart {
     $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -147,9 +161,9 @@ switch ($Action) {
     'open' { Write-Note (Get-Open) }
     'before' { Stop-Workers }
     'leave' { Invoke-SelfUninstall }
-    'before-install' { Stop-Workers; Remove-OtherPython }
+    'before-install' { Stop-Workers; Stop-Server; Remove-OtherPython }
     'after-install' { Update-AppStart }
-    'end-server' { Invoke-SelfUninstall 'serve', 'stop' }
+    'end-server' { Stop-Server }
     'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {
         Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes

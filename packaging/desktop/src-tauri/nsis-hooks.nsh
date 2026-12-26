@@ -1,6 +1,8 @@
 !include "FileFunc.nsh"
 !include "TextFunc.nsh"
 !define KT_HOOKS "${__FILEDIR__}"
+; A variable the bundler's template does not have would be taken as text.
+!pragma warning error 6000
 
 ; There while this setup.exe puts itself in the place of an installed KT: the uninstaller of that one,
 ; also that of an .msi (leave_app.py), then keeps what the new one goes on with. Windows ends it with the process.
@@ -69,12 +71,13 @@ Var KtAppStart
 !macroend
 
 ; KT is installed once: an .msi goes before setup.exe comes. With windows the page of the bundler
-; has removed it already; without them nothing did.
+; has removed it already; without them nothing did. FindWixInstall is the bundler's and leaves the
+; key of the .msi in $R6.
 !macro KT_REMOVE_MSI
   Call FindWixInstall
-  ${If} $WixSearchResult != ""
+  ${If} $R6 != ""
     !insertmacro KT_REPLACE
-    ${GetFileName} "$WixSearchResult" $R7
+    ${GetFileName} "$R6" $R7
     StrCpy $R6 "/passive" ; Windows asks for the rights of an administrator
     UserInfo::GetAccountType
     Pop $R8
@@ -87,13 +90,14 @@ Var KtAppStart
 !macroend
 
 ; What the page about an installed KT does next is known to the uninstaller it runs. On the page for the
-; same version of setup.exe only "Uninstall" runs one: that is a farewell.
+; same version of setup.exe only "Uninstall" runs one: that is a farewell. nsis-english.nsh inserts it:
+; the bundler includes that file outside of every section, where VERSION and UNINSTKEY are known.
 !define MUI_CUSTOMFUNCTION_GUIINIT KtGuiInit
-!macro NSIS_HOOK_PREFINISHPAGE
+!macro KT_GUI_INIT
   Function KtGuiInit
     Call FindWixInstall
     ReadRegStr $R7 SHCTX "${UNINSTKEY}" "DisplayVersion"
-    ${If} $WixSearchResult != ""
+    ${If} $R6 != ""
     ${OrIf} $R7 != "${VERSION}"
       !insertmacro KT_REPLACE
     ${EndIf}
