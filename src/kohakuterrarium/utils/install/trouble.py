@@ -12,9 +12,10 @@ from kohakuterrarium.utils.install.health import (
     UNFIT,
     Fault,
     faults,
+    outdated,
 )
 from kohakuterrarium.utils.install.kind import repair_command
-from kohakuterrarium.utils.install.words import INSTALL_AGAIN, NOT_WHOLE, say
+from kohakuterrarium.utils.install.words import INSTALL_AGAIN, NOT_WHOLE, OUTDATED, say
 from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 
 # More of them say no more than that everything is to be installed again.
@@ -85,6 +86,14 @@ def install_lines(reason: str = "") -> list[str]:
     return [say(NOT_WHOLE), *wrong, *repair_lines(found)]
 
 
+def outdated_lines() -> list[str]:
+    """What to tell the user of a checkout whose libraries are too old for its code."""
+    if not (found := outdated()):
+        return []
+    wrong = [f"  {line}" for line in fault_lines(found)]
+    return [say(OUTDATED), *wrong, *repair_lines(found)]
+
+
 def explained(error: BaseException) -> list[str]:
     """What to tell the user when ``error`` comes from an install that is not whole.
 
@@ -100,10 +109,17 @@ def explained(error: BaseException) -> list[str]:
     return []
 
 
+def explained_text(error: BaseException) -> str:
+    """:func:`explained` as one text."""
+    return "\n".join(explained(error))
+
+
 __all__ = [
     "explained",
+    "explained_text",
     "fault_lines",
     "install_lines",
     "newer_lines",
+    "outdated_lines",
     "repair_lines",
 ]
