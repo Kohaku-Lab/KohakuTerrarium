@@ -28,14 +28,16 @@ For a creature that wakes at times of its own (`reads_later.is_resting` is set, 
 Gems) `now: "*"` is no reason to wake, nor is what waits; while it rests only `named` is.
 A message without the mark is read at once.
 
-`"open": true` stands there while another machine has not said yet who listens on it, and
-the text names or answers somebody unknown here, and while nobody is known to listen at all:
-a creature that is just being started is not told of yet. The machine that receives it then
-looks again for its own listeners. Machines tell each other their listeners with the message
-`listeners` (`machines/answers/terrarium/listeners.py`); what one told before does not count
-any more once it subscribes again, or once the graph here has ended. Whoever connects, parts
-or starts a listener goes on once the other machines know it (`tell_listeners`), so that a
-message sent after that is marked by who listens then.
+`"open": true` stands there while the text names or answers somebody unknown here, or nobody
+is known to listen at all: another machine may have a listener that is not told of yet. The
+machine that receives it then looks again for its own listeners; whom the sender's engine put
+under `now` stays there unless somebody is named.
+
+Machines tell each other their listeners with the message `listeners`
+(`machines/answers/terrarium/listeners.py`); what one told before does not count any more
+once it subscribes again, or once the graph here has ended. Whoever connects, parts or starts
+a listener, by a tool too, goes on once the other machines know it (`tell_listeners`), so
+that a message sent after that is marked by who listens then.
 
 ## Who comes later
 

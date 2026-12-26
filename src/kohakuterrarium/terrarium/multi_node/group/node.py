@@ -7,6 +7,7 @@ from typing import Any
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.attention.earlier import will_join
+from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.drive.tools.common import DriveCall
 from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
@@ -111,10 +112,15 @@ async def deliver(
 async def change(
     service: LocalTerrariumService, *, change: str, args: dict[str, Any]
 ) -> dict[str, Any]:
-    """Do one step of a change that the host allowed."""
+    """Do one step of a change that the host allowed.
+
+    The other machines know who listens here now when it answers.
+    """
     if change not in _CHANGES:
         raise ChangeRefused(f"this machine does not know the change {change!r}")
-    return await getattr(LocalChanges(service.engine), change)(**args)
+    done = await getattr(LocalChanges(service.engine), change)(**args)
+    await tell_listeners(service.engine)
+    return done
 
 
 @node_op(EARLIER)
