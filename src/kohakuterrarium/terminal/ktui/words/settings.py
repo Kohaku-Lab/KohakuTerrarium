@@ -879,6 +879,38 @@ WORDS = {
         "기본 모델을 저장하지 못함: {why}",
         "Standardmodell nicht gespeichert: {why}",
     ),
+    "Voice input": (
+        "語音輸入",
+        "语音输入",
+        "音声入力",
+        "음성 입력",
+        "Spracheingabe",
+    ),
+    "in the message box of the web page and the app": (
+        "在網頁和 App 的輸入框",
+        "在网页和 App 的输入框",
+        "Web ページとアプリの入力欄で",
+        "웹 페이지와 앱의 입력창에서",
+        "im Eingabefeld der Webseite und der App",
+    ),
+    "microphone speak read aloud": (
+        "麥克風 講話 朗讀 microphone",
+        "麦克风 说话 朗读 microphone",
+        "マイク 話す 読み上げ microphone",
+        "마이크 말하기 읽어주기 microphone",
+        "Mikrofon sprechen vorlesen",
+    ),
+    "A terminal has no microphone: speak in the message box of the web page or the app. "
+    "The model: kt config voice": (
+        "終端機沒有麥克風：請在網頁或 App 的輸入框用講的。選模型：kt config voice",
+        "终端没有麦克风：请在网页或 App 的输入框用说的。选模型：kt config voice",
+        "ターミナルにはマイクがありません。Web ページかアプリの入力欄で話してください。"
+        "モデル：kt config voice",
+        "터미널에는 마이크가 없습니다. 웹 페이지나 앱의 입력창에서 말하세요. "
+        "모델: kt config voice",
+        "Ein Terminal hat kein Mikrofon: Sprich im Eingabefeld der Webseite oder der App. "
+        "Das Modell: kt config voice",
+    ),
     "Compact while idle": (
         "閒置時壓縮",
         "闲置时压缩",
