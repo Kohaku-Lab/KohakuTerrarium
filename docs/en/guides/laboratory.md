@@ -48,9 +48,10 @@ Let other machines join when:
 For everything else (single-user, single-machine), stay on
 `kt serve` / `kt web` / `kt app`; they're simpler.
 
-> **Not yet tried with two real computers.** It was tried between two containers with a router
-> between them: encrypted and not, slow, cut off for up to an hour, with a new address and with a
-> full disk.
+> **Tried with two real computers:** a Windows PC as host and a MacBook in one home network,
+> connected through SSH, with scripted answers of the model. Not tried yet: a laptop that is closed
+> and opened again, another Wi-Fi, the question of the Windows firewall, a real Linux computer as
+> the other one, a real model, and many hours.
 
 ## Let machines join, from the page
 
