@@ -8,7 +8,12 @@ from kohakuterrarium.llm.pictures.choice import (
     choice_for,
     get_last_pictures,
     get_picture_model,
+    resolve,
+    selector_for,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 TOOL = "image_gen"
 # Where a value comes from: this conversation, the creature's config, Settings, or
@@ -30,7 +35,8 @@ async def pictures_of(
     agent: Any, settings: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Whether it ``has`` the tool, its ``model`` with ``name``, ``works`` and ``whose``
-    choice it is, and ``last_pictures`` with ``last_whose``.
+    choice it is, and ``last_pictures`` with ``last_whose``. The model is empty while
+    nobody chose one and no service that draws is signed in or has a key.
 
     ``settings`` are ``model`` and ``last_pictures`` of the host, else those of here.
     """
@@ -41,16 +47,20 @@ async def pictures_of(
     here = agent.tool_options.set_here(TOOL)
     configured = agent.tool_options.configured(TOOL)
     asked = here.get("model") or configured.get("model") or ""
+    own_provider = identity(agent.llm)[0]
+    named = asked or settings["model"]
+    model = {"model": named, "name": named, "works": False, "references": 0}
     try:
-        chosen = await choice_for(asked, identity(agent.llm)[0])
-        model = {
-            "model": chosen.selector,
-            "name": chosen.name,
-            "works": chosen.available,
-            "references": chosen.can.references,
-        }
-    except ValueError:
-        model = {"model": asked, "name": asked, "works": False, "references": 0}
+        if name := await selector_for(asked, own_provider):
+            chosen = resolve(name, own_provider)
+            model = {
+                "model": chosen.selector,
+                "name": chosen.name,
+                "works": chosen.available,
+                "references": chosen.can.references,
+            }
+    except ValueError as exc:
+        logger.debug("model for pictures not known", model=named, error=str(exc))
     if here.get("model"):
         whose = HERE
     elif asked:

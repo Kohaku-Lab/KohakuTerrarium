@@ -129,7 +129,9 @@ def usual(own_provider: str = "") -> str:
     A sign-in comes before a key, which costs money by the picture, and among equals
     the provider of the creature's own model.
     """
-    usable = [one for one in list_pictures() if one.available]
+    models = list_pictures()
+    ready = {name for name in {m.provider for m in models} if provider_available(name)}
+    usable = [one for one in models if one.provider in ready]
     usable.sort(
         key=lambda one: (
             one.own,
@@ -175,15 +177,21 @@ def _bare(
 
 
 async def choice_for(selector: str, own_provider: str = "") -> PictureChoice:
+    """The model to draw with: that of :func:`selector_for`, and without any login that
+    of ChatGPT, which says what is missing."""
+    name = await selector_for(selector, own_provider)
+    return resolve(name or f"codex/{_first_of_codex()}", own_provider)
+
+
+async def selector_for(selector: str, own_provider: str = "") -> str:
     """The model that draws now: ``selector`` when one is chosen, else the default, else
-    the usual one. Without any login it is that of ChatGPT, which says what is missing.
-    On a worker the host is asked, which knows the address and the format of each model.
+    the usual one; ``""`` without any login or key. On a worker the host is asked, which
+    knows the address and the format of each model.
     """
     name = selector or get_picture_model()
     if _ask_host is not None:
         name = await _from_host(name, own_provider) or name
-    name = name or usual(own_provider) or f"codex/{_first_of_codex()}"
-    return resolve(name, own_provider)
+    return name or usual(own_provider)
 
 
 def _first_of_codex() -> str:
@@ -351,6 +359,7 @@ __all__ = [
     "list_pictures",
     "remove_picture_model",
     "resolve",
+    "selector_for",
     "set_last_pictures",
     "set_picture_model",
     "take_from_host",

@@ -63,8 +63,12 @@ const WHOSE = {
   nobody: "pictureModel.whoseNobody",
 }
 
-/** What holds for a creature in one line: the model, and whose choice it is. */
-export const pictureWords = (told, t) => `${told.name} · ${t(WHOSE[told.whose])}`
+/** Whose choice the model of a creature is. */
+export const whoseWords = (told, t) => t(WHOSE[told.whose])
+
+/** What holds for a creature in one line: the model, and whose choice it is; or that there is none. */
+export const pictureWords = (told, t) =>
+  told.name ? `${told.name} · ${whoseWords(told, t)}` : t("pictureModel.nothing")
 
 /** `count` of the last pictures, in words. */
 export function lastWords(count, t) {

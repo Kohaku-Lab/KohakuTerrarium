@@ -40,11 +40,14 @@ class Draws:
         self._shell = shell
         # what was read, by creature
         self._told: dict[str, dict[str, Any]] = {}
+        # the creatures of which it still holds
+        self._fresh: set[str] = set()
         self._loading: set[str] = set()
 
     def forget(self) -> None:
-        """The setting for all creatures changed."""
-        self._told.clear()
+        """A setting, a key or a sign-in may have changed: all is read again when it is
+        looked at, and shown as it was until then."""
+        self._fresh.clear()
 
     def now(self, entry: "Entry") -> dict[str, Any] | None:
         """What :func:`pictures_of` says; None until it is read."""
@@ -55,16 +58,17 @@ class Draws:
         told = self.now(entry)
         if not told or not told["has"]:
             return ""
-        said = f"{told['name']} · {say(_WHOSE[told['whose']])}"
+        whose = say(_WHOSE[told["whose"]])
+        said = f"{told['name']} · {whose}" if told["name"] else say("none yet")
         if told["last_pictures"] != CREATURE_DECIDES:
             count = last_words(say, told["last_pictures"])
             said += f" · {say('Last pictures that go along: {count}', count=count)}"
         return said
 
     def look(self, entry: "Entry") -> None:
-        """Reads it in the background, once at a time."""
+        """Reads it in the background unless it still holds, once at a time."""
         cid = entry.creature.creature_id
-        if cid not in self._loading:
+        if cid not in self._loading and cid not in self._fresh:
             self._loading.add(cid)
             self._shell.spawn(self._look(entry))
 
@@ -75,6 +79,7 @@ class Draws:
 
     async def load(self, entry: "Entry") -> None:
         cid, server = entry.creature.creature_id, self._server
+        self._fresh.add(cid)
         try:
             if server is None:
                 self._told[cid] = await pictures_of(self._service, cid)
@@ -130,7 +135,15 @@ class Draws:
                 say("could not list models: {why}", why=why), "error"
             )
             return None
-        items = [{"label": follow, "value": _FOLLOW, "current": chosen == _FOLLOW}]
+        nothing = "" if _draws(now, rows) else say("none yet")
+        items = [
+            {
+                "label": follow,
+                "detail": nothing,
+                "value": _FOLLOW,
+                "current": chosen == _FOLLOW,
+            }
+        ]
         items += [
             {
                 "label": one["name"],
@@ -205,9 +218,15 @@ class Draws:
         return LocalTerrariumService(self._shell.engine)
 
 
+def _draws(now: dict[str, Any], models: list[dict[str, Any]]) -> bool:
+    """Whether a model was chosen or any of ``models`` can be used."""
+    return bool(now["model"]) or any(one["available"] for one in models)
+
+
 def default_words(now: dict[str, Any]) -> str:
     """The setting for every creature, in one line."""
-    model = now["model"] or say("the one you are signed in to")
+    follow = "the one you are signed in to" if now["usual"] else "none yet"
+    model = now["model"] or say(follow)
     count = last_words(say, now["last_pictures"])
     return f"{model} · {say('Last pictures that go along: {count}', count=count)}"
 
