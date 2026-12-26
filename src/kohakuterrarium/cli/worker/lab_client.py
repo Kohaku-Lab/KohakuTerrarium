@@ -72,6 +72,7 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.wording.template import values_of
 
 logger = get_logger(__name__)
 
@@ -276,6 +277,14 @@ async def running_worker(
 _OTHER_ADDRESS = "If the computer of the host has another address now, copy the command there again under Settings > Machines, and run it here."
 
 
+def _said(why: str) -> str:
+    """Why there is no connection, in the language of the user."""
+    lost = "could not connect to {address}: {why}"
+    if (told := values_of(lost, why)) is None:
+        return reason(why)
+    return say(lost, address=told["address"], why=reason(told["why"]))
+
+
 def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
     """Say at the terminal what happened to the connection to ``host``."""
     match change:
@@ -283,7 +292,8 @@ def _tell(host: str, change: LinkChange, why: str, *, first: bool) -> None:
             lost = "The connection to {host} is lost. What runs here goes on."
             text = say(lost, host=host)
         case LinkChange.NOT_YET:
-            said = f"{why[:1].upper()}{why[1:]}".rstrip(".。 ")
+            said = _said(why)
+            said = f"{said[:1].upper()}{said[1:]}".rstrip(".。 ")
             again = "{reason}. KT tries again until it works; Ctrl+C stops."
             text = say(again, reason=said)
             if why.startswith("could not connect"):
