@@ -18,6 +18,13 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
+      // Element Plus in one file: its 1,250 files take half a second in every test file.
+      {
+        find: /^element-plus$/,
+        replacement: fileURLToPath(
+          new URL("./node_modules/element-plus/dist/index.full.mjs", import.meta.url),
+        ),
+      },
       {
         find: /^@kohakuterrarium\/ui-sdk$/,
         replacement: fileURLToPath(new URL("./src/ext/sdk/mock.js", import.meta.url)),
