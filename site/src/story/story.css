@@ -4,6 +4,7 @@ html{scroll-padding-top:calc(var(--top) + 24px);scroll-behavior:auto}@media(max-
 
 *{min-width:0}:is(h1,h2,h3,h4){font-weight:700;text-wrap:wrap}
 &{color:var(--ink);font:16px/1.75 "Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+&:lang(zh-CN){font-family:"Inter","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;--mono:"JetBrains Mono","Cascadia Mono",Consolas,"Microsoft YaHei",monospace}
 .page{max-width:1180px;margin:0 auto;padding:44px 28px 96px;display:grid;grid-template-columns:248px minmax(0,1fr);column-gap:56px}
 .text{max-width:800px}
 a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}a:focus-visible,button:focus-visible,pre:focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:3px}
