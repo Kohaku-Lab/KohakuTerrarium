@@ -94,7 +94,8 @@ What the app adds to the phone, for the KT it shows, on a computer or on the pho
   reached. What needs your permission, and work that is handed in, opens in KT. While a creature works on what you asked for
   and you are elsewhere, a silent notification says who and for how long.
 - **Sharing.** Choose KT in the share sheet of any app, or a creature in its first row; for marked text, the menu of the
-  selection has **Give to KohakuTerrarium**. It ends in the message field, and you send it.
+  selection has **Give to KohakuTerrarium**, behind its three dots; an app that does not show it there has **Share**. It ends in
+  the message field, and you send it.
 - **Home screen and quick settings.** Settings → **Phone and remote** adds a widget that shows who waits for you, a
   creature whose conversation opens with a tap, and a tile to write to KT. A long press on the icon of KT shows the creatures
   you used last.
@@ -127,8 +128,11 @@ app has opened, and wake the [creatures](creatures.md) and [Gems](gems.md) that 
   of 100 m to 1 km. Android has to allow the position **all the time**, and creatures on this phone that run code can then read it too. It comes some minutes late, on a phone without Google's
   services up to half an hour, and a place you only pass may not be noticed. Only the name goes to KT; the position stays on
   the phone.
-- **Charging** is told at once while a KT runs on the phone or the phone works for a computer, otherwise some minutes later:
-  Android starts the app for it when it likes. Unplugging within those minutes is not noticed then.
+- **Charging** is told at once while a KT runs on the phone or the phone works for a computer. Otherwise Android starts the app
+  for it, about a quarter of an hour after you plugged in, or at once with the battery above 90 %. Unplugging before that is not
+  noticed then.
+- **The phone's own KT** ends when you swipe the app away. Its creatures are woken only while it runs, so leave the app with
+  the home button; a computer hears of it in both cases.
 - What cannot be told within an hour is dropped.
 
 ### On the home screen

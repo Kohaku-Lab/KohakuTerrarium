@@ -74,6 +74,9 @@ KohakuTerrarium ``phone`` or by the address of its computer:
 - ``Permits.java``, ``PermitActivity.java`` — the microphone, the
   position and the camera for what the code of a creature does: asks
   with Android's own question while the page is before the user.
+- ``OtherApps.java`` — opens a page of another app for the code of a
+  creature, such as an alarm for the clock; tells it when Android
+  would not, because KT is not on the screen.
 - ``Microphone.java``, ``Voice.java`` — the microphone for the page
   and the voices of the phone, which a WebView does not have
   (``features/voice/`` of the page).
