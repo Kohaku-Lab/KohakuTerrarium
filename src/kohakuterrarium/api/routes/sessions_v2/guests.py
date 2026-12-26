@@ -134,13 +134,23 @@ async def remove_guest(
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Take back an invitation or a key; a guest that is here leaves at once."""
+    """Take back an invitation or a key; a guest that is here leaves at once.
+
+    One that is gone already is removed too.
+    """
     session = await _open(service, session_id)
     links = await asyncio.to_thread(_links_of, request, session, user)
     seated = guest_id in {g["creature_id"] for g in session.guests}
     if not seated and guest_id not in {link.guest_id for link in links}:
-        raise HTTPException(404, f"guest {guest_id!r} is not in this session")
+        if not await asyncio.to_thread(LinkKeys().is_gone, guest_id):
+            raise HTTPException(404, "That guest is not in this session.")
     await asyncio.to_thread(LinkKeys().forget, guest_id)
     if seated:
-        await service.remove_creature(guest_id)
+        try:
+            await service.remove_creature(guest_id)
+        except KeyError:
+            # Somebody else took it out meanwhile, unless it is still there.
+            now = await _open(service, session_id)
+            if guest_id in {g["creature_id"] for g in now.guests}:
+                raise
     return {"removed": guest_id}

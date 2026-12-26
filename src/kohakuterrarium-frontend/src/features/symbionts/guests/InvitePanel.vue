@@ -52,12 +52,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import GuestMark from "@/design/marks/GuestMark.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { guestsAPI, isLoopback } from "@/features/symbionts/guests/guestsApi"
+import { guestErrorText, guestsAPI, isLoopback } from "@/features/symbionts/guests/guestsApi"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
@@ -98,11 +97,6 @@ const openInvitations = ref(0)
 const address = computed(() => hosts.activeBaseURL || pageOrigin())
 const expires = computed(() => dateText(new Date((made.value?.expires_at || 0) * 1000), CLOCK))
 
-function errorText(err) {
-  if (err?.response?.data?.detail?.code === "not_running") return t("chat.conflict.not_running")
-  return apiErrorDetail(err)
-}
-
 // Where the invitation leads: a session's id, or "" for the whole KT.
 const target = computed(() => (wholeKt.value ? "" : props.sessionId))
 
@@ -141,7 +135,7 @@ async function attempt(work) {
     await work()
     refresh().catch(() => {})
   } catch (err) {
-    error.value = errorText(err)
+    error.value = guestErrorText(t, err)
   } finally {
     busy.value = false
   }

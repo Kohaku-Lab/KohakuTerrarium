@@ -82,7 +82,7 @@ import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vu
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/symbionts/guests/GuestPresence.vue"
-import { guestsAPI } from "@/features/symbionts/guests/guestsApi"
+import { guestErrorText, guestsAPI } from "@/features/symbionts/guests/guestsApi"
 import UnheardNote from "@/features/symbionts/guests/UnheardNote.vue"
 import { useGuest } from "@/features/symbionts/guests/useGuest"
 import AnsweredQuote from "@/features/chat/room/AnsweredQuote.vue"
@@ -109,7 +109,6 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import StickerButton from "@/features/stickers/StickerButton.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useGiveWay } from "@/design/dom/useGiveWay"
 import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
@@ -159,7 +158,7 @@ watch(
   (now, before) => now > before && lookAtGuest(),
 )
 const session = findSessionV2()
-const guestCall = (work) => work.catch((err) => ElMessage.error(apiErrorDetail(err)))
+const guestCall = (work) => work.catch((err) => ElMessage.error(guestErrorText(it, err)))
 const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey, beside: true }))
 const removeGuest = () =>
   guestCall(
