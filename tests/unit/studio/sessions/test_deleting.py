@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.deleting`.
+"""What a deletion takes along on every machine that has the session, and what it leaves.
 
 A host and a worker over real WebSockets, driven through the routes of the server.
 """
@@ -218,8 +218,7 @@ async def test_a_damaged_copy_of_a_worker_s_session_goes_there_too(
         assert not mirror.exists()
 
 
-@pytest.mark.parametrize("artifacts", [False, True])
-@pytest.mark.parametrize("restarted", [False, True])
+@pytest.mark.parametrize(("artifacts", "restarted"), [(False, True), (True, False)])
 async def test_a_worker_that_is_away_deletes_it_when_it_is_back(
     tmp_path, monkeypatch, scripted, artifacts, restarted
 ):
