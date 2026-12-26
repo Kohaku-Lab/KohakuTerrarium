@@ -224,9 +224,9 @@ jobs:
         run: |
           git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
           kt install "$RUNNER_TEMP/kt-biome" -e
-      - name: Install Chromium and its system libraries
+      - name: Install Chromium, WebKit and their system libraries
         if: matrix.page
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium webkit
       - name: Mount a small disk for the journey that fills one
         if: matrix.page
         run: |

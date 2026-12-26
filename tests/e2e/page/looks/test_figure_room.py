@@ -129,7 +129,7 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
 
         box = page.locator("textarea:visible").last
         page.evaluate("() => void (seen.length = 0)")
-        box.press_sequentially(SENTENCE * 6 + "Until Friday.")
+        box.press_sequentially(SENTENCE * 16 + "Until Friday.")
         page.keyboard.press("Enter")
         page.locator("[data-test=session-v2]").get_by_text("s so far").wait_for(
             timeout=SHOWN
