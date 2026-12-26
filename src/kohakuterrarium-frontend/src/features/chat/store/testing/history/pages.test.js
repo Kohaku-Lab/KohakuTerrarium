@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { describe, expect, it } from "vitest"
 
-import { _convertHistory, useChatStore } from "./chat"
+import { _convertHistory, useChatStore } from "@/features/chat/store/chat"
 
 describe("_convertHistory paged snapshot mode", () => {
   it("keys a paged snapshot row by its stable _history_key, not position", () => {

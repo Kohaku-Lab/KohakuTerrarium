@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
 import { terrariumAPI } from "@/platform/api/api"
-import { useChatStore } from "./chat.js"
+import { useChatStore } from "@/features/chat/store/chat"
 
 const refusal = Object.assign(new Error("Request failed with status code 409"), {
   response: { status: 409, data: { detail: "The creature is gone" } },

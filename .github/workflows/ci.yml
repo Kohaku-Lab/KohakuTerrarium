@@ -385,12 +385,9 @@ jobs:
         run: >-
           npm test -- --maxWorkers=4
           src/platform/api/api.historyPage.test.js
-          src/features/chat/store/history/paging.test.js
-          src/features/chat/store/history/head.test.js
-          src/features/chat/store/historyDetail.test.js
-          src/features/chat/store/chat.historyPage
-          src/features/chat/store/chat.branch
-          src/features/chat/store/chat.editRerunGuards.test.js
+          src/features/chat/store/history
+          src/features/chat/store/testing/history
+          src/features/chat/store/testing/branches
           src/features/chat/column/conversationLoading.test.js
           src/features/chat/transcript/chatHistoryExpand.test.js
       - name: Run tool and plugin settings regression tests

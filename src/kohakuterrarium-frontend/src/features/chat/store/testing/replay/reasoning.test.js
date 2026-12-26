@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage"
 
-import { _convertHistory, _replayEvents, useChatStore } from "./chat"
+import { _convertHistory, _replayEvents, useChatStore } from "@/features/chat/store/chat"
 
 beforeEach(() => {
   setActivePinia(createPinia())

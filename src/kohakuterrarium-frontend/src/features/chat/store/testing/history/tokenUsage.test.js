@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useChatStore } from "./chat"
+import { useChatStore } from "@/features/chat/store/chat"
 import { agentRows, contextRows } from "@/features/session/model/status/statusModel"
 import { terrariumAPI } from "@/platform/api/api"
 import { noCost } from "@/platform/cost/cost"

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { _replayEvents, useChatStore } from "./chat.js"
+import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 
 beforeEach(() => {
   setActivePinia(createPinia())

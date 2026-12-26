@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useChatStore } from "./chat.js"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { useAuthStore } from "@/platform/hosts/auth"

@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h, nextTick } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { useChatStore } from "./chat"
+import { useChatStore } from "@/features/chat/store/chat"
 import {
   chatViewState,
   indexOfSemanticKey,

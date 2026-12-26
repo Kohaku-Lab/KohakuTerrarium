@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { terrariumAPI } from "@/platform/api/api"
-import { useChatStore } from "./chat"
+import { useChatStore } from "@/features/chat/store/chat"
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => vi.restoreAllMocks())

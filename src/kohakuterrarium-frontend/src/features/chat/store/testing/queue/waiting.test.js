@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
 import { waitingRows } from "@/features/chat/store/inbound/waitingEvents"
 
-import { _replayEvents, useChatStore } from "./chat.js"
+import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 
 const frame = (activity_type, fields = {}) => ({
   type: "activity",

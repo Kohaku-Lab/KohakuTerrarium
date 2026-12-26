@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { useChatStore } from "./chat.js"
+import { useChatStore } from "@/features/chat/store/chat"
 
 describe("chat branch operation state", () => {
   beforeEach(() => {

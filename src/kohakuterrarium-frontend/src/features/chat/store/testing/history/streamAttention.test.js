@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { clearAttentionRegistry, subscribeAttention } from "@/state/attention/attention"
-import { useChatStore } from "./chat.js"
+import { useChatStore } from "@/features/chat/store/chat"
 
 function streamingStore() {
   const chat = useChatStore("stream-attention")

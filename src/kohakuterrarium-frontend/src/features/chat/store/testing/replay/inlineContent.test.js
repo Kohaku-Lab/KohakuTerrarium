@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { toRaw } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { _convertHistory, _replayEvents, useChatStore } from "./chat.js"
+import { _convertHistory, _replayEvents, useChatStore } from "@/features/chat/store/chat"
 
 function content() {
   return [

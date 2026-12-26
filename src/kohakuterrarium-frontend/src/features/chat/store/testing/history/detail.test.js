@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import api, { sessionAPI, terrariumAPI } from "@/platform/api/api"
-import { useChatStore } from "./chat"
+import { useChatStore } from "@/features/chat/store/chat"
 let chat
 const record = {
   _history_key: "key",

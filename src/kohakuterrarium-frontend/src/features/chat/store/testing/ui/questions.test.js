@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useChatStore } from "./chat.js"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/state/machines/cluster.js"
 import { useNotificationsStore } from "@/state/attention/notifications.js"
 
