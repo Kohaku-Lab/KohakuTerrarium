@@ -6,7 +6,8 @@ on. The answer to a call has none when the ``tool_result`` or ``subagent_result`
 says the same words.
 """
 
-from collections.abc import Collection, Iterable
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
@@ -191,6 +192,54 @@ def tell_uncalled(messages: list[dict[str, Any]], endings: dict[int, Ending]) ->
     messages[:] = kept + waiting
 
 
+def beside_their_calls(
+    messages: list[dict[str, Any]],
+    calls: Mapping[str, list[str]],
+    endings: Mapping[int, Ending],
+) -> None:
+    """Put each result that stands elsewhere behind the answer that made its call.
+
+    Something was said between the two. ``calls`` has the jobs of each call id in the
+    order they began, ``endings`` are by the ``id()`` of the messages.
+    """
+    # By call id and number: the answers without a result for that call behind them.
+    waiting: dict[tuple[str, int], int] = {}
+    made: Counter[str] = Counter()
+    strays: list[dict[str, Any]] = []
+    unanswered: list[tuple[str, int]] = []
+    for message in messages:
+        if message["role"] != "tool":
+            unanswered = []
+            for call in message.get("tool_calls") or ():
+                call_id = call.get("id") or ""
+                unanswered.append((call_id, made[call_id]))
+                made[call_id] += 1
+            waiting |= dict.fromkeys(unanswered, id(message))
+            continue
+        call_id = message.get("tool_call_id") or ""
+        answered = next((one for one in unanswered if one[0] == call_id), None)
+        if answered is not None:
+            unanswered.remove(answered)
+            del waiting[answered]
+        elif id(message) in endings:
+            strays.append(message)
+    moved: dict[int, list[dict[str, Any]]] = {}
+    gone: set[int] = set()
+    for message in strays:
+        call_id, job = message["tool_call_id"], endings[id(message)].job_id
+        jobs = calls.get(call_id, [])
+        # With calls that were cleared away since, the numbers would name others.
+        if job not in jobs or len(jobs) != made[call_id]:
+            continue
+        holder = waiting.pop((call_id, jobs.index(job)), None)
+        if holder is not None:
+            moved.setdefault(holder, []).append(message)
+            gone.add(id(message))
+    if moved:
+        kept = [one for one in messages if id(one) not in gone]
+        messages[:] = [m for one in kept for m in (one, *moved.get(id(one), ()))]
+
+
 def in_call_order(messages: list[dict[str, Any]], running: Collection[int]) -> None:
     """Order the results behind each answer as its calls.
 
@@ -217,6 +266,7 @@ def in_call_order(messages: list[dict[str, Any]], running: Collection[int]) -> N
 __all__ = [
     "JOB_TOLD",
     "OWED",
+    "beside_their_calls",
     "ended_jobs",
     "in_call_order",
     "place_ahead",
