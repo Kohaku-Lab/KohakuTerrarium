@@ -10,12 +10,14 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.cli import open_in_app
 from kohakuterrarium.cli.commands import COMMANDS
-from kohakuterrarium.cli.parser.server import add_run_server
+from kohakuterrarium.cli.parser.server import add_run_server, add_serve_subparser
+from kohakuterrarium.cli.serve.serve import KEPT_OPTIONS
 from kohakuterrarium.hosting import desktop_launch
 from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
@@ -289,6 +291,27 @@ def test_setup_ends_the_server_that_runs_from_the_app():
     assert COMMANDS[name].runs == "serve.serve:run_server_internal"
 
 
+def _installer(code: str, folder: Path, case: Path) -> str:
+    """What PowerShell writes when ``code`` runs among the functions of installer.ps1."""
+    env = {
+        **os.environ,
+        "KT_INSTALLER": str(TAURI / "installer.ps1"),
+        "KT_REMOVAL": str(ROOT / "src/kohakuterrarium/launcher/removal.ps1"),
+        "KT_CASE": str(case),
+        "KT_APP_PYTHON": str(folder / "app" / "python") + "\\",
+    }
+    load = ". ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER)))\n"
+    ran = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", load + code],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert ran.returncode == 0 and not ran.stderr, ran.stderr
+    return ran.stdout
+
+
 def test_setup_knows_the_servers_it_starts_again():
     """A name of ours it does not know is no error: that server just stays away."""
     script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
@@ -306,6 +329,37 @@ def test_setup_knows_the_servers_it_starts_again():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+@pytest.mark.parametrize("version", [2, 3])
+def test_setup_starts_a_server_with_the_options_it_had(version, tmp_path):
+    """The release that starts it can be another KT, so nothing but options is handed on."""
+    asked = {
+        "host": "0.0.0.0",
+        "port": 8106,
+        "dev": True,
+        "log_level": "WARNING",
+        "mode": "lab-host",
+        "lab_bind": "127.0.0.1:8111",
+        "lab_token": "a-token",
+        "home_dir": "C:\\a folder\\kt",
+        "no_resume": True,
+    }
+    assert set(asked) == set(KEPT_OPTIONS)
+    if version == 2:
+        asked = {name: asked[name] for name in ("host", "port", "dev", "log_level")}
+        state = asked | {"url": "http://0.0.0.0:8106", "cwd": "C:\\"}
+    else:
+        state = {"home": "C:\\kt", "port": 8107, "given": asked}
+    (tmp_path / "web.json").write_text(json.dumps(state), encoding="utf-8")
+    code = "Get-Options ([IO.File]::ReadAllText($env:KT_CASE) | ConvertFrom-Json)"
+    options = _installer(code, tmp_path, tmp_path / "web.json").split("\n")
+    parser = argparse.ArgumentParser()
+    add_serve_subparser(parser.add_subparsers())
+    words = [one.strip('"') for one in options if one]
+    args = vars(parser.parse_args(["serve", "start", *words]))
+    assert {name: args[name] for name in asked} == asked
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
 def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path):
     """Every account of the computer reads that log; the box on the desktop says more."""
     lines = [
@@ -319,9 +373,8 @@ def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path
     ]
     (tmp_path / "lines.json").write_text(json.dumps(lines), encoding="utf-8")
     code = """
-        . ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_INSTALLER)))
         $id = 900000000  # no process has it
-        $lines = [IO.File]::ReadAllText($env:KT_LINES) | ConvertFrom-Json
+        $lines = [IO.File]::ReadAllText($env:KT_CASE) | ConvertFrom-Json
         $open = foreach ($line in $lines) {
             $id++
             $one = @{ ProcessId = $id; Name = 'python.exe'; CommandLine = "python.exe $line" }
@@ -335,23 +388,8 @@ def test_what_setup_writes_for_all_accounts_holds_no_options_or_prompts(tmp_path
         '--'
         Get-Open $first
     """
-    removal = ROOT / "src/kohakuterrarium/launcher/removal.ps1"
-    env = {
-        **os.environ,
-        "KT_INSTALLER": str(TAURI / "installer.ps1"),
-        "KT_REMOVAL": str(removal),
-        "KT_LINES": str(tmp_path / "lines.json"),
-        "KT_APP_PYTHON": str(tmp_path / "app" / "python") + "\\",
-    }
-    ran = subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command", code],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert ran.returncode == 0 and not ran.stderr, ran.stderr
-    logged, shown = ran.stdout.split("--\n", 1)[0], ran.stdout.rsplit("--\n", 1)[1]
+    said = _installer(code, tmp_path, tmp_path / "lines.json")
+    logged, shown = said.split("--\n", 1)[0], said.rsplit("--\n", 1)[1]
     assert re.findall(r"^(.+?)  \(process \d+\)$", logged, re.M) == [
         "kt run",
         "kt worker",
