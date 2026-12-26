@@ -1,5 +1,4 @@
 import { createApp } from "vue"
-import { ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
 import { startDesktopContext } from "@/ext/host/work/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
@@ -28,7 +27,6 @@ import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { beginSidebar } from "@/state/sessions/sidebarStart"
 import { takePlace } from "@/features/places/places"
-import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/state/tabs/useTabPersistence"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
@@ -146,7 +144,6 @@ async function bootstrap() {
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()
-  closeQuestionsOnBack(ElMessageBox)
   watchPageVersion()
   watchTyping()
   watchVersions()
