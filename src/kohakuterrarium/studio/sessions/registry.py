@@ -27,14 +27,16 @@ class StudioSessionRegistry:
     ``meta`` holds studio-tier metadata captured at start time
     (config_path / pwd / created_at / remote on_node cache);
     ``stores`` maps ``session_id`` (graph_id) to the attached
-    :class:`SessionStore`.
+    :class:`SessionStore`; ``starting`` has the names of teams that
+    other machines are starting.
     """
 
-    __slots__ = ("meta", "stores")
+    __slots__ = ("meta", "stores", "starting")
 
     def __init__(self) -> None:
         self.meta: dict[str, dict[str, Any]] = {}
         self.stores: dict[str, "SessionStore"] = {}
+        self.starting: set[str] = set()
 
 
 # Slotted or frozen anchors use weak fallback storage so dead runtimes release state.
