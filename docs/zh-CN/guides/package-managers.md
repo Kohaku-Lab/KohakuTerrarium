@@ -82,7 +82,16 @@ winget 或 Homebrew 装的桌面应用和发布页上的是同一个：它[自�
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-后台运行着的 KT 服务器仍是启动时的那个版本：更新后运行 `kt serve restart`。
+用 apt、dnf 或 Homebrew 安装的，后台运行着的 KT 服务器在更新后仍是启动时的旧版本：运行一下 `kt serve restart`。
+
+用 winget 的，更新 `KohakuLab.kt` 之前要先让 KT 退出：关掉终端里开着的每一个 `kt`，再运行 `kt serve stop`，更新完用 `kt serve start` 启动回来。`winget upgrade --all` 也是如此。只要还有 KT 在运行，winget 就替换不了它的文件：它会报“Access is denied”停下来，`kt` 命令也没了。这时在 PowerShell 里结束还在运行的进程，再更新一次即可，对话记录和设置不受影响：
+
+```powershell
+Get-Process | Where-Object Path -like "*KohakuLab.kt*" | Stop-Process
+winget upgrade --id KohakuLab.kt
+```
+
+桌面应用不需要这些操作：它的安装程序会自己结束后台服务器，并重新启动它。在应用的终端里开着的 KT，它也会一并关掉。
 
 卸载前先运行 `kt self-uninstall`：它去掉后台服务器、登录时启动项和 KT 下载过的东西，最后执行这张表里的命令。对话记录、设置和密钥仍留在 `~/.kohakuterrarium`；加 `--purge` 才一并删掉。[详细说明](terminal-commands.md#卸载-kt以后再回来)。
 

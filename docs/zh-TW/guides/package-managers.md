@@ -80,7 +80,16 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-背景執行中的 KT 伺服器會繼續用啟動時的版本：更新後請跑 `kt serve restart`。
+用 apt、dnf 或 Homebrew 安裝的話，背景執行中的 KT 伺服器更新後仍是啟動時的舊版本，請跑 `kt serve restart`。
+
+用 winget 的話，更新 `KohakuLab.kt` 之前要先把 KT 結束掉：關掉終端機裡開著的每一個 `kt`，再跑 `kt serve stop`，更新完用 `kt serve start` 開回來。`winget upgrade --all` 也一樣。只要還有 KT 在執行，winget 就換不掉它的檔案，會停在「Access is denied」，而且 `kt` 指令會整個不見。遇到這種情況，在 PowerShell 裡把還在跑的結束掉，再更新一次就好，對話紀錄和設定不受影響：
+
+```powershell
+Get-Process | Where-Object Path -like "*KohakuLab.kt*" | Stop-Process
+winget upgrade --id KohakuLab.kt
+```
+
+桌面應用程式不用做這些事：它的安裝程式會自己結束背景伺服器，之後再啟動。在應用程式的終端機裡開著的 KT，它也會一併關掉。
 
 移除前請先跑 `kt self-uninstall`：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後列出這張表裡的指令。對話紀錄、設定和金鑰留在 `~/.kohakuterrarium`；加 `--purge` 連它們一起刪。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 

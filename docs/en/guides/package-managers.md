@@ -83,8 +83,21 @@ The desktop app from winget or Homebrew is the same as the one from the release 
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-A KT server that runs in the background goes on with the version it was started with: run
-`kt serve restart` after an update.
+With apt, dnf and Homebrew, a KT server that runs in the background goes on with the version it was started
+with: run `kt serve restart` after the update.
+
+With winget, end `kt` before you update `KohakuLab.kt`: close every `kt` that is open in a terminal and run
+`kt serve stop`, then `kt serve start` after the update. This holds for `winget upgrade --all` too. While a KT
+runs, winget cannot replace its files: it stops with "Access is denied", and the `kt` commands are gone.
+End what still runs, in PowerShell, and update again; your sessions and settings are not touched:
+
+```powershell
+Get-Process | Where-Object Path -like "*KohakuLab.kt*" | Stop-Process
+winget upgrade --id KohakuLab.kt
+```
+
+The desktop app needs none of this: its installer ends the background server and starts it again. It also closes a
+KT that is open in a terminal of the app.
 
 Run `kt self-uninstall` first: it takes away the background server, the start at login and what KT downloaded,
 and ends with the command of this table. Your sessions, settings and keys stay in `~/.kohakuterrarium`;
