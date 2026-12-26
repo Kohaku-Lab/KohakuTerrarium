@@ -1,159 +1,60 @@
-"""Unit tests for :mod:`kohakuterrarium.machines.answers.studio.deploy`."""
+"""A creature's folder that is sent to a machine: which names it takes, and half of it."""
 
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.machines.answers.studio.deploy import StudioDeployAdapter
-
-
-class _FakeNode:
-    def __init__(self):
-        self.registered = {}
-        self.unregistered = []
-
-    def register_app_extension(self, ns, handler):
-        self.registered[ns] = handler
-
-    def unregister_app_extension(self, ns):
-        self.unregistered.append(ns)
-        self.registered.pop(ns, None)
-
-
-class _FakeEngine:
-    pass
-
-
-def _msg(type_, body=None) -> AppMessage:
-    return AppMessage(
-        namespace=StudioDeployAdapter.NAMESPACE,
-        type=type_,
-        body=body or {},
-        sender_node="ctrl",
-        request_id=None,
-        in_reply_to=None,
-    )
+from kohakuterrarium.machines.answers.terrarium import files as files_mod
+from tests.unit.machines.files.file_mutation_enrollment_helpers import (
+    b64,
+    make_files_adapter,
+    sha,
+)
 
 
 @pytest.fixture
-def adapter(monkeypatch, tmp_path):
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.setenv("HOME", str(tmp_path))
-    return StudioDeployAdapter(_FakeEngine(), _FakeNode())
+def push(monkeypatch, tmp_path):
+    files = make_files_adapter(monkeypatch, tmp_path)
+    adapter = StudioDeployAdapter(files._engine, files._node, files_adapter=files)
 
-
-# ── unknown type ────────────────────────────────────────────────
-
-
-class TestUnknownType:
-    async def test_returns_unknown(self, adapter):
-        out = await adapter._dispatch(_msg("mystery"))
-        assert out["error"]["kind"] == "unknown_type"
-
-
-# ── push_creature_bundle ────────────────────────────────────────
-
-
-class TestPushCreatureBundle:
-
-    async def test_missing_name(self, adapter):
-        out = await adapter._dispatch(_msg("push_creature_bundle", {"files": {}}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_invalid_name_with_path_separator(self, adapter):
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "../escape", "files": {}},
-            )
+    async def push(**body):
+        message = AppMessage(
+            namespace=StudioDeployAdapter.NAMESPACE,
+            type="push_creature_bundle",
+            body=body,
+            sender_node="ctrl",
+            request_id=None,
+            in_reply_to=None,
         )
-        assert out["error"]["kind"] == "invalid"
+        return await adapter._dispatch(message)
 
-    async def test_invalid_name_starts_with_dot(self, adapter):
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": ".hidden", "files": {}},
-            )
-        )
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_invalid_name_special_chars(self, adapter):
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "my$name", "files": {}},
-            )
-        )
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_files_not_dict(self, adapter):
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "valid-name", "files": "not a dict"},
-            )
-        )
-        assert out["error"]["kind"] == "invalid"
+    return push
 
 
-# ── error-mapping branches ───────────────────────────────────────
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"files": {}},
+        {"name": ".hidden", "files": {}},
+        {"name": "my$name", "files": {}},
+        {"name": "valid-name", "files": "no table"},
+    ],
+)
+async def test_what_names_no_folder_of_files_is_refused(push, body):
+    assert (await push(**body))["error"]["kind"] == "invalid"
 
 
-class TestDispatchErrorTranslation:
-    async def test_value_error_maps_to_invalid(self, adapter, monkeypatch):
-        # A plain ValueError (not a ScopeError) raised inside the op is
-        # still translated to the ``invalid`` error kind.
-        async def _boom(body):
-            raise ValueError("bad bundle shape")
+async def test_a_folder_that_arrived_in_part_is_told_as_such(push, monkeypatch):
+    """Else who sent it starts a creature from half of its files."""
+    really = files_mod.replace_enrolled
 
-        monkeypatch.setattr(adapter, "_op_push_creature_bundle", _boom)
-        out = await adapter._dispatch(
-            _msg("push_creature_bundle", {"name": "x", "files": {}})
-        )
-        assert out["error"]["kind"] == "invalid"
-        assert "bad bundle shape" in out["error"]["message"]
+    def full(source, target):
+        if target.name == "b.txt":
+            raise OSError("disk full")
+        really(source, target)
 
-    async def test_key_error_maps_to_not_found(self, adapter, monkeypatch):
-        # A KeyError surfaces as ``not_found``.
-        async def _boom(body):
-            raise KeyError("missing scope")
-
-        monkeypatch.setattr(adapter, "_op_push_creature_bundle", _boom)
-        out = await adapter._dispatch(
-            _msg("push_creature_bundle", {"name": "x", "files": {}})
-        )
-        assert out["error"]["kind"] == "not_found"
-
-
-# ── partial-deploy result forwarding ─────────────────────────────
-
-
-class TestPartialResultForwarding:
-    async def test_partial_keys_forwarded_from_files_adapter(
-        self, adapter, monkeypatch
-    ):
-        # When the underlying push_bundle reports a partial deploy, the
-        # studio adapter MUST forward ``partial`` / ``remaining`` /
-        # ``error`` — otherwise the caller sees ``conflicts: []`` and
-        # wrongly assumes a clean deploy.
-        async def _partial(body):
-            return {
-                "deployed": ["a.txt"],
-                "conflicts": [],
-                "partial": True,
-                "remaining": ["b.txt"],
-                "error": "failed to commit 'b.txt': disk full",
-            }
-
-        monkeypatch.setattr(adapter._files, "_op_push_bundle", _partial)
-        out = await adapter._dispatch(
-            _msg(
-                "push_creature_bundle",
-                {"name": "partial-creature", "files": {"a.txt": ["h", "b"]}},
-            )
-        )
-        assert out["deployed"] == ["a.txt"]
-        assert out["partial"] is True
-        assert out["remaining"] == ["b.txt"]
-        assert "disk full" in out["error"]
-        assert "target_path" in out
+    monkeypatch.setattr(files_mod, "replace_enrolled", full)
+    files = {name: [sha(b"x"), b64(b"x")] for name in ("a.txt", "b.txt")}
+    out = await push(name="half", files=files)
+    assert (out["deployed"], out["remaining"]) == (["a.txt"], ["b.txt"])
+    assert out["partial"] is True and "disk full" in out["error"]

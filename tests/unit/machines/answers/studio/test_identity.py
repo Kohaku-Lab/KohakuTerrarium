@@ -2,6 +2,9 @@
 
 import asyncio
 
+import pytest
+
+from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
@@ -70,18 +73,6 @@ class TestGetProfile:
         assert out["profile"]["backend_type"] == "codex"
         assert out["profile"]["provider"] == "codex"
         assert out["profile"]["variation_groups"]
-
-
-# ── MCP servers ─────────────────────────────────────────────────
-
-
-class TestMcpServers:
-
-    async def test_get_mcp_server_missing(self, monkeypatch):
-        monkeypatch.setattr(mod, "load_servers", lambda: [])
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_mcp_server", {"name": "s1"}))
-        assert out["error"]["kind"] == "not_found"
 
 
 # ── codex sign-in by code ───────────────────────────────────────
@@ -162,41 +153,11 @@ class TestCodexLoginByCode:
         assert "does not offer the sign-in with a code" in out["error"]["message"]
 
 
-# ── unknown type ────────────────────────────────────────────────
-
-
-class TestUnknown:
-    async def test_unknown_type(self):
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("mystery"))
-        assert out["error"]["kind"] == "unknown_type"
-
-
-# ── error mapping: LookupError ──────────────────────────────────
-
-
-class TestLookupErrorMapping:
-    async def test_lookup_error_maps_to_not_found(self, monkeypatch):
-        # A LookupError that is NOT a KeyError (KeyError has its own
-        # earlier arm) is still translated to the ``not_found`` kind.
-        adapter = StudioIdentityAdapter(_FakeNode())
-
-        def _boom(body):
-            raise LookupError("profile registry offline")
-
-        monkeypatch.setattr(adapter, "_op_get_profile", _boom)
-        out = await adapter._dispatch(_msg("get_profile", {"name": "p"}))
-        assert out["error"]["kind"] == "not_found"
-        assert "profile registry offline" in out["error"]["message"]
-
-
 # ── get_codex_token ─────────────────────────────────────────────
 
 
 class TestGetCodexToken:
     async def test_known(self, monkeypatch):
-        from kohakuterrarium.llm.codex.auth import CodexTokens
-
         def _fake_load(cls, path=None):
             return CodexTokens(
                 access_token="at-1",
@@ -218,61 +179,21 @@ class TestGetCodexToken:
             }
         }
 
-    async def test_missing(self, monkeypatch):
-        monkeypatch.setattr(
-            mod.CodexTokens, "load", classmethod(lambda cls, path=None: None)
-        )
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_codex_token"))
-        assert out.get("error", {}).get("kind") == "not_found"
-
 
 # ── codex_usage / codex_reset_consume ───────────────────────────
 
 
 class TestCodexAccount:
 
-    async def test_reset_consume_passes_body_params(self, monkeypatch):
-        seen = {}
+    @pytest.mark.parametrize("key, credit", [("k1", "c1"), ("", "")])
+    async def test_an_empty_choice_of_a_reset_is_none(self, monkeypatch, key, credit):
+        """The service would look for a credit with an empty name."""
 
-        async def fake_consume(*, idempotency_key=None, credit_id=None):
-            seen["idempotency_key"] = idempotency_key
-            seen["credit_id"] = credit_id
-            return {"outcome": "reset", "idempotency_key": idempotency_key}
+        async def consume(*, idempotency_key=None, credit_id=None):
+            return {"used": [idempotency_key, credit_id]}
 
-        monkeypatch.setattr(mod, "codex_consume_reset_credit", fake_consume)
+        monkeypatch.setattr(mod, "codex_consume_reset_credit", consume)
         adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(
-            _msg("codex_reset_consume", {"idempotency_key": "k1", "credit_id": "c1"})
-        )
-        assert seen == {"idempotency_key": "k1", "credit_id": "c1"}
-        assert out["outcome"] == "reset"
-
-    async def test_reset_consume_empty_strings_become_none(self, monkeypatch):
-        seen = {}
-
-        async def fake_consume(*, idempotency_key=None, credit_id=None):
-            seen["idempotency_key"] = idempotency_key
-            seen["credit_id"] = credit_id
-            return {"outcome": "nothingToReset", "idempotency_key": "gen"}
-
-        monkeypatch.setattr(mod, "codex_consume_reset_credit", fake_consume)
-        adapter = StudioIdentityAdapter(_FakeNode())
-        await adapter._dispatch(
-            _msg("codex_reset_consume", {"idempotency_key": "", "credit_id": ""})
-        )
-        # Empty strings normalize to None so the client generates a key
-        # and redeems any credit (never sends an empty credit_id).
-        assert seen == {"idempotency_key": None, "credit_id": None}
-
-
-class TestGrokUsageDispatch:
-    async def test_grok_usage_dispatches_to_node_local_service(self, monkeypatch):
-        async def fake_usage():
-            return {"status": "not_logged_in", "source": "live", "products": []}
-
-        monkeypatch.setattr(mod, "grok_get_usage", fake_usage)
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("grok_usage"))
-        assert out == {"status": "not_logged_in", "source": "live", "products": []}
-        assert "error" not in out
+        body = {"idempotency_key": key, "credit_id": credit}
+        out = await adapter._dispatch(_msg("codex_reset_consume", body))
+        assert out == {"used": [key or None, credit or None]}

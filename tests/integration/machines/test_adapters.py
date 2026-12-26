@@ -524,6 +524,18 @@ class TestTerrariumSessionAdapter:
                 # A fresh worker holds no session stores.
                 assert await call("stores", {}) == {"session_ids": []}
 
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await host.request(
+                        to_node="w-sess", namespace="terrarium.runtime", type="bogus"
+                    )
+
                 # history names its missing argument.
                 resp = await call("history", {"session_id": "nonexistent"})
                 assert resp["error"] == {
@@ -2990,6 +3002,12 @@ class TestStudioIdentityAdapter:
                 resp = await call("get_codex_token", {})
                 assert resp["error"]["kind"] == "not_found"
                 assert "Codex tokens" in resp["error"]["message"]
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
             finally:
                 clear_api_key_resolver()
                 await client.stop()
@@ -3059,6 +3077,12 @@ class TestStudioCatalogAdapter:
                     "kind": "invalid",
                     "message": "source is required",
                 }
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await call("bogus", {})
             finally:
                 await client.stop()
         finally:
@@ -3147,6 +3171,14 @@ class TestStudioDeployAdapter:
                 resp = await push(host, "../escape", {})
                 assert resp["error"]["kind"] == "invalid"
                 assert not (worker_cfg.parent / "escape").exists()
+
+                # What this version does not know is told as such, not as a failure.
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
+                    await host.request(
+                        to_node="w-deploy", namespace="studio.deploy", type="bogus"
+                    )
             finally:
                 await client.stop()
                 await engine.shutdown()

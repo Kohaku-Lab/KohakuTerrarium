@@ -61,15 +61,6 @@ def wait_pending(path, count: int = 1, timeout: float = 2.0) -> None:
     raise AssertionError(f"pending occupancy did not reach {count}")
 
 
-def wait_active(path, count: int = 1, timeout: float = 2.0) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if GATE.snapshot(path).legacy_active == count:
-            return
-        time.sleep(0.01)
-    raise AssertionError(f"active occupancy did not reach {count}")
-
-
 def assert_idle(path) -> None:
     snap = GATE.snapshot(path)
     assert snap.legacy_active == 0

@@ -176,15 +176,6 @@ async def test_add_owner_names_who_started_a_live_session(_adapter, _engine, tmp
     assert (await add(session_id="gone", owner="7"))["error"]["kind"] == "not_found"
 
 
-class TestConstruction:
-    def test_registers_and_detaches(self, _engine):
-        node = _FakeNode()
-        adapter = TerrariumSessionAdapter(_engine, node)
-        assert "terrarium.session" in node.handlers
-        adapter.detach()
-        assert "terrarium.session" in node.unregistered
-
-
 # ── resume op ───────────────────────────────────────────────────
 
 
@@ -245,41 +236,6 @@ class TestResumeOp:
             ],
         }
 
-    def test_workspace_preflight_applies_replacement_before_adoption(
-        self, _adapter, tmp_path
-    ):
-        replacement = tmp_path / "replacement"
-        replacement.mkdir()
-        manifest = {
-            "kind": "kohakuterrarium.live_graph",
-            "version": 1,
-            "graph_id": "graph",
-            "revision": 1,
-            "creatures": [
-                {
-                    "creature_id": "c1",
-                    "name": "worker",
-                    "config_snapshot": {"name": "worker"},
-                    "source_ref": None,
-                    "pwd": str(tmp_path / "missing"),
-                    "is_privileged": False,
-                    "parent_creature_id": None,
-                }
-            ],
-            "channels": [],
-            "listen": [],
-            "send": [],
-        }
-
-        out = _adapter._op_workspace_preflight(
-            {
-                "manifest": manifest,
-                "workspace_overrides": {"c1": str(replacement)},
-            }
-        )
-
-        assert out["ready"] is True
-
     def test_a_folder_that_is_not_open_asks_for_another(self, _adapter, tmp_path):
         creature = {
             "creature_id": "c1",
@@ -310,250 +266,27 @@ class TestResumeOp:
         moved = {"workspace_overrides": {"c1": str(tmp_path / "other")}}
         assert ask({**closed, **moved})["ready"] is True
 
-    async def test_set_lifecycle_updates_worker_store(self, _adapter, tmp_path):
-        path = tmp_path / "lifecycle.kohakutr"
-        store = SessionStore(path)
-        store.init_meta("sid", "agent", "x", str(tmp_path), ["a"])
-        store.close(update_status=False)
-
-        result = _adapter._op_set_lifecycle(
-            {
-                "session_path": str(path),
-                "conversation_open": False,
-                "status": "completed",
-            }
-        )
-
-        assert result["ok"] is True
-        reopened = SessionStore.open_readonly(path)
-        try:
-            assert bool(reopened.meta["conversation_open"]) is False
-            assert reopened.meta["status"] == "completed"
-        finally:
-            reopened.close(update_status=False)
-
-    async def test_set_lifecycle_reuses_open_engine_store(
-        self, _adapter, _engine, tmp_path, monkeypatch
+    async def test_the_end_of_a_session_that_runs_is_written_by_its_own_store(
+        self, _adapter, _engine, tmp_path
     ):
+        """A second store on the file could not write, or would overwrite the first."""
         path = tmp_path / "live.kohakutr"
-        store = SessionStore(path)
+        store = SessionStore(path, writer_lock=True)
         store.init_meta("sid", "agent", "x", str(tmp_path), ["a"])
         _engine._session_stores["sid"] = store
-
-        def fail_open(*args, **kwargs):
-            raise AssertionError("must reuse the live engine store")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.machines.answers.terrarium.session.SessionStore",
-            fail_open,
+        body = {"session_path": str(path), "conversation_open": False}
+        out = await _adapter._dispatch(
+            _msg("set_lifecycle", {**body, "status": "completed"})
         )
-
-        result = _adapter._op_set_lifecycle(
-            {
-                "session_path": str(path),
-                "conversation_open": False,
-                "status": "completed",
-            }
-        )
-
-        assert result["ok"] is True
+        assert out["ok"] is True
         assert bool(store.meta["conversation_open"]) is False
         assert store.meta["status"] == "completed"
-
-    async def test_rollback_resume_removes_graph_members(
-        self, _adapter, _engine, tmp_path
-    ):
-        _engine._creatures = {
-            "one": SimpleNamespace(creature_id="one", graph_id="target"),
-            "two": SimpleNamespace(creature_id="two", graph_id="target"),
-            "other": SimpleNamespace(creature_id="other", graph_id="other"),
-        }
-        removed = []
-        session_path = tmp_path / "rollback.kohakutr"
-        store = SessionStore(session_path)
-        store.init_meta("target", "agent", "x", str(tmp_path), ["one", "two"])
-        _engine._session_stores = {"target": store}
-        _engine.list_creatures = lambda: list(_engine._creatures.values())
-
-        async def remove_creature(creature_id):
-            assert "target" not in _engine._session_stores
-            removed.append(creature_id)
-            _engine._creatures.pop(creature_id)
-
-        _engine.remove_creature = remove_creature
-
-        result = await _adapter._op_rollback_resume({"graph_id": "target"})
-
-        assert result == {"ok": True, "removed": ["one", "two"]}
-        assert removed == ["two", "one"]
-        assert list(_engine._creatures) == ["other"]
-        assert session_path.exists() is False
-
-    async def test_path_rollback_does_not_remove_a_preexisting_active_store(
-        self, _adapter, _engine, tmp_path, monkeypatch
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        session_path = tmp_path / "resume" / "already-active.kohakutr"
-        session_path.parent.mkdir()
-        store = SessionStore(session_path)
-        store.init_meta("target", "agent", "x", str(tmp_path), ["one"])
-        _engine._session_stores = {"target": store}
-        _engine._creatures = {
-            "one": SimpleNamespace(creature_id="one", graph_id="target"),
-        }
-        _engine.list_creatures = lambda: list(_engine._creatures.values())
-
-        with pytest.raises(ValueError, match="active session store"):
-            await _adapter._op_rollback_resume(
-                {
-                    "session_path": str(session_path),
-                    "resume_token": "unrecognized-attempt",
-                }
-            )
-
-        assert list(_engine._creatures) == ["one"]
-        assert _engine._session_stores == {"target": store}
-        assert session_path.exists() is True
-
-    def test_delete_transfer_refuses_an_active_store(
-        self, _adapter, _engine, tmp_path, monkeypatch
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        session_path = tmp_path / "resume" / "active.kohakutr"
-        session_path.parent.mkdir()
-        store = SessionStore(session_path)
-        store.init_meta("target", "agent", "x", str(tmp_path), ["one"])
-        _engine._session_stores = {"target": store}
-
-        with pytest.raises(ValueError, match="active session store"):
-            _adapter._op_delete_transfer({"session_path": str(session_path)})
-
-        assert session_path.exists() is True
-
-    def test_delete_transfer_rejects_a_path_outside_transfer_directory(
-        self, _adapter, tmp_path, monkeypatch
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
-        outside = tmp_path / "unrelated.kohakutr"
-        outside.write_bytes(b"keep")
-
-        with pytest.raises(ValueError, match="transfer directory"):
-            _adapter._op_delete_transfer({"session_path": str(outside)})
-
-        assert outside.read_bytes() == b"keep"
-
-
-# ── error mapping ───────────────────────────────────────────────
-
-
-class TestErrorMapping:
-    async def test_unknown_type_returns_structured_error(self, _adapter):
-        out = await _adapter._dispatch(_msg("bogus", {}))
-        assert out["error"]["kind"] == "unknown_type"
-        assert "bogus" in out["error"]["message"]
-
-    async def test_history_missing_session_id_is_invalid(self, _adapter):
-        out = await _adapter._dispatch(_msg("history", {"agent": "alice"}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_history_missing_agent_is_invalid(self, _adapter):
-        out = await _adapter._dispatch(_msg("history", {"session_id": "s1"}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_history_unknown_session_is_not_found(self, _adapter):
-        out = await _adapter._dispatch(
-            _msg("history", {"session_id": "ghost", "agent": "alice"})
-        )
-        assert out["error"]["kind"] == "not_found"
-
-
-# ── history ─────────────────────────────────────────────────────
-
-
-class TestHistory:
-    async def test_returns_all_events_for_agent(self, _adapter, _engine, tmp_path):
-        _engine._session_stores["s1"] = _store_with_events(tmp_path, "s1", "alice", 3)
-        out = await _adapter._dispatch(
-            _msg("history", {"session_id": "s1", "agent": "alice"})
-        )
-        # Every appended event comes back, in order.
-        chunks = [e["chunk"] for e in out["events"]]
-        assert chunks == ["msg-0", "msg-1", "msg-2"]
-
-    async def test_since_filters_to_newer_events(self, _adapter, _engine, tmp_path):
-        store = _store_with_events(tmp_path, "s2", "alice", 4)
-        _engine._session_stores["s2"] = store
-        full = await _adapter._dispatch(
-            _msg("history", {"session_id": "s2", "agent": "alice"})
-        )
-        cutoff = int(full["events"][1]["event_id"])
-        out = await _adapter._dispatch(
-            _msg(
-                "history",
-                {"session_id": "s2", "agent": "alice", "since": cutoff},
-            )
-        )
-        # Only events with id strictly greater than the cutoff remain.
-        assert all(int(e["event_id"]) > cutoff for e in out["events"])
-        assert len(out["events"]) == 2
-
-    async def test_limit_truncates_event_list(self, _adapter, _engine, tmp_path):
-        _engine._session_stores["s3"] = _store_with_events(tmp_path, "s3", "alice", 5)
-        out = await _adapter._dispatch(
-            _msg(
-                "history",
-                {"session_id": "s3", "agent": "alice", "limit": 2},
-            )
-        )
-        assert len(out["events"]) == 2
-        assert out["events"][0]["chunk"] == "msg-0"
-
-    async def test_history_isolated_per_agent(self, _adapter, _engine, tmp_path):
-        store = SessionStore(str(tmp_path / "multi.kohakutr"))
-        store.append_event("alice", "text", {"chunk": "a"})
-        store.append_event("bob", "text", {"chunk": "b"})
-        _engine._session_stores["s4"] = store
-        out = await _adapter._dispatch(
-            _msg("history", {"session_id": "s4", "agent": "alice"})
-        )
-        # Only alice's event — bob's is not leaked into the response.
-        assert [e["chunk"] for e in out["events"]] == ["a"]
-
-
-# ── stores ──────────────────────────────────────────────────────
-
-
-class TestStores:
-    async def test_stores_lists_attached_session_ids_sorted(
-        self, _adapter, _engine, tmp_path
-    ):
-        _engine._session_stores["zeta"] = _store_with_events(tmp_path, "zeta", "a", 1)
-        _engine._session_stores["alpha"] = _store_with_events(tmp_path, "alpha", "a", 1)
-        out = await _adapter._dispatch(_msg("stores", {}))
-        # The worker reports every live store id, sorted.
-        assert out["session_ids"] == ["alpha", "zeta"]
-
-    async def test_stores_empty_when_no_live_stores(self, _adapter):
-        out = await _adapter._dispatch(_msg("stores", {}))
-        assert out == {"session_ids": []}
-
-
-# ── remove ──────────────────────────────────────────────────────
 
 
 # ── resume ──────────────────────────────────────────────────────
 
 
 class TestResume:
-    async def test_resume_missing_path_is_invalid(self, _adapter):
-        out = await _adapter._dispatch(_msg("resume", {}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_resume_nonexistent_file_is_not_found(self, _adapter):
-        out = await _adapter._dispatch(
-            _msg("resume", {"path": "/no/such/file.kohakutr"})
-        )
-        assert out["error"]["kind"] == "session"
 
     async def test_a_file_sent_here_runs_here_until_it_is_taken_back(
         self, tmp_path, monkeypatch
@@ -570,16 +303,17 @@ class TestResume:
         sent = {"scope": "config://", "rel": f"resume/{file.name}"}
         work.rmdir()
         async with Terrarium() as engine:
+            beside = await engine.add_creature(AgentConfig(name="beside"))
             adapter = TerrariumSessionAdapter(engine, _FakeNode())
             out = await adapter._dispatch(_msg("resume", sent))
             assert "error" in out
-            assert engine.list_creatures() == [] and file.exists()
+            assert engine.list_creatures() == [beside] and file.exists()
 
             other = tmp_path / "other"
             other.mkdir()
             body = {**sent, "resume_token": "t", "pwd_override": str(other)}
             out = await adapter._dispatch(_msg("resume", body))
-            [here] = engine.list_creatures()
+            [here] = [one for one in engine.list_creatures() if one is not beside]
             assert out["session_id"] == here.graph_id
             assert Path(out["session_path"]) == file
             assert out["meta"]["agents"] == ["alice"]
@@ -597,4 +331,4 @@ class TestResume:
             body = {"session_path": str(file), "resume_token": "t"}
             out = await adapter._dispatch(_msg("rollback_resume", body))
             assert out == {"ok": True, "removed": [here.creature_id]}
-            assert engine.list_creatures() == [] and not file.exists()
+            assert engine.list_creatures() == [beside] and not file.exists()

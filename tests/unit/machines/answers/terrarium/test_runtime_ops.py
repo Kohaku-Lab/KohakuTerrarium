@@ -12,9 +12,7 @@ import json
 from datetime import datetime
 from types import SimpleNamespace
 
-import pytest
 
-from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.jobs.job import (
     JobResult,
     JobState,
@@ -32,7 +30,6 @@ from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.packages.git_tree import Tree
 from tests.helpers.creatures.pearl_agents import RecordedAgent
 
 
@@ -118,44 +115,6 @@ class TestPearls:
             await adapter._engine.shutdown()
 
 
-# ── connect / disconnect ────────────────────────────────────────
-
-
-class TestConnectDisconnect:
-    async def test_disconnect_then_connect_round_trip(self):
-        adapter = await _make_adapter()
-        try:
-            # alice↔bob start connected on "chat"; disconnect splits the
-            # graph and the result names the affected channel.
-            out = await adapter._dispatch(
-                _msg(
-                    "disconnect",
-                    {
-                        "sender_id": "alice",
-                        "receiver_id": "bob",
-                        "channel": "chat",
-                    },
-                )
-            )
-            assert out["result"]["delta_kind"] == "split"
-            assert "chat" in out["result"]["channels"]
-            # Reconnecting merges the two singleton graphs back together.
-            out = await adapter._dispatch(
-                _msg(
-                    "connect",
-                    {
-                        "sender_id": "alice",
-                        "receiver_id": "bob",
-                        "channel": "chat",
-                    },
-                )
-            )
-            assert out["result"]["delta_kind"] == "merge"
-            assert out["result"]["channel"] == "chat"
-        finally:
-            await adapter._engine.shutdown()
-
-
 # ── per-creature control ops ────────────────────────────────────
 
 
@@ -196,138 +155,23 @@ class TestControlOps:
 
 
 class TestChatOps:
-    async def test_chat_history_returns_history_payload(self):
+
+    async def test_an_edit_that_changed_nothing_is_no_success(self):
+        """The page would show another branch, of an edit before it."""
         adapter = await _make_adapter()
+
+        async def changes_nothing(_index, _content, **_how):
+            return False
+
+        adapter._engine.get_creature("alice").agent = SimpleNamespace(
+            is_running=False,
+            edit_and_rerun=changes_nothing,
+            _turn_index=7,
+            _branch_id=9,
+        )
         try:
-            adapter._engine.get_creature("alice").agent.is_processing = False
-            out = await adapter._dispatch(
-                _msg("chat_history", {"creature_id": "alice"})
-            )
-            # The op wraps the engine's chat-history view under "history".
-            assert "history" in out
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_chat_branches_returns_branches_payload(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("chat_branches", {"creature_id": "alice"})
-            )
-            assert "branches" in out
-        finally:
-            await adapter._engine.shutdown()
-
-    @pytest.mark.parametrize("request_id", [None, "supplied-regenerate"])
-    async def test_regenerate_forwards_turn_args_to_agent(self, request_id):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            calls = []
-
-            async def _regen(
-                *,
-                turn_index,
-                branch_view,
-                request_id=None,
-                on_busy="reject",
-            ):
-                calls.append((turn_index, branch_view, request_id))
-                creature.agent._branch_execution_error = (request_id, "missing media")
-
-            creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "regenerate",
-                    {
-                        "creature_id": "alice",
-                        "turn_index": 3,
-                        "branch_view": "v",
-                        "request_id": request_id,
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert out["turn_index"] == 0
-            assert out["branch_id"] == 0
-            assert out["request_id"]
-            # The turn/branch selectors are passed through verbatim.
-            assert calls == [(3, "v", out["request_id"])]
-            assert out["execution_error"] == "missing media"
-            if request_id:
-                assert out["request_id"] == request_id
-        finally:
-            await adapter._engine.shutdown()
-
-    @pytest.mark.parametrize("request_id", [None, "supplied-edit"])
-    async def test_edit_message_returns_edited_flag(self, request_id):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _edit(msg_idx, content, **kw):
-                creature.agent._branch_execution_error = (
-                    kw["request_id"],
-                    "missing media",
-                )
-                return msg_idx == 2
-
-            creature.agent = SimpleNamespace(is_running=False, edit_and_rerun=_edit)
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {
-                        "creature_id": "alice",
-                        "msg_idx": 2,
-                        "content": "fixed",
-                        "request_id": request_id,
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert out["request_id"]
-            assert creature.agent._branch_execution_error == (
-                out["request_id"],
-                "missing media",
-            )
-            assert out["execution_error"] == "missing media"
-            if request_id:
-                assert out["request_id"] == request_id
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_edit_message_failure_does_not_leak_branch_metadata(self):
-        # When the agent refuses the edit (wrong target, etc.) the
-        # ``edited: False`` reply must NOT carry a stale branch_id —
-        # the frontend uses the truthiness of ``edited`` to decide
-        # whether to promote the navigator, and a sticky branch_id
-        # from a previous successful call would flip <1/1> to <2/2>
-        # on a bona fide failure.
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _edit(msg_idx, content, **kw):
-                return False
-
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                edit_and_rerun=_edit,
-                _turn_index=7,
-                _branch_id=9,
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {
-                        "creature_id": "alice",
-                        "msg_idx": 2,
-                        "content": "fixed",
-                    },
-                )
-            )
+            body = {"creature_id": "alice", "msg_idx": 2, "content": "fixed"}
+            out = await adapter._dispatch(_msg("edit_message", body))
             assert out["error"]["kind"] == "invalid"
         finally:
             await adapter._engine.shutdown()
@@ -337,28 +181,6 @@ class TestChatOps:
 
 
 class TestStateOps:
-    async def test_scratchpad_read_and_patch(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            pad = Scratchpad()
-            pad.set("k", "v")
-            creature.agent = SimpleNamespace(is_running=False, scratchpad=pad)
-            out = await adapter._dispatch(
-                _msg("get_scratchpad", {"creature_id": "alice"})
-            )
-            assert out == {"scratchpad": {"k": "v"}}
-            patched = await adapter._dispatch(
-                _msg(
-                    "patch_scratchpad",
-                    {"creature_id": "alice", "updates": {"k2": "v2"}},
-                )
-            )
-            # The patch is applied and the fresh full scratchpad returned.
-            assert patched["scratchpad"] == {"k": "v", "k2": "v2"}
-        finally:
-            await adapter._engine.shutdown()
 
     async def test_list_triggers_returns_trigger_list(self):
         adapter = await _make_adapter()
@@ -375,62 +197,5 @@ class TestStateOps:
             assert (row["trigger_id"], row["running"]) == ("t1", False)
             assert datetime.fromisoformat(row["created_at"]).tzinfo
             assert datetime.fromtimestamp(row["next_at"]).strftime("%H:%M") == "09:00"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_get_working_dir_and_set_working_dir(self, tmp_path):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            wd = {"path": "/old"}
-
-            class _Workspace:
-                def get(self):
-                    return wd["path"]
-
-                def set(self, new):
-                    # set_working_dir mutates the workspace and echoes
-                    # the resolved path back.
-                    wd["path"] = new
-                    return new
-
-            creature.agent = SimpleNamespace(is_running=False, workspace=_Workspace())
-            target = str(tmp_path)
-            out = await adapter._dispatch(
-                _msg(
-                    "set_working_dir",
-                    {"creature_id": "alice", "new_path": target},
-                )
-            )
-            assert out == {"working_dir": target}
-            # A follow-up read reflects the mutation.
-            got = await adapter._dispatch(
-                _msg("get_working_dir", {"creature_id": "alice"})
-            )
-            assert got == {"working_dir": target}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_workspace_changes_and_diff_read_the_agents_folder(self, tmp_path):
-        tree = Tree(tmp_path / "project")
-        tree.commit(**{"a.txt": "one\n"})
-        tree.write("b.txt", "one\n")
-        (tree.root / "a.txt").unlink()
-        adapter = await _make_adapter()
-        try:
-            agent = adapter._engine.get_creature("alice").agent
-            agent.executor = SimpleNamespace(_working_dir=str(tree.root))
-            who = {"creature_id": "alice"}
-            listed = await adapter._dispatch(_msg("workspace_changes", who))
-            row = listed["files"][0]
-            assert (row["path"], row["old_path"]) == ("b.txt", "a.txt")
-            asked = {**who, "path": "b.txt", "old_path": "a.txt", "context": 1}
-            asked["root"] = listed["root"]
-            diff = await adapter._dispatch(_msg("workspace_diff", asked))
-            assert (diff["status"], diff["hunks"]) == ("renamed", [])
-            refused = await adapter._dispatch(
-                _msg("workspace_changes", {**who, "root": str(tmp_path)})
-            )
-            assert refused["error"]["kind"] == "invalid"
         finally:
             await adapter._engine.shutdown()

@@ -1378,7 +1378,16 @@ class TestLaboratoryMultiNodeService:
                         timeout=5.0,
                     )
 
-            # ── cross-node assignment is refused (design §10.1) ──
+            # ── it is given to a creature of its own machine, and to no other ──
+            paused = await service.assign_drive(
+                did,
+                c1.creature_id,
+                g1,
+                expected_revision=paused.record.revision,
+                actor=admin,
+                is_privileged=True,
+            )
+            assert paused.assignee_creature_id == c1.creature_id
             with pytest.raises(CrossNodeDriveNotSupportedError):
                 await service.assign_drive(
                     did,
