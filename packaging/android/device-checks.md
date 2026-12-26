@@ -189,7 +189,10 @@ Once with the KT of a computer on the page and once with **Run on this phone**. 
 | In the gallery share a picture with KT, choose a creature | The picture stands above its message field; nothing was sent |
 | Mark text in the browser, "…", **Give to KohakuTerrarium** | The text stands in the message field |
 | Settings, **Phone and remote**, add the widget, a creature and the tile | Each works from the home screen, also after a restart of the phone |
-| Press the microphone in the message field and speak | The words stand in the field |
+| Settings, **Models**, **Voice**: no model. Press the microphone in the message field and speak | The speech screen of the phone, then the words in the field |
+| Choose a model there, press the microphone, speak, press it again | Android asks once; the levels move, then the words stand in the field, with none missing at the beginning or end |
+| Leave KT while it records | The recording ends, and what was said until then stands in the field |
+| Send a spoken message | The answer is read aloud with a voice of the phone; pressing the microphone ends it |
 | **Run on this phone**: ask a creature where the phone is, and stay in KT | Android asks once; the creature names a position. Settings, **Phone and remote** shows "Location: allowed" |
 | The same for a recording of ten seconds, but refuse | The creature says that it may not |
 
