@@ -98,8 +98,10 @@ export function useConversation({ place, at, names, write, send }) {
       if (mine !== round) return void opened.close()
       microphone = opened
     } catch (error) {
-      if (mine === round) fail(reasonOf(error))
-      return
+      if (mine !== round) return
+      // The app of a phone was left before anything was heard.
+      if (reasonOf(error) === "off") return pause("away")
+      return fail(reasonOf(error))
     }
     ear = followVoice({ pause: pauseThatEnds.value })
     ear.over(!!reading.value)
