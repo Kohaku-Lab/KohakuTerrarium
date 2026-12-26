@@ -36,7 +36,11 @@ except ImportError:  # Windows
 
 import kohakuterrarium
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.cli.worker.login_service import login_service_cli, starts_at_login
+from kohakuterrarium.cli.worker.login_service import (
+    join_cli,
+    login_service_cli,
+    starts_at_login,
+)
 from kohakuterrarium.hosting.at_login.entries import UserUnits, login_entries
 from kohakuterrarium.utils.logging import get_logger
 
@@ -610,6 +614,14 @@ def _cmd_edit(args: argparse.Namespace) -> int:
     return _systemctl("edit", _service(args.role, args.name).unit)
 
 
+def _cmd_join(args: argparse.Namespace) -> int:
+    """Have a disconnected worker join again, also one of a unit of the system."""
+    base = Path(DEFAULT_HOME_CLIENT_BASE)
+    if (SYSTEMD_UNIT_DIR / UNIT_CLIENT_TEMPLATE).exists() and not starts_at_login(None):
+        _require_root(args.role)
+    return join_cli(args.name, base.glob("*") if base.is_dir() else ())
+
+
 def _is_of_the_user(args: argparse.Namespace) -> bool:
     """Whether the worker meant is one that starts at the login of this user."""
     entries = login_entries()
@@ -626,6 +638,8 @@ def _is_of_the_user(args: argparse.Namespace) -> bool:
 def service_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt service``."""
     sub = getattr(args, "service_command", None)
+    if sub == "join":
+        return _cmd_join(args)
     if _is_of_the_user(args):
         return login_service_cli(args)
     args.name = args.name or "worker-1"
@@ -637,7 +651,7 @@ def service_cli(args: argparse.Namespace) -> int:
         return _cmd_status(args)
     if sub == "edit":
         return _cmd_edit(args)
-    usage = "kt service {install|uninstall|status|edit}"
+    usage = "kt service {install|uninstall|status|join|edit}"
     print(say("Usage: {usage}", usage=usage), file=sys.stderr)
     return 2
 

@@ -2190,6 +2190,16 @@ export const labAPI = {
     const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/disconnect`)
     return data
   },
+  /** Let a machine that was disconnected here join at its next try. */
+  async connectAgain(nodeId) {
+    const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/connect-again`)
+    return data
+  },
+  /** Take a machine that is away off the list until it connects. */
+  async takeOffList(nodeId) {
+    const { data } = await api.delete(`/lab/clients/${encodeURIComponent(nodeId)}`)
+    return data
+  },
   async blockClient(nodeId, reason = "") {
     const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/block`, { reason })
     return data

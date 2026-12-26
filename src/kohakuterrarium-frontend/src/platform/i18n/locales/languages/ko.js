@@ -1151,8 +1151,19 @@ export default {
   "cluster.settings.refresh": "새로고침",
   "cluster.settings.headers.actions": "작업",
   "cluster.settings.disconnect": "연결 끊기",
+  "cluster.settings.disconnectNote":
+    "그곳의 크리처는 하던 일을 끝까지 합니다. 보낸 메시지는 여기서 기다립니다. 여기나 그 컴퓨터에서 다시 연결할 때까지 끊긴 채로 있습니다.",
+  "cluster.settings.disconnectNoteOlder":
+    "KohakuTerrarium 버전이 오래되어 잠시 뒤 스스로 다시 연결합니다. 막으려면 차단을 쓰세요.",
+  "cluster.settings.connectAgain": "다시 연결",
+  "cluster.settings.connectingAgain": "{node}에서 KT가 실행 중이면 몇 초 안에 다시 연결됩니다",
+  "cluster.settings.remove": "목록에서 빼기",
+  "cluster.settings.removeNote": "세션은 그대로 남습니다. 다시 연결되면 여기에 또 나타납니다.",
+  "cluster.settings.removeNoteParted":
+    "세션은 그대로 남습니다. 빼고 나면 그 컴퓨터에서만 다시 연결할 수 있습니다.",
+  "cluster.settings.removed": "{node}을(를) 목록에서 뺐습니다",
   "cluster.settings.disconnectConfirm":
-    "{node}에서 아직 작업 중인 크리처가 있습니다. 그래도 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
+    "{node}에서 아직 작업 중인 크리처가 있습니다. 연결을 끊어도 작업은 이어지지만, 크리처의 질문과 보내는 메시지는 다시 연결될 때까지 기다립니다. 연결을 끊을까요?",
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockNote": "차단을 풀기 전에는 다른 이름으로도 참여할 수 없습니다.",

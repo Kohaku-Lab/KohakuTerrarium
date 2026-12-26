@@ -786,8 +786,21 @@ export default {
   "cluster.settings.refresh": "Neu laden",
   "cluster.settings.headers.actions": "Aktionen",
   "cluster.settings.disconnect": "Trennen",
+  "cluster.settings.disconnectNote":
+    "Ihre Kreaturen machen zu Ende, woran sie sind. Was du ihnen schickst, wartet hier. Sie bleibt getrennt, bis du sie hier oder auf jenem Computer wieder verbindest.",
+  "cluster.settings.disconnectNoteOlder":
+    "Ihr KohakuTerrarium ist älter: Sie verbindet sich nach einem Moment von selbst wieder. Sperren hält sie draußen.",
+  "cluster.settings.connectAgain": "Wieder verbinden",
+  "cluster.settings.connectingAgain":
+    "{node} verbindet sich in wenigen Sekunden, wenn KT dort läuft",
+  "cluster.settings.remove": "Aus der Liste nehmen",
+  "cluster.settings.removeNote":
+    "Ihre Sitzungen bleiben. Sobald sie sich verbindet, steht sie wieder hier.",
+  "cluster.settings.removeNoteParted":
+    "Ihre Sitzungen bleiben. Danach lässt sie sich nur noch auf jenem Computer wieder verbinden.",
+  "cluster.settings.removed": "{node} ist aus der Liste genommen",
   "cluster.settings.disconnectConfirm":
-    "Auf {node} arbeitet noch eine Kreatur. Trotzdem trennen? Die Maschine kann sich mit einem gültigen Token wieder verbinden.",
+    "Auf {node} arbeiten noch Kreaturen. Sie machen dort weiter. Ihre Fragen und was du ihnen schickst, warten, bis sie wieder verbunden ist. Trennen?",
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockNote": "Sie kann bis zum Entsperren unter keinem Namen wieder beitreten.",

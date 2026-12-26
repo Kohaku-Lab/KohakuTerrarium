@@ -948,6 +948,8 @@ kt lab-client --host <ws-url> --token <token> [flags]
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` 让这台电脑上[被主机断开](../guides/laboratory.md#断开一台机器)的 worker 重新加入，不需要指定角色。
+
 必须指定一种角色：`--host`（主机）、`--client`（worker）或 `--all`（两者放在一个服务里）。`--name` 用来选 `--client` 的哪个 worker：不给时是 `worker-1`；对登录时启动的 worker 执行 `status` 和 `edit` 时，不给则指全部。`install` 另外接受：
 
 | 选项 | 默认 | 说明 |

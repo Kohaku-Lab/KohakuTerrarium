@@ -106,6 +106,7 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt client` / `kt lab-client` | 設定 → 電腦 → **複製指令** | ⚠️（要貼到 worker 那台的終端機） |
 | 中斷 worker | 設定 → 電腦 → 那一列的選單 → **中斷連線** | ✅ |
 | 封鎖 worker | 設定 → 電腦 → 那一列的選單 → **封鎖** | ✅ |
+| 重新連上已中斷連線的 worker | 設定 → 電腦 → 那一列 → **重新連線**；或在那台電腦執行 `kt service join` | ✅ |
 | 解除封鎖 worker | 設定 → 電腦 → 被封鎖的那一列 → **解除封鎖** | ✅ |
 | 換新的通行碼 | 設定 → 電腦 → 更多 → **換一個新的** | ✅ |
 
@@ -116,7 +117,7 @@ KohakuTerrarium 的 `kt` 命令列和網頁介面是同一個引擎的兩種介�
 | `kt admin users/invitations` | **管理** → **帳號**、**邀請** | ✅ |
 | `kt admin set-host-token/set-admin-token` | 管理 → **安全** | ✅ |
 | `kt admin migrate` | 沒有：期間 KT 不能執行 | 🔧 |
-| `kt service install/uninstall/status/edit` | 設定 → **電腦**，worker 的開關 | 🔧 其餘是刻意的：裝 systemd unit 要在伺服器上用 root。維運用命令列或 Ansible / Docker。 |
+| `kt service install/uninstall/status/join/edit` | 設定 → **電腦**，worker 的開關 | 🔧 其餘是刻意的：裝 systemd unit 要在伺服器上用 root。維運用命令列或 Ansible / Docker。 |
 
 ## 延伸閱讀
 

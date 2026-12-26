@@ -159,6 +159,12 @@ def add_service_subparser(subparsers) -> None:
     _add_role_flags(status)
     status.add_argument("--name", help=_NAME)
 
+    join = service_sub.add_parser(
+        "join", help="Join again after this computer was disconnected at the host"
+    )
+    join.add_argument("--name", help=_NAME)
+    join.set_defaults(role="client")
+
     edit = service_sub.add_parser(
         "edit", help="systemctl edit (overlay); Windows, macOS: where the settings are"
     )

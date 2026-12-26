@@ -77,6 +77,7 @@ const sentence = computed(() => (props.machine.silent ? t("machine.silent", { ma
 const hint = computed(() => {
   if (props.machine.silent) return t("machine.silentHint")
   if (props.machine.returning) return ""
+  if (props.machine.disconnectedAt) return t("machine.partedHint")
   return t(targets.value.length ? "machine.wait" : "machine.waitOnly")
 })
 

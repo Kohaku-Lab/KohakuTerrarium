@@ -40,7 +40,7 @@
                 </td>
                 <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
                 <td class="py-2 px-3 text-right">
-                  <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
+                  <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" :older="cluster.older.includes(site.nodeId)" @command="(command) => onRowCommand(command, site)" />
                 </td>
               </tr>
               <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
@@ -58,6 +58,12 @@
                   <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                     {{ t("cluster.settings.unblock") }}
                   </button>
+                  <span v-else class="inline-flex items-center gap-2">
+                    <button v-if="machine.disconnectedAt" class="kt-text-body px-2 py-0.5 rounded-lg border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-connect-again" @click="onRowCommand('connect', machine)">
+                      {{ t("cluster.settings.connectAgain") }}
+                    </button>
+                    <MachineMenu :node-id="machine.nodeId" away :disconnected="Boolean(machine.disconnectedAt)" @command="(command) => onRowCommand(command, machine)" />
+                  </span>
                 </td>
               </tr>
               <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
@@ -114,11 +120,13 @@ const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
 
-/** The machines that are not connected: those that left, and blocked or newer ones that never were here. */
+/** The machines that are not connected: those that left, and disconnected, blocked or newer ones without a session. */
 const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
-  const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
-  const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  const known = [...Object.keys(cluster.disconnected), ...cluster.newer].filter((nodeId) => !cluster.unlisted.includes(nodeId))
+  const others = new Set([...blocked.value, ...known].filter((nodeId) => !away.includes(nodeId)))
+  const listed = cluster.away.filter(({ nodeId }) => cluster.listed.some((one) => one.nodeId === nodeId) || blocked.value.includes(nodeId))
+  const machines = [...listed, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [], disconnectedAt: cluster.disconnected[nodeId] || null }))]
   return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId), addressNote: blocked.value.includes(machine.nodeId) ? "" : addressNote(machine.since, joining.status, t) }))
 })
 
@@ -178,7 +186,21 @@ async function refresh() {
   }
 }
 
+/** Do what `ask` asks the server for, say `done`, and read the machines again. */
+async function change(ask, done, node) {
+  try {
+    await ask()
+    ElMessage.success(t(done, { node }))
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || e.message || String(e))
+  }
+  await cluster.hydrate()
+}
+
 async function onRowCommand(cmd, site) {
+  const node = site.nodeId
+  if (cmd === "connect") return change(() => labAPI.connectAgain(node), "cluster.settings.connectingAgain", node)
+  if (cmd === "remove") return change(() => labAPI.takeOffList(node), "cluster.settings.removed", node)
   if (cmd === "disconnect") {
     if (await someoneWorks({ node: site.nodeId })) {
       try {
@@ -192,8 +214,8 @@ async function onRowCommand(cmd, site) {
       }
     }
     try {
-      await labAPI.disconnectClient(site.nodeId)
-      ElMessage.success(t("cluster.settings.disconnected", { node: site.nodeId }))
+      const { stays_off: staysOff } = await labAPI.disconnectClient(site.nodeId)
+      ElMessage.success(t(staysOff === false ? "cluster.settings.disconnectNoteOlder" : "cluster.settings.disconnected", { node: site.nodeId }))
       await cluster.hydrate()
     } catch (e) {
       ElMessage.error(e?.response?.data?.detail || e.message || "disconnect failed")
