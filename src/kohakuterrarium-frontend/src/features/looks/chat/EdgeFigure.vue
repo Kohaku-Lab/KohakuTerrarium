@@ -95,7 +95,9 @@ const animalsLeft = computed(() => free.value.before >= free.value.after)
 const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), Math.max(free.value.before, free.value.after) - BESIDE))
 const animalsWide = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
-const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || (!further.value && !covers.value && !low.value)))
+// Whether the last line is in view and none is behind her, also for a reader a little further up.
+const clear = ref(false)
+const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || ((!further.value || clear.value) && !covers.value && !low.value)))
 const up = computed(() => !!carried.value || hasRoom.value)
 // Whether she was on the page in a frame yet.
 let drawn = false
@@ -171,10 +173,12 @@ function measure() {
   }
   moved = false
 
-  // With the reader further up she is down whatever stands there.
-  if (props.reading || beside.value) return (covers.value = !!(since = 0))
   const last = list.lastElementChild
-  const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, floor, last.getBoundingClientRect().bottom) > 2
+  const words = last?.getBoundingClientRect().bottom
+  clear.value = !!last && words <= view.getBoundingClientRect().bottom && behind(list, boxes, floor, words) <= 2
+  // With the reader further up she is down as soon as a line reaches her, whatever stands there then.
+  if (props.reading || beside.value) return (covers.value = !!(since = 0))
+  const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, floor, words) > 2
   if (!covered) return (covers.value = !!(since = 0))
   since ||= performance.now()
   covers.value = performance.now() - since > STAYS_MS

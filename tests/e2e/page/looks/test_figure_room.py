@@ -3,7 +3,8 @@
 They go to another page of the session and to the Lab. Whenever the conversation is on the
 page again, from its first picture on, its last line stands above the figure at the message
 box. They write a long message and wait while the creature works: the view stays at the end
-and the figure where she is, as long as nobody scrolls. Somebody who scrolled up is where
+and the figure where she is, as long as nobody scrolls. Scrolled up a little, so that the
+last line stands beside her, she stays as well while the message box grows. Somebody who scrolled up is where
 they were after they come back, without the figure. Without figures the buttons below the
 last answer are whole.
 
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.timeout(180)
 
 SHOWN = 30_000
 SENTENCE = "Moss grows slowly on the shady side of the jar. "
-ANSWER = "\n\n".join(f"Paragraph {n}. {SENTENCE * 8}" for n in range(30))
+ANSWER = "\n\n".join(f"Paragraph {n}. {SENTENCE * 8}" for n in range(30)) + "\n\nAll."
 # Nothing can be read of it while the line counts the seconds, from ten on.
 LATE = {"match": "Friday", "response": "  ", "chunk_size": 2, "delay_per_chunk": 14}
 
@@ -128,6 +129,23 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             assert min(one["above"] for one in seen) >= at_rest()["tall"]
 
         box = page.locator("textarea:visible").last
+        page.locator(".kt-transcript-viewport:visible").last.hover()
+        page.mouse.wheel(0, -60)
+        page.locator("[data-test=jump-to-latest]").wait_for(timeout=SHOWN)
+        page.wait_for_timeout(600)
+        beside = at_rest()["above"]
+        for write in (SENTENCE * 16, ""):
+            page.evaluate("() => void (seen.length = 0)")
+            box.press_sequentially(write) if write else box.fill("")
+            page.wait_for_timeout(400)
+            drawn = page.evaluate("() => seen")
+            assert all(one["figure"] for one in drawn)
+            # A look between a key and its picture finds the field grown and the view not yet.
+            still = [abs(one["above"] - beside) <= 2 for one in drawn]
+            assert still[-1] and all(map(any, zip(still, still[1:]))), drawn
+        page.locator("[data-test=jump-to-latest]").click()
+        page.wait_for_timeout(600)
+
         page.evaluate("() => void (seen.length = 0)")
         box.press_sequentially(SENTENCE * 16 + "Until Friday.")
         page.keyboard.press("Enter")

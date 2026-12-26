@@ -545,7 +545,8 @@ export function useTranscriptViewport({
   }
 
   // A width change reflows the text: stay on the tail, or keep the same line at the top. A height
-  // change (a composer that grows, a keyboard) covers or uncovers the end: a reader there stays there.
+  // change (a composer that grows, a keyboard) covers or uncovers the end: a reader there stays there,
+  // and one a little above it, who sees the last line, keeps it as far above the composer.
   let sizeObserver = null
   let viewportWidth = 0
   let viewportHeight = 0
@@ -564,6 +565,27 @@ export function useTranscriptViewport({
     if (resizeFrame !== null) cancelAnimationFrame(resizeFrame)
     resizeFrame = null
   }
+  /**
+   * The view has another height: a reader above the end who had the last line in it keeps that
+   * line as far above the composer. False when there is no such reader.
+   */
+  function keepLastLine(viewport) {
+    const height = viewport.clientHeight
+    if (!shown || !height || height === viewportHeight || isNearBottom.value || !atEnd.value)
+      return false
+    if (Math.abs(viewport.clientWidth - viewportWidth) >= 1) return false
+    const row = [...viewport.querySelectorAll("[data-message-key]")].at(-1)
+    if (!row) return false
+    // The browser may have moved a view that became higher.
+    const moved = viewport.scrollTop - lastScrollTop
+    if (topOf(viewport, row) + row.offsetHeight - viewport.scrollTop + moved > viewportHeight + 1)
+      return false
+    viewport.scrollTop = lastScrollTop + viewportHeight - height
+    viewportHeight = height
+    remember(viewport)
+    readingAnchor = captureReadingAnchor(viewport)
+    return true
+  }
   function observeSize(viewport) {
     sizeObserver?.disconnect()
     sizeObserver = null
@@ -577,6 +599,7 @@ export function useTranscriptViewport({
       const wasAtEnd =
         isNearBottom.value ||
         (atEnd.value && textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX)
+      if (keepLastLine(viewport)) return
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -768,6 +791,8 @@ export function useTranscriptViewport({
     onScroll() {
       const el = viewportEl.value
       if (el && returning === scrollKey() && !isNearBottom.value && !gesture.acting()) return
+      // The event of a view that became higher comes before its observer.
+      if (el && keepLastLine(el)) return
       if (noticeUp(el) === "layout") {
         goToTail(el)
         return
