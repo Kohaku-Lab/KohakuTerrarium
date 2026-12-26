@@ -25,7 +25,7 @@ _DOCKER_OFF = "Docker does not run. Start Docker Desktop, or the docker service"
 
 
 def _reason(name: str, said: str) -> LineError:
-    if "No such container" in said:
+    if "no such " in said.lower():
         return LineError(f"There is no container {name}", "no_container", name=name)
     if "is not running" in said:
         do = f"docker start {name}"

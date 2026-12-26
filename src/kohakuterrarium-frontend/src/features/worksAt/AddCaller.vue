@@ -72,6 +72,7 @@ async function ask() {
   error.value = ""
   try {
     lines.value = (await placesAPI.newCall(typed.value.trim())).lines
+    types.value = false
     if (line.value) timer = setTimeout(look, LOOK_MS)
   } catch (err) {
     error.value = refusalText(err, t)

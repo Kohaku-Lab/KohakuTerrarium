@@ -5,18 +5,15 @@ The translations are in the order of the other tables: zh-TW, zh-CN, ja, ko, de.
 """
 
 # Said before the fingerprint of a server that is new.
-MEETS = (
-    "This computer has not met {host} yet. It shows this fingerprint; compare it with the "
-    "one its owner or provider gives"
-)
+MEETS = "{host} is new to this computer. Compare its fingerprint with the one you were given"
 
 WORDS = {
     MEETS: (
-        "這台電腦第一次連到 {host}。下面是它的指紋，請和主機商或管理者給的核對",
-        "这台电脑第一次连到 {host}。下面是它的指纹，请和主机商或管理者给的核对",
-        "このコンピューターは {host} に初めてつながります。これがその指紋です。提供元や管理者が示すものと比べてください",
-        "이 컴퓨터는 {host}에 처음 연결합니다. 이것이 그 지문입니다. 제공업체나 관리자가 알려 준 것과 비교하세요",
-        "Dieser Computer kennt {host} noch nicht. Das ist sein Fingerabdruck; vergleiche ihn mit dem, den der Betreiber nennt",
+        "這台電腦第一次連到 {host}。請核對它的指紋和你拿到的是否一樣",
+        "这台电脑第一次连到 {host}。请核对它的指纹和你拿到的是否一样",
+        "このコンピューターは {host} に初めてつながります。指紋を手元のものと比べてください",
+        "이 컴퓨터는 {host}에 처음 연결합니다. 지문을 받은 것과 비교하세요",
+        "{host} ist neu für diesen Computer. Vergleiche den Fingerabdruck mit dem, den du bekommen hast",
     ),
     "It is this server": (
         "確認是這台",
@@ -135,5 +132,68 @@ WORDS = {
         "そこに Python 3.10 以降がなく、KT も取得できませんでした：{error}",
         "그곳에 Python 3.10 이상이 없고 KT도 받지 못했습니다: {error}",
         "Dort fehlt Python 3.10 oder neuer, und KT konnte keines holen: {error}",
+    ),
+    "This names no place. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
+        "這裡沒有寫地點。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
+        "这里没有写地点。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
+        "場所が書かれていません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
+        "장소가 적혀 있지 않습니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
+        "Das nennt keinen Ort. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
+    ),
+    "{target} is no login. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
+        "{target} 不是登入名稱。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
+        "{target} 不是登录名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
+        "{target} はログイン先ではありません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
+        "{target}은(는) 로그인 대상이 아닙니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
+        "{target} ist keine Anmeldung. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
+    ),
+    "{target} is no name of a {kind}. Write user@host, a name of your SSH config, container:NAME or a place you saved, each with :/folder behind it if you like": (
+        "{target} 不是可以用的名稱。可以寫 user@host、SSH 設定檔裡的名稱、container:NAME，或你存過的地點，後面都可以接 :/資料夾",
+        "{target} 不是可以用的名称。可以写 user@host、SSH 配置文件里的名称、container:NAME，或你保存过的地点，后面都可以接 :/文件夹",
+        "{target} は使える名前ではありません。user@host、SSH 設定にある名前、container:NAME、保存した場所のどれかを書きます。後ろに :/フォルダー を付けられます",
+        "{target}은(는) 쓸 수 있는 이름이 아닙니다. user@host, SSH 설정에 있는 이름, container:NAME 또는 저장한 곳을 쓰세요. 뒤에 :/폴더를 붙일 수 있습니다",
+        "{target} ist kein gültiger Name. Schreib user@host, einen Namen aus deiner SSH-Konfiguration, container:NAME oder einen gespeicherten Ort, auf Wunsch jeweils mit :/ordner dahinter",
+    ),
+    "{text} is no folder of a Linux or macOS computer": (
+        "{text} 不是 Linux 或 macOS 電腦上的資料夾",
+        "{text} 不是 Linux 或 macOS 电脑上的文件夹",
+        "{text} は Linux や macOS のフォルダーではありません",
+        "{text}은(는) Linux나 macOS 컴퓨터의 폴더가 아닙니다",
+        "{text} ist kein Ordner eines Computers mit Linux oder macOS",
+    ),
+    "A place needs a name without < > and @": (
+        "地點要有名稱，而且不能有 <、> 和 @",
+        "地点要有名称，而且不能有 <、> 和 @",
+        "場所には < > @ を含まない名前が必要です",
+        "장소에는 < > @가 없는 이름이 필요합니다",
+        "Ein Ort braucht einen Namen ohne < > und @",
+    ),
+    "There is a place {name} already": (
+        "已經有叫 {name} 的地點了",
+        "已经有叫 {name} 的地点了",
+        "{name} という場所はもうあります",
+        "{name}라는 장소가 이미 있습니다",
+        "Es gibt schon einen Ort {name}",
+    ),
+    "{name} does not call any more": (
+        "{name} 不再連到 KT 了",
+        "{name} 不再连到 KT 了",
+        "{name} はもう KT につながっていません",
+        "{name}은(는) 더 이상 KT에 연결되어 있지 않습니다",
+        "{name} ist nicht mehr mit KT verbunden",
+    ),
+    "The login there prints without end": (
+        "那邊登入時一直輸出文字，停不下來",
+        "那边登录时一直输出文字，停不下来",
+        "そこのログインが終わりなく文字を出しています",
+        "그곳의 로그인이 끝없이 글자를 출력합니다",
+        "Die Anmeldung dort gibt ohne Ende Text aus",
+    ),
+    "{name} did not answer within {n} s": (
+        "{name} 在 {n} 秒內沒有回應",
+        "{name} 在 {n} 秒内没有回应",
+        "{name} は {n} 秒以内に応答しませんでした",
+        "{name}이(가) {n}초 안에 응답하지 않았습니다",
+        "{name} hat nicht innerhalb von {n} s geantwortet",
     ),
 }

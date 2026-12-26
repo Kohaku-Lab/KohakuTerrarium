@@ -60,8 +60,9 @@ def script_for(address: str, code: str) -> str:
 
 def line_for(address: str, code: str, *, stay: bool = False) -> str:
     """The one line to paste into a terminal there."""
-    ends = " | sh -s stay" if stay else " | sh"
-    return f"curl -fsSL {address}/hand/{code}{ends}"
+    script = f"{address}/hand/{code}"
+    ends = " -s stay" if stay else ""
+    return f"(curl -fsSL {script} || wget -qO- {script}) | sh{ends}"
 
 
 __all__ = ["line_for", "script_for"]
