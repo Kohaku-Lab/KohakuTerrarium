@@ -71,7 +71,7 @@ def test_a_commit_of_the_docs_alone_runs_the_tests_that_read_them(ci, taken, rep
         "tests/unit/cli/documented/test_reference.py",
         "tests/unit/test_tool_doc_shape.py",
     }
-    assert read <= set(found) and len(found) < 80
+    assert read <= set(found) and len(found) < 30
 
 
 def test_the_e2e_jobs_run_every_e2e_file_once(ci, taken, repo_root):

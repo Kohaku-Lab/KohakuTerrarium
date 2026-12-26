@@ -20,13 +20,25 @@ def files_of(folders: list[Path], without: list[Path]) -> list[Path]:
 
 
 def reads(file: Path, folders: list[str]) -> bool:
-    """Whether a test, or a module beside it, names a file or folder of ``folders``.
+    """Whether a test is about ``folders`` of the checkout.
 
-    One that means another folder of that name is taken too.
+    It lies in a folder of that name, or it or a module beside it names a path that is
+    there, or one of the folders right behind a root.
     """
-    named = re.compile(rf"""["'](?:{"|".join(map(re.escape, folders))})["'/]""")
-    beside = [one for one in file.parent.glob("*.py") if one.name[:5] != "test_"]
-    return any(named.search(one.read_text("utf-8")) for one in (file, *beside))
+    if set(folders) & set(file.parts):
+        return True
+    names = "|".join(map(re.escape, folders))
+    root = re.compile(rf"""(?:ROOT|root|parents\[\d+\]\)?) ?/ ?["'](?:{names})["'/]""")
+    path = re.compile(rf"""["']((?:{names})/[^"'\n]*)["']""")
+    for one in (file, *file.parent.glob("*.py")):
+        if one != file and one.name.startswith("test_"):
+            continue
+        text = one.read_text("utf-8")
+        if root.search(text) or any(
+            Path(found).exists() for found in path.findall(text)
+        ):
+            return True
+    return False
 
 
 def weight(file: Path) -> int:
