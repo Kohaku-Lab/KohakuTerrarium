@@ -251,8 +251,9 @@ async def run_recorded(
     """Run a program that writes to a file, which can be read meanwhile.
 
     The file is gone when the program is stopped, unless its job knows it. ``start`` and
-    ``end`` are for what is not started as a program.
+    ``end`` are for what is not started as a program, and ends with all it started.
     """
+    may_leave = start is None
     start, end = start or start_process_tree, end or terminate_process_tree
     path, handle = await _open_output_file()
     report = getattr(context, "report_output_file", None)
@@ -273,7 +274,8 @@ async def run_recorded(
             await end(process)
             late = True
         if (
-            not late
+            may_leave
+            and not late
             and (tell_left := getattr(context, "report_left", None)) is not None
             and (left := left_in(job_of(process), process.pid)) is not None
         ):

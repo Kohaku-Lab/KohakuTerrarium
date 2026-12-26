@@ -1,5 +1,6 @@
 """``studio/chat/delivery.py``: every message arrives once and in order."""
 
+import asyncio
 import json
 import time
 
@@ -299,6 +300,29 @@ async def test_an_answer_that_grows_too_long(dm, chat, grows):
     await _all_sent(dm)
     parts = [text.removeprefix("Ruby: ") for text in _bot(chat)]
     assert " ".join(parts) == story and max(map(len, parts)) <= 200
+
+
+@pytest.mark.parametrize("before", ["", STORY[:20]], ids=["at once", "it grew"])
+async def test_the_next_answer_begins_while_one_is_still_sent(
+    dm, chat, grows, monkeypatch, before
+):
+    """The app is slow to say that it has the first one; the second is shown all the same."""
+    if before:
+        await grows(before)
+    answered, send = asyncio.Event(), FakeChatApp.send
+
+    async def slowly(self, place, message, key):
+        found = await send(self, place, message, key)
+        await answered.wait()
+        return found
+
+    monkeypatch.setattr(FakeChatApp, "send", slowly)
+    dm.door.say(STORY, source="1")
+    await until(lambda: _bot(chat) == [f"Ruby: {STORY}"])
+    dm.door.writes("And then it slept for a day.")
+    answered.set()
+    await until(lambda: "Ruby: And then it slept for a day." in chat.texts("dm"))
+    assert len(_bot(chat)) == 2
 
 
 async def test_an_answer_that_breaks_off(dm, chat, grows):
