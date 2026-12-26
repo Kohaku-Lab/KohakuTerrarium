@@ -567,9 +567,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors or isinstance(exc, remote_mirror_rollback_error):
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster member resume failed: {text_of(exc)}"
@@ -607,8 +609,8 @@ async def resume_cluster(
         try:
             nodes = {node for _sid, _meta, node in resumed.values()}
             roster = tuple(await list_creatures(nodes=nodes))
-        except asyncio.CancelledError as exc:
-            rollback_errors = await rollback_cluster_resume(
+        except asyncio.CancelledError:
+            await rollback_cluster_resume(
                 service,
                 started(),
                 registered_session_ids,
@@ -618,8 +620,6 @@ async def resume_cluster(
                 saved_before,
                 records,
             )
-            if rollback_errors:
-                raise partial_dirty(exc, rollback_errors) from exc
             raise
         except Exception:  # pragma: no cover - defensive
             roster = ()
@@ -678,9 +678,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster registration failed: {text_of(exc)}"
@@ -724,9 +726,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster relink failed: {text_of(exc)}"
