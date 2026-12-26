@@ -73,6 +73,13 @@ WORDS = {
         "로그인된 서비스",
         "der Dienst, bei dem du angemeldet bist",
     ),
+    "none yet": (
+        "還沒有",
+        "还没有",
+        "まだない",
+        "아직 없음",
+        "noch keiner",
+    ),
     "This creature has no tool for pictures.": (
         "這隻生物沒有畫圖的工具。",
         "这只生物没有画图的工具。",

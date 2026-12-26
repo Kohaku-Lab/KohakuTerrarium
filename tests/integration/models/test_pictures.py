@@ -116,9 +116,18 @@ def _shown(client: TestClient, where: str) -> list[str]:
 def test_the_model_that_draws_is_chosen_like_the_one_that_talks(
     client: TestClient, talker, services: PictureServer, tmp_path: Path
 ):
+    # Without any service that draws no model is named, here as in Settings.
+    where = _open(client, tmp_path, "image_gen")
+    now = client.get(f"/api/{where}/pictures").json()
+    settings = client.get(f"{SETTINGS}/pictures").json()
+    assert (now["model"], now["name"], now["works"]) == ("", "", False)
+    assert settings["usual"] == ""
+    listed = {"command": "model", "args": "pictures"}
+    told = client.post(f"/api/{where}/command", json=listed).json()["output"]
+    assert "Pictures: none yet" in told and "you are signed in to" not in told
+
     # Nobody chose one: the service that has a key draws, OpenAI with its own fields.
     _key(client, "openai")
-    where = _open(client, tmp_path, "image_gen")
     now = client.get(f"/api/{where}/pictures").json()
     assert (now["model"], now["whose"]) == ("openai/gpt-image-2.6-sunburst", "nobody")
     services.colors = iter(["red", "blue", "lime", "yellow", "black", "white"])

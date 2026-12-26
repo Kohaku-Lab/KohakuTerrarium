@@ -14,7 +14,11 @@ from kohakuterrarium.llm.codex.image.budget import (
     global_image_count,
     save_image_count,
 )
-from kohakuterrarium.llm.pictures.choice import get_last_pictures, get_picture_model
+from kohakuterrarium.llm.pictures.choice import (
+    get_last_pictures,
+    get_picture_model,
+    usual,
+)
 from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
@@ -147,6 +151,7 @@ _GROUPS = {
         lambda: {
             "model": get_picture_model(),
             "last_pictures": get_last_pictures(),
+            "usual": usual(),
         },
         change_pictures,
         **_route("pictures"),

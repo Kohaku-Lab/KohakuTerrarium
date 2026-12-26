@@ -74,6 +74,8 @@ def _count(say: Any, text: str) -> int | None:
 
 
 def _now(say: Any, now: dict[str, Any]) -> str:
+    if not now["model"]:
+        return say("none yet")
     return f"{now['model']} ({say(_WHOSE[now['whose']])})"
 
 
@@ -108,7 +110,7 @@ async def _listed(say: Any, now: dict[str, Any]) -> UserCommandResult:
         }
         for one in rows
     ]
-    current = f"{WORD} {now['model']}"
+    current = f"{WORD} {now['model']}" if now["model"] else ""
     select = ui_select(say("Pictures"), options, current=current, action="model")
     return UserCommandResult(output="\n".join(lines), data=select)
 

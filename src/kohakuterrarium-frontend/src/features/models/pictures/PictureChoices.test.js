@@ -29,6 +29,7 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/platform/hosts/auth", () => ({ useAuthStore: () => ({ mayChangeHost: true }) }))
 
 import CreaturePictures from "./CreaturePictures.vue"
+import PicturesRow from "./PicturesRow.vue"
 import { usePictures } from "./usePictures"
 
 const Host = {
@@ -83,6 +84,16 @@ it("keeps those without a key behind one row, and does not choose one of them", 
   await press("picture-locked")
   await press("picture-openai/gpt")
   expect(server.sent).toEqual([])
+})
+
+it("names no model and no service while none can draw", async () => {
+  server.models = [row("openai", "gpt", { available: false })]
+  server.told = { ...server.told, model: "", name: "", works: false, whose: "nobody" }
+  const { page } = await open()
+  expect(page.find('[data-test="picture-follow"]').text()).toContain("None yet")
+  const shown = mount(PicturesRow, { props: { told: server.told } }).text()
+  expect(shown).toContain("None yet")
+  for (const text of [shown, page.text()]) expect(text).not.toContain("signed in to")
 })
 
 it("shows nothing for a creature that cannot draw", async () => {

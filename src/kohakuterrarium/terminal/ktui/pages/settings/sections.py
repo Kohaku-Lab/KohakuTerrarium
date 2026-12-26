@@ -111,6 +111,7 @@ class Source:
 
     def forget(self) -> None:
         self.shell.models.forget()
+        self.shell.draws.forget()
 
 
 Read = Callable[[Source, "Entry"], Reading]
@@ -266,8 +267,7 @@ def _drawing(source: Source, entry: "Entry") -> list[Row]:
     draws = source.shell.draws
     if absence_of(entry.creature) is not None:
         return []
-    if draws.now(entry) is None:
-        draws.look(entry)
+    draws.look(entry)
     said = draws.words(entry)
     label = say("Model for pictures")
     return [Row(label, said, action="draws", enter="choose")] if said else []
