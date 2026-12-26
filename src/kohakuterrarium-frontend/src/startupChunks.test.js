@@ -34,159 +34,93 @@ function described(modules) {
 const graph = (modules) => viewStages(...described(modules))
 
 const ATTACH = "C:\\app\\src\\features\\shell\\tabs\\kinds\\session\\AttachTab.vue"
+const NAMES = {
+  Attach: ATTACH,
+  Touch: "/app/src/features/shell/touch/touchScreen.js",
+  Desk: "/app/src/features/shell/macro/desktopScreen.js",
+  TouchSession: "/app/src/features/session/touch/TouchSession.vue",
+  Catalog: "/app/src/features/shell/tabs/kinds/CatalogTab.vue",
+  Request: "/app/src/features/settings/remote/DeviceRequest.vue",
+  access: "/app/src/features/settings/remote/remoteAccess.js",
+  LaterDialogs: "/app/src/design/dialog/laterDialogs.js",
+  railStyle: "/app/src/Rail.vue?vue&type=style&index=0&lang.css",
+}
+/** `el-table` is a part of Element Plus, `npm:x` a package, any other name a file of the page. */
+const idOf = (name) =>
+  NAMES[name] ??
+  (name.startsWith("el-")
+    ? `/app/node_modules/element-plus/es/components/${name.slice(3)}/index.mjs`
+    : name.startsWith("npm:")
+      ? `/app/node_modules/${name.slice(4)}.js`
+      : `/app/src/${name}.js`)
+
+/** The chunk of each module; every line is `module: what it imports | what it loads later`. */
+function chunks(lines) {
+  const modules = {}
+  const words = (text = "") => text.split(" ").filter(Boolean).map(idOf)
+  for (const line of lines) {
+    const [name, imports] = line.split(": ")
+    const [now, later] = (imports ?? "").split("|")
+    modules[idOf(name)] = [words(now), words(later)]
+  }
+  for (const id of Object.values(modules).flat(2)) modules[id] ??= [[], []]
+  return graph(modules)
+}
 
 describe("chunks by when they are needed", () => {
-  const stage = graph({
-    "/app/src/main.js": [
-      ["/app/src/shell.js"],
-      [ATTACH, "/app/src/Settings.vue", "/app/src/Stats.vue"],
+  it.each([
+    [
+      "the first screen, the session, and what other views share",
+      ["main: shell | Attach Settings Stats", "Attach: shell markdown", "markdown: npm:katex"],
+      ["Settings: table npm:big", "Stats: table npm:big"],
+      { shell: "startup", Attach: "session", markdown: "session", "npm:katex": "session" },
+      { table: "views" },
     ],
-    "/app/src/shell.js": [[], []],
-    [ATTACH]: [["/app/src/shell.js", "/app/src/markdown.js"], []],
-    "/app/src/markdown.js": [["/app/node_modules/katex.js"], []],
-    "/app/node_modules/katex.js": [[], []],
-    "/app/src/Settings.vue": [["/app/src/table.js", "/app/node_modules/big.js"], []],
-    "/app/src/Stats.vue": [["/app/src/table.js", "/app/node_modules/big.js"], []],
-    "/app/src/table.js": [[], []],
-    "/app/node_modules/big.js": [[], []],
-  })
-
-  it("keeps the first screen, the session and the shared parts of other views apart", () => {
-    expect(stage("/app/src/shell.js")).toBe("startup")
-    expect(stage(ATTACH)).toBe("session")
-    expect(stage("/app/src/markdown.js")).toBe("session")
-    expect(stage("/app/node_modules/katex.js")).toBe("session")
-    expect(stage("/app/src/table.js")).toBe("views")
-  })
-
-  it("keeps the first touch screen apart from both, with what a session shares with it", () => {
-    const TOUCH = "/app/src/features/shell/touch/touchScreen.js"
-    const apart = graph({
-      "/app/src/main.js": [["/app/src/shell.js"], [ATTACH, TOUCH]],
-      "/app/src/shell.js": [[], []],
-      [TOUCH]: [["/app/src/shell.js", "/app/src/sheet.js"], []],
-      [ATTACH]: [["/app/src/sheet.js", "/app/src/chat.js"], []],
-      "/app/src/sheet.js": [[], []],
-      "/app/src/chat.js": [[], []],
-    })
-    expect(apart(TOUCH)).toBe("touch")
-    expect(apart("/app/src/sheet.js")).toBe("touch")
-    expect(apart("/app/src/chat.js")).toBe("session")
-    expect(apart("/app/src/shell.js")).toBe("startup")
-  })
-
-  it("keeps the shell of a desktop away from a phone, whatever that opens", () => {
-    const TOUCH = "/app/src/features/shell/touch/touchScreen.js"
-    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
-    const apart = graph({
-      "/app/src/main.js": [[], [TOUCH, DESK, ATTACH]],
-      [TOUCH]: [["/app/src/banner.js"], []],
-      [DESK]: [
-        [
-          "/app/src/banner.js",
-          "/app/src/rail.js",
-          "/app/src/map.js",
-          "/app/src/Rail.vue?vue&type=style&index=0&lang.css",
-        ],
-        [],
-      ],
-      [ATTACH]: [["/app/src/map.js"], []],
-      "/app/src/banner.js": [[], []],
-      "/app/src/rail.js": [[], []],
-      "/app/src/Rail.vue?vue&type=style&index=0&lang.css": [[], []],
-      "/app/src/map.js": [["/app/src/lines.js"], []],
-      "/app/src/lines.js": [[], []],
-    })
-    expect(apart("/app/src/banner.js")).toBe("startup")
-    expect(apart(DESK)).toBe("desk")
-    expect(apart("/app/src/Rail.vue?vue&type=style&index=0&lang.css")).toBe("startup")
-    expect(apart("/app/src/rail.js")).toBe("desk")
-    expect(apart("/app/src/map.js")).toBe("desk-parts")
-    expect(apart("/app/src/lines.js")).toBe("desk-parts")
-  })
-
-  it("keeps what only a touch screen draws a session with out of the session", () => {
-    const TOUCH = "/app/src/features/session/touch/TouchSession.vue"
-    const apart = graph({
-      "/app/src/main.js": [[], [ATTACH]],
-      [ATTACH]: [["/app/src/chat.js"], [TOUCH]],
-      [TOUCH]: [["/app/src/chat.js", "/app/src/strip.js"], []],
-      "/app/src/chat.js": [[], []],
-      "/app/src/strip.js": [[], []],
-    })
-    expect(apart(TOUCH)).toBe("touch-session")
-    expect(apart("/app/src/strip.js")).toBe("touch-session")
-    expect(apart("/app/src/chat.js")).toBe("session")
-  })
-
-  it("opens a page of the navigation without the code of a session", () => {
-    const PAGE = "/app/src/features/shell/tabs/kinds/CatalogTab.vue"
-    const part = (name) => `/app/node_modules/element-plus/es/components/${name}/index.mjs`
-    const apart = graph({
-      "/app/src/main.js": [[], [PAGE, ATTACH, "/app/src/Stats.vue"]],
-      [PAGE]: [["/app/src/markdown.js", "/app/src/list.js", part("table"), part("select")], []],
-      [ATTACH]: [["/app/src/markdown.js", "/app/src/chat.js", part("select")], []],
-      "/app/src/Stats.vue": [["/app/src/list.js", "/app/src/chat.js"], []],
-      "/app/src/markdown.js": [["/app/node_modules/katex.js"], []],
-      "/app/node_modules/katex.js": [[], []],
-      "/app/src/list.js": [[], []],
-      "/app/src/chat.js": [[], []],
-      [part("table")]: [[], []],
-      [part("select")]: [[], []],
-    })
-    expect(apart("/app/src/markdown.js")).toBe("pages")
-    expect(apart("/app/node_modules/katex.js")).toBe("pages")
-    expect(apart("/app/src/list.js")).toBe("page-parts")
-    expect(apart(part("table"))).toBe("element-page-parts")
-    expect(apart(part("select"))).toBe("element-pages")
-    expect(apart("/app/src/chat.js")).toBe("session")
-  })
-
-  it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
-    const SOON = "/app/src/features/settings/remote/DeviceRequest.vue"
-    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
-    const apart = graph({
-      "/app/src/main.js": [[], [SOON, DESK, ATTACH, "/app/src/Settings.vue"]],
-      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/row.js"], []],
-      [DESK]: [["/app/src/row.js"], []],
-      "/app/src/row.js": [[], []],
-      [ATTACH]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"], []],
-      "/app/src/Settings.vue": [
-        ["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"],
-        [],
-      ],
-      "/app/src/features/settings/remote/remoteAccess.js": [[], []],
-      "/app/src/chat.js": [[], []],
-    })
-    expect(apart(SOON)).toBe("soon")
-    expect(apart("/app/src/features/settings/remote/remoteAccess.js")).toBe("soon")
-    expect(apart("/app/src/chat.js")).toBe("session")
-    // A desktop would load all of `soon` before it draws, for this row alone.
-    expect(apart("/app/src/row.js")).toBe("startup")
-  })
-
-  it("sorts the parts of Element Plus by the first place that uses them", () => {
-    const LIST = "/app/src/design/dialog/laterDialogs.js"
-    const part = (name) => `/app/node_modules/element-plus/es/components/${name}/index.mjs`
-    const apart = graph({
-      "/app/src/main.js": [
-        [part("button"), LIST],
-        [ATTACH, "/app/src/Stats.vue"],
-      ],
-      [LIST]: [[], ["/app/src/dialog.js"]],
-      "/app/src/dialog.js": [[part("dialog"), part("button")], []],
-      [ATTACH]: [[part("select"), part("dialog")], []],
-      "/app/src/Stats.vue": [[part("table"), part("select")], []],
-      [part("button")]: [[], []],
-      [part("dialog")]: [[], []],
-      [part("select")]: [[], []],
-      [part("table")]: [[], []],
-    })
-    expect(apart(part("button"))).toBe("element-plus")
-    expect(apart(part("dialog"))).toBe("element-dialogs")
-    expect(apart(part("select"))).toBe("element-session")
-    expect(apart(part("table"))).toBe("element-views")
-    expect(apart("/app/src/dialog.js")).toBe("dialogs")
+    [
+      "the first touch screen, with what a session shares with it",
+      ["main: shell | Attach Touch", "Touch: shell sheet", "Attach: sheet chat"],
+      [],
+      { Touch: "touch", sheet: "touch", chat: "session", shell: "startup" },
+    ],
+    [
+      "the shell of a desktop, which a phone never loads",
+      ["main: | Touch Desk Attach", "Touch: banner", "Desk: banner rail map railStyle"],
+      ["Attach: map", "map: lines"],
+      { banner: "startup", railStyle: "startup", Desk: "desk", rail: "desk" },
+      { map: "desk-parts", lines: "desk-parts" },
+    ],
+    [
+      "what only a touch screen draws a session with",
+      ["main: | Attach", "Attach: chat | TouchSession", "TouchSession: chat strip"],
+      [],
+      { TouchSession: "touch-session", strip: "touch-session", chat: "session" },
+    ],
+    [
+      "a page of the navigation, without the code of a session",
+      ["main: | Catalog Attach Stats", "Catalog: markdown list el-table el-select"],
+      ["Attach: markdown chat el-select", "Stats: list chat", "markdown: npm:katex"],
+      { markdown: "pages", "npm:katex": "pages", list: "page-parts", chat: "session" },
+      { "el-table": "element-page-parts", "el-select": "element-pages" },
+    ],
+    [
+      // A desktop would load all of `soon` before it draws, for the row alone.
+      "what is drawn right after the first screen",
+      ["main: | Request Desk Attach Settings", "Request: access row", "Desk: row"],
+      ["Attach: access chat", "Settings: access chat"],
+      { Request: "soon", access: "soon", chat: "session", row: "startup" },
+    ],
+    [
+      "the parts of Element Plus, by the first place that uses them",
+      ["main: el-button LaterDialogs | Attach Stats", "LaterDialogs: | dialog"],
+      ["dialog: el-dialog el-button", "Attach: el-select el-dialog", "Stats: el-table el-select"],
+      { "el-button": "element-plus", "el-dialog": "element-dialogs", dialog: "dialogs" },
+      { "el-select": "element-session", "el-table": "element-views" },
+    ],
+  ])("keeps apart %s", (_what, lines, moreLines, expected, more = {}) => {
+    const chunk = chunks([...lines, ...moreLines])
+    const wanted = { ...expected, ...more }
+    const found = Object.keys(wanted).map((name) => [name, chunk(idOf(name))])
+    expect(Object.fromEntries(found)).toEqual(wanted)
   })
 })
 

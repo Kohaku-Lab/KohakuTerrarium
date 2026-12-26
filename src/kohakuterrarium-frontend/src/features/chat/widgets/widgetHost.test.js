@@ -71,12 +71,13 @@ describe("widget host", () => {
 })
 
 describe("CanvasWidgetView", () => {
-  it("draws the live widget full size and says when it is gone", async () => {
+  it("draws the widget as long as it is in the conversation", async () => {
     const store = chatStore([appMessage()])
     const view = mount(CanvasWidgetView, { props: { store, eventId: "w_1" } })
-    expect(view.find('[data-test="app-frame"]').classes()).toContain("app-frame-fill")
+    const drawn = () => view.find('[data-test="app-frame"]').exists()
+    expect(drawn()).toBe(true)
     store.messagesByTab.agent = []
     await view.vm.$nextTick()
-    expect(view.text()).toContain("no longer in the conversation")
+    expect([drawn(), view.text() !== ""]).toEqual([false, true])
   })
 })

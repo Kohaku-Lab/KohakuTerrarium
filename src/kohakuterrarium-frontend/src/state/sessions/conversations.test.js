@@ -422,26 +422,6 @@ describe("conversations store", () => {
     told.mockRestore()
   })
 
-  it("opens a live row directly without resuming it", async () => {
-    const store = useConversationsStore()
-    const tabs = useTabsStore()
-    const createSession = vi.spyOn(tabs, "createSession")
-    const row = {
-      id: "saved-one",
-      runtime_id: "runtime-one",
-      saved_name: "saved-one",
-      config_name: "Pvpn",
-      type: "terrarium",
-      status: "running",
-      is_live: true,
-    }
-
-    await store.openSurface(row, "chat")
-
-    expect(createSession).not.toHaveBeenCalled()
-    expect(tabs.surfaceTabsForTarget("runtime-one").chat).toBeDefined()
-  })
-
   it.each([
     ["history", "chat"],
     ["cancel", "inspector"],

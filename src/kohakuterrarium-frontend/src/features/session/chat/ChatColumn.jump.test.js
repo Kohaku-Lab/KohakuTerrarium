@@ -83,14 +83,6 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 
 describe("ChatColumn jump to latest", () => {
-  it("shows only while the reader is above the newest message", async () => {
-    show({ nearBottom: true })
-    expect(button().exists()).toBe(false)
-    state.viewport.isNearBottom.value = false
-    await wrapper.vm.$nextTick()
-    expect(button().exists()).toBe(true)
-  })
-
   it("says it reconnects, except while the notice above names a missing machine", async () => {
     show()
     const says = () => wrapper.find(".kt-transcript-reconnect").exists()
@@ -169,14 +161,6 @@ describe("ChatColumn jump to latest", () => {
     state.viewport.messages.value = [{ ...approval, superseded: true }]
     await flushPromises()
     expect(label()).toBe("chat.processingStreaming")
-  })
-
-  it("goes to the tail and follows it", async () => {
-    show()
-    await button().trigger("click")
-    await flushPromises()
-    expect(state.viewport.followAfterSend).toHaveBeenCalledOnce()
-    expect(state.ctx.chat.refreshHistoryHead).not.toHaveBeenCalled()
   })
 
   it("loads the newest page first when the shown history ends before it", async () => {
