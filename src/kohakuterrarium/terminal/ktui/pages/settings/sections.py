@@ -47,6 +47,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
     SPAWNING,
     SUMMARIES,
 )
+from kohakuterrarium.terminal.ktui.settings.settings import SESSION_MODEL
 from kohakuterrarium.terminal.ktui.shell.attach import shown_folder
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -110,6 +111,7 @@ class Source:
 
     def forget(self) -> None:
         self.shell.models.forget()
+        self.shell.draws.forget()
 
 
 Read = Callable[[Source, "Entry"], Reading]
@@ -120,6 +122,7 @@ class Section:
     """``listed`` is its group in the ``/config`` list (inline), empty when it has none there.
     ``words`` find it too. ``here``: it is about this computer also when the session runs in
     the KT of another.
+    ``alone``: what it is called where its group does not stand above it, when ``title`` says too little there.
     ``whose``: it belongs to one creature. ``seen`` returns what tells that it has to be read
     again though nothing on the page changed it."""
 
@@ -132,6 +135,7 @@ class Section:
     whose: bool = False
     here: bool = False
     words: str = ""
+    alone: str = ""
     seen: Callable[[Source, "Entry"], Any] = lambda source, entry: None
 
 
@@ -253,7 +257,20 @@ def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
     value = short(current or entry.view.usage.model) or say("no model")
     listed = source.shell.models.listed(entry)
-    return _model_reading(source, value, listed, current)
+    reading = _model_reading(source, value, listed, current)
+    reading.rows[:0] = _drawing(source, entry)
+    return reading
+
+
+def _drawing(source: Source, entry: "Entry") -> list[Row]:
+    """The model that draws, for a creature with the tool for it."""
+    draws = source.shell.draws
+    if absence_of(entry.creature) is not None:
+        return []
+    draws.look(entry)
+    said = draws.words(entry)
+    label = say("Model for pictures")
+    return [Row(label, said, action="draws", enter="choose")] if said else []
 
 
 # -- this session -------------------------------------------------------
@@ -349,7 +366,7 @@ def _listed(items: list[dict]) -> list[Row]:
 
 def _models(source: Source, entry: "Entry") -> Reading:
     settings = source.shell.settings
-    used = [i for i in settings.items_of(MODELS) if i["value"] != "model:session"]
+    used = [i for i in settings.items_of(MODELS) if i["value"] != SESSION_MODEL]
     rows = [
         *_listed(used),
         Row(say("Your models"), head=True),
@@ -440,7 +457,10 @@ SECTIONS = (
         _model,
         listed="models",
         whose=True,
-        seen=lambda source, entry: model_id(entry.agent),
+        seen=lambda source, entry: (
+            model_id(entry.agent),
+            source.shell.draws.now(entry),
+        ),
     ),
     Section(
         BEFORE,
@@ -497,6 +517,7 @@ SECTIONS = (
         _models,
         listed="models",
         here=True,
+        alone="Default and added models",
     ),
     Section(
         PROVIDERS,

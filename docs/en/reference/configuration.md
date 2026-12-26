@@ -507,14 +507,14 @@ Tool types:
 - `trigger`: exposes a universal trigger class as an LLM-callable setup
   tool. `name` must match the trigger's `setup_tool_name`. Shipped
   setup tools: `add_timer` (TimerTrigger), `watch_channel`
-  (ChannelTrigger), `add_schedule` (SchedulerTrigger).
+  (ChannelTrigger), `add_schedule` (SchedulerTrigger), `add_happening` (HappeningTrigger).
 - `custom` / `package`: load the class at `module` + `class`.
 
 Provider-native tools are auto-injected from the active backend's
 `provider_native_tools` declaration. The creature does not need to list
 such a tool under `tools:` unless it wants to override per-tool knobs.
-The shipped example is `image_gen` for Codex-backed creatures (an ordinary tool
-the Codex backend offers).
+The shipped example is `image_gen` for creatures on a ChatGPT or Grok subscription (an
+ordinary tool those backends offer).
 
 Shorthand:
 
@@ -666,6 +666,11 @@ Common per-type options:
   them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
   fires on each day that is in the list, without `days` on every day. A day that a month does
   not have is its last day.
+- `happening`: something that a device of the user tells KT. `what`: `charging`, `unplugged`,
+  `tag`, `arrived` or `left`, or another word that something sends to
+  [`POST /api/happenings`](http.md#happenings). Optional: `which` (the name of the tag or the
+  place; without it any), `between` (two times of day, `["18:00", "06:00"]`; quoted) and `days` as for
+  `schedule`; the hours after midnight belong to the day before.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -1322,6 +1327,14 @@ version: 3
 default_model: <preset name>
 
 compact_model: <preset name>   # optional: model for compaction
+picture_model: gemini/gemini-nano-banana-3   # optional: the model that draws; absent: the service with a sign-in or a key
+last_pictures: 2               # optional: how many of the last pictures go along; absent: the creature decides
+picture_models:                # optional: models of your own, by provider; the value is the format
+  my-relay:
+    some-painter: gemini       # or openai
+voice_model: groq/whisper-large-v3-turbo     # optional: the model that writes down what you say; absent: the first that is there
+voice_models:                  # optional: models of your own for that, by provider
+  my-server: [whisper-1]
 compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
@@ -1356,7 +1369,7 @@ presets:
     max_context: int           # default 256000
     max_output: int            # default 65536
     temperature: float         # optional
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # optional; see OpenAI-compatible retries
@@ -1443,7 +1456,7 @@ presets:
 and moves tool-result images to a user message; `anthropic` applies
 Anthropic cache markers to Chat Completions; `opencode-go` enables Go session
 routing. These settings do not change credentials or select a native client.
-In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
+In Settings, choose **Auto-detect** on a backend or **Inherit from provider** on a preset to
 remove the explicit choice.
 
 Two optional marks say how plugins may use a model beside a creature
@@ -1455,7 +1468,7 @@ or a private network.
 
 The built-in providers (`codex`, `grok-subscription`, `openai`, `openrouter`,
 `anthropic`, `gemini`, `mimo`, `kimi-code`, `glm-coding`, `deepseek`, `qwen`,
-`opencode-go`, `minimax`) cannot be deleted. An entry of the same name under
+`opencode-go`, `minimax`, `groq`) cannot be deleted. An entry of the same name under
 `backends:` replaces the built-in one as a whole, so it needs all of its fields,
 `backend_type` too. `controller.base_url` and `controller.api_key_env` of a
 creature do not change a provider: they count for an inline `model` that no
@@ -1753,7 +1766,7 @@ python_dependencies:
 | `name` | str | Package name; installed as `~/.kohakuterrarium/packages/<name>/`. |
 | `version` | str | Semver. |
 | `description` | str | What the package is for. |
-| `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and `kt-ui` show it; a missing one shows `description`. |
+| `description_i18n` | dict[str,str] | `description` in other languages, by the language of the interface: `zh-TW`, `zh-CN`, `ja`, `ko`, `de`. Each entry of a list below may have one beside its own `description`. The page and ktui show it; a missing one shows `description`. |
 | `framework` | str | The KT version the author tried the package with. |
 | `creatures` | list | `[{name, path?, description?}]`: creature configs, under `creatures/<name>/` unless `path` says otherwise. |
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
@@ -1763,6 +1776,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `voice_services` | list | `[{name, title?, module, class}]`: [services](../guides/custom-modules.md#voice-services) that hear what the user says or read aloud |
 | `stickers` | list | `[{name, path}]`: [sticker packs](../guides/stickers.md#a-pack-of-your-own), each the folder with its `stickers.json`. |
 | `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
 | `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |

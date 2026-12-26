@@ -27,6 +27,9 @@ gems/
   nobody answered) and `letters.py` (group_send to a manager by its name).
 - `rhythm/plan.py:next_wake` is a pure function of the record and the present time. It
   returns a time for every state, at the latest on the local day after the last wake.
+- What happens on a device (`studio/happenings.py`) wakes a Gems when a rule of `GemSettings.wakes_on` or of an open
+  entry means it. It waits in `GemState.happened` until a wake begins; the pause after a wake that takes times
+  together (`used_until`) does not swallow it.
 - One process lets a Gems live: `host.py` holds the lock of its folder. The API server
   keeps one `GemHost` per account engine (`api/gems/keeper.py`), which looks again every minute.
   A Gems of another process is refused by id and name, and its session is kept here too.
@@ -58,7 +61,9 @@ gems/
 - A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the
   last such one (`GemState.looked_at`), so that it does not have to ask: what runs and
   which sessions have something new (`Manage.glance`), and what was committed and written in
-  every project, on each machine (`Manage.changed`, `studio/manage/changed/`).
+  every project, on each machine (`Manage.changed`, `studio/manage/changed/`). What KT could
+  not find out is told as not known, never left out, and told once it is known: the time stays
+  where it was, and for a machine that did not answer in `GemState.silent`.
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.

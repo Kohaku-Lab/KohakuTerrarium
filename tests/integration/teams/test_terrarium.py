@@ -195,6 +195,9 @@ class _ChatSocket:
         self.ready.set()
         await asyncio.Future()
 
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
+
     async def send_json(self, frame):
         if frame.get("type") == "text":
             self.replies.put_nowait((frame["source"], frame["content"]))
@@ -2467,7 +2470,7 @@ class TestTerrariumIntegration:
             )
         )
         filer = engine.get_creature("filer").agent
-        for _ in range(200):
+        for _ in range(500):
             if filer.llm.call_log:
                 break
             await asyncio.sleep(0.02)
@@ -2603,7 +2606,7 @@ class TestTerrariumIntegration:
             before = len(users(host, "writer"))
             async for _ in svc.chat("scout", text):
                 pass
-            for _ in range(100):
+            for _ in range(200):
                 if len(users(host, "writer")) >= before + 2:
                     break
                 await asyncio.sleep(0.05)
@@ -2632,7 +2635,7 @@ class TestTerrariumIntegration:
             )
             assert sent.error is None, sent.error
             assert channel.history[-1].sender == "writer"
-            for _ in range(100):
+            for _ in range(200):
                 if any(text in str(m) for m in users(host, "writer")):
                     break
                 await asyncio.sleep(0.05)
@@ -2832,7 +2835,7 @@ class TestTerrariumIntegration:
             # 1) A real LLM tool turn creates a caller-owned ACTIVE drive.
             await worker.inject_input("create please")
             drive_id = None
-            for _ in range(150):
+            for _ in range(333):
                 drives = await manager.list_drives(DriveQuery())
                 if drives:
                     drive_id = drives[0].drive_id
@@ -2845,7 +2848,7 @@ class TestTerrariumIntegration:
             assert record.status is DriveStatus.ACTIVE
 
             # 2) drive_ready delivered as an ORDINARY TriggerEvent + processed.
-            for _ in range(150):
+            for _ in range(333):
                 deliveries = await manager.list_deliveries(drive_id)
                 if any(d.state == "acknowledged" for d in deliveries):
                     break
@@ -3598,11 +3601,31 @@ async def test_a_team_that_is_stopped_stays_quiet_until_the_user_writes(
     await _settle()
     assert not scout.agent.is_processing and not lead.agent.is_processing
     assert len(scout.agent.llm.call_log) == 1
+    # The page says of it that the scout reads it later.
     [waits] = scout.agent.waiting_events
-    assert "Take the red one." in str(waits)
+    assert "Take the red one." in str(waits) and waits["later"]
 
     scout.agent.llm.script = [ScriptEntry("Red it is.")]
     await asyncio.wait_for(scout.inject_input("Go on."), timeout=5)
     read = str(scout.agent.llm.call_log[-1])
     assert read.index("Take the red one.") < read.index("Go on.")
     assert not scout.agent.waiting_events
+
+    # What waits is also read when the user says so.
+    scout.agent.llm.script = [ScriptEntry("On it." * 9, delay_per_chunk=9)]
+    calls = len(scout.agent.llm.call_log)
+    asked = asyncio.create_task(scout.inject_input("Look for a sail."))
+    await wait_until(lambda: len(scout.agent.llm.call_log) > calls, what="the next")
+    sent = await SendChannelTool()._execute(
+        {"channel": "crew", "message": "A white one."},
+        context=_ctx_for(service, "lead"),
+    )
+    assert sent.success, sent.error
+    await _settle()
+    assert await rooms.stop_team(service, graph, "crew")
+    await asked
+    scout.agent.llm.script = [ScriptEntry("White it is.")]
+    assert await rooms.read_now(service, graph, "crew") == ["scout"]
+    await wait_until(
+        lambda: "A white one." in str(scout.agent.llm.call_log[-1]), what="it is read"
+    )

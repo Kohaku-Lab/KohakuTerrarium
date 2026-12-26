@@ -3,6 +3,8 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -13,15 +15,24 @@ from kohakuterrarium import launcher
 from kohakuterrarium.cli.serve.config_layers import _ENV_MAP
 from kohakuterrarium.hosting.at_login import keeper
 from kohakuterrarium.hosting.at_login import worker
+from kohakuterrarium.hosting.at_login.moved import refresh_starts
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import (
     LoginStart,
     installed,
     installed_from,
 )
-from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.paths import (
+    site_packages_dir,
+    terminal_dir,
+    version_dir,
+)
+from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
+from kohakuterrarium.utils.process.stop_event import StopEvent
+from tests.helpers.system.installer import run_installer
 from tests.helpers.system.login_starts import SYSTEMS, use_system
+from tests.helpers.waiting import wait_until_sync
 
 SETTINGS = {"host_url": "ws://h", "host_token": "s3cret-token", "client_name": "gpu"}
 
@@ -102,6 +113,62 @@ def test_an_install_in_a_venv_gets_the_name_at_the_next_write(
     base.mkdir()
     shutil.rmtree(venv)
     assert start.missing() == str(venv / "Scripts" / "python.exe")
+
+
+@pytest.mark.parametrize("kind", NAMES)
+def test_a_start_goes_over_to_the_kt_that_took_the_place_of_its_own(
+    system, tmp_path, monkeypatch, kind
+):
+    """It names a Python that the other Windows installer removed: nothing starts."""
+    before, now = tmp_path / "before" / "python.exe", tmp_path / "now" / "python.exe"
+    for python in (before, now):
+        python.parent.mkdir()
+        python.touch()
+    monkeypatch.setenv("KT_PYTHON", str(before))
+    start = kind(tmp_path / "w")
+    given = {"KT_CONFIG_DIR": str(tmp_path)}
+    (
+        start.on(["--port", "9000"], given)
+        if kind is ServerStart
+        else start.on(SETTINGS, given)
+    )
+    words = start.order()["command"][1:]
+    monkeypatch.setenv("KT_PYTHON", str(now))
+    assert refresh_starts() == [] and start.programs()[-1] == str(before)
+
+    before.unlink()
+    assert refresh_starts() == [start.title]
+    assert start.programs() == [str(now)] * 2 and start.missing() == ""
+    assert start.order()["command"][1:] == words
+    assert start.order()["env"]["KT_CONFIG_DIR"] == str(tmp_path)
+    assert refresh_starts() == []
+
+
+def test_a_start_goes_over_to_the_newer_runtime_of_the_same_install(
+    system, tmp_path, monkeypatch
+):
+    """The older one is still there, but is deleted as soon as nothing runs from it."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    pythons = [terminal_dir() / name / "python" / "python.exe" for name in ("a", "b")]
+    for python in pythons:
+        (python.parents[1] / "bootstrap").mkdir(parents=True)
+        python.parent.mkdir()
+        python.touch()
+    start = ServerStart(tmp_path / "w")
+    for python in pythons:
+        monkeypatch.setenv("KT_PYTHON", str(python))
+        monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(python.parents[1] / "bootstrap"))
+        monkeypatch.setattr(sys, "executable", str(python))
+        make_current()
+        if python == pythons[0]:
+            start.on(["--port", "9000"], {})
+    assert start.programs() == [str(pythons[0])] * 2
+    assert refresh_starts() == [start.title]
+    assert start.programs() == [str(pythons[1])] * 2
+    assert start.options() == ["--port", "9000"]
+    assert start.order()["env"]["KT_BOOTSTRAP_DIR"].endswith("bootstrap")
+    assert str(pythons[0].parents[1]) not in json.dumps(start.order())
+    assert refresh_starts() == []
 
 
 def test_the_token_is_in_the_settings_file_alone(system, tmp_path, login_registry):
@@ -205,3 +272,73 @@ def test_the_workers_of_one_install_are_found(system, tmp_path):
         start.on(SETTINGS, {})
         system.write(start.name, [str(folder / "python"), system.read(start.name)[1]])
     assert [start.name for start in installed_from([runtime])] == [inside.name]
+
+
+WORKS = """
+import sys, threading
+from pathlib import Path
+from kohakuterrarium.hosting.at_login.here import RunningHere, ends_when_asked, set_worker
+
+home, asked = Path(sys.argv[1]), threading.Event()
+set_worker(RunningHere(home, {}))
+ends_when_asked(asked.set)
+(home / "works").touch()
+asked.wait()
+if sys.argv[2] == "saves":
+    (home / "saved").touch()
+else:
+    threading.Event().wait()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="others have a signal for it")
+@pytest.mark.parametrize("way", ["saves", "hangs"])
+@pytest.mark.parametrize("by", ["kt", "setup"])
+def test_a_worker_of_a_login_saves_before_it_ends(way, by, tmp_path, monkeypatch):
+    """Ended by force, its turns would wait for the user after each update."""
+    monkeypatch.setattr(worker, "END_SECONDS", 3.0)
+    start = LoginStart(tmp_path / "a worker")
+    start.files.mkdir(parents=True)
+    shutil.copyfile(keeper.__file__, start.files / "keeper.py")
+    command = [sys.executable, "-c", WORKS, str(start.home), way]
+    order = {"command": command, "env": {}, "without": []}
+    start.order_file.write_text(json.dumps(order), encoding="utf-8")
+    kept = subprocess.Popen([sys.executable, start.files / "keeper.py"])
+    try:
+        wait_until_sync((start.home / "works").exists, what="the worker", timeout=60)
+        if by == "kt":
+            assert start.stop()
+        else:
+            env = {"KT_WORKERS_FILE": str(tmp_path / "workers.txt")}
+            code = (
+                "function Get-Keepers { Get-CimInstance Win32_Process -Filter "
+                f"'ParentProcessId = {os.getpid()}' | Where-Object CommandLine -match "
+                "'keeper\\.py' }\n"
+                "function Wait-Process($Id, $Timeout, $ErrorAction) { "
+                "Microsoft.PowerShell.Management\\Wait-Process -Id $Id -Timeout 3 "
+                "-ErrorAction SilentlyContinue }\nStop-Workers"
+            )
+            run_installer(code, tmp_path, **env)
+            assert "keeper.py" in (tmp_path / "workers.txt").read_text("utf-16")
+        kept.wait(20)
+    finally:
+        kept.kill()
+    assert (start.home / "saved").exists() is (way == "saves")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the installer of Windows")
+@pytest.mark.parametrize("folder", ["kt", "a folder"])
+@pytest.mark.parametrize("program", ["C:\\kt\\worker.exe", "C:\\Program Files\\w.exe"])
+def test_an_installer_asks_the_worker_behind_every_command_line(
+    program, folder, tmp_path
+):
+    """One it cannot find is ended by force, and its creatures stay interrupted."""
+    files = tmp_path / folder / "at-login"
+    files.mkdir(parents=True)
+    event = StopEvent()
+    (files / "stop-event").write_text(event.name, encoding="utf-8")
+    line = subprocess.list2cmdline([program, str(files / "keeper.py")])
+    assert run_installer("Test-Asked $env:KT_CASE", tmp_path, KT_CASE=line).split() == [
+        "True"
+    ]
+    event.wait()

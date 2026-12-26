@@ -35,6 +35,14 @@ NOT_TRUSTED = (
     "own that this computer does not know. Ask for its file and add it to the "
     "certificates of the system, or set SSL_CERT_FILE to it, then try again."
 )
+NO_LIST = (
+    "The list of versions of KohakuTerrarium cannot be read. Nothing was changed. Try "
+    "again later."
+)
+NOT_OFFERED = (
+    "The list of versions of KohakuTerrarium has none that fits this computer and its "
+    "settings. Nothing was changed. Try again later."
+)
 DISK_FULL = (
     "The disk is full. KohakuTerrarium needs more room in {folder}. Free some space, "
     "then try again."
@@ -57,10 +65,8 @@ FIRST_START = "Starting. The first time takes a little longer."
 
 WORDS: dict[str, tuple[str, ...]] = {
     NO_RELEASE: (
-        "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；"
-        "工作階段、設定和套件都會保留。",
-        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；"
-        "会话、设置和包都会保留。",
+        "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；紀錄、設定和套件都會保留。",
+        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；对话记录、设置和包都会保留。",
         "ここに入っている KohakuTerrarium は起動できません。{site} から"
         "入れ直してください。セッション、設定、パッケージは残ります。",
         "여기에 설치된 KohakuTerrarium을 실행할 수 없습니다. {site}에서 다시 "
@@ -87,9 +93,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Internetverbindung und versuche es noch einmal.",
     ),
     PROXY_SIGN_IN: (
-        "無法下載 KohakuTerrarium：這個網路的代理需要帳號和密碼。請把它們寫進代理的位址，"
-        "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然後再試一次。",
-        "无法下载 KohakuTerrarium：这个网络的代理需要用户名和密码。请把它们写进代理的地址，"
+        "無法下載 KohakuTerrarium：這個網路的 proxy 需要帳號和密碼。請把它們寫進 proxy 的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然後再試一次。",
+        "无法下载 KohakuTerrarium：这里的网络代理需要用户名和密码。请把它们写进网络代理的地址，"
         "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后再试一次。",
         "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシは名前と"
         "パスワードを求めています。アドレスに入れて "
@@ -102,9 +107,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und versuche es noch einmal.",
     ),
     PROXY_REFUSED: (
-        "無法下載 KohakuTerrarium：這個網路的代理不放行。請檢查 HTTPS_PROXY，"
-        "或請管理網路的人放行 github.com。",
-        "无法下载 KohakuTerrarium：这个网络的代理不放行。请检查 HTTPS_PROXY，"
+        "無法下載 KohakuTerrarium：這個網路的 proxy 不放行。請檢查 HTTPS_PROXY，或請管理網路的人放行 github.com。",
+        "无法下载 KohakuTerrarium：这里的网络代理不放行。请检查 HTTPS_PROXY，"
         "或请管理网络的人放行 github.com。",
         "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシが通して"
         "くれません。HTTPS_PROXY を確かめるか、ネットワークの管理者に github.com の許可を"
@@ -143,6 +147,29 @@ WORDS: dict[str, tuple[str, ...]] = {
         "eigenes Zertifikat, das dieser Computer nicht kennt. Lass dir die Datei geben "
         "und füge sie den Zertifikaten des Systems hinzu, oder setze SSL_CERT_FILE "
         "darauf, und versuche es noch einmal.",
+    ),
+    NO_LIST: (
+        "無法讀取 KohakuTerrarium 的版本清單。沒有更動任何東西，請稍後再試。",
+        "无法读取 KohakuTerrarium 的版本列表。没有改动任何东西，请稍后再试。",
+        "KohakuTerrarium のバージョン一覧を読み取れません。何も変更していません。"
+        "しばらくしてからもう一度試してください。",
+        "KohakuTerrarium의 버전 목록을 읽을 수 없습니다. 바뀐 것은 없습니다. 나중에 다시 "
+        "시도하세요.",
+        "Die Liste der Versionen von KohakuTerrarium ist nicht lesbar. Es wurde nichts "
+        "geändert. Versuche es später noch einmal.",
+    ),
+    NOT_OFFERED: (
+        "KohakuTerrarium 的版本清單裡沒有適合這台電腦和目前設定的版本。沒有更動任何東西，"
+        "請稍後再試。",
+        "KohakuTerrarium 的版本列表里没有适合这台电脑和当前设置的版本。没有改动任何东西，"
+        "请稍后再试。",
+        "KohakuTerrarium のバージョン一覧に、このコンピューターと設定に合うものがありません。"
+        "何も変更していません。しばらくしてからもう一度試してください。",
+        "KohakuTerrarium의 버전 목록에 이 컴퓨터와 설정에 맞는 버전이 없습니다. 바뀐 것은 "
+        "없습니다. 나중에 다시 시도하세요.",
+        "Die Liste der Versionen von KohakuTerrarium enthält keine, die zu diesem "
+        "Computer und seinen Einstellungen passt. Es wurde nichts geändert. Versuche es "
+        "später noch einmal.",
     ),
     DISK_FULL: (
         "磁碟已滿。KohakuTerrarium 在 {folder} 需要更多空間；請先清出一些空間，再試一次。",

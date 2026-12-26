@@ -146,7 +146,7 @@ terrarium:
     chat: The library's group
 ```
 
-A session that is already open does not follow the file, so stop it with the square at the top right and "End session", and start a new one the same way. Now there are two under "Creatures". Look at Mint's conversation first: it is empty.
+A session that is already open does not follow the file, so stop it with the square at the top right and start a new one the same way. Now there are two under "Creatures". Look at Mint's conversation first: it is empty.
 
 Go back to `# chat`, say "What's for breakfast?" and "How late are you open today?" again, then open Mint's conversation:
 

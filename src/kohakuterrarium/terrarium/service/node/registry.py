@@ -6,12 +6,12 @@ keyword arguments after it. Arguments, answers and frames are plain data
 machine and over a link.
 """
 
-import importlib
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.utils.deferred import import_module
 
 
 class NodeOperationError(KTError, LookupError):
@@ -32,6 +32,8 @@ _streams: dict[str, Callable[..., Awaitable[None]]] = {}
 # The module that defines an operation or stream which is not loaded yet, by name.
 _later_operations: dict[str, str] = {}
 _later_streams: dict[str, str] = {}
+# The operations of which the last answer is shown while their node is held up.
+_lasting: set[str] = set()
 
 
 def _origin(handler: Callable[..., Any]) -> tuple[str, str]:
@@ -72,9 +74,21 @@ def offer_later(
     _later_streams.update(dict.fromkeys(streams, module))
 
 
+def let_last(*names: str) -> None:
+    """Have the last answer of these stand while the node process is held up.
+
+    They change nothing, and one node answers the same question alike whoever asks.
+    """
+    _lasting.update(names)
+
+
+def is_lasting(name: str) -> bool:
+    return name in _lasting
+
+
 def operation(name: str) -> NodeOperation:
     if name not in _operations and name in _later_operations:
-        importlib.import_module(_later_operations[name])
+        import_module(_later_operations[name])
     found = _operations.get(name)
     if found is None:
         raise NodeOperationError(f"this node has no operation {name!r}")
@@ -83,7 +97,7 @@ def operation(name: str) -> NodeOperation:
 
 def stream_handler(name: str) -> Callable[..., Awaitable[None]]:
     if name not in _streams and name in _later_streams:
-        importlib.import_module(_later_streams[name])
+        import_module(_later_streams[name])
     found = _streams.get(name)
     if found is None:
         raise NodeOperationError(f"this node has no stream {name!r}")
@@ -101,6 +115,8 @@ def stream_names() -> list[str]:
 __all__ = [
     "NodeOperation",
     "NodeOperationError",
+    "is_lasting",
+    "let_last",
     "node_op",
     "node_stream",
     "offer_later",

@@ -281,7 +281,7 @@ describe("useAttentionEffects", () => {
       scope: "graph-a",
       tab: "reviewer",
       kind: "completed",
-      summary: "All checks passed.",
+      summary: "**All** checks passed: | Suite | Red | |---|--| | unit | 0 |",
     })
     expect(notifications).toHaveLength(2)
     expect(notifications[0].title).toBe("attention.notify.waitingTitle")
@@ -290,7 +290,7 @@ describe("useAttentionEffects", () => {
     )
     expect(notifications[1].title).toBe("attention.notify.completedTitle")
     expect(notifications[1].options.body).toBe(
-      "attention.notify.completedBodySummary: target=graph-a/reviewer, summary=All checks passed.",
+      "attention.notify.completedBodySummary: target=graph-a/reviewer, summary=All checks passed: Suite Red unit 0",
     )
     wrapper.unmount()
   })
@@ -602,7 +602,7 @@ describe("useAttentionEffects", () => {
     await Promise.resolve()
     await Promise.resolve()
     const none = { waiting: 0, held: false, failed: 0, running: 0, finished: 0 }
-    expect(setCount).toHaveBeenLastCalledWith(none)
+    expect(setCount).toHaveBeenLastCalledWith({ ...none, tip: "KohakuTerrarium" })
 
     publishAttention("graph-a", "root", { ...createAttentionState(), completed: 2 })
     publishAttention("graph-b", "helper", {
@@ -614,7 +614,10 @@ describe("useAttentionEffects", () => {
     lists.all.value = [{ id: "ask-1" }, { id: "ask-2" }]
     await nextTick()
     const counts = { failed: 1, running: 1, finished: 2 }
-    expect(setCount).toHaveBeenLastCalledWith({ waiting: 2, held: false, ...counts })
+    const parts = { waiting: 2, failed: 1, running: 1, finished: 2 }
+    const said = Object.entries(parts).map(([part, n]) => i18n.t(`tray.tip.${part}`, { n }))
+    const tip = `KohakuTerrarium - ${said.join(i18n.t("tray.tip.and"))}`
+    expect(setCount).toHaveBeenLastCalledWith({ waiting: 2, held: false, ...counts, tip })
     const calls = setCount.mock.calls.length
     publishAttention("graph-b", "helper", {
       ...createAttentionState(),

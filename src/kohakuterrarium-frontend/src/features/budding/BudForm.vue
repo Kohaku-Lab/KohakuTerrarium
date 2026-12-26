@@ -9,7 +9,7 @@
     </label>
     <div class="flex flex-col gap-1">
       <span :class="LABEL">{{ t("budding.knows") }}</span>
-      <span class="kt-text-body text-warm-800 dark:text-warm-100 break-words line-clamp-3" data-test="bud-knows">{{ asked.turn ? t("budding.upTo", { answer: asked.answer }) : t("budding.everything") }}</span>
+      <span class="kt-text-body text-warm-800 dark:text-warm-100 break-words line-clamp-3" data-test="bud-knows">{{ knows }}</span>
     </div>
     <div class="flex flex-col gap-1">
       <span :class="LABEL">{{ t("budding.folder") }}</span>
@@ -32,6 +32,8 @@
 import { computed } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
+import { lineOf } from "@/features/chat/room/rows"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** How a creature shall become two. `before` is what the server says of it, `asked` as in `asked.js`. */
@@ -46,6 +48,12 @@ const form = defineModel({ type: Object, required: true })
 
 const LABEL = "kt-text-body font-medium text-warm-600 dark:text-warm-300"
 const { t } = useI18n()
+const inRoom = useV2T()
+const knows = computed(() => {
+  if (!props.asked.turn) return t("budding.everything")
+  const answer = lineOf(props.asked.answer, inRoom)
+  return answer ? t("budding.upTo", { answer }) : t("budding.upToHere")
+})
 const folders = computed(() => ["own", "same"].map((id) => ({ id, label: t(`budding.folder.${id}`) })))
 const folderMeans = computed(() => {
   const why = props.before.same_folder

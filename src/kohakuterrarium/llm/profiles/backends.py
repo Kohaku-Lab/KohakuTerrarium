@@ -24,6 +24,9 @@ from kohakuterrarium.llm.discovery.endpoints import (
     CATALOG_ENDPOINTS,
     CATALOG_KEY_ENVS,
     MIMO_ENDPOINT,
+    SHARED_NAMES,
+    SPEECH_ENDPOINTS,
+    SPEECH_KEY_ENVS,
     catalog_kind,
 )
 from kohakuterrarium.errors import ConfigError
@@ -66,13 +69,13 @@ def catalog_backend(name: str) -> LLMBackend:
     return LLMBackend(
         name=name,
         backend_type="openai",
-        base_url=CATALOG_ENDPOINTS[name],
-        api_key_env=CATALOG_KEY_ENVS[name],
+        base_url={**CATALOG_ENDPOINTS, **SPEECH_ENDPOINTS}[name],
+        api_key_env={**CATALOG_KEY_ENVS, **SPEECH_KEY_ENVS}[name],
     )
 
 
 _BUILTIN_PROVIDER_NAMES: set[str] = {
-    *CATALOG_ENDPOINTS,
+    *SHARED_NAMES,
     "codex",
     "grok-subscription",
     "openai",
@@ -93,10 +96,14 @@ SUBSCRIPTION_PROVIDERS = frozenset(
 
 def is_builtin_backend(backend: LLMBackend) -> bool:
     """Whether settings should present this record as a managed built-in."""
-    if backend.name not in CATALOG_ENDPOINTS:
+    if backend.name not in SHARED_NAMES:
         return backend.name in _BUILTIN_PROVIDER_NAMES
     default = catalog_backend(backend.name)
-    return catalog_kind(backend.base_url) == backend.name and backend == replace(
+    if backend.name in SPEECH_ENDPOINTS:
+        is_there = (backend.base_url or "").rstrip("/") == default.base_url
+    else:
+        is_there = catalog_kind(backend.base_url) == backend.name
+    return is_there and backend == replace(
         default,
         base_url=backend.base_url,
         parallel=backend.parallel,
@@ -269,7 +276,7 @@ def save_yaml_store(data: dict[str, Any]) -> None:
 def _built_in_providers() -> dict[str, LLMBackend]:
     """Return built-in provider transports and native-tool compatibility metadata."""
     return {
-        **{name: catalog_backend(name) for name in CATALOG_ENDPOINTS},
+        **{name: catalog_backend(name) for name in SHARED_NAMES},
         "codex": LLMBackend(
             name="codex",
             backend_type="codex",
@@ -280,7 +287,7 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             name="grok-subscription",
             backend_type="grok-subscription",
             provider_name="grok-subscription",
-            provider_native_tools=["grok_image_gen", "video_gen"],
+            provider_native_tools=["image_gen", "video_gen"],
         ),
         "openai": LLMBackend(
             name="openai",
@@ -429,7 +436,7 @@ def load_backends(*, include_remote: bool = True) -> dict[str, LLMBackend]:
     backends = _built_in_providers()
     # These names used to be user-defined. Apply their defaults last so an
     # upgrade cannot redirect an existing profile, including on lab workers.
-    defaults = {name: backends.pop(name) for name in CATALOG_ENDPOINTS}
+    defaults = {name: backends.pop(name) for name in SHARED_NAMES}
     for name, backend in package_provider_records().items():
         backends.setdefault(name, backend)
     user_backends = data.get("backends") or data.get("providers") or {}
@@ -500,7 +507,7 @@ def validate_persistable_backend_dialect(backend: LLMBackend) -> None:
     if (
         backend.api_dialect is not None
         and backend.name in _BUILTIN_PROVIDER_NAMES
-        and backend.name not in CATALOG_ENDPOINTS
+        and backend.name not in SHARED_NAMES
     ):
         raise ConfigError(
             f"Cannot set api_dialect on fixed built-in provider {backend.name!r}; "

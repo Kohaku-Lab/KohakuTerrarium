@@ -1,13 +1,17 @@
 """The worker that this process runs, and whether it starts at login."""
 
 import os
+import sys
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.hosting.at_login.worker import LoginStart
+
+if sys.platform == "win32":
+    from kohakuterrarium.utils.process.stop_event import StopEvent
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,18 @@ def set_worker(worker: RunningHere | None) -> None:
     """Say which worker this process runs."""
     global _worker
     _worker = worker
+
+
+def ends_when_asked(asked: Callable[[], None]) -> None:
+    """Call ``asked``, from another thread, when Windows or KT wants the worker of a
+    login to end. Other systems have a signal for that."""
+    if sys.platform != "win32" or _worker is None:
+        return
+    start = LoginStart(_worker.home)
+    if start.running():
+        event = StopEvent()
+        event.tell(asked)
+        start.note_stop(event.name)
 
 
 def state() -> dict[str, Any]:
@@ -60,4 +76,11 @@ def renew_token(token: str) -> None:
             LoginStart(_worker.home).keep_settings({"host_token": token})
 
 
-__all__ = ["RunningHere", "renew_token", "set_worker", "state", "switch"]
+__all__ = [
+    "RunningHere",
+    "ends_when_asked",
+    "renew_token",
+    "set_worker",
+    "state",
+    "switch",
+]

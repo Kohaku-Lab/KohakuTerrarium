@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 import unicodedata
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -17,6 +18,8 @@ import yaml
 
 from kohakuterrarium.hosting.at_login import keeper
 from kohakuterrarium.hosting.at_login.entries import PREFIX, login_entries
+from kohakuterrarium.hosting.ending import END_SECONDS
+from kohakuterrarium.launcher.runtimes import is_replaced
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -28,11 +31,17 @@ from kohakuterrarium.utils.process.interpreter import (
     python_command,
 )
 
+if sys.platform == "win32":
+    from kohakuterrarium.utils.process.stop_event import ask_to_stop
+
 logger = get_logger(__name__)
 
 SETTINGS = "client.yaml"
 # The interpreter of Windows without a window.
 WINDOWLESS = "pythonw.exe"
+# Beside the keeper: the event by which the worker is asked to end; installer.ps1 reads it.
+STOP = "stop-event"
+_LOOK_SECONDS = 0.1
 # What names a worker and its host in an environment: its folder decides instead.
 SETTING_NAMES = (
     "KT_CLIENT_NAME",
@@ -144,6 +153,20 @@ class LoginStart:
         entry = self.entries.read(self.name) or []
         return [*entry[:1], *self.order().get("command", [])[:1]]
 
+    def follow(self) -> bool:
+        """Have the entry start the KT that runs now, when the one it named is gone or
+        this one took its place; False when nothing had to change."""
+        order = self.order()
+        command = order.get("command", [])
+        if not self.is_on() or "-m" not in command:
+            return False
+        if all(os.path.exists(p) and not is_replaced(p) for p in self.programs()):
+            return False
+        environment = order.get("env", {})
+        fresh = start_order(command[command.index("-m") + 2 :], environment)
+        self.add({**order, **fresh, "env": {**environment, **fresh["env"]}})
+        return True
+
     def missing(self) -> str:
         """The first file that the entry needs and that is gone; empty when none is."""
         entry = self.entries.read(self.name) or []
@@ -177,18 +200,37 @@ class LoginStart:
             start_new_session=os.name == "posix",
         )
 
+    def note_stop(self, event: str) -> None:
+        """Write down the event by which the worker that runs now is asked to end."""
+        (self.files / STOP).write_text(event, encoding="utf-8")
+
     def stop(self) -> bool:
-        """End the running worker and what keeps it running; False when none runs."""
+        """End the running worker, which saves its sessions, and what keeps it running;
+        False when none runs. Requires blocking."""
         pid = self.running()
         if not pid:
             return False
         if sys.platform == "win32":
-            kill = ["taskkill", "/PID", str(pid), "/T", "/F"]
-            subprocess.run(kill, capture_output=True, check=False)
+            if not self._ended_when_asked():
+                kill = ["taskkill", "/PID", str(pid), "/T", "/F"]
+                subprocess.run(kill, capture_output=True, check=False)
         else:
             os.killpg(pid, signal.SIGTERM)
         (self.files / keeper.PID).unlink(missing_ok=True)
         return True
+
+    def _ended_when_asked(self) -> bool:
+        """Whether the worker ended by itself, and its keeper with it."""
+        try:
+            asked = ask_to_stop((self.files / STOP).read_text(encoding="utf-8"))
+        except OSError:
+            return False
+        until = time.monotonic() + END_SECONDS
+        while asked and self.running():
+            if time.monotonic() > until:
+                return False
+            time.sleep(_LOOK_SECONDS)
+        return asked
 
     @property
     def _script(self) -> Path:
@@ -233,17 +275,24 @@ def installed_from(
     folders: list[Path], kind: type[LoginStart] = LoginStart
 ) -> list[LoginStart]:
     """Those of ``kind`` that run a program inside one of ``folders``."""
-    inside = [Path(os.path.normcase(os.path.realpath(one))) for one in folders]
+    inside = [_real(one) for one in folders]
     found = []
     for start in installed(kind):
-        programs = [Path(os.path.normcase(program)) for program in start.programs()]
+        # the program may be a link to an interpreter elsewhere
+        named = [Path(program) for program in start.programs()]
+        programs = [_real(one.parent) / os.path.normcase(one.name) for one in named]
         if any(folder in one.parents for folder in inside for one in programs):
             found.append(start)
     return found
 
 
+def _real(folder: Path) -> Path:
+    return Path(os.path.normcase(os.path.realpath(folder)))
+
+
 def _python() -> list[str]:
-    program, *rest = python_command()
+    runtime = bundled_runtime()
+    program, *rest = [runtime[0]] if runtime else python_command()
     return [drop_verbatim_prefix(program), *rest]
 
 

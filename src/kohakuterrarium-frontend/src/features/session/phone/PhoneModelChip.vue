@@ -3,14 +3,16 @@
     <span class="i-carbon-chip shrink-0" />
     <span v-if="named" class="min-w-8 shrink-[9999] max-w-[6rem] max-[379px]:hidden truncate text-warm-700 dark:text-warm-200">{{ agent }}</span>
     <span v-if="named" class="shrink-0 max-[379px]:hidden text-warm-500">·</span>
-    <span class="min-w-0 truncate font-mono">{{ agent ? bareModelName(model) || t("phone.noModel") : t("phone.pickModel") }}</span>
-    <span class="i-carbon-chevron-down shrink-0 text-warm-400" />
+    <ModelName v-if="agent && model" class="max-[259px]:hidden" :name="bareModelName(model)" />
+    <span v-else class="min-w-0 max-[259px]:hidden truncate font-mono">{{ agent ? t("phone.noModel") : t("phone.pickModel") }}</span>
+    <span class="i-carbon-chevron-down shrink-0 max-[259px]:hidden text-warm-400" />
   </button>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
+import ModelName from "@/features/models/named/ModelName.vue"
 import { creatureOfTab, modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { bareModelName } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

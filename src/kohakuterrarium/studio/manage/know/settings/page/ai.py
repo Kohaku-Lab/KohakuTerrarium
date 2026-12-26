@@ -4,15 +4,26 @@ from collections import defaultdict
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.pictures.choice import (
+    CREATURE_DECIDES,
+    get_last_pictures,
+    get_picture_model,
+    list_pictures,
+    usual,
+)
 from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
+from kohakuterrarium.llm.voice.choice import get_voice_model
+from kohakuterrarium.llm.voice.choice import list_models as list_voice_models
+from kohakuterrarium.llm.voice.choice import usual as usual_voice
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.identity.llm.voice import local_models
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -25,6 +36,7 @@ from kohakuterrarium.studio.manage.know.settings.write import (
     brought,
     outage,
     running,
+    voice,
 )
 from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
@@ -100,6 +112,54 @@ def _compactions(here: Here) -> str:
     tokens = get_compact_when_idle()
     idle = f"from {tokens} tokens on" if tokens else "off"
     return f"{_compaction_model()}; while a creature is idle: {idle}"
+
+
+def _pictures(here: Here) -> str:
+    chosen, first = get_picture_model(), usual()
+    last = get_last_pictures()
+    going = "as each creature decides" if last == CREATURE_DECIDES else str(last)
+    if chosen:
+        works = {one.selector for one in list_pictures() if one.available}
+        said = chosen if chosen in works else f"{chosen} (not usable now)"
+    else:
+        said = f"none chosen, so {first} draws" if first else "no service that draws"
+    return f"{said}; last pictures that go along: {going}"
+
+
+def _picture_models(here: Here) -> list[str]:
+    """Every picture model by provider, with whether it can be used."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    usable = {}
+    for one in list_pictures():
+        usable.setdefault(one.provider, one.available)
+        groups[one.provider].append(one.model)
+    return [
+        f"{provider} ({'usable' if usable[provider] else 'no sign-in or key'}): "
+        + ", ".join(names)
+        for provider, names in groups.items()
+    ]
+
+
+def _voice_model(here: Here) -> str:
+    chosen, usual_one = get_voice_model(), usual_voice()
+    if chosen:
+        return f"{chosen} writes down what the user says"
+    if usual_one:
+        return f"none chosen, so {usual_one} writes down what the user says"
+    return "no model for speech yet"
+
+
+def _voice_models(here: Here) -> list[str]:
+    """Every model for speech, with whether it can be used."""
+    sizes = {one["selector"]: one for one in local_models()}
+    lines = []
+    for one in list_voice_models():
+        file = sizes.get(one.selector)
+        why = "" if one.model.ready else " (no key)"
+        if file and not one.model.ready:
+            why = f" (to download, {file['size'] // 1024**2} MB)"
+        lines.append(f"{one.selector}{why}")
+    return lines
 
 
 def _compaction_model() -> str:
@@ -256,6 +316,29 @@ ENTRIES = (
         matters_in=("cost",),
         write=running.COMPACTIONS,
         cards=("compact-idle",),
+    ),
+    setting(
+        "models",
+        "picture-model",
+        "The model that draws when a creature makes a picture, and how many of the last "
+        "pictures go along with each request.",
+        _pictures,
+        "models-and-keys",
+        more=_picture_models,
+        words=("image", "image_gen", "draw", "nano banana", "gpt-image", "reference"),
+        matters_in=("cost", "creatures"),
+        write=running.PICTURES,
+    ),
+    setting(
+        "models",
+        "voice-model",
+        "The model that writes down what people say with the microphone of a message box.",
+        _voice_model,
+        "voice",
+        more=_voice_models,
+        words=("speech", "microphone", "dictation", "whisper", "transcribe"),
+        matters_in=("cost",),
+        write=voice.MODEL,
     ),
     setting(
         "mcp",

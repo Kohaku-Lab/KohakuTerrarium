@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
 
 @supports (max-width: 65cqw) {
   .md-content img {
-    max-width: 65cqw;
+    max-width: min(100%, 65cqw);
     max-height: 50cqh;
   }
 }
@@ -381,6 +381,25 @@ onBeforeUnmount(() => {
 .md-content ol {
   margin: 0.4em 0;
   padding-left: 1.5em;
+}
+/* Said here, since a page around it may take the signs off its own lists. */
+.md-content ul {
+  list-style: disc;
+}
+.md-content :is(ul, ol) ul {
+  list-style: circle;
+}
+.md-content :is(ul, ol) :is(ul, ol) ul {
+  list-style: square;
+}
+.md-content ol {
+  list-style: decimal;
+}
+.md-content ol[data-digits="3"] {
+  padding-left: 2.6em;
+}
+.md-content ol[data-digits="4"] {
+  padding-left: 3.2em;
 }
 .md-content li {
   margin-bottom: 0.2em;

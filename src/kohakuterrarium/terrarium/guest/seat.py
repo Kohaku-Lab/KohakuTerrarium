@@ -12,6 +12,7 @@ from kohakuterrarium.modules.output.questions.model import (
     ANSWER_PREFIX,
     split_version_id,
 )
+from kohakuterrarium.modules.trigger.channel_text import without_earlier
 from kohakuterrarium.session.creature_ids import next_free
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.records.guests import places_of
@@ -118,6 +119,8 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
     record = record_of(creature)
     sender = item.sender or item.source
     if item.channel:
+        if note := without_earlier(item.metadata.get("note") or ""):
+            creature.agent.note_under(item.metadata["message_id"], note)
         if record.in_memory:
             known = ("message_id", "sender_id", "reply_to", "quote")
             message = {key: item.metadata.get(key) for key in known}

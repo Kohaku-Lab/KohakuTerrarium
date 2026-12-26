@@ -2,12 +2,15 @@
 
 import subprocess
 import sys
+import time
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.cli.at_login import run, switch
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.serve import serve
+from kohakuterrarium.hosting.again import STARTS_ANEW
 from kohakuterrarium.utils.process.identity import identity
 from tests.helpers.system.login_starts import SYSTEMS, use_system
 
@@ -77,7 +80,11 @@ def server(monkeypatch, tmp_path):
 
 def _at_login(monkeypatch, meanwhile) -> int:
     """Run it as the login does; ``meanwhile`` happens while the server runs."""
-    monkeypatch.setattr(run.time, "sleep", lambda _seconds: meanwhile())
+    # Of this module alone: threads of other tests may sleep at any moment.
+    clock = SimpleNamespace(
+        monotonic=time.monotonic, sleep=lambda _seconds: meanwhile()
+    )
+    monkeypatch.setattr(run, "time", clock)
     args = build_parser().parse_args(["__serve-at-login"])
     return run.run_at_login(args)
 
@@ -93,9 +100,15 @@ def test_a_stopped_server_stays_stopped_and_a_crashed_one_starts_again(
         crash()
         serve._remove_runtime_files()
 
+    def start_anew():
+        serve._save_state({**serve._load_state(), "anew": True})
+        crash()
+
     assert _at_login(monkeypatch, crash) == 1
     assert _at_login(monkeypatch, stop) == 0
-    assert len(server) == 2
+    # asked for on its page: what the login started starts it at once
+    assert _at_login(monkeypatch, start_anew) == STARTS_ANEW
+    assert len(server) == 3
 
 
 def test_a_server_that_runs_already_is_the_one(server, monkeypatch):

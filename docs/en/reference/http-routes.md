@@ -126,11 +126,13 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/errors` | Tell the creature with its next request what failed in the page the user has open. | `{errors*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Whether the creature `has` the picture tool, which `model` draws and `whose` choice that is: made `here`, by the `creature`'s config, in `settings`, or by `nobody`; `last_pictures` go along with a request, -1 when the creature decides. |  |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/pictures` | Set what is given; null for `model` or `last_pictures` follows the settings. | `{model, last_pictures}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/plugins` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/plugins/{plugin_name}/toggle` |  | `{enabled}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/promote/{job_id}` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/regenerate` |  | `{turn_index, branch_view, request_id, target, on_busy}` |
-| `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while its machine is away, the notes this server has. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while it cannot answer, the notes its session file has. |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/shell-lines` | Start a line; the `machine` and the `folder` it runs in. | `{id*, line*}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | End the line and what it started. |  |
@@ -142,9 +144,9 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, what, which, between, days}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Take one of its times from a creature, also one it or its config set. |  |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, what, which, between, days}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/undone` | The places of the creature's changes that are taken back now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
@@ -213,6 +215,8 @@ server shows the types.
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | Stop all members of a channel at once; `stopped` when somebody was at work. |  |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `POST /api/sessions/{session_id}/go-on` | Have every creature of a session go on that one restart of KT cut off. | `{id*}` |
+| `GET /api/sessions/{session_id}/left-running` | What still runs after the command that started it has ended, the oldest first. |  |
+| `POST /api/sessions/{session_id}/left-running/{left_id}/end` | End what a command left running on the machine `node`. | `?node` |
 | `POST /api/sessions/{session_id}/task` | Have the creature a user would talk to work on a task. | `{text*, timeout, background_wait, commands, language}` |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -231,6 +235,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
 | `GET /api/sessions/{session_name}/questions/since` | By the id of an open proposal `{"in": branch}` or `{"gone": name}`. |  |
+| `POST /api/sessions/{session_name}/questions/{question}/answer` | Answer an open question from where its session is not shown; one that sleeps is resumed for it. | `{action*, values, ts*}` |
 | `POST /api/sessions/{session_name}/questions/{question}/decline` | End an open question with "no, or not now"; a session that sleeps is not started. |  |
 | `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
@@ -316,6 +321,14 @@ server shows the types.
 | `POST /api/stickers/match` | The key of the sticker for each mark of a Gems with the figure `look`. | `{look, words*}` |
 | `GET /api/stickers/{pack}/{sticker}` |  |  |
 
+## Voice
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `POST /api/voice/hear` | Write a recording down: `text`, and the `model` that heard it. |  |
+| `POST /api/voice/say` | A text as a sound file, in the voice of a package. | `{text*, voice*, language}` |
+| `GET /api/voice/voices` | The voices that packages bring, beside those of the browser. |  |
+
 ## Symbionts
 
 | Route | Purpose | Takes |
@@ -377,7 +390,7 @@ server shows the types.
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
-| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
@@ -526,6 +539,10 @@ server shows the types.
 | `GET /api/settings/native-tools` | Return metadata for every provider-native built-in tool. |  |
 | `GET /api/settings/node` | Whether creatures run in a process of their own, and what decides it. |  |
 | `PUT /api/settings/node` | Store the values given; null brings a default back. |  |
+| `GET /api/settings/pictures` | The default model, empty while the `usual` one draws, how many of the last pictures go along, and every picture model with what it can do. |  |
+| `PUT /api/settings/pictures` | Store what is given; null for the usual model, or for as each creature decides. | `{model, last_pictures}` |
+| `DELETE /api/settings/pictures/models` | Take a model that the user added out of the list. | `?provider*, model*` |
+| `POST /api/settings/pictures/models` | Add a model to a provider; `format` is `openai`, `gemini` or empty for its usual. | `{provider*, model*, format}` |
 | `GET /api/settings/prices` | What a million tokens of one model cost, and whether a subscription pays. | `?model*` |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
 | `POST /api/settings/profiles` | Validate and persist a model profile for an existing provider. | `{name*, model*, provider, create_only, catalog_model_id, max_context, max_output, context_window, temperature, reasoning_effort, service_tier, extra_body, provider_native_tools, api_dialect, variation_groups, context_aliases, background, takes, price}` |
@@ -536,6 +553,15 @@ server shows the types.
 | `PUT /api/settings/spawn` | Store `first` and/or `ratio`; null brings a default back. |  |
 | `GET /api/settings/ui-prefs` | Return preferences from the current user or shared store. |  |
 | `POST /api/settings/ui-prefs` | Persist preferences to the current user or shared store. | `{values}` |
+| `GET /api/settings/voice` | The chosen model, empty while the `usual` one hears, every model there is, those for this computer with their downloads, and the user's own `words`. |  |
+| `PUT /api/settings/voice` | Choose the model; null for the usual one. | `{model}` |
+| `GET /api/settings/voice/local` | The models for this computer, and how far a download is. |  |
+| `DELETE /api/settings/voice/local/{name}` | Delete a model, or with `stop` only break off its download. | `?stop` |
+| `POST /api/settings/voice/local/{name}` | Begin to download a model; the list tells how far it is and how it ended. |  |
+| `DELETE /api/settings/voice/models` | Take a model that the user added out of the list. | `?provider*, model*` |
+| `POST /api/settings/voice/models` | Add a model to a provider. | `{provider*, model*}` |
+| `POST /api/settings/voice/services` | Keep the key of a service that KT offers for speech. | `{service*, key*}` |
+| `PUT /api/settings/voice/words` | Keep the names the user says, for this account. | `{words*}` |
 
 ## Setup
 
@@ -552,7 +578,7 @@ server shows the types.
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer}` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer, beside}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
 | `GET /api/setup/offers` | The recommended packages this caller was not told of yet; none for one who may not install them. | `?lang` |
@@ -646,9 +672,10 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
-| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, preview, was}` |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, works, preview, answers, was}` |
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+| `GET /api/push/now` | What waits, what goes on and what the Gems found, in short, see `~kohakuterrarium.api.push.at_a_glance.at_a_glance`. |  |
 
 ## Machines
 
@@ -657,15 +684,18 @@ server shows the types.
 | `GET /api/lab/clients/at-login` | Whether each worker starts when its user logs in; for one that is away, the last answer. | `?account` |
 | `GET /api/lab/clients/blocklist` | Return the names of the blocked workers. | `?account` |
 | `DELETE /api/lab/clients/blocklist/{node_id}` | Let the worker `node_id` and its machine join again. | `?account` |
+| `DELETE /api/lab/clients/{node_id}` | Take a machine that is away off the list of machines, until it connects again. | `?account` |
 | `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
-| `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
+| `POST /api/lab/clients/{node_id}/connect-again` | Let a worker that was disconnected here join at its next try, within seconds when it runs. | `?account` |
+| `POST /api/lab/clients/{node_id}/disconnect` | Disconnect a worker, which stays off until the user here or there wants it back. | `?account` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
-| `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
+| `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped, and whether another KT was installed since this one started. |  |
+| `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
 | `POST /api/node/start` | Start a stopped process now, before its next try. |  |
 | `GET /api/nodes` | List this computer and the connected workers with best-effort creature counts. |  |
@@ -683,6 +713,7 @@ server shows the types.
 | `GET /api/app/old-copies` | Older releases of KT and libraries for another Python that this KT can do without. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
+| `POST /api/app/restart` | End this background server and start the KT that is installed now, with the same options; sessions are saved, and come back as after any restart. |  |
 | `POST /api/app/rollback` | Roll a launcher-managed installation back to its previous pointer. |  |
 | `GET /api/app/runtime` | Return the active release, the installed ones and the shipped one. |  |
 | `GET /api/app/secret-store` | Report the chosen key store and whether a system keychain can be used. |  |
@@ -713,7 +744,7 @@ server shows the types.
 | `GET /api/attach/session_policies/{session_id}` | Return attachment policy codes for a local or worker-hosted graph. |  |
 | `GET /api/metrics/snapshot` | Return aggregator metrics augmented with current runtime gauges. |  |
 | `GET /api/runtime/graph` | Return normalized live graphs from all services. |  |
-| `GET /healthz` | Liveness: process is up and serving HTTP; `model` tells a scripted server. |  |
+| `GET /healthz` | Liveness: process is up and serving HTTP; `model` tells a scripted server. | `?process` |
 | `GET /readyz` | Report whether all mode-specific services can accept work. |  |
 
 ## WebSockets
@@ -806,7 +837,7 @@ server shows the types.
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
 | `GET /api/studio/creatures/{name}` |  |  |
-| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
@@ -826,6 +857,7 @@ server shows the types.
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. | `{wish}` |
+| `GET /api/studio/raise/faces` | The id of the picture of every creature of the workspace, by their folders. |  |
 | `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
 | `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |
 | `POST /api/studio/raise/sessions/{session_id}/team` | Save the team as a recipe; 409 for a name that has one, without `replace`. | `{name*, replace}` |
@@ -870,6 +902,13 @@ server shows the types.
 | `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
+
+## `/api/happenings`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/happenings` |  |  |
+| `POST /api/happenings` | Wake who waits for it. | `{source*, what*, which, at}` |
 
 ## `/api/lessons`
 

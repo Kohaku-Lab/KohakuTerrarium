@@ -1,5 +1,7 @@
 /** Position maths for Chrome-style tab reordering in one tab strip. */
 
+import { ownPx } from "@/platform/device/pageZoom"
+
 /** Width assumed for a tab whose own width is not known. */
 export const DEFAULT_TAB_WIDTH = 120
 
@@ -66,5 +68,5 @@ export function stripGroupOf(element) {
 
 /** The pointer in the strip's content coordinates: its viewport x minus the strip's left edge and scroll. */
 export function stripContentX(clientX, row) {
-  return clientX - row.left + (row.scrollLeft ?? 0)
+  return ownPx(clientX - row.left) + (row.scrollLeft ?? 0)
 }

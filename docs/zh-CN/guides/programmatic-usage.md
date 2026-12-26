@@ -1,6 +1,6 @@
 ---
 title: 从 Python 使用
-summary: 在你自己的 Python 程序里使用 Agent、生态瓶和生物：每一轮拿到什么、什么时候报错、对话怎么存。
+summary: 在你自己的 Python 代码里驱动 Agent、生态瓶和 Creature：每一轮返回有类型的结果，出错直接抛异常，对话记录由引擎管。
 tags:
   - guides
   - python
@@ -9,33 +9,31 @@ tags:
 
 # 从 Python 使用
 
-这一页给想把 Agent 放进自己 Python 程序的人。
+想把 Agent 嵌进自己的 Python 代码，看这一页。
 
-配置文件只是描述生物；运行起来之后，它是一个 async 的 Python 对象。用起来有三个特点：
+配置文件只是对生物的描述，生物本身不是配置文件。跑起来的 Agent 是一个 async 的 Python 对象。编程接口保证三件事：
 
-1. **每一轮都有清楚的结果。** `run()` 返回 `TurnResult`（状态、文字、工具调用、用量、时间）；`run_stream()` 边跑边给你一个个事件。
-2. **出错就报错。** 创建 Agent 和每一轮失败时，都会抛出 `kt.errors.*` 的异常。模型连不上就是一个异常，不会给你一个空的回答。
-3. **对话由引擎存。** 只要加一个参数（`session=`，或 `Terrarium(session_dir=...)`）。
+1. **每一轮的结果有类型。** `run()` 返回 `TurnResult`（状态、文本、工具调用、用量、耗时）；`run_stream()` 边跑边产出有类型的事件。
+2. **出错就抛异常。** 用代码构造对象、跑一轮，出错时**抛出**有类型的 `kt.errors.*` 异常，不会悄悄降级：供应商挂了，你拿到的是异常，而不是一条看似正常的空回复。
+3. **对话记录由引擎管。** 要持久化，传一个关键字参数就行（`session=`、`Terrarium(session_dir=...)`），没有别的手续。
 
-完整的写法见[Python API](../reference/python.md)。
+准确的函数签名见 [Python API](../reference/python.md)。
 
 <a id="入口"></a>
 
 ## 从哪里开始
 
-| 接口 | 适用场景 |
+| 接口 | 什么时候用 |
 |---|---|
-| `Agent` | 单个 Agent，不需要引擎特性。`await Agent.build(...)` 然后 `run` / `run_stream`。 |
-| `Terrarium` | 引擎。每只生物可以有自己的工作文件夹和会话文件，用频道连起来，运行中随时加入或移除。只要超过一只 Agent，或想把对话存下来，就用它。 |
-| `Creature` | 引擎里正在运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。`add_creature` 和 `with_creature` 会返回它。 |
-| `Studio` | 引擎上面的管理功能：生物目录、存下的会话、编辑器。见 [Studio](studio.md)。 |
-| `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[组合](composition.md)。 |
+| `Agent` | 只要一个 Agent，不需要引擎功能。`await Agent.build(...)`，然后 `run` / `run_stream`。 |
+| `Terrarium` | 运行时引擎。每只生物有自己的工作目录和记录文件，还有频道、热插拔、事件。要跑不止一个 Agent，或者想把某个 Agent 的对话存下来，就该用它。 |
+| `Creature` | 引擎里正在运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 返回。 |
+| `Studio` | 引擎之上的管理层（生物目录、存下的对话、编辑器）。见 [Studio 指南](studio.md)。 |
+| `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[组合代数](composition.md)。 |
 
-顶层导入：`from kohakuterrarium import Agent, Terrarium,
-Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader,
-tool, errors, validate`。
+顶层导入：`from kohakuterrarium import Agent, Terrarium, Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader, tool, errors, validate`。
 
-## 一个 Agent，一个轮次
+## 一个 Agent，一轮
 
 ```python
 import asyncio
@@ -65,26 +63,21 @@ asyncio.run(main())
 
 （完整脚本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。）
 
-`Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或已加载的
-`AgentConfig`。它返回的 Agent **尚未启动**：`async with agent:`
-会启动它并在最后停止；也可以自己成对调用 `await agent.start()` 与
-`await agent.stop()`。
+`Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或者已经加载好的 `AgentConfig`。返回的 Agent **还没启动**：用 `async with agent:`，进去时启动、出来时停止；或者自己成对调用 `await agent.start()` 和 `await agent.stop()`。
 
-`agent.run_forever()` 是自治主循环（输入模块 + 触发器驱动
-Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应该用
-`run` / `run_stream`。
+`agent.run_forever()` 是自主运行的主循环（由输入模块和触发器驱动 Agent，直到输入退出），`kt run` 用的就是它。写脚本时，你要的几乎总是 `run` / `run_stream`。
 
 <a id="并发的请求与取消"></a>
 
 ## 同时好几个请求，以及取消
 
-对同一只 Agent 同时调用 `run()`、`run_event()`、`run_stream()` 时，会依先后顺序一轮一轮做，各有各的结果，共用同一段对话。用户输入和后台任务的结果还是照平常的方式合并。
+对同一个 Agent 并发调用 `run()`、`run_event()`、`run_stream()`，请求按先进先出排队，各跑各的一轮，各收各的结果。它们共用这个 Agent 的聊天记录。普通的交互输入和后台任务完成的通知，仍然像原来那样合并处理。
 
-取消调用它的 task，只会取消那一个请求。还在排队的就不会运行；正在做的会停下模型和前台的工作，收拾好之后再抛出取消。已经放到后台的工作不受影响。取消请求不会丢掉排在后面的驱力事件，也不算用户按了停止；要那样做请用 `agent.interrupt()`。
+取消调用方的 task，只撤回它自己的那个请求：还在排队的永远不会运行；正在跑的会中断控制器和前台任务。清理完之后，取消异常会重新抛出。显式放到后台的任务不受影响。取消请求不会丢掉排着的其他 Drive 投递，也不算用户按了停止；要那个效果，用 `agent.interrupt()`。
 
-超时或取消时，最多再等十秒收拾。模型或输出需要更久的话，Agent 会一直忙到真的结束，后面的请求继续等。已经做了的事和已经存下的内容不会还原。
+超时或取消正在运行的请求时，最多再等十秒做清理。如果供应商或输出端超过这个时间，Agent 会一直保持忙碌，直到它真的结束；后面的请求继续排队。已经产生的副作用、已经写进对话记录的内容，不会回滚。
 
-不想把串流读完时，要自己关闭它。关闭 `creature.attach()` 的观察者，只是不再看，不影响生物。
+提前退出迭代时，要显式关闭你拥有的流。关掉 `creature.attach()` 的观察者，只是解除这一个观察者。
 
 ```python
 from contextlib import aclosing
@@ -97,21 +90,16 @@ await agent.start()
 async with aclosing(agent.run_stream("Inspect the project.")) as events:
     async for event in events:
         if isinstance(event, Activity) and event.kind == "tool_start":
-            break  # aclosing 会撤回这个流的请求
+            break  # aclosing withdraws this stream's request
 ```
 
 ## 什么时候抛错、抛什么
 
-编程接口默认严格：
+编程接口默认是严格的：
 
-- **构造**（`Agent.build`、`engine.add_creature`）对缺失的配置或未安装
-  的包抛 `kt.errors.ConfigNotFoundError`，对解析不出的模型或根本没有模型抛
-  `LLMNotConfiguredError`，对未知工具 / 损坏插件也会抛错。交互式前端
-  传 `strict=False` 改为降级。
-- **轮次**：失败抛 `TurnError`、超时抛 `TurnTimeoutError`。 `timeout=` 真的会**中断**轮次 (不会放任一个还在烧的 LLM 调用不管)。传 `raise_on_error=False` 可以永远拿回 `TurnResult`，自己依 `result.status` (`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`) 分支，适合一次跑很多个的情况。
-- `run_stream` 在迭代过程中绝不抛错：错误以
-  `Activity(kind="processing_error")` 事件的形式到达，并体现在最后的
-  `TurnEnded(result)` 里。
+- **构造**（`Agent.build`、`engine.add_creature`）：配置不存在或包没安装，抛 `kt.errors.ConfigNotFoundError`；模型解析不出来，或者根本没配模型，抛 `LLMNotConfiguredError`；工具名不认识、插件坏了也会抛错。交互式前端传 `strict=False`，改成降级运行。
+- **一轮**：失败抛 `TurnError`，超时抛 `TurnTimeoutError`。`timeout=` 也算排队等待的时间。到时间了，还没开始的请求直接移除，正在跑的则中断这一轮和它的前台任务。传 `raise_on_error=False`，就总能拿到 `TurnResult`，自己按 `result.status`（`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`）分支处理；批处理任务适合这样写。
+- `run_stream` 把供应商错误报告为 `Activity(kind="processing_error")` 事件，并体现在最后的 `TurnEnded(result)` 里。
 
 ```python
 from kohakuterrarium import errors
@@ -119,20 +107,16 @@ from kohakuterrarium import errors
 try:
     result = await agent.run("Grade this submission.", timeout=1800)
 except errors.TurnTimeoutError:
-    print("over budget: turn was interrupted")
+    print("over budget; turn was interrupted")
 except errors.TurnError as e:
     print(f"turn failed: {e}")
 ```
 
-长任务开跑前先用
-[`kt.validate`](../reference/python.md#validate) 验证环境：
-`validate.config`、`validate.llm`、`validate.creature`（完整干跑构建）、
-`await validate.ping`（一次真实往返）。CLI 里的对应物是 `kt doctor`。
+跑长任务之前，先用 [`kt.validate`](../reference/python.md#validate) 检查一遍环境：`validate.config`、`validate.llm`、`validate.creature`（完整试构建一次）、`await validate.ping`（真实往返一次）。命令行里对应的是 `kt doctor`。
 
 ## 带上你自己的工具、插件和 LLM
 
-`@kt.tool` 把一个普通函数变成 Agent 工具：schema 来自类型注解，
-描述来自 docstring。同步函数在线程里跑；异步函数直接 await。
+`@kt.tool` 把普通函数变成 Agent 工具：schema 从类型注解来，描述从 docstring 来。同步函数放到线程里跑，async 函数直接 await。
 
 ```python
 import kohakuterrarium as kt
@@ -151,14 +135,13 @@ class Trace(BasePlugin):
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
-    llm="default",                 # 你的默认模型，或模型名称；打错会在这里抛出
-    tools=[check_stock],           # 实例，一开始就在提示词里
+    llm="default",                 # your default model, or a name; a typo raises here
+    tools=[check_stock],           # instances, in the initial prompt
     plugins=[Trace()],
 )
 ```
 
-构造之后还可以扩展运行中的 Agent，模型从下一次请求起
-就知道每一项改变：
+构造之后还能给运行中的 Agent 加东西，模型从下一个请求开始知道每一项变化：
 
 ```python
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
@@ -170,7 +153,7 @@ def order(item: str) -> str:
     return f"{item}: ordered"
 
 agent.add_tool(order)
-await agent.add_plugin(BudgetPlugin(turn_budget=[40, 60]))     # 启动之后加入，on_load 也会执行
+await agent.add_plugin(BudgetPlugin(turn_budget=[40, 60]))     # on_load fires even post-start
 agent.add_subagent(SubAgentConfig(
     name="buyer",
     description="Compare the suppliers of an item.",
@@ -179,30 +162,24 @@ agent.add_subagent(SubAgentConfig(
 ))
 ```
 
-`llm=` 在所有地方（`Agent.build`、`engine.add_creature`、
-`compose.agent`）接受四种形态：
+在任何地方（`Agent.build`、`engine.add_creature`、`compose.agent`），`llm=` 都接受这四种写法：
 
-- `None`：从配置解析；
-- 选择器字符串：profile / preset 名称、`provider/model[@variations]`，
-  或代表你的默认模型的 `default`；
+- `None`：按配置解析；
+- 选择器字符串：profile / preset 名、`provider/model[@variations]`，或表示你默认模型的 `default`；
 - 一个 `LLMProfile` 实例；
-- 一个供应商实例，例如测试用的 `ScriptedLLM`。
+- 一个供应商实例，比如测试用的 `ScriptedLLM`。
 
-`io=` 决定配置里的 I/O 启动多少：`"config"`（按声明）、`"none"`
-（停用输入）、`"headless"`（停用输入且静音默认输出，批处理默认值，
-这样 N 个并发 Agent 不会在控制台里交错刷屏）。自己打印
-`result.text` 的脚本请用 `"headless"`。在 recipe 里，`"config"`
-不启动读终端的输入。
+`io=` 决定启动配置里的多少 I/O：`"config"`（按配置声明）、`"none"`（不启动输入），或 `"headless"`（不启动输入，**并且**默认输出静音；批处理的默认值，这样 N 个并发 Agent 不会在你的控制台上交错刷屏）。自己打印 `result.text` 的脚本，用 `"headless"`。在配方里，`"config"` 不会启动那些读终端的输入。
 
 ## 引擎：`Terrarium`
 
-每个进程一个引擎，托管所有生物；单独运行的 Agent 就是一张单生物的图。
-当你需要单生物工作文件夹、会话文件、频道或运行时拓扑时，就用引擎。
+每个进程一个引擎，托管所有生物；单独的 Agent 就是只有一只生物的图。需要每只生物各有工作目录、记录文件、频道，或者运行中改拓扑时，就用引擎。
 
-### 批处理的范式写法
+<a id="批处理的范式写法"></a>
 
-一个共享引擎，每个工作文件夹一只生物，各有自己的 `pwd` 和会话文件
-（[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)）：
+### 批处理的标准写法
+
+一个共享引擎，每个工作文件夹一只生物，各有自己的 `pwd` 和记录文件（[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)）：
 
 ```python
 import asyncio
@@ -217,8 +194,8 @@ async def grade_one(engine, folder, gate):
         creature = await engine.add_creature(
             "@kt-biome/creatures/general",
             llm="default",
-            pwd=folder,                                   # 不用全局的 os.chdir
-            session=folder / "scoring_session.kohakutr",  # 之后可以恢复
+            pwd=folder,                                   # no global os.chdir
+            session=folder / "scoring_session.kohakutr",  # resumable later
             io="headless",
         )
         try:
@@ -252,16 +229,11 @@ async with await Terrarium.from_recipe(
     print(result.text)
 ```
 
-配方描述的是“添加这些生物、声明这些频道、接好这些监听/发送边”。
-`from_recipe` 把所有生物落进一张图并启动它们；`io="headless"` 让它们自己的
-输出不印到控制台。加 `session=`（或用 `session_dir=` 构建引擎）即可持久化
-整张图，加 `llm=` 则为所有成员选择模型。
+配方描述的是“加入这些生物，声明这些频道，连好这些收听和发言的边”。`from_recipe` 把所有生物放进同一张图并启动；`io="headless"` 让它们自己的输出不打到控制台。加 `session=`（或者构造引擎时给 `session_dir=`）就能把整张图持久化，`llm=` 给所有成员指定模型。
 
 ### 热插拔与拓扑
 
-拓扑可以在运行时改变。跨图 `connect()` 会自动合并两张图（环境取并
-集，会话存储合并）；`disconnect()` / `remove_creature()` 可能触发自动
-拆分。所有图频道都是广播：每个监听者都会收到每条消息。
+拓扑可以在运行中改变。跨图 `connect()` 会自动合并两张图（环境取并集，记录合并）；`disconnect()` / `remove_creature()` 可能自动拆分。图里的频道都是广播：每个收听者都收到每一条发言。
 
 ```python
 async with Terrarium() as engine:
@@ -277,7 +249,7 @@ async with Terrarium() as engine:
 
 （完整脚本：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。）
 
-引擎为图的活动状态提供公开访问器，不需要去抠私有 dict：
+图的实时状态由引擎通过公开接口提供，不用去翻私有字典：
 
 ```python
 from kohakuterrarium.core.channel import ChannelMessage
@@ -291,9 +263,7 @@ if tasks is not None:
 
 ### 观察引擎事件
 
-引擎总线承载的是**结构**事件（生物添加 / 启动 / 停止、拓扑变化、
-频道消息、接线）；单只生物的文本和工具活动走轮次接口
-（`run_stream` / `attach`）。
+引擎总线上走的是**结构**事件（生物加入 / 启动 / 停止、拓扑变化、频道消息、输出转发）；每只生物的文本和工具活动走的是轮次接口（`run_stream` / `attach`）。
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -305,34 +275,28 @@ async def watch(engine):
         print(ev.kind.value, ev.creature_id, ev.payload)
 ```
 
-订阅者在调用 `subscribe()` 那一刻即注册，第一次 `await` 之前发出的
-事件会被缓冲，“先订阅、再触发”的写法不会丢第一个事件。
-`engine.shutdown()` 会终止存活的订阅者。
+订阅者在调用 `subscribe()` 时就注册好了，所以第一次 `await` 之前发出的事件会缓存下来；“先订阅，再触发”的写法丢不了第一个事件。`engine.shutdown()` 会结束所有还在的订阅者。
 
 ## `Creature`：运行中的句柄
 
-`Creature` 镜像了 Agent 的轮次接口，并补上引擎侧的上下文：
+`Creature` 提供和 Agent 一样的轮次接口，再加上引擎的上下文：
 
 - `await creature.run(content, timeout=..., raise_on_error=...)` → `TurnResult`
-- `creature.run_stream(content)` → 带类型的事件
-- `creature.attach()`：**非破坏性观察者**：一个异步上下文管理器，
-  流式输出该生物发出的所有带类型事件，包括带外轮次（触发器、频道
-  消息）。支持多消费者；默认输出和会话存储照常收到一切。
-- `await creature.chat(message)`：纯文本语法糖；新代码请用带类型的
-  驱动方法。
-- `creature.status`：`"not_started"` / `"idle"` / `"busy"` /
-  `"stopped"` / `"error"`；`creature.get_status()` 返回完整 dict。
+- `creature.run_stream(content)` → 有类型的事件
+- `creature.attach()`：**只旁观、不干扰的观察者**。它是一个 async 上下文管理器，流式给出这只生物发出的每一个有类型事件，包括不是你发起的轮次（触发器、频道消息）。可以有多个消费者；默认输出和记录照样收到全部内容。
+- `await creature.chat(message)`：纯文本的语法糖；新代码优先用有类型的接口。
+- `creature.status`：`"not_started"` / `"idle"` / `"busy"` / `"stopped"` / `"error"`；`creature.get_status()` 返回完整字典。
 
 ```python
 async def listen(creature):
     async with creature.attach() as stream:
         async for ev in stream:
-            print(ev)          # 工具开始、文字、错误：全部
+            print(ev)          # tool starts, text, errors: everything
 ```
 
 ## 放在你自己的网页服务后面
 
-`kt serve` 是带着 KT 自己网页的服务器。要把一组生物放在你自己的网页或 API 后面，就让引擎跟着你的服务启动，并给每位访客一组生物：
+`kt serve` 是带着 KT 自己网页的服务器。想把一个团队放在你自己的页面或 API 后面，就让引擎跟着你的服务启动，给每位访客一个团队：
 
 ```python
 import asyncio
@@ -344,7 +308,7 @@ from kohakuterrarium import Terrarium, TextChunk
 
 @asynccontextmanager
 async def lifespan(app):
-    async with Terrarium() as engine:        # 整个服务共用一个引擎
+    async with Terrarium() as engine:        # one engine for the whole service
         app.state.engine = engine
         yield
 
@@ -368,47 +332,45 @@ async def talk(socket: WebSocket):
             await engine.remove_creature(member)
 
 async def show(member, socket):
-    async with member.attach() as events:    # 被别的生物叫醒时也收得到
+    async with member.attach() as events:    # also what another creature woke it for
         async for event in events:
             if isinstance(event, TextChunk):
                 await socket.send_json({"who": member.name, "text": event.text})
 ```
 
-`examples/code/team_web_service.py` 是附上网页、可以直接运行的完整版本。
+`examples/code/team_web_service.py` 就是这个服务，带页面，直接能跑。
 
-- **名称。** 同一份配方在一个引擎里用两次，会得到 `clerk` 和像 `clerk_2` 这样的 id，所以 `engine["clerk"]` 只是第一个。从 `graph.creature_ids` 取得成员，或留着 `add_creature` 返回的句柄。
-- **一轮什么时候结束。** `attach()` 在每一轮前后会收到 `processing_start` 和 `processing_end`，失败时收到 `processing_error`。`TurnEnded` 只来自 `run_stream()`，它只流式输出你自己的那次请求。
-- **一个 event loop。** 引擎和生物都在启动它们的 loop 里运行。别的线程（Flask、任务队列）里要用 `asyncio.run_coroutine_threadsafe(creature.run(text), loop).result()`；在那里用 `asyncio.run()` 会抛 `WrongLoopError`。
-- **多个进程。** 网页服务器的每个 worker 进程都会有自己的引擎：只开一个，或让同一位访客总是到同一个。
-- **谁可以说话。** KT 在这里不会问对方是谁。登录由你的服务负责，有 `bash` 的生物则以运行你服务的那个用户身份工作。
-- **停止。** 还开着的页面会让 uvicorn 一直等；启动时加上 `--timeout-graceful-shutdown 5`。
+- **名字。** 同一个配方在一个引擎里用两次，第一次得到 `clerk`，第二次得到类似 `clerk_2` 的 id，所以 `engine["clerk"]` 拿到的只是第一只。要从 `graph.creature_ids` 取成员，或者留着 `add_creature` 返回的句柄。
+- **一轮什么时候结束。** `attach()` 能收到每一轮前后的 `processing_start` 和 `processing_end`，失败的轮次还有 `processing_error`。`TurnEnded` 只来自 `run_stream()`，而它只流式输出你自己发的那个请求。
+- **一个事件循环。** 引擎和它的生物跑在启动它们的那个循环里。别的线程里的处理函数（Flask、任务队列）用 `asyncio.run_coroutine_threadsafe(creature.run(text), loop).result()`；在那里用 `asyncio.run()` 会抛 `WrongLoopError`。
+- **多个进程。** 网页服务器的每个 worker 进程都会有自己的引擎：要么只开一个进程，要么让同一位访客总是进同一个进程。
+- **谁能说话。** KT 在这里不问对方是谁。登录由你的服务负责；带 `bash` 的生物，以运行你服务的那个用户身份干活。
+- **关停。** 页面一直开着，uvicorn 就会一直等；启动时加上 `--timeout-graceful-shutdown 5`。
 
-## 在代码里使用会话
+## 在代码里存对话记录
 
-持久化由引擎持有，一个关键字参数就能打开：
+持久化归引擎管，一个关键字参数就能打开：
 
 ```python
-# 自动存档：每张图自动得到 runs/<graph_id>.kohakutr。
+# Autosession: every graph gets runs/<graph_id>.kohakutr automatically.
 engine = Terrarium(session_dir="runs/")
 
-# 或逐个生物指定：文件路径、True（默认文件夹）、False（不存），或一个 store。
+# Or per creature: exact file, True (default dir), False (off), or a store.
 for student in (42, 43):
     await engine.add_creature("@kt-biome/creatures/general",
                               session=f"runs/student-{student}.kohakutr")
-await engine.shutdown()        # 一个文件同时只能由一个引擎开着
+await engine.shutdown()        # one engine at a time has a session file open
 
-# 之后：恢复到新的引擎，或恢复到正在运行的引擎。
+# Later: resume into a fresh engine, or into a running one.
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
 graph_id = await engine2.adopt_session("runs/student-43.kohakutr")
 ```
 
-`engine.shutdown()` 会关闭引擎创建的所有存储。已完成的文件用
-`SessionReader` 读取（元数据、事件、重组轮次、搜索），见
-[会话](sessions.md)。
+`engine.shutdown()` 会关闭引擎自己创建的每一个记录。写完的记录文件用 `SessionReader` 读（元数据、事件、拼回的各轮、搜索），见[对话与继续](sessions.md)。
 
 ## 测试你的集成
 
-直接注入 `ScriptedLLM`，不需要 monkeypatch：
+直接注入 `ScriptedLLM`，不用 monkeypatch：
 
 ```python
 import kohakuterrarium as kt
@@ -424,46 +386,32 @@ assert agent.llm.call_count == 1
 await agent.stop()
 ```
 
-`engine.add_creature(path, llm=ScriptedLLM([...]))` 同理。
+`engine.add_creature(path, llm=ScriptedLLM([...]))` 也一样。
 
 <a id="干净地停下来"></a>
 
 ## 用完怎么关
 
-- `Agent`：用 `async with`，或在 `try/finally` 里成对调用 `start()` / `stop()`。
-- `Terrarium`：用 `async with`，退出时跑 `shutdown()`，停止所有生物，
-  关闭引擎创建的所有会话存储。
-- `agent.interrupt()` / `creature.agent.interrupt()` 可以从任意 asyncio
-  任务取消当前轮次（非阻塞）。
+- `Agent`：用 `async with`，或者在 `try/finally` 里成对调用 `start()` / `stop()`。
+- `Terrarium`：用 `async with`；退出时执行 `shutdown()`，停掉所有生物，关闭引擎创建的每一个记录。
+- `agent.interrupt()` / `creature.agent.interrupt()` 可以从任意 asyncio task 取消当前这一轮（非阻塞）。
 
-## 故障排查
+## 常见问题
 
-- **`await agent.run_forever()` 一直不返回。** 它是自治主循环；只有
-  输入模块关闭或终止条件触发时才退出。一次性交互请用
-  `run` / `run_stream`。
-- **第一次调用就 `TurnError: turn failed`。** 供应商调用失败了，先
-  跑 `kt.validate.llm("<selector>")` 和
-  `await kt.validate.ping(...)`，再怀疑自己的代码。
-- **热插进来的生物收不到消息。** 用
-  `engine.connect(sender, receiver, channel=...)`；只调
-  `add_creature` 得到的是一张没有任何入站频道的单生物图。
-- **同一个 Agent 上并发两个 `run()`。** 轮次在 Agent 的处理锁上
-  串行化；第二个 `run` 会等第一个。要并行就用多只生物
-  （批处理写法）。
-- **答案出现两次。** 设置里的输出印了一次，你的 `print(result.text)` 又印了一次。传 `io="headless"`。
-- **好几只 Agent 同时印，终端一团乱。** 传 `io="headless"` 静音设置里的默认 stdout 输出；文字改从 `run` / `run_stream` / 会话保存拿。
+- **`await agent.run_forever()` 一直不返回。** 它是自主运行的主循环，只有输入模块关闭或终止条件触发时才退出。一次性的交互用 `run` / `run_stream`。
+- **第一次调用就是 `TurnError: turn failed`。** 是调用供应商失败了。先别怀疑自己的代码，查一下 `kt.validate.llm("<selector>")` 和 `await kt.validate.ping(...)`。
+- **热插进来的生物一直收不到消息。** 用 `engine.connect(sender, receiver, channel=...)`；只调 `add_creature`，它是一张单独的图，没有任何入站频道。
+- **同一个 Agent 上同时两个 `run()`。** 各轮在 Agent 的处理锁上串行，第二个 `run` 等第一个跑完。要并行就用多只生物（批处理写法）。
+- **回答出现了两遍。** 配置里的 stdout 输出打了一遍，你的 `print(result.text)` 又打一遍。传 `io="headless"`。
+- **N 个 Agent 并发，控制台一团乱。** 传 `io="headless"`，让配置里默认的 stdout 输出静音；文本从 `run` / `run_stream` / 记录里拿。
 
-- **`TypeError: 'coroutine' object does not support the asynchronous context
-  manager protocol`。** 少了一个 `await`：`async with await
-  Terrarium.from_recipe(...)`、`agent = await Agent.build(...)`。
-- **`object async_generator can't be used in 'await' expression`。** `run_stream`
-  用 `async for` 读，`run` 用 `await`。
+- **`TypeError: 'coroutine' object does not support the asynchronous context manager protocol`。** 少了一个 `await`：应该是 `async with await Terrarium.from_recipe(...)`、`agent = await Agent.build(...)`。
+- **`object async_generator can't be used in 'await' expression`。** `run_stream` 用 `async for` 读，`run` 用 `await`。
 
-## 另请参阅
+## 延伸阅读
 
-- [组合](composition.md)：请求级流水线。
-- [会话](sessions.md)：持久化、恢复、`SessionReader`。
-- [包](packages.md)：`@pkg/...` 引用与 `packages.ensure`。
-- [Python API](../reference/python.md)：完整的写法。
-- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：各个模式的可运行脚本
-  （`batch_grading.py` 是批处理任务的范例）。
+- [组合代数](composition.md)：请求级流水线。
+- [对话与继续](sessions.md)：持久化、继续、`SessionReader`。
+- [包](packages.md)：`@pkg/...` 引用和 `packages.ensure`。
+- [Python API](../reference/python.md)：准确的函数签名。
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：每种模式都有可运行的脚本（`batch_grading.py` 是批处理任务的标准范例）。

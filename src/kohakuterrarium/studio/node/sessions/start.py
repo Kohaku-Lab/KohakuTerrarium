@@ -71,6 +71,7 @@ async def start_creature(
     With ``clock_rests`` its timers and schedules wake nobody in this session.
     """
     _live.track(service.engine)
+    _index_hooks.follow(service.engine)
     return await _live.as_start(
         service.engine,
         _start_creature(
@@ -167,6 +168,7 @@ async def start_terrarium(
     ``comes_back`` and ``clock_rests`` as in :func:`start_creature`.
     """
     _live.track(service.engine)
+    _index_hooks.follow(service.engine)
     return await _live.as_start(
         service.engine,
         _start_terrarium(

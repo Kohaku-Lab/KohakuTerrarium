@@ -1594,7 +1594,8 @@ class TestModulesIntegration:
                 == side_result.output
             )
 
-            opened = await command.execute(f"--open {side_id}", context)
+            # Without an ID the newest is meant.
+            opened = await command.execute("--open", context)
             assert "What did the logs show?" in opened.output
             assert "Side finding: logs are healthy." in opened.output
             assert "dispatch the worker" not in opened.output
@@ -1605,7 +1606,7 @@ class TestModulesIntegration:
             assert saved_side["meta"]["inherited_message_count"] == len(before.messages)
 
             follow = await command.execute(
-                f"--continue {side_id} What should I inspect next?", context
+                "--continue What should I inspect next?", context
             )
             assert follow.success, follow.error
             assert (
@@ -1634,9 +1635,7 @@ class TestModulesIntegration:
             try:
                 resumed_command = resumed.list_user_commands()["btw"]
                 resumed_context = UserCommandContext(agent=resumed)
-                reopened = await resumed_command.execute(
-                    f"--open {side_id}", resumed_context
-                )
+                reopened = await resumed_command.execute("--open", resumed_context)
                 assert "What did the logs show?" in reopened.output
                 assert "Follow-up: inspect timestamps." in reopened.output
                 assert "dispatch the worker" not in reopened.output
@@ -2036,7 +2035,7 @@ class TestModulesIntegration:
                     )
                 )
             )
-            opened = await asyncio.wait_for(web_q.get(), 1)
+            opened = await asyncio.wait_for(web_q.get(), 10)
             assert opened["type"] == "widget" and opened["event_id"] == "evt-3"
             assert opened["payload"]["renderer"] == "kt.confirm"
             assert opened["payload"]["spec"] == {"prompt": "Ship?"}
@@ -2050,7 +2049,7 @@ class TestModulesIntegration:
             answered = await wait
             assert (answered.action_id, answered.values) == ("yes", {"why": "ready"})
             assert acks[-1]["status"] == "accepted"
-            closed = await asyncio.wait_for(web_q.get(), 1)
+            closed = await asyncio.wait_for(web_q.get(), 10)
             assert closed["type"] == "widget_close"
             assert closed["payload"] == {
                 "reason": "replied",
@@ -2495,9 +2494,9 @@ class TestModulesIntegration:
             shown = await agent.executor.wait_for(job)
             assert shown.error is None and shown.output.startswith("page w_")
             app_id = shown.output.split()[1]
-            frame = await asyncio.wait_for(web_q.get(), 1)
+            frame = await asyncio.wait_for(web_q.get(), 10)
             while frame.get("type") != "widget":
-                frame = await asyncio.wait_for(web_q.get(), 1)
+                frame = await asyncio.wait_for(web_q.get(), 10)
             spec = frame["payload"]["spec"]
             assert frame["surface"] == "canvas" and spec["allowed_hosts"] == []
             assert spec["data"] == {"bill": 40} and "html" not in spec
@@ -3460,8 +3459,9 @@ class TestModulesIntegration:
                     timeout=10,
                 )
 
-                totals = ann.agent.session_store.token_usage(
-                    "ann", include_subagents=True
+                store = ann.agent.session_store
+                totals = await store.run(
+                    store.token_usage, "ann", include_subagents=True
                 )
                 own = [
                     usage["total_tokens"]

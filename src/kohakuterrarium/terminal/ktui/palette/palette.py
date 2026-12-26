@@ -2,10 +2,12 @@
 ``/resume`` the saved sessions. It is drawn where the input box is, in both modes.
 
 With ``/`` the input box itself holds the words, so nothing typed ahead is lost; ctrl+k brings
-a line of its own and leaves the draft alone.
+a line of its own and leaves the draft alone. What is typed before that line is there goes into
+the input box; it is taken out of it again and stands in the line.
 """
 
 import asyncio
+import os
 from collections.abc import Awaitable, Callable
 from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Protocol
@@ -17,9 +19,14 @@ from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.terminal.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.terminal.ktui.palette.elsewhere import guide_address
-from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry, row
+from kohakuterrarium.terminal.ktui.palette.entry import (
+    COMMAND,
+    MIN_NAME,
+    Entry,
+    row,
+)
 from kohakuterrarium.terminal.ktui.palette.rank import SLASH, found
-from kohakuterrarium.terminal.ktui.palette.sources import commands, entries
+from kohakuterrarium.terminal.ktui.palette.sources import entries, typed_commands
 from kohakuterrarium.terminal.ktui.words import say
 
 if TYPE_CHECKING:
@@ -36,6 +43,15 @@ def list_rows(lines: int) -> int:
     conversation half of what is under the tabs, and the box typed into and the key line take four.
     """
     return max(3, min(12, (lines - 1) // 2 - 4))
+
+
+def added(before: str, now: str) -> str | None:
+    """What was typed into ``before`` to make it ``now``; None when something went too."""
+    start = os.path.commonprefix([before, now])
+    rest = before[len(start) :]
+    if len(now) < len(before) or not now.endswith(rest):
+        return None
+    return now[len(start) : len(now) - len(rest)]
 
 
 class Search(Protocol):
@@ -70,6 +86,12 @@ class Palette:
         # answers :meth:`pick`
         self._waiting: asyncio.Future | None = None
         self._search: Search | None = None
+        # what :meth:`pick` lists is still being read, and enter came for the words typed
+        self._reading = self._entered = False
+        # the draft when a line of its own was asked for, until that is closed, and what was
+        # typed into the input box since
+        self._draft: str | None = None
+        self._ahead = ""
 
     @property
     def is_open(self) -> bool:
@@ -97,20 +119,58 @@ class Palette:
         if self.covers:
             self.close()
             return
+        self._await_line()
         self.shell.spawn(self._everything(focus))
+
+    def _await_line(self) -> None:
+        """From here on what is typed into the input box is meant for the line to come."""
+        self._draft = self.shell.composing.draft
+        self._ahead, self._entered = "", False
+
+    def _typed_ahead(self, ev: Event) -> bool:
+        """What came into the input box since the line was asked for goes to the line."""
+        text = ev.value
+        if isinstance(text, dict):
+            text = text.get("text" if ev.kind == "submit" else "draft")
+        if text is None:
+            return False
+        gain = added(self._draft, str(text))
+        if gain is None:
+            self._draft, self._ahead = str(text), ""
+        if not (gain or self._ahead):
+            return False
+        rest = self.query.removeprefix(self._ahead)
+        self._ahead = gain
+        self._entered = ev.kind == "submit"
+        if self.covers:
+            self.shell.composing.set_text(self._draft)
+            self._line.update(value=gain + rest)
+            entered = self._entered
+            self._typed(gain + rest)
+            if entered:
+                self.choose()
+        return True
 
     async def _everything(self, focus: Any) -> None:
         shell = self.shell
-        await shell.close_dialogs()
-        shell.models.forget()
-        self._open(entries(shell), say(ANYTHING), self._act, focus)
+        try:
+            await shell.close_dialogs()
+            shell.models.forget()
+            self._open(entries(shell), say(ANYTHING), self._act, focus)
+        finally:
+            if not self.covers:
+                self._draft = None
         shell.models.look(shell.focused)
         modules = shell.chrome.pages.settings.modules
         cid = shell.focused.creature.creature_id
         if cid not in modules.loaded:
             await modules.load(cid)
             self.reread()
-        await asyncio.gather(shell.kept.load(), shell.asks.load(shell.focused))
+        await asyncio.gather(
+            shell.kept.load(),
+            shell.asks.load(shell.focused),
+            shell.draws.load(shell.focused),
+        )
         self.reread()
 
     def reread(self) -> None:
@@ -136,10 +196,17 @@ class Palette:
     ) -> str | None:
         """Lists what ``read`` returns and waits: the chosen action, or None when closed.
         A plain function runs in a thread. ``search`` hears what is typed and answers by :meth:`relist`.
+        Words and an enter typed before the list is there choose from it once it is.
         """
         done: asyncio.Future = asyncio.get_running_loop().create_future()
-        await self.shell.close_dialogs()
-        self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
+        self._await_line()
+        try:
+            await self.shell.close_dialogs()
+            self._reading = True
+            self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
+        finally:
+            if not self.covers:
+                self._draft = None
         self._waiting, self._search = done, search
         try:
             if iscoroutinefunction(read):
@@ -153,8 +220,10 @@ class Palette:
             if search is not None:
                 search.rows = rows
                 rows = search.entries
-            self._entries = rows
+            self._entries, self._reading = rows, False
             self._draw()
+            if self._entered:
+                self.choose()
         entry = await done
         return entry.action if entry is not None else None
 
@@ -165,23 +234,35 @@ class Palette:
         choose: Callable[[Entry], None],
         focus: Any = None,
     ) -> None:
+        reading, entered = self._reading, self._entered
+        draft, ahead = self._draft, self._ahead
         self.close(refocus=False)
+        self._reading, self._entered = reading, entered
+        self._draft, self._ahead = draft, ahead
         app = self.shell.app
         self._before = Node(app, int(focus), "") if focus else None
         self._choose = choose
         self._entries = listed
-        self.query, self.at = "", 0
-        self._line = app.bottom.add(
-            Composer(placeholder=hint, boxed=True, report_draft=True), index=0
-        )
-        self._mount(index=1)
-        self.shell.chrome.cover_input(True)
-        self._line.focus()
-        self.shell.refresh()
+        self.query, self.at = ahead, 0
+        with app.batch():
+            if ahead:
+                self.shell.composing.set_text(draft or "")
+            self._line = app.bottom.add(
+                Composer(
+                    placeholder=hint, boxed=True, report_draft=True, value=ahead or None
+                ),
+                index=0,
+            )
+            self._mount(index=1)
+            self.shell.chrome.cover_input(True)
+            self._line.focus()
+            self.shell.refresh()
+        if self._entered:
+            self.choose()
 
     def _mount(self, index: int) -> None:
         bottom = self.shell.app.bottom
-        self._list = bottom.add(Tree(items=[]), index=index)
+        self._list = bottom.add(Tree(items=[], label_min=MIN_NAME), index=index)
         self._space = bottom.add(Text(""), index=index + 1)
         self._draw()
 
@@ -194,7 +275,7 @@ class Palette:
         elif draft == SLASH and not before:
             self.close(refocus=False)
             self._choose = self._act
-            self._entries = commands(self.shell)
+            self._entries = typed_commands(self.shell)
             self.query, self.at = draft, 0
             self._mount(index=1)
             self.shell.chrome.clear_below(True)
@@ -209,6 +290,8 @@ class Palette:
             if node is not None:
                 node.remove()
         self._line = self._list = self._space = self._before = None
+        self._reading = self._entered = False
+        self._draft, self._ahead = None, ""
         done, self._waiting = self._waiting, None
         search, self._search = self._search, None
         if search is not None:
@@ -236,7 +319,7 @@ class Palette:
     # -- drawing --------------------------------------------------------
 
     def _typed(self, query: str) -> None:
-        self.query, self.at = query, 0
+        self.query, self.at, self._entered = query, 0, False
         self._draw()
         if self._search is not None:
             self._search.typed(query)
@@ -252,11 +335,14 @@ class Palette:
         self._listed()
 
     def _listed(self) -> None:
-        width, height = self.shell.keys.width(), list_rows(self.shell.size[1])
+        height = list_rows(self.shell.size[1])
+        nothing = Entry(name=say(NOTHING), tone="muted")
+        if self._reading:
+            nothing = self._entries[0]
         items = [
-            row(entry, str(i), width, chosen=i == self.at)
+            row(entry, str(i), chosen=i == self.at)
             for i, entry in enumerate(self.shown)
-        ] or [row(Entry(name=say(NOTHING), tone="muted"), "0", width)]
+        ] or [row(nothing, "0")]
         empty = height - len(items)
         with self.shell.app.batch():
             self._list.update(items=items, selected=str(self.at), height=height)
@@ -270,6 +356,9 @@ class Palette:
 
     def handle(self, ev: Event) -> bool:
         """The palette's own events; True when taken."""
+        composer = self.shell.composer
+        if self._draft is not None and composer is not None and ev.id == composer.id:
+            return ev.kind in ("change", "submit") and self._typed_ahead(ev)
         if self._line is not None and ev.id == self._line.id:
             if ev.kind == "submit":
                 self.choose()
@@ -315,6 +404,8 @@ class Palette:
             self._waiting = None
             self.close()
             choose(entry)
+        elif self._reading:
+            self._entered = bool(self.query.strip())
 
     def complete(self) -> None:
         """tab: a command goes into the input box, ready for what follows it."""
@@ -388,6 +479,8 @@ class Palette:
                 shell.spawn(shell.settings.use_model(shell.focused, which))
             case "asks" if which in shell.entries:
                 shell.spawn(shell.asks.open(shell.entries[which]))
+            case "draws" if which in shell.entries:
+                shell.spawn(shell.draws.open(shell.entries[which]))
             case "offer":
                 shell.spawn(shell.models.use(shell.focused, which))
             case "plugin":

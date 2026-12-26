@@ -25,6 +25,7 @@ from kohakuterrarium.machines.node.apart.process import start_early
 from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
 from kohakuterrarium.api.started import probe_url as _probe_url
 from kohakuterrarium.api.started import server_address_lines
+from kohakuterrarium.hosting.again import StartAnew
 from kohakuterrarium.hosting.ending import REQUESTS_SECONDS, end_process_soon
 from kohakuterrarium.hosting.interpreter import (
     begin_loading,
@@ -46,6 +47,7 @@ from kohakuterrarium.utils.logging import (
 )
 from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.network.host_api import PORTS_TRIED
 from kohakuterrarium.utils.network.host_api import announce as announce_host_api
 from kohakuterrarium.utils.network.host_api import ports as host_api_ports
 from kohakuterrarium.utils.network.host_api import withdraw as withdraw_host_api
@@ -81,7 +83,7 @@ WEB_DIST_DIR = Path(__file__).resolve().parent.parent / "web_dist"
 
 
 def find_free_port(
-    start: int = 8001, host: str = "127.0.0.1", max_tries: int = 50
+    start: int = 8001, host: str = "127.0.0.1", max_tries: int = PORTS_TRIED
 ) -> int:
     """Probe sequential TCP ports and return the first bindable candidate.
 
@@ -139,7 +141,7 @@ def start_uvicorn_with_port_fallback(
     *,
     requested_port: int = 8001,
     host: str = "127.0.0.1",
-    max_tries: int = 50,
+    max_tries: int = PORTS_TRIED,
     log_level: str = "warning",
     startup_timeout: float = 10.0,
     requests_seconds: int = REQUESTS_SECONDS,
@@ -318,12 +320,7 @@ def _ends_when_asked(server: uvicorn.Server) -> str | None:
     if sys.platform != "win32":
         return None
     event = StopEvent()
-
-    def wait() -> None:
-        event.wait()
-        server.should_exit = True
-
-    threading.Thread(target=wait, daemon=True, name="kt-stop").start()
+    event.tell(lambda: setattr(server, "should_exit", True))
     return event.name
 
 
@@ -515,6 +512,14 @@ def run_web_server(
             if terminal is not None:
                 get_logger(name.partition(".")[0])
         stop_event = _ends_when_asked(server) if state_path else None
+        if state_path and not in_terminal:
+
+            def end_kept() -> None:
+                _update_state(state_path, anew=True)
+                server.should_exit = True
+
+            log = Path(state_path).with_suffix(".log")
+            app.state.start_anew = StartAnew(log, end_kept)
         if idle_exit:
             threading.Thread(
                 target=_exit_when_idle,

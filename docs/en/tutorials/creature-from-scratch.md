@@ -71,7 +71,7 @@ This is already a creature. Say something and it answers.
 
 The file names no model, so it uses your default model. You can type to it and its answer appears on the page. You did not have to write that either.
 
-Now open "Settings" at the top and choose "Tools & Plugins". You wrote no tools, yet **the list is not empty**: there is memory, the canvas, tools to manage other creatures, and more. KohakuTerrarium gives these to every creature.
+Now open "Settings" at the top, beside "Chat", and choose "Tools & Plugins". These are the settings of this session; the "Settings" at the bottom left are those of all of KohakuTerrarium. You wrote no tools, yet **the list is not empty**: there is memory, the canvas, tools to manage other creatures, and more. KohakuTerrarium gives these to every creature.
 
 So "it is not in the file" does not mean "it cannot do it". To know what it has, look at this list, not only at the file.
 
@@ -119,7 +119,7 @@ Only one thing changed: who starts it. `system_prompt`, the tool and the way it 
 
 You can see the timer in "Settings" under "Triggers", marked "running".
 
-When it has spoken, press ■ at the top right, then "End session", to stop the session. As long as it is open, it calls the model once a minute. With a paid model, each call costs money.
+When it has spoken, press ■ at the top right to stop the session. As long as it is open, it calls the model once a minute. With a paid model, each call costs money.
 
 ## What each part does
 

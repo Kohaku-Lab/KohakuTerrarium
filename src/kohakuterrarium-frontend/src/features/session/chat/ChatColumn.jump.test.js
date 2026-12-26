@@ -55,6 +55,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
     tailSignature: ref("0"),
     processing: ref(false),
     isNearBottom: ref(nearBottom),
+    seesEnd: ref(false),
     atEnd: ref(true),
     handlers: {},
     detach: vi.fn(),
@@ -66,6 +67,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
       stubs: {
         ChatTranscript: false,
         ChatTranscriptSection: false,
+        SteadyText: false,
         JumpToLatest: false,
         Teleport: false,
         Transition: true,

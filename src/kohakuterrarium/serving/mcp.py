@@ -318,6 +318,27 @@ async def _monitor(
             await tunnel.close()
 
 
+def _take_port(sock: socket.socket, store: EndpointStore, record, run_id: str) -> None:
+    """Take the port of ``record``, or for a temporary run another one that is free."""
+    if os.name == "nt":
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind(("127.0.0.1", record.port))
+        sock.listen()
+        return
+    except OSError as exc:
+        if store.runs_saved(run_id):
+            raise RuntimeError(
+                f"Local port {record.port} is unavailable; no alternate port was selected"
+            ) from exc
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    record.port = sock.getsockname()[1]
+    store.note_active_port(run_id, record.port)
+
+
 async def serve(store: EndpointStore, run_id: str) -> None:
     record = store.load_active(run_id)
     snapshot = {
@@ -334,17 +355,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         reset_management(store)
-        if os.name == "nt":
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        else:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            sock.bind(("127.0.0.1", record.port))
-        except OSError as exc:
-            raise RuntimeError(
-                f"Local port {record.port} is unavailable; no alternate port was selected"
-            ) from exc
-        sock.listen()
+        _take_port(sock, store, record, run_id)
         host_api.announce(record.port, host_api.MCP)
         config = store.active_tools(run_id)
         app = create_app(

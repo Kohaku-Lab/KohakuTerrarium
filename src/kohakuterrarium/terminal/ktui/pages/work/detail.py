@@ -15,9 +15,10 @@ from kohakuterrarium.terminal.ktui.asked.card import (
     since_asked,
     whole,
 )
-from kohakuterrarium.terminal.ktui.asked.interactions import away_at
+from kohakuterrarium.terminal.ktui.asked.interactions import away_at, machine_of
 from kohakuterrarium.terminal.ktui.asked.pending import declining_first
 from kohakuterrarium.terminal.ktui.format import age, clock
+from kohakuterrarium.terminal.ktui.frame.left import whose
 from kohakuterrarium.terminal.ktui.history.spent import used
 from kohakuterrarium.terminal.ktui.view.calls.call_ends import plain_end
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
@@ -56,6 +57,20 @@ class Gone(Detail):
     def __init__(self, shell: "KtuiShell", text: str = say("no longer listed")):
         super().__init__(shell)
         self.doc.add(Text(say(text), tone="muted"))
+
+
+class Program(Detail):
+    """What a command left running, with the whole command."""
+
+    def __init__(self, shell: "KtuiShell", row: dict[str, Any]):
+        super().__init__(shell)
+        self._row = row
+        self.doc.add(Code(value=row["command"]))
+        self.doc.add(Text(say("its command has ended"), tone="muted"))
+        self.doc.add(Text(say("It goes on until it ends by itself or you stop it.")))
+
+    def facts(self) -> str:
+        return whose(self._row)
 
 
 class FarQuestion(Detail):
@@ -120,7 +135,7 @@ class Question(Detail):
     def facts(self) -> str:
         pending = self.pending
         passed = time.monotonic() - pending.created
-        name = pending.view.name
+        name = " · ".join(filter(None, (pending.view.name, machine_of(pending))))
         if not pending.waits:
             said = say("asked {when}", when=age(passed))
         elif passed < 86400:
@@ -145,17 +160,16 @@ class Question(Detail):
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
-        now = await since_asked(self.pending.id, self.pending.view, self.shell)
-        if now is not None:
-            self.doc.add(now)
-        for part in await whole(
-            spec, self.pending.view, self.shell, self.pending.former
-        ):
-            self.doc.add(part)
-        self._said = 0
-        self.refresh()
-        labels = [label for _, label in answers(spec, clipped=False)]
-        self._name_answers(labels)
+        pending = self.pending
+        now = await since_asked(pending.id, pending.view, self.shell)
+        parts = await whole(spec, pending.view, self.shell, pending.former)
+        with self.shell.app.batch():
+            for part in ([] if now is None else [now]) + parts:
+                self.doc.add(part)
+            self._said = 0
+            self.refresh()
+            labels = [label for _, label in answers(spec, clipped=False)]
+            self._name_answers(labels)
         if self.shell.chrome.reads(f"ask:{self.pending.id}"):
             self.shell.app.scroll_to(top=True)
 
@@ -166,7 +180,7 @@ class Media(Detail):
     def __init__(self, shell: "KtuiShell", art: tuple[str, str, str], place: Any):
         super().__init__(shell)
         kind, url, name = art
-        width = shell.size[0] - shell.chrome.pages.beside(shell.size[0]) - 6
+        width = shell.chrome.columns() - 6
         self.doc.add(
             image_cell(url, name, width=max(20, min(width, 96)), place=place)
             if kind == "image"

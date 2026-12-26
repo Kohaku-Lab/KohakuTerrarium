@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e._kt import Kt, wait_until_free
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -55,7 +55,8 @@ def test_a_session_waits_for_its_drive(tmp_path):
     (file,) = kt.sessions(".kohakutr")
     wait_until_free(file)
     away = sessions.with_name("not connected")
-    sessions.rename(away)
+    move = not_in_use(lambda: sessions.rename(away))
+    wait_until_sync(move, what="the folder to be free", timeout=30)
 
     with kt.serve("--dev", port=server.port) as server:
 
@@ -83,8 +84,10 @@ def test_a_session_waits_for_its_drive(tmp_path):
         wait_until_sync(lambda: _history(server, place), what="its history")
         told = _history(server, place)
         assert "Tell me a story" in told and STORY[0] in told and STORY[3] in told
+        assert STORY[-1] not in told, "nobody asked it to go on"
         type_to(server, place, "Are you there?")
+        # The model of this server begins its answers anew, with the story.
         wait_until_sync(
-            lambda: "Noted." in _history(server, place).partition("Are you there?")[2],
+            lambda: STORY[3] in _history(server, place).partition("Are you there?")[2],
             what="an answer",
         )

@@ -199,6 +199,48 @@ A program that talks to the server over HTTP finds the REST routes of 2.2, excep
 the two that listed packages to install (`registry/remote` and `catalog/registry`). Those are at
 `GET /api/catalog/marketplace/packages`.
 
+## After an update with pip
+
+KT 3.0 works with `pymupdf` 1.x. KT 2.2 took any version, and `pymupdf` 2.x brings about 60 MB of libraries
+that KT does not use. An update takes `pymupdf` back and leaves those. pip then says:
+
+```text
+pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is incompatible.
+```
+
+This does no harm to KT: PDF files, drawings and the browser's PDF pages work as in a fresh
+install. `kt doctor` names what is left and gives the one command that removes it.
+
+| Installed with | What is left |
+|---|---|
+| `pip`, `uv pip`, `pipx` | about 60 MB, until you run the command of `kt doctor` |
+| `uv tool` | nothing |
+| the desktop app, the one-line install | nothing: each version has a folder of its own |
+
+If a program of yours in the same environment uses `pymupdf4llm`, install the version that
+goes with `pymupdf` 1.x: `pip install "pymupdf4llm<2"`. A program that needs `pymupdf` 2.x
+belongs in an environment of its own.
+
+## A server that other computers open
+
+In 2.2, `kt host`, `kt-aio` and `python -m kohakuterrarium.api.main` opened their page on every
+network of the computer, whether you had said so or not. In 3.0 the page is for this computer
+only until you open it. Workers connect as before.
+
+| What starts it | After the update | To change it |
+|---|---|---|
+| `kohakuterrarium-all.service` | only this computer opens the page | open: put `KT_HTTP_HOST=0.0.0.0` into `/etc/kohakuterrarium/all.env` and restart the service |
+| your own unit or script with `kt host` or `api.main` and no `--host` | only this computer opens the page | open: add `--host 0.0.0.0` |
+| `kohakuterrarium-host.service` | open as before, because its unit file names the address | close: run `sudo kt service install --host` again, then restart the service |
+| a container with `-p 8001:8001` | open as before | close: `-p 127.0.0.1:8001:8001` |
+
+`sudo kt service status --all` (or `--host`) says who can open the page. Running
+`kt service install --host` again keeps the token and the folder, so workers connect as before.
+With `--http-host 0.0.0.0` the page stays open.
+
+Without a login, anyone who reaches an open page can run commands on the computer. Set a
+[login](authentication.md) before you open it.
+
 ## One package for 2.2 and 3.0
 
 1. Keep the old tool names in configs and the long form of each entry.

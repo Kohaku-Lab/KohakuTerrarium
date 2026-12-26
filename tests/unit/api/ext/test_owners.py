@@ -40,7 +40,7 @@ async def test_bus_delivers_on_subscriber_loop_from_any_thread():
     thread = threading.Thread(target=bus.publish, args=(("k",), "tick", 1))
     thread.start()
     thread.join()
-    await asyncio.wait_for(done.wait(), 2)
+    await asyncio.wait_for(done.wait(), 10)
     assert got == [("tick", 1, True)]
 
     bus.publish(("other",), "tick", 2)

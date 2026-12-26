@@ -144,6 +144,35 @@ async def test_what_cannot_be_joined_changes_neither_session(own):
         assert await _on(service, "docs") == ([], [])
 
 
+@pytest.mark.parametrize("node", ["w1", "w2", "_host"])
+async def test_who_is_connected_from_elsewhere_is_told_of_what_was_said(node):
+    """Fault: only one that a creature let in heard of the messages from before it."""
+    async with _page() as (service, _http, add):
+        lead = await add("lead", "w1")
+        near = await add("near", "w1", lead.graph_id)
+        late = await add("late", node)
+        await service.connect(lead.creature_id, near.creature_id, channel="docs")
+        for number in range(3):
+            await say(lead, "docs", f"word {number}")
+        await service.connect(lead.creature_id, late.creature_id, channel="docs")
+        await say(lead, "docs", "@late and now this")
+        await wait_until(lambda: "and now this" in read_by(late), timeout=10)
+        said = read_by(late)
+        places = [said.find(f"word {number}") for number in range(3)]
+        assert -1 < places[0] < places[1] < places[2] < said.find("and now this")
+
+        # A second line between the two is no new member.
+        await service.connect(near.creature_id, late.creature_id, channel="docs")
+        await say(near, "docs", "@late one more")
+        await wait_until(lambda: "one more" in read_by(late), timeout=10)
+        assert read_by(late).count("word 0") == 1
+
+        # Once both lines are gone, so is the team.
+        for one in (lead, near):
+            await service.disconnect(one.creature_id, late.creature_id, channel="docs")
+        assert not cluster_groups(service)
+
+
 async def test_two_part_and_the_others_go_on_over_the_same_channel():
     async with two_workers() as (service, engines, _w1, _w2):
         ids = {}

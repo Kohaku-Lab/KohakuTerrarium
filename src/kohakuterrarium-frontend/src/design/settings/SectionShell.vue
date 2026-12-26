@@ -3,7 +3,7 @@
     <header class="flex flex-wrap items-center gap-x-4 gap-y-1 tight:gap-y-2">
       <h2 class="kt-section-title flex-1 basis-40 kt-text-title font-semibold text-warm-800 dark:text-warm-100 tight:hidden">{{ title }}</h2>
       <slot name="aside" />
-      <p v-if="hint" class="m-0 basis-full tight:-order-1 kt-text-body text-warm-500 leading-relaxed">{{ hint }}</p>
+      <p v-if="hint" class="m-0 basis-full tight:-order-1 kt-text-body text-warm-500 leading-relaxed [text-wrap:pretty]">{{ hint }}</p>
     </header>
     <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <div v-else-if="status" class="kt-v2-b rounded-lg border border-aquamarine/30 bg-aquamarine/10 px-3 py-2 kt-text-body text-aquamarine-shadow dark:text-aquamarine-light" role="status">{{ status }}</div>

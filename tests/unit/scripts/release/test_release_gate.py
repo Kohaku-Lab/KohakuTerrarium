@@ -13,9 +13,9 @@ BUILDS = {
     "build-wheel",
     "build-release-tree",
     "build-terminal-runtime",
+    "build-terminal-setup",
     "build-desktop-tauri",
     "build-linux-packages",
-    "build-portable",
     "package-indexes",
 }
 PUBLISHERS = {
@@ -33,6 +33,8 @@ MAC_BUILDS = {
     "build-macos-desktop",
     "build-macos-portable",
 }
+# On Linux, with what a Mac built.
+MAC_FOLLOWERS = {"sign-macos-updater"}
 MAC_PUBLISHERS = {"publish-macos", "publish-macos-manifests", "publish-homebrew"}
 DRY_RUN_CHECKS = {"check-homebrew"}
 
@@ -45,7 +47,7 @@ def _needs(name: str) -> set[str]:
 
 def test_every_job_is_a_known_build_or_publisher():
     known = {"meta", "release-ready"} | BUILDS | PUBLISHERS | DRY_RUN_CHECKS
-    assert set(JOBS) == known | MAC_BUILDS | MAC_PUBLISHERS
+    assert set(JOBS) == known | MAC_BUILDS | MAC_FOLLOWERS | MAC_PUBLISHERS
 
 
 def _runners(job: dict) -> set[str]:
@@ -62,14 +64,13 @@ def test_only_the_macos_files_wait_for_a_mac():
     }
     assert on_a_mac == MAC_BUILDS | DRY_RUN_CHECKS
     waiting = {name for name in JOBS if _needs(name) & on_a_mac}
-    assert waiting <= MAC_BUILDS | MAC_PUBLISHERS | DRY_RUN_CHECKS
+    assert waiting <= MAC_BUILDS | MAC_FOLLOWERS | MAC_PUBLISHERS | DRY_RUN_CHECKS
 
 
 @pytest.mark.parametrize("publisher", sorted(MAC_PUBLISHERS))
 def test_the_macos_files_join_a_release_that_is_out(publisher):
-    assert MAC_BUILDS | {"github-release", "publish-channel-manifests"} <= _needs(
-        publisher
-    )
+    released = {"github-release", "publish-channel-manifests"}
+    assert MAC_BUILDS | MAC_FOLLOWERS | released <= _needs(publisher)
 
 
 @pytest.mark.parametrize("check", sorted(DRY_RUN_CHECKS))
@@ -140,3 +141,17 @@ def test_the_package_lists_start_no_build_of_the_site():
     messages = re.findall(r'git commit .*-m "([^"]*)"', "\n".join(pushes))
     assert messages
     assert all(message.lower().startswith("[cf-pages-skip]") for message in messages)
+
+
+def test_every_job_builds_the_commit_that_the_first_one_found():
+    """A branch can move during a run, and one release would be of two commits."""
+    taken = {
+        name: {
+            step.get("with", {}).get("ref")
+            for step in job.get("steps", [])
+            if str(step.get("uses")).startswith("actions/checkout@")
+        }
+        for name, job in JOBS.items()
+    }
+    assert taken.pop("meta") == {"${{ inputs.ref || github.ref }}"}
+    assert set().union(*taken.values()) == {"${{ needs.meta.outputs.sha }}"}

@@ -23,10 +23,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { DIALOG, FIELD, end, guide, isOf, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
+import { DIALOG, FIELD, end, guide, isMade, isOf, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
 import { aboveBars, around } from "@/features/pointing/where"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { ownPx, ownRect, ownScreen } from "@/platform/device/pageZoom"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 import { smoothScroll } from "@/platform/device/motion"
@@ -79,7 +80,7 @@ function follow() {
   if (!step.value) return
   frame = requestAnimationFrame(follow)
   if (!used?.getBoundingClientRect().width) used = null
-  if (!found && isPassed(step.value, used)) return next()
+  if (isMade(step.value) || (!found && isPassed(step.value, used))) return next()
   const way = wayTo(step.value.control)
   // What was just opened needs a moment to show what is in it.
   const control = way?.first && performance.now() - (since || performance.now()) < OPENS_MS ? null : way?.element
@@ -109,7 +110,8 @@ function follow() {
   else if (!moved && !isWhole(rect) && performance.now() - broughtAt > AGAIN_MS) bring(control)
   // A field, and one with a list that opens below it.
   const field = step.value.done === "filled" || Boolean(control.querySelector('[role="combobox"]'))
-  const places = around(rect, note.value?.getBoundingClientRect(), { width: window.innerWidth, height: heightInView(), field, beside: step.value.done === "did" && rect.width < SMALL })
+  const noted = note.value && ownRect(note.value.getBoundingClientRect())
+  const places = around(ownRect(rect), noted, { width: ownScreen().width, height: ownPx(heightInView()), field, beside: step.value.done === "did" && rect.width < SMALL })
   if (JSON.stringify(places) !== JSON.stringify(box.value)) box.value = places
 }
 
@@ -253,6 +255,7 @@ onBeforeUnmount(() => {
 .kt-point__text {
   font-size: var(--kt-fs-emphasis);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 .kt-point__wait {
   position: absolute;

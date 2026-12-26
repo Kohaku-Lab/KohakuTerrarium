@@ -21,7 +21,7 @@ from typing import Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.notes.standing import standing_of
+from kohakuterrarium.core.agent.notes.standing import notes_to_tell, standing_of
 from kohakuterrarium.core.incoming.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
@@ -33,7 +33,7 @@ from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.jobs.job import JobType
+from kohakuterrarium.core.jobs.job import JobType, in_background
 from kohakuterrarium.core.recovery.outage import go_on_event, service_back_event
 from kohakuterrarium.core.token_ledger import (
     context_figures,
@@ -281,7 +281,7 @@ class Creature:
     @property
     def config_notes(self) -> list[str]:
         """What its config, and the recipe it leads, say and KT cannot use."""
-        return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
+        return [*notes_to_tell(self.agent), *self.recipe_notes]
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or what it asks is other than it was told."""
@@ -335,6 +335,41 @@ class Creature:
         self.cut_off = cut_off
         if self._turn_observer is not None:
             self._turn_changed()
+
+    def stand_unless(
+        self,
+        cut_off: CutOff,
+        unless: Callable[[], Awaitable[bool]],
+        then: Callable[[], None],
+    ) -> None:
+        """Like :meth:`stand_cut_off` once ``unless`` came out false, followed by ``then``.
+
+        When it comes true its work comes back to it in another way.
+        """
+        self.cut_off = None
+        self._going_on = asyncio.create_task(self._stand_if_left(cut_off, unless, then))
+
+    async def _stand_if_left(
+        self,
+        cut_off: CutOff,
+        unless: Callable[[], Awaitable[bool]],
+        then: Callable[[], None],
+    ) -> None:
+        try:
+            await self.wait_restoration_ready()
+            if await unless():
+                return
+        except Exception as exc:
+            logger.warning(
+                "It is not known whether the work of a creature comes back",
+                creature=self.name,
+                error=str(exc),
+            )
+        self._going_on = None
+        observer = self._turn_observer
+        if observer is None or observer.started_at is None:
+            self.stand_cut_off(cut_off)
+            then()
 
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.
@@ -683,17 +718,8 @@ class Creature:
         return not self._background_work_pending()
 
     def _turn_work_pending(self) -> bool:
-        turn_lock = getattr(self.agent, "_turn_lock", None)
-        if turn_lock is not None and turn_lock.locked():
-            return True
-        processing = getattr(self.agent, "_processing_task", None)
-        if processing is not None and not processing.done():
-            return True
-        active_turn = getattr(self.agent, "_active_turn_task", None)
-        if active_turn is not None and not active_turn.done():
-            return True
-        inbox = getattr(self.agent, "_event_inbox", None)
-        return inbox is not None and not inbox.empty()
+        """Whether a turn runs, its end included, or an input waits for one."""
+        return bool(getattr(self.agent, "is_processing", False))
 
     def _background_work_pending(self) -> bool:
         if getattr(self.agent, "_active_handles", None):
@@ -1010,7 +1036,7 @@ class Creature:
                     "said": in_all_languages(note),
                     "package": package_in(note),
                 }
-                for note in getattr(agent, "config_notes", ())
+                for note in notes_to_tell(agent)
             ]
             + [
                 {"text": note, "said": in_all_languages(note), "of_recipe": True}
@@ -1057,13 +1083,11 @@ CreatureBuildInput = AgentConfig | CreatureConfig | str | Path
 
 def _helpers_of(agent: Agent) -> dict[str, int] | None:
     """How many sub-agents and background commands work for an agent now; None if it cannot be told."""
-    meta = getattr(agent, "_direct_job_meta", {})
     try:
         commands = [
             job
             for job in agent.executor.get_running_jobs()
-            if job.job_type is not JobType.SUBAGENT
-            and meta.get(job.job_id, {"background": True}).get("background")
+            if job.job_type is not JobType.SUBAGENT and in_background(agent, job.job_id)
         ]
         subagents = agent.subagent_manager.get_running_jobs()
     except AttributeError:

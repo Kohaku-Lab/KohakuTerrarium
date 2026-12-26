@@ -19,6 +19,7 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.terminal.ktui.models.items import DEFAULT
 from kohakuterrarium.terminal.ktui.words import say
 
 # Bound panel height while keeping the cursor inside a scrolling viewport.
@@ -139,17 +140,21 @@ class ModelPicker:
         key = self._entry_key(entry)
         group_idx = self._group_cursor.get(key, 0) % len(groups)
         group = groups[group_idx]
-        options = sorted((entry["variation_groups"].get(group) or {}).keys())
+        options = list(entry["variation_groups"].get(group) or {})
         if not options:
             return
+        own = self._own_option(entry, group)
+        if not own:
+            options.insert(0, own)
         selection = self._selections.setdefault(key, {})
-        current_option = selection.get(group)
-        if current_option in options:
-            i = options.index(current_option)
-        else:
-            i = 0
-        i = (i + delta) % len(options)
-        selection[group] = options[i]
+        chosen = selection.get(group) or own
+        i = options.index(chosen) if chosen in options else 0
+        selection[group] = options[(i + delta) % len(options)]
+
+    @staticmethod
+    def _own_option(entry: dict[str, Any], group: str) -> str:
+        """What holds for ``group`` while nothing is chosen; empty is up to the provider."""
+        return (entry.get("selected_variations") or {}).get(group) or ""
 
     def _rotate_group(self, delta: int) -> None:
         entry = self._current()
@@ -295,10 +300,8 @@ class ModelPicker:
             group_idx = self._group_cursor.get(key, 0) % len(groups)
             selection = self._selections.get(key) or {}
             for i, group in enumerate(groups):
-                option = selection.get(group) or next(
-                    iter(sorted((entry["variation_groups"].get(group) or {}).keys())),
-                    "",
-                )
+                own = self._own_option(entry, group)
+                option = selection.get(group) or own or DEFAULT
                 chip_style = (
                     "cyan bold" if selected and i == group_idx else "bright_black"
                 )

@@ -31,7 +31,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.caller.session_folders import SessionFolders
-from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
@@ -71,6 +71,10 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
     ("GET", "/questions/since"): {},
     ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
+    ("POST", "/questions/{question}/answer"): {
+        "path": "/questions/q/answer",
+        "json": {"action": "submit", "values": {}, "ts": 1.0},
+    },
     ("GET", "/drives"): {},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {

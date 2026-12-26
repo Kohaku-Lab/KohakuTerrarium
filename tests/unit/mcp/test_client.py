@@ -340,6 +340,18 @@ class TestCallTool:
         assert await asyncio.gather(*calls) == ["back", "back"]
         assert (len(ended.calls), len(again.calls)) == (2, 2)
 
+    async def test_a_program_that_was_asked_may_remember_it(self, sdk):
+        """Fault: a restart by itself ends a server that keeps what a tool did, or waits
+        for one that nobody has used."""
+        done = SimpleNamespace(content=[SimpleNamespace(text="noted")], isError=False)
+        sdk(_Session(tools=[_tool("t")], result=done))
+        manager = await _connected()
+        assert manager.used_programs == set()
+        await manager.call_tool("srv", "t", {})
+        assert manager.used_programs == {"srv"}
+        await manager.disconnect("srv")
+        assert manager.used_programs == set()
+
 
 class TestResources:
     async def test_lists_every_page_then_templates(self, sdk):

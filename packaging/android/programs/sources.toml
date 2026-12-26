@@ -1,32 +1,86 @@
-# What the programs in the APK are built from.  build.py fetches each and checks it.
+# What the programs in the APK are built from.  build.py fetches each and checks it, and
+# takes the texts of the licences out of it (``texts``) for the app to show.
+# ``urls`` are asked in turn: first the address of the maker, which the app names, then
+# mirrors.  ``sha256`` alone decides whether a file is the right one.
 
-# The packages of this release give the compiler, Mbed TLS and zlib.
-image = "alpine:3.25"
+# The packages of this release give the compiler.  It is the same image everywhere.
+image = "3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
+registries = [
+    "docker.io/library/alpine",
+    "mirror.gcr.io/library/alpine",
+    "public.ecr.aws/docker/library/alpine",
+]
 
 [[source]]
 name = "musl"
 version = "1.2.6"
-url = "https://musl.libc.org/releases/musl-1.2.6.tar.gz"
+urls = [
+    "https://musl.libc.org/releases/musl-1.2.6.tar.gz",
+    "https://sources.buildroot.net/musl/musl-1.2.6.tar.gz",
+    "https://distfiles.alpinelinux.org/distfiles/v3.25/musl-1.2.6.tar.gz",
+    "https://distfiles.gentoo.org/distfiles/9d/musl-1.2.6.tar.gz",
+]
 sha256 = "d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a"
 licence = "MIT"
+texts = ["COPYRIGHT"]
 
 [[source]]
 name = "bash"
 version = "5.3"
-url = "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz"
+urls = [
+    "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+    "https://ftpmirror.gnu.org/bash/bash-5.3.tar.gz",
+    "https://mirrors.kernel.org/gnu/bash/bash-5.3.tar.gz",
+    "https://distfiles.gentoo.org/distfiles/16/bash-5.3.tar.gz",
+]
 sha256 = "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba"
 licence = "GPL-3.0-or-later"
+texts = ["COPYING"]
 
 [[source]]
 name = "curl"
 version = "8.24.0"
-url = "https://curl.se/download/curl-8.24.0.tar.xz"
+urls = [
+    "https://curl.se/download/curl-8.24.0.tar.xz",
+    "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz",
+    "https://distfiles.gentoo.org/distfiles/2a/curl-8.24.0.tar.xz",
+]
 sha256 = "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174"
 licence = "curl"
+texts = ["COPYING"]
 
 [[source]]
 name = "git"
 version = "2.98.0"
-url = "https://www.kernel.org/pub/software/scm/git/git-2.98.0.tar.xz"
+urls = [
+    "https://www.kernel.org/pub/software/scm/git/git-2.98.0.tar.xz",
+    "https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.98.0.tar.xz",
+    "https://distfiles.gentoo.org/distfiles/bd/git-2.98.0.tar.xz",
+]
 sha256 = "e47d8a27b093a7f1c3bb7dd0b11af9a9f187b14b62349033f45e7e3c7ad15725"
 licence = "GPL-2.0-only"
+texts = ["COPYING", "LGPL-2.1"]
+
+# git reaches https through curl, and curl through these two, which are in the program.
+[[source]]
+name = "Mbed TLS"
+version = "4.1.2"
+urls = [
+    "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-4.1.2/mbedtls-4.1.2.tar.bz2",
+    "https://distfiles.alpinelinux.org/distfiles/edge/mbedtls-4.1.2.tar.bz2",
+]
+sha256 = "392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126"
+licence = "Apache-2.0 OR GPL-2.0-or-later"
+texts = ["LICENSE"]
+
+[[source]]
+name = "zlib"
+version = "1.4"
+urls = [
+    "https://zlib.net/fossils/zlib-1.4.tar.gz",
+    "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+    "https://distfiles.alpinelinux.org/distfiles/edge/zlib-1.4.tar.gz",
+]
+sha256 = "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+licence = "Zlib"
+texts = ["LICENSE"]

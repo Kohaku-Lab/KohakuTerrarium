@@ -10,7 +10,11 @@ from fastapi import HTTPException
 from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.repair.damage import damage_told
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.live import (
+    SessionNotLiveError,
+    read_live,
+    running_file,
+)
 from kohakuterrarium.studio.persistence.teams.teams import Part, parts_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -21,10 +25,11 @@ async def parts_or_404(
     """Every part of session ``name``, the leading one first and those gone last."""
     names = None
     try:
-        live = await ask_live(service, "sessions.team", name)
+        live = await read_live(service, "sessions.team", name)
         path, names = Path(live["path"]), live["team"]
     except SessionNotLiveError:
-        path = await asyncio.to_thread(folders.find, name)
+        path = running_file(service, name)
+        path = path or await asyncio.to_thread(folders.find, name)
     if path is None:
         raise HTTPException(404, f"Session not found: {name}")
     return await asyncio.to_thread(parts_of, path, folders.exact, names)
@@ -48,7 +53,7 @@ async def read_part(
 ) -> Any:
     """What the node that writes a part says of it, else what ``read`` finds at ``path``."""
     try:
-        return await ask_live(service, operation, name, **args)
+        return await read_live(service, operation, name, **args)
     except SessionNotLiveError:
         return await asyncio.to_thread(read_whole, [path] if path else [], read)
 

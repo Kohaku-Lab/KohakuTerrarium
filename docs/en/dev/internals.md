@@ -246,7 +246,8 @@ opens each request there, of the creature or of a sub-agent, and closes it with
 the first word or tool call. What the service does until then comes from the
 provider through `llm/stream/signs.py`: the request went out, bytes came, the
 model thinks. The hooks of `sign_hooks` read the first two from the connection,
-because the SDKs drop keep-alives. An external creature makes no request of KT; its
+because the SDKs drop keep-alives. A provider that asks a failing service again by itself says so with
+`tell_again`, which is told at once. An external creature makes no request of KT; its
 `ExternalHost` (`external/host/waiting.py`) opens one at the start of a turn and after its last
 running call.
 
@@ -280,7 +281,7 @@ events to the output module (for scrollback), reattach sub-agent
 conversations. Non-resumable state (open files, LLM connections, TUI,
 asyncio tasks) is rebuilt from config.
 
-`session/search/index.py` + `session/search/embedding.py` provide FTS5 and vector
+`session/search/index.py` + `session/search/models/embedding.py` provide FTS5 and vector
 search over the event log. Embedding providers: `model2vec`,
 `sentence-transformer`, `api`. Vectors are stored alongside event blocks
 for hybrid search.
@@ -413,8 +414,8 @@ the account a request comes from; its engine is there for what needs the runtime
 graph of this computer. Session chat/control routes use
 Studio session modules and engine-backed `Creature.chat()` semantics.
 
-`serving/` holds launch helpers (`web.py`, `desktop/`, `tunnel/`) and the
-process-wide metrics aggregator (`process_metrics.py`).
+`serving/` holds launch helpers (`web.py`, `desktop/`); `hosting/` holds the
+tunnels (`tunnel/`) and the process-wide metrics aggregator (`process_metrics.py`).
 
 ### 3.5 Compose algebra internals
 

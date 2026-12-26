@@ -22,13 +22,13 @@
         <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!sessionRows.length && (hiddenHere || !conversations.teamsIn(project.id).length)" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
+      <div v-else-if="!sessionRows.length && (hiddenHere || !teams.length)" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
         <RailItem v-if="row.live" :instance="row.open" :session="row.session" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
         <RailProjectSession v-else :session="row.session" :conversation="row.open" deletable @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
       </div>
-      <TeamsHere :project-id="project.id" />
+      <TeamsHere :teams="teams" />
     </div>
 
     <Teleport to="body">
@@ -47,8 +47,8 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElMessageBox } from "element-plus"
 
+import { ElMessageBox } from "@/design/dialog/questions"
 import InlineName from "@/design/InlineName.vue"
 import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"
@@ -106,6 +106,7 @@ const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
 const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.ownRows, cluster.awayOf, marks.value) : []))
 const hiddenHere = computed(() => (entry.value?.rows || []).filter((row) => marks.value.isHidden(row.name)).length)
+const teams = computed(() => conversations.teamsIn(props.project.id, entry.value?.rows))
 const waiting = useWaiting()
 const asks = computed(() => {
   const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))

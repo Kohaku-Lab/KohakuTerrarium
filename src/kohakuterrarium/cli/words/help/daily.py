@@ -2,8 +2,8 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "What your sessions used and cost in the last days": (
-        "最近幾天各個工作階段用了多少、花了多少",
-        "最近几天各个会话用了多少、花了多少",
+        "最近幾天各段對話用了多少、花了多少",
+        "最近几天各个对话用了多少、花了多少",
         "ここ数日のセッションの使用量と費用",
         "최근 며칠 동안 세션이 쓴 양과 비용",
         "Was deine Sitzungen in den letzten Tagen verbraucht und gekostet haben",
@@ -81,7 +81,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "whether creatures ask before they change something; free: none ever asks": (
         "生物要變更東西之前是否先問你；free：都不問",
-        "生物要更改东西之前是否先问你；free：都不问",
+        "生物改东西前是否先问你；free：都不问",
         "変更の前にクリーチャーが確認するか。free：どれも確認しない",
         "바꾸기 전에 크리처가 물을지. free: 아무도 묻지 않음",
         "ob Kreaturen vor Änderungen fragen; free: keine fragt",
@@ -115,7 +115,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "das Ergebnis als JSON ausgeben, für Programme",
     ),
     "stop using the login of another application": (
-        "不再使用另一個程式的登入",
+        "不再借用另一個程式的登入",
         "不再使用另一个程序的登录",
         "ほかのアプリのログインを使うのをやめる",
         "다른 프로그램의 로그인을 그만 사용",
@@ -145,7 +145,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Ein Paket prüfen, bevor du es teilst: eine Zeile je Fehler",
     ),
     "Check a package, a creature or a recipe without a model. It need not be installed, and its code is imported. Each fault is one line, file:line: what is wrong. The exit code is 0 without faults, else 1.": (
-        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時結束碼是 0，否則是 1。",
+        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時 exit code 是 0，否則是 1。",
         "不用模型就能检查包、生物或配方。不必先安装；它的代码会被加载。每个错误一行：文件:行号: 哪里不对。没有错误时退出码是 0，否则是 1。",
         "モデルなしでパッケージ、クリーチャー、レシピを確認します。インストールは不要で、コードは読み込まれます。問題は 1 件 1 行で、ファイル:行: 内容 と表示します。終了コードは問題がなければ 0、あれば 1 です。",
         "모델 없이 패키지, 크리처, 레시피를 점검합니다. 설치하지 않아도 되며, 코드는 불러옵니다. 문제마다 한 줄로 파일:줄: 내용을 보여 줍니다. 문제가 없으면 종료 코드가 0, 있으면 1입니다.",
@@ -181,7 +181,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Codex: sign in with a code on any device instead of this computer's browser": (
         "Codex：不用這台電腦的瀏覽器，改用代碼在任何裝置上登入",
-        "Codex：不用这台电脑的浏览器，改用代码在任何设备上登录",
+        "Codex：不用这台电脑的浏览器，改用验证码在任何设备上登录",
         "Codex：このコンピューターのブラウザーの代わりに、どのデバイスからでもコードでログイン",
         "Codex: 이 컴퓨터의 브라우저 대신 아무 기기에서나 코드로 로그인",
         "Codex: mit einem Code auf einem beliebigen Gerät anmelden statt im Browser dieses Computers",

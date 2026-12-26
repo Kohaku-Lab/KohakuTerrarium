@@ -12,12 +12,11 @@ import pytest
 from tests.e2e._kt import Kt
 from tests.helpers.browser.site import FixtureSite
 from tests.helpers.browser.ears import unheard
+from tests.helpers.managers.gem_life import call
 
 pytestmark = pytest.mark.timeout(300)
 
 SHOWN = 30_000
-# A new sheet drops what still belongs to the double tap that opened it.
-DOUBLE_TAP = 600
 
 LINE = "a line of the plan that is longer than any phone is wide " * 3
 PLAN = "\n".join(f"{number}. {LINE}" for number in range(60))
@@ -112,6 +111,30 @@ INSIDE = {
 }
 
 
+# The controls of the bar at the bottom that are not whole on the screen.
+CUT_OFF = """() => [...document.querySelectorAll("[data-test=touch-nav] button")]
+  .filter((one) => {
+    const { top, left, right, bottom } = one.getBoundingClientRect()
+    return top < 0 || left < 0 || right > innerWidth + 1 || bottom > innerHeight + 1
+  })
+  .map((one) => one.dataset.test)"""
+# Whether the lines of the conversation have at least this share of the screen.
+HAS_ROOM = """(share) => {
+  const views = [...document.querySelectorAll(".kt-transcript-viewport")]
+  const seen = views.find((one) => one.offsetWidth)
+  return seen?.getBoundingClientRect().height >= innerHeight * share
+}"""
+# A window that gets lower has a keyboard in it, as only on a phone.
+ON_ANDROID = (
+    "Object.defineProperty(navigator, 'platform', { get: () => 'Linux armv8l' })"
+)
+ZOOM = "document.documentElement.currentCSSZoom"
+LEAVES_AT_ONCE = """() => {
+  document.querySelector("[data-test=touch-nav-catalog]").click()
+  location.reload()
+}"""
+
+
 def test_the_pages_of_the_phone(tmp_path, browser):
     script = [
         {
@@ -119,6 +142,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             "response": f"[/write]\n@@path=plan.md\n{PLAN}\n[write/]",
         },
         {"match": "Count the jars", "response": JARS},
+        {"match": "Which jar", "response": call("ask", title="Which?", wait="true")},
         {"response": "It is done."},
     ]
     kt = Kt(tmp_path / "home", script)
@@ -126,7 +150,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
     creature.mkdir()
     (creature / "config.yaml").write_text(
         "name: writer\nsystem_prompt: You write.\ntool_format: bracket\n"
-        "tools: [{name: write, type: builtin}]\n"
+        "tools: [{name: write, type: builtin}, {name: ask}]\n"
     )
     package = {"name": "many-tags", "tags": TAGS, "versions": [{"tag": "v1.0.0"}]}
     market = FixtureSite(tmp_path)
@@ -166,9 +190,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
             def part(name: str, page=page):
                 return page.locator(f'[data-test="{name}"]:visible').first
 
-            def tap(name: str, page=page, part=part):
+            def tap(name: str, part=part):
                 part(name).wait_for(timeout=SHOWN)
-                page.clock.fast_forward(DOUBLE_TAP)
                 part(name).click()
 
             def look(name: str, mark: str, page=page, part=part, wrong=wrong):
@@ -262,7 +285,6 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 field.press("Enter")
                 hit = page.locator("[data-test=search-hit]", has_text="Write the plan")
                 hit.first.wait_for(timeout=SHOWN)
-                page.clock.fast_forward(DOUBLE_TAP)
                 hit.first.click()
                 page.wait_for_function(IN_VIEW, arg="Write the plan", timeout=SHOWN)
 
@@ -276,7 +298,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         page = context.new_page()
         page.goto(server.url)
         icons = page.evaluate(HOME_ICONS)
-        assert len(icons) == 4 and all(said == real for said, real in icons), icons
+        assert len(icons) == 5 and all(said == real for said, real in icons), icons
         page.locator("[data-test=lab-headline]:visible").first.click()
         page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         page.locator("[data-test=touch-main] textarea").tap()
@@ -290,12 +312,67 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         headlines.first.wait_for(timeout=SHOWN)
         assert headlines.all_inner_texts() == [SAVED[-1]]
         assert page.locator("[data-test=touch-main] textarea").is_visible()
-        # A tap on a model opens it, and never the buttons a mouse finds on its row.
+        # A page that is left at once is the one that is there again.
+        page.evaluate(LEAVES_AT_ONCE)
+        page.locator("[data-test=touch-nav-catalog][aria-current=page]").wait_for(
+            timeout=SHOWN
+        )
+        # A tap on a model opens it, and never the buttons a mouse finds on its row. The
+        # models come once nothing more comes above them.
+        row, too_early = page.locator("[data-model-row]"), []
+
+        def still_to_come(route):
+            too_early.append(row.count())
+            route.continue_()
+
+        for above in ("pictures", "compact-idle"):
+            page.route(f"**/api/settings/{above}", still_to_come)
         page.goto(f"{server.url}/?open=settings/models")
-        page.locator("[data-model-row]").first.wait_for(timeout=SHOWN)
+        row.first.wait_for(timeout=SHOWN)
+        assert len(too_early) >= 2 and not any(too_early), too_early
         assert not page.locator("[data-row-default]:visible").count()
         page.locator("[data-model-row]").first.tap()
         page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)
         assert not page.locator("[data-models-back]").count()
+        # What waits for the user is counted above its rows.
+        jars = talk("Jars", "Which jar")
+        page.goto(server.url)
+        page.locator("[data-test^=waiting-row-]:visible").wait_for(timeout=SHOWN)
+        heading = page.locator("[data-test=lab-touch] h2").first
+        assert heading.locator("span").inner_text() == "1"
         context.close()
+
+        # A page the user made larger ends where the screen ends, and can be made smaller again.
+        for zoom in (1.5, 2):
+            context = browser.new_context(
+                viewport={"width": 390, "height": 800},
+                locale="de-DE",
+                **SCREENS["finger"],
+            )
+            context.add_init_script(ON_ANDROID)
+            page = context.new_page()
+            page.goto(server.url)
+            page.evaluate(
+                "(zoom) => localStorage.setItem('kt-mobile-zoom', zoom)", zoom
+            )
+            page.goto(f"{server.url}/?open=history")
+            page.locator("[data-test=history-headline]:visible").first.wait_for(
+                timeout=SHOWN
+            )
+            assert page.evaluate(ZOOM) == zoom
+            assert page.evaluate(CUT_OFF) == []
+            page.locator("[data-test=touch-nav-settings]").tap()
+            page.locator("[data-test=settings-host]:visible").wait_for(timeout=SHOWN)
+            # Above a keyboard the conversation keeps its part of what is left.
+            page.goto(f"{server.url}/?open=session/{jars}")
+            page.locator("textarea:visible").tap()
+            page.set_viewport_size({"width": 390, "height": 500})
+            page.wait_for_function(HAS_ROOM, arg=0.45, timeout=SHOWN)
+            page.goto(f"{server.url}/?open=settings/appearance")
+            usual = page.locator("[data-place=display] button:has(.i-carbon-reset)")
+            usual.wait_for(timeout=SHOWN)
+            assert not page.evaluate(STICKS_OUT, False)
+            usual.tap()
+            page.wait_for_function(f"{ZOOM} === 1", timeout=SHOWN)
+            context.close()
     market.close()

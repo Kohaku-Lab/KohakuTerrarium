@@ -4,8 +4,12 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.search.tables.stored_vectors import MODEL_KEY, has_vectors
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
+from kohakuterrarium.session.search.tables.stored_vectors import (
+    MODEL_KEY,
+    SEALS_KEY,
+    has_vectors,
+)
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
@@ -39,10 +43,11 @@ def remove_index(session: str | Path) -> None:
             logger.warning("Search index not removed", path=str(path), error=str(error))
 
 
-def model_of(session: str | Path) -> dict[str, Any] | None:
-    """The embedding settings the vectors beside a session were made with last."""
-    found = _read(session, lambda table: table.get(MODEL_KEY))
-    return found if isinstance(found, dict) else None
+def model_of(session: str | Path) -> tuple[dict[str, Any], Any] | None:
+    """The embedding settings the vectors beside a session were made with last, and the
+    seals that say by which KT."""
+    found = _read(session, lambda table: (table.get(MODEL_KEY), table.get(SEALS_KEY)))
+    return (found[0], found[1] or {}) if found and isinstance(found[0], dict) else None
 
 
 def has_vectors_beside(session: str | Path) -> bool:

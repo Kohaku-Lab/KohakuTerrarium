@@ -13,8 +13,8 @@
         </div>
       </div>
       <SettingsGroup :title="t('set.cost.conversation')" :description="note" data-test="v2-settings-cost">
-        <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" data-test="cost-row">
-          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right tight:items-start tight:text-left">
+        <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" at-end data-test="cost-row">
+          <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right max-md:items-start max-md:text-left">
             <CostAmount :cost="row.cost" />
             <span v-if="row.prompt || row.completion" class="kt-text-caption tabular-nums text-warm-500">{{ tokenWords({ in: row.prompt, cached: row.cached, out: row.completion }) }}</span>
           </div>
@@ -41,8 +41,9 @@ import CostAmount from "@/platform/cost/CostAmount.vue"
 import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 
-/** What the session used and cost: in total, for each conversation, and for the sub-agents together. */
+/** What the session used and cost: in total, for each conversation, and for the sub-agents and the side conversations together. */
 const t = useV2T()
 const { t: say } = useI18n()
 const session = useSessionV2()
@@ -68,10 +69,10 @@ const conversations = computed(() =>
 )
 
 const tokenWords = useTokenWords()
-const { totals, left, subagentsUsed } = useUsage(session)
+const { totals, left, helpers } = useUsage(session)
 const gone = computed(() => left.value.filter((one) => one.total).map((one) => ({ ...one, key: `left:${one.name}`, label: t("widget.usage.left", { name: one.name }), model: "" })))
-const subagents = computed(() => (subagentsUsed.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
-const rows = computed(() => [...conversations.value, ...gone.value, ...subagents.value])
+const beside = computed(() => helpers.value.map((one) => ({ ...one, key: `helpers:${one.key}`, label: t(`set.cost.${one.key}`), model: "" })))
+const rows = computed(() => [...conversations.value, ...gone.value, ...beside.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))
 
@@ -86,7 +87,7 @@ function ratesOf(model) {
 
 const note = computed(() => {
   const dates = conversations.value.map((row) => priceOf(row.model)?.read_on).filter(Boolean)
-  return [t("set.cost.note"), dates.length ? say("cost.readOn", { date: dates.sort()[0] }) : ""].filter(Boolean).join(" ")
+  return sentences(t("set.cost.note"), dates.length && say("cost.readOn", { date: dates.sort()[0] }))
 })
 
 const cards = computed(() => [

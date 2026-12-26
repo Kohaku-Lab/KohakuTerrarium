@@ -60,6 +60,7 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.e2e._words import ask, started, telling
 
 # Generous-but-finite: a healthy multi-node op (spawn / chat turn / stop)
 # completes in well under a second over loopback. A deadlock blows past
@@ -454,7 +455,7 @@ class RealLabSubprocessWorker:
         # Windows: on POSIX we want a fresh process group so we can
         # kill the worker without taking the test runner down.
         popen_kwargs: dict[str, Any] = {
-            "env": env,
+            "env": telling(self._stderr_path, env),
             "stdout": self._stdout_fp,
             "stderr": self._stderr_fp,
             "stdin": subprocess.DEVNULL,
@@ -464,6 +465,8 @@ class RealLabSubprocessWorker:
         else:
             popen_kwargs["start_new_session"] = True
         self._proc = subprocess.Popen(cmd, **popen_kwargs)
+        name = f"the worker {self.node_id}"
+        started(self._proc, name, self._stderr_path, self._stdout_path)
         return self
 
     async def wait_for_join(self, host, *, timeout: float = OP_TIMEOUT) -> None:
@@ -494,7 +497,9 @@ class RealLabSubprocessWorker:
             f"stderr: {self.dump_stderr()[:2000]}"
         )
 
-    async def __aexit__(self, *exc) -> None:
+    async def __aexit__(self, kind, *_exc) -> None:
+        if kind is not None and self._proc is not None:
+            await asyncio.to_thread(ask, self._proc)
         await self._terminate()
 
     async def _terminate(self) -> None:

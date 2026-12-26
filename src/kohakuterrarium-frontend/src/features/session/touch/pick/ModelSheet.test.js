@@ -19,6 +19,7 @@ vi.mock("@/platform/api/api", () => ({
   settingsAPI: {
     getUIPrefs: vi.fn(),
     updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }),
+    getDefaultModel: vi.fn(async () => ({ default_model: "" })),
     setDefaultModel: vi.fn(async (name) => ({ default_model: name })),
   },
 }))
@@ -146,7 +147,7 @@ describe("the phone's model sheet", () => {
     rememberModels(["openai/mini", "codex/gpt-6@reasoning=low", "gone/model"])
     const { wrapper } = await open("worker")
     expect(ids(wrapper, "model-recent-")).toEqual(["mini", "gpt-6"])
-    expect($(wrapper, "model-recent-gpt-6").text()).toContain("Codex · reasoning=low")
+    expect($(wrapper, "model-recent-gpt-6").text()).toContain("Codex · Reasoning low")
     await $(wrapper, "model-recent-gpt-6").trigger("click")
     await flushPromises()
     expect(switched).toHaveBeenCalledWith("g1", "worker", "codex/gpt-6@reasoning=low")
@@ -154,7 +155,7 @@ describe("the phone's model sheet", () => {
     localStorage.clear()
     _resetUIPrefsForTests()
     const fresh = await open("worker")
-    expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("reasoning=high")
+    expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("Reasoning high")
   })
 
   it("changes a variation of the model in use and stays open", async () => {
@@ -205,15 +206,42 @@ describe("the phone's model sheet", () => {
     )
   })
 
-  it("gives new creatures the model in use with its options", async () => {
-    const instance = workerOn("codex/gpt-6@reasoning=high,context=200000")
-    const { wrapper } = await open("worker", { instance })
-    await $(wrapper, "model-for-new").trigger("click")
+  it("ticks what new creatures start with, saves it for them and gives it back", async () => {
+    const start = async (now, llm_name) => {
+      settingsAPI.getDefaultModel.mockResolvedValue({ default_model: now })
+      const { wrapper } = await open("worker", { instance: workerOn(llm_name) })
+      const row = () => $(wrapper, "model-for-new")
+      const press = async () => {
+        await row().trigger("click")
+        await flushPromises()
+        return row().attributes("aria-checked")
+      }
+      return { wrapper, press, ticked: () => row().attributes("aria-checked") }
+    }
+    const saved = () => settingsAPI.setDefaultModel.mock.calls.map(([name]) => name)
+    const used = "codex/gpt-6@reasoning=high,context=200000"
+
+    const one = await start("codex/gpt-5", used)
+    expect(one.ticked()).toBe("false")
+    expect(await one.press()).toBe("true")
+    expect(await one.press()).toBe("false")
+    expect(saved()).toEqual([used, "codex/gpt-5"])
+    settingsAPI.setDefaultModel.mockRejectedValueOnce(new Error("disk full"))
+    expect(await one.press()).toBe("false")
+    expect($(one.wrapper, "model-for-new-error").text()).toContain("disk full")
+    // Another option of the model in use is another choice.
+    expect(await one.press()).toBe("true")
+    await $(one.wrapper, "model-var-reasoning-low").trigger("click")
     await flushPromises()
-    expect(settingsAPI.setDefaultModel).toHaveBeenCalledWith(
-      "codex/gpt-6@reasoning=high,context=200000",
-    )
-    expect(switched).not.toHaveBeenCalled()
+    expect(one.ticked()).toBe("false")
+
+    // It was so already, however it is written: the row says so and changes nothing.
+    settingsAPI.setDefaultModel.mockClear()
+    const two = await start("codex/gpt-6@context=200k,reasoning=high", used)
+    expect(two.ticked()).toBe("true")
+    expect(await two.press()).toBe("true")
+    expect($(two.wrapper, "model-for-new-stays").text()).toContain("gpt-6")
+    expect(saved()).toEqual([])
   })
 
   it("has the creature go ahead, and says whose choice holds", async () => {

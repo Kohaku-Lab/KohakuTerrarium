@@ -589,6 +589,19 @@ export const terrariumAPI = {
     return data
   },
 
+  /** What commands left running, of creatures that are gone too. */
+  async listLeftRunning(id) {
+    const { data } = await api.get(`/sessions/${id}/left-running`)
+    return data
+  },
+
+  async endLeftRunning(id, leftId, node) {
+    const { data } = await api.post(`/sessions/${id}/left-running/${leftId}/end`, null, {
+      params: { node },
+    })
+    return data
+  },
+
   async promoteCreatureTask(id, name, jobId) {
     const { data } = await api.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/promote/${jobId}`,
@@ -613,6 +626,17 @@ export const terrariumAPI = {
   /** Whether a creature `asks` before changes (null: it cannot), and `whose` choice that is. */
   async getAsking(id, name) {
     return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/asking`)).data
+  },
+
+  /** Whether a creature `has` the picture tool, its `model`, `last_pictures`, and `whose` choice they are. */
+  async getPictures(id, name) {
+    return (await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/pictures`)).data
+  },
+
+  /** Set `model` or `last_pictures`, null to follow the settings; answers like `getPictures`. */
+  async setPictures(id, name, changes) {
+    const at = `/sessions/${id}/creatures/${encodeTarget(name)}/pictures`
+    return (await api.put(at, changes)).data
   },
 
   /** Have it `ask`, go ahead (`free`), or do as `settings` say; answers like `getAsking`. */
@@ -1744,6 +1768,10 @@ export const ownNodeAPI = {
     const { data } = await api.post("/node/restart")
     return data
   },
+  async losses() {
+    const { data } = await api.get("/node/losses")
+    return data
+  },
 }
 
 export const settingsAPI = {
@@ -1906,6 +1934,19 @@ export const settingsAPI = {
   async setCompactModel(name) {
     const { data } = await api.post("/settings/compact-model", { name })
     return data
+  },
+  /** The picture model of every creature, how many last pictures go along, and all models. */
+  async getPictureSettings() {
+    return (await api.get("/settings/pictures")).data
+  },
+  async savePictureSettings(changes) {
+    return (await api.put("/settings/pictures", changes)).data
+  },
+  async addPictureModel(model) {
+    return (await api.post("/settings/pictures/models", model)).data
+  },
+  async removePictureModel(provider, model) {
+    return (await api.delete("/settings/pictures/models", { params: { provider, model } })).data
   },
   /** From how many tokens on an idle conversation is compacted: `{tokens, default}`, 0 for never. */
   async getCompactIdle() {
@@ -2160,6 +2201,16 @@ export const labAPI = {
   },
   async disconnectClient(nodeId) {
     const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/disconnect`)
+    return data
+  },
+  /** Let a machine that was disconnected here join at its next try. */
+  async connectAgain(nodeId) {
+    const { data } = await api.post(`/lab/clients/${encodeURIComponent(nodeId)}/connect-again`)
+    return data
+  },
+  /** Take a machine that is away off the list until it connects. */
+  async takeOffList(nodeId) {
+    const { data } = await api.delete(`/lab/clients/${encodeURIComponent(nodeId)}`)
     return data
   },
   async blockClient(nodeId, reason = "") {

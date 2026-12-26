@@ -59,6 +59,7 @@ from kohakuterrarium import tool
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
+from kohakuterrarium.core.incoming import listening
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.session.store import SessionStore
@@ -74,8 +75,9 @@ from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.incoming.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.machines.answers.terrarium.file_mutations import unlink_enrolled
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.session.search.embedding import NullEmbedder
+from kohakuterrarium.session.search.models.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.attach.workspace import names as file_names
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
@@ -579,6 +581,27 @@ class TestApiIntegration:
             assert str(broken) in answer["detail"] and wrong in answer["detail"]
             assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
             assert all(str(broken) in said for said in answer["said"].values())
+        # A save made from files that somebody changed since is not written over them.
+        at = "/api/studio/creatures/wsbot"
+        own = workspace_dir / "creatures" / "wsbot"
+        for file, theirs in (
+            ("config.yaml", "name: wsbot\ntools: [read, write]\n"),
+            ("prompts/system.md", "Theirs.\n"),
+        ):
+            seen = client.get(at).json()["state"]
+            (own / file).write_text(theirs, "utf-8")
+            mine = {
+                "config": {"name": "wsbot", "tools": ["read"]},
+                "prompts": {"prompts/system.md": "Mine."},
+            }
+            resp = client.put(at, json={**mine, "seen": seen})
+            assert resp.status_code == 409
+            assert resp.json()["detail"]["code"] == "changed_meanwhile"
+            assert (own / file).read_text("utf-8") == theirs
+        read = client.get(at).json()
+        saved = client.put(at, json={**mine, "seen": read["state"]})
+        assert saved.status_code == 200 and saved.json()["config"]["tools"] == ["read"]
+        assert saved.json()["state"] == client.get(at).json()["state"] != read["state"]
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -1368,7 +1391,7 @@ class TestApiIntegration:
         ):
             viewing = {"path": "cart.py", "lines": [2, 2], "text": "total = 0"}
             said = {"content": "from the first client", "viewing": viewing}
-            sender.send_json({"type": "input", **said})
+            sender.send_json({"type": "input", "listening": True, **said})
             sent_frames, seen_frames = [], []
             for ws_end, frames, last in (
                 (sender, sent_frames, "idle"),
@@ -1388,6 +1411,8 @@ class TestApiIntegration:
             read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
             assert "has cart.py open and has marked line 2" in read[-2]
             assert "total = 0" in read[-2] and "cart.py" not in read[-1]
+            # So is that the user hears the answer to what they spoke, and to that alone.
+            assert listening.TEXT in read[-2] and listening.TEXT not in read[-1]
             assert "cart.py" not in str(sent_frames)
             # A picture is a file of the session for everyone who sees the message.
             shot = "data:image/png;base64,c2hvdA=="
@@ -2623,7 +2648,8 @@ class TestApiIntegration:
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"only": "subagents"}
         )
-        assert resp.json()["totals"] == {"subagents": summary["totals"]["subagents"]}
+        beside = ("subagents", "side_conversations")
+        assert resp.json()["totals"] == {n: summary["totals"][n] for n in beside}
         # Summary scoped to a specific agent still reports that agent.
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"agent": "alice"}
@@ -4034,8 +4060,9 @@ terrarium:
         # again.
         assert not went_in & {*listed()}
         kept_in = Path(os.environ["KT_SESSION_DIR"])
+        # Not while the server reads there what a later search will ask for.
         for lost in list(kept_in.glob(f"{team_file}.kohakutr*")):
-            lost.unlink()
+            unlink_enrolled(lost)
         assert went_in <= {*listed()}
         assert in_terminal() == {*listed()}
         # It does not count as running or crashed, and goes on as a session of its

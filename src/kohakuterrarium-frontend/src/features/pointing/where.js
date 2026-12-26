@@ -3,13 +3,16 @@ const RING = 6
 const LINE = 2
 const GAP = 12
 const EDGE = 12
+// So far the note reaches out of the frame: what stands in line with the control is covered whole.
+const OUT = 12
 // Bars with no more than this between them stand together.
 const APART = 48
 
 const px = (n) => `${Math.round(n)}px`
 
 /**
- * Where the frame around `rect` and its note stand in a window of this size. `field` puts
+ * Where the frame around `rect` and its note stand in a window of this size, all of them in
+ * pixels of the page. `field` puts
  * the note above: what belongs to a field follows it, and so does the keyboard of a phone.
  * `beside` puts it at the side where there is room: a line is pulled from the control to
  * something above or below.
@@ -41,7 +44,7 @@ export function around(rect, note, { width, height, field = false, beside = fals
   if (field) ways.reverse()
   // Beside the control where it fits, else inside at the bottom.
   const wanted = (ways.find((way) => way.fits) || { top: height - h - EDGE }).top
-  const left = Math.max(EDGE, Math.min(rect.left - RING, width - w - EDGE))
+  const left = Math.max(EDGE, Math.min(rect.left - RING - OUT, width - w - EDGE))
   return { frame, note: { left: px(left), top: px(Math.max(EDGE, wanted)) } }
 }
 
@@ -50,5 +53,7 @@ export function aboveBars(bars, height) {
   let top = height
   for (const bar of [...bars].sort((a, b) => b.bottom - a.bottom))
     if (bar.height && bar.bottom >= top - APART) top = Math.min(top, bar.top)
-  return top < height ? px(height - top + EDGE) : `calc(${EDGE}px + env(safe-area-inset-bottom))`
+  return top < height
+    ? px(height - top + EDGE)
+    : `calc(${EDGE}px + env(safe-area-inset-bottom) / var(--kt-zoom, 1))`
 }

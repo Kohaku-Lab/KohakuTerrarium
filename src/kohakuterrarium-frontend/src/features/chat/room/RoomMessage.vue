@@ -26,6 +26,7 @@
     </div>
     <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+    <div v-if="without.length" class="room-unheard" data-test="room-waits">{{ it("machine.messageWaits", { machines: listText(without, locale) }) }}</div>
     <div v-if="later.length" class="room-answered room-later" data-test="room-later">
       <button type="button" class="room-more kt-tap-around" :title="it('attention.readNowAll')" data-test="room-read-now" @click="room.readNow(later)">{{ it("attention.later") }}</button>
       <template v-for="(member, i) in later" :key="member.id"
@@ -91,6 +92,7 @@ const opens = computed(() => fresh.value || parted.value || opensRun(props.messa
 const namesSite = computed(() => props.site !== "_host" || !room || room.firstFromServer.value === id.value)
 const decided = computed(() => (room ? room.isDecided(props.message) : !!props.message.decided))
 const later = computed(() => room?.laterOf(props.message) || [])
+const without = computed(() => room?.machinesWithout(props.message) || [])
 const apart = computed(() => room?.answeredApart(props.message) || [])
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
@@ -394,26 +396,6 @@ function onContextMenu(event) {
   color: var(--kg-muted);
   font-size: var(--kt-fs-caption);
 }
-.room-row--flash::before {
-  content: "";
-  position: absolute;
-  inset: 0 -0.625rem -0.375rem;
-  border-radius: 0.75rem;
-  background: var(--kg-wash-iolite);
-  pointer-events: none;
-  animation: room-flash 2.2s forwards;
-}
-@keyframes room-flash {
-  60% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .room-row--flash::before {
-    animation-timing-function: step-end;
-  }
-}
 </style>
+
+<style scoped src="./flash.css"></style>

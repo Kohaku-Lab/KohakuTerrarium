@@ -1,6 +1,6 @@
 ---
 title: 套件
-summary: 用 kt install 安裝套件包、kohaku.yaml manifest、@pkg/ 參照，以及發佈你自己的套件包。
+summary: 用 kt install 裝套件、kohaku.yaml manifest、@pkg/ 參照，以及發佈自己的套件。
 tags:
   - guides
   - package
@@ -9,11 +9,11 @@ tags:
 
 # 套件
 
-這一頁說明怎麼安裝別人做的生物、工具與外掛，以及怎麼做自己的套件。
+這一頁講怎麼裝別人做的生物、工具和外掛，以及怎麼做自己的套件。
 
-一個 KohakuTerrarium 套件就是一個帶 `kohaku.yaml` manifest 的目錄。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、程序性 skill、控制器指令、使用者 slash 指令、提示詞片段、framework-hint 覆寫與 LLM preset。`kt install` 會把它放到 `~/.kohakuterrarium/packages/<name>/` 底下，之後就能用 `@<name>/path` 語法參照裡面的任何東西。
+一個 KohakuTerrarium 套件就是帶 `kohaku.yaml` manifest 的資料夾。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、process 性 skill、控制器指令、使用者斜線指令、提示詞片段、framework-hint 覆寫和 LLM preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，之後就能用 `@<name>/path` 指到裡面的東西。
 
-概念入門：[邊界](../concepts/boundaries.md)，套件就是框架讓「分享可重用元件」變便宜的方式。
+概念入門：[適用範圍](../concepts/boundaries.md)，套件是框架讓「分享可重用元件」變便宜的方式。
 
 ## 在哪裡設定
 
@@ -27,18 +27,18 @@ tags:
 | 修改套件的檔案 | **資源庫** → **已安裝** → **編輯檔案** | | `kt edit @<package>/creatures/<name>` |
 | 加入另一個市集 | **資源庫** → 齒輪 **市集來源** | | `kt marketplace add` |
 
-## 官方套件包：`kt-biome`
+## 官方套件：`kt-biome`
 
-大多數人安裝的第一個套件是 `kt-biome`：展示用套件包，內含生物 `swe`、`researcher`、`general`，生態瓶 `swe_team`、`deep_research`、`adaptive_team`，還有幾個外掛與工具。
+大部分人裝的第一個套件是 `kt-biome`：展示用套件，有生物 `swe`、`researcher`、`general`，生態瓶 `swe_team`、`deep_research`、`adaptive_team`，以及幾個外掛和工具。
 
 ```bash
 kt install @kt-biome
 kt run @kt-biome/creatures/swe
 ```
 
-`@kt-biome` 這個短寫透過市集解析 (見下文)；想繞過市集的話，`kt install https://github.com/Kohaku-Lab/kt-biome.git` 一樣可以用。
+`@kt-biome` 這個短寫透過市集解析（見下面）；不想經過市集，`kt install https://github.com/Kohaku-Lab/kt-biome.git` 一樣能用。
 
-要做自己的套件包時，把 `kt-biome` 當參考範本來研究。
+要做自己的套件時，把 `kt-biome` 當範本看。
 
 ## Manifest：`kohaku.yaml`
 
@@ -147,9 +147,9 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
-如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的工作階段或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效，直到在新的地方設好為止。
+如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的對話或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效，直到在新的地方設好為止。
 
-套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
+套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 ktui 顯示使用者的那一種：
 
 ```yaml
 creatures:
@@ -160,9 +160,9 @@ creatures:
       de: Schlägt nach und nennt Quellen
 ```
 
-Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
+Python 模組用點分路徑解析（`my_pack.tools.my_tool:MyTool`）。設定檔用 `@my-pack/creatures/researcher` 解析。
 
-這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：
+這個或別的套件裡的生物，用 `name` 加 `type: package` 使用 manifest 列的東西：
 
 <!-- kt-docs: not run: a package of your own -->
 ```yaml
@@ -177,26 +177,21 @@ plugins:
       limit: 5
 ```
 
-改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **行為** → **重新啟動生物**。
+自己改套件時，什麼時候生效：設定檔從下一段用那隻生物的對話開始生效。Python 程式和 `kohaku.yaml` 在 KT 的 process 下次啟動時生效：`kt run` 是下一次指令；伺服器用 `kt serve restart`；只想重新啟動生物，就按設定 → **行為** → **重新啟動生物**。
 
-manifest 沒有寫 `creatures:` 或 `terrariums:` 時，`creatures/` 和 `terrariums/` 底下的每個資料夾都算。
+manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/` 底下每個資料夾都算。
 
-[第一個套件](../tutorials/first-package.md)會帶你完整走一遍；`kt extension new <name>` 會替你寫出那個套件。在網頁上，[Studio 能把你做的東西做成套件](../tutorials/first-package-in-studio.md)。從自己的專案手動複製出來的資料夾在別處不能用：它的設定檔寫的是 `@/…`，指的是執行的人自己的專案。`kt install` 會提醒這件事。
+[第一個套件](../tutorials/first-package.md)帶你完整走一遍；`kt extension new <name>` 幫你寫出那個套件。網頁上 [Studio 能把你做的東西包成套件](../tutorials/first-package-in-studio.md)。自己專案裡手動複製的資料夾在別處不能用：它的設定寫的是 `@/…`，指執行者自己的專案。`kt install` 會提醒。
 
-`python_dependencies` (加上 `requirements.txt`，若存在的話) 由
-`kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進
-KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應用）
-裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進 KohakuTerrarium
-私有的按 ABI 劃分的目錄（設定目錄下的 `runtime/package-deps/<abi>`），
-並以目前 release 自帶的套件庫版本作為約束。傳 `--no-deps` 可以跳過。有函式庫裝不起來時，套件本身還是會放好：`kt install`
-會說缺了什麼並以代碼 1 結束，網頁會標在那個套件上，按**安裝它們**（或執行
-`kt update <name>`）就會再試一次。在 Python 裡，這個錯誤是 `PackageLibrariesError`。
+`python_dependencies`（加上 `requirements.txt`，有的話）由 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進 KohakuTerrarium 自己的環境。launcher 管理的安裝（桌面應用程式）裡，直譯器的 site-packages 不可寫或屬於 macOS 應用程式時，改裝進 KohakuTerrarium 私有的按 ABI 分的資料夾（設定資料夾下的 `runtime/package-deps/<abi>`），並用目前 release 自帶的函式庫版本當約束。傳 `--no-deps` 可跳過。有函式庫裝不起來時套件本身仍放好：`kt install` 說缺什麼、用代碼 1 結束，網頁在套件上標出來，按**安裝它們**（或 `kt update <name>`）再試。Python 裡這錯誤是 `PackageLibrariesError`。
 
-自帶 Python 的 KT 換了新的 Python 時，會在第一次啟動時重新安裝這些函式庫，用 `--no-deps` 裝的套件除外。沒有網路時照常啟動，並說明缺了哪些套件的函式庫，下次啟動再試；`kt doctor` 會立即再試一次。
+有些函式庫，KT 沒辦法配合套件換版本：套件要的版本超出 KT 能用的範圍；手機 App 則是只要版本不合就換不了，因為上面什麼都裝不了。這時 `kt install` 和 `kt update` 不會動任何東西，只說是哪個函式庫、兩邊各要什麼版本、可以怎麼辦；已經裝好的舊版照常能用。Python 裡會丟出 `LibraryVersionError`。
+
+自帶 Python 的 KT 換新 Python 時，第一次啟動會重裝這些函式庫，`--no-deps` 裝的除外。沒網路時照常啟動，說缺哪些套件的函式庫、下次啟動再試；`kt doctor` 立刻再試一次。
 
 ### 其他語言的選項
 
-外掛和工具的選項叫什麼、是什麼意思，用英文寫在外掛的 [`option_schema()`](plugins.md) 和工具的 `runtime_option_schema()` 裡：`label` 和 `doc`。其他語言寫在 `kohaku.yaml` 旁邊的資料夾 `module_words` 裡，每種語言一個檔案：`zh-TW.json`、`zh-CN.json`、`ja.json`、`ko.json`、`de.json`。
+外掛和工具的選項叫什麼、什麼意思，用英文寫在外掛的 [`option_schema()`](plugins.md) 和工具的 `runtime_option_schema()`：`label` 和 `doc`。其他語言寫在 `kohaku.yaml` 旁的 `module_words` 資料夾，每語言一檔：`zh-TW.json`、`zh-CN.json`、`ja.json`、`ko.json`、`de.json`。
 
 <!-- kt-docs: not run: a package of your own -->
 ```json
@@ -208,49 +203,47 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 }
 ```
 
-| 鍵 | 說的是 |
+| 鍵 | 是什麼 |
 |-----|------|
-| `settings.moduleInfo.<type>.<name>` | 模組做什麼；manifest 裡有它的 `description_i18n` 時以那個為準 |
-| `settings.moduleInfo.<type>.<name>.<option>.label` | 選項的名稱；`.doc` 是說明，`.placeholder` 顯示在空的輸入框裡 |
-| `settings.moduleInfo.<type>.<name>.<option>.value.<value>` | `values` 裡一個值的名稱 |
-| `settings.moduleField.<option>.label`、`.doc`、`.placeholder` | 同上，用於套件裡幾個模組都有的選項 |
-| `settings.moduleValue.<value>` | 同上，用於一個值 |
+| `settings.moduleInfo.<type>.<name>` | 模組做什麼；manifest 有它的 `description_i18n` 時以那個為準 |
+| `settings.moduleInfo.<type>.<name>.<option>.label` | 選項名稱；`.doc` 是說明，`.placeholder` 顯示在空輸入框 |
+| `settings.moduleInfo.<type>.<name>.<option>.value.<value>` | `values` 裡某值的名稱 |
+| `settings.moduleField.<option>.label`、`.doc`、`.placeholder` | 同上，給套件裡好幾個模組都有的選項 |
+| `settings.moduleValue.<value>` | 同上，給一個值 |
 
-`<type>` 是 `plugin`、`tool`、`native_tool`（由模型的服務執行的工具）或 `subagent`。網頁、Studio、`kt-ui` 和 `/module` 都會顯示這些文字。檔案沒寫到的顯示英文；讀不了的檔案當作不存在。`kt validate` 會指出對不上任何模組、選項或值的鍵。KohakuTerrarium 2.x 不讀這個資料夾。
+`<type>` 是 `plugin`、`tool`、`native_tool`（模型服務執行的工具）或 `subagent`。網頁、Studio、ktui 和 `/module` 都顯示這些字。檔案沒寫到的顯示英文；讀不了的檔案當不存在。`kt validate` 會指出對不上任何模組、選項或值的鍵。KohakuTerrarium 2.x 不讀這資料夾。
 
 ### 需要的其他套件
 
-生物可以建立在別的套件的生物上（`base_config: "@kt-biome/creatures/swe"`），也可以用它的工具。把那個套件寫在 `packages:` 底下：寫 `kt install` 收的東西，或寫 `name` 和 `from`。安裝你的套件時，還沒有的會一起裝好；缺了它就啟動生物時，錯誤裡會有安裝它的指令。設定檔用到、這裡卻沒寫的套件，安裝時會提醒。Studio 做套件時會自己寫好這個清單。
+生物可以建立在別套件的生物上（`base_config: "@kt-biome/creatures/swe"`），也能用它的工具。把那套件寫在 `packages:`：寫 `kt install` 收的東西，或 `name` 加 `from`。裝你的套件時還沒有的一起裝；缺它啟動生物時，錯誤裡有安裝指令。設定用到、這裡沒寫的套件，安裝時提醒。Studio 做套件時自己寫好這清單。
 
-### 其他 manifest 槽位
+### 其他 manifest 欄位
 
-除了 `tools`、`plugins` 與 `llm_presets`，套件還可以提供：
+除了 `tools`、`plugins`、`llm_presets`，套件還能提供：
 
-- `io:`：由套件解析的輸入 / 輸出模組類別
-- `chat_apps:`：用來聯絡 Gems 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
-- `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾的 `path`
-- `triggers:`：由套件解析的觸發器類別
-- `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
+- `io:`：套件解析的輸入 / 輸出模組類別
+- `chat_apps:`：聯絡 Gems 的聊天應用程式（[自訂模組](custom-modules.md#聊天應用程式)）
+- `voice_services:`：聽使用者講話，或把文字唸出來的服務（[自訂模組](custom-modules.md#語音服務)）
+- `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾 `path`
+- `triggers:`：套件解析的觸發器類別
+- `skills:`：生物能發現的 process 性 skill（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 指令
-- `user_commands:`：人可以打的 slash 指令
+- `user_commands:`：人能打的斜線指令
 - `prompts:` / `templates:`：提示詞用的可重用 Jinja include 片段
-- `framework_hints:`：套件層級覆寫內建的 framework-hint 文字
+- `framework_hints:`：套件層級覆寫內建 framework-hint 文字
 
-衝突政策刻意分成兩種：
+衝突政策刻意分兩種：
 
-- 工具 / 外掛 / I/O / 觸發器 / 使用者指令 / 控制器指令共用同一個
-  名稱空間，衝突視為錯誤或必須明確覆寫；
-- 程序性 skill 是例外：後者勝出 (last-wins)，作用域較窄的
-  (專案 / 使用者 / 生物) 覆蓋套件附帶的版本。
+- 工具 / 外掛 / I/O / 觸發器 / 使用者指令 / 控制器指令共用一個名稱空間，撞名視為錯誤或必須明確覆寫；
+- process 性 skill 是例外：後者勝（last-wins），範圍較窄的（專案 / 使用者 / 生物）蓋掉套件附的版本。
 
 ### 網頁介面的 UI（`ui:`）
 
-套件可以為網頁介面加入設定區塊、分頁、側欄群組、外掛側邊面板，以及聊天中的工具 / 觸發器渲染器。每一項貢獻都指明它的擁有者模組，它的元件用 `useOwner()` 與那個擁有者通訊。schema 見 [UI 擴充](ui-extensions.md)；`kt extension new <name> --ui` 會產生一個可以執行的範例。
+套件能給網頁加設定區塊、分頁、側欄群組、外掛側邊面板，以及聊天裡工具 / 觸發器的 renderer。每個貢獻指明擁有它的模組，元件用 `useOwner()` 跟那擁有者通訊。schema 見 [UI 擴充](ui-extensions.md)；`kt extension new <name> --ui` 產生可跑的範例。
 
-### 自訂 LLM 後端 (`llm_backends:`)
+### 自訂 LLM 後端（`llm_backends:`）
 
-套件可以在內建的 `openai`、`anthropic`、`codex` 等類型之外，新增一種後端類型
-(與模型溝通的傳輸層)：
+套件能在內建 `openai`、`anthropic`、`codex` 等之外加一種後端類型（跟模型通訊的傳輸層）：
 
 ```yaml
 llm_backends:
@@ -259,9 +252,9 @@ llm_backends:
     class: MyProvider
     display_name: My transport      # 選填，顯示在設定頁
     description: 設定頁上的一行說明。
-    credentials: api_key            # api_key (預設) | external | none
-    subscription: false             # 選填：由固定方案支付（預設：只有 external）
-    model_discovery: true           # 選填，讓下面的模型目錄可以列出
+    credentials: api_key            # api_key（預設） | external | none
+    subscription: false             # 選填：固定方案支付（預設：只有 external）
+    model_discovery: true           # 選填，讓下面的模型目錄能列出
 
 llm_presets:
   - name: my-model
@@ -270,8 +263,7 @@ llm_presets:
     max_context: 200000
 ```
 
-該類別繼承 `kohakuterrarium.llm.base.BaseLLMProvider`，並提供一個由已解析
-profile 建立實例的類別方法：
+類別繼承 `kohakuterrarium.llm.base.BaseLLMProvider`，提供一個由解析好的 profile 建實例的類別方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
@@ -296,16 +288,11 @@ class MyProvider(BaseLLMProvider):
         return "ready"
 ```
 
-- `creature_class: "module:Class"`（或 `module` 中的類別名稱）把後端綁定到外部生物類別：選擇它的模型會建構該生物，後端從不被當作模型使用；此時 `class` 可省略。已綁定條目的兩個可選選項限制模型選擇：`exclusive_models: true`（只有該類別的生物可以選擇它的模型）與 `locked_creature: true`（該類別的生物只能選擇它的模型）。參見[外部生物](external-creatures.md)。
-- 所有建立模型的路徑都會使用它：`kt run`、YAML 設定、設定頁、`/model`
-  切換、壓縮模型以及子代理。
-- 已安裝的套件會提供一筆同名的供應商記錄。它不會寫入你的
-  `llm_profiles.yaml`，解除安裝套件後就會消失。
-- `credentials: external` (或 `none`) 表示後端自行處理登入：
-  KohakuTerrarium 不會為它索取、儲存或檢查 API 金鑰，`kt login <name>`
-  只會印出提示。
-- 20 秒都沒有回答時，聊天會說明對服務所知的情形。供應商可以在 `_stream_chat` 裡告知；沒有告知時，時間從呼叫開始算：
-
+- `creature_class: "module:Class"`（或 `module` 裡的類別名稱）把後端綁到外部生物類別：選它的模型就建那隻生物，後端從不當模型用；這時 `class` 可省。已綁定的條目有兩個選填限制：`exclusive_models: true`（只有該類別的生物能選它的模型）、`locked_creature: true`（該類別的生物只能選它的模型）。見[外部生物](external-creatures.md)。
+- 所有建模型的路徑都用它：`kt run`、YAML 設定、設定頁、`/model` 切換、壓縮模型和 sub-agent。
+- 裝好的套件給一筆同名供應商紀錄。它不寫進你的 `llm_profiles.yaml`，解除安裝後消失。
+- `credentials: external`（或 `none`）表示後端自己處理登入：KohakuTerrarium 不替它要、存或檢查 API 金鑰，`kt login <name>` 只印提示。
+- 20 秒沒回答時，聊天會說它對服務知道什麼。供應商可以在 `_stream_chat` 裡告知；沒告知時從呼叫開始算時間：
   ```python
   from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 
@@ -314,9 +301,8 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.THINKS)  # 模型在思考
   ```
 
-  [外部生物](external-creatures.md)在 `run_turn` 裡用同樣的方式告知。
-- 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
-
+  [外部生物](external-creatures.md)在 `run_turn` 裡同樣方式告知。
+- 錯誤可以用屬性 `refusal`（字典）說自己是什麼。聊天、終端機和首次設定就用使用者語言顯示標題和處理法：
   ```python
   from kohakuterrarium.errors import LLMNotConfiguredError
 
@@ -326,17 +312,10 @@ class MyProvider(BaseLLMProvider):
       return error
   ```
 
-  `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
-- 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一個）決定 KT 在錯誤之後怎麼做，不看文字：`SERVER` 或 `RATE_LIMIT` 會讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問一次。不要在供應商裡自己等很久，使用者看不到。
-- 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
-- 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
-  `discover_models(cls, backend) -> list[DiscoveredModel]`
-  (`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`)，設定頁和 CLI 就能列出該後端的模型。
-  `DiscoveredModel` 可以帶 `preset=`，也就是建議的 preset 欄位字典：`variation_groups`、
-  `reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、
-  `temperature`、`extra_body`、`provider_native_tools`。使用者從目錄儲存模型時，這些欄位
-  優先於 KT 推斷的值 (同一後端上最接近的同系列 preset，或回報的推理檔位)。它們和使用者
-  preset 經過同樣的檢查；無效的建議會被丟棄並記錄警告，改用推斷出的草稿。其他鍵會被忽略。
+  `kind` 是 `sign_in`（附終端機跑的 `command`）、`program`（沒裝、版本太舊或啟動不了）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡其他種類。`said` 是服務原話，`note` 是套件自己的話。沒這屬性的錯誤按 `status_code` 和文字判斷。用量何時恢復從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀。
+- 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 之一）決定 KT 在錯誤後做什麼，不看文字：`SERVER` 或 `RATE_LIMIT` 讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問。別在供應商裡自己久等，使用者看不到。
+- 列出已安裝的後端類型只讀 manifest。要求模型目錄時才載入供應商類別，用設定好的 `LLMBackend` 呼叫那個選用的 async hook，不需要先建聊天實例。請回傳固定不變的推論 ID，以及你知道的 `max_context`、`max_output`、支援的模態和推理檔位。回傳空清單代表查詢成功、但一個模型都沒有；讀不到目錄時請丟例外。沒有實作這個 hook 的套件可以用固定的 preset。
+- `DiscoveredModel` 也可以帶 `preset=`，是建議的 preset 欄位字典：`variation_groups`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、`temperature`、`extra_body`、`provider_native_tools`。使用者從目錄存下模型時，這些欄位優先於 KT 自己推斷的值（同一個後端最接近的同系列 preset，或回報的推理檔位）。它們和使用者的 preset 一樣要通過檢查；不合格的建議會丟掉、記一筆警告，改用推斷出的草稿。其他的 key 忽略。
 
   ```python
   DiscoveredModel(
@@ -354,19 +333,19 @@ class MyProvider(BaseLLMProvider):
       },
   )
   ```
-- 與內建後端類型同名的項目會被忽略。兩個套件宣告同一個名稱會報錯。
+- 和內建後端類型同名的項目忽略。兩個套件宣告同一名稱會報錯。
 
-## 安裝模式
+## 安裝方式
 
-### 市集 spec (`@name`)
+### 市集 spec（`@name`）
 
 ```bash
 kt install @kt-biome              # 最新的未下架版本
-kt install @kt-biome@v4.1.0       # 明確鎖定版本
-kt install @myfork/kt-biome       # 限定到特定來源的名稱
+kt install @kt-biome@v4.1.0       # 指定版本
+kt install @myfork/kt-biome       # 限定某來源的名稱
 ```
 
-`@` 開頭的形式透過市集解析 ([見下文](#市集與-name-解析)) 成 git URL，再像 `kt install <git-url>` 一樣 clone 進 `~/.kohakuterrarium/packages/<name>/`。**`@` spec 不支援 editable 模式**：想用 editable 就先 clone，再用 `-e` 安裝。
+`@` 開頭的透過市集解析（[見下面](#市集與-name-解析)）成 git URL，再像 `kt install <git-url>` 一樣 clone 進 `~/.kohakuterrarium/packages/<name>/`。**`@` spec 不支援 editable**：想要就先 clone 再用 `-e` 裝。
 
 ### Git 網址 (clone)
 
@@ -376,15 +355,15 @@ kt install git@github.com:you/my-pack.git
 kt install https://github.com/you/my-pack.git@v0.2.0   # tag、分支或 commit
 ```
 
-Clone 進 `~/.kohakuterrarium/packages/my-pack/`。用 `kt update my-pack` 更新；指名版本安裝的會留在那個版本。儲存庫的名稱和 `kohaku.yaml` 寫的不一樣時，`@name/…` 兩個名稱都能用。
+clone 進 `~/.kohakuterrarium/packages/my-pack/`。`kt update my-pack` 更新；指名版本安裝的留在那版。repository 名稱和 `kohaku.yaml` 寫的不同時 `@name/…` 兩個都能用。
 
-### 本地路徑 (複製)
+### 本地路徑（複製）
 
 ```bash
 kt install ./my-pack
 ```
 
-把資料夾複製進去。原本的資料夾有改動時，再安裝一次。
+把資料夾複製進去。原資料夾改了要再裝一次。
 
 ### Zip 檔
 
@@ -393,45 +372,59 @@ kt install ./my-pack.zip
 kt install https://github.com/you/my-pack/archive/refs/tags/v0.2.0.zip
 ```
 
-安裝檔案裡的套件，放在最上層或某個資料夾裡都可以。在網頁上，**選 zip 檔…**會從你手邊這台裝置上傳。
+裝檔案裡的套件，放最上層或某資料夾都行。網頁上**選 zip 檔…** 從你手邊裝置上傳。
 
-### 本地路徑 (editable)
+### 本地路徑（editable）
 
 ```bash
 kt install ./my-pack -e
 ```
 
-寫一個指向原始目錄的 `~/.kohakuterrarium/packages/my-pack.link`。原始目錄裡的修改立即可見，不用重新安裝。開發迭代時非常好用。
+寫一個指向原始資料夾的 `~/.kohakuterrarium/packages/my-pack.link`。原始資料夾的修改立即看得到、不用重裝。開發時很好用。
 
 ### 有新版的時候
 
-KT 執行時，最多一天一次會查你的套件是不是落後了：市集的套件問市集，從 git 網址裝的問它的儲存庫。
-KT 換成新版後，第一次啟動就會去問。問不到就什麼都不說，也不會自己安裝。落後的套件會在你用到它的地方說出來：
+KT 執行時最多一天查一次你的套件有沒有落後：市集套件問市集，git 網址裝的問它的 repository。KT 換新版後第一次啟動就問。問不到什麼都不說、也不自己裝。落後的套件在你用到它的地方講：
 
-- 第一頁：一行列出所有落後的套件，旁邊是**全部更新**。按**先不要**就收起來，直到又有別的新版。
-  ktui、`kt run` 和 `kt resume` 一天說一次；`kt update --all` 會全部更新。
-- **資源庫** → **已安裝**：那一列寫著「已經有 0.4.8」，旁邊就是**更新**。
-- 聊天的模型清單與 **設定** → **模型**，在這個套件帶來的供應商那裡。如果現在的版本還不能列出供應商自己的模型清單，
-  那一行會說新版可能會帶來。
-- `kt list` 與 `kt doctor`，附上取得新版的指令；ktui 在 **設定** → **套件**。
+- 第一頁：一行列出所有落後套件，旁邊**全部更新**。按**先不要**收起來，直到又有新版。ktui、`kt run`、`kt resume` 一天說一次；`kt update --all` 全部更新。
+- **資源庫** → **已安裝**：那列寫「有新版 0.4.8」，旁邊**更新**。
+- 聊天模型清單和**設定** → **模型**中這套件帶的供應商。目前版本還列不出供應商自己的模型清單時，那行說新版可能帶來。
+- `kt list`、`kt doctor` 附拿新版的指令；ktui 在**設定** → **套件**。
 
-`kt list` 不會去問任何人，只說已經知道的。連結的資料夾（`-e`）只說出已發布的版本，不提供更新，因為那是你自己的資料夾。
-指定版本安裝的套件也會說；這時按那一列的 **更新** 就會換成最新版。
+`kt list` 不問任何人，只說已知道的。連結資料夾（`-e`）只說發布版本、不提供更新，因為那是你自己的資料夾。指定版本安裝的也會說；這時按那列**更新**換最新版。
 
-執行中的 KT 會繼續用已經載入的 Python 程式碼。更新之後，頁面會說哪些套件的新程式碼要等 KT 下次啟動才會用到。
+#### 執行中的 KT 什麼時候用新版
+
+新裝的套件什麼都不用做，裡面的生物馬上就能用。更新套件後，已經在跑的生物手上還是舊的 Python 程式。如果改到的部分根本還沒載入，就不用處理；載入過的話，KT 會等到重新啟動不會弄丟任何東西的時候，自己把生物重新啟動。對話大約兩秒就回來，計時器照原本剩下的時間繼續算，頁面也一直開著。不管是在頁面上按更新、由 [Gems](gems.md) 更新，還是在伺服器旁另開一個終端機打 `kt update`，都一樣；接連更新好幾次，也只重新啟動一次。
+
+只要還有下面這些（重新啟動會讓它們沒掉），KT 就先等著：
+
+- 做到一半的一輪、背景指令、排隊中的訊息；
+- 你開著的終端機（裡面沒在跑東西也算），以及還沒跑完的 `!` 指令；
+- 生物的瀏覽器，還有它在電腦上開著的程式（手機上的 app 本來就會一直開著，不算）；
+- 生物用過其中工具的 MCP 伺服器，因為它可能還保留著狀態；
+- 還沒存檔的對話，以及一分鐘內就要到點的排程。
+- KT 正在準備的東西，例如正在連接的模型。
+
+等待期間，**資源庫**裡會有一行字寫著在等什麼；不想等就按旁邊的**現在就換**，做到一半的生物之後會接著做。設定 → **行為** → **重新啟動生物**那裡列的也是這些。
+
+其他情況：
+
+- **生物直接在伺服器裡跑**（`node.process` 是 `same`）：做法一樣，只是所有帳號的生物一起重新啟動。Python 函式庫換了新版本的話，要等 KT 下次啟動才會用到；那一行會註明。
+- **Android 手機上的 app** 不會自己重新啟動生物：那一行有**現在就換**可以按。
+- **開在終端機裡的 KT**（ktui、`kt run`）不會自己重新啟動。ktui 的設定 → **套件**會標出哪些套件還在跑舊程式。
+- **其他電腦**會繼續用舊程式，直到那台電腦上的 KT 重新啟動；更新時會告訴你。
+- **連結的資料夾**（`-e`）是你自己的，你改的東西照[上面](#manifestkohakuyaml)說的時間生效。
 
 ### 更新 KT 之後
 
-`framework:` 只寫了舊版 KT 的套件還是會載入。偶爾有舊套件用到這個 KT 已經沒有的部分：它的生物照樣啟動，
-只是少了那個工具、外掛或觸發器。工作階段、ktui 和 `kt run` 會說出是哪個套件、哪個版本、用到什麼、現在改用什麼。
-有新版時，更新就在旁邊：頁面上是 **更新 my-pack**，終端機裡是指令。你自己的套件要改什麼，見
-[從 2.2 到 3.0](from-2-to-3.md)。
+`framework:` 只寫舊版 KT 的套件仍會載入。偶爾舊套件用到這個 KT 已經沒有的部分：它的生物照啟動、只少那個工具、外掛或觸發器。對話、ktui、`kt run` 說是哪套件、哪版、用什麼、現在改用什麼。有新版時更新就在旁邊：頁面是**更新 my-pack**，終端機是指令。你自己的套件要改什麼看[從 2.2 到 3.0](from-2-to-3.md)。
 
-沒有網路時，更新會失敗並說出連不上哪裡；已經安裝的照常運作。
+沒網路時更新失敗並說連不上哪；已裝的照常運作。
 
 ### 你改過的檔案
 
-**更新會保留它們。** 新版本沒動到的檔案，維持你改過的樣子。兩邊都改了的，用新版本的，你的那份放到 `~/.kohakuterrarium/package-changes/<套件>/<時間>/`，更新時會告訴你資料夾在哪裡。蓋過去重新安裝也一樣；解除安裝後，你改過的檔案也留在那裡。
+**更新會保留。** 新版沒動到的檔案維持你改的樣子。兩邊都改的用新版，你那份放到 `~/.kohakuterrarium/package-changes/<套件>/<時間>/`，更新時告訴你在哪。蓋掉重裝也一樣；解除安裝後你改過的檔案也留在那。
 
 ### 解除安裝
 
@@ -439,29 +432,20 @@ KT 換成新版後，第一次啟動就會去問。問不到就什麼都不說�
 kt uninstall my-pack
 ```
 
-正在執行的生物會繼續到對話結束。它帶進來的其他套件會留著。
+執行中的生物繼續到對話結束。它帶進來的其他套件留著。
 
 ## 解析 `@pkg/path`
 
 `@my-pack/creatures/researcher` →
 
-- 如果 `my-pack.link` 存在：跟著指標走。
+- 有 `my-pack.link`：跟著指標走。
 - 否則：`~/.kohakuterrarium/packages/my-pack/creatures/researcher/`。
 
-`@pkg/...` 參照在設定載入的瓶頸點解析，所以每個消費者都統一支援：
-`kt run`、`kt edit`、`kt update`、`base_config:` 繼承、配方，
-以及程式化載入器，例如 `Agent.build(...)`、`engine.add_creature(...)`、
-`Terrarium.from_recipe(...)`、`compose.agent(...)`、
-`Studio.sessions.start_creature(...)`。參照到未安裝的套件會拋
-`kt.errors.PackageNotInstalledError` (指名套件、附上 `kt install`
-提示)；離開套件目錄的路徑拋 `kt.errors.PackageRefError`。
-`@/creatures/x` 沒有套件名稱，指的是你自己專案（Studio 編輯的那個）裡的生物。
+`@pkg/...` 在設定載入的瓶頸點解析，所以每個使用者都一致支援：`kt run`、`kt edit`、`kt update`、`base_config:` 繼承、配方，以及程式載入器如 `Agent.build(...)`、`engine.add_creature(...)`、`Terrarium.from_recipe(...)`、`compose.agent(...)`、`Studio.sessions.start_creature(...)`。指到未安裝套件丟 `kt.errors.PackageNotInstalledError`（指名套件、附 `kt install` 提示）；跳出套件資料夾的路徑丟 `kt.errors.PackageRefError`。`@/creatures/x` 沒有套件名，指你自己專案（Studio 在編的那個）的生物。
 
-## 程式化 API：`kohakuterrarium.packages`
+## 程式 API：`kohakuterrarium.packages`
 
-`kt install` / `kt list` 做的事都可以從
-`kohakuterrarium.packages` import，它是惰性門面，import 本身
-不會拖進市集 / 安裝器那一疊，碰到那些名稱才載入。
+`kt install` / `kt list` 做的事都能從 `kohakuterrarium.packages` import，它是惰性門面，import 本身不會拖進市集 / 安裝器那一疊，碰到名稱才載。
 
 <!-- kt-docs: not run: installs from the network -->
 ```python
@@ -472,10 +456,10 @@ from kohakuterrarium import packages
 # (不做版本檢查，連鎖定版本的 spec 也一樣)。
 packages.ensure("@kt-biome")
 
-# 明確安裝 (市集 spec / git URL / 本地目錄)：
+# 明確安裝（市集 spec / git 網址 / 資料夾 / zip 檔）：
 packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
-packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
+packages.update_package("my-pack")        # 重新解析或 fast-forward；指名版本的會拒絕
 packages.install_package("./my-pack", editable=True)
 
 packages.uninstall_package("my-pack")
@@ -488,95 +472,87 @@ for pkg in packages.list_packages():
     print(pkg["name"], pkg["version"])
 ```
 
-依賴政策：安裝函式都吃 `deps="auto" | "never"`
-(`"auto"` 是預設，用 `sys.executable -m pip` 安裝；`"never"`
-跳過 Python 依賴，等同 `--no-deps`)。launcher 管理的安裝裡，如果
-解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進私有的按 ABI 劃分的目錄，
-並約束到 release 自帶的版本。失敗拋出 `PackageError` 家族的
-型別化錯誤 (`PackageRefError`、`PackageNotInstalledError`、
-`PackagePathNotFoundError`)，為了方便也從這個門面 re-export。
+相依政策：安裝函式都吃 `deps="auto" | "never"`（`"auto"` 預設，用 `sys.executable -m pip` 裝；`"never"` 跳過 Python 相依，同 `--no-deps`）。launcher 管理的安裝裡，直譯器 site-packages 不可寫或屬 macOS 應用程式時改裝私有按 ABI 資料夾，並約束到 release 自帶版本。失敗丟 `PackageError` 家族的型別化錯誤（`PackageRefError`、`PackageNotInstalledError`、`PackagePathNotFoundError`），也從這門面 re-export。
 
-`packages.ensure(spec)` 只保證*存在*，不保證版本：要把特定版本
-壓到既有的安裝上，呼叫 `install_package_spec("@pkg@vX.Y.Z")`。
+`packages.ensure(spec)` 只保證*存在*、不保證版本：要把特定版本壓到已有的安裝上，呼叫 `install_package_spec("@pkg@vX.Y.Z")`。
 
-完整符號列表 (manifest 槽位解析器、套件根目錄查詢) 在
-[Python API 參考](../reference/python.md#packages)。
+完整符號清單（manifest 欄位解析器、套件根目錄查詢）在 [Python API 參考](../reference/python.md#packages)。
 
 ## 市集與 `@name` 解析
 
-[TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 KohakuTerrarium 套件的公開市集。它是一個公開的 GitHub repo，裡面是一個 YAML 檔 (`registry.yaml`) 加上每個套件一個條目目錄。`kt install @<name>` 讀那個檔案把名稱解析成 git URL，然後照常安裝。
+[TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) 是 KohakuTerrarium 套件的公開市集。它是公開 GitHub repo，裡面一個 YAML 檔（`registry.yaml`）加每套件一個條目資料夾。`kt install @<name>` 讀那檔把名稱解析成 git URL，再照常裝。
 
-框架會抓取索引並快取在 `~/.kohakuterrarium/marketplace/cache.json`，TTL 一小時 (對上游做 ETag 重新驗證)。冷快取 + 離線 = 清楚的錯誤。熱快取 + 離線 = 靜默退回快取資料，並留一條警告日誌。
+框架抓索引並快取在 `~/.kohakuterrarium/marketplace/cache.json`，TTL 一小時（對上游做 ETag 重新驗證）。冷快取加離線給清楚錯誤。熱快取加離線靜默用快取、留一條警告 log。
 
-### CLI 動詞
+### 命令列指令
 
 ```bash
-kt marketplace            # `list` 的別名：顯示已設定的來源
+kt marketplace            # `list` 的別名：顯示已設定來源
 kt marketplace list
-kt marketplace refresh    # 強制清快取 + 重抓
+kt marketplace refresh    # 強制清快取重抓
 kt marketplace search [query] [--tag <t>] [--author <a>] [--json]
 kt marketplace info @<name>
 
-kt marketplace add <url> [--alias <name>]   # 加一個自訂來源
+kt marketplace add <url> [--alias <name>]   # 加自訂來源
 kt marketplace remove <url-or-alias>
-kt marketplace reset                         # 還原成只剩預設來源
+kt marketplace reset                         # 只留預設來源
 ```
 
 ### Spec 語法
 
-| 形式 | 解析成 |
+| 寫法 | 解析成 |
 |---|---|
-| `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本，優先選作者標明支援你的 KohakuTerrarium 的版本；都沒標明時安裝最新的並提示 |
-| `@kt-biome@v4.1.0` | 精確的版本鎖定，`v` 寫不寫都可以 (為了可重現性，允許已下架的版本) |
-| `@myfork/kt-biome` | 限定到別名 `myfork` 來源的 `kt-biome` |
+| `@kt-biome` | 第一個列出它的來源裡 `kt-biome` 最新未下架版本，優先挑作者標明支援你 KohakuTerrarium 的版本；都沒標時裝最新並提示 |
+| `@kt-biome@v4.1.0` | 精確版本，`v` 寫不寫都行（為可重現，允許已下架版本） |
+| `@myfork/kt-biome` | 限定別名 `myfork` 來源的 `kt-biome` |
 
 ### 設定來源
 
-預設來源列表只有 TerrariumMarket。要加 fork 或自己的伺服器：
+預設來源只有 TerrariumMarket。要加 fork 或自己的伺服器：
 
 ```bash
 kt marketplace add https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml --alias myfork
 ```
 
-來源按查詢順序合併；同名第一個出現的勝出 (遮蔽會記日誌)。設定持久化在 `~/.kohakuterrarium/marketplace-sources.json`。
+來源按查詢順序合併；同名第一個勝（遮蔽記 log）。設定存在 `~/.kohakuterrarium/marketplace-sources.json`。
 
-環境變數覆寫 (一次性，不寫設定檔)：
+環境變數覆寫（一次性、不寫設定）：
 
 ```bash
 KT_MARKETPLACE_SOURCES=https://a.test/r.yaml,https://b.test/r.yaml kt marketplace search
-KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次呼叫繞過快取
+KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次繞過快取
 ```
 
-### 從 app 裡瀏覽
+### 在應用程式裡瀏覽
 
-網頁介面與桌面應用程式的 **資源庫** 頁面有 **瀏覽**（市集，可以直接安裝，KT 推薦的排在最前面）、**已安裝**（你的套件，可以更新與解除安裝）與 **模組**（套件帶來的內容）。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點安裝 走的是同一條程式路徑。
+網頁和桌面應用程式的**資源庫**頁有**瀏覽**（市集，直接裝，KT 建議的排前）、**已安裝**（你的套件，可更新、解除安裝）和**模組**（套件帶來的內容）。背後是同一套 `@<name>` 安裝流程，所以命令列的 `kt install @kt-biome` 和應用程式裡按安裝走同一條路。
 
-## 探索指令
+## 查看指令
 
 ```bash
-kt list                         # 已安裝套件 + 本地生物
-kt info path/or/@pkg/creature   # 單一設定的細節
-kt extension list               # 所有套件提供的工具/外掛/preset
-kt extension info my-pack       # 套件 metadata + 內容物
+kt list                         # 已裝套件和本地生物
+kt info path/or/@pkg/creature   # 單一設定細節
+kt extension list               # 所有套件給的工具/外掛/preset
+kt extension info my-pack       # 套件 metadata 和內容
 kt marketplace                  # 已設定的市集來源
-kt marketplace search           # 瀏覽市集 (所有套件)
-kt marketplace search biome     # 子字串 + tag 過濾
-kt marketplace info @kt-biome   # 市集條目的詳細視圖
+kt marketplace search           # 逛市集（所有套件）
+kt marketplace search biome     # 子字串和 tag 過濾
+kt marketplace info @kt-biome   # 市集條目詳情
 ```
 
-`kt extension list` 是看本地裝了什麼最簡單的方式；`kt marketplace search` 則是看有什麼可以裝。
+`kt extension list` 是看本機裝了什麼最簡單的方式；`kt marketplace search` 看有什麼能裝。
 
-## 編輯已安裝的設定
+## 編輯裝好的設定
 
 ```bash
 kt edit @my-pack/creatures/researcher
 ```
 
-用 `$EDITOR` 開啟 `config.yaml` (退而求其次用 `$VISUAL`，再來 `nano`；Windows 上是記事本)。Editable 安裝會編輯原始目錄；一般安裝會編輯 `~/.kohakuterrarium/packages/` 下的副本。
+用 `$EDITOR` 開 `config.yaml`（退而用 `$VISUAL`、再 `nano`；Windows 是記事本）。editable 安裝改原始資料夾；一般安裝改 `~/.kohakuterrarium/packages/` 下的副本。
 
 ## 檢查套件
 
-`kt validate` 在別人安裝之前檢查整個套件：`kohaku.yaml` 能不能讀、列出的每個部分能不能載入而且種類正確、每隻生物和每份配方能不能組裝。它不呼叫模型，也不需要金鑰。
+`kt validate` 在別人安裝前檢查整個套件：`kohaku.yaml` 讀不讀得了、列的每部分能否載入且種類正確、每隻生物和每份配方能否組起來。它不叫模型、不需要金鑰。
 
 ```bash
 kt validate              # 目前資料夾裡的套件
@@ -589,7 +565,7 @@ creatures/researcher/config.yaml:6: 沒有「raed」這個內建工具
 my-pack：2 個錯誤
 ```
 
-每個錯誤一行，結束碼是 `1`。能用但可能出乎意料的事，例如技能沒有 `description`，會以「提醒：」列出，不影響結束碼。套件的程式碼會被匯入，所以只檢查你也願意安裝的套件。在 CI 裡：
+每個錯誤一行，exit code `1`。能用但可能出乎意料的事（例如 skill 沒 `description`）以「提醒：」列出、不影響 exit code。套件程式會被 import，所以只檢查你也願意裝的套件。在 CI：
 
 ```yaml
 # .github/workflows/check.yml
@@ -606,30 +582,30 @@ jobs:
       - run: kt validate
 ```
 
-`python_dependencies` 列出的函式庫在那裡也要裝好：檢查之前先執行 `kt install .`。
+`python_dependencies` 列的函式庫那裡也要裝好：檢查前先 `kt install .`。
 
-為 2.2 寫的套件：[從 2.2 到 3.0](from-2-to-3.md) 說明要改什麼，以及怎麼用一個套件同時支援兩個版本。
+為 2.2 寫的套件：[從 2.2 到 3.0](from-2-to-3.md) 說要改什麼，以及怎麼用一個套件支援兩版。
 
 ## 發佈
 
-1. 把儲存庫推到任何 git 伺服器，並打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 裡的 `version:` 寫同一個號碼。
-2. 分享網址：`kt install https://your/repo.git`。套件要的就只有這樣。
-3. 想讓別人在**資源庫** → **瀏覽**找到，並用 `@your-package` 安裝，就上架到 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket)。
+1. repository 推到任何 git 伺服器並打版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 的 `version:` 寫同號。
+2. 分享網址：`kt install https://your/repo.git`。套件要的就這樣。
+3. 想讓人在**資源庫** → **瀏覽**找到、用 `@your-package` 裝，就上架到 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket)。
 
-[分享套件](../tutorials/sharing-a-package.md)會帶你走完這三步。
+[分享套件](../tutorials/sharing-a-package.md)帶你走完三步。
 
 ### 版本管理
 
-讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`。指名版本安裝的套件（`kt install @pkg@v1.2.0`）會留在那個版本，`kt update` 會這樣告訴你；要換版本就再安裝一次：
+`version:` 和 git tag 保持同步。`kt update` 把市集套件換成最新的、作者標明支援你這版 KT 的版本（都沒標時換成最新的，並告訴你），整套一次換好；一般 git clone 則 fast-forward。指名版本裝的（`kt install @pkg@v1.2.0`）留在那版，`kt update` 這樣告訴你；要換版本就再裝一次：
 
 ```bash
 kt install @my-pack@v0.2.0   # exactly this version, and stay on it
 kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
-## 執行期的擴充探索
+## 執行中怎麼找擴充
 
-框架載入生物時，載入器先在生物的本地設定裡找工具 / 外掛名稱，再去已安裝套件的 manifest 找。套件宣告的工具在設定裡用 `type: package` 引用：
+框架載入生物時，載入器先在生物本地設定找工具 / 外掛名稱，再去裝好套件的 manifest 找。套件宣告的工具在設定用 `type: package` 引用：
 
 <!-- kt-docs: not run: a package of your own -->
 ```yaml
@@ -640,6 +616,7 @@ tools:
 
 套件宣告的 I/O 與觸發器也是同一個模式：
 
+<!-- kt-docs: needs kt-biome 4.2.0 -->
 ```yaml
 input:
   type: package
@@ -650,31 +627,31 @@ triggers:
     name: webhook
 ```
 
-提示詞片段透過 Jinja include 解析：
+提示詞片段用 Jinja include：
 
 ```md
 {% include "house-rules" %}
 ```
 
-控制器 / 使用者指令則從套件 manifest 探索，不從生物資料夾。
+控制器 / 使用者指令則從套件 manifest 找，不從生物資料夾。
 
-只要兩個套件都有安裝，一個套件裡的生物就能引用另一個套件宣告的擴充。
+兩個套件都裝著，一套件的生物就能引用另一套件宣告的擴充。
 
 ## 疑難排解
 
-- **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
-- **`kt update my-pack` 說 "skipped"。** 連結的資料夾直接在原處使用，複製進來的沒有網址可以問。請再安裝一次那個資料夾或 zip 檔。
-- **更新了，但執行中的 KT 沒有變。** 套件新的 Python 程式碼要等 KT 下次啟動才會用到；更新時會說明。
-- **`kt update` 說 "installed at pinned version"。** 你安裝時指名了那個版本。執行 `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
-- **「沒有這個儲存庫，或它是私人的」。** 檢查網址。私人的要先在執行 KT 的電腦上登入 Git，例如用 `gh auth login`。在終端機裡 Git 可以問你帳號；從網頁或 app 安裝時不會停下來等你輸入。
-- **`kt update` 說 "local modifications"。** 這個套件是連結到你自己的 git 資料夾。請在那裡提交或捨棄修改。
-- **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
-- **套件工具被內建工具遮蔽。** 沒有 `type: package` 的項目是內建工具。加上 `type: package`，或替你的工具改名。
+- **`@my-pack/...` 解析失敗。** 先 `kt list` 確認裝了。editable 的話看 `.link` 指的資料夾還在。
+- **`kt update my-pack` 說 "skipped"。** 連結資料夾直接原處用，複製進來的沒網址可問。再裝一次那資料夾或 zip。
+- **更新了但執行中的 KT 沒變。** 它在等可以重新啟動生物又不會弄丟東西的時機。**資源庫**裡寫著在等什麼，旁邊有**現在就換**（[說明](#執行中的-kt-什麼時候用新版)）。
+- **`kt update` 說 "installed at pinned version"。** 你裝時指名了版本。跑 `kt install @my-pack@<新版本>`，要最新用 `kt install @my-pack`。
+- **「沒有這個 repository，或它是私人的」。** 檢查網址。私人的先在跑 KT 的電腦登入 Git，例如 `gh auth login`。終端機裡 Git 能問帳號；網頁或應用程式裝時不停下等你。
+- **`kt update` 說 "local modifications"。** 這套件連到你自己的 git 資料夾。到那裡 commit 或丟掉修改。
+- **`python_dependencies` 沒裝起來。** 確認目前環境有裝套件的權限（virtualenv 或 `pip install --user`）。launcher 管理的安裝裡直譯器 site-packages 不可寫或屬 macOS 應用程式時，相依裝到設定資料夾 `runtime/package-deps/<abi>`，確認可寫。套件要求版本和 release 自帶版本衝突時丟附衝突說明的 `PackageError`。
+- **套件工具被內建蓋掉。** 沒有 `type: package` 的是內建工具。加 `type: package`，或改工具名。
 
-## 另見
+## 延伸閱讀
 
 - [做一隻生物](creatures.md)：把生物打包。
-- [自訂模組](custom-modules.md)：撰寫要出貨的工具 / 外掛。
+- [自訂模組](custom-modules.md)：寫要出貨的工具 / 外掛。
 - [命令列參考](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
-- [參考 / Python API](../reference/python.md#packages)：`kohakuterrarium.packages` 門面。
+- [參考：Python API](../reference/python.md#packages)：`kohakuterrarium.packages` 門面。
 - [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：參考套件。

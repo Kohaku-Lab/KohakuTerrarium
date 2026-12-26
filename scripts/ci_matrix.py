@@ -68,6 +68,9 @@ def main() -> None:
     parser.add_argument(
         "--changed-files", type=Path, help="File with one changed path per line."
     )
+    parser.add_argument(
+        "--macos-only", action="store_true", help="For a run on a Mac of our own."
+    )
     parser.add_argument("--github-output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -79,6 +82,9 @@ def main() -> None:
         "shells": shell_systems(args.event, changed),
         "site": touches(args.event, changed, SITE_PATHS),
     }
+    if args.macos_only:
+        outputs["tests"] = [c for c in outputs["tests"] if c["os"] == "macos-latest"]
+        outputs["shells"] = ["macos-latest"]
     with args.github_output.open("a", encoding="utf-8") as handle:
         for name, value in outputs.items():
             line = f"{name}={json.dumps(value)}"

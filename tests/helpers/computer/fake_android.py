@@ -23,7 +23,10 @@ from kohakuterrarium.computer.android.phone import adb, running
 from kohakuterrarium.computer.android.place import AndroidPlace
 from kohakuterrarium.computer.android.sdk.packages import Host
 from kohakuterrarium.computer.android.sdk.sdk import Sdk
+from tests.helpers.network.ports import phone_ports
 
+# Those of the phones of this process; the tests beside it have others.
+_PORTS = phone_ports()
 HOST = Host("windows", "x64")
 ENDING = ".exe" if sys.platform == "win32" else ""
 SIZE = (72, 160)
@@ -392,9 +395,7 @@ def use_fake_android(monkeypatch, tmp_path: Path) -> FakeAndroid:
     for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
         monkeypatch.delenv(name, raising=False)
     fake = FakeAndroid(tmp_path / "android" / "phones")
-    # each process that runs tests has ports of its own
-    first = 20_000 + 200 * int(os.environ.get("PYTEST_XDIST_WORKER", "gw0")[2:])
-    monkeypatch.setattr(running, "PORTS", range(first, first + 100, 2))
+    monkeypatch.setattr(running, "PORTS", _PORTS)
     monkeypatch.setattr(adb.Program, "start", fake.start)
     monkeypatch.setattr(running, "ASK_EVERY_S", 0.01)
     monkeypatch.setattr(running, "SLEEP_S", 5.0)

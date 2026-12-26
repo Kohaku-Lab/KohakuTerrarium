@@ -89,17 +89,18 @@ def _text(content: Any) -> str:
     return str(content)
 
 
+def _waits_for(machines: Iterable[str]) -> str:
+    where = ", ".join(machines)
+    return say(
+        "not on {where} yet: the message arrives there once it is back", where=where
+    )
+
+
 def _missing(sent: SentToChannel) -> str:
     """One sentence per outcome for the machines a message did not reach."""
     said = []
     if sent.held_for:
-        where = ", ".join(sent.held_for)
-        said.append(
-            say(
-                "not on {where} yet: the message arrives there once it is back",
-                where=where,
-            )
-        )
+        said.append(_waits_for(sent.held_for))
     if sent.not_delivered_to:
         where = ", ".join(sent.not_delivered_to)
         said.append(
@@ -174,6 +175,8 @@ class ChannelView:
         # who reads a message later, under the messages where that is said, and inline in
         # a row of its own
         self._later: Readers = {}
+        # message id -> the machines that have not got it yet
+        self._held: dict[str, list[str]] = {}
         self._later_row: Node | None = None
         # the message that the next one answers
         self.answering: dict[str, Any] | None = None
@@ -443,6 +446,7 @@ class ChannelView:
         if self._rows and not self._reading.locked():
             self._come_and_go()
             self._show_later()
+            self._show_held()
 
     def _show_later(self) -> None:
         """Say under the messages who reads them later, and no longer who has."""
@@ -456,6 +460,17 @@ class ChannelView:
         with self.shell.app.batch():
             for message_id in before.keys() | self._later.keys():
                 if self._later.get(message_id) != before.get(message_id):
+                    self._draw_again(message_id)
+
+    def _show_held(self) -> None:
+        """Say under the messages which machines have not got them yet."""
+        state = self.shell.chrome.rooms.states.get(self.name) or {}
+        before, self._held = self._held, state.get("waits_for") or {}
+        if self._held == before:
+            return
+        with self.shell.app.batch():
+            for message_id in before.keys() | self._held.keys():
+                if self._held.get(message_id) != before.get(message_id):
                     self._draw_again(message_id)
 
     def _draw_later_row(self, names: list[str]) -> None:
@@ -515,6 +530,8 @@ class ChannelView:
         later = self._later.get(str(row.get("message_id") or ""))
         if later:
             said.append(Text(later_line(later), tone="faint"))
+        if held := self._held.get(str(row.get("message_id") or "")):
+            said.append(Text(_waits_for(held), tone="faint"))
         return Cell(
             role="user" if mine else "assistant",
             title=(None if mine else " · ".join(filter(None, (called(row), when)))),

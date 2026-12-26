@@ -33,7 +33,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, under
 
 _list_embedding_presets = deferred(
-    "kohakuterrarium.session.search.embedding:list_embedding_presets"
+    "kohakuterrarium.session.search.models.embedding:list_embedding_presets"
 )
 _shelf_sizes = deferred("kohakuterrarium.studio.catalog.sizes:shelf_sizes")
 

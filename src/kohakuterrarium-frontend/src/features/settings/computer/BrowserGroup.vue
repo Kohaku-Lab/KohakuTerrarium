@@ -36,6 +36,7 @@ import SignInHere from "@/features/settings/computer/SignInHere.vue"
 import { stageText } from "@/features/settings/computer/stageText"
 import { usePolled } from "@/features/settings/computer/usePolled"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The browser of the creatures of one node: its switch, the program, and the logins that are kept. */
@@ -68,22 +69,24 @@ const programText = computed(() => {
   if (!uses) return t("browser.program.none")
   if (!ready.value) return t(otherPython ? "browser.program.otherPython" : "browser.program.driver", { name: programName.value, size })
   const now = t(taken.value === "chromium" ? "browser.program.here" : "browser.program.system", { name: programName.value })
-  return newer ? `${now} ${t("browser.program.newer")}` : now
+  return sentences(now, clashes.value && t("browser.program.oneApp", { name: programName.value }), newer && t("browser.program.newer"))
 })
+/** The browser that creatures use keeps the user's own of that name from opening. */
+const clashes = computed(() => program.value.one_app && taken.value !== "chromium")
 const programTone = computed(() => {
   if (going.value) return "muted"
   if (program.value.fault || program.value.lacks) return "error"
-  return ready.value ? "ok" : "warn"
+  return ready.value && !clashes.value ? "ok" : "warn"
 })
 
 /** What can be fetched now, the usual one first. */
 const offers = computed(() => {
-  const { status, uses, chromium, newer, small_mb: small, chromium_mb: large, fault } = program.value
+  const { status, uses, chromium, newer, one_app: oneApp, small_mb: small, chromium_mb: large, fault } = program.value
   if (going.value || status === "not_here") return []
   const found = []
   if (fault) return [{ key: "go-on", chromium: !chromium && !(uses && small), first: true, label: t("browser.program.goOn") }]
   if (uses && small) found.push({ key: "set-up", chromium: false, label: t("browser.program.setUp", { size: small }) })
-  if (!chromium) found.push({ key: "chromium", chromium: true, label: t("browser.program.download", { size: large }) })
+  if (!chromium) found[oneApp ? "unshift" : "push"]({ key: "chromium", chromium: true, label: t("browser.program.download", { size: large }) })
   if (newer) found.push({ key: "newer", chromium: program.value.fetched, label: t("browser.program.update") })
   return found.map((one, index) => ({ ...one, first: index === 0 && !ready.value }))
 })
@@ -97,7 +100,7 @@ const signedIn = computed(() => {
 const loginsText = computed(() => {
   if (logins.value.signing_in) return t("browser.logins.open")
   const others = (logins.value.elsewhere || []).map((name) => NAMES[name] || name).join(", ")
-  if (others) return [signedIn.value, t("browser.logins.elsewhere", { others, name: programName.value })].filter(Boolean).join(" ")
+  if (others) return sentences(signedIn.value, t("browser.logins.elsewhere", { others, name: programName.value }))
   return signedIn.value || (logins.value.window ? "" : t("browser.logins.noScreen"))
 })
 

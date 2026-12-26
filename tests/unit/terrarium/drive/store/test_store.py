@@ -9,6 +9,7 @@ backend-agnostic behaviour lives in ``test_drive_repository.py``.
 
 import asyncio
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import pytest
 
 from pathlib import Path
 
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.drive.store import migration as store_migration
 from kohakuterrarium.terrarium.drive.errors import (
@@ -103,6 +105,35 @@ class TestReopen:
             assert attempts["retry"] == 1
         finally:
             repo2.close_blocking()
+
+    @pytest.mark.skipif(os.name == "nt", reason="an open file cannot be exchanged")
+    async def test_another_copy_of_the_folder_is_used(self, tmp_path):
+        """Fault: drives and waiting messages went on in the file that was put away."""
+        folder, copy = tmp_path / "sessions", tmp_path / "copy"
+        folder.mkdir()
+        repo = _open(folder / "d.sqlite")
+        shelf = MessageShelf(folder / "waiting.db")
+        await repo.create_drive(_req(title="first"), actor=WORKER, graph_id="g1")
+        shelf.put("notes", {"words": "first"})
+        shutil.copytree(folder, copy)
+        there = _open(copy / "d.sqlite", id_start=100)
+        await there.create_drive(_req(title="copied"), actor=WORKER, graph_id="g1")
+        there.close_blocking()
+        folder.rename(tmp_path / "old")
+        copy.rename(folder)
+
+        await repo.create_drive(_req(title="after"), actor=WORKER, graph_id="g1")
+        shelf.put("notes", {"words": "after"})
+        repo.close_blocking()
+        shelf.close()
+        found = _open(folder / "d.sqlite")
+        titles = {row.title for row in await found.list_drives(DriveQuery())}
+        found.close_blocking()
+        assert titles == {"first", "copied", "after"}
+        shelf = MessageShelf(folder / "waiting.db")
+        words = [one.message["words"] for one in shelf.everything("notes")]
+        shelf.close()
+        assert words == ["first", "after"]
 
     async def test_idempotency_survives_reopen(self, tmp_path):
         path = tmp_path / "d.sqlite"

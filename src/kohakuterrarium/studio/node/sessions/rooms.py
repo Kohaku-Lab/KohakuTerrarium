@@ -62,15 +62,24 @@ async def read_now(
 
 @node_op("rooms.states")
 async def states(service: Any) -> dict[str, dict[str, Any]]:
-    """Per graph and room what a list of sessions says of it."""
+    """Per graph and room what a list of sessions says of it.
+
+    ``waits_for`` names the machines that have not got a message yet, by its id.
+    """
 
     def read(store: Any, names: list[str]) -> dict[str, Any]:
         return {name: store.room_state(name) for name in names}
 
-    return {
+    found = {
         graph_id: await store.run(read, store, names)
         for graph_id, store, names in list(_rooms(service.engine))
     }
+    line = getattr(service.engine, "_broadcast_adapter", None)
+    for graph_id, rooms in found.items() if line is not None else ():
+        held = line.held_in(graph_id)
+        for name in rooms.keys() & held.keys():
+            rooms[name]["waits_for"] = held[name]
+    return found
 
 
 @node_op("rooms.read")

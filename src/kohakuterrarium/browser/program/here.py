@@ -1,6 +1,7 @@
 """The browser of this computer: what there is, and how to get what is missing."""
 
 import asyncio
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,8 @@ CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
 CHROMIUM = "chromium"
 NAMES = {CHROMIUM: "Chromium", "chrome": "Google Chrome", "msedge": "Microsoft Edge"}
 _MB = 1_000_000
+# macOS opens no second Chrome or Edge while a hidden one runs, and gives it the links.
+ONE_APP = sys.platform == "darwin"
 
 
 @dataclass(frozen=True)
@@ -33,7 +36,8 @@ class ProgramState:
     ``chromium_mb`` what Chromium takes with it; ``newer`` whether this
     KohakuTerrarium knows newer files; ``other_python`` whether what was fetched does
     not fit the Python it runs on now; ``lacks`` a command for the administrator.
-    ``there`` are all browsers that could be taken.
+    ``there`` are all browsers that could be taken; ``one_app`` whether the system takes
+    an installed one for the same app as the user's own, which then does not open.
     """
 
     status: str
@@ -48,6 +52,7 @@ class ProgramState:
     stage: str = ""
     fault: str = ""
     lacks: str = ""
+    one_app: bool = False
 
 
 class BrowserProgram:
@@ -76,6 +81,13 @@ class BrowserProgram:
 
     def _uses(self) -> str:
         return next(iter(self.usable()), "") if self.playwright.usable() else ""
+
+    def can_be_here(self) -> bool:
+        """Whether this kind of computer can have a browser; a phone has none."""
+        return once(("browser-fits", id(self)), self._can_be_here)
+
+    def _can_be_here(self) -> bool:
+        return wheels_here() is not None or self.playwright.usable()
 
     def usable(self) -> list[str]:
         """The browsers that are there, the one to take first in front."""
@@ -115,6 +127,7 @@ class BrowserProgram:
             stage=self._set_up.stage,
             fault=self._set_up.fault,
             lacks=self._what_lacks(program),
+            one_app=ONE_APP,
         )
 
     def _what_lacks(self, program: Path | None) -> str:

@@ -39,7 +39,7 @@ things, such as writing and checking.
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Write a team as a recipe | | | A folder with a `terrarium.yaml` |
-| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Start one | **New session** → **A team** | | `kt run <recipe>`, `kt ui <recipe>` |
 | Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
 | Set how far a team may grow | Settings → **Behaviour**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
@@ -199,7 +199,7 @@ When it reads is set for a channel under its members, for one creature there wit
 ## Running a terrarium
 
 ```bash
-kt-ui @kt-biome/terrariums/swe_team
+kt ui @kt-biome/terrariums/swe_team
 ```
 
 [ktui](ktui.md) shows the whole team: every creature and every channel is a
@@ -208,7 +208,7 @@ channel is sent on it as `human`: that is how you hand a team without a root its
 first task. The Graph page (`alt+2`) shows who sends and listens where. To start
 a team on the web page, use **New session**.
 
-`kt-ui` and `kt run` take a recipe wherever they take a creature: a folder with a
+`kt ui` and `kt run` take a recipe wherever they take a creature: a folder with a
 `terrarium.yaml`, the recipe file itself, or a package reference. `kt run` is for
 scripts and for teams nobody watches:
 
@@ -228,7 +228,7 @@ to. `--mode tui` and `--mode cli` are the older front ends, see
 
 The recipe's `root:` keyword promotes a creature inside the graph to a [privileged node](../concepts/glossary.md#privileged-node). It manages the team from inside, not from outside:
 
-- Auto-listens on every creature channel in its graph.
+- Auto-listens on every channel in its graph.
 - Receives the `report_to_root` channel that every other creature is wired to send on.
 - Sends on every channel of the graph, as each privileged creature does; it needs no `can_send`.
 - Uses the [group tools](../concepts/glossary.md#group-tools) on the whole graph. The other members have the same tools for their own teams.

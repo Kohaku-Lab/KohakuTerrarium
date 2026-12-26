@@ -2,23 +2,32 @@
 nothing does, so neither the start nor the end of a turn moves the conversation.
 """
 
+import time
+from collections.abc import Callable
 from typing import Any
 
 from kohakutui import App
 from kohakutui.ui import Node, Status, Text
+from rich.cells import cell_len
 
 WORKING = "kohakUwUing"
+# The room its spinner and its clock take, and how far two clocks that show one time are
+# apart at most.
+CLOCK_CELLS = 12
+SAME_SECONDS = 2
 
 
 class LiveRow:
     """One for the terminal: the creature on screen says what it does in it."""
 
-    def __init__(self, app: App):
+    def __init__(self, app: App, cols: Callable[[], int] = lambda: 0):
         self.app = app
+        self._cols = cols
         self._status: Node | None = None
         # what is in its place while nothing is said
         self._rest: Node | None = None
         self._label = ""
+        self._since = 0.0
         # said in place of the rest, while it waits and does nothing
         self._instead = ""
         # what else runs in the session
@@ -30,6 +39,7 @@ class LiveRow:
         if self._status is not None:
             return
         self._label = WORKING
+        self._since = time.monotonic()
         with self.app.batch():
             spec = Status(label=self._text(), **self._look())
             self._status = self.app.live.add(spec, index=0)
@@ -41,6 +51,13 @@ class LiveRow:
         self._label = f"{WORKING} · {doing}" if doing else WORKING
         if self._status is not None:
             self._status.update(label=self._text())
+
+    def says_time(self, doing: str, seconds: float) -> bool:
+        """Whether its clock shows ``seconds`` beside ``doing``: it counts from the same
+        moment, and the terminal is wide enough for both."""
+        same = abs(time.monotonic() - self._since - seconds) <= SAME_SECONDS
+        line = " · ".join(p for p in (WORKING, doing, self._others) if p)
+        return same and cell_len(line) + CLOCK_CELLS <= self._cols()
 
     def instead(self, line: str = "") -> None:
         """Say ``line`` alone and stand still; empty: what it does again."""

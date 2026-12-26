@@ -16,7 +16,13 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terminal.ktui.remote import saved as saved_there
 from kohakuterrarium.terminal.ktui.asked.elsewhere import Next
-from kohakuterrarium.terminal.ktui.format import age, one_line, reason_line, who_is_in
+from kohakuterrarium.terminal.ktui.format import (
+    age,
+    one_line,
+    reason_line,
+    said_line,
+    who_is_in,
+)
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.said_search import SaidSearch, SavedEntry, said_in
 from kohakuterrarium.terminal.ktui.remote.servers import (
@@ -120,6 +126,11 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
+def _called(saved: SessionIndexEntry) -> str:
+    """What the list calls a session: the title as it was given, else what it is about."""
+    return one_line(saved.title, 60) or said_line(saved.shown, 60)
+
+
 def _entry(
     row: Row, seconds: float, known: CurrentEntries, waits: Mapping[str, int]
 ) -> SavedEntry:
@@ -146,7 +157,7 @@ def _entry(
         told = [to_decide_in_files(rows, elsewhere=bool(opened))]
     said = (
         count_to_decide(sum(told)),
-        one_line(saved.below, 60),
+        said_line(saved.below, 60),
         opened,
         given,
         who,
@@ -156,7 +167,7 @@ def _entry(
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
-        name=one_line(about, 60) or normalize_session_stem(path),
+        name=_called(saved) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
         kind=age(seconds),
         action=str(path),
@@ -194,7 +205,7 @@ def saved_name(session: str) -> str:
     entries = CurrentEntries(root)
 
     def fits(saved: SessionIndexEntry | None) -> bool:
-        said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
+        said = (saved.shown, _called(saved)) if saved else ()
         return wanted in map(_plain, said)
 
     mine = entries.of_user(files)
@@ -386,9 +397,8 @@ class Sessions:
         if store is None:
             shell.app.notify(say("this session is not saved"), "warning")
             return
-        parts = args.split(None, 1)
-        fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
-        rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
+        first, _, after = args.strip().partition(" ")
+        fmt, rest = (first, after) if first in SUPPORTED_FORMATS else ("md", args)
         source = shell.focused.agent
         agent = source.config.name
         name = normalize_session_stem(Path(getattr(store, "path", "session")))

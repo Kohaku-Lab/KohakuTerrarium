@@ -22,7 +22,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.
 - [Back up and move](back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](cost.md): what a session spends, and how to spend less.
-- [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Terminal commands](terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
 - [KT in scripts](scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.
 - [Raise a creature](raising-creatures.md): say in Studio what a creature shall do, try it, say what was wrong, run it.
@@ -90,6 +90,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Canvas](canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
 - [Proposals](proposals.md): answer what creatures ask, look at what they hand in and say what to change.
 - [Stickers](stickers.md): send them, let a Gems answer with one, and make a pack of your own.
+- [Voice](voice.md): speak into the message box, with a model of your own computer if you like, and have answers read aloud.
 - [Chat widgets](chat-widgets.md): inline UI, how a creature uses `canvas`, and widget renderers for packages.
 
 ## Learn from code

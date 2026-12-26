@@ -25,7 +25,7 @@ mirror the tree under `tests/unit/studio/` where a test maps to one module.
 studio/
 ├── studio.py                  Studio facade and the seven namespaces
 ├── facade_sessions.py  facade_persistence.py
-├── hooks.py  nodes.py  at_login.py  files.py  deploy.py  _runtime.py
+├── hooks.py  nodes.py  at_login.py  files.py  happenings.py  deploy.py  _runtime.py
 ├── catalog/                   packages, creatures, modules, builtins, introspection
 │   └── packages/              packages (installed list), aggregate, remote, scan
 ├── identity/                  settings, API keys, UI prefs, LLM and account identities
@@ -62,6 +62,7 @@ studio/
 │                              (see raising/README.md)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
+├── voice/                     what a user says and what is read to them (see voice/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
 │   │                          trace, policies, given_task (a task followed over a lost line)
@@ -73,7 +74,7 @@ studio/
     ├── sessions/              start, stopping, reading, ... ; changing/ = members, folder, wiring, configs
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     ├── files/                 actions (files.*: list, read, change, send), access, conversation
-    └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
+    └── attach/                chat, terminal, file_watch, input_ops, event_stream, gathered_text, pty/
 ```
 
 ## Node operations

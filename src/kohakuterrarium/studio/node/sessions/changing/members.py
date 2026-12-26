@@ -17,10 +17,13 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
 )
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.creature.looks import give_look
+from kohakuterrarium.terrarium.creature.looks import give_look, wear_look
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.shown_name import shown_name
+from kohakuterrarium.utils.deferred import deferred
+
+_made_of = deferred("kohakuterrarium.studio.raising.faces:made_of")
 
 
 async def add_creature(
@@ -184,12 +187,18 @@ async def rename_creature_op(
 
 
 @node_op("sessions.set_look")
-async def set_look_op(service: Any, *, creature_id: str, look: str) -> dict[str, str]:
-    """Show a creature with another look; ``look`` is the id of one there is."""
+async def set_look_op(
+    service: Any, *, creature_id: str, look: str, chosen: bool = True
+) -> dict[str, str]:
+    """Show a creature with another look; ``look`` is the id of one there is, and
+    ``chosen`` says that the user did that. ``made_of`` is for the host, which may keep the
+    picture for that too."""
     creature = service.engine.get_creature(creature_id)
-    await give_look(service.engine, creature, look)
+    await (give_look if chosen else wear_look)(service.engine, creature, look)
     return {
         "creature_id": creature.creature_id,
         "graph_id": creature.graph_id,
         "look": creature.look,
+        "name": creature.name,
+        "made_of": await asyncio.to_thread(_made_of, creature),
     }

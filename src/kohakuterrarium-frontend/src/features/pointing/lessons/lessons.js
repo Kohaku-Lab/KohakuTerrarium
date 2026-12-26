@@ -1,18 +1,18 @@
 /**
- * The short lessons on the pages, and what this user has seen of them.
+ * The short lessons on the pages.
  *
  * `lessons.json` of the server says which there are; `pointing` shows their steps. One opens
  * by itself (`useLesson`) once, for a user who was new when KT first asked, or asks them first
  * (`asks`, `LessonQuestion`); everybody has them at the `LessonEntry` of a page and in Settings.
  */
 
-import { reactive } from "vue"
 import { ElMessage } from "element-plus"
 
 import LESSONS from "../../../../../kohakuterrarium/studio/lessons/lessons.json"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { elementOf, isDialogOpen, isWriting, point, step } from "@/features/pointing/pointing"
 import { controlOf } from "@/features/pointing/controls"
+import { kept } from "@/features/pointing/lessons/kept"
 import { wanted } from "@/features/places/wanted"
 import { connectModel, followed, loadSetup, setup } from "@/state/setup/state"
 import { openPlace } from "@/features/places/places"
@@ -21,40 +21,9 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import api from "@/platform/api/api"
 import { onThisPhone } from "@/platform/device/phoneApp"
 import { useShellKind } from "@/platform/device/useShellKind"
-import { accountKey } from "@/platform/hosts/accountKey"
 import { useAuthStore } from "@/platform/hosts/auth"
 
 export { LESSONS }
-
-/** `isNew`: lessons may open by themselves. `way`: `creature` or `gem`, empty while not chosen. */
-export const kept = reactive({ of: "", isNew: false, way: "", seen: [], loaded: false })
-
-let asking = null
-
-/** Ask the server what this user has seen; once for every account. */
-export function loadKept() {
-  const of = accountKey("lessons")
-  if (kept.of === of) return asking || Promise.resolve()
-  Object.assign(kept, { of, isNew: false, way: "", seen: [], loaded: false })
-  const mine = api
-    .get("/lessons")
-    .then(({ data }) => {
-      if (kept.of === of) Object.assign(kept, { isNew: data.new, way: data.way, seen: data.seen })
-    })
-    // Without an answer nothing opens by itself.
-    .catch(() => {})
-    .finally(() => {
-      if (kept.of === of) kept.loaded = true
-      if (asking === mine) asking = null
-    })
-  return (asking = mine)
-}
-
-/** Remember what the user wants first; empty asks again. */
-export async function chooseWay(way) {
-  await api.post("/lessons/way", { way })
-  kept.way = way
-}
 
 const onPhone = () => useShellKind().kind.value === "touch"
 
@@ -71,7 +40,8 @@ export function hasLesson(id) {
   return needs !== "host" || useAuthStore().mayChangeHost
 }
 
-const creaturesIn = (session) => session?.creatures?.length || 0
+/** How many creatures `session` has; one that was not opened here has only their number. */
+const creaturesIn = (session) => session?.creatures?.length || session?.creature_count || 0
 
 /** The session on the shown tab. */
 function shownSession() {

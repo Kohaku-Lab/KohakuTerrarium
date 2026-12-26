@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.api.answers.errors import said_in_all
 from kohakuterrarium.api.routes.persistence.resume.absent import missed_sessions
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence.session_index.folding import (
@@ -12,6 +11,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import Part
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 
@@ -20,7 +20,8 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
     """Settle the ``stop_reason`` of listed sessions that were left as ``away``.
 
     A session a connected worker names is live; one it does not name ended without
-    being stopped, and may be on its way back; one that failed to come back says why in
+    being stopped, and may be on its way back. Until a worker that joined said what it
+    runs, its sessions are away; one that failed to come back says why in
     ``return_failed``. ``mirror`` tells the file of each
     running session. A row of a team is settled by its parts.
     """
@@ -30,9 +31,14 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
         return
     record = record_of(service)
     listed = record.listed
+    # It is back, and did not say yet what it runs.
+    greeted = record.joining - listed
+    returns = record.returns
+    settling = returns.settling if auto_resume_enabled() else ()
+    due = {(n, one) for n in settling for one in returns.still_coming(n)}
     coming = {
         (node, normalize_session_stem(mirror.path_of(graph_id)))
-        for node, graph_id in record.returns.coming
+        for node, graph_id in returns.coming | due
     }
     failed = {
         (node, normalize_session_stem(mirror.path_of(graph_id))): why
@@ -48,13 +54,15 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
         place = (node, row.get("name"))
         if row.get("stop_reason") == run_state.STOP_AWAY and node in listed:
             row["stop_reason"] = None if place in running else run_state.STOP_CRASH
+        elif row.get("stop_reason") == run_state.STOP_CRASH and node in greeted:
+            row["stop_reason"] = run_state.STOP_AWAY
         if row.get("stop_reason") not in open_ends:
             continue
         if place in coming and node in listed:
             row["stop_reason"] = run_state.STOP_COMING
         if place in failed:
             why = failed[place]
-            row["return_failed"] = why.told() | {"said": said_in_all(why.error)}
+            row["return_failed"] = why.told()
     for row in rows:
         judge(row)
 

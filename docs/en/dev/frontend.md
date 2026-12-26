@@ -14,12 +14,13 @@ tree, store design, WebSocket protocols, and how to add a view.
 ## Dev loop
 
 Source lives in `src/kohakuterrarium-frontend/`. Built output lands in
-`src/kohakuterrarium/web_dist/` (configured in `vite.config.js:48`),
+`src/kohakuterrarium/web_dist/` (configured in `vite.config.js`),
 where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
 ```bash
-# Dev server (hot reload, points at the Python API via proxy)
+# Dev server (hot reload, points at the Python API via proxy; `-- --host 0.0.0.0` at the end
+# lets a phone on your network open it, and the API with it)
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
@@ -37,12 +38,15 @@ When distributing KT, run `npm run build` so `web_dist/` is populated
 before `pip install -e .` or packaging. The Python side ships the
 built bundle as part of the installed package.
 
+The graph page and the diagrams of Mermaid lay out with ELK. The build gives both the same one
+(`platform/elk/inWorker.js`), which works in a worker, so its file is there once.
+
 ## Stack
 
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
   composition API for canvas/palette)
-- **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
+- **Vite** with UnoCSS, unplugin-auto-import,
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
@@ -111,6 +115,13 @@ Of a conversation that goes on for hours the page holds the newest part (`featur
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
 
+A history that is read while the conversation goes on may come late. What decides is the order in the log, not which answer
+came last: a live frame carries its place there (`log_position`), a read says up to which place it reaches (`live.position`),
+and one that does not reach to the frame shown last is not placed but asked for again (`features/chat/store/history/upToDate.js`).
+A change without a place in the log, which the page made itself, is noted with `_changedHere(tab)`. What was done here and is not
+in the log yet (an answer, a message, the state of a widget) lies over every history until the server has it. So a handler of a
+new kind of frame needs no care of its own; a new action of the page that changes rows calls `_changedHere`.
+
 What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
@@ -135,11 +146,15 @@ Scrolling up a long conversation stays smooth because a row that did not change 
 - What the list itself asks of every row at each drawing goes through `rowFacts`, which reads a message once until it
   changes.
 - One batch of rows is mounted between two frames, a smaller one on a slow computer. While the reader scrolls up, rows
-  far below leave as others come; once they rest, those far away on either side leave a few in each frame.
+  far below leave as others come, on a slow computer in a frame of their own; once they rest, those far away on either side leave a few in each frame.
 - An older page is replayed before it is shown (`readyOlderHistory`), in parts with frames between them. It counts only
   for the records and the branches it was made from: after a change, putting the page in replays it again.
 - A row is contained (`.kt-conversation-row`), so rows that come above it only move it. A part of a row that covers the
   whole page has to be named in that rule.
+
+A text field that grows with its text has `field-sizing: content`, and `platform/keyboard/fitToText.js` for browsers
+that do not know it. Never make the field small to measure it: the view above gets taller for that moment, the browser
+moves it, and the conversation takes that for a reader who scrolls up and stops following the answer.
 
 ## Where a file goes
 
@@ -150,6 +165,24 @@ All folders stand in one order, in `src/structure.json`. A folder imports its ow
 it, so no two features import each other. A feature that has to show a part of a later one gets it from its caller, or
 from the shell at the start. A folder holds at most 20 files without tests. `src/structure.test.js` checks both; its
 message says what to do with a wrong import.
+
+## Browsers that are too old
+
+A small script in `index.html` asks for what the page cannot do without and an old browser lacks: `Array.findLast`
+(Chrome 97, Firefox 104) and lookbehind in regular expressions (Safari 16.4). Where one is missing, or the page's own
+code cannot be read, it loads `public/old-browser.js`, which says so. Both are JavaScript of 2009 and use nothing of the
+page. When the first screen or a conversation begins to need something newer, add it to that script, and raise `OLDEST`
+in `BrowserPart.java` of the Android app.
+
+## Small endless animations
+
+A ring that turns or a line that breathes costs what the window costs each time it is drawn. What stands as long as
+something works therefore goes in steps, 30 a second, and all of them step at the same moments:
+`platform/device/inStep.js` has each one begin on a beat of 1/30 s. A new one takes `steps()` with one step for each
+1/30 s of its duration (1 s: `steps(30)`). What is seen only for a moment, or goes a way of many px, stays smooth.
+
+A drawn loop keeps the times its pictures were drawn with: never round them to a beat, one would see it stumble
+(`features/looks/figure/clock.js`).
 
 ## Sizes of text
 
@@ -174,6 +207,40 @@ has the class `kt-pane`; inside it `narrow:` (below 48 rem) and `tight:` (below 
 and on a phone. A script asks `useNarrow(element, rem)` in `design/split/`; a side panel that folds by itself uses
 `useSidePanel`. A dialog or menu of a page with `kt-pane` goes to `body`: older browsers place `position: fixed`
 inside the pane.
+
+## A page the user made larger
+
+The size of the whole page is `zoom` on `<html>` (`platform/device/pageZoom.js`). A browser still measures `vh`, `vw`,
+the safe areas and `@media` by the screen and then enlarges what comes of it, so `100dvh` at 1.5 would end half a
+screen below the edge. Everything is therefore written as if there were no zoom, and the build measures it by the
+page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
+
+| Written | Built |
+| --- | --- |
+| `60dvh`, `90vw` | `calc(60 * var(--kt-vh))`, `calc(90 * var(--kt-vw))` |
+| `env(safe-area-inset-top)` | the same, divided by `--kt-zoom` |
+| `@media (max-width: …)` | `@container kt-screen (…)`; that container is `<html>` |
+
+- The build does not see a size in a script or in the `width` of a dialog: there use `%`, `ownScreen()`, or
+  `/ var(--kt-zoom, 1)`. `pageScreen.test.js` finds what was forgotten.
+- `innerWidth`, `clientX` and `getBoundingClientRect()` are pixels of the screen, a style is pixels of the page:
+  `ownPx()` and `ownRect()` turn the one into the other.
+- Vue Flow takes a pixel of the screen for one of its canvas. Its element stands without the zoom, and its own zoom
+  holds both; `useOwnFlow` (`design/dom/ownFlow.js`) gives its picture in pixels of the page. Use it, not `useVueFlow`,
+  for anything that reads or sets that picture.
+- `useShellKind` lays the page out for the room it has. Which of the two sizes counts, that of a phone or that of a
+  desktop (`phoneSized`), follows from the screen alone, or the choice would change itself.
+- The touch shell does not mean a finger. The user may choose it anywhere (`tablet`: two columns from 640 px on, 320 for
+  each; `compact`: always one). Ask `columns` for the room and `pointer: coarse` for the size of what is pressed. What a
+  finger does by holding or pulling, a mouse needs too: a right-click, a button.
+- A box where one writes to a creature gives its keys to `isSendKey(event)` of `platform/keyboard/send/useSendKey.js` and
+  never judges Enter itself. `realKeyboard.js` there tells a real keyboard from one on the screen: on Android by the
+  `code` of the event, elsewhere by the height a keyboard on the screen takes and by how long a key stays down. The
+  layout has no part in it.
+- A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
+  without their names (`useWordsFit`).
+- In the row below the message the name of the model is cut last: the options of the model, the words of the other
+  buttons and the provider go first, in this order, one by one (`useGiveWay`).
 
 ## Lines of a page
 
@@ -221,11 +288,19 @@ is chosen by `aria-pressed`.
 
 A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
 
+## One picture, large
+
+Every place that shows one picture large lets the user look into it in the same way: wheel, pinch, click,
+double tap, drag and keys are in `platform/links/pictureZoom.js`. A panel uses
+`features/pictures/PictureView.vue`; over the whole page it is `openImageLightbox()` of
+`platform/links/imageLightbox.js`. A field for an answer in words is `features/questions/AnswerField.vue`.
+
 ## WebSocket protocols
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
-start/done, token usage, session info, compaction events.
+start/done, token usage, session info, compaction events. The page opens it with `?groups=1`: frames that are ready together
+come as one message, `{type: "frames", frames: [...]}`, and are taken one after the other (`_takeFrame`).
 
 Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,

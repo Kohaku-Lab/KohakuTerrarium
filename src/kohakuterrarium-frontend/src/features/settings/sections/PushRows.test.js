@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   delete navigator.standalone
+  delete window.KohakuBridge
   delete navigator.serviceWorker
 })
 
@@ -52,6 +53,41 @@ describe("PushRows", () => {
     expect(page.find("[data-push-row]").text()).toMatch(words)
     // Only where another address helps is there a way to it.
     expect(page.find("[data-push-remote]").exists()).toBe(lacks.isSecureContext === false)
+  })
+
+  it("leaves it to the row above in the app of a phone, and lists the other devices", async () => {
+    browser({ PushManager: null })
+    window.KohakuBridge = { place: () => "{}" }
+    const page = mounted()
+    await flushPromises()
+    expect(page.find("[data-push-row]").exists()).toBe(false)
+    expect(page.find("[data-push-device]").text()).toContain("Pixel")
+  })
+
+  /** The app of a phone as the page sees it; `asked` is what the page wanted of it. */
+  function phone(notices, registered) {
+    const asked = []
+    const hand = (what, json) => {
+      asked.push([what, JSON.parse(json)])
+      if (what === "noticesOn")
+        queueMicrotask(() =>
+          window.dispatchEvent(
+            new CustomEvent("kt-hand", { detail: { what: "registered", detail: registered } }),
+          ),
+        )
+      return JSON.stringify(what === "can" ? { notices } : {})
+    }
+    window.KohakuBridge = { place: () => "{}", hand }
+    return asked
+  }
+
+  it("leads to the settings of Android once the user has refused there", async () => {
+    browser({ PushManager: null })
+    phone("denied")
+    const page = mounted()
+    await flushPromises()
+    await page.find("[data-push-allow]").trigger("click")
+    expect(page.props("allow")).toHaveBeenCalled()
   })
 
   it("lists the other devices with their trouble and switches one off", async () => {
@@ -94,5 +130,21 @@ describe("PushRows", () => {
     const page = mounted()
     await flushPromises()
     expect(page.find("[data-push-switch]").exists()).toBe(false)
+  })
+
+  // Last: from here on the page keeps it renewed.
+  it("switches the app of a phone on with the address it has, also without https", async () => {
+    browser({ isSecureContext: false, PushManager: null })
+    const given = { endpoint: "https://fcm.example/1", keys: { p256dh: "p", auth: "a" } }
+    const asked = phone("granted", given)
+    const page = mounted()
+    await flushPromises()
+    await page.find("[data-push-switch]").trigger("click")
+    await vi.waitFor(() =>
+      expect(api.request.mock.calls.some(([one]) => one.method === "put")).toBe(true),
+    )
+    const [{ data }] = api.request.mock.calls.find(([one]) => one.method === "put")
+    expect(data).toMatchObject({ ...given, answers: true, works: true, preview: true })
+    expect(asked).toContainEqual(["noticesOn", { key: "k" }])
   })
 })

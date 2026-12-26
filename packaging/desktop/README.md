@@ -78,7 +78,7 @@ restart behavior and validation boundaries.
 ```
 python packaging/desktop/stage_runtime.py --platform win-x64 --release-dir <dir with kohakuterrarium-*.tar.zst>
 cd packaging/desktop/src-tauri
-cargo tauri build        # or: cargo build  (development)
+node ../../../src/kohakuterrarium-frontend/node_modules/@tauri-apps/cli/tauri.js build   # after npm ci there; or: cargo build  (development)
 ```
 
 `--stamp-version` writes the project's numeric core version into `tauri.conf.json`.
@@ -121,15 +121,24 @@ downloads the advertised build, which verifies its signature; the report's
 tauri.updater.conf.json --config <{"version": "9.9.9"}>`), publish it with
 `updater_manifest.py` on a local HTTP server, and build the shell with an override
 config that points `plugins.updater.endpoints` there and sets
-`dangerousInsecureTransportProtocol`.
+`dangerousInsecureTransportProtocol`. A dry run of `release.yml` builds such a shell with the
+inputs `update_feed` (that address) and `version` (one below the version it is to find); nothing
+that is published can have it.
 
 ## Updates
 
 The shell updates itself from `latest.json` on the latest stable release, signed
 with the key whose public half is in `tauri.conf.json`. The private half is the
 `TAURI_SIGNING_PRIVATE_KEY` repository secret; builds without it produce unsigned
-installers and no updater artifacts. The Python runtime updates separately through
+installers and no updater artifacts. On macOS the job `sign-macos-updater` uses it. The Python runtime updates separately through
 the launcher.
+
+### The template of setup.exe
+
+`nsis-hooks.nsh` and `nsis-english.nsh` are parts of the template in `@tauri-apps/cli`, whose version
+`package.json` of the page names; build with that one, not with the newest. Another version can have other hooks,
+functions and variables. `tests/unit/packaging/nsis/` holds the template in use, and a test compares the
+names. For a new version put its `installer.nsi` there and try both installers over each other again.
 
 ### Where Windows installs to
 
@@ -137,15 +146,37 @@ the launcher.
 their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
 `setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
 (`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
-(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+(`msi-hooks.wxs`).
+
+KT is installed once, whichever of the two brings it. The `.msi` runs the uninstaller of `setup.exe` before
+it copies files (`KtRemoveSetup`) and installs into its folder. `setup.exe` has the `.msi` removed: with
+windows on Tauri's page about an installed app, without them in `KT_REMOVE_MSI`, where Windows asks for the
+rights of an administrator unless setup has them.
 
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
-and `bootstrap/` with the libraries of packages in them. An update does neither.
+and `bootstrap/` with the libraries of packages in them. An update does neither: before it copies files, setup
+ends the server of `kt serve start` and the workers, which run from `python/` and hold its files
+(`before-install` in `installer.ps1`), and starts them again afterwards: the workers and the server of a login by
+their own start, one of `kt serve start` with the options in the server's own file
+(`save-servers`, `start-servers`). A server that does not run then is named in the last window. The `.msi` does the
+same with the same script (`KtPause`, `KtGoOn`), and names such a server in the Application log. An app that is open saves
+its sessions and closes in both, so that its creatures go on at the next start. `setup.exe` asks first and has the
+Restart Manager of Windows tell it. The `.msi` asks it by the event of `src/os/stop.rs`, before Windows looks for files in
+use: there Windows would end the app's Python together with its window. Either way the app has 30 seconds. Setup asks before it
+ends anything, so that Cancel changes nothing, and an installation that fails later starts again what it ended
+(`.onInstFailed`, `KtGoOnCancelled`, `KtGoOnFailed`). An uninstaller that
+another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
+are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
+`setup.exe` holds (`KT_REPLACING`) from its first window on (`KtGuiInit`). Commands and starts that name the
+folder of the old KT follow the app at its next start (`refresh_installed_shims`, `hosting/at_login/moved.py`).
 
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
 next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
-before that sign-in is not touched. `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. The `.msi` leaves
+before that sign-in is not touched. The uninstaller of `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. Where setup
+replaces files without it, the message of NSIS about a file in use names the KT that is open (`KtOpen`). With `/S`
+setup closes that KT, as Windows does for a silent `.msi`. What `/S` and `/P` have to say is in the Application log of
+Windows, under the source `Application`, for they have no last window. The `.msi` leaves
 that to the dialog of Windows; its silent uninstall closes what is open, which only a property of the whole
 package could change, for updates too.
 
@@ -154,7 +185,7 @@ package could change, for updates too.
 The installers, the terminal runtime and the release trees must have the same minor version of
 Python; the builds stop when they differ. Change together:
 
-- `python-runtime.json`: `python`, `tag`, and the wheel of `cpp_runtime`, which is named after it;
+- `python-runtime.json`: `python`, `tag`, `sha256` (from the `SHA256SUMS` of that release), and the wheel of `cpp_runtime`, which is named after it;
 - `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
   of the artifacts that later jobs download.
 
@@ -213,6 +244,39 @@ puts all five into the repository; `--renew` does it once a year for the certifi
 `APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` can stand in
 for the three `APPLE_API_*` ones. Developer ID certificates are valid for one year; builds
 warn during the last 30 days. Apps signed before the end stay valid.
+
+### On a Mac of our own
+
+A dry run started by hand from `main` can sign on a Mac of our own instead of GitHub's: the
+input `mac_sign` is the label of its runner. It has the two jobs with the Apple secrets,
+`build-macos-release-tree` and `build-macos-desktop`, and no other. The key of the updater
+does not go there: `sign-macos-updater` signs the archive on a machine of GitHub's. What a
+release publishes is always signed on GitHub's.
+
+Certificate, keychain and key are temporary files. `signing.py` removes them when it ends, and
+`signing.py clean`, a step that also runs after a cancel, what a build that was cut off left.
+The part `signing` of `mac-trial.yml` tries this with a root, an intermediate and a certificate
+made for the run.
+
+`codesign` needs every certificate up to Apple's root. macOS has the root, and GitHub's Macs also
+have the ones between, but a new Mac does not. Therefore `macos/apple/` holds both intermediates
+that Apple publishes (G1 until February 2027, G2 until 2031), and `signing.py` checks their
+SHA-256 and imports them beside the certificate. The keychain goes into the list of the account
+and not of `HOME`, because the service that builds the chain reads only that one. Before the
+first file a small one is signed, and an error there says what is missing.
+`security verify-cert` cannot take its place: it accepts a chain that `codesign` cannot build.
+
+### When Apple takes long
+
+The app and then the disk image go to Apple's notary service, one after the other: the app gets
+its ticket before the image is built around it, so that a Mac without a network finds one after
+the image is ejected. An answer can take minutes or hours. The two have five hours together on
+GitHub's Macs and 125 minutes on a Mac of our own. The rest of a release does not wait for them.
+
+After that the job fails and names Apple's number of the submission. Apple goes on checking, and
+the signed files are kept in the artifact `macos-at-apple`: "Re-run failed jobs" of the same run
+asks for the answer to that number, attaches the ticket and goes on. Nothing is submitted a second
+time. Only a file that Apple refused is not taken up again.
 
 ### What is signed
 

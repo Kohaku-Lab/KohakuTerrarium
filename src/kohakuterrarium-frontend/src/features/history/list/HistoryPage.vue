@@ -56,14 +56,14 @@
       </div>
       <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
 
-      <TeamsHere v-if="teamsHere" :project-id="project" class="kt-v2-card overflow-hidden" />
+      <TeamsHere v-if="teamsHere.length" :teams="teamsHere" class="kt-v2-card overflow-hidden" />
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
         <span class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("sessions.failedTitle") }}</span>
         <span class="kt-text-caption text-warm-500">{{ error }}</span>
         <button type="button" :class="GHOST" @click="fetchSessions(true)"><span class="i-carbon-renew" />{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center kt-text-body text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
-      <div v-else-if="!rows.length && (away || !teamsHere)" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
+      <div v-else-if="!rows.length && (away || !teamsHere.length)" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
         <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : away ? t("marks.count", { n: away }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="filtered && !reading && !unread" class="kt-text-caption text-warm-500" data-test="history-covers">{{ t("find.covers") }}</span>
         <span v-if="filtered && !reading && away" class="kt-text-caption text-warm-500 tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</span>
@@ -89,7 +89,7 @@
                 <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" :title="t('marks.pinned')" data-test="history-pinned" />
                 <span v-if="r.hidden" class="shrink-0 kt-text-micro px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" data-test="history-hidden">{{ t("marks.hidden") }}</span>
-                <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
+                <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="statusHint(r, t)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(r, t) }}</span></span
                 >
                 <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
@@ -184,7 +184,7 @@ import { markEntries } from "@/features/history/list/markEntries"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { awayOn, groupByProject, machineText, whenLabel } from "@/state/sessions/saved/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
-import { statusText } from "@/features/history/list/statusText"
+import { statusHint, statusText } from "@/features/history/list/statusText"
 import { useIndexReading } from "@/state/sessions/saved/useIndexReading"
 import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import TeamsHere from "@/features/history/list/TeamsHere.vue"

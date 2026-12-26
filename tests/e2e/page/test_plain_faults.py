@@ -11,6 +11,10 @@ Then they open a session: the tab they are on has one colour with what lies
 under it, however wide the column at the left is, and in no width of the window
 does the bar change by itself or cut the name.
 
+At a computer they choose the layout of a tablet in the settings: the list stays beside what
+is open, a mouse and the keys reach all of it, also after the page is loaded again. On a phone
+the same choice is one column until the phone is turned.
+
 On a tablet they choose the layout of the desktop: in the sidebar, the lab, the tabs,
 the menus and the rows of the tools there is nothing too small for a finger, and what
 a mouse gets by a right-click has a button.
@@ -35,6 +39,7 @@ SHOWN = 30_000
 SETTINGS = [
     "appearance",
     "notifications",
+    "voice",
     "startup",
     "remote",
     "providers",
@@ -135,6 +140,18 @@ BAR = """(header) => new Promise((done) => {
 })"""
 
 
+# How wide an element is at once after it got 32 px more.
+GROWN = """() => {
+  const one = document.body.appendChild(document.createElement("span"))
+  one.style.cssText = "position: absolute; padding: 0"
+  const before = one.offsetWidth
+  one.style.padding = "0 16px"
+  const grown = one.offsetWidth - before
+  one.remove()
+  return grown
+}"""
+
+
 def _seam(page) -> list[tuple]:
     """The colours above and below the foot of the active tab, where they differ."""
     tab = page.locator(f"{HEADER} [role=tab][aria-selected=true]")
@@ -167,6 +184,7 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
         page.locator("[draggable]", has_text="clerk").click()
         bar = page.locator(HEADER)
         bar.wait_for()
+        assert page.evaluate(GROWN) == 32, "with less motion a change is there at once"
 
         seams = {}
         for column in (180, 320, 520):
@@ -216,6 +234,174 @@ TOO_SMALL = """(part) => {
   }
   return small
 }"""
+
+
+def test_the_layout_of_a_tablet_can_be_chosen_everywhere(tmp_path, browser):
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\n", encoding="utf-8"
+    )
+    with Kt(tmp_path, [{"response": "I am here."}]).serve() as server:
+        started = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(creature)},
+        )
+        row = f"[data-test=lab-session-{started['session_id']}]"
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900}, locale="en-US"
+        )
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/appearance")
+        layout = page.locator("[data-test=settings-layout]")
+        layout.get_by_role("button", name="Tablet").click()
+
+        # The settings stay open, the list of sessions stands beside them.
+        listed = page.locator("[data-test=touch-list]")
+        listed.wait_for()
+        page.locator("[data-test=touch-nav-dashboard]").click()
+        page.locator(row).click()
+        page.locator("textarea:visible").fill("Hello")
+        page.keyboard.press("Enter")
+        page.get_by_text("I am here.").first.wait_for()
+
+        # Under the mouse the open row stays one surface, from edge to edge.
+        def edges():
+            box = page.locator(f"div:has(> {row})").bounding_box()
+            return [
+                page.screenshot(
+                    clip={"x": x, "y": box["y"] + 8, "width": 1, "height": 1}
+                )
+                for x in (box["x"] + 4, box["x"] + box["width"] - 4)
+            ]
+
+        page.mouse.move(1000, 300)
+        left, right = edges()
+        assert left == right
+        for part in (row, f"{row} + [data-test=lab-session-more]"):
+            page.locator(part).hover()
+            over_left, over_right = edges()
+            assert over_left == over_right != left
+        page.locator(row).click(button="right")
+        page.locator("[role=dialog]").wait_for()
+        page.keyboard.press("Escape")
+        page.locator("[role=dialog]").wait_for(state="detached")
+
+        grip = page.locator("[data-test=touch-list-grip]")
+        before = listed.bounding_box()["width"]
+        grip.focus()
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        wider = listed.bounding_box()["width"]
+        assert wider > before
+        page.keyboard.press("Control+k")
+        page.keyboard.type("Open Terminal")
+        page.get_by_text("Open Terminal").last.wait_for()
+        page.keyboard.press("Escape")
+        page.locator("[data-test=palette-input]").wait_for(state="hidden")
+
+        # The window that closed takes its step out of the history first.
+        page.wait_for_timeout(300)
+        page.reload()
+        listed.wait_for()
+        assert listed.bounding_box()["width"] == wider
+        assert not page.locator(".kt-macro-shell").count()
+        context.close()
+
+        phone = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = phone.new_page()
+        page.set_default_timeout(SHOWN)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/appearance")
+        layout = page.locator("[data-test=settings-layout]")
+        usual = layout.inner_text()
+        layout.get_by_role("button", name="Tablet").tap()
+        page.wait_for_function(
+            "(was) => document.querySelector('[data-test=settings-layout]').innerText !== was",
+            arg=usual,
+        )
+        assert not page.locator("[data-test=touch-list]").count()
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.locator("[data-test=touch-list]").wait_for()
+        assert layout.inner_text() == usual
+        page.locator("[data-test=phone-layout-return-icon]").tap()
+        page.locator("[data-test=touch-list]").wait_for(state="detached")
+        phone.close()
+    assert errors == []
+
+
+def test_enter_does_what_its_keyboard_and_the_settings_say(tmp_path, browser):
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\n", encoding="utf-8"
+    )
+    answers = [{"response": f"Answer number {n}."} for n in range(1, 6)]
+    with Kt(tmp_path, answers).serve() as server:
+        started = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(creature)},
+        )
+        context = browser.new_context(
+            viewport={"width": 1100, "height": 720},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        words = page.locator("textarea:visible")
+
+        def write(text: str, held: int) -> None:
+            for letter in text:
+                page.keyboard.press(letter, delay=held)
+
+        # The layout for a finger, with a real keyboard: its keys stay down for a moment.
+        page.goto(f"{server.url}/?open=session/{started['session_id']}")
+        page.locator("[data-test=touch-list]").wait_for()
+        words.tap()
+        write("ab", 60)
+        page.keyboard.press("Shift+Enter", delay=60)
+        write("c", 60)
+        assert words.input_value() == "ab\nc"
+        page.keyboard.press("Enter", delay=60)
+        page.get_by_text("Answer number 1.").first.wait_for()
+        assert words.input_value() == ""
+
+        # Keys that are down and up at once are those of a keyboard on the screen.
+        write("de", 0)
+        page.keyboard.press("Enter")
+        write("f", 0)
+        assert words.input_value() == "de\nf"
+        page.keyboard.press("Control+Enter")
+        page.get_by_text("Answer number 2.").first.wait_for()
+        assert words.input_value() == ""
+
+        page.goto(f"{server.url}/?open=settings/appearance")
+        enter = page.locator("[data-test=settings-enter]")
+        enter.get_by_role("button", name="New line").tap()
+        page.goto(f"{server.url}/?open=session/{started['session_id']}")
+        page.get_by_text("Answer number 2.").first.wait_for()
+        words.tap()
+        write("g", 60)
+        page.keyboard.press("Enter", delay=60)
+        write("h", 60)
+        assert words.input_value() == "g\nh"
+        page.keyboard.press("Control+Enter", delay=60)
+        page.get_by_text("Answer number 3.").first.wait_for()
+        assert not page.get_by_text("Answer number 4.").count()
+        context.close()
+    assert errors == []
 
 
 def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):

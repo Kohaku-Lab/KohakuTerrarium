@@ -6,7 +6,7 @@
     <template v-else>
       <TrialFolder :folder="here.works_in" :apart="here.apart" :disabled="resting" @pick="raised.workIn" />
       <button v-for="one in here.wakes" :key="`${one.creature || ''}/${one.id}`" type="button" :class="TOOL" :title="t('raise.wakes.rests')" :disabled="resting" :data-test="`raise-wake-${one.id}`" @click="raised.wake(one.id, one.creature)">
-        <span class="i-carbon-alarm shrink-0" aria-hidden="true" />{{ t("raise.wakes.now", { time: clockTime(one.at) }) }}<template v-if="one.creature"> · {{ one.creature }}</template>
+        <span class="i-carbon-alarm shrink-0" aria-hidden="true" />{{ one.when ? t("raise.wakes.nowAs", { when: timeText(one.when, t) }) : t("raise.wakes.now", { time: clockTime(one.at) }) }}<template v-if="one.creature"> · {{ one.creature }}</template>
       </button>
       <span class="flex-1" />
       <span v-if="here.session_id && !here.current && !here.fault" class="min-w-0 truncate kt-text-caption text-warm-500" data-test="raise-note">{{ t("raise.talk.later") }}</span>
@@ -19,6 +19,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { timeText } from "@/features/triggers/timeText"
 import { useI18n } from "@/platform/i18n/i18n"
 import { clockTime } from "@/platform/time/clockTime"
 

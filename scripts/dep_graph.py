@@ -23,11 +23,14 @@ Notes:
   ``sys.stdlib_module_names``. Allowed cases (with reasons) live in
   ``scripts/dep_graph_allowlist.json``. Module-level ``__getattr__`` is a
   Python language feature, not a real lazy import — auto-exempt.
+- Every module of a third party that src/ names has to be there after a plain
+  installation, or be known as one that may be missing (``check_declared``).
 """
 
 import argparse
 import ast
 import json
+import re
 import sys
 import tomllib
 from collections import defaultdict
@@ -36,6 +39,7 @@ from pathlib import Path
 ROOT = Path("src/kohakuterrarium")
 PKG = "kohakuterrarium"
 PYPROJECT = Path("pyproject.toml")
+POSTCREATE = Path("packaging/android/postcreate.py")
 ALLOWLIST_PATH = Path("scripts/dep_graph_allowlist.json")
 LAYERS_PATH = Path("scripts/dep_graph_layers.json")
 # More modules than this in one folder need a reason in LAYERS_PATH.
@@ -56,8 +60,11 @@ DIST_TO_TOP = {
     "pyyaml": "yaml",
     "ruamel.yaml": "ruamel",
     "python-dotenv": "dotenv",
+    "python-xlib": "Xlib",
+    "pysocks": "socks",
+    "markdown-it-py": "markdown_it",
+    "opentelemetry-api": "opentelemetry",
     "gitpython": "git",
-    "uvicorn": "uvicorn",
     "pywebview": "webview",
     "pywinpty": "winpty",
     "discord.py": "discord",
@@ -66,58 +73,93 @@ DIST_TO_TOP = {
 }
 
 
-# Imports that the linter accepts even though they aren't in pyproject:
-# stdlib-but-platform-only and de-facto optional/transitive backends.
-PLATFORM_OPTIONAL = {
-    "AppKit",
-    "Cocoa",
-    "Foundation",
-    "objc",
-    "fcntl",
-    "pty",
-    "termios",
-    "winreg",
-    "watchfiles",
-    # What dulwich connects through.
-    "urllib3",
+# Modules of the standard library that only some systems have.
+PLATFORM_STDLIB = {"fcntl", "pty", "termios", "winreg"}
+
+# Modules that no requirement of pyproject.toml names, and where they come from.
+FROM_ELSEWHERE = {
+    "AppKit": "pyobjc, which pywebview has on macOS",
+    "PyObjCTools": "pyobjc, which pywebview has on macOS",
+    "System": "pythonnet, which pywebview has on Windows",
+    "cua_driver": "KT puts it into its config folder when the user asks for it",
+    "duckduckgo_search": "the former name of ddgs",
+    "gi": "the packages of a Linux desktop",
+    "java": "Chaquopy, the Python of the Android app",
+    "onnxruntime": "on a creature's screen, for reading its text",
+    "tomllib": "the standard library from Python 3.11 on",
+    "watchfiles": "uvicorn[standard], but not on Android",
+    "zstandard": "the desktop and the phone app",
 }
+
+# The parts of KT that cannot be imported without a module that may be missing, and which
+# one. Whoever uses such a part imports it in a function and looks first what is there.
+PARTS_FOR = {
+    "computer.linux.hand": "Xlib",
+    "llm.litellm_provider": "litellm",
+    "serving.desktop.titlebar": "System",
+    "terminal.ktui": "kohakutui",
+    "terminal.launch.ktui": "kohakutui",
+    "terminal.launch.ktui_remote": "kohakutui",
+}
+
+DECLARED_HELP = """
+  Every installation needs it?          Name it in the dependencies of pyproject.toml.
+  Only who asks for something needs it? Name it in an extra, import it inside
+                                        try/except ImportError and say what is missing.
+  A whole part of KT is made with it?   Add the part to PARTS_FOR in scripts/dep_graph.py.
+  It comes from somewhere else?         Say from where in FROM_ELSEWHERE there."""
+
+# The extra for working on KT: nothing of it is there for a user.
+DEV_EXTRA = "dev"
 
 
 # Dependency classification
 
 
-def _spec_to_top(spec: str) -> str:
-    """Map a dependency specifier to its importable top-level module."""
-    name = spec.split(";")[0].split("[")[0]
-    for sep in ("==", ">=", "<=", "~=", "!=", ">", "<"):
-        if sep in name:
-            name = name.split(sep, 1)[0]
-    name = name.strip().lower()
+def _top_of(requirement: str) -> str:
+    """The importable top-level module of a distribution."""
+    name = re.match(r"[\w.-]+", requirement).group().lower()
     return DIST_TO_TOP.get(name, name.replace("-", "_"))
 
 
 def load_dependencies() -> tuple[set[str], set[str]]:
-    """Return (required_top_levels, optional_top_levels)."""
-    if not PYPROJECT.exists():
-        return set(), set()
-    data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    proj = data.get("project", {}) or {}
-    required = {_spec_to_top(s) for s in proj.get("dependencies", []) or []}
-    optional: set[str] = set()
-    for group in (proj.get("optional-dependencies") or {}).values():
-        for s in group:
-            optional.add(_spec_to_top(s))
-    return required, optional
+    """Return (required_top_levels, optional_top_levels).
+
+    Required is what every installation has. What only some systems get, and what the
+    Android app goes without, is optional like the extras.
+    """
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    base = project["dependencies"]
+    some = {_top_of(one) for one in base if ";" in one}
+    some |= {_top_of(name) for name in _dropped_on_android()}
+    extras = {
+        _top_of(one)
+        for extra, group in project["optional-dependencies"].items()
+        for one in group
+        if extra != DEV_EXTRA and _top_of(one) != PKG
+    }
+    required = {_top_of(one) for one in base} - some
+    return required, (some | extras) - required
+
+
+def _dropped_on_android() -> tuple[str, ...]:
+    """The distributions that the build of the Android app leaves out."""
+    for node in ast.parse(POSTCREATE.read_text(encoding="utf-8")).body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "_ANDROID_DROP_PACKAGES"
+        ):
+            return ast.literal_eval(node.value)
+    raise LookupError(f"{POSTCREATE.as_posix()} has no _ANDROID_DROP_PACKAGES")
 
 
 def classify(root: str, required: set[str], optional: set[str]) -> str:
     """Classify an imported root by project dependency policy."""
     if root == PKG:
         return "internal"
-    # Platform-only (incl. stdlib platform modules like fcntl/pty/termios):
-    # check before generic stdlib so a POSIX-only stdlib import is treated
-    # as optional-platform rather than an unguarded stdlib violation.
-    if root in PLATFORM_OPTIONAL:
+    # Before the standard library, which names these on every system.
+    if root in PLATFORM_STDLIB or root in FROM_ELSEWHERE:
         return "optional-platform"
     if root in sys.stdlib_module_names:
         return "stdlib"
@@ -245,13 +287,13 @@ def extract_imports(tree: ast.AST, from_mod: str, file_path: Path) -> list[dict]
     return facts
 
 
-# Marks an import written as ``deferred("package.module:name")`` or
-# ``deferred_module("package.module")``.
+# Marks an import written as ``deferred("package.module:name")``,
+# ``deferred_module("package.module")``, or, of others, ``import_module("module")``.
 DEFERRED = "<deferred>"
 
 
 def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
-    """The modules that ``utils.deferred`` imports at the first use of a name."""
+    """The modules that are imported by a written name when they are needed."""
     return [
         {
             "from_mod": from_mod,
@@ -261,16 +303,23 @@ def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
             "in_function": DEFERRED,
             "try_import_error": False,
             "file": file,
-            "stmt": f"{node.func.id}({node.args[0].value!r})",
+            "stmt": f"{_called(node)}({node.args[0].value!r})",
         }
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id in ("deferred", "deferred_module")
+        and _called(node) in ("deferred", "deferred_module", "import_module")
         and node.args
         and isinstance(node.args[0], ast.Constant)
         and isinstance(node.args[0].value, str)
+        and not (
+            _called(node) == "import_module" and node.args[0].value.startswith(PKG)
+        )
     ]
+
+
+def _called(call: ast.Call) -> str:
+    """The last word of what is called."""
+    return getattr(call.func, "id", "") or getattr(call.func, "attr", "")
 
 
 def collect_facts(
@@ -529,6 +578,79 @@ def folder_sizes() -> dict[str, int]:
     return dict(sizes)
 
 
+def check_declared(
+    facts: list[dict], all_modules: set[str], required: set[str], optional: set[str]
+) -> list[str]:
+    """What an installation without extras would miss, one sentence each."""
+    named = [one for one in facts if not one["type_checking"]]
+    may_miss = optional | FROM_ELSEWHERE.keys()
+    problems = set()
+    for fact in named:
+        root = _root(fact)
+        if classify(root, required, may_miss) == "unknown":
+            problems.add(
+                f"{fact['file']}:{fact['line']}: {root} is in {PYPROJECT.as_posix()} "
+                f"neither a dependency nor in an extra for users ({DEV_EXTRA} is none)"
+            )
+    needs = _needs_at_top(named, all_modules, may_miss)
+    problems |= {
+        f"{_plain(module)} cannot be imported without {root}, which may be missing: "
+        + " -> ".join(way)
+        for module, (root, way) in needs.items()
+        if PARTS_FOR.get(_part_of(module)) != root
+    }
+    problems |= {
+        f"{root} is not used any more: take it from FROM_ELSEWHERE"
+        for root in FROM_ELSEWHERE.keys() - {_root(fact) for fact in named}
+    }
+    problems |= {
+        f"{part} needs nothing that may be missing: take it from PARTS_FOR"
+        for part in PARTS_FOR.keys() - {_part_of(module) for module in needs}
+    }
+    return sorted(problems)
+
+
+def _root(fact: dict) -> str:
+    return fact["target"].partition(".")[0]
+
+
+def _part_of(module: str) -> str:
+    """The part of ``PARTS_FOR`` that holds ``module``, or ""."""
+    name = _plain(module)
+    return next((one for one in PARTS_FOR if f"{name}.".startswith(f"{one}.")), "")
+
+
+def _needs_at_top(
+    facts: list[dict], all_modules: set[str], may_miss: set[str]
+) -> dict[str, tuple[str, list[str]]]:
+    """Modules whose import ends where one of ``may_miss`` is missing, and the way to it."""
+    at_top = [
+        one
+        for one in facts
+        if one["in_function"] is None and not one["try_import_error"]
+    ]
+    users: dict[str, set[str]] = defaultdict(set)
+    needs: dict[str, tuple[str, list[str]]] = {}
+    for fact in at_top:
+        module, root = fact["from_mod"], _root(fact)
+        if root in may_miss:
+            needs.setdefault(module, (root, [_plain(module)]))
+        elif root == PKG:
+            for target in _imported(fact, all_modules):
+                # The packages around a module are imported with it.
+                while target != PKG and not f"{module}.".startswith(f"{target}."):
+                    users[target].add(module)
+                    target = target.rpartition(".")[0]
+    waiting = list(needs)
+    while waiting:
+        found = waiting.pop()
+        root, way = needs[found]
+        for module in sorted(users[found] - needs.keys()):
+            needs[module] = root, [_plain(module), *way]
+            waiting.append(module)
+    return needs
+
+
 def lint_imports(
     facts: list[dict],
     required: set[str],
@@ -679,6 +801,18 @@ def report_layers(problems: list[str], out=sys.stdout) -> None:
     for problem in problems:
         print(f"  {problem}", file=out)
     print(LAYERS_HELP, file=out)
+
+
+def report_declared(problems: list[str], out=sys.stdout) -> None:
+    print("=" * 70, file=out)
+    print("MODULES OF OTHERS", file=out)
+    print("=" * 70, file=out)
+    if not problems:
+        print("Each is there after a plain installation or may be missing.", file=out)
+        return
+    for problem in problems:
+        print(f"  {problem}", file=out)
+    print(DECLARED_HELP, file=out)
 
 
 def report_lint(violations, allowed, out=sys.stdout) -> None:
@@ -885,6 +1019,7 @@ def main(argv: list[str] | None = None) -> int:
         violations, allowed = lint_imports(facts, required, optional)
 
     layer_problems = check_layers(facts, all_modules) + check_folders(folder_sizes())
+    undeclared = check_declared(facts, all_modules, required, optional)
 
     show_stats = (
         args.stats
@@ -912,6 +1047,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.lint_imports or args.all or args.fail:
         report_lint(violations, allowed)
         report_layers(layer_problems)
+        report_declared(undeclared)
     if args.dot:
         output_dot(runtime, all_modules)
     if args.plot or args.all:
@@ -938,6 +1074,8 @@ def main(argv: list[str] | None = None) -> int:
             return 4
         if layer_problems:
             return 5
+        if undeclared:
+            return 6
     return 0
 
 

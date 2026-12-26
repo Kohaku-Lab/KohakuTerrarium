@@ -15,14 +15,17 @@ import {
   openSandboxFile,
 } from "@/platform/desktop/hostBridge.js"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
-import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
+import { loadPart } from "@/platform/pageVersion/lazyView"
+import { downloadUrl } from "./download.js"
 
 const SANDBOX_SCHEME = /^sandbox:/i
 const SANDBOX_DATA_DIR = "/mnt/data/"
+const HAS_ENDING = /^[^?#]*\.\w+(?:[?#]|$)/
 
-/** Whether an app shows this page, a native shell or VS Code: such a page has no new tab. */
-const embedded = () => hasDesktopHost() || inEditor()
+/** Whether an app shows this page, a native shell, VS Code or that of a phone: such a page has no new tab. */
+const embedded = () => hasDesktopHost() || inEditor() || inPhoneApp()
 
 function currentOrigin() {
   if (typeof window === "undefined" || !window.location) return null
@@ -51,7 +54,8 @@ export function applyExternalLinkRule(md) {
 }
 
 /**
- * Open `url` outside the app. A native shell or VS Code opens the system browser itself;
+ * Open `url` outside the app. A native shell or VS Code opens the system browser itself, and
+ * the app of a phone does so for every address that is not its own;
  * `window.open` is only safe in a real browser, where it makes a new tab.
  */
 export function openExternal(url) {
@@ -64,22 +68,31 @@ export function openExternal(url) {
     void openExternalViaHost(url)
     return
   }
+  if (inPhoneApp()) {
+    window.location.assign(url)
+    return
+  }
   window.open(url, "_blank", "noopener,noreferrer")
 }
 
 /**
  * Show a backend file without leaving the app. A native shell shows an image
- * in the in-app viewer and saves any other file; the system browser is not
+ * in the in-app viewer and saves any other file, also one the viewer did not load for; the system browser is not
  * used because it lacks the shell's session cookie. A browser opens a new tab.
  */
-export function openBackendResource(url) {
+export async function openBackendResource(url) {
   if (typeof window === "undefined") return
   if (!embedded()) {
     window.open(url, "_blank", "noopener,noreferrer")
     return
   }
-  if (isImageUrl(url)) openImageLightbox(url)
-  else downloadUrl(url)
+  if (isImageUrl(url)) {
+    const viewer = await loadPart(() => import("./imageLightbox.js")).catch(() => null)
+    if (viewer) viewer.openImageLightbox(url)
+    else downloadUrl(url)
+  } else if (HAS_ENDING.test(url)) downloadUrl(url)
+  // The server says the name that the address does not.
+  else downloadUrl(url, "")
 }
 
 function message(key) {

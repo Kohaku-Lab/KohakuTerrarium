@@ -3,10 +3,10 @@
  * saved here, or written into the files by anybody, acts in the trial.
  */
 
-import { computed, onMounted, reactive, ref, shallowRef, watch } from "vue"
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { raiseAPI } from "@/features/studio/store/api"
+import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -17,6 +17,8 @@ import { takeForKeeper } from "./begun"
 import { useRaising } from "./useRaising"
 
 const KEPT = "kt.studio.sides"
+// So often a save begins anew at once when somebody else has just written.
+const SAVES_AGAIN = 3
 const sides = new Map(Object.entries(readLocalJsonPref(KEPT, null) || {}))
 
 function keepSide(name, side) {
@@ -26,9 +28,10 @@ function keepSide(name, side) {
 
 /**
  * `name()` is what `raiseAPI` calls it, and `folder()` the folder of the creature that is open:
- * of a team the member's, "" for none. `moved(name)` runs when it got another name and
- * `became(address, first)` as `onBecame` of `useRaising`; the page goes there. `side` ("build" or
- * "try") is where something waits for the user or runs when the page opens, else where they were last.
+ * of a team the member's, "" for none. `moved(name)` runs when it got another name, under which the
+ * page goes on, and `became(address, first)` as `onBecame` of `useRaising`; the page goes there.
+ * `side` ("build" or "try") is where something waits for the user or runs when the page opens, else
+ * where they were last.
  */
 export function useRaised(name, { folder = name, moved, became }) {
   const ws = useStudioWorkspaceStore()
@@ -77,24 +80,46 @@ export function useRaised(name, { folder = name, moved, became }) {
     if (keeper.asks || trial.asks || keeper.busy || trial.busy) forward.value += 1
   }
 
-  async function onFiles() {
+  /** Read the files again; whether that is done. The `first` time the page has just read the rest. */
+  async function onFiles(first) {
     try {
       if (creature.name) differs.value = (await creature.refresh()) === "differs"
-    } catch {
-      return
+    } catch (err) {
+      return !!err?.status
     }
+    if (creature.loading || creature.saving) return false
+    if (first) return true
     void ws.refresh().catch(() => {})
     void catalog.fetchAll()
+    return true
   }
 
-  /** The changes that are not saved go along to the new name. */
-  function onMoved(to) {
-    const { dirty, draft, saved } = creature
-    if (dirty && !isTeam(name())) creature.leaveDraft(saved.path.replace(/[^\\/]+$/, to), draft)
-    sides.delete(keyOf(name()))
-    keepSide(isTeam(name()) ? keyOf({ of: "teams", name: to }) : to, side.value)
-    void ws.refresh().catch(() => {})
-    moved(to)
+  let left = false
+  onUnmounted(() => (left = true))
+  let moving = false
+  /** What is open goes on under the new name, with the changes that are not saved. */
+  async function onMoved(to) {
+    if (moving) return
+    moving = true
+    const from = name()
+    try {
+      await inTurn(async () => {
+        const alone = !isTeam(from) && creature.saved
+        const made = alone && (await creatureAPI.load(to).catch(() => null))
+        if (left || keyOf(name()) !== keyOf(from)) return
+        if (made) goOnAs(made)
+        else if (alone && creature.dirty) {
+          creature.leaveDraft(creature.saved.path.replace(/[^\\/]+$/, to), creature.draft)
+          creature.discard()
+        }
+        sides.delete(keyOf(from))
+        keepSide(isTeam(from) ? keyOf({ of: "teams", name: to }) : to, side.value)
+        void ws.refresh().catch(() => {})
+        moved(to)
+      })
+    } finally {
+      moving = false
+    }
   }
 
   /** Both conversations go on where it is raised now. */
@@ -124,20 +149,62 @@ export function useRaised(name, { folder = name, moved, became }) {
     await save()
   }
 
+  /** What was saved last, without the picture, which every session wears at once. */
+  const withoutLook = () =>
+    JSON.stringify({
+      ...creature.saved,
+      config: { ...creature.saved?.config, look: "" },
+      effective: null,
+    })
+
+  // Saves and a change to another folder run one after the other.
+  let last = Promise.resolve()
+  function inTurn(work) {
+    const done = last.then(work)
+    last = done.catch(() => {})
+    return done
+  }
+
   /** Write the creature with what others wrote meanwhile; whether that worked. */
-  async function save() {
+  const save = () => inTurn(() => write())
+
+  function goOnAs(made) {
+    saves.value = 0
+    differs.value = false
+    creature.goOnAs(made)
+  }
+
+  /** Go on with the copy of the creature that `make()` answers with, once its folder is open. */
+  const goOnAsCopy = (make) =>
+    inTurn(async () => {
+      const made = await make()
+      goOnAs(made)
+      return made
+    })
+
+  /** Whether it has another name by now; the page goes on there, and saves. */
+  async function gotName() {
+    const found = await raiseAPI.look(name()).catch(() => null)
+    if (found?.moved_to) void raising.look()
+    return !!found?.moved_to
+  }
+
+  async function write(again = SAVES_AGAIN) {
     if (!creature.dirty) return true
     if (creature.saving || differs.value) return false
     try {
       differs.value = (await creature.refresh()) === "differs"
-    } catch {
-      // The save itself tells why.
+    } catch (err) {
+      // Written under the old name it would be a second creature. Else the save itself tells why.
+      if (err?.status === 404 && (await gotName())) return false
     }
     if (differs.value) return false
     if (!creature.dirty) return true
+    const before = withoutLook()
     const res = await creature.save()
+    if (res?.changed && again) return write(again - 1)
     if (!res?.ok) return false
-    saves.value += 1
+    if (withoutLook() !== before) saves.value += 1
     differs.value = false
     void raising.look()
     void ws.refresh().catch(() => {})
@@ -248,6 +315,7 @@ export function useRaised(name, { folder = name, moved, became }) {
     takeFiles,
     keepMine,
     save,
+    goOnAsCopy,
     beforeTrying,
     open,
     startOver,

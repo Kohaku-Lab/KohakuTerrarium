@@ -17,6 +17,7 @@ from kohakuterrarium.terminal.ktui.format import one_line, size_text
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.palette.rank import found
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
+from kohakuterrarium.terminal.ktui.remote.servers import shown_name
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -267,8 +268,7 @@ class _TextSearch:
 def _entry(row: dict[str, Any], sessions: dict[str, Any]) -> Entry:
     session = sessions.get(row["session"]) or {}
     kind, mark = KINDS.get(row["kind"], (row["kind"], "·"))
-    told = (session.get(key) for key in ("title", "summary", "preview"))
-    where = next(filter(None, told), row["session"])
+    where = shown_name(session) or row["session"]
     versions = say("{n} versions", n=row["latest"]) if row["latest"] > 1 else ""
     about = (say("made by {name}", name=row["creature"]), versions, one_line(where, 60))
     at = (row["session"], row["creature"], row["pearl_id"])

@@ -305,7 +305,7 @@ Set `most: 4` in the config and run the command again. What has to start anew de
 | Changed | Counts from |
 |---|---|
 | `config.yaml`, the prompt | the next session with this creature |
-| Python code, `kohaku.yaml` | the next start of KT's process: with `kt run` the next command; for a server `kt serve restart`; in the app and in a server with creatures in their own process also Settings → **Behaviour** → **Restart the creatures** |
+| Python code, `kohaku.yaml` | the next start of KT's process: with `kt run` the next command; for a server `kt serve restart`; in the app and in a server also Settings → **Behaviour** → **Restart the creatures** |
 | a setting in **Tools & Plugins** | the next call, for this session |
 
 Without `-e`, `kt install` makes a copy: install again after each change.

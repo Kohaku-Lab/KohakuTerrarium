@@ -2,10 +2,14 @@
 
 import shutil
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import kohakuterrarium.studio.sessions.live.registry as registry
-from kohakuterrarium.session.vault.held import HeldTable
+from kohakuterrarium.session.vault.held import HeldWrites
+
+from tests.helpers.sessions.live_copy import copy_of_live
 
 _LOGS = "logs"
 # Held by the running KT, and nothing a process that begins would read.
@@ -13,7 +17,7 @@ _NOT_COPIED = shutil.ignore_patterns("*.lock", "*-lock", "*-shm", ".kt-index.*",
 
 
 class Moments:
-    """The folder ``home`` after each row that was written to a file in it.
+    """The folder ``home`` after each commit to a file in it.
 
     The writer stands still while a copy is made, and so does another thread that wants
     one, so ``copies[n]`` is what a kill leaves between the write ``n`` and the next one.
@@ -28,20 +32,13 @@ class Moments:
         self._seen: list[tuple[int, object]] = []
         self._into: Path | None = None
         self._one_at_a_time = threading.Lock()
-        flush, delete = HeldTable._flush, HeldTable._delete_now
+        opened = HeldWrites.open
 
-        def flushed(table) -> None:
-            waiting = sorted(map(bytes.decode, table._waiting))
-            flush(table)
-            if waiting:
-                self._written(f"{table.name}: {', '.join(waiting)}")
+        def watched(writes, vault) -> None:
+            opened(writes, vault)
+            vault.batch = self._watched(writes, vault)
 
-        def deleted(table, key) -> None:
-            delete(table, key)
-            self._written(f"{table.name}: {key!r} deleted")
-
-        monkeypatch.setattr(HeldTable, "_flush", flushed)
-        monkeypatch.setattr(HeldTable, "_delete_now", deleted)
+        monkeypatch.setattr(HeldWrites, "open", watched)
         for name in ("add", "update", "remove"):
             monkeypatch.setattr(registry.LiveSessions, name, self._after(name))
 
@@ -55,11 +52,36 @@ class Moments:
 
         return acted
 
+    def _watched(self, writes: HeldWrites, vault):
+        batch = vault.batch
+
+        def waiting() -> dict[str, list[bytes]]:
+            tables = writes.opened_tables().items()
+            return {name: table.waiting_keys() for name, table in tables}
+
+        @contextmanager
+        def watched() -> Iterator:
+            within, before = vault.in_batch(), waiting()
+            with batch() as opened:
+                yield opened
+            if within:
+                return
+            after = waiting()
+            named = [
+                f"{name}: {', '.join(map(bytes.decode, gone))}"
+                for name, keys in before.items()
+                if (gone := [key for key in keys if key not in after[name]])
+            ]
+            if named:
+                self._written("; ".join(named))
+
+        return watched
+
     def _written(self, what: str) -> None:
         with self._one_at_a_time:
             if self._into is not None:
                 copy = self._into / str(len(self.copies))
-                shutil.copytree(self.home, copy, ignore=_NOT_COPIED)
+                copy_of_live(self.home, copy, ignore=_NOT_COPIED)
                 self.copies.append(copy)
                 self.wrote.append(what)
 

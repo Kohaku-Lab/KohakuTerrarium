@@ -21,6 +21,7 @@ import kohakuterrarium.session.typed_inputs as typed_inputs
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
 from kohakuterrarium.core.events import LATER
+from kohakuterrarium.core.slips.saved import saved_rows
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.modules.output.questions.model import named
@@ -31,7 +32,7 @@ from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
+from kohakuterrarium.terrarium.spawn.cut_off import go_up, tell_creator
 from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
 from kohakuterrarium.utils.logging import get_logger
 
@@ -51,6 +52,8 @@ GO_ON = "[KT, which runs you, restarted. Go on with what is still open.]"
 # The events that open a turn.
 _OPENERS = frozenset({INBOUND_EVENT, "user_input"})
 _CALLS = frozenset({"tool_call", "subagent_call"})
+# Where an event has the words of others that a creature was given.
+_READ_IN = {INBOUND_EVENT: "content", "slip": "slip_text"}
 # These say that a turn is under way.
 _OPENS = _OPENERS | {"processing_start", "assistant_round_start"}
 # After an answer of the model, these say that its turn went on or was over.
@@ -130,6 +133,7 @@ def read_whole_run(path: str | Path) -> dict[str, Any]:
     """:func:`read_last_run` that raises when the file cannot be read."""
     restart = read_restart(path)
     row = live_sessions().get(path) if restart else None
+    crashed = bool(row and row.get("crashed") == restart)
     return {
         "classes": read_run_classes(path),
         "jobs": read_killed_jobs(path),
@@ -137,7 +141,8 @@ def read_whole_run(path: str | Path) -> dict[str, Any]:
         "mail": read_unread_mail(path),
         "words": read_last_words(path),
         "restart": restart,
-        "crashed": bool(row and row.get("crashed") == restart),
+        "crashed": crashed,
+        "unexpected": bool(restart) and not crashed and not left_in_order(path),
     }
 
 
@@ -146,6 +151,17 @@ def read_restart(path: str | Path) -> str:
     before (requires blocking)."""
     meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
     return run_state.restart_of(run_state.read_lifecycle(meta))
+
+
+def left_in_order(path: str | Path) -> bool:
+    """Whether the process that ran the session of a file last was told to end, and
+    closed it.
+
+    Only then does a turn it cut off go on by itself: whoever ended it by force may have
+    wanted to stop just that turn. Requires blocking.
+    """
+    meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
+    return run_state.told_to_end(run_state.read_lifecycle(meta))
 
 
 def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
@@ -228,12 +244,16 @@ def _is_received(store: SessionStore, agent: str, said: str, at: float) -> bool:
     for other in store.meta.get("agents") or []:
         if other == agent:
             continue
-        if any(said in one["text"] for one in unread_mail.left_unread(store, other)):
+        waiting = [one["text"] for one in unread_mail.left_unread(store, other)]
+        # Its mail went into a slip if KT ended once more before it read that.
+        waiting += [str(row.get("slip_text")) for row in saved_rows(store, other)]
+        if any(said in text for text in waiting):
             return True
         for event in store.iter_events_reversed(other):
             if float(event.get("ts") or 0) < at:
                 break
-            if event.get("type") == INBOUND_EVENT and said in str(event.get("content")):
+            text = event.get(_READ_IN.get(event.get("type"), ""))
+            if said in str(text or ""):
                 return True
     return False
 
@@ -325,19 +345,23 @@ def _mark_told(store: Any, agent: str, jobs: list[dict], mail: list[dict]) -> No
 
 
 def _cut_by(
-    record: dict | None, verdict: str, restart: str, crashed: bool
+    record: dict | None, verdict: str, restart: str, how: dict[str, bool]
 ) -> dict[str, Any] | None:
     """The restart, {id, at}, for whose cut-off turn the user is to be asked, if any;
-    with ``crashed`` as :func:`apply_run_classes` has it.
+    with what is true of ``how``, ``crashed`` and ``unexpected`` as
+    :func:`apply_run_classes` has them.
 
-    One that was left to the user before counts only when it did then.
+    One that was left to the user before counts only when it did then, and for the
+    restart of that time, also when it only had something to read, and whoever closed the
+    session since and opened it again.
     """
+    known = (record or {}).get("cut_by")
+    if verdict == LEFT_TO_USER or (known and verdict == run_state.IDLE):
+        return known
     if not restart:
         return None
-    if verdict == LEFT_TO_USER:
-        return (record or {}).get("cut_by")
     at = (record or {}).get("last_beat") or time.time()
-    return {"id": restart, "at": at, **({"crashed": True} if crashed else {})}
+    return {"id": restart, "at": at, **{key: True for key in how if how[key]}}
 
 
 async def apply_run_classes(
@@ -352,6 +376,7 @@ async def apply_run_classes(
     words: dict[str, dict[str, Any]] | None = None,
     restart: str = "",
     crashed: bool = False,
+    unexpected: bool = False,
     send_inputs: bool = True,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
@@ -370,7 +395,8 @@ async def apply_run_classes(
     with whatever it reads next, and so is that of one that waited for the word of another
     who will not write any more; with ``nudge`` that starts its turn. ``restart`` is the boot that ended while it ran the
     session: what it cut off and nobody goes on with waits for the user, by its name.
-    ``crashed``: only the process of the creatures ended, and its server went on.
+    ``crashed``: only the process of the creatures ended, and its server went on;
+    ``unexpected``: all of KT ended, and nobody had told it to.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -429,19 +455,24 @@ async def apply_run_classes(
             shown = slip.text if slip else ""
             told = GO_ON if slip else CONTINUE_NUDGE
             creature.cut_off = CutOff(told, shown, crashed=crashed)
+            drives = engine.drives if cut_off and store else None
+            comes_back = None
+            if drives and await store.run(_is_of_a_drive, store, key):
+                comes_back = partial(drives.delivers_to, creature)
             if creature.paused or (nudge and verdict != LEFT_TO_USER):
-                drives = engine.drives if cut_off and store else None
-                if drives and await store.run(_is_of_a_drive, store, key):
-                    creature.go_on(unless=partial(drives.delivers_to, creature))
-                else:
-                    creature.go_on()
+                creature.go_on(unless=comes_back)
             else:
-                by = _cut_by(record, verdict, restart, crashed)
+                how = {"crashed": crashed, "unexpected": unexpected}
+                by = _cut_by(record, verdict, restart, how)
                 did = bool(by.get("crashed")) if by else crashed
                 stands = replace(creature.cut_off, restart=by, crashed=did)
-                creature.stand_cut_off(stands)
                 if store is not None:
                     await store.run(run_state.leave_to_user, store, key, by)
+                if comes_back is None:
+                    creature.stand_cut_off(stands)
+                else:
+                    tells = partial(go_up, engine, creature, True)
+                    creature.stand_unless(stands, comes_back, tells)
         await put_back(creature, waiting, send=send_inputs)
     for creature_id in list(graph.creature_ids if graph else ()):
         creature = engine._creatures.get(creature_id)

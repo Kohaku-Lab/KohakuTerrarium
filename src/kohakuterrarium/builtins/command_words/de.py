@@ -33,9 +33,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "Zweige einer Runde anzeigen oder wechseln (Alternativen aus regen / edit)"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "Nebenfrage zum aktuellen Kontext stellen; --continue/--open/--stop JOB_ID"
-    ),
     "List channels the focused creature participates in": (
         "Kanäle der ausgewählten Kreatur auflisten"
     ),
@@ -65,9 +62,6 @@ WORDS = {
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
-    "List models or switch: /model [name]": (
-        "Modelle auflisten oder wechseln: /model [name]"
-    ),
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "Moduloptionen zur Laufzeit auflisten, ansehen, ein-/ausschalten oder bearbeiten (Plugins, Werkzeuge, Anbieter-Werkzeuge). /module enable|disable|set|edit|reset <name> …"
     ),
@@ -102,7 +96,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "Zeigen, was die Kreatur weckt, oder ihr zu festen Zeiten etwas sagen: every 30m <Text> | hourly 15 <Text> | daily 09:00 <Text> | remove <Nummer>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "Zeigen, was die Kreatur weckt, oder ihr zu festen Zeiten etwas sagen: every 30m <Text> | hourly 15 <Text> | daily 09:00 <Text> | when charging: <Text> | remove <Nummer>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "Nicht gesendete Nachrichten: auflisten, mit send [NUMBER] senden oder mit drop [NUMBER] verwerfen"
     ),
@@ -162,17 +156,21 @@ WORDS = {
         "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "Etwas neben dem Gespräch fragen; --continue FRAGE, --more, --open und --stop gehen mit dem neuesten weiter",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': "„{title}“ ist nebenbei gefragt. /btw --open zeigt es.",
+    '"{title}" goes on beside the conversation.': "„{title}“ geht nebenbei weiter.",
+    "Asked here, the newest first; every command also takes one of the IDs:": "Hier gefragt, das Neueste zuerst; jeder Befehl nimmt auch eine der IDs:",
+    "Nothing was asked with /btw here yet": "Hier wurde noch nichts mit /btw gefragt",
+    "{command} allows more and takes the question up again.": "{command} erlaubt mehr und nimmt die Frage wieder auf.",
+    "Context forks and /btw are disabled (fork_enabled: false)": "Kontext-Abzweige und /btw sind ausgeschaltet (fork_enabled: false)",
+    "The fork sub-agent is unavailable": "Der Sub-Agent fork ist nicht verfügbar",
+    "Not a /btw conversation": "Das ist kein /btw-Gespräch",
+    "Side conversation not found for this creature": "Diese Kreatur hat dieses Nebengespräch nicht",
+    "Side conversation has no saved context": "Von diesem Nebengespräch ist nichts gespeichert",
+    "Side conversation is still running; wait or stop it before following up": "Das Nebengespräch antwortet noch; warte oder halte es an, bevor du weiterfragst",
     "Side conversation stopped": "Nebengespräch angehalten",
     "Side conversation is not running": "Das Nebengespräch läuft nicht",
     "A follow-up question is required": "Es fehlt die Anschlussfrage",
-    "Continuing side conversation {id}": "Nebengespräch {id} geht weiter",
-    "Side conversation is starting": "Das Nebengespräch beginnt",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "Nebengespräch {id} läuft. Ansehen mit /btw --open {id}."
-    ),
     "{name}: no channels (single-creature setup?)": (
         "{name}: keine Kanäle (nur eine Kreatur?)"
     ),
@@ -498,13 +496,24 @@ WORDS = {
     "every hour": "jede Stunde",
     "every {n} hours": "alle {n} Stunden",
     "{when}, only on {days}": "{when}, nur am {days}",
+    "when a phone begins to charge": "wenn ein Handy zu laden beginnt",
+    "when a phone is unplugged": "wenn ein Handy vom Strom genommen wird",
+    "when the tag “{name}” is touched": "wenn der Tag „{name}“ berührt wird",
+    "when any tag is touched": "wenn irgendein Tag berührt wird",
+    "when a phone arrives at “{name}”": "wenn ein Handy bei „{name}“ ankommt",
+    "when a phone arrives at a place": "wenn ein Handy an einem Ort ankommt",
+    "when a phone leaves “{name}”": "wenn ein Handy „{name}“ verlässt",
+    "when a phone leaves a place": "wenn ein Handy einen Ort verlässt",
+    "when {what} happens": "wenn {what} geschieht",
+    "{when}, between {start} and {end}": "{when}, zwischen {start} und {end}",
     "next {when}": "das nächste Mal {when}",
     "A time that comes while it works is left out.": "Eine Zeit, die kommt, während sie arbeitet, fällt aus.",
     "No timed check {which}; /triggers shows them": "Es gibt keine feste Zeit {which}; /triggers zeigt sie",
     "Removed: {what}": "Entfernt: {what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <Text> | hourly 15 <Text> | daily 09:00 on mon,thu <Text> | remove <Nummer>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <Text> | hourly 15 <Text> | daily 09:00 on mon,thu <Text> | when charging: <Text> | remove <Nummer>",
     "timer": "Timer",
     "schedule": "Zeitplan",
+    "happening": "Ereignis am Handy",
     "channel": "Kanal",
     "context change": "Kontextänderung",
     # /unsent
@@ -638,7 +647,6 @@ WORDS = {
     "The creature goes on.": "Die Kreatur macht weiter.",
     "The money limit of {name} is reached. Allow more there.": "Die Geldgrenze von {name} ist erreicht. Erlaube dort mehr.",
     "The money limit is not reached, so nothing was changed.": "Die Geldgrenze ist nicht erreicht, es wurde nichts geändert.",
-    "{command} allows more; then ask again.": "{command} erlaubt mehr; frag danach noch einmal.",
     "More is allowed. Ask again.": "Mehr ist erlaubt. Frag noch einmal.",
     "{command} goes on.": "{command} macht weiter.",
     "Stopped": "Angehalten",
@@ -691,6 +699,9 @@ WORDS = {
     ),
     "The model of {service} is thinking and has not begun to answer": (
         "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
+    ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "Der Dienst von {service} hat nicht geantwortet und wird noch einmal gefragt, Versuch {n} von {of}"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",

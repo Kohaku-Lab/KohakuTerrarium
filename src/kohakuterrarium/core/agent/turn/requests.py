@@ -23,10 +23,12 @@ from kohakuterrarium.core.conversation.slips import (
     placed_slips,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.listening import note_listening
 from kohakuterrarium.core.incoming.viewing import note_viewing
 from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.core.slips.model import Pair, Slip
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.utils.wording.answered import split_answered
 
 REQUESTS_SOURCE = "user_messages"
 # Events that get a record of their own and appear as a message of the user.
@@ -44,7 +46,8 @@ class CutOff:
 
 def quote_request(content: Any) -> str:
     """The beginning of a request on one line."""
-    text = " ".join(render_content_text(content).split())
+    _, said = split_answered(content)
+    text = " ".join(render_content_text(said).split())
     return text if len(text) <= _QUOTE_CHARS else text[: _QUOTE_CHARS - 1] + "…"
 
 
@@ -110,6 +113,7 @@ class AgentRequestsMixin:
         """
         note_viewing(self, events)
         note_ways(self, events)
+        note_listening(self, events)
         primary = events[0]
         if (primary.context or {}).get("rerun"):
             self._owed_requests = [

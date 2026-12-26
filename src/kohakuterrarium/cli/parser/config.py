@@ -145,6 +145,65 @@ def add_config_subparser(subparsers):
         "number of tokens, 'on' or 'off'",
     )
 
+    voice_parser = sub.add_parser(
+        "voice", help="The model that writes down what you say, and your own words"
+    )
+    voice_sub = voice_parser.add_subparsers(dest="config_voice_command")
+    voice_sub.add_parser("show", help="Show the settings")
+    v_list = voice_sub.add_parser("list", help="List the models for speech")
+    v_list.add_argument(
+        "--all", action="store_true", help="Also those that need a key or a download"
+    )
+    v_set = voice_sub.add_parser("set", help="Choose the model for speech")
+    v_set.add_argument("model", help="provider/model, or 'default'")
+    v_words = voice_sub.add_parser(
+        "words", help="Names you say; without any, show those that are kept"
+    )
+    v_words.add_argument("words", nargs="*", metavar="WORD")
+    v_words.add_argument(
+        "--remove", action="store_true", help="Take these words out of the list"
+    )
+    v_add = voice_sub.add_parser("add", help="Add a model for speech to a provider")
+    v_add.add_argument("provider")
+    v_add.add_argument("model")
+    for name, does in (
+        ("download", "Get a model for this computer"),
+        ("delete", "Delete a model of this computer, or one you added"),
+    ):
+        voice_sub.add_parser(name, help=does).add_argument("name")
+    pictures_parser = sub.add_parser(
+        "pictures", help="The model that draws, for every creature"
+    )
+    pictures_sub = pictures_parser.add_subparsers(dest="config_pictures_command")
+    pictures_sub.add_parser("show", help="Show the settings")
+    i_list = pictures_sub.add_parser("list", help="List the models that draw")
+    i_list.add_argument(
+        "--all", action="store_true", help="also those without a sign-in or a key"
+    )
+    i_set = pictures_sub.add_parser(
+        "set", help="Set the model, or how many of the last pictures go along"
+    )
+    i_set.add_argument("field", choices=["model", "last_pictures"])
+    i_set.add_argument(
+        "value",
+        help="model: provider/model or 'default' (the service with a sign-in or a key); "
+        "last_pictures: 0 to 16 or 'default' (the creature decides)",
+    )
+    i_add = pictures_sub.add_parser(
+        "add", help="Add a model that is not in the list to a provider"
+    )
+    i_add.add_argument("provider")
+    i_add.add_argument("model")
+    i_add.add_argument(
+        "--format",
+        choices=["openai", "gemini"],
+        default="",
+        help="how it is asked; without it as is usual at the provider",
+    )
+    i_delete = pictures_sub.add_parser("delete", help="Remove a model you added")
+    i_delete.add_argument("provider")
+    i_delete.add_argument("model")
+
     node_parser = sub.add_parser("node", help="Where the creatures of a server run")
     node_sub = node_parser.add_subparsers(dest="config_node_command")
     node_sub.add_parser("show", help="Show the setting")

@@ -37,6 +37,24 @@ class TestSummarizeQuestion:
         assert one["args"] == [{"name": "name", "value": "cook"}]
         assert deed_of(one["tool"], one["args"]) == (ADD_CREATURE, "cook")
 
+    @pytest.mark.parametrize(
+        "spec, choices",
+        [
+            ({"options": [{"id": "1", "label": "Red"}]}, ["Red"]),
+            ({}, []),
+            # Work that is handed in is looked at first.
+            ({"yes": "Merge it"}, None),
+            ({"then": [{"tool": "bash"}]}, None),
+        ],
+    )
+    def test_only_a_question_says_how_it_is_answered_without_its_card(
+        self, spec, choices
+    ):
+        found = summarize_question("q_0a1b2c-1", spec).get("choices")
+        assert (found and [one["label"] for one in found]) == (choices or found)
+        assert (found is None) == (choices is None)
+        assert "choices" not in summarize_question("w", spec)
+
     def test_another_question_has_its_first_line_and_no_tool(self):
         spec = {"prompt": "Which one?\nPick a branch."}
         assert summarize_question("w", spec)["text"] == "Which one?"

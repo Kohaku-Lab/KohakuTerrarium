@@ -308,6 +308,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "Blocked",
   "settings.prefs.notificationPermission.unsupported": "Unavailable",
   "settings.prefs.notificationPermission.homescreen": "Home screen needed",
+  "settings.prefs.notificationPermission.app": "Not in the app yet",
   "settings.prefs.notificationPermissionHint.default":
     "Your browser needs explicit permission before it can send system notifications.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -316,6 +317,8 @@ export default {
     "System notifications are unavailable in this environment.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "Safari on an iPhone or iPad shows notifications only for pages on the home screen: tap Share, then Add to Home Screen, and open KT from there.",
+  "settings.prefs.notificationPermissionHint.app":
+    "The Android app does not show notifications yet. When KT runs on your computer and has an https address, open that address in Chrome on this phone and switch them on there.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser system notifications are not available inside kt app. Use Desktop window attention below.",
   "settings.prefs.dynamicTitle": "Numbers in the window title",
@@ -545,7 +548,6 @@ export default {
   "chat.inlineUi.rate": "Rate {n} of {max}",
   "chat.inlineUi.pros": "Pros",
   "chat.inlineUi.cons": "Cons",
-  "chat.inlineUi.closeImage": "Close",
   "chat.subagent.conversation": "Conversation",
   "chat.subagent.empty": "(no messages)",
   "chat.subagent.readOnly": "Read-only — this sub-agent run has finished.",
@@ -1192,6 +1194,7 @@ export default {
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
   "cluster.pill.sites": ({ n }) => `LAB · ${n} machine${n === 1 ? "" : "s"}`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} away`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",
@@ -1209,8 +1212,19 @@ export default {
   "cluster.settings.refresh": "Refresh",
   "cluster.settings.headers.actions": "Actions",
   "cluster.settings.disconnect": "Disconnect",
-  "cluster.settings.disconnectConfirm": ({ node }) =>
-    `A creature on ${node} is still working. Disconnect it anyway? It can reconnect with a valid token.`,
+  "cluster.settings.disconnectNote":
+    "Its creatures finish what they are doing. What you send them waits here. It stays off until you connect it again, here or on that computer.",
+  "cluster.settings.disconnectNoteOlder":
+    "Its KohakuTerrarium is older, so it connects again by itself after a moment. Block keeps it out.",
+  "cluster.settings.connectAgain": "Connect again",
+  "cluster.settings.connectingAgain": "{node} connects again within a few seconds if KT runs there",
+  "cluster.settings.remove": "Take off this list",
+  "cluster.settings.removeNote": "Its sessions stay. It is here again as soon as it connects.",
+  "cluster.settings.removeNoteParted":
+    "Its sessions stay. After this, it can only be connected again on that computer.",
+  "cluster.settings.removed": "{node} is off the list",
+  "cluster.settings.disconnectConfirm":
+    "Creatures on {node} are still working. They go on there. Their questions and what you send them wait until it is connected again. Disconnect it?",
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
   "cluster.settings.blockNote": "It cannot join again, under any name, until you unblock it.",
@@ -1501,6 +1515,11 @@ export default {
   "graph.toast.sendFailed": "Could not post to the channel",
   "tray.show": "Show KohakuTerrarium",
   "tray.waiting": "Waiting for you",
+  "tray.tip.waiting": "{n} waiting for you",
+  "tray.tip.failed": "{n} failed",
+  "tray.tip.running": "{n} running",
+  "tray.tip.finished": "{n} finished",
+  "tray.tip.and": ", ",
   "tray.sessions": "Sessions",
   "tray.newSession": "New session",
   "tray.openFolder": "Open folder as session...",

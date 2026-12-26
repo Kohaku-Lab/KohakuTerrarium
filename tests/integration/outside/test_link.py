@@ -297,6 +297,14 @@ class TestLink:
                 partial(post, f"/{graph_id}/creatures/{guest_id}/chat"),
             )
 
+            # Under a channel message stands who reads it now too, as for a creature.
+            await post(
+                f"/topology/{graph_id}/channels/plans/send",
+                json={"content": "who tests it?", "sender": "human"},
+            )
+            said = (await agent.run("wait", "--for", "30"))[1]
+            assert "who tests it?\n    (bob reads this now too.)" in said
+
             # Words of the user name the question they may answer.
             await agent.run(
                 "ask", "user", "Go on?", "--option", "Yes", "--option", "Later"
@@ -308,6 +316,19 @@ class TestLink:
             assert (await agent.run(*close.split(), "later"))[0] == 0
             assert await questions() == []
             await agent.run("ask", "user", "Ready for the release?")
+
+            # One that gives its place back while its hook waits is not woken for that.
+            guest = Machine(tmp_path / "guest")
+            guest.is_claude("talk-3").parent.mkdir()
+            invited = (await user("invite"))[1]
+            [line] = re.findall(r"^  kt-link (join .*)$", invited, re.MULTILINE)
+            await guest.run(*line.split(), "--name", "visitor")
+            [visitor] = [c for c in engine.list_creatures() if c.name == "visitor"]
+            hook = await guest.hook("Stop", "talk-3")
+            await wait_until(lambda: visitor.agent.presence()["waiting"], interval=0.05)
+            assert (await guest.run("leave"))[0] == 0
+            _, said = await asyncio.wait_for(hook.communicate(), 60)
+            assert (hook.returncode, said) == (0, b"")
 
             # KT restarts: the same key seats it again, with the same chat.
             await engine.shutdown()

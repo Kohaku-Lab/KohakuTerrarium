@@ -275,6 +275,38 @@ describe("chat store — websocket ownership", () => {
     }
   })
 
+  it("shows all frames of one message in their order, also past one that is broken", async () => {
+    const sockets = installFakeWebSocket()
+    vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({ messages: [], events: [] })
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_one",
+      name: "one",
+      creatures: [{ name: "bee", creature_id: "bee", is_privileged: true, running: true }],
+      channels: [],
+    })
+    const chat = useChatStore()
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_one"))
+    const [socket] = sockets
+    expect(socket.url).toMatch(/creatures\/bee\/chat\?groups=1$/)
+    socket.readyState = 1
+    socket.send = vi.fn()
+    socket.onopen()
+    const word = (content) => ({ type: "text", content, source: "bee" })
+    const say = (data) => socket.onmessage({ data: JSON.stringify(data) })
+    // Before its history is here, and after that.
+    say({ type: "frames", frames: [{ type: "processing_start", source: "bee" }, word("One ")] })
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+    say({ type: "frames", frames: [word("jar "), null, word("and ")] })
+    say(word("moss"))
+    const said = () =>
+      chat.messagesByTab.bee
+        .flatMap((row) => row.parts || [])
+        .map((part) => part.content)
+        .join("")
+    await vi.waitFor(() => expect(said()).toBe("One jar and moss"))
+  })
+
   it("binds a terrarium to a creature that exists, with or without a root", async () => {
     const values = new Map()
     vi.stubGlobal("localStorage", {

@@ -252,6 +252,8 @@ async def next_messages(
             if others or left <= 0:
                 this.news, this.full = bool(others), timeout >= WAIT_AT_MOST
                 agent.seen()
+                for one in others:
+                    one["note"] = agent.noted(one["id"], keep=peek)
                 if not peek:
                     agent.has_read(cursor["at"])
                     agent.reads_later.read_now({m["channel"] for m in others})

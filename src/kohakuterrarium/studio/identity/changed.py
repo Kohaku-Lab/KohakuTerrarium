@@ -9,9 +9,16 @@ from pathlib import Path
 from kohakuterrarium.builtins.plugins.permgate.asking import host_file
 from kohakuterrarium.launcher import paths as launcher
 from kohakuterrarium.llm.codex.image.budget import image_count_path
+from kohakuterrarium.llm.profiles import secret_store
+from kohakuterrarium.llm.profiles.api_keys import _keys_path
 from kohakuterrarium.llm.profiles.backends import profiles_path
+from kohakuterrarium.llm.profiles.login_consent import login_files
 from kohakuterrarium.packages.marketplace import marketplace
-from kohakuterrarium.studio.identity import module_defaults, session_summary
+from kohakuterrarium.studio.identity import (
+    module_defaults,
+    session_summary,
+    ui_extensions,
+)
 from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity.drive_settings.settings import (
     drive_settings_path,
@@ -23,11 +30,14 @@ from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import stat_of
 
+codex_login_path = deferred("kohakuterrarium.llm.codex.auth:_default_token_path")
 order_of_the_server = deferred("kohakuterrarium.hosting.at_login.server:order_path")
 computer_settings_path = deferred("kohakuterrarium.computer.settings:settings_path")
 
 _FILES = (
+    _keys_path,
     attention.settings_path,
+    codex_login_path,
     computer_settings_path,
     drive_settings_path,
     host_file,
@@ -42,12 +52,18 @@ _FILES = (
     session_summary.settings_path,
     marketplace.sources_path,
     spawn.settings_path,
+    ui_extensions.ui_extensions_path,
 )
+# Each gives several files.
+_GROUPS = (login_files, secret_store.record_paths)
 
 
 def settings_stamp() -> tuple:
-    """Something that differs once a setting changed; blocks."""
-    return tuple(_stamp(path()) for path in _FILES)
+    """Something that differs once a setting, a key or a login changed; blocks."""
+    paths = [path() for path in _FILES]
+    for several in _GROUPS:
+        paths.extend(several())
+    return tuple(map(_stamp, paths))
 
 
 def _stamp(path: Path) -> tuple[int, int] | None:

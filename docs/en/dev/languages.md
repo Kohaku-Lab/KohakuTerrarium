@@ -44,36 +44,41 @@ On the Python side the English sentence is the key of its translations: who chan
 你, never 您. Creatures are 它 and counted with 隻 / 只. Quotes are 「」 in Traditional, “” in Simplified. The words are
 those of Taiwan and of the mainland, not one text converted.
 
+A zh-TW word is what a programmer in Taiwan says for the thing; where they say the English word, it stays English.
+
 | English | zh-TW | zh-CN |
 | --- | --- | --- |
 | creature, team | 生物、團隊 | 生物、团队 |
-| session | 工作階段 | 会话 |
+| session | 對話; what is stored: 紀錄, 紀錄檔 | 对话（硬盘上的：记录） |
 | Pearl | 珍珠 | 珍珠 |
-| Drive | 驅力 | 驱力 |
-| Symbiont, outside agent | 共生者、外面的 agent | 共生者、外面的 Agent |
-| channel, wire | 頻道、接線 | 频道、接线 |
+| Drive | Drive | Drive |
+| Symbiont, outside agent | 共生者、外面的 agent | 共生者、外部 Agent |
+| channel, wire | 頻道、output wiring | 频道、输出转发 |
 | graph | 關係圖 | 关系图 |
-| to spawn | 衍生 | 派生 |
+| to spawn | 開（幫手） | 创建帮手 |
 | to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
-| to resume a session | 繼續 | 继续 |
+| to resume a session | 接著做 (the button: 繼續) | 继续 |
 | to come back by itself, to recover | 恢復 | 恢复 |
 | to pin, to hide | 釘選、隱藏 | 置顶、隐藏 |
 | decision (in a channel) | 決定 | 决定 |
 | notification | 通知 | 通知 |
 | sticker | 貼圖 | 贴纸 |
 | provider | 供應商 | 供应商 |
-| machine, worker | 機器、工作機器 | 机器、工作机器 |
-| away | 不在線 | 不在线 |
+| machine, worker | 電腦、worker | 机器、worker |
+| away | 離線 | 离线 |
 | library, marketplace | 資源庫、市集 | 资源库、市场 |
-| tunnel | 通道 | 隧道 |
-| token (access) | 權杖 | 令牌 |
+| tunnel | tunnel | 隧道 |
+| token (access) | token | Token |
 | key (of a provider) | 金鑰 | 密钥 |
-| sub-agent, trigger, recipe | 子代理、觸發器、配方 | 子代理、触发器、配方 |
+| sub-agent, trigger, recipe | sub-agent、觸發器、配方 | 子代理、触发器、配方 |
 | to compact | 壓縮 | 压缩 |
 | embeddings | 向量索引 | 向量索引 |
 | default | 預設 | 默认 |
+| privileged node | 特權生物 | 特权生物 |
+| context, job, side question (/btw) | context、工作、順便問 | 上下文、任务、顺便问 |
+| process, log, proxy, skill, commit | process、log、proxy、skill、commit | 进程、日志、网络代理、技能、提交 |
 
 ## Japanese
 

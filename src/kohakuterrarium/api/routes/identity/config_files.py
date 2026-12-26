@@ -1,8 +1,7 @@
 """List, read, and safely write whitelisted identity configuration files.
 
 The routes never accept arbitrary paths. Structured content is validated before
-persistence, writes support optimistic concurrency, and affected in-process
-caches are invalidated when possible so subsequent reads observe the edit.
+persistence, and writes support optimistic concurrency.
 """
 
 from contextlib import nullcontext

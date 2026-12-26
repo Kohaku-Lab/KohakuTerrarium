@@ -20,7 +20,9 @@ from kohakuterrarium.api.schemas import (
     WireChannel,
 )
 from kohakuterrarium.studio.sessions import topology as topology_lib
+from kohakuterrarium.terrarium.multi_node.channels.reading import channel_named
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.routing import graph_there
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
@@ -102,7 +104,7 @@ async def _join_by_channel(
     channel: str,
     direction: str,
 ) -> dict[str, Any]:
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     cid = await resolve_creature_id(service, creature, other_id, by_id=True)
     apart = other_id not in session_scope(service, session_id)
@@ -124,7 +126,7 @@ async def list_session_channels(
     Check graph existence first because the service-wide lookup returns an empty
     result for both an unknown session and a session without channels.
     """
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     try:
         return await topology_lib.list_channels(service, session_id)
@@ -159,7 +161,7 @@ async def get_session_channel(
     service: TerrariumService = Depends(get_service),
 ):
     """Return one shared channel or distinguish missing sessions and channels."""
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     try:
         info = await topology_lib.channel_info(service, session_id, channel)
@@ -178,10 +180,9 @@ async def rename_session_channel(
     service: TerrariumService = Depends(get_service),
 ):
     """Rename a shared channel of a running session, on every machine that has it."""
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
-    channels = await service.list_channels(session_id)
-    if not any(info.name == channel for info in channels):
+    if await channel_named(service, session_id, channel) is None:
         raise HTTPException(404, f"channel {channel!r} not found")
     name = req.name.strip()
     if not name or len(name) > 64 or ":" in name:
@@ -201,7 +202,7 @@ async def update_session_channel(
 ):
     """Change a shared channel's description, close or open it, or change when its
     messages are read; of ``attention`` only the fields named."""
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     try:
         return await topology_lib.update_channel(
@@ -225,7 +226,7 @@ async def remove_session_channel(
     service: TerrariumService = Depends(get_service),
 ):
     """Remove a shared channel, unwiring every member; the graph may split."""
-    if await service.get_graph(session_id) is None:
+    if await graph_there(service, session_id) is None:
         raise HTTPException(404, f"session {session_id!r} not found")
     try:
         return await topology_lib.remove_channel(service, session_id, channel)

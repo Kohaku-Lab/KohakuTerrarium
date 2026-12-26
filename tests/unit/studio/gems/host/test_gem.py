@@ -22,6 +22,7 @@ from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
+from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.sessions.creature.chat import history
@@ -951,6 +952,33 @@ async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
     assert f"{clock}: " in await wakes()
     told = await wakes()
     assert "stock.py" not in told and "orders" not in told
+
+
+async def test_what_kt_could_not_look_at_is_told_later(life, ruby, monkeypatch):
+    shop = life.folder / "shop"
+    shop.mkdir()
+    ruby.gem.looks_after = [str(shop)]
+
+    async def wakes() -> str:
+        ruby.wake_now()
+        await life.settled()
+        read = life.minds.read[-1]
+        await life.pass_time(60)
+        return read
+
+    async def breaks(*_args) -> None:
+        raise OSError("the disk does not answer")
+
+    await wakes()
+    (shop / "new.py").write_text("new", "utf-8")
+    os.utime(shop / "new.py", (life.clock.now(), life.clock.now()))
+    for look in ("changed", "glance"):
+        with monkeypatch.context() as broken:
+            broken.setattr(Manage, look, breaks)
+            told = await wakes()
+        assert "not known" in told.lower() and "nothing in all" not in told
+    assert "new.py (" in await wakes()
+    assert "nothing in all 1" in await wakes()
 
 
 async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):

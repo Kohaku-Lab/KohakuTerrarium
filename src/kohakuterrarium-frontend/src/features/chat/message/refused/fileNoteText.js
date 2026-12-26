@@ -29,6 +29,9 @@ export function fileNoteText(t, note, machine = "") {
     return note.folder ? `${began}\n${t("chat.fileNote.budWorksIn", note)}` : began
   }
   if (note.kind === "cut_off") return t("node.turnCutOff")
+  if (note.kind === "new_conversation" && note.told) {
+    return t(note.cut ? "chat.fileNote.newWithTextCut" : "chat.fileNote.newWithText")
+  }
   if (note.kind === "new_conversation") {
     return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
   }
@@ -83,6 +86,10 @@ export function fileNoteText(t, note, machine = "") {
     const key = `chat.fileNote.notCounted${why}${note.model ? "" : "By"}`
     const said = t(key, { model: note.model })
     return why === "Price" ? `${said} ${t("chat.fileNote.givePrice")}` : said
+  }
+  if (note.kind === "facts_missing") {
+    const missing = note.missing.map((one) => t(`chat.fileNote.fact.${one}`)).join("; ")
+    return [t("chat.fileNote.factsMissing", { missing }), inPageLanguage(note, "error")].join("\n")
   }
   if (note.kind === "text_repeated") {
     return t("chat.fileNote.textRepeated", { part: partNamed(note) })

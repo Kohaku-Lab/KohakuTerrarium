@@ -7,7 +7,7 @@ from pathlib import Path
 
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.utils.logging import get_logger
 
@@ -20,7 +20,7 @@ NOT_READ = -1
 def older_entries(sidecar: Path) -> list[SessionIndexEntry]:
     """The entries in ``sidecar`` that can be shown as they are; none when it is unreadable."""
     try:
-        table = KVault(str(sidecar), table="entries")
+        table = open_table(sidecar, "entries")
     except Exception as error:  # noqa: BLE001 - the files say the same, slower
         logger.info("rows of the older session index not read", error=str(error))
         return []

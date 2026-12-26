@@ -25,7 +25,12 @@ class Kt < Formula
   def caveats
     <<~EOS
       The first start unpacks KohakuTerrarium into ~/.kohakuterrarium, where your
-      sessions and settings are too. Removing kt leaves that folder as it is.
+      sessions and settings are too. Removing kt leaves that folder as it is; run
+      kt self-uninstall before it to take away what KT unpacked.
+
+      After an upgrade a KT server that runs in the background stays the old
+      version until you restart it, on its page or with:
+        kt serve restart
     EOS
   end
 

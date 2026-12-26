@@ -1,4 +1,5 @@
-"""What a node may still do by itself, or would lose, if its process ended now."""
+"""Why the process of a node cannot end until somebody needs it: what would be lost, and
+what it may still do by itself."""
 
 import asyncio
 import inspect
@@ -11,17 +12,13 @@ from typing import Any
 
 import kohakuterrarium
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.core.agent.turn.later import is_later
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
-from kohakuterrarium.studio.node import browser, computer, media
-from kohakuterrarium.studio.sessions.live.after_start import still_coming
+from kohakuterrarium.studio.node.losses import losses
 from kohakuterrarium.studio.symbionts.record import present_symbionts
 from kohakuterrarium.studio.symbionts.saved import symbionts_folder
-from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
-from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 
@@ -46,25 +43,17 @@ async def stays_for(service: Any) -> list[str]:
     """Why the process of this node has to go on; empty when nothing would be missed."""
     engine = service.engine
     found = await asyncio.to_thread(_managers, engine.session_dir)
-    if still_coming():
-        found.append("sessions that come back")
-    if computer.is_setting_up():
-        found.append("a place for computers that is set up")
-    if browser.is_setting_up():
-        found.append("a browser that is fetched")
-    if media.is_setting_up():
-        found.append("what opens sounds and videos is fetched")
-    if any(job.finished_at is None for job in jobs_of(engine).list()):
-        found.append("a job")
+    found += map(str, losses(engine))
     if await _moving_drives(engine):
         found.append("a drive")
     for creature in engine.list_creatures():
         try:
-            whys = list(_of_creature(engine, creature))
+            whys = list(_of_creature(creature))
         except Exception as exc:
             logger.warning("a creature cannot be judged", error=str(exc))
             whys = ["nobody can tell"]
-        found += (f"{creature.name}: {why}" for why in whys)
+        told = (f"{creature.name}: {why}" for why in whys)
+        found += (one for one in told if one not in found)
     return found + _tasks_of_others()
 
 
@@ -90,20 +79,11 @@ async def _moving_drives(engine: Any) -> bool:
     return False
 
 
-def _of_creature(engine: Any, creature: Any) -> Iterator[str]:
+def _of_creature(creature: Any) -> Iterator[str]:
     agent = creature.agent
     if is_guest(agent):
         yield "a guest"
         return
-    if agent.is_processing or agent_live_job_ids(agent):
-        yield "work"
-    inbox = agent._event_inbox
-    if inbox or agent.reads_later.will_read or not all(map(_is_for_later, inbox.aside)):
-        yield "a message that waits"
-    if (compact := agent.compact_manager) is not None and compact.is_compacting:
-        yield "compaction"
-    if creature.graph_id not in engine._session_stores:
-        yield "a session that is not saved"
     # A channel only brings what another creature sends.
     if any(
         not isinstance(one, ChannelTrigger) for one in agent.trigger_manager.sources()
@@ -113,12 +93,6 @@ def _of_creature(engine: Any, creature: Any) -> Iterator[str]:
         yield "an input of its own"
     if (mcp := getattr(agent, "_mcp_manager", None)) is not None and mcp.servers:
         yield "an MCP server"
-    if agent.plugins is not None:
-        yield from (f"the plugin {name}" for name in agent.plugins.awake())
-
-
-def _is_for_later(envelope: Any) -> bool:
-    return is_later(envelope.event)
 
 
 def _tasks_of_others() -> list[str]:

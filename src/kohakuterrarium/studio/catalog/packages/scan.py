@@ -18,6 +18,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
 from kohakuterrarium.packages.walk import list_packages, manifest_entry_rel_path
@@ -32,7 +33,7 @@ _terrariums_cache: tuple[list[dict], float, tuple[str, ...]] | None = None
 
 
 def _cache_key(base_dirs: list[Path]) -> tuple[str, ...]:
-    return tuple(str(p) for p in base_dirs)
+    return tuple(map(str, (packages_dir(), *base_dirs)))
 
 
 def invalidate_scan_caches() -> None:

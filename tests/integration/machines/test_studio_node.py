@@ -9,6 +9,7 @@ one that is not called here fails the test.
 import asyncio
 import json
 import re
+import shutil
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -183,6 +184,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert await ask("sessions.questions_since", name=sid) == {}
     await ask("sessions.decline_question", name=sid, question="gone")
+    late = {"action": "submit", "values": {"text": "Blue"}, "ts": 1.0}
+    assert not await ask("sessions.answer_question", name=sid, question="gone", **late)
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
@@ -190,6 +193,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
     assert await ask("creatures.running_jobs") == 0
+    assert await ask("creatures.left_running") == []
+    assert await ask("creatures.end_left_running", left_id="gone") is None
     await ask("creatures.reload_credentials")
 
     # What it has said.
@@ -321,10 +326,21 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     assert set_to["when"] == "daily at 08:00"
     await ask("creatures.drop_time", **rise)
+    tag = {"what": "tag", "which": "desk"}
+    set_to = await ask("creatures.set_happening", **rise, when=tag, prompt="Rise.")
+    assert (set_to["when"], set_to["at"]) == ("when tag desk", None)
+    other = {"source": "phone", "what": "tag", "which": "door", "at": 1e9}
+    assert await ask("creatures.happened", happening=other) == []
+    await ask("creatures.drop_time", **rise)
     one = {"creature_id": alice, "settings": {"ask": False, "options": {}}}
     await ask("approvals.of_one", **one)
     for choice in ("ask", "free", "settings"):
         await ask("approvals.choose_for_one", **one, choice=choice)
+
+    # Which model draws for it: it has no tool for that.
+    one = {"creature_id": alice, "settings": {"model": "", "last_pictures": -1}}
+    assert await ask("pictures.of_one", **one) == {"has": False}
+    await ask("pictures.choose_for_one", **one, model="openai/gpt-image-2")
 
     # What it leaves open.
     left_open = await ask("audit.look")
@@ -527,6 +543,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     spent = {"to": member, "word": "gone", "value": gone}
     assert await ask("group.money", **spent) is True
     assert await ask("group.money", **{**spent, "to": "nobody"}) is False
+    assert await ask("group.allow_more", to="nobody", held=member) is False
     near = {"machines": ["w2"], "creator": "lead", "has_team": False}
     await ask("group.kin", kin={member: near})
     assert kin_elsewhere(engine, member) == near
@@ -594,7 +611,7 @@ async def _raise_creatures(
 
     config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
     daily = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
-    text = yaml.safe_dump(config | {"triggers": [daily]})
+    text = yaml.safe_dump(config | {"triggers": [daily], "look": "jade"})
     (folder / "config.yaml").write_text(text, encoding="utf-8")
 
     await ask("raising.before", at=at)
@@ -614,6 +631,28 @@ async def _raise_creatures(
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)
     assert set(await ask("raising.faces", ref=str(folder))) == {""}
+    shown = await ask("raising.looks", creatures=str(folder.parent))
+    # A copy is shown like it at once, and what is given away names its picture.
+    twin = shutil.copytree(folder, folder.parent / "twin")
+    for one in (folder, twin):
+        config = yaml.safe_load((one / "config.yaml").read_text(encoding="utf-8"))
+        config.pop("look", None)
+        (one / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    await ask("raising.copied", source=str(folder), copy=str(twin))
+    looks = await ask("raising.looks", creatures=str(folder.parent))
+    assert looks[twin.name] == looks[folder.name] == shown[folder.name] == "jade"
+    gift = shutil.copytree(folder, script.root / "gift" / folder.name)
+    source, gifts = str(folder.parent), str(gift.parent)
+    await ask("raising.given", source=source, given=gifts)
+    config = yaml.safe_load((gift / "config.yaml").read_text(encoding="utf-8"))
+    assert config["look"] == "jade"
+    # A picture chosen where a copy of it runs is its own too.
+    ref = str(folder)
+    await ask("raising.went_out", ref=ref, folder="sent-1")
+    there = {"place": "/there/sent-1", "name": folder.name}
+    await ask("raising.picked_there", **there, look="ruby")
+    assert await ask("raising.faces", ref=ref) == {"": "ruby"}
+    shutil.rmtree(twin)
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])

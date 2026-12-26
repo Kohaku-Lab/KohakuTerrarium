@@ -1,5 +1,5 @@
-import { createMemoryHistory, createRouter } from "vue-router"
-import { expect, it } from "vitest"
+import { createMemoryHistory, createRouter, createWebHistory } from "vue-router"
+import { expect, it, vi } from "vitest"
 
 import { ADDRESSES, isRetired } from "./addresses"
 
@@ -11,6 +11,16 @@ it("matches any address and draws nothing for it", async () => {
     expect(router.currentRoute.value.fullPath).toBe(path)
   }
   expect(ADDRESSES[0].component.render()).toBe(null)
+})
+
+it("writes nothing into the history of a page that is hidden, for which Edge shows its window", () => {
+  const history = createWebHistory()
+  window.history.replaceState({ mine: 1 }, "")
+  const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+  document.dispatchEvent(new Event("visibilitychange"))
+  expect(window.history.state).toEqual({ mine: 1 })
+  hidden.mockRestore()
+  history.destroy()
 })
 
 it("knows the addresses of older versions by their whole first part", () => {

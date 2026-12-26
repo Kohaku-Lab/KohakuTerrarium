@@ -3,7 +3,7 @@
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terminal.ktui.format import one_line, said_at
+from kohakuterrarium.terminal.ktui.format import said_at, said_line
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
 from kohakuterrarium.terminal.ktui.room.lines import called, day_of
 from kohakuterrarium.terminal.ktui.words import say
@@ -20,7 +20,7 @@ def _entry(row: dict[str, Any], decided: bool = False, words: str = "") -> Entry
     when = f"{day_of(at.date())} {at:%H:%M}" if at is not None else ""
     return Entry(
         name=called(row),
-        about=one_line(text, TEXT_CELLS),
+        about=said_line(text, TEXT_CELLS),
         kind=when,
         action=str(row["message_id"]),
         icon="✓" if decided else " ",

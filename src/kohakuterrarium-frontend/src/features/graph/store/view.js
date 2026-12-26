@@ -5,7 +5,7 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { computed, ref, shallowRef } from "vue"
 
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { buildGraphModel, indexModel } from "@/features/graph/model/data/model"
@@ -111,6 +111,8 @@ function setupView(key) {
   // Opened nodes: id → {width, height, tab}.
   const opened = ref(readLocalJsonPref(OPENED_KEY, {})?.[key] || {})
   const viewportAspect = ref(DEFAULT_ASPECT)
+  // The canvas in px, null before it is measured.
+  const viewportSize = shallowRef(null)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
   lastingWatch(
@@ -281,6 +283,7 @@ function setupView(key) {
   /** Record the canvas shape; stepped so a small resize does not re-run the layout. */
   function setViewportSize(width, height) {
     if (!(width > 0) || !(height > 0)) return
+    viewportSize.value = { width, height }
     const stepped = quantizeAspect(width / height)
     if (stepped !== viewportAspect.value) viewportAspect.value = stepped
   }
@@ -396,6 +399,7 @@ function setupView(key) {
     sample,
     layoutNonce,
     viewportAspect,
+    viewportSize,
     model,
     index,
     isSample,

@@ -105,14 +105,22 @@ mod tests {
 
     #[test]
     fn the_running_test_process_reports_its_own_memory() {
-        let (stop, wait) = std::sync::mpsc::channel::<()>();
-        let thread = std::thread::spawn(move || wait.recv());
-        let (bytes, count) = collect(std::process::id()).expect("this process exists");
-        drop(stop);
-        let _ = thread.join();
+        let stop = std::sync::Arc::new(std::sync::Barrier::new(33));
+        let threads: Vec<_> = (0..32)
+            .map(|_| {
+                let stop = stop.clone();
+                std::thread::spawn(move || stop.wait())
+            })
+            .collect();
+        let found = collect(std::process::id());
+        stop.wait();
+        for thread in threads {
+            let _ = thread.join();
+        }
+        let (bytes, count) = found.expect("this process exists");
         assert!(bytes > 0);
-        // a thread is no process of its own
-        assert_eq!(count, 1);
+        // A thread is no process of its own; other tests may start a few.
+        assert!((1..32).contains(&count), "{count}");
         assert_eq!(collect(u32::MAX - 1), None);
     }
 }

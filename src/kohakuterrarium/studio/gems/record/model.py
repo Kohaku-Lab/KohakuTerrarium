@@ -44,9 +44,14 @@ class GemState:
     news_handed: list[int] = field(default_factory=list)
     # When the last finished wake began that was told what changed in KT until then.
     looked_at: float | None = None
+    # Machines that could not be asked then, and since when nothing is known of them.
+    silent: dict[str, float] = field(default_factory=dict)
     # When, on the last day, another manager wrote to it, and when it wrote to that one.
     letters_from: dict[str, list[float]] = field(default_factory=dict)
     letters_to: dict[str, list[float]] = field(default_factory=dict)
+    # What happened outside KT since its last wake and is to wake it, as
+    # :class:`kohakuterrarium.utils.timing.happenings.Happening`.
+    happened: list[dict[str, Any]] = field(default_factory=list)
     # Session files it hears from: "always", or "once" until the next end.
     follows: dict[str, str] = field(default_factory=dict)
     # What it was told of sessions on other machines; see ``ListenerState``.

@@ -1,6 +1,7 @@
 import { Fragment, cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
+import { SteadyText } from "@/design/dom/SteadyText"
 import { ASKS_SIGN } from "@/design/signs.js"
 import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideDecisions } from "@/features/chat/tools/decisions.js"
@@ -317,7 +318,9 @@ export default defineComponent({
                 class: props.processingAsks ? ASKS_SIGN : "kt-transcript-processing__dot",
                 "aria-hidden": "true",
               }),
-              h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
+              h("span", { class: "kt-transcript-processing__label" }, [
+                h(SteadyText, { text: props.processingLabel }),
+              ]),
               h(
                 "span",
                 { class: "kt-transcript-processing__actions" },

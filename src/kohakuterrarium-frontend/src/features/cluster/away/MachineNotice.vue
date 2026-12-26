@@ -47,6 +47,7 @@ import { useClusterStore } from "@/state/machines/cluster"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { say } from "@/platform/device/say"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 import { sessionAPI } from "@/platform/api/api"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 
@@ -76,6 +77,7 @@ const sentence = computed(() => (props.machine.silent ? t("machine.silent", { ma
 const hint = computed(() => {
   if (props.machine.silent) return t("machine.silentHint")
   if (props.machine.returning) return ""
+  if (props.machine.disconnectedAt) return t("machine.partedHint")
   return t(targets.value.length ? "machine.wait" : "machine.waitOnly")
 })
 
@@ -85,7 +87,7 @@ const stopping = computed(() => cluster.stoppingOf(props.sessionId || props.sess
 const ending = computed(() => stopping.value && t(stopping.value === "end_session" ? "machine.sessionEnds" : "machine.sessionStops", { machine: props.machine.nodeId }))
 
 let onScreen = true
-const words = computed(() => [sentence.value, hint.value, ending.value].filter(Boolean).join(" "))
+const words = computed(() => sentences(sentence.value, hint.value, ending.value))
 const tell = () => onScreen && say(words.value)
 watch(words, tell, { immediate: true })
 onDeactivated(() => (onScreen = false))

@@ -18,7 +18,7 @@ from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.readonly.target import merged_into
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
-from kohakuterrarium.session.search.query import split_words
+from kohakuterrarium.session.search.query import storable
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.records.questions import (
     open_questions_in,
@@ -481,7 +481,7 @@ class SessionIndexEntry:
             "last_reply": self.last_reply,
             "given_by": str(self.given.get("by") or ""),
         }
-        return {name: split_words(text) for name, text in columns.items()}
+        return {name: storable(text) for name, text in columns.items()}
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize all fields for sidecar storage."""

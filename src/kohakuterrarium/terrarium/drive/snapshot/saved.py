@@ -3,7 +3,8 @@
 The canonical session writer lock excludes framework writers. SQLite's backup API
 then copies one transactionally consistent view into a private temporary database;
 the viewer never opens the saved sidecar as a writable database and never creates
-companions beside it.
+companions beside it. A commit that a kill cut off, as the journal beside a file on a
+share tells, is taken back in a copy.
 """
 
 import sqlite3
@@ -11,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from kohakuterrarium.terrarium.drive.errors import DriveConflictError, DriveError
+from kohakuterrarium.utils.file.beside import read_beside
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.platform.disk_room import is_open_now
 
@@ -26,7 +28,7 @@ class OfflineDriveSnapshot:
         self,
         connection: sqlite3.Connection,
         tempdir: tempfile.TemporaryDirectory[str],
-        writer_lock: FileLock,
+        writer_lock: FileLock | None = None,
     ) -> None:
         self.connection = connection
         self._tempdir = tempdir
@@ -39,12 +41,25 @@ class OfflineDriveSnapshot:
             try:
                 self._tempdir.cleanup()
             finally:
-                self._writer_lock.release()
+                if self._writer_lock is not None:
+                    self._writer_lock.release()
 
 
-def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
+def _with_journal(sidecar: Path, folder: Path) -> Path:
+    """A copy in ``folder`` of a sidecar whose last commit was cut off."""
+    copy = folder / "cut-off.db"
+    for suffix in ("-journal", ""):
+        with open(f"{copy}{suffix}", "wb") as target:
+            target.writelines(read_beside(f"{sidecar}{suffix}"))
+    return copy
+
+
+def _open_source(
+    sidecar: Path, busy_timeout_ms: int, folder: Path
+) -> sqlite3.Connection:
     if not sidecar.is_file():
         raise DriveSidecarMissingError(f"Drive sidecar {str(sidecar)!r} does not exist")
+    cut_off = Path(f"{sidecar}-journal").is_file()
     in_use = is_open_now(sidecar)
     if in_use and not Path(f"{sidecar}-shm").is_file():
         raise DriveConflictError(
@@ -53,6 +68,8 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
         )
     mode = "mode=ro" if in_use else "immutable=1"
     try:
+        if cut_off:
+            sidecar, mode = _with_journal(sidecar, folder), "mode=rw"
         source = sqlite3.connect(
             sidecar.resolve().as_uri() + f"?{mode}",
             uri=True,
@@ -62,7 +79,7 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
         source.execute(f"PRAGMA busy_timeout = {busy_timeout_ms}")
         source.execute("PRAGMA query_only = ON")
         return source
-    except sqlite3.Error as exc:
+    except (OSError, sqlite3.Error) as exc:
         raise DriveConflictError(
             f"Drive sidecar {str(sidecar)!r} is not readable as a stable snapshot: {exc}"
         ) from exc
@@ -71,8 +88,12 @@ def _open_source(sidecar: Path, busy_timeout_ms: int) -> sqlite3.Connection:
 def _backup_snapshot(
     sidecar: Path, busy_timeout_ms: int
 ) -> tuple[sqlite3.Connection, tempfile.TemporaryDirectory[str]]:
-    source = _open_source(sidecar, busy_timeout_ms)
     tempdir = tempfile.TemporaryDirectory(prefix="kt-drive-snapshot-")
+    try:
+        source = _open_source(sidecar, busy_timeout_ms, Path(tempdir.name))
+    except BaseException:
+        tempdir.cleanup()
+        raise
     snapshot_path = Path(tempdir.name) / "snapshot.db"
     target: sqlite3.Connection | None = None
     try:
@@ -123,6 +144,13 @@ def open_offline_drive_snapshot(
         raise
 
 
+def open_running_drive_snapshot(
+    sidecar_path: str | Path, *, busy_timeout_ms: int
+) -> OfflineDriveSnapshot:
+    """The same of a sidecar that another process has open and may write to."""
+    return OfflineDriveSnapshot(*_backup_snapshot(Path(sidecar_path), busy_timeout_ms))
+
+
 def count_drives(session_path: str | Path, busy_timeout_ms: int = 1000) -> int:
     """How many Drives of any status a closed session has; 0 without a sidecar."""
     sidecar = Path(f"{session_path}.drives")
@@ -143,4 +171,5 @@ __all__ = [
     "DriveSidecarMissingError",
     "OfflineDriveSnapshot",
     "open_offline_drive_snapshot",
+    "open_running_drive_snapshot",
 ]

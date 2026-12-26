@@ -171,11 +171,11 @@
   ],
   "large_folders": {
     "builtins/user_commands": {
-      "files": 27,
-      "reason": "One command per file; none imports another."
+      "files": 28,
+      "reason": "One command per file, that of /model with a second one for pictures."
     },
     "launcher": {
-      "files": 24,
+      "files": 26,
       "reason": "Shells already installed start these modules by name."
     },
     "utils": {

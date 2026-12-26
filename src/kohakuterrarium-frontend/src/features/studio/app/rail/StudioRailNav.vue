@@ -7,7 +7,7 @@
     </div>
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
     <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :title="c.name" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
-      <span :class="CREATURE_ICON" class="shrink-0 text-iolite" /><span class="truncate">{{ c.name }}</span>
+      <LookFace :id="faces[folderOf(c)]" :size="20" class="-ml-0.5 shrink-0"><span :class="CREATURE_ICON" class="shrink-0 text-iolite" /></LookFace><span class="truncate">{{ c.name }}</span>
       <SideMark :mark="marks.creatures[folderOf(c)]" class="shrink-0" />
     </button>
 
@@ -42,7 +42,9 @@ import { computed } from "vue"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import SideMark from "@/features/studio/design/frame/SideMark.vue"
+import { useFaces } from "@/features/studio/raise/useFaces"
 import { useMarks } from "@/features/studio/raise/useMarks"
 import { askForSentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -57,6 +59,7 @@ const { t } = useI18n()
 const ws = useStudioWorkspaceStore()
 const { route } = useStudioRoute()
 const marks = useMarks()
+const faces = useFaces()
 
 const modules = computed(() => workspaceModules(ws.summary))
 const terrariums = computed(() => ws.summary?.terrariums || [])

@@ -3,6 +3,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import "@/design/dialog/elementQuestions"
 import RailContextMenu from "@/features/shell/rail/running/RailContextMenu.vue"
 import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"

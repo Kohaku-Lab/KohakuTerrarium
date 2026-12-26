@@ -1,14 +1,15 @@
-"""The third column of a wide terminal: the work that runs, each with its last calls. It keeps
+"""The third column of a wide terminal: the work that runs, each with its last calls, and what commands left running. It keeps
 its width when nothing does. enter or a click shows the work on the Work page.
 """
 
 from typing import TYPE_CHECKING
 
-from kohakutui.ui import Node, Pane, Text, Tree
+from kohakutui.ui import Node, Text, Tree
 
 from kohakuterrarium.terminal.ktui.format import clock, one_line
+from kohakuterrarium.terminal.ktui.frame.areas import SIDE
+from kohakuterrarium.terminal.ktui.frame.left import title_of, whose
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
-from kohakuterrarium.terminal.ktui.frame.widths import MIN_WIDTH, SIDE
 from kohakuterrarium.terminal.ktui.view.calls.trace import STATUS_ICON, Step, Trace
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -26,31 +27,18 @@ class Side:
 
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self.pane: Node | None = None
         self.tree: Node | None = None
         self._nothing: Node | None = None
         self._drawn: list[dict] | None = None
 
     def build(self) -> None:
-        spec = Pane(
-            side="right", min=MIN_WIDTH[SIDE], title=say("Running"), hidden=True
-        )
-        spec.background = FRAME
-        self.pane = self.shell.app.panels.add(spec)
-        self._nothing = self.pane.add(Text(say(NOTHING), tone="faint"))
-        self.tree = self.pane.add(Tree(items=[]))
+        column = self.shell.app.area(SIDE).update(background=FRAME)
+        self._nothing = column.add(Text(say(NOTHING), tone="faint"))
+        self.tree = column.add(Tree(items=[]))
         self.refresh()
-
-    def lay_out(self, column: dict | None) -> None:
-        """Its width and whether it is folded; none while it is not shown."""
-        if column is not None:
-            self.pane.update(hidden=False, **column)
-        else:
-            self.pane.update(hidden=True)
 
     def relabel(self) -> None:
         """The language of the user changed."""
-        self.pane.update(title=say("Running"))
         self._nothing.update(value=say(NOTHING))
 
     def owns(self, node_id: int) -> bool:
@@ -72,7 +60,8 @@ class Side:
             for job in entry.view.jobs.values()
         ]
         found.sort(key=lambda f: f[0])
-        return [self._item(cid, entry, job) for _, cid, entry, job in found]
+        items = [self._item(cid, entry, job) for _, cid, entry, job in found]
+        return items + [_program(row) for row in self.shell.left_running.rows]
 
     def _item(self, cid: str, entry: "Entry", job: "Job") -> dict:
         trace = entry.view.traces.get(job.job_id) if job.kind == "subagent" else None
@@ -91,6 +80,19 @@ class Side:
             "open": True,
             "children": inside,
         }
+
+
+def _program(row: dict) -> dict:
+    """What an ended command left running."""
+    value = f"program:{row['id']}"
+    return {
+        "label": title_of(row),
+        "icon": "⏵",
+        "tone": "running",
+        "value": value,
+        "open": True,
+        "children": [{"label": whose(row), "value": value, "tone": "muted"}],
+    }
 
 
 def _last(trace: Trace | None) -> list[Step]:

@@ -36,6 +36,10 @@ you log in: Settings → **Startup** → **Start at login**, or `kt serve at-log
 setup of a Gems offers it as well. The desktop app has **Start at login** under Settings →
 **Desktop**.
 
+Where KT runs [on an Android phone by itself](use-from-outside.md#the-android-app), a Gems wakes only while
+Android lets the app run. One that wakes every day belongs on a computer; the app shows it there with
+**Connect to my computer**.
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
@@ -99,12 +103,16 @@ It also wakes when
 - a message in a channel it listens to names it with `@`, answers it, or has no other
   listener. What others talk about there does not wake it: it reads that at its next wake.
   While it rests, only its name, an answer to it or `@all` wakes it;
+- something happens on your phone that you chose under **When it wakes** or that an entry of its list waits for: the
+  phone begins to charge, is unplugged, touches an NFC tag, or arrives at a place you named or leaves it. The [KT app](use-from-outside.md#the-android-app) tells it;
 - you wake it.
 
 A session you started yourself does not wake it, and neither does an answer it has
 already read by looking at the session. A wake that fails, for instance
-because the model cannot be reached, is tried again after 5, 30 and 120 minutes
-and then at the usual times.
+because the key is refused, is tried again after 5, 30 and 120 minutes and then
+at the usual times. A model service that does not answer is no such failure: the
+Gems [waits for it](#what-it-can-do), and only where you switched waiting off for the provider do
+these pauses hold for it too.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
@@ -314,6 +322,10 @@ to its messages do not wake it; it reads them with your next message. KT shows t
 pictures in the conversation. A bot that was invited before KT asked for "Use External
 Emoji" and "Add Reactions" gets these rights when you open its invite link again.
 
+A voice message comes as sound for a model that hears. Any other model gets what is said in it as
+text, when KT has a [model for voice input](voice.md): the same one, also when that is a service.
+It is written down up to a length of ten minutes.
+
 Other chat apps can be added by packages, see
 [Custom modules](custom-modules.md#chat-apps).
 
@@ -358,8 +370,8 @@ kt gems connect Ruby --app qq
 ```
 
 1. Open [q.qq.com](https://q.qq.com), sign in with QQ and press **创建机器人** (make a bot).
-2. On the page of the bot copy its **AppID** and **AppSecret**. QQ shows the AppSecret only
-   once; if it is lost, make a new one there.
+2. On the page of the bot copy its **AppID** and **AppSecret**, not the Token. QQ shows the
+   AppSecret only once; if it is lost, make a new one there.
 3. On the same page choose **WebSocket** under **事件订阅与回调地址** (how events come), and
    leave the list **IP 白名单** empty.
 4. Paste both into KT. In a script give them as one line, `AppID:AppSecret`.
@@ -374,8 +386,12 @@ kt gems connect Ruby --app qq
 Places, who is heard and `kt gems chat` work as in Discord. What differs:
 
 - What you write to it in KT does not appear in QQ; its answers do.
+- **Who can talk to it.** You can at once, with the QQ account that made the bot. As long as it is
+  not public, enter the QQ numbers of others at q.qq.com under **开发设置** (体验号码, up to 20). QQ
+  does not let the bot of a personal account become public.
 - **When it may write.** A message to it can be answered for 60 minutes, four times in a
-  private chat and five times in a group. Beyond that it writes by itself, at most 1000
+  private chat and five times in a group, or fifty times in a group that the owner of the
+  bot runs. Beyond that it writes by itself, at most 1000
   messages a day to one person or group and none between 0:00 and 6:00 in China, and only
   where that is switched on: in a private chat you do that in the profile of the bot
   (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
@@ -405,6 +421,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 |---|---|---|
 | `rhythm` | `day` | See above. |
 | `slots` | those of the rhythm | Usual times, such as `09:00,21:00`. |
+| `wakes_on` | none | What wakes it on your phone, such as `when charging between 18:00-06:00; when tag desk`. |
 | `timezone` | of the browser that made it | IANA name; empty: this computer's. |
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |

@@ -2,8 +2,10 @@
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.channel import quote_of
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.terminal.ktui.format import one_line
+from kohakuterrarium.llm.profiles.access import creature_capabilities
+from kohakuterrarium.terminal.ktui.format import said_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terrarium.budding.asked import OWN, SAME
@@ -45,6 +47,14 @@ def bud_of(creature: Any) -> dict[str, str] | None:
     if hasattr(creature, "bud_of"):
         return creature.bud_of
     return here_bud_of(creature)
+
+
+def may_become_two(creature: Any) -> bool:
+    """Whether to offer it: not where another program keeps the conversation."""
+    told = getattr(creature, "capabilities", None)
+    if told is None:
+        told = creature_capabilities(creature.agent)
+    return told["become_two"]
 
 
 def _service(shell: "KtuiShell") -> Any:
@@ -161,19 +171,28 @@ def _fields(entry: Any, known: dict[str, Any], task: str) -> list[dict]:
     ]
 
 
+def _begins(answer: str) -> str:
+    """How an answer begins, on one line, with inline UI as a word."""
+    return said_line(quote_of({"content": answer})["text"], 60)
+
+
 def _answers(entry: Any) -> list[dict[str, str]]:
     """The last answers on screen, the newest first; the second one may begin behind each."""
     last: dict[int, str] = {}
     for message in entry.view.messages.values():
         if message.kind == "assistant" and message.turn is not None:
-            last[message.turn] = message.text
+            last[message.turn] = message.text.strip() or last.get(message.turn, "")
     return [
         {
-            "label": say("up to: {answer}", answer=one_line(text, 60)),
+            "label": (
+                say("up to: {answer}", answer=_begins(text))
+                if text
+                else say("up to an answer without words")
+            ),
             "value": str(turn),
         }
         for turn, text in sorted(last.items(), reverse=True)[1 : ANSWERS + 1]
     ]
 
 
-__all__ = ["become_two", "bud_of", "take_back"]
+__all__ = ["become_two", "bud_of", "may_become_two", "take_back"]

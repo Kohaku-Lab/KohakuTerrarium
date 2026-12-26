@@ -1,9 +1,10 @@
 """kt.ui inputs, buttons and forms as kohakutui controls.
 
-Each handler draws into a ``slot.Slot`` and talks to its block through ``slot.ui`` (a
-``block.BlockUi``): ``value(name)`` reads state, ``bind(node, name, keys)`` makes a control
-write it, ``on_select(node, callback)`` runs a button, ``live`` says whether the block takes
-input (closed and not frozen; a block still streaming or frozen draws its controls static).
+Each handler adds to a ``mount.Box`` and talks to its block through ``box.ui`` (a
+``block.BlockUi``): ``value(name)`` reads state, ``bind(spec, place, name, keys)`` makes a
+control write it, ``on_select(spec, place, callback)`` runs a button (``place`` is
+``ui.key(node, scope)``), ``live`` says whether the block takes input (closed and not frozen; a
+block still streaming or frozen draws its controls static).
 """
 
 from collections.abc import Callable
@@ -15,7 +16,7 @@ from rich.cells import cell_len
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate, interpolate
 from kohakuterrarium.builtins.kt_ui.values import truthy
 from kohakuterrarium.terminal.ktui.ui.links import push_button
-from kohakuterrarium.terminal.ktui.ui.mount import mount
+from kohakuterrarium.terminal.ktui.ui.mount import Box, mount
 from kohakuterrarium.terminal.ktui.ui.values import flag, number, options, text
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -34,9 +35,9 @@ CONTROLS = {
 SHOWN_OPTIONS, SHOWN_COLUMNS = 4, 40
 
 
-def control(slot: Any, node: dict, scope: dict) -> None:
+def control(parent: Box, node: dict, scope: dict) -> None:
     """One input bound to a state entry."""
-    ui = slot.ui
+    ui = parent.ui
     name = node.get("bind")
     kind = CONTROLS[node["type"]]
     current = ui.value(name)
@@ -60,9 +61,10 @@ def control(slot: Any, node: dict, scope: dict) -> None:
         placeholder=text(node.get("placeholder"), scope) or None,
         disabled=not ui.live,
     )
-    drawn = slot.add(spec)
+    parent.add(spec)
     if ui.live and isinstance(name, str):
-        ui.bind(drawn.node, name, "text" if kind == "date" else kind)
+        place = ui.key(node, scope)
+        ui.bind(spec, place, name, "text" if kind == "date" else kind)
 
 
 def resolve_deep(raw: Any, scope: dict) -> Any:
@@ -96,18 +98,17 @@ def bound_names(node: Any) -> list[str]:
     return names
 
 
-def button(slot: Any, node: dict, scope: dict) -> None:
+def button(parent: Box, node: dict, scope: dict) -> None:
     """``set`` changes state; then ``message`` is said as the user or, in a tool's widget,
     ``send`` posts the named widget message with ``data``. Disabled draws it muted."""
-    ui = slot.ui
+    ui = parent.ui
     label = text(node.get("label"), scope) or "OK"
     if flag(node.get("disabled", False), scope) or not ui.live:
-        slot.add(Text(f"[ {label} ]", tone="faint" if ui.live else "muted"))
+        parent.add(Text(f"[ {label} ]", tone="faint" if ui.live else "muted"))
         return
-    drawn = push_button(
-        slot, label, "danger" if node.get("style") == "danger" else None
-    )
-    ui.on_select(drawn.node, presser(ui, node, scope))
+    tone = "danger" if node.get("style") == "danger" else None
+    drawn = push_button(parent, label, tone)
+    ui.on_select(drawn.spec, ui.key(node, scope), presser(ui, node, scope))
 
 
 def presser(ui: Any, node: dict, scope: dict) -> Callable[[Any], bool]:
@@ -138,10 +139,10 @@ def presser(ui: Any, node: dict, scope: dict) -> Callable[[Any], bool]:
     return press
 
 
-def form(slot: Any, node: dict, scope: dict) -> None:
+def form(parent: Box, node: dict, scope: dict) -> None:
     """Its inputs, then one submit button: ``message`` said as the user, once, or (a tool's
     widget) the ``send`` widget message carrying the bound values and ``data``."""
-    ui = slot.ui
+    ui = parent.ui
     key = ui.key(node, scope)
     sent = ui.remembered(key, False)
     submit = {
@@ -163,7 +164,7 @@ def form(slot: Any, node: dict, scope: dict) -> None:
 
     live = ui.live
     ui.live = live and not sent
-    box = slot.add(Stack(gap=1))
+    box = parent.add(Stack(gap=1))
     inputs = box.add(Stack(gap=0, align_labels=True))
     for child in node.get("children") or []:
         mount(inputs, child, scope)
@@ -174,7 +175,8 @@ def form(slot: Any, node: dict, scope: dict) -> None:
     elif not live:
         button(box, submit, scope)
     else:
-        ui.on_select(push_button(box, text(submit["label"], scope)).node, send)
+        drawn = push_button(box, text(submit["label"], scope))
+        ui.on_select(drawn.spec, key, send)
 
 
 HANDLERS = {

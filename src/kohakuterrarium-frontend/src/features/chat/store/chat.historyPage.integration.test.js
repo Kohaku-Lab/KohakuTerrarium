@@ -8,6 +8,7 @@ import {
   indexOfSemanticKey,
   semanticKey,
 } from "@/features/chat/transcript/chatRenderWindow"
+import { helpersOf } from "@/features/looks/helpers/animals"
 import { noteView } from "@/features/chat/store/history/held"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
@@ -134,6 +135,20 @@ describe("paged history consumers", () => {
     expect(chat.processingByTab.root).toBe(false)
     expect(chat._queuedFollowUpByTab).toEqual({})
     expect(content(chat)).toEqual(["20", "21"])
+  })
+
+  it("does not call a creature done by a copy that cannot know it", async () => {
+    const read = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+      .mockResolvedValueOnce(page([event(20), event(21)], { is_processing: null }))
+      .mockResolvedValueOnce(page([event(20), event(21)]))
+    for (const works of [true, true, false]) {
+      await chat.initHistoryPage("root")
+      expect(chat.processingByTab.root).toBe(works)
+      expect(chat.attentionByTab.root.processing).toBe(works)
+    }
+    expect(read).toHaveBeenCalledTimes(3)
   })
 
   it("keeps a pending edit running when the held follow-up is dropped for it", async () => {
@@ -792,6 +807,36 @@ describe("paged history consumers", () => {
     expect(row.parts.at(-1)).toBe(live)
     expect(live.content).toBe("<ui><card></card></ui>")
     expect(live._streaming).toBe(true)
+  })
+
+  it("tells after opening which jobs run in the background", async () => {
+    const call = (id, name, extra) => event(id, "tool_call", { name, call_id: name, ...extra })
+    vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue(
+      page(
+        [
+          call(20, "server", { background: true }),
+          call(21, "build"),
+          event(22, "activity:task_promoted", { job_id: "build" }),
+          call(23, "read"),
+          event(24, "subagent_call", { name: "explore", job_id: "explore", background: false }),
+        ],
+        { live_job_ids: ["server", "build", "read", "explore"], is_processing: true },
+      ),
+    )
+    await chat._loadHistory("root")
+    const names = (jobs) => jobs.map(({ name }) => name).sort()
+    const { commands, subagents } = helpersOf(chat.runningJobs, "root")
+    expect([names(commands), names(subagents)]).toEqual([["build", "server"], ["explore"]])
+    expect(chat.runningJobs.read.promotable).toBe(true)
+    // Moved there on this page; the log that is read again does not know it yet.
+    chat._onMessage({
+      type: "activity",
+      activity_type: "task_promoted",
+      source: "root",
+      job_id: "read",
+    })
+    await chat._loadHistory("root")
+    expect(names(helpersOf(chat.runningJobs, "root").commands)).toEqual(["build", "read", "server"])
   })
 
   it("leaves the screen alone when its rows are not in the longer history", async () => {

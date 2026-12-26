@@ -10,6 +10,7 @@ export default {
     "audit.more": "{n} more",
     "audit.brought": "came with KohakuTerrarium",
     "audit.silent": "{node} did not answer, so nothing is known about it.",
+    "audit.coming": "{node} takes long to answer; what it leaves open appears here.",
     "audit.failed": "The list could not be read.",
     "audit.fix.remote": "Open the settings",
     "audit.fix.login": "Set up a login",
@@ -25,7 +26,7 @@ export default {
     "audit.fix.remove_device": "Remove",
     "audit.reach.no_login.title": "Other computers can open KohakuTerrarium without a login",
     "audit.reach.no_login.meaning":
-      "It listens on {address}. Anyone who can reach this address can run commands on this computer.",
+      "It listens on {address}. Anyone who can reach this address can run commands on this computer. If this computer has a public IP address, that is everyone on the internet: typing the address is enough.",
     "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
     "audit.reach.tunnel.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
@@ -98,23 +99,24 @@ export default {
     "audit.more": "還有 {n} 個",
     "audit.brought": "隨 KohakuTerrarium 附上",
     "audit.silent": "{node} 沒有回應，不知道它開放了什麼。",
+    "audit.coming": "{node} 回應很慢，它開放了什麼稍後會出現在這裡。",
     "audit.failed": "讀不到清單。",
     "audit.fix.remote": "開啟設定",
     "audit.fix.login": "設定登入",
     "audit.fix.machines_off": "關掉",
-    "audit.fix.machines": "開啟「機器」頁",
+    "audit.fix.machines": "打開「電腦」頁",
     "audit.fix.lab_guide": "設定加密",
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
     "audit.fix.library": "看清單",
-    "audit.fix.session": "開啟工作階段",
+    "audit.fix.session": "打開對話",
     "audit.fix.forget": "再次詢問",
     "audit.fix.accounts": "查看帳號",
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "沒有登入，別的電腦也能打開 KohakuTerrarium",
     "audit.reach.no_login.meaning":
-      "它在 {address} 上等候連線。連得到這個位址的人，都能在這台電腦上執行指令。",
-    "audit.reach.tunnel.title": "通道開著：從網際網路連得到這台電腦",
+      "它在 {address} 等候連線。連得到這個位址的人，都能在這台電腦上執行指令。如果這台電腦有公開的 IP 位址，網路上任何人都算在內：輸入位址就進得來。",
+    "audit.reach.tunnel.title": "有 tunnel 開著：網際網路連得到這台電腦",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
     "audit.reach.agents.title": "外面的 agent 能使用這台電腦",
@@ -129,7 +131,7 @@ export default {
     "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
-    "audit.accounts.unsaved_logins.title": "磁碟滿了：{count} 個登入沒有存下來",
+    "audit.accounts.unsaved_logins.title": "硬碟滿了：有 {count} 個登入狀態沒存下來",
     "audit.accounts.unsaved_logins.meaning":
       "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
     "audit.level.note": "只是讓你知道",
@@ -139,27 +141,27 @@ export default {
       "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
     "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
-      "你選了「我已自行保護」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
-    "audit.reach.token_local.title": "這台電腦不用伺服器權杖",
+      "你選了「我已自行保護」。你的 tunnel 或 proxy 放進來的人，以及這台電腦瀏覽器裡開著的網站，都能在這裡執行指令。",
+    "audit.reach.token_local.title": "這台電腦不用伺服器 token",
     "audit.reach.token_local.meaning":
-      "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
+      "從這台電腦發出的請求不用 token 就會回應，這裡瀏覽器開著的網站也一樣。別的電腦需要 token。",
     "audit.settings.unread.title": "有些設定的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "這些設定會被當作沒有設定。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
-    "audit.reach.machines.title": "別台機器可以從你網路上的一個位址加入",
+    "audit.reach.machines.title": "別的電腦可以從你網路上的一個網址加入",
     "audit.reach.machines.meaning":
-      "在 {address}，機器要有通行碼才進得來。之後生物可以在那裡執行，帶著它們的對話和需要的模型登入。別台機器上現在有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
-    "audit.lab.unencrypted.title": "沒有加密就連上的機器",
+      "在 {address}，電腦要有通行碼才進得來。之後生物可以在上面跑，帶著它們的對話和需要的模型登入資料。現在別的電腦上有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
+    "audit.lab.unencrypted.title": "沒加密就連上的電腦",
     "audit.lab.unencrypted.meaning":
-      "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
-    "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
+      "同一個網路裡的其他人看得到傳的內容：實驗室 token、對話和模型登入資料。走 VPN 就沒關係。",
+    "audit.approvals.off.title": "新的對話裡，生物改東西不會先問你",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
     "audit.creatures.free.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.approvals.remembered.title": "你設為一律允許的工具",
-    "audit.approvals.remembered.meaning": "在這些工作階段裡，使用這個工具時不會再問你。",
+    "audit.approvals.remembered.meaning": "在這些對話裡，用這個工具時不會再問你。",
     "audit.packages.full_access.title": "安裝的套件能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它們的程式碼沒有限制，也用得到你的金鑰和檔案。只留下你信任的。",
@@ -177,11 +179,12 @@ export default {
     "audit.section": "安全检查",
     "audit.desc": "这个 KohakuTerrarium 现在开放了什么。这里只告诉你，不会拦截任何东西。",
     "audit.noneForOthers": "没有开放给别人。",
-    "audit.level.others": "别人能使用",
+    "audit.level.others": "别人能用到",
     "audit.level.owner": "只和你自己有关",
     "audit.more": "还有 {n} 个",
     "audit.brought": "随 KohakuTerrarium 附带",
-    "audit.silent": "{node} 没有回应，不知道它开放了什么。",
+    "audit.silent": "{node} 没有响应，不知道它开放了什么。",
+    "audit.coming": "{node} 响应很慢，它开放了什么稍后会出现在这里。",
     "audit.failed": "无法读取列表。",
     "audit.fix.remote": "打开设置",
     "audit.fix.login": "设置登录",
@@ -191,13 +194,13 @@ export default {
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
     "audit.fix.library": "查看列表",
-    "audit.fix.session": "打开会话",
+    "audit.fix.session": "打开对话",
     "audit.fix.forget": "再次询问",
     "audit.fix.accounts": "查看账号",
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
-      "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。",
+      "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：输入地址就能进来。",
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -220,13 +223,13 @@ export default {
     "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
     "audit.reach.page_refused.meaning":
-      "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
-    "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到回应",
+      "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用配对码允许它。",
+    "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到响应",
     "audit.reach.public_allowed.meaning":
-      "你选了“我已自行保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
-    "audit.reach.token_local.title": "这台电脑不用服务器令牌",
+      "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+    "audit.reach.token_local.title": "这台电脑不需要服务器 Token",
     "audit.reach.token_local.meaning":
-      "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
+      "从这台电脑发出的请求不用 Token 就会得到响应，在这里浏览器里开着的网站发的请求也一样。别的电脑需要 Token。",
     "audit.settings.unread.title": "有些设置的值 KohakuTerrarium 看不懂",
     "audit.settings.unread.meaning":
       "这些设置会被当作没有设置。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
@@ -237,22 +240,22 @@ export default {
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
-      "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
-    "audit.approvals.off.title": "新的会话里，生物改动东西前不会先问",
+      "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",
+    "audit.approvals.off.title": "新对话里，生物改东西前不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改东西",
     "audit.creatures.free.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.approvals.remembered.title": "你设为始终允许的工具",
-    "audit.approvals.remembered.meaning": "在这些会话里，使用这个工具时不会再问你。",
+    "audit.approvals.remembered.meaning": "在这些对话里，使用这个工具时不会再问你。",
     "audit.packages.full_access.title": "安装的包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",
     "audit.packages.untried.title": "还没用这个版本试过的包",
     "audit.packages.untried.meaning":
       "作者还没有用这个版本的 KohakuTerrarium 试过，可能照样能用；用起来不对劲时，先更新它。",
-    "audit.sandbox.commands.title": "沙盒在这台电脑上管不住命令",
+    "audit.sandbox.commands.title": "这台电脑上，沙箱限制不了命令",
     "audit.sandbox.commands.meaning":
-      "只有 macOS 和较新的 Linux 能限制一个命令。在这里，沙盒会检查文件和网页工具，但管不到 shell 命令做的事。",
+      "只有 macOS 和较新的 Linux 能限制命令。在这里，沙箱会检查文件和网页工具，但管不到 shell 命令做的事。",
     "audit.browser.own_servers.title": "能打开 KohakuTerrarium 自己的浏览器",
     "audit.browser.own_servers.meaning":
       "生物浏览的网页可能因此控制 KohakuTerrarium。可以在浏览器插件的选项里关掉 allow_host_api。",
@@ -267,6 +270,7 @@ export default {
     "audit.more": "ほか {n} 件",
     "audit.brought": "KohakuTerrarium に同梱",
     "audit.silent": "{node} から応答がないため、状態がわかりません。",
+    "audit.coming": "{node} の応答に時間がかかっています。状態はここに表示されます。",
     "audit.failed": "一覧を読み込めませんでした。",
     "audit.fix.remote": "設定を開く",
     "audit.fix.login": "ログインを設定",
@@ -283,7 +287,7 @@ export default {
     "audit.reach.no_login.title":
       "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
     "audit.reach.no_login.meaning":
-      "{address} で待ち受けています。このアドレスにアクセスできる人は誰でも、このコンピューターでコマンドを実行できます。",
+      "{address} で待ち受けています。このアドレスにアクセスできる人は誰でも、このコンピューターでコマンドを実行できます。グローバル IP アドレスがある場合は、インターネット上の誰でもです。アドレスを入力するだけで入れます。",
     "audit.reach.tunnel.title":
       "トンネルが開いています：インターネットからこのコンピューターにアクセスできます",
     "audit.reach.tunnel.meaning":
@@ -362,6 +366,7 @@ export default {
     "audit.more": "{n}개 더",
     "audit.brought": "KohakuTerrarium에 포함됨",
     "audit.silent": "{node}이(가) 응답하지 않아 상태를 알 수 없습니다.",
+    "audit.coming": "{node}의 응답이 늦어지고 있습니다. 상태는 여기에 표시됩니다.",
     "audit.failed": "목록을 읽지 못했습니다.",
     "audit.fix.remote": "설정 열기",
     "audit.fix.login": "로그인 설정",
@@ -377,7 +382,7 @@ export default {
     "audit.fix.remove_device": "제거",
     "audit.reach.no_login.title": "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
     "audit.reach.no_login.meaning":
-      "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
+      "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 공인 IP 주소가 있다면 인터넷의 모든 사람이 해당됩니다. 주소만 입력하면 들어올 수 있습니다.",
     "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
     "audit.reach.tunnel.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
@@ -452,6 +457,7 @@ export default {
     "audit.more": "{n} weitere",
     "audit.brought": "kam mit KohakuTerrarium",
     "audit.silent": "{node} hat nicht geantwortet; darüber ist nichts bekannt.",
+    "audit.coming": "{node} braucht lange zum Antworten; was dort offen ist, erscheint hier.",
     "audit.failed": "Die Liste konnte nicht gelesen werden.",
     "audit.fix.remote": "Einstellungen öffnen",
     "audit.fix.login": "Anmeldung einrichten",
@@ -467,7 +473,7 @@ export default {
     "audit.fix.remove_device": "Entfernen",
     "audit.reach.no_login.title": "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
     "audit.reach.no_login.meaning":
-      "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen.",
+      "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Hat dieser Computer eine öffentliche IP-Adresse, sind das alle im Internet: Es reicht, die Adresse einzugeben.",
     "audit.reach.tunnel.title":
       "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
     "audit.reach.tunnel.meaning":

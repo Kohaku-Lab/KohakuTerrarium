@@ -25,7 +25,7 @@ def _shell(**kwargs):
 
 def test_the_marks_say_who_sends_who_listens_and_who_messages_whom():
     drawn = {r["value"]: r for r in rows(read(_shell()), Spot("channel:tasks", "a"))}
-    assert drawn["channel:tasks"]["cells"] == {"a": "●", "root": "○", "b": "◉"}
+    assert drawn["channel:tasks"]["cells"] == {"a": "●", "root": "◯", "b": "◎"}
     assert drawn["channel:review"]["cells"] == {}
     assert drawn["direct:root"]["cells"] == {"a": "◀", "root": "■", "b": "▶"}
     assert not any(r.get("tone") for r in drawn.values())
@@ -57,7 +57,7 @@ def test_a_column_says_what_its_creature_does():
         ("?", "needs you\nctx —"),
         ("⚙", "bash 0:00\nctx —"),
         ("●", "stopped\nctx —"),
-        ("○", "idle\nctx 25%"),
+        ("◯", "idle\nctx 25%"),
     ]
 
 

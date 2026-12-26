@@ -16,6 +16,7 @@
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
           <span v-else-if="rested && (partAway || turnState !== 'idle')" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>
+        <span v-if="lastKnown.length" class="block truncate kt-text-micro text-warm-500" :title="lastKnownHint" data-test="rail-last-known">{{ t("machine.lastKnown") }}</span>
         <span v-if="away" class="block truncate kt-text-micro text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name), away) }}</span>
       </button>
       <WaitingLine :asks="asks" :marked="mark === 'waiting'" :name="shownName" class="w-full kt-text-micro" @pick="waiting.show" />
@@ -39,8 +40,9 @@
 <script setup>
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, ref } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
+import { ElMessageBox } from "@/design/dialog/questions"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
@@ -110,6 +112,9 @@ const partAway = computed(() => {
   const machines = props.instance.parts_away || []
   return machines.length && ["idle", "completed"].includes(turnState.value) ? t("lab.history.status.awayOn", { machine: machines.join(", ") }) : ""
 })
+/** The machines of it that say nothing now: the row tells what they said last. */
+const lastKnown = computed(() => props.instance.last_known || [])
+const lastKnownHint = computed(() => lastKnown.value.map((machine) => t("machine.silent", { machine })).join(" "))
 const statusKey = computed(() => (turnState.value === "outage" ? "outage.waiting" : `lab.rail.turn.${turnState.value}`))
 const statusColor = computed(
   () =>

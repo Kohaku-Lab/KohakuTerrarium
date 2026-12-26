@@ -40,6 +40,7 @@ from kohakuterrarium.terminal.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.terminal.ktui.settings.kept import (
     ASKING,
     ATTENTION,
+    DRAWING,
     IDLE,
     LOGS,
     MEDIA,
@@ -50,6 +51,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
 )
 from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.models.picker import ModelPicker
+from kohakuterrarium.terminal.ktui.models.pictures import default_words
 from kohakuterrarium.terminal.ktui.models.sources import LocalModels, source_for
 from kohakuterrarium.terminal.ktui.pages.graph import attention
 from kohakuterrarium.terminal.ktui.pages.graph import growth
@@ -90,6 +92,8 @@ WRITERS = {
 }
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
+# the setting that is about one creature among those of the models
+SESSION_MODEL = "model:session"
 # what else is about the whole KT: its command, its name, what it is
 AROUND = (
     ("usage", "Usage", "all sessions, and what is left of subscriptions"),
@@ -232,7 +236,7 @@ class Settings:
             {
                 "label": say("Session model"),
                 "detail": self.shell.models.called(entry.view.usage.model) or "?",
-                "value": "model:session",
+                "value": SESSION_MODEL,
                 "group": "models",
             },
             {
@@ -248,6 +252,26 @@ class Settings:
                 "group": "models",
             },
         ]
+        if told := self.shell.kept.now(DRAWING):
+            items.append(
+                {
+                    "label": say("Default model for pictures"),
+                    "detail": default_words(told),
+                    "value": "model:pictures",
+                    # the name it has on the web page, and the earlier one
+                    "words": f"{say('Model for pictures')} {say('Model for images')}",
+                    "group": "models",
+                }
+            )
+        items.append(
+            {
+                "label": say("Voice input"),
+                "detail": say("in the message box of the web page and the app"),
+                "value": "voice:",
+                "words": say("microphone speak read aloud"),
+                "group": "models",
+            }
+        )
         if told := self.shell.kept.now(IDLE):
             idle = _item(say("Compact while idle"), _idle(told["tokens"]), "idle:")
             items.append({**idle, "group": "models"})
@@ -393,6 +417,8 @@ class Settings:
                 await self.pick_model(shell.focused)
             case "model" if rest == "compaction":
                 await self._compact_model()
+            case "model" if rest == "pictures":
+                await self.shell.draws.open_default()
             case "model":
                 await self._default_model()
             case "switch":
@@ -409,6 +435,14 @@ class Settings:
                 await self.set_logs()
             case "idle":
                 await self.set_idle()
+            case "voice":
+                shell.app.notify(
+                    say(
+                        "A terminal has no microphone: speak in the message box of the "
+                        "web page or the app. The model: kt config voice"
+                    ),
+                    "info",
+                )
             case "left":
                 await shell.gone.read(rest)
             case "converter":
@@ -719,6 +753,7 @@ class Settings:
         result = await entry.agent._try_slash_command_text(text)
         error = getattr(result, "error", None)
         now = model_id(entry.agent)
+        shell.draws.forget()
         entry.view.usage.model = now or entry.view.usage.model
         said = (
             say("{name}: model not switched: {why}")

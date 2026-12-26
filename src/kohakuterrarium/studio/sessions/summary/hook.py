@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
     settings_now,
@@ -24,6 +25,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# So long a request that is given up has to say what it used.
+END_SECONDS = 2.0
 _TRIGGERS = {"processing_end": TURN, "compact_complete": COMPACTED}
 
 
@@ -65,12 +68,15 @@ class SummaryHook:
         self._attached = True
         store.subscribe(self._on_event)
         store._companion_closers.append(self.detach)
+        store.register_work_ender(self.end)
 
     @property
     def llm_for(self) -> Callable[[str, SummarySettings], Any]:
         return self._llm_for
 
     def _on_event(self, key: str, data: dict) -> None:
+        if is_beside(key):
+            return
         if (data or {}).get("type") in {"btw_result", "activity:btw_result"}:
             if self._attached:
                 try:
@@ -191,14 +197,23 @@ class SummaryHook:
         if not self._store.closed:
             logger.warning(what, error=str(exc))
 
+    def _running(self) -> list[asyncio.Task]:
+        tasks = [*self._side_tasks.values()]
+        if self._task is not None and not self._task.done():
+            tasks.append(self._task)
+        return tasks
+
     async def idle(self) -> None:
-        while True:
-            tasks = [*self._side_tasks.values()]
-            if self._task is not None and not self._task.done():
-                tasks.append(self._task)
-            if not tasks:
-                return
+        while tasks := self._running():
             await asyncio.gather(*(asyncio.shield(task) for task in tasks))
+
+    async def end(self) -> None:
+        """Take no more requests and give up the one under way; what it used counts."""
+        self.detach()
+        if tasks := self._running():
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks, timeout=END_SECONDS)
 
     def detach(self) -> None:
         if not self._attached:

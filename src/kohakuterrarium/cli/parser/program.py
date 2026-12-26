@@ -11,7 +11,12 @@ def add_shims_subparser(subparsers) -> None:
         help="Install/inspect terminal shims (kt, kt-ui, kt-cli, kt-tui, kt-link) on PATH",
     )
     sub = p.add_subparsers(dest="shims_command")
-    sub.add_parser("install", help="Create the shims in a PATH dir")
+    install = sub.add_parser("install", help="Create the shims in a PATH dir")
+    install.add_argument(
+        "--add-to-path",
+        action="store_true",
+        help="Also put that dir on the PATH of this user",
+    )
     sub.add_parser("status", help="Show shim install + PATH status")
     sub.add_parser("uninstall", help="Remove shims we created")
 

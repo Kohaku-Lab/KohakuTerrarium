@@ -188,7 +188,7 @@ _WORDS = {
     ),
     TITLES["context"]: (
         "對話對 {model} 來說太長了",
-        "对话对 {model} 来说太长了",
+        "上下文对 {model} 来说太长了",
         "会話が {model} には長すぎます",
         "대화가 너무 길어 {model}이(가) 처리할 수 없습니다",
         "Das Gespräch ist zu lang für {model}",
@@ -202,7 +202,7 @@ _WORDS = {
     ),
     TITLES["picture"]: (
         "{service} 無法使用對話裡的某張圖片",
-        "{service} 无法使用对话里的某张图片",
+        "{service} 无法使用上下文里的某张图片",
         "{service} が会話の中の画像を使えません",
         "{service}에서 대화에 있는 이미지를 쓸 수 없습니다",
         "{service} kann ein Bild in diesem Gespräch nicht verwenden",
@@ -216,21 +216,21 @@ _WORDS = {
     ),
     TITLES["address"]: (
         "{service} 的網址上回應的不是模型服務",
-        "{service} 的地址上回应的不是模型服务",
+        "{service} 的地址上响应的不是模型服务",
         "{service} のアドレスで応答したのはモデルのサービスではありません",
         "{service} 주소에서 응답한 것은 모델 서비스가 아닙니다",
         "Unter der Adresse von {service} antwortet kein Modelldienst",
     ),
     TITLES["busy"]: (
         "{service} 收到太多請求",
-        "{service} 收到太多请求",
+        "发给 {service} 的请求太多了",
         "{service} へのリクエストが多すぎます",
         "{service}에 요청이 너무 많습니다",
         "{service} bekommt zu viele Anfragen",
     ),
     TITLES["away"]: (
         "{service} 沒有回應",
-        "{service} 没有回应",
+        "{service} 没有响应",
         "{service} が応答しません",
         "{service}이(가) 응답하지 않습니다",
         "{service} antwortet nicht",

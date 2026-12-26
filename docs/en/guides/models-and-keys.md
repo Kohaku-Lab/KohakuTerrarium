@@ -26,7 +26,9 @@ is already there.
 | Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
-| Start with another model once | | | `--llm <name>` with `kt-ui`, `kt run` or `kt resume` |
+| Choose [the model that draws](#the-model-that-draws) | Settings → **Models** → **Model for pictures**; for one chat **Pictures** in its model picker | `ctrl+k` → **Default model for pictures** | `kt config pictures set model <name>`; in `kt run` `/model pictures` |
+| Choose the model that writes down [what you say](voice.md) | Settings → **Models** → **Model for voice input** | | `kt config voice set <name>` |
+| Start with another model once | | | `--llm <name>` with `kt ui`, `kt run` or `kt resume` |
 | Check that it works | | | `kt doctor`, or `kt doctor --ping` for one real request |
 
 With [accounts](authentication.md) on, only an administrator sees Providers and Models. On a KT with
@@ -110,6 +112,43 @@ few that KT recommends at the providers you have a key for, `kt model list --all
 app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
 succeeded stays usable and names the newer one. Variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-5.6@reasoning=xhigh`.
 
+## The model that draws
+
+A creature with the tool `image_gen` makes and changes pictures. The model that draws is another one
+than the model it talks with, and you choose it in the same place:
+
+- **For every creature:** Settings → **Models** → **Model for pictures**.
+- **For one conversation:** the model's name in the chat → **Pictures**. The row is there when the
+  creature has the tool.
+
+What was chosen in the chat counts first, then what the creature's config says, then the setting.
+While nobody chose anything, a service draws that you are signed in to or have a key of.
+
+| Service | Needs | Pictures it can work from |
+|---|---|---|
+| ChatGPT | the sign-in | 5 |
+| Grok | the sign-in | 5 |
+| OpenAI | a key | 16 |
+| Gemini | a key | 14 |
+| OpenRouter | a key | as the model |
+
+**Last pictures that go along** says how many of the newest pictures of the conversation the model sees
+with every request. At first the creature decides that for each picture. More of them keep a series
+alike, and most services count each one as input.
+
+**A model that is not in the list**, or a service of your own: **Add another model** below the list,
+with its provider and its id. A provider of the type `openai` is asked in one of two formats:
+*OpenAI images* (`/images/generations` and `/images/edits`), or *Gemini* (Google's own
+`generateContent`) at the base URL of that provider. KT waits up to ten minutes for a picture, and you can stop it
+meanwhile. What is drawn is counted under the costs of the conversation; for a model whose price KT
+does not know, the picture is counted without one.
+
+**What was tried.** KT follows the documentation of each service and was tested against stand-ins for them. No
+picture has been drawn by a real OpenAI, Gemini, OpenRouter or xAI key with it yet.
+
+A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
+`image_gen` under `tools:` [in its config](configuration.md).
+
 ## Where keys are kept
 
 | What | Where |
@@ -167,7 +206,8 @@ accounts have a switch for it: look at the privacy page of your provider.
   the request and has not begun to answer, with the time and **Stop** beside it. When the service
   shows that it works, or that the model thinks, it says that instead. This is no fault: a model on
   your own computer reads a long prompt for minutes, and long thinking is normal. Nothing is cut off or
-  asked again. The row of a sub-agent says the same of its request.
+  asked again. When the service fails and is asked again within the same request, by KT or by a program
+  such as Claude Code, the chat says so at once, with the number of the try. The row of a sub-agent says the same of its request.
 - **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
   hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real

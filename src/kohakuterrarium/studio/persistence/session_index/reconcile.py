@@ -9,6 +9,7 @@ conservative CPU and descriptor budget used by the original store readers.
 """
 
 import os
+import threading
 import time
 from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -118,6 +119,8 @@ class ReconcileReport:
     went_on: list[Path] = field(default_factory=list)
     # Files without an entry, because somebody opens or makes them just now.
     in_the_making: list[Path] = field(default_factory=list)
+    # All files that gave no entry, whatever the reason.
+    unread: list[Path] = field(default_factory=list)
     # What the pass saw, for another one that wants nothing newer.
     scan: Scan | None = None
 
@@ -326,16 +329,26 @@ def _is_in_the_making(path: Path) -> bool:
 
 
 def _entries_of(
-    paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
+    paths: list[Path],
+    workers: int | None,
+    known: Callable[[str], dict | None],
+    ending: threading.Event,
 ) -> Iterator[SessionIndexEntry | None]:
-    """The entry of each path; the paths not reached are left when this is closed."""
+    """The entry of each path; the paths not reached are left when this is closed.
+
+    No file is begun once ``ending`` is set, and none has an entry then.
+    """
+
+    def read(path: Path, row: dict | None) -> SessionIndexEntry | None:
+        return None if ending.is_set() else read_entry_from_disk(path, row)
+
     count = workers if workers is not None else min(_worker_budget(), len(paths))
     rows = (known(path.name) for path in paths)
     if count <= 1:
-        yield from map(read_entry_from_disk, paths, rows)
+        yield from map(read, paths, rows)
         return
     with ThreadPoolExecutor(max_workers=count) as pool:
-        yield from pool.map(read_entry_from_disk, paths, rows)
+        yield from pool.map(read, paths, rows)
 
 
 def _reconcile(
@@ -386,6 +399,7 @@ def _reconcile(
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
     to_read: list[FoundFile] = []
+    unread: list[Path] = []
     folders = {found.folder for found in canonical} if running else set()
     keys = {folder: file_key(folder) for folder in folders}
     for fname, found in on_disk.items():
@@ -407,6 +421,7 @@ def _reconcile(
                 error=str(exc),
                 exc_info=True,
             )
+            unread.append(found.path)
             continue
         if not current or _damage_met_since(index, found):
             to_read.append(found)
@@ -417,21 +432,24 @@ def _reconcile(
     if on_read is not None:
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
-    paths = [found.path for found in to_read]
-    unread: list[Path] = []
-    with closing(_entries_of(paths, workers, known)) as entries:
+    paths, taken_in = [found.path for found in to_read], 0
+    with closing(_entries_of(paths, workers, known, index._ending)) as entries:
         for done, (path, entry) in enumerate(zip(paths, entries), 1):
             if entry is None:
                 unread.append(path)
             else:
                 entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
+                taken_in += 1
             if on_read is not None:
                 on_read(done, len(to_read))
             if ended := index._ending.is_set():
                 break
 
-    if not ended and (to_read or gone or index.meta_get("last_reconcile_at") is None):
+    # A pass that only met what it cannot read writes nothing: the lists would take
+    # that for news and ask at once for the next one.
+    is_news = taken_in or gone or index.meta_get("last_reconcile_at") is None
+    if is_news and not ended:
         index.meta_put("last_reconcile_at", time.time())
     elapsed = (time.monotonic() - started) * 1000.0
     report = ReconcileReport(
@@ -442,6 +460,7 @@ def _reconcile(
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
         in_the_making=list(filter(_is_in_the_making, unread)),
+        unread=unread,
         scan=scan,
     )
     if report.read or report.deleted:

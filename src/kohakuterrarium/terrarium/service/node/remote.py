@@ -105,6 +105,10 @@ class RemoteNodeStream(NodeStream):
                     self._failure = unpack_error(group["failure"])
         return unpack_value(self._frames.popleft())
 
+    def waiting(self, limit: int) -> list[dict[str, Any]]:
+        count = min(limit, len(self._frames))
+        return [unpack_value(self._frames.popleft()) for _ in range(count)]
+
     async def send(self, frame: dict[str, Any]) -> None:
         try:
             await self._node.notify(

@@ -19,7 +19,8 @@ def line_of(message: dict[str, Any], me: str) -> str:
         to = "you" if message["to"] == me else message["to"]
         head = f"{message['from']} -> {to}"
     # Indented, so that no message can pass for the next one.
-    text = message["text"].replace("\n", "\n    ")
+    said = "\n".join(filter(None, [message["text"], message.get("note")]))
+    text = said.replace("\n", "\n    ")
     return f"[{when}] {head}: {text}"
 
 

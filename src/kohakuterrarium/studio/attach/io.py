@@ -32,6 +32,7 @@ async def attach_io(
     *,
     authority: CommandAuthority = CommandAuthority(),
     attached: Attached = nobody_waits,
+    groups: bool = False,
 ) -> None:
     """Serve one client of ``creature_id`` until it leaves.
 
@@ -39,8 +40,9 @@ async def attach_io(
     before the client's first frame. Typed commands run with ``authority``; no
     client frame can change it. A session spread over several nodes gets one stream
     per node. When a part on another node joins or leaves, the websocket is closed
-    with ``TEAM_CHANGED``, and the client connects again to what is there. Raises
-    ``KeyError`` when the session has no such creature.
+    with ``TEAM_CHANGED``, and the client connects again to what is there. ``groups``:
+    the client takes several frames in one message. Raises ``KeyError`` when the session
+    has no such creature.
     """
     parts = SessionParts(service, session_id)
     is_attached = False
@@ -51,7 +53,16 @@ async def attach_io(
         is_attached = True
 
     serving = asyncio.create_task(
-        _serve(websocket, service, session_id, creature_id, authority, told, parts)
+        _serve(
+            websocket,
+            service,
+            session_id,
+            creature_id,
+            authority,
+            told,
+            parts,
+            groups,
+        )
     )
     watching = asyncio.create_task(parts.until_changed())
     try:
@@ -81,6 +92,7 @@ async def _serve(
     authority: CommandAuthority,
     attached: Attached,
     parts: SessionParts,
+    groups: bool,
 ) -> None:
     """Pass frames both ways between the client and the parts of the session."""
     for primary, members in cluster_groups(service).items():
@@ -88,7 +100,14 @@ async def _serve(
             continue
         try:
             await attach_io_cluster(
-                websocket, service, primary, creature_id, authority, attached, parts
+                websocket,
+                service,
+                primary,
+                creature_id,
+                authority,
+                attached,
+                parts,
+                groups,
             )
             return
         except KeyError:
@@ -116,7 +135,7 @@ async def _serve(
     try:
         async with stream:
             await attached()
-            await bridge_stream(websocket, stream, show=show, take=take)
+            await bridge_stream(websocket, stream, show=show, take=take, groups=groups)
     finally:
         inputs.close()
 

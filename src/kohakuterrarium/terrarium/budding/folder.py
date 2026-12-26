@@ -44,6 +44,12 @@ class OwnFolder:
     def record(self) -> dict[str, Any]:
         return asdict(self)
 
+    @property
+    def stands_for(self) -> str:
+        """The folder of the original that ``folder`` is the copy of."""
+        inside = os.path.relpath(self.folder, self.root)
+        return os.path.normpath(os.path.join(self.source, inside))
+
 
 class _Git:
     """Runs Git with the settings of the user, in one working tree after another."""

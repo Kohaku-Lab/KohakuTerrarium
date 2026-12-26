@@ -28,13 +28,14 @@
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>
+    <p v-for="node in audit.coming" :key="node" class="kt-text-caption text-warm-500" data-test="audit-coming">{{ t("audit.coming", { node }) }}</p>
     <PageHosts />
     <AccountReach v-if="auth.isAdmin" />
   </SectionShell>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
 
 import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import KButton from "@/design/ActionButton.vue"
@@ -54,6 +55,7 @@ import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { joiningAPI } from "@/features/settings/lab/joining/api"
 import { remoteAccessAPI } from "@/state/remote/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Everything the host leaves open, what each thing means, and a button that does something about it. */
 defineProps({
@@ -62,6 +64,7 @@ defineProps({
 })
 
 const FEW = 6
+const AGAIN_MS = 2000
 const QUIET = "bg-warm-300 dark:bg-warm-600"
 const DOTS = { others: "bg-coral", owner: "bg-amber", note: QUIET, chosen: QUIET }
 // The section about unencrypted lines, by the name its heading has in each language.
@@ -79,6 +82,8 @@ const busy = ref(false)
 const loaded = ref(false)
 const error = ref("")
 const opened = reactive(new Set())
+let again = 0
+let left = false
 
 const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
@@ -125,11 +130,18 @@ async function look() {
     await audit.load()
     audit.markSeen()
     loaded.value = true
+    lookAgain()
   } catch (failure) {
     error.value = apiErrorDetail(failure, t("audit.failed"))
   } finally {
     busy.value = false
   }
+}
+
+/** Read on until every machine has said what it leaves open. */
+function lookAgain() {
+  clearTimeout(again)
+  if (audit.coming.length && !left) again = setTimeout(() => audit.load().then(lookAgain, lookAgain), AGAIN_MS)
 }
 
 async function run(fix, finding, item) {
@@ -146,5 +158,10 @@ async function run(fix, finding, item) {
 }
 
 onMounted(look)
+onBeforeUnmount(() => {
+  left = true
+  clearTimeout(again)
+})
 onShownAgain(look)
+useServerChanged(["audit"], () => busy.value || look())
 </script>

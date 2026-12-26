@@ -14,8 +14,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # Names of facts
     "address": ("位址", "地址", "アドレス", "주소", "Adresse"),
-    "process": ("程序", "进程", "プロセス", "프로세스", "Prozess"),
-    "log": ("日誌", "日志", "ログ", "로그", "Protokoll"),
+    "process": ("process", "进程", "プロセス", "프로세스", "Prozess"),
+    "log": ("log", "日志", "ログ", "로그", "Protokoll"),
     "since": ("開始時間", "开始时间", "開始", "시작", "seit"),
     "version": ("版本", "版本", "バージョン", "버전", "Version"),
     "source code": (
@@ -55,7 +55,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er wurde für einen Befehl gestartet und endet von selbst, wenn ihn niemand nutzt. Damit er bleibt: {command}",
     ),
     "The KT server did not start; its log says why.": (
-        "KT 伺服器沒有啟動成功；原因在日誌裡。",
+        "KT 伺服器沒有啟動成功；原因在 log 裡。",
         "KT 服务器没有启动成功；原因在日志里。",
         "KT サーバーを起動できませんでした。理由はログにあります。",
         "KT 서버가 시작되지 않았습니다. 이유는 로그에 있습니다.",
@@ -82,12 +82,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 기기에서: {url}",
         "von anderen Geräten: {url}",
     ),
-    "WARNING: no login is set. Anyone who can reach this address can run commands on this computer. See the authentication guide, or use --host 127.0.0.1.": (
-        "注意：沒有設定登入。能連到這個位址的人都能在這台電腦上執行指令。請看驗證說明，或改用 --host 127.0.0.1。",
-        "注意：没有设置登录。能连到这个地址的人都能在这台电脑上执行命令。请看认证说明，或改用 --host 127.0.0.1。",
-        "注意：ログインが設定されていません。このアドレスにつながる人は誰でも、このコンピューターでコマンドを実行できます。認証のガイドを読むか、--host 127.0.0.1 を使ってください。",
-        "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
-        "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
+    "Only this computer reaches this address. To let others in, start it with --host 0.0.0.0, or a service with KT_HTTP_HOST=0.0.0.0.": (
+        "只有這台電腦連得到這個位址。要讓別的電腦也能連，啟動時加上 --host 0.0.0.0；如果是系統服務，設定 KT_HTTP_HOST=0.0.0.0。",
+        "只有这台电脑能连到这个地址。要让别的电脑也能连，启动时加上 --host 0.0.0.0；如果是系统服务，设置 KT_HTTP_HOST=0.0.0.0。",
+        "このアドレスにつながるのはこのコンピューターだけです。ほかのコンピューターからも使うには --host 0.0.0.0 を付けて起動します。サービスの場合は KT_HTTP_HOST=0.0.0.0 を設定します。",
+        "이 주소에는 이 컴퓨터에서만 접속할 수 있습니다. 다른 컴퓨터에서도 쓰려면 --host 0.0.0.0을 붙여 시작하고, 서비스라면 KT_HTTP_HOST=0.0.0.0을 설정하세요.",
+        "Nur dieser Computer erreicht diese Adresse. Für andere starte KT mit --host 0.0.0.0, einen Dienst mit KT_HTTP_HOST=0.0.0.0.",
+    ),
+    "WARNING: no login is set. Anyone who can reach this address can run commands on this computer. If it has a public IP address, that is everyone on the internet: http://<IP address>:{port} asks for nothing. See the authentication guide, or use --host 127.0.0.1.": (
+        "注意：沒有設定登入。連得到這個位址的人，都能在這台電腦上執行指令。如果這台電腦有公開的 IP 位址，網路上任何人都算在內：打開 http://<IP 位址>:{port} 就進得來，什麼都不會問。請看驗證說明，或改用 --host 127.0.0.1。",
+        "注意：没有设置登录。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：打开 http://<IP 地址>:{port} 就能进来，什么都不会问。请看认证说明，或改用 --host 127.0.0.1。",
+        "注意：ログインが設定されていません。このアドレスにつながる人は誰でも、このコンピューターでコマンドを実行できます。グローバル IP アドレスがある場合は、インターネット上の誰でもです。http://<IP アドレス>:{port} を開くだけで、何も確認されずに入れます。認証のガイドを読むか、--host 127.0.0.1 を使ってください。",
+        "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 공인 IP 주소가 있다면 인터넷의 모든 사람이 해당됩니다. http://<IP 주소>:{port}을(를) 열면 아무것도 묻지 않고 들어올 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
+        "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Hat dieser Computer eine öffentliche IP-Adresse, sind das alle im Internet: http://<IP-Adresse>:{port} fragt nach nichts. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
     ),
     "Port {asked} is used by another program, so KT took port {port}.": (
         "連接埠 {asked} 被別的程式佔用，所以 KT 改用 {port}。",
@@ -118,15 +125,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ACHTUNG: Konten sind eingeschaltet, aber es gibt noch keinen Administrator. Öffne die Seite auf diesem Computer, um einen anzulegen, oder führe aus: {command}",
     ),
     "workers join with: {command}": (
-        "其他機器用這個加入：{command}",
+        "其他電腦用這個加入：{command}",
         "其他机器用这个加入：{command}",
         "ほかのマシンの参加方法: {command}",
         "워커가 참여하려면: {command}",
         "andere Maschinen kommen dazu mit: {command}",
     ),
     "the token is kept in {path}": (
-        "權杖存在 {path}",
-        "令牌保存在 {path}",
+        "token 存在 {path}",
+        "Token 保存在 {path}",
         "トークンの保存先: {path}",
         "토큰이 저장된 곳: {path}",
         "das Token liegt in {path}",
@@ -148,7 +155,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The creatures answer again.": (
         "生物又有回應了。",
-        "生物又有回应了。",
+        "生物又有响应了。",
         "クリーチャーが再び応答しています。",
         "크리처가 다시 응답합니다.",
         "Die Kreaturen antworten wieder.",
@@ -161,8 +168,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Strg+C beendet es.",
     ),
     "KT saves the sessions and ends…": (
-        "KT 正在儲存工作階段，然後結束…",
-        "KT 正在保存会话，然后结束…",
+        "KT 正在存檔，然後結束…",
+        "KT 正在保存对话记录，然后结束…",
         "KT はセッションを保存して終了します…",
         "KT가 세션을 저장하고 끝냅니다…",
         "KT speichert die Sitzungen und endet…",
@@ -197,14 +204,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Er ist nicht innerhalb von {seconds} Sekunden fertig geworden und wird jetzt beendet.",
     ),
     "The KT server (process {pid}) did not end.": (
-        "KT 伺服器（程序 {pid}）沒有結束。",
+        "KT 伺服器（process {pid}）沒有結束。",
         "KT 服务器（进程 {pid}）没有结束。",
         "KT サーバー（プロセス {pid}）は終了しませんでした。",
         "KT 서버(프로세스 {pid})가 종료되지 않았습니다.",
         "Der KT-Server (Prozess {pid}) ist nicht beendet.",
     ),
     "The KT server has stopped (process {pid}).": (
-        "KT 伺服器已停止（程序 {pid}）。",
+        "KT 伺服器已停止（process {pid}）。",
         "KT 服务器已停止（进程 {pid}）。",
         "KT サーバーを停止しました（プロセス {pid}）。",
         "KT 서버를 중지했습니다(프로세스 {pid}).",
@@ -247,14 +254,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Es ist nicht klar, ob der KT-Server läuft.",
     ),
     "The server that was recorded has ended; its process id {pid} now belongs to another process{since}, which is left alone.": (
-        "記錄裡的伺服器已經結束；它的程序編號 {pid} 現在屬於另一個程式{since}，不會動它。",
+        "記下的伺服器已經結束；它的 PID {pid} 現在屬於另一個 process{since}，不會動它。",
         "记录里的服务器已经结束；它的进程号 {pid} 现在属于另一个程序{since}，不会动它。",
         "記録にあるサーバーは終了しています。プロセス番号 {pid} は別のプログラムのもの{since}で、何もしません。",
         "기록된 서버는 끝났습니다. 프로세스 번호 {pid}은(는) 지금 다른 프로그램의 것{since}이라 건드리지 않습니다.",
         "Der vermerkte Server ist beendet; seine Prozessnummer {pid} gehört jetzt einem anderen Programm{since}, das in Ruhe gelassen wird.",
     ),
     "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it is left alone. If it is, end it with: {command}": (
-        "無法確定程序 {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
+        "無法確定 process {pid}{since} 是不是 KohakuTerrarium 伺服器，所以不會動它。如果是，用這個結束：{command}",
         "无法确定进程 {pid}{since} 是不是 KohakuTerrarium 服务器，所以不会动它。如果是，用这个结束：{command}",
         "プロセス {pid}{since} が KohakuTerrarium サーバーかどうかわからないため、何もしません。サーバーであれば終了するには: {command}",
         "프로세스 {pid}{since}이(가) KohakuTerrarium 서버인지 알 수 없어 건드리지 않습니다. 서버가 맞다면 이렇게 종료하세요: {command}",
@@ -275,7 +282,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         " (gestartet {time})",
     ),
     "There is no log yet: {path}": (
-        "還沒有日誌：{path}",
+        "還沒有 log：{path}",
         "还没有日志：{path}",
         "ログはまだありません: {path}",
         "아직 로그가 없습니다: {path}",

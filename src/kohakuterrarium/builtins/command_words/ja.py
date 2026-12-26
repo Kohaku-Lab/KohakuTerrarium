@@ -31,9 +31,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "ターンの使用中の分岐を一覧・切り替え（regen / edit で生まれた別案）"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "今のコンテキストについてサイド会話で質問（--continue/--open/--stop JOB_ID）"
-    ),
     "List channels the focused creature participates in": (
         "フォーカス中のクリーチャーが参加するチャンネルを一覧"
     ),
@@ -57,7 +54,6 @@ WORDS = {
     ),
     "<name>": "<名前>",
     "<text>": "<内容>",
-    "List models or switch: /model [name]": "モデルを一覧・切り替え：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …"
     ),
@@ -84,7 +80,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "クリーチャーを起こすものを表示、または決まった時刻に伝える：every 30m <文> | hourly 15 <文> | daily 09:00 <文> | remove <番号>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "クリーチャーを起こすものを表示、または決まった時刻に伝える：every 30m <文> | hourly 15 <文> | daily 09:00 <文> | when charging: <文> | remove <番号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未送信のメッセージ：一覧、send [NUMBER] で送信、drop [NUMBER] で破棄"
     ),
@@ -140,17 +136,21 @@ WORDS = {
         "分岐にいないもの：{names}。理由は分岐の中にあります。"
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue、--open、--stop の後にはサイド会話のジョブ ID を付けてください"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "会話の横で別のことを質問；--continue 質問、--more、--open、--stop は最新のものに続けます",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': "「{title}」を横で質問しました。/btw --open で表示します。",
+    '"{title}" goes on beside the conversation.': "「{title}」を横で続けます。",
+    "Asked here, the newest first; every command also takes one of the IDs:": "ここで質問したもの（新しい順）。どのコマンドにも ID を付けられます：",
+    "Nothing was asked with /btw here yet": "ここではまだ /btw で質問していません",
+    "{command} allows more and takes the question up again.": "{command} で上限を上げ、この質問を続けられます。",
+    "Context forks and /btw are disabled (fork_enabled: false)": "コンテキストのフォークと /btw は無効です（fork_enabled: false）",
+    "The fork sub-agent is unavailable": "fork サブエージェントがありません",
+    "Not a /btw conversation": "/btw の会話ではありません",
+    "Side conversation not found for this creature": "このクリーチャーにそのサイド会話はありません",
+    "Side conversation has no saved context": "このサイド会話の内容は保存されていません",
+    "Side conversation is still running; wait or stop it before following up": "サイド会話はまだ回答中です。待つか停止してから続けて質問してください",
     "Side conversation stopped": "サイド会話を停止しました",
     "Side conversation is not running": "サイド会話は実行中ではありません",
     "A follow-up question is required": "続きの質問を書いてください",
-    "Continuing side conversation {id}": "サイド会話 {id} を続けます",
-    "Side conversation is starting": "サイド会話を開始しています",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "サイド会話 {id} を開始しました。/btw --open {id} で表示します。"
-    ),
     "{name}: no channels (single-creature setup?)": (
         "{name}：チャンネルなし（クリーチャーは 1 体だけ？）"
     ),
@@ -444,13 +444,24 @@ WORDS = {
     "every hour": "1 時間ごと",
     "every {n} hours": "{n} 時間ごと",
     "{when}, only on {days}": "{when}（{days} のみ）",
+    "when a phone begins to charge": "スマホの充電が始まったとき",
+    "when a phone is unplugged": "スマホの充電をやめたとき",
+    "when the tag “{name}” is touched": "タグ「{name}」にタッチしたとき",
+    "when any tag is touched": "どれかのタグにタッチしたとき",
+    "when a phone arrives at “{name}”": "スマホが「{name}」に着いたとき",
+    "when a phone arrives at a place": "スマホがどれかの場所に着いたとき",
+    "when a phone leaves “{name}”": "スマホが「{name}」を離れたとき",
+    "when a phone leaves a place": "スマホがどれかの場所を離れたとき",
+    "when {what} happens": "{what} が起きたとき",
+    "{when}, between {start} and {end}": "{when}（{start}〜{end}）",
     "next {when}": "次は {when}",
     "A time that comes while it works is left out.": "作業中に来た時刻は飛ばします。",
     "No timed check {which}; /triggers shows them": "{which} という定時の連絡はありません。/triggers で一覧できます",
     "Removed: {what}": "削除しました：{what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <文> | hourly 15 <文> | daily 09:00 on mon,thu <文> | remove <番号>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <文> | hourly 15 <文> | daily 09:00 on mon,thu <文> | when charging: <文> | remove <番号>",
     "timer": "タイマー",
     "schedule": "スケジュール",
+    "happening": "スマホでの出来事",
     "channel": "チャンネル",
     "context change": "コンテキストの変化",
     # /unsent
@@ -574,7 +585,6 @@ WORDS = {
     "The creature goes on.": "クリーチャーは作業を続けます。",
     "The money limit of {name} is reached. Allow more there.": "{name} の金額の上限に達しました。そちらで続行を許可してください。",
     "The money limit is not reached, so nothing was changed.": "金額の上限には達していないため、何も変更していません。",
-    "{command} allows more; then ask again.": "{command} で上限を上げられます。そのあと、もう一度質問してください。",
     "More is allowed. Ask again.": "上限を上げました。もう一度質問してください。",
     "{command} goes on.": "{command} で続行します。",
     "Stopped": "停止しました",
@@ -625,6 +635,9 @@ WORDS = {
     ),
     "The model of {service} is thinking and has not begun to answer": (
         "{service} のモデルは考え中で、まだ答え始めていません"
+    ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} のサービスが答えなかったため、もう一度尋ねています（{of} 回中 {n} 回目）"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",

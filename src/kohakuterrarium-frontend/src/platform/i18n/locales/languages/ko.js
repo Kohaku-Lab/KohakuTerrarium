@@ -190,6 +190,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "차단됨",
   "settings.prefs.notificationPermission.unsupported": "사용 불가",
   "settings.prefs.notificationPermission.homescreen": "홈 화면에 추가 필요",
+  "settings.prefs.notificationPermission.app": "앱에서는 아직 안 됨",
   "settings.prefs.notificationPermissionHint.default":
     "시스템 알림을 보내려면 먼저 브라우저에서 허용해야 합니다.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -198,6 +199,8 @@ export default {
     "이 환경에서는 시스템 알림을 사용할 수 없습니다.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone과 iPad의 Safari에서는 홈 화면에 추가한 페이지만 알림을 표시합니다. 공유를 누르고 ‘홈 화면에 추가’를 선택한 뒤 거기서 KT를 여세요.",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android 앱은 아직 알림을 표시하지 않습니다. KT가 컴퓨터에서 실행 중이고 https 주소가 있으면, 이 휴대폰의 Chrome에서 그 주소를 열고 거기서 알림을 켜세요.",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app에서는 브라우저 시스템 알림을 사용할 수 없습니다. 아래의 데스크톱 창 알림을 사용하세요.",
   "settings.prefs.dynamicTitle": "창 제목의 숫자",
@@ -435,7 +438,6 @@ export default {
   "chat.inlineUi.rate": "{max}점 중 {n}점",
   "chat.inlineUi.pros": "장점",
   "chat.inlineUi.cons": "단점",
-  "chat.inlineUi.closeImage": "닫기",
   "chat.subagent.conversation": "대화",
   "chat.subagent.empty": "(메시지 없음)",
   "chat.subagent.readOnly": "읽기 전용 — 이 하위 에이전트 실행은 끝났습니다.",
@@ -811,6 +813,11 @@ export default {
   "graph.toast.sendFailed": "채널에 보내지 못했습니다",
   "tray.show": "KohakuTerrarium 보기",
   "tray.waiting": "답변을 기다리는 중",
+  "tray.tip.waiting": "답을 기다리는 중 {n}",
+  "tray.tip.failed": "실패 {n}",
+  "tray.tip.running": "실행 중 {n}",
+  "tray.tip.finished": "완료 {n}",
+  "tray.tip.and": ", ",
   "tray.sessions": "세션",
   "tray.newSession": "새 세션",
   "tray.openFolder": "폴더를 세션으로 열기…",
@@ -1134,6 +1141,7 @@ export default {
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · 컴퓨터 ${n}대`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n}대 연결 끊김`,
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
@@ -1151,8 +1159,19 @@ export default {
   "cluster.settings.refresh": "새로고침",
   "cluster.settings.headers.actions": "작업",
   "cluster.settings.disconnect": "연결 끊기",
+  "cluster.settings.disconnectNote":
+    "그곳의 크리처는 하던 일을 끝까지 합니다. 보낸 메시지는 여기서 기다립니다. 여기나 그 컴퓨터에서 다시 연결할 때까지 끊긴 채로 있습니다.",
+  "cluster.settings.disconnectNoteOlder":
+    "KohakuTerrarium 버전이 오래되어 잠시 뒤 스스로 다시 연결합니다. 막으려면 차단을 쓰세요.",
+  "cluster.settings.connectAgain": "다시 연결",
+  "cluster.settings.connectingAgain": "{node}에서 KT가 실행 중이면 몇 초 안에 다시 연결됩니다",
+  "cluster.settings.remove": "목록에서 빼기",
+  "cluster.settings.removeNote": "세션은 그대로 남습니다. 다시 연결되면 여기에 또 나타납니다.",
+  "cluster.settings.removeNoteParted":
+    "세션은 그대로 남습니다. 빼고 나면 그 컴퓨터에서만 다시 연결할 수 있습니다.",
+  "cluster.settings.removed": "{node}을(를) 목록에서 뺐습니다",
   "cluster.settings.disconnectConfirm":
-    "{node}에서 아직 작업 중인 크리처가 있습니다. 그래도 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
+    "{node}에서 아직 작업 중인 크리처가 있습니다. 연결을 끊어도 작업은 이어지지만, 크리처의 질문과 보내는 메시지는 다시 연결될 때까지 기다립니다. 연결을 끊을까요?",
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockNote": "차단을 풀기 전에는 다른 이름으로도 참여할 수 없습니다.",
@@ -1577,6 +1596,9 @@ export default {
   "lab.history.status.running": "실행 중",
   "lab.history.status.crashed": "도중에 끊김",
   "lab.history.status.shutdown": "서버 중지됨",
+  "lab.history.status.ofPort": "포트 {port}에서 실행됨",
+  "lab.history.status.ofPortHint":
+    "포트 {port}의 KT에서 실행되고 있었습니다. 그 포트로 KT를 시작하면 저절로 돌아오고, 여기서 이어 갈 수도 있습니다",
   "lab.history.status.crashedHint": "이 세션이 실행되는 동안 서버가 꺼졌습니다",
   "lab.history.status.shutdownHint": "이 세션이 실행되는 동안 서버를 중지했습니다",
   "lab.history.status.elsewhereHint":
@@ -1608,7 +1630,7 @@ export default {
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
   "lab.restore.failed": "세션 {n}개를 복원하지 못했습니다",
-  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알렸습니다",
+  "lab.restore.killed": "다시 시작하면서 작업 {n}개가 중단되었습니다. 해당 크리처에게 알려 줍니다",
   "lab.restore.retry": "다시 시도",
   "lab.restore.dismiss": "닫기",
   "lab.restore.retried": "세션을 복원했습니다",

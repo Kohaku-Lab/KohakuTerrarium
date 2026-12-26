@@ -1,15 +1,18 @@
-"""The workflows on GitHub read only files that the repository has."""
+"""The workflows on GitHub: the files they name, and what may run on a Mac of our own."""
 
 import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).parents[4]
 _FILE = re.compile(
     r"(?<![\w/.-])((?:docs|scripts|packaging|docker|tests)/[\w./-]+"
     r"\.(?:md|py|sh|ps1|mjs|json|toml|txt)|docker/Dockerfile[\w.]*)(?![\w/*-])"
 )
+# What a workflow makes itself before it uses it.
+_MADE = {"packaging/android/bin/licences.json"}
 
 
 @pytest.mark.parametrize(
@@ -18,4 +21,117 @@ _FILE = re.compile(
 def test_every_file_a_workflow_names_is_there(workflow):
     """The last step of a release would otherwise be the first to notice."""
     named = set(_FILE.findall(workflow.read_text(encoding="utf-8")))
-    assert [path for path in sorted(named) if not (ROOT / path).exists()] == []
+    assert [path for path in sorted(named - _MADE) if not (ROOT / path).exists()] == []
+
+
+def _macs(label):
+    """Each job that ``label`` can bring to a Mac of our own: its workflow, name and content."""
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        told = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for name, job in told["jobs"].items():
+            if re.search(rf"inputs\.{label}\b", str(job.get("runs-on"))):
+                yield pytest.param(told, job, id=f"{path.stem}-{name}")
+
+
+def _secrets(said):
+    return set(re.findall(r"secrets\.(\w+)", str(said)))
+
+
+# Without a label each of these is a machine of GitHub's.
+_WAYS = {
+    "${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}",
+    "${{ inputs.dry_run && inputs.mac || matrix.os }}",
+    "${{ inputs.mac || 'macos-15' }}",
+}
+_SIGNS = "${{ inputs.dry_run && inputs.mac_sign || matrix.os }}"
+
+
+def _check_what_all_of_them_keep(workflow, job):
+    """It belongs to a person: no way back into the repository, and nothing it may not do."""
+    assert "github.token" not in str(job)
+    assert not job.keys() & {"environment", "secrets", "container", "services"}
+    may = job.get("permissions", workflow["permissions"])
+    assert set(may.values()) == {"read"}
+    steps = " ".join(
+        str(step.get("run")) for step in job["steps"] if "Linux" not in str(step)
+    )
+    assert not re.search(r"\b(sudo|brew)\b", steps)
+    # It looks for /Users/runner, which only GitHub's Macs have.
+    assert not any(
+        str(s.get("uses")).startswith("actions/setup-python") for s in job["steps"]
+    )
+
+
+@pytest.mark.parametrize("workflow, job", list(_macs("mac")))
+def test_a_mac_of_our_own_gets_no_secret_and_no_way_in(workflow, job):
+    assert job["runs-on"] in _WAYS
+    assert not _secrets(job)
+    _check_what_all_of_them_keep(workflow, job)
+    # What it built is not in the cache that a signed release starts from.
+    caches = [s["with"] for s in job["steps"] if "rust-cache" in str(s.get("uses"))]
+    assert all(cache.get("save-if") == "${{ !inputs.mac }}" for cache in caches)
+
+
+@pytest.mark.parametrize("workflow, job", list(_macs("mac")))
+def test_what_the_tests_write_there_does_not_name_the_computer(workflow, job):
+    steps = job["steps"]
+    writes = [at for at, s in enumerate(steps) if "--junitxml" in str(s.get("run"))]
+    keeps = [
+        at for at, s in enumerate(steps) if "upload-artifact" in str(s.get("uses"))
+    ]
+    for at in writes:
+        between = steps[at + 1 : min(k for k in keeps if k > at)]
+        assert [s["if"] for s in between if "hostname" in s["run"]] == [
+            "always() && inputs.mac"
+        ]
+
+
+def test_two_jobs_alone_may_sign_there():
+    """The owner allowed these two, by hand and in a dry run, each with nothing beside it."""
+    found = [param.id for param in _macs("mac_sign")]
+    assert found == ["release-build-macos-release-tree", "release-build-macos-desktop"]
+
+
+@pytest.mark.parametrize("workflow, job", list(_macs("mac_sign")))
+def test_a_job_that_signs_there_takes_its_keys_away_again(workflow, job):
+    assert job["runs-on"] == _SIGNS
+    _check_what_all_of_them_keep(workflow, job)
+    # The key of the updater cannot be taken back, so it goes to no Mac of a person.
+    assert _secrets(job) and all(name.startswith("APPLE_") for name in _secrets(job))
+    assert "inputs.mac_sign && 150" in job["timeout-minutes"]
+    steps = job["steps"]
+    keyed = [at for at, step in enumerate(steps) if _secrets(step)]
+    for at in keyed:
+        assert (
+            steps[at]["run"].count("signing.py") == 1
+            and "set -x" not in steps[at]["run"]
+        )
+    last = steps[keyed[-1] + 1]
+    assert last["run"].endswith("signing.py clean") and last["if"].startswith(
+        "always()"
+    )
+    caches = [s["with"] for s in steps if "rust-cache" in str(s.get("uses"))]
+    assert all(cache.get("save-if") == "${{ !inputs.mac_sign }}" for cache in caches)
+
+
+@pytest.mark.parametrize("label", ["mac", "mac_sign"])
+@pytest.mark.parametrize(
+    "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.stem
+)
+def test_only_a_start_by_hand_names_a_mac(path, label):
+    """A pull request of anybody runs the workflows too, and must find no label there."""
+    text = path.read_text(encoding="utf-8")
+    # YAML reads the word ``on`` as true.
+    events = yaml.safe_load(text)[True]
+    inputs = {
+        name: said["inputs"]
+        for name, said in events.items()
+        if isinstance(said, dict) and said.get("inputs")
+    }
+    named = [name for name, those in inputs.items() if label in those]
+    used = re.search(rf"inputs\.{label}\b", text)
+    assert named == (["workflow_dispatch"] if used else [])
+    assert all(inputs[name][label]["default"] == "" for name in named)
+    assert "self-hosted" not in text
+    # These run with the rights of the repository on what a stranger sent.
+    assert not events.keys() & {"pull_request_target", "workflow_run", "issue_comment"}

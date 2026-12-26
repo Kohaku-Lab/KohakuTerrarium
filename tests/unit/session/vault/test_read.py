@@ -1,9 +1,11 @@
 """Tables opened to read leave the files of a session as they are."""
 
+from pathlib import Path
+
 import pytest
 from kohakuvault import KVault
 
-import kohakuterrarium.session.vault.read as vault_read
+import kohakuterrarium.session.vault.library as library
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
 from kohakuterrarium.session.vault.read import (
     open_read_table,
@@ -54,7 +56,8 @@ def read(path, opened):
 
 def test_a_closed_file_is_read_without_a_trace(path, read):
     def files():
-        return {found.name: found.read_bytes() for found in path.parent.iterdir()}
+        beside = filter(Path.is_file, path.parent.iterdir())
+        return {found.name: found.read_bytes() for found in beside}
 
     before = files()
     table = read(snapshot=True)
@@ -98,7 +101,7 @@ def test_a_table_that_cannot_be_set_up_is_released(path, monkeypatch, opened):
             opened.append(self)
             raise RuntimeError("setup failed")
 
-    monkeypatch.setattr(vault_read, "KVault", Failing)
+    monkeypatch.setattr(library, "KVault", Failing)
     with pytest.raises(RuntimeError, match="setup failed"):
         open_read_table(path, "meta", snapshot=True)
     assert is_disposed(opened[-1])

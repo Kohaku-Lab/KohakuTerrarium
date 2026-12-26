@@ -1,5 +1,5 @@
 /**
- * Chunk names by when code is needed, for `advancedChunks` groups.
+ * Chunk names by when code is needed, for `codeSplitting` groups.
  *
  * - `startup`: what index.html needs before the first screen;
  * - `utilities`: the global sheets of main.js, which come after every
@@ -12,7 +12,7 @@
  * - `page-parts`: what they share with each other or with other views;
  * - `session`: what opening a session adds to that;
  * - `touch-session`: what a touch screen draws a session with;
- * - `dialogs`: the dialogs the first screen may open;
+ * - `dialogs`: the dialogs the first screen may open and the questions it may ask;
  * - `views`: what several other views share;
  * - `styles-session`, `styles-views`: the styles of the views opened from the first screen,
  *   which `vite-sheet-order.mjs` puts before the utilities;
@@ -55,7 +55,7 @@ const PAGE_ROOTS = [
   "canvas/everywhere/PearlsPage",
 ].map((path) => `/src/features/${path}.vue`)
 
-const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
+const DIALOGS = ["/src/design/dialog/laterDialogs.js", "/src/design/dialog/questions.js"]
 
 /** What is on the screen first, by its paths under `src`. */
 export const FIRST_SCREEN = [
@@ -112,8 +112,14 @@ export function viewStages(ids, getModuleInfo) {
   const touch = from([SHELL_ROOTS.touch])
   const desk = from([SHELL_ROOTS.desk])
   const startup = reach(entries, getModuleInfo)
+  const openedFrom = (id, lists) =>
+    getModuleInfo(id)?.dynamicImporters.some((other) => listed(other, lists))
+  const dialogs = reach(
+    ids.filter((id) => openedFrom(id, DIALOGS)),
+    getModuleInfo,
+  )
   // What two of these draw, and the few small styles of both shells, come with the start.
-  const drawn = [touch, desk, soon]
+  const drawn = [touch, desk, soon, new Set([...dialogs].filter(ours))]
   for (const id of new Set([...touch, ...desk]))
     if ((isStyle(id) && !isElement(posix(id))) || drawn.filter((part) => part.has(id)).length > 1)
       startup.add(id)
@@ -121,12 +127,6 @@ export function viewStages(ids, getModuleInfo) {
   const session = from(SESSION_ROOTS)
   const touchSession = from(TOUCH_SESSION)
   const anySession = (id) => session.has(id) || touchSession.has(id)
-  const openedFrom = (id, lists) =>
-    getModuleInfo(id)?.dynamicImporters.some((other) => listed(other, lists))
-  const dialogs = reach(
-    ids.filter((id) => openedFrom(id, DIALOGS)),
-    getModuleInfo,
-  )
   const viewStyles = new Set(
     [
       ...reach(
@@ -174,7 +174,11 @@ export function viewStages(ids, getModuleInfo) {
 /** Vite plugin that names the modules once they are all known; `group` goes last in the chunk groups. */
 export function viewChunks() {
   let stage = () => null
-  const only = (name) => (id) => (stage(id) === name ? name : null)
+  const group = (name, priority) => ({
+    name: (id) => (stage(id) === name ? name : null),
+    debugName: name,
+    priority,
+  })
   return {
     plugin: {
       name: "kt-view-chunks",
@@ -185,26 +189,26 @@ export function viewChunks() {
     },
     // A group also takes what its modules import, so the earlier stage comes first.
     groups: [
-      { name: only("utilities"), priority: 6 },
-      { name: only("element-plus"), priority: 5 },
-      { name: only("startup"), priority: 3 },
-      { name: only("element-dialogs"), priority: 2.9 },
-      { name: only("element-pages"), priority: 2.85 },
-      { name: only("element-page-parts"), priority: 2.75 },
-      { name: only("element-session"), priority: 2.8 },
-      { name: only("element-views"), priority: 1.5 },
-      { name: only("styles-session"), priority: 2.7 },
-      { name: only("styles-views"), priority: 2.7 },
-      { name: only("soon"), priority: 2.65 },
-      { name: only("dialogs"), priority: 2.6 },
-      { name: only("touch"), priority: 2.5 },
-      { name: only("desk-parts"), priority: 2.5 },
-      { name: only("desk"), priority: 2.45 },
-      { name: only("pages"), priority: 2.4 },
-      { name: only("page-parts"), priority: 2.3 },
-      { name: only("session"), priority: 2 },
-      { name: only("touch-session"), priority: 1.8 },
-      { name: only("views"), priority: 1 },
+      group("utilities", 6),
+      group("element-plus", 5),
+      group("startup", 3),
+      group("element-dialogs", 2.9),
+      group("element-pages", 2.85),
+      group("element-page-parts", 2.75),
+      group("element-session", 2.8),
+      group("element-views", 1.5),
+      group("styles-session", 2.7),
+      group("styles-views", 2.7),
+      group("soon", 2.65),
+      group("dialogs", 2.6),
+      group("touch", 2.5),
+      group("desk-parts", 2.5),
+      group("desk", 2.45),
+      group("pages", 2.4),
+      group("page-parts", 2.3),
+      group("session", 2),
+      group("touch-session", 1.8),
+      group("views", 1),
     ],
   }
 }

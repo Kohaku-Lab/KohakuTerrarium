@@ -182,6 +182,42 @@ def get_compact_when_idle() -> int:
     return saved if type(saved) is int and saved > 0 else 0
 
 
+def get_picture_settings() -> dict[str, Any]:
+    """What is saved about pictures: ``picture_model`` (``""`` for the usual one),
+    ``last_pictures`` (None when unset) and ``picture_models``, those a user added, as
+    provider -> model id -> format."""
+    data = _load_yaml()
+    model, last = data.get("picture_model"), data.get("last_pictures")
+    own = data.get("picture_models")
+    return {
+        "picture_model": model.strip() if isinstance(model, str) else "",
+        "last_pictures": last if type(last) is int and last >= -1 else None,
+        "picture_models": {
+            str(provider): {
+                str(name): form if isinstance(form, str) else ""
+                for name, form in models.items()
+            }
+            for provider, models in (own if isinstance(own, dict) else {}).items()
+            if isinstance(models, dict)
+        },
+    }
+
+
+def get_voice_settings() -> dict[str, Any]:
+    """What is saved about speech: ``voice_model`` (``""`` for the usual one) and
+    ``voice_models``, those a user added, as provider -> model ids."""
+    data = _load_yaml()
+    model, own = data.get("voice_model"), data.get("voice_models")
+    return {
+        "voice_model": model.strip() if isinstance(model, str) else "",
+        "voice_models": {
+            str(provider): [name for name in models if isinstance(name, str)]
+            for provider, models in (own if isinstance(own, dict) else {}).items()
+            if isinstance(models, list)
+        },
+    }
+
+
 def model_settings() -> dict[str, Any]:
     """Which model serves what, and when, as :func:`serialize_user_data` takes it."""
     return {
@@ -190,6 +226,8 @@ def model_settings() -> dict[str, Any]:
         "child_models": get_child_models(),
         "compact_model": get_compact_model(),
         "compact_when_idle": get_compact_when_idle(),
+        "pictures": get_picture_settings(),
+        "voice": get_voice_settings(),
     }
 
 
@@ -235,6 +273,8 @@ def serialize_user_data(
     child_models: dict[str, str] | None = None,
     compact_model: str = "",
     compact_when_idle: int = 0,
+    pictures: dict[str, Any] | None = None,
+    voice: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Serialize user providers and presets in the current nested schema."""
     _check_preset_dialects(presets, backends)
@@ -249,6 +289,10 @@ def serialize_user_data(
         data["compact_model"] = compact_model
     if compact_when_idle:
         data["compact_when_idle"] = compact_when_idle
+    for name, value in (pictures or {}).items():
+        if value or value == 0:
+            data[name] = value
+    data.update({name: value for name, value in (voice or {}).items() if value})
     shipped = shipped_backends()
     user_backends = {
         name: backend.to_dict()
@@ -275,6 +319,11 @@ _SECTIONS = {
     "child_models",
     "compact_model",
     "compact_when_idle",
+    "picture_model",
+    "last_pictures",
+    "picture_models",
+    "voice_model",
+    "voice_models",
     "backends",
     "providers",
     "presets",

@@ -50,6 +50,10 @@ _ENTRY_EXAMPLES = {
 # Trigger types that a name alone cannot stand for: what each needs, and an example.
 TRIGGERS_WITH_NEEDS = {
     "schedule": ("a time", "- {type: schedule, daily_at: '09:00', prompt: Look}"),
+    "happening": (
+        "`what`",
+        "- {type: happening, what: charging, prompt: Look at the results}",
+    ),
     "channel": ("`channel`", "- {type: channel, channel: tasks}"),
     "custom": (
         "`module` and `class`",

@@ -6,7 +6,7 @@
 #
 # Usage:
 #   kt serve start
-#   kt-ui --daemon examples/terrariums/another_machine
+#   kt ui --daemon examples/terrariums/another_machine
 
 terrarium:
   name: another_machine

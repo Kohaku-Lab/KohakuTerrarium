@@ -1,5 +1,4 @@
 import { createApp } from "vue"
-import { ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
 import { startDesktopContext } from "@/ext/host/work/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
@@ -28,7 +27,6 @@ import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { beginSidebar } from "@/state/sessions/sidebarStart"
 import { takePlace } from "@/features/places/places"
-import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/state/tabs/useTabPersistence"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
@@ -46,10 +44,13 @@ import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
 import { takeShow } from "@/platform/device/phoneApp"
+import { savesToPhone } from "@/platform/device/phoneSaves"
 import { installHeardParts } from "@/platform/device/heardParts"
+import { installInStep } from "@/platform/device/inStep"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
 import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
+import { watchKeys } from "@/platform/keyboard/send/realKeyboard"
 import { installArrowKeys } from "@/platform/keyboard/keys/arrowKeys"
 import { installOnePress } from "@/platform/keyboard/keys/onePress"
 import { installPlainFields } from "@/platform/keyboard/plainFields"
@@ -65,6 +66,7 @@ import "./design/surfaces.css"
 import "./platform/theme/less-motion.css"
 import "./platform/theme/forced-colors.css"
 
+savesToPhone(window)
 meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
@@ -130,6 +132,7 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  watchKeys()
   installInputMethodGuard()
   installOnePress()
   installLayers()
@@ -137,10 +140,10 @@ async function bootstrap() {
   installArrowKeys()
   installPlainFields()
   installHeardParts()
+  installInStep()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()
-  closeQuestionsOnBack(ElMessageBox)
   watchPageVersion()
   watchTyping()
   watchVersions()

@@ -1,6 +1,7 @@
 """Open, path, artifact, flush and close surface of ``SessionStore``."""
 
-from collections.abc import Callable, Mapping
+import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
@@ -19,10 +20,6 @@ from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
 from kohakuterrarium.session.store.lifecycle.tables import (
     clean_settings,
     open_store_tables,
-)
-from kohakuterrarium.session.store.lifecycle.table_policy import (
-    TablePolicy,
-    resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.session.vault.aside import keep_aside, take_in
@@ -62,7 +59,6 @@ class StoreHandleMixin:
         read_only: bool,
         snapshot: bool,
         writer_lock: bool,
-        table_policy: Mapping[str, TablePolicy] | None,
     ) -> None:
         self._path = str(coerce_fs_path(path))
         # Read-only stores open existing files and never write to them.
@@ -82,11 +78,13 @@ class StoreHandleMixin:
         self._choice_subscribers: list[Callable[[], None]] = []
         # Companion resources close in LIFO order before the store lock is released.
         self._companion_closers: list[Callable[[], None]] = []
+        # Awaited while the store still takes rows.
+        self._work_enders: list[Callable[[], Awaitable[None]]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
-        self._table_policy = resolve_table_policy(table_policy)
-        self._writes = HeldWrites(self._saving_changed, file=OpenedAnew(self))
+        self._opening = OpenedAnew(self)
+        self._writes = HeldWrites(self._saving_changed, file=self._opening)
 
     @property
     def read_only(self) -> bool:
@@ -110,12 +108,12 @@ class StoreHandleMixin:
             self._path,
             read_only=self._readonly,
             snapshot=self._snapshot,
-            policy=self._table_policy,
             writes=self._writes,
         )
         self._hold.take()
         if self._readonly:
             return
+        self._opening.opened()
         take_in(self._path, self._writes)
         clean_settings(self)
         self._flush = EventFlushPipeline(
@@ -196,6 +194,19 @@ class StoreHandleMixin:
         closers = self._in_file_closers if in_file else self._companion_closers
         if closer not in closers:
             closers.append(closer)
+
+    def register_work_ender(self, ender: Callable[[], Awaitable[None]]) -> None:
+        """Have ``ender`` awaited by :meth:`end_work`, to write what is left to write."""
+        self._work_enders.append(ender)
+
+    async def end_work(self) -> None:
+        """End the work beside the session; for whoever is about to close the store."""
+        enders, self._work_enders = self._work_enders, []
+        for error in await asyncio.gather(
+            *(ender() for ender in enders), return_exceptions=True
+        ):
+            if isinstance(error, Exception):
+                logger.warning("Work beside a session not ended", error=str(error))
 
     def soon(self) -> AbstractContextManager[None]:
         """What this thread writes inside may wait 0.1 seconds for rows that follow."""
@@ -285,9 +296,10 @@ class StoreHandleMixin:
                         error=str(e),
                         exc_info=True,
                     )
-            if waiting := self._writes.left():
+            waiting = self._writes.left()
+            if not self._writes.keep_gone() and waiting:
                 keep_aside(self._path, waiting)
-                # Closing a table would wait for the file once more.
+                # Closing the file would wait for it once more.
                 self._writes.let_go()
         except BaseException as primary:
             try:

@@ -1,6 +1,6 @@
 ---
-title: 会话与环境
-summary: 每只生物的私有状态（session）与生态瓶共享状态（environment）之间的差异，以及它们如何互动。
+title: Session 与 Environment
+summary: 每只生物的私有状态（Session）和整个生态瓶的共享状态（Environment），以及两者怎么配合。
 tags:
   - concepts
   - module
@@ -8,89 +8,82 @@ tags:
   - environment
 ---
 
-# 会话与环境
+<a id="会话与环境"></a>
+
+# Session 与 Environment
 
 ## 它是什么
 
-状态分成两个层级：
+状态分两层：
 
-- **会话**：属于单一生物的私有状态。包含该生物的
-  记忆、私有频道、TUI 参照、job store，以及任何
-  自定义 extras。
-- **Environment**：整个执行过程共享的状态（更精确地说，是整个
-  生态瓶共享）。包含共享的 channel registry，以及一个小型的
-  自定义 context dict。
+- **Session**：一只生物私有。里面放着这只生物的记忆、私有频道、TUI 引用、任务存储，以及任何自定义的附加内容。
+- **Environment**：整次运行共享（确切地说，是整个生态瓶）。里面放着共享频道注册表和一个小小的自定义上下文字典。
 
-独立执行的生物会有一个会话。生态瓶则会有一个 environment，
-并且每只生物各自有一个会话。
+单独运行的生物有一个 Session。生态瓶有一个 Environment，每只生物再各有一个 Session。
 
-## 为什么会有它
+<a id="为什么会有它"></a>
 
-在多 Agent 系统里，错误的默认是“所有东西都共享”。
-如果每只生物都能写入其他生物的记忆，
-那你其实只是绕了一大圈做出“全局可变状态（Global Mutable State）”。
-调试会变得不可能。
+## 为什么需要它
 
-这个框架的默认刚好相反：**默认私有，必须明确 opt-in 才共享**。
-生物会保留自己的状态，除非它明确把数据送到共享频道。
-生态瓶是唯一能看见所有生物的东西；
-生物只能看见自己的会话，以及那些它主动要求监听的共享频道。
+多 Agent 系统里，最糟的默认做法是“什么都共享”。要是每只生物都能改别的生物的记忆，你不过是绕了一圈造出了全局可变状态，根本没法调试。
 
-## 我们如何定义它
+框架的默认正好相反：**默认私有，要共享得自己开**。生物的状态留在自己手里，除非它明确发到共享频道。只有生态瓶看得到所有生物；生物只看得到自己的 Session，以及它主动要求收听的共享频道。
+
+<a id="我们如何定义它"></a>
+
+## 我们怎么定义它
 
 ```
-Environment（可选，每个 terrarium 一个）
-├── shared_channels  （ChannelRegistry）
-├── context  （dict，由用户定义）
-└── <这里没有私有状态>
+Environment (optional, one per terrarium)
+├── shared_channels  (ChannelRegistry)
+├── context          (dict, user-defined)
+└── <no private state here>
 
-Session（每个 Creature一个）
-├── scratchpad  （记忆：有名字的笔记，私有）
-├── channels  （私有 ChannelRegistry；可别名到共享 registry）
-├── tui  （TUI 参照，适用时）
-├── extras  （dict，由用户定义）
-└── key  （session 识别键）
+Session (one per creature)
+├── scratchpad       (the memory: named notes, private)
+├── channels         (private ChannelRegistry; may be aliased to shared)
+├── tui              (TUI reference, when applicable)
+├── extra            (dict, user-defined)
+└── key              (session identifier)
 ```
 
 规则：
 
-- 一只生物只会有一个会话。
-- environment 会在生物之间共享。独立生物可以不使用它。
-- 共享频道存在于 environment 上。生物通过为特定频道名称
-  加上一个 `ChannelTrigger` 来 opt-in。
-- 记忆永远是会话私有的。
+- 一只生物只有一个 Session。
+- Environment 由多只生物共享。单独运行的生物可以不要它。
+- 共享频道放在 Environment 上。生物要收听某个频道，就给这个频道名加一个 `ChannelTrigger`。
+- 记忆只属于这只生物自己，它交给团队的笔记除外。
 
-## 我们如何实现它
+<a id="我们如何实现它"></a>
 
-`core/session.py` 定义了 `Session`，以及依照 key 取得／建立会话的辅助函数。
-`core/environment.py` 定义 `Environment`。
-`Terrarium` 会建立 graph/environment 语境，并将会话挂到每只生物上。
+## 我们怎么实现它
 
-内建的 `memory` 工具会读写目前生物的笔记，存放在 `session.scratchpad`。
-`send_message` 工具则会选择正确的 channel registry
-（先私有，再共享）。
+`core/session.py` 定义了 `Session`，还有按 key 取得或创建它的辅助函数。`core/environment.py` 定义了 `Environment`。`Terrarium` 引擎给每张图创建一个 Environment，并给它承载的每只生物挂上对应的记录文件。
 
-## 因此你可以做什么
+内置工具 `memory` 读写当前生物的笔记，这些笔记存在 `session.scratchpad` 里。`send_message` 工具负责挑对频道注册表：先找私有的，再找共享的。
 
-- **跨轮的私有记忆**。 每只生物都可以把记忆当成工作笔记本使用；
-  不会有数据外漏。
-- **共享汇合点**。 两个都在监听同一个共享频道的生物，
-  可以在不了解彼此内部实现的情况下协调工作。
-- **把会话当成单一生物的状态总线**。 同一只生物内彼此协作的工具，
-  可以把 `session.scratchpad` 当成 KV 汇合点。
-- **以 environment 为范围的自定义 context**。 驱动生态瓶的 HTTP 应用程序，
-  可以把用户识别／request-id 放进 environment 的 `context` dict，
-  让插件自行取用。
+<a id="因此你可以做什么"></a>
 
-## 不要被框住
+## 所以你能做什么
 
-独立生物不需要 environment。只靠触发器的生物也不一定需要记忆。
-框架只会在真正重要的地方强制区分私有／共享；
-如果只有单一生物，它也很乐意把会话当成唯一的状态来源。
+- **跨轮次的私有记忆。** 每只生物都把记忆当工作笔记本用，内容不会漏出去。
+- **在共享频道碰头。** 两只生物收听同一个共享频道，就能协作，不用知道对方内部怎么实现。
+- **在一只生物内部传状态。** 同一只生物里互相配合的工具，可以通过 `session.scratchpad` 这个键值存储交换数据。
+- **挂在 Environment 上的自定义上下文。** 驱动生态瓶的 HTTP 应用，可以把用户身份、请求 ID 放进 Environment 的 `context` 字典，让插件自己去取。
 
-## 另请参考
+<a id="不要被框住"></a>
 
-- [频道](channel.md)：需要明确 opt-in 的共享原语。
-- [驱力](../multi-agent/drive.md)：在会话旁边持久化的持久承诺运行时资源（在它自己的 sidecar 文件里）。
-- [多 Agent / 生态瓶](../multi-agent/terrarium.md)：environment 真正重要的地方。
-- [会话持久化](../impl-notes/session-persistence.md)：会话状态实际如何落在磁盘上。
+## 不要被它框住
+
+单独运行的生物不需要 Environment。只靠触发器的生物也未必需要记忆。框架只在要紧的地方强制区分私有和共享；如果只有一只生物，把它的 Session 当成唯一的状态完全没问题。
+
+<a id="另请参考"></a>
+
+<a id="另见"></a>
+
+## 延伸阅读
+
+- [频道](channel.md)：想共享时用的基本构件。
+- [Drive](../multi-agent/drive.md)：长期任务这种运行时资源，和对话记录并存，存在自己的附属文件里。
+- [多只生物 / 生态瓶](../multi-agent/terrarium.md)：Environment 真正起作用的地方。
+- [对话记录的持久化](../impl-notes/session-persistence.md)：这些状态实际怎么落到磁盘上。

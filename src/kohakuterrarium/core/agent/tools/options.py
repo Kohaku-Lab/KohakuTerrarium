@@ -33,6 +33,7 @@ class ToolOptions:
 
     def get(self, tool_name: str) -> dict[str, Any]:
         """Return effective schema values, including defaults and config baseline."""
+        tool_name = self._current(tool_name)
         tool = self._tool(tool_name)
         schema = self._schema(tool)
         effective = {
@@ -54,6 +55,7 @@ class ToolOptions:
 
     def set(self, tool_name: str, values: dict[str, Any]) -> dict[str, Any]:
         """Patch runtime overrides, or reset them when ``values`` is empty."""
+        tool_name = self._current(tool_name)
         tool = self._tool(tool_name)
         schema = self._schema(tool)
         baseline = self._baseline_values(tool_name, tool, schema)
@@ -116,6 +118,11 @@ class ToolOptions:
         for tool_name, values in dict(data).items():
             if not isinstance(values, dict):
                 continue
+            if (now := self._current(str(tool_name))) != tool_name:
+                # Saved under a former name of the tool.
+                if now in data:
+                    continue
+                tool_name = now
             try:
                 self.set(str(tool_name), values)
             except (KeyError, ValueError) as exc:
@@ -176,6 +183,21 @@ class ToolOptions:
             for key, value in cleaned.items()
             if key not in base_effective or value != base_effective[key]
         }
+
+    def set_here(self, tool_name: str) -> dict[str, Any]:
+        """The options set in this session, not those of the config or the defaults."""
+        return dict(self._values.get(self._current(tool_name), {}))
+
+    def configured(self, tool_name: str) -> dict[str, Any]:
+        """The options the creature's config gives the tool."""
+        tool_name = self._current(tool_name)
+        tool = self._tool(tool_name)
+        return self._baseline_values(tool_name, tool, self._schema(tool))
+
+    def _current(self, tool_name: str) -> str:
+        registry = getattr(self._agent, "registry", None)
+        name = getattr(registry, "current_name", None)
+        return name(tool_name) if callable(name) else tool_name
 
     def _tool(self, tool_name: str) -> Any:
         registry = getattr(self._agent, "registry", None)

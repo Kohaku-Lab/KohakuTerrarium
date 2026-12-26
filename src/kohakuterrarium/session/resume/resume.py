@@ -1,7 +1,7 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
-import importlib
 import os
+from collections.abc import Mapping
 from contextlib import nullcontext
 from functools import cached_property, partial
 from pathlib import Path
@@ -10,6 +10,7 @@ from typing import Any, NamedTuple
 from kohakuterrarium.builtins.inputs import create_builtin_input
 from kohakuterrarium.builtins.outputs import create_builtin_output
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.core.agent.history.compact import stage_resume_compact_state
 from kohakuterrarium.session.conversation.message_history import (
     replay_with_settled_tools,
@@ -17,7 +18,11 @@ from kohakuterrarium.session.conversation.message_history import (
 from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.config.settings import OPTION_ROWS
 from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
-from kohakuterrarium.core.config.foreign.parts import option_parts, trigger_parts
+from kohakuterrarium.core.config.foreign.parts import (
+    option_parts,
+    search_part,
+    trigger_parts,
+)
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.elide import (
@@ -100,7 +105,7 @@ def __getattr__(name: str) -> Any:
     """Serve ``resume_agent``, which lives above this module in ``async_flow``."""
     if name != "resume_agent":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    flow = importlib.import_module("kohakuterrarium.session.resume.async_flow")
+    flow = import_module("kohakuterrarium.session.resume.async_flow")
     return flow.resume_agent
 
 
@@ -668,6 +673,7 @@ def inject_saved_state(
         agent._pending_resume_events = resume_events
         logger.info("Resume events loaded", agent=agent_name, count=len(resume_events))
 
+    agent.trigger_manager.ends_before = store.load_timer_ends(agent_name)
     saved_triggers = _allowed_triggers(agent, store.load_triggers(agent_name))
     if saved_triggers:
         agent._pending_resume_triggers = saved_triggers
@@ -702,8 +708,10 @@ def _vouch_rows(agent: Any, store: SessionStore, agent_name: str) -> None:
     left = getattr(agent, "left_out", None)
     if left is None:
         return
-    left.search(store.state.get(EMBEDDING_KEY))
-    parts = []
+    saved = store.state.get(EMBEDDING_KEY)
+    left.search(saved)
+    parts = list(search_part(saved)) if isinstance(saved, Mapping) else []
+    parts = [one for one in parts if left.may_use(one, saved)]
     for row in OPTION_ROWS:
         saved = store.state.get(f"{agent_name}:{row}") or {}
         parts += [

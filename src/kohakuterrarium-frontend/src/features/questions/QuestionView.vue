@@ -10,7 +10,7 @@
         <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">
           {{ spec.title }}<span v-if="spec.number > 1" class="ml-2 kt-text-caption font-normal text-warm-500">{{ t("pearl.version", { n: spec.number }) }}</span>
         </h3>
-        <QuestionText full :spec="spec"><ShownList :items="shown" :version="leaves" @open="openItem" /></QuestionText>
+        <QuestionText full :spec="spec" :machine="machine"><ShownList :items="shown" :version="leaves" @open="openItem" /></QuestionText>
         <details v-if="earlier.length" open class="mt-4 kt-text-caption" data-test="question-earlier">
           <summary class="cursor-pointer text-warm-500">{{ t("question.earlier", { n: earlier.length }) }}</summary>
           <ol class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
@@ -28,7 +28,7 @@
       <form v-if="open && picking" class="flex flex-col gap-1.5" data-test="question-remark" @submit.prevent="addRemark">
         <span class="font-mono kt-text-caption text-warm-500 break-words">{{ picking.place }}</span>
         <div class="flex gap-2 items-end">
-          <el-input ref="field" v-model="remark" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" :placeholder="t('question.remarkHere')" data-test="question-remark-words" @keydown.enter.exact.prevent="addRemark" @keydown.esc.stop="picking = null" />
+          <AnswerField ref="field" v-model="remark" :placeholder="t('question.remarkHere')" data-test="question-remark-words" @send="addRemark" @keydown.esc.stop="picking = null" />
           <el-button type="primary" :disabled="!remark.trim()" data-test="question-remark-add" @click="addRemark">{{ t("question.addRemark") }}</el-button>
         </div>
       </form>
@@ -54,9 +54,10 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
-import { ElButton, ElInput } from "element-plus"
+import { ElButton } from "element-plus"
 
 import { isOpenQuestion, widgetFromLegacyMessage } from "@/state/message/widgetModel"
+import AnswerField from "@/features/questions/AnswerField.vue"
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"

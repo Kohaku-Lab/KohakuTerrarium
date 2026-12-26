@@ -2,11 +2,12 @@
   <div ref="root" class="h-full min-h-0 flex flex-col" data-test="pearl-viewer">
     <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center kt-text-caption text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
     <div v-else-if="!shown" class="flex-1 flex items-center justify-center kt-text-caption text-warm-400">{{ t("pearl.loading") }}</div>
+    <PictureView v-else-if="pearl.kind === 'image' && !shown.other" :src="shown.detail.url" :name="pearl.title" :drawing="isDrawing" data-test="pearl-image" />
     <div v-else-if="PICTURES.includes(pearl.kind)" class="flex-1 min-h-0 overflow-auto p-4 bg-warm-100 dark:bg-warm-950" :class="shown.other ? 'grid gap-4 content-start grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]' : 'flex'">
-      <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'pearl-picture'">
+      <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-h-full flex'">
         <figcaption v-if="shown.other" class="pb-1 kt-text-caption text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
         <video v-if="pearl.kind === 'video'" :src="side.detail.url" controls playsinline class="max-w-full rounded shadow-sm" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-video" />
-        <img v-else :src="side.detail.url" :alt="pearl.title" class="kt-see-through max-w-full rounded shadow-sm object-contain" :class="[shown.other ? '' : 'max-h-full', isDrawing ? 'pearl-drawing' : '']" :style="{ '--ratio': ratio }" data-test="pearl-image" @load="ratio = $event.target.naturalWidth / $event.target.naturalHeight || 1" />
+        <button v-else type="button" class="block p-0 border-0 bg-transparent cursor-zoom-in" :title="t('picture.larger')" @click="openImageLightbox(side.detail.url, { name: pearl.title, drawing: isDrawing })"><img :src="side.detail.url" :alt="pearl.title" class="max-w-full rounded shadow-sm" :class="isDrawing ? 'w-160' : ''" data-test="pearl-image" /></button>
       </figure>
     </div>
     <div v-else-if="shown.other && pearl.kind === 'page' && !source" class="pearl-sides" data-test="pearl-sides">
@@ -34,9 +35,12 @@ import AppFrame from "@/features/pageFrame/AppFrame.vue"
 import { placePointer } from "@/features/pageFrame/placePointer"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import CodeFileView from "@/features/files/CodeFileView.vue"
+import PictureView from "@/features/pictures/PictureView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
+import { ownPx } from "@/platform/device/pageZoom"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { openImageLightbox } from "@/platform/links/imageLightbox"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 
@@ -75,8 +79,6 @@ let request = 0
 
 // An SVG has no size of its own to speak of: it is shown as large as there is room.
 const isDrawing = computed(() => shown.value.version.media_type === "image/svg+xml")
-// Its width by its height.
-const ratio = ref(1)
 const live = computed(() => shown.value.version.version_id === props.pearl.latest.version_id)
 const pageErrors = canvas.errorsOf(props.pearl, () => (live.value ? shown.value.version.version_id : ""))
 const host = canvas.pageHost(props.pearl, { pageErrors })
@@ -139,7 +141,7 @@ let pointer = null
 const onPlace = (raw) => emit("pointed", readPlace(raw && props.pearl.kind === "image" ? { box: raw.box, of: raw.of } : raw))
 onMounted(() => {
   const blocks = TAKES[props.pearl.kind]
-  if (blocks) pointer = placePointer(root.value, { blocks, onPlace, onCancel: () => emit("pointed", null) })
+  if (blocks) pointer = placePointer(root.value, { blocks, own: ownPx, onPlace, onCancel: () => emit("pointed", null) })
 })
 watch(
   () => props.pointing && !(props.source && props.pearl.kind === "doc"),
@@ -180,19 +182,6 @@ defineExpose({
   padding: 0.25rem 0.75rem;
   color: var(--color-text-muted);
   font-size: var(--kt-fs-caption);
-}
-.pearl-picture {
-  display: grid;
-  flex: 1;
-  grid-template: 100% / 100%;
-  place-items: center;
-  container-type: size;
-}
-.pearl-drawing {
-  width: min(100%, 40rem);
-}
-.pearl-picture > .pearl-drawing {
-  width: min(100cqw, 100cqh * var(--ratio), 40rem);
 }
 .pearl-doc :deep(.md-content > :first-child) {
   margin-top: 0;

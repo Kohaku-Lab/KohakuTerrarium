@@ -27,6 +27,7 @@ from kohakuterrarium.machines.answers import (
     TerrariumGroupHostAdapter,
     TerrariumOutputWireAdapter,
 )
+from kohakuterrarium.machines.node.old_code import OldCode
 from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
@@ -124,6 +125,8 @@ class HostNode:
         self._while_there = while_there
         self._membership: asyncio.Task | None = None
         self._stopped = False
+        # What of updated packages its creatures do not use yet.
+        self.old_code = OldCode()
 
     def _output_wires(self) -> TerrariumOutputWireAdapter:
         wires = TerrariumOutputWireAdapter(self.engine, self.laboratory)
@@ -201,11 +204,13 @@ class HostNode:
             sender.keep_on(self._shelf)
 
     def _read_notes(self) -> None:
-        """Know what is on disk about machines that are away or blocked.
+        """Know what is on disk about machines that are away, blocked or disconnected.
 
         Again before the first worker joins: another process may have added to it.
         """
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.laboratory.parted.keep_on(self._shelf.line("parted"))
+        self.laboratory.unlisted.keep_on(self._shelf.line("unlisted"))
         self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
@@ -275,6 +280,8 @@ async def _greet(
         await on_join(service, node_id)
     except Exception:
         logger.exception("a worker that joined was not taken in", node_id=node_id)
+        # Nobody brings back what ended there any more, so it is not on its way.
+        service._record.returns.settling.discard(node_id)
     service._record.joining.discard(node_id)
     await _send_what_waits(service)
     if while_there is not None:

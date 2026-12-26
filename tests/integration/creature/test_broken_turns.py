@@ -8,7 +8,6 @@ import asyncio
 import contextlib
 import json
 import re
-import shutil
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -28,6 +27,7 @@ from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import ExecutionMode
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.guest.talk import answer_text
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -35,6 +35,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
 from tests.helpers.models.fed_llm import FedLLM
+from tests.helpers.sessions.live_copy import copy_of_live
 from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until
 
@@ -239,9 +240,11 @@ async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
 @pytest.mark.parametrize("background", [False, True])
 @pytest.mark.parametrize("tool_format", ["native", "bracket"])
 async def test_after_a_kill_the_model_knows_every_call_and_its_end(
-    tmp_path, tool_format, background
+    tmp_path, tool_format, background, monkeypatch
 ):
     """A tool and a sub-agent ended, then the process was killed in the next answer."""
+    # What may wait for the next common commit is not in the file yet.
+    monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 60)
 
     @kt_tool
     async def echo(msg: str) -> str:
@@ -264,7 +267,6 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     llm = ScriptedLLM([first, child])
     llm.script += [slow, slow]
     copy = tmp_path / "copy"
-    copy.mkdir()
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
         agent = creature.agent
@@ -276,15 +278,13 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
         store = agent.session_store
 
         def ended():
-            store.flush()
             kinds = [event["type"] for event in store.get_events("alice")]
             return {"tool_result", "subagent_result"} <= set(kinds)
 
         await wait_until(lambda: ended() and llm.call_count >= 3, timeout=30)
-        for part in (tmp_path / "sessions").glob("*.kohakutr*"):
-            if part.name.endswith((".lock", "-shm")):
-                continue
-            shutil.copy(part, copy / part.name)
+        # The writer has done what the results were handed in for.
+        await store.run(lambda: None)
+        copy_of_live(tmp_path / "sessions", copy)
         agent.interrupt()
         await turn
 
@@ -447,7 +447,7 @@ class _Ends(BasePlugin):
 
 
 class _CopiesAtTheEnd(BaseOutputModule):
-    """Copies the session file as the first turn ends, as a cut power line leaves it."""
+    """Copies the folder of the session as the first turn ends, as a cut power line leaves it."""
 
     def __init__(self, path, to) -> None:
         super().__init__()
@@ -457,10 +457,8 @@ class _CopiesAtTheEnd(BaseOutputModule):
         """Only the end matters here."""
 
     async def on_processing_end(self) -> None:
-        if any(self.to.iterdir()):
-            return
-        for part in self.path.parent.glob(f"{self.path.name}*"):
-            shutil.copy2(part, self.to / part.name)
+        if not self.to.exists():
+            copy_of_live(self.path.parent, self.to)
 
 
 async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
@@ -470,8 +468,11 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
     release, begun = asyncio.Event(), asyncio.Event()
     calls = [ScriptEntry(match="go", calls=[("deaf", {})]) for _ in range(2)]
     config = _write_config(tmp_path, tool_format="native")
-    path, cut = tmp_path / "whole.kohakutr", tmp_path / "cut"
-    cut.mkdir()
+    path = tmp_path / "saved" / "whole.kohakutr"
+    # As a kill leaves it with the end of the turn, once what it saves is written, and in the
+    # next turn, when the first call has its answer.
+    cut, saved, again = (tmp_path / name for name in ("cut", "saved-turn", "again"))
+    path.parent.mkdir()
     ends = _Ends()
     async with Terrarium() as engine, _set_at_the_end(release):
         creature = await engine.add_creature(
@@ -487,11 +488,16 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         agent.interrupt()
         await asyncio.wait_for(turn, 10)
         assert (cut / path.name).exists()
+        store = agent.session_store
+        store.flush()
+        copy_of_live(path.parent, saved)
 
         begun.clear()
         ends.heard.clear()
         turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
         await asyncio.wait_for(begun.wait(), 10)
+        store.flush()
+        copy_of_live(path.parent, again)
         stopping = asyncio.create_task(creature.stop())
         # The turn does not wait for the tool, which ends only then.
         await asyncio.wait_for(turn, 10)
@@ -500,7 +506,8 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         assert ends.heard == ["turn", "stop", "unload"]
 
     # Each call has its answer, after a sudden end right behind the turn as well.
-    for file, answers in ((cut / path.name, 1), (path, 2)):
+    for folder, answers in ((cut, 1), (saved, 1), (again, 2), (path.parent, 2)):
+        file = folder / path.name
         llm = ScriptedLLM(["Here I am."])
         async with await Terrarium.resume(
             str(file), pwd=str(tmp_path), llm=llm
@@ -728,6 +735,8 @@ async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp
         turn = await begins("start", "work")
         (job,) = await service.list_jobs(creature.creature_id)
         assert await service.promote_job(creature.creature_id, job["job_id"])
+        (beside,) = await service.list_jobs(creature.creature_id)
+        assert (job["background"], beside["background"]) == (False, True)
         agent.interrupt()
         await turn
         settled = asyncio.create_task(agent.wait_until_settled())

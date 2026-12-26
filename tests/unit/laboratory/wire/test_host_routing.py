@@ -195,7 +195,7 @@ class TestSendRouting:
                 namespace="api",
                 type="hi",
             )
-            await asyncio.wait_for(received.wait(), timeout=2.0)
+            await asyncio.wait_for(received.wait(), timeout=10)
         finally:
             await c1.stop()
             await host.stop()

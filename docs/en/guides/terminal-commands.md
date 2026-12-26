@@ -1,6 +1,6 @@
 ---
-title: Terminal commands (kt-ui, kt-cli, kt-tui)
-summary: Install KohakuTerrarium for the terminal with one line, work with creatures in kt-ui, keep sessions running in the background, and manage the install.
+title: Terminal commands (kt, kt ui, kt attach)
+summary: Install KohakuTerrarium for the terminal with one line, work with creatures in ktui, keep sessions running in the background, and manage the install.
 tags:
   - guides
   - cli
@@ -10,13 +10,11 @@ tags:
 
 # Terminal commands
 
-In a terminal you use two commands:
+In a terminal there is one command, `kt`:
 
-- **`kt-ui`** to work with creatures: ktui, KohakuTerrarium's terminal front end.
-- **`kt`** to manage things: config, login, packages, `kt serve`, updates.
-
-`kt-cli` and `kt-tui` are `kt-ui` opening in a given layout (see below); `kt ui`, `kt cli`
-and `kt tui` are the same commands as subcommands of `kt`.
+- **`kt`** alone, and `kt ui <creature>`, to work with creatures in ktui, KohakuTerrarium's
+  [terminal front end](ktui.md).
+- **`kt`** with another word to manage things: config, login, packages, `kt serve`, updates.
 
 ## Install with one line
 
@@ -37,7 +35,7 @@ own:
 
 | What | Where |
 |---|---|
-| A Python and the launcher, for the terminal | `~/.kohakuterrarium/runtime/terminal/` |
+| A Python and the launcher, for the terminal; each version of them in its own folder | `~/.kohakuterrarium/runtime/terminal/` |
 | The release itself (the desktop app uses the same trees) | `~/.kohakuterrarium/runtime/versions/` |
 | `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link` | `~/.local/bin/` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin\`) |
 
@@ -69,7 +67,7 @@ kt self-uninstall          # remove KT; sessions, settings and keys stay
 kt self-uninstall --purge  # remove those too
 ```
 
-`kt-ui` says so when a newer release is out. Updates install side by side and switch over
+ktui says so when a newer release is out. Updates install side by side and switch over
 at once.
 
 ### With pip, pipx or uv instead
@@ -78,7 +76,7 @@ at once.
 pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[ktui]"
 ```
 
-The `ktui` extra brings kohakutui, which `kt-ui` needs; without it `kt-cli` and `kt-tui` run
+The `ktui` extra brings kohakutui, which `kt ui` needs; without it `kt cli` and `kt tui` run
 the previous front ends. `kt self-update` is for installs the launcher manages: update a pip
 install with pip.
 
@@ -111,14 +109,14 @@ the program is gone already, install it again and run `kt self-uninstall`, or de
 - With another KT on the same computer, what both use stays.
 - A service that `sudo kt service install` made is only named, with the command for an administrator.
 
-## `kt-ui`
+## `kt` and `kt ui`
 
 ```sh
-kt-ui                                         # the launcher
-kt-ui @kt-biome/creatures/general             # start a creature (or a terrarium)
-kt-ui general --add critic --channel reviews  # an ad-hoc team
-kt-ui resume [query | --last]                 # a saved session
-kt-ui attach [session]                        # a session running in the KT server
+kt                                            # the launcher
+kt ui @kt-biome/creatures/general             # start a creature (or a terrarium)
+kt ui general --add critic --channel reviews  # an ad-hoc team
+kt resume [query | --last]                    # a saved session
+kt attach [session]                           # a session running in the KT server
 ```
 
 The launcher lists, in one picker:
@@ -129,18 +127,18 @@ The launcher lists, in one picker:
   Its pictures, videos and other files are deleted only when you choose that.
 - each package's **creatures and terrariums**, to start.
 
-`--inline`, `--hybrid` and `--fullscreen` pick the layout for one run; otherwise the
+With `kt ui`, `--inline`, `--hybrid` and `--fullscreen` pick the layout for one run; otherwise the
 remembered one is used (change it with `/renderer` or in Settings). The other options
 (`--llm`, `--session` / `--no-session`, `--log-level`, `--log-stderr`) match `kt run`.
 
 ### Sessions that outlive the terminal
 
 ```sh
-kt-ui --daemon @kt-biome/creatures/general
+kt ui --daemon @kt-biome/creatures/general
 ```
 
 runs the session in the background KT server instead of in the terminal. `/exit` then leaves
-it working; `kt-ui attach` (or the launcher's running group) comes back to it from any
+it working; `kt attach` (or the launcher's running group) comes back to it from any
 terminal, several at once, or from the web UI. `/stop` in an attached session stops it there;
 it stays saved and can be resumed.
 
@@ -153,7 +151,7 @@ too.
 ### A server somewhere else
 
 ```sh
-kt-ui attach --url https://kt.example.org
+kt attach --url https://kt.example.org
 ```
 
 opens a session of a KT on another computer. If that KT asks for a host token or an account,
@@ -177,7 +175,7 @@ so that you can copy it.
 
 ### First run
 
-`kt` alone opens `kt-ui`. With no model connected yet, it starts your first creature and lists
+`kt` alone opens ktui. With no model connected yet, it starts your first creature and lists
 what it found on this computer (logins, keys, a local model server) and every other way to
 connect. You can type already: your messages wait and go out once a model answers. Then it
 asks whether creatures should ask before they change something. `/setup` opens the same list at
@@ -187,15 +185,15 @@ In a source checkout, which carries no packages, it first asks whether to instal
 `@kt-biome`. With "n" you start with a plain creature of your own;
 `kt install @kt-biome` adds the package later.
 
-## `kt-cli` and `kt-tui`
+## `kt cli` and `kt tui`
 
-- **`kt-cli`** opens `kt-ui` inline, in your terminal's scrollback (or hybrid when you have
+- **`kt cli`** opens ktui inline, in your terminal's scrollback (or hybrid when you have
   chosen that layout; it does not open full screen).
-- **`kt-tui`** opens `kt-ui` full screen.
+- **`kt tui`** opens ktui full screen.
 
-They take the same arguments as `kt-ui`. The previous front ends, the rich prompt-toolkit CLI
+They take the same arguments as `kt ui`. The previous front ends, the rich prompt-toolkit CLI
 and the Textual TUI, remain as **`legacy-cli`** and **`legacy-tui`** for one release, and
-are what `kt-cli` / `kt-tui` run when kohakutui is not installed.
+are what `kt cli` / `kt tui` run when kohakutui is not installed.
 
 ## Commands on PATH for other installs: `kt shims`
 
@@ -219,6 +217,6 @@ off to remove both. The wrappers run the app's bundled interpreter and release, 
 commands follow the app's updates. On Windows, uninstalling the app removes them, their
 PATH entry and the workers it starts at login; commands of a one-line install stay as
 they are. `kt shims install` / `uninstall` do the same without
-touching PATH.
+touching PATH; `kt shims install --add-to-path` adds it.
 
 `kt doctor` reports your shim status alongside its other checks.

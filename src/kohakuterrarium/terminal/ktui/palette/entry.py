@@ -2,16 +2,11 @@
 
 from dataclasses import dataclass
 
-from rich.cells import cell_len, set_cell_size
-
 from kohakuterrarium.terminal.ktui.words import say
 
 COMMAND = "command"
-# cells before a row's name: KohakuTUI's fold mark, the chosen row's mark, the entry's
-MARKS = 6
 CHOSEN = "›"
-GAP = 2
-# a long name is cut before the kind goes
+# what of a name stays in a short row, before its kind goes (``label_min`` of the list)
 MIN_NAME = 24
 
 
@@ -36,32 +31,14 @@ class Entry:
         return say(COMMAND) if self.kind == COMMAND else self.kind
 
 
-def row(
-    entry: Entry, value: str, width: int, chosen: bool = False, least: int = MIN_NAME
-) -> dict:
-    """The entry as a list item filling ``width`` cells: the name (at least ``least`` of it),
-    what it is (cut first when room is short), the kind at the right end. ``chosen`` shows
-    without colours too."""
-    word = entry.said_kind
-    name = _cut(entry.name, max(least, width - MARKS - cell_len(word) - GAP))
-    room = width - MARKS - cell_len(name) - GAP
-    kind = word if cell_len(word) <= room else ""
-    about = _cut(entry.about, room - (cell_len(kind) + GAP if kind else 0))
-    detail = about
-    if kind:
-        detail = set_cell_size(about, room - cell_len(kind)) + kind
+def row(entry: Entry, value: str, chosen: bool = False) -> dict:
+    """The entry as an item of a list: its name, what it is, the kind at the right end. The list
+    cuts them to its width. ``chosen`` shows without colours too."""
     return {
-        "label": name,
-        "detail": detail or None,
+        "label": entry.name,
+        "detail": entry.about or None,
+        "note": entry.said_kind or None,
         "icon": f"{CHOSEN if chosen else ' '} {entry.icon}",
         "tone": entry.tone or ("accent" if chosen else None),
         "value": value,
     }
-
-
-def _cut(text: str, cells: int) -> str:
-    if cells < 4:
-        return ""
-    if cell_len(text) <= cells:
-        return text
-    return set_cell_size(text, cells - 1).rstrip() + "…"

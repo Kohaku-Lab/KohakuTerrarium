@@ -10,6 +10,7 @@ import { ElMessage } from "element-plus"
 
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
+import { usePictures } from "@/features/models/pictures/usePictures"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -89,7 +90,11 @@ provideModelSwitcherContext({
   modelAccess: computed(() => accessOf({ creature_class: props.creature.creatureClass, locked_backend: props.creature.lockedBackend })),
   selectTarget: () => {},
   switchModel,
-  saveForNew: useForNewCreatures(),
+  pictures: usePictures(
+    () => props.creature.sessionId,
+    () => selectedTarget.value,
+  ),
+  forNew: useForNewCreatures,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch([getRuntimeScope, selectedTarget], () => callback(), { flush: "sync" }),
   onOpenRequest: () => () => {},

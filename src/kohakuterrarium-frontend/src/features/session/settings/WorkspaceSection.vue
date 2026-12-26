@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { errorText } from "@/features/session/settings/settingsModel"
@@ -123,4 +123,13 @@ function reset() {
 }
 
 useSectionLoad(load, recentKey)
+/** The folder it works in now, whoever changed it; what the user is typing stays. */
+watch(
+  () => session.instance.value?.creatures?.find((one) => one.name === target.value)?.pwd,
+  (pwd) => {
+    if (!pwd || saving.value || pwd === currentPwd.value) return
+    if (!dirty.value) draft.value = pwd
+    currentPwd.value = pwd
+  },
+)
 </script>

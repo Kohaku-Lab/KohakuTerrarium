@@ -54,17 +54,21 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
     "appPlace.list": "ways",
+    "atHand.": "at-hand",
     "browser.logins": "computer-places",
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
     "computer.place.": "computer-places",
     "converter.row": "computer-places",
     "density.layout": "display",
+    "enter.title": "display",
     "files.where.": "folders",
     "joining.": "machines-join",
     "lesson.": "lessons",
     "looks.shown": "pictures",
     "people.": "people",
+    "phone.": "at-hand",
+    "phonePrograms.title": "version",
     "remote.agents.": "agents",
     "remote.ask.waits": "devices",
     "remote.pages.": "public-requests",
@@ -89,6 +93,7 @@ TOLD_ROWS = {
     "software.help": "details",
     "software.keep.": "updates",
     "textSize.place.": "text-size",
+    "voiceModel.talkButton": "voice",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -113,6 +118,8 @@ ROUTES = {
     "/api/settings/mcp": "mcp",
     "/api/settings/media": "computer-places",
     "/api/settings/module-defaults": "modules",
+    "/api/settings/pictures": "picture-model",
+    "/api/settings/voice": "voice-model",
     "/api/settings/node": "node",
     "/api/settings/profiles": "models",
     "/api/settings/session-summary": "session-summary",
@@ -123,6 +130,7 @@ ROUTES = {
     "/api/app/feeds": "updates",
     "/api/app/old-copies": "left-files",
     "/api/app/open-session": None,
+    "/api/app/restart": "version",
     "/api/app/rollback": "version",
     "/api/app/secret-store": "tray",
     "/api/app/settings": "updates",
@@ -265,8 +273,9 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    # One pearl belongs to the page of all; `tabs` are the addresses of older versions.
-    assert pages == told | {"guide", "pearl", "tabs"}
+    # One pearl belongs to the page of all, `talk` is a conversation by its saved name, and
+    # `tabs` are the addresses of older versions.
+    assert pages == told | {"guide", "pearl", "tabs", "talk"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
@@ -545,13 +554,19 @@ CHANGES = {
         {"model": "acme/cheap", "when_idle": "on"},
         {"when_idle": "perhaps"},
     ),
+    "picture-model": (
+        {"model": "gemini/gemini-nano-banana-3", "last_pictures": 3},
+        {"last_pictures": 40},
+    ),
+    "voice-model": ({"model": "openai/gpt-transcribe"}, {"model": "nobody/x"}),
+    "voice": ({"words": ["Karyo"], "read": "never", "pause": 2.5}, {"pause": 9}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
     "packages": (None, {"remove": "nothing"}),
     "approvals": ({"ask": False}, {"ask": "perhaps"}),
     "logs": ({"keep_days": 3}, {"keep_days": 1.5}),
     "open-file": ({"tell": "off"}, {"tell": "sometimes"}),
-    "pictures": ({"faces": "off", "size": "none"}, {"size": "huge"}),
+    "pictures": ({"faces": "off", "size": "none", "moves": "off"}, {"size": "huge"}),
     "tray": (
         {"tray": "on", "keep_awake": "never", "shortcut": "Ctrl+Alt+K"},
         {"keep_awake": "always"},

@@ -14,8 +14,9 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
 | `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |
+| `runtimes.py`, `listing.py` | the terminal install: its Python and launcher, a folder for each version, and its entry in the list of apps of Windows; the copy, also one for each version, that a package with a packed release runs from |
 | `repair.py`, `migration.py` | the release that came with the app put back; what older apps left behind |
-| `package_install.py`, `leave_app.py` | a KT from a package manager; what the Windows installer does before removing the app |
+| `package_install.py`, `leave_app.py` | a KT from a package manager; the packed release it brings; what the Windows installer does before removing the app |
 | `paths.py`, `settings.py`, `runtime_info.py`, `log.py` | folders, settings, what the page shows of all this, the log |
 | `splash/window.py`, `splash/server.py`, `splash/dpi.py` | the window while the app starts |
 | `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`, `filters`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`) |

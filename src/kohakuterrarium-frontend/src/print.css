@@ -1,5 +1,9 @@
 /* Printing the page prints the conversation: chrome is dropped and scroll containers grow. */
 @media print {
+  html {
+    container-type: inline-size;
+  }
+
   nav,
   aside,
   .status-bar,

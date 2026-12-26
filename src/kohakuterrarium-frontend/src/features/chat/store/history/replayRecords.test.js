@@ -62,6 +62,29 @@ describe("pathMatcher", () => {
       }
     }
   })
+
+  it("reads only the last pair of a path that is the one before and one more turn", () => {
+    const branches = Array.from({ length: 40 }, (_, i) => [i + 1, i % 3 ? 1 : 2])
+    const reads = { count: 0 }
+    const counted = (length) =>
+      new Proxy(branches.slice(0, length), {
+        get(target, key) {
+          if (typeof key === "string" && /^\d+$/.test(key)) reads.count += 1
+          return Reflect.get(target, key)
+        },
+      })
+    const paths = branches.map((_, i) => branchPathPairs(counted(i)))
+    const aside = branchPathPairs([...branches.slice(0, 20), [21, 7]])
+    const selected = new Map()
+    const matches = pathMatcher(selected)
+    reads.count = 0
+    branches.forEach(([turn, branch], i) => {
+      expect(matches(paths[i], turn)).toBe(true)
+      selected.set(turn, branch)
+    })
+    expect(matches(aside, 40)).toBe(false)
+    expect(reads.count).toBeLessThan(3 * branches.length)
+  })
 })
 
 describe("recordSameThing", () => {

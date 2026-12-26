@@ -31,6 +31,8 @@ const { t } = useI18n()
   .jump-latest {
     width: 44px;
     height: 44px;
+    /* Right of the six buttons of an answer, which begin at its left and lie in the middle of a phone. */
+    left: min(max(50%, 16.75rem), 100% - var(--kt-v2-over, 0px) - 0.5rem);
   }
 }
 .jump-latest-enter-active,

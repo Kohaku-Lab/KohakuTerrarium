@@ -24,6 +24,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node import late
 from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.service.wire import (
@@ -31,6 +32,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_creature_info,
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.unit.terrarium.multi_node.test_service import _info, _make_service
 
 
 def _creature(name):
@@ -188,32 +190,34 @@ def test_fold_prefers_active_then_latest_with_terminal_ties():
 
 
 @pytest.mark.asyncio
-async def test_timed_out_worker_leaves_live_turn_unknown():
-    cancelled = asyncio.Event()
+async def test_a_late_worker_leaves_a_live_turn_unknown_until_it_answers(monkeypatch):
+    monkeypatch.setattr(late, "SOON_SECONDS", 0.01)
+    answers, told = asyncio.Event(), asyncio.Event()
+    idle = {"state": "idle", "started_at": None, "ended_at": None}
+    service = _make_service({"slow": [replace(_info("c1", graph_id="one"), turn=idle)]})
+    service.on_machines.append(told.set)
+    lists = service._remotes["slow"].list_creatures
 
     async def list_creatures():
-        try:
-            await asyncio.Future()
-        finally:
-            cancelled.set()
+        await answers.wait()
+        return await lists()
 
-    worker = SimpleNamespace(list_creatures=list_creatures)
-    service = SimpleNamespace(
-        connected_nodes=("slow",), _cluster_links=set(), service_for=lambda node: worker
-    )
+    monkeypatch.setattr(service._remotes["slow"], "list_creatures", list_creatures)
     row = {
         "is_live": True,
         "runtime_id": "one",
         "node_id": "slow",
         "last_active": "saved",
     }
-    await asyncio.wait_for(_attach_turns(service, [row]), 2.0)
-    assert cancelled.is_set()
-    assert row["turn"] is None
+    await asyncio.wait_for(_attach_turns(service, [row]), 10)
+    assert (row["turn"], row["last_known"]) == (None, ["slow"])
     assert row["last_active"] == "saved"
+    answers.set()
+    await asyncio.wait_for(told.wait(), 10)
+    await _attach_turns(service, [row])
+    assert (row["turn"]["state"], row["last_known"]) == ("idle", [])
 
     async def local_roster():
-        idle = {"state": "idle", "started_at": None, "ended_at": None}
         one = SimpleNamespace(graph_id="one", name="one", turn=idle, stopped_drives=())
         return (one,)
 

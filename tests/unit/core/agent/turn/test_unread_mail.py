@@ -67,9 +67,11 @@ async def test_a_message_is_unread_or_in_the_log_at_every_moment(tmp_path, monke
     try:
         await asyncio.wait_for(agent.inject_input("hello"), 10)
         await asyncio.wait_for(asyncio.gather(*sent), 10)
-        await store.run(lambda: None)
+        # It waits in the turn that was ending; the next one reads it.
+        async with asyncio.timeout(10):
+            while await store.run(unread_mail.left_unread, store, "alice"):
+                await asyncio.sleep(0.01)
         assert seen and not lost
-        assert await store.run(unread_mail.left_unread, store, "alice") == []
     finally:
         await agent.stop()
         store.close()

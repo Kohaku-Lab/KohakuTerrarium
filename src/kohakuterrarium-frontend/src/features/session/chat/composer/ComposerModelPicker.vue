@@ -9,6 +9,7 @@ import { computed, watch } from "vue"
 
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
+import { usePictures } from "@/features/models/pictures/usePictures"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -66,7 +67,11 @@ provideModelSwitcherContext({
   modelAccess: computed(() => accessOf(creature.value)),
   selectTarget: () => {},
   switchModel,
-  saveForNew: useForNewCreatures(),
+  pictures: usePictures(
+    () => session.sessionId.value,
+    () => (creature.value ? creatureName.value : ""),
+  ),
+  forNew: useForNewCreatures,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
   onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => asksForMe(event) && callback(event)),
@@ -76,7 +81,7 @@ provideModelSwitcherContext({
 <style scoped>
 .kt-v2-composer-model :deep(.model-pill) {
   min-width: 0;
-  max-width: 20rem;
+  max-width: none;
   min-height: 1.75rem;
   padding: 0.1rem 0.5rem;
   gap: 0.35rem;
@@ -87,9 +92,11 @@ provideModelSwitcherContext({
 .kt-v2-composer-model :deep(.model-pill:hover:not(.is-disabled)) {
   color: var(--kc-text);
 }
-@container (max-width: 34rem) {
-  .kt-v2-composer-model :deep(.model-pill-variation) {
-    display: none;
-  }
+[data-gone~="titles"] .kt-v2-composer-model :deep(.model-pill-options),
+[data-gone~="options"] .kt-v2-composer-model :deep(.model-pill-options-short) {
+  display: none;
+}
+[data-gone~="titles"]:not([data-gone~="options"]) .kt-v2-composer-model :deep(.model-pill-options-short) {
+  display: inline;
 }
 </style>

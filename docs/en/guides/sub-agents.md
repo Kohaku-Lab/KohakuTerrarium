@@ -169,10 +169,15 @@ subagents:
 
 ```text
 /btw What does the error we just saw mean?
-/btw --continue JOB_ID Which file should I inspect next?
-/btw --open JOB_ID
-/btw --stop JOB_ID
+/btw --continue Which file should I inspect next?
+/btw --more
+/btw --open
+/btw --stop
 ```
+
+The last four go on with the newest side conversation. A plain `/btw` lists all of them
+with an ID each; put the ID behind the command (`/btw --open agent_fork_1a2b3c4d`) to
+mean an older one.
 
 `/btw` is a user-facing side conversation, not a new parent turn. Neither its
 question nor its answer becomes parent LLM input, and completion does not wake
@@ -180,7 +185,8 @@ the parent controller. It can run while the parent is busy. A follow-up continue
 the side transcript, not a fresh snapshot of the parent's latest conversation;
 wait for completion or stop the side run before continuing it. What it costs counts
 for the creature, in a row of its own in `kt usage`, and towards its
-[money limit](cost.md#stop-at-a-limit).
+[money limit](cost.md#stop-at-a-limit). When that limit stops a question, `--more`,
+or the button in its window, allows more and takes the same question up again.
 
 With session persistence enabled, the transcript is saved under the same
 sub-agent run and job ID, with source provenance and an inherited-message count.
@@ -190,7 +196,7 @@ not redaction from the saved context. `/btw --stop` stops the side job, not the
 parent. With `fork_enabled: false`, `/btw` returns a disabled error.
 
 The web side-conversation panel shows the same “KohakUwUing…” indicator as main
-chat while that side run is active, including follow-ups. Display names start
+chat, and the button to stop it, while that side run is active, including follow-ups. Display names start
 with a short label from the side question instead of the internal job ID. For
 persisted Studio sessions, the existing session-summary settings also refine
 side titles in the background using only the side exchanges, never the inherited
@@ -326,8 +332,7 @@ Budget plugins are instantiated per run. Their model/tool accounting is separate
 from the optional legacy parent iteration pool. At runtime, `budget_allocation`
 selects an isolated legacy allocation; otherwise `budget_inherit: true` can
 reuse the parent's iteration pool. A shared pool can stop a child earlier than
-its own limits. For builtin overrides, use the supported `plugins`, `max_turns`,
-and `timeout` options rather than assuming every config field is overlaid.
+its own limits.
 
 For custom agents requiring longer contexts, opt into compaction explicitly:
 

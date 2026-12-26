@@ -15,7 +15,7 @@ import {
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
-import { shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
+import { chosenShellHint, shellHints, withLanguageHint } from "../scripts/vite-first-shell.mjs"
 import { namePage, partIcons } from "../scripts/vite-later-icons.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
@@ -232,6 +232,9 @@ describe("what must not load with the first screen", () => {
   const part = (name) => `C:\\app\\node_modules\\element-plus\\es\\components\\${name}\\index.mjs`
   const later = {
     "shell of one kind of device": "/app/src/features/shell/rail/RailPane.vue",
+    "words of a chat": "/app/src/features/chat/widgets/ktui/markup/index.js",
+    lessons: "/app/src/features/pointing/lessons/lessons.js",
+    "picture viewer": "/app/src/platform/links/imageLightbox.js",
     settings: "/app/src/features/settings/SettingsPage.vue",
     "setup guide": "/app/src/features/setup/screen/SetupScreen.vue",
     "host dialogs": "/app/src/features/accounts/hosts/add/AddHost.vue",
@@ -258,15 +261,31 @@ describe("what must not load with the first screen", () => {
     expect(found((ids) => [[], ids])).toEqual([])
   })
 
+  it("is found in the shell of one kind of device, whose own parts belong there", () => {
+    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
+    const RAIL = later["shell of one kind of device"]
+    const leaks = startupLeaks(
+      ...described({
+        "/app/src/main.js": [[], [DESK]],
+        [DESK]: [[RAIL], []],
+        [RAIL]: [[later["words of a chat"]], []],
+        [later["words of a chat"]]: [[], []],
+      }),
+    )
+    expect(leaks).toEqual([
+      { what: "words of a chat", path: [DESK, RAIL, later["words of a chat"]] },
+    ])
+  })
+
   it("comes with the imports that bring it, and without what it imports itself", () => {
     const SHELL = "/app/src/features/shell/macro/MacroShell.vue"
     const leaks = startupLeaks(
       ...described({
-        "/app/src/main.js": [[SHELL, part("button")], []],
+        "/app/src/main.js": [[SHELL, part("message")], []],
         [SHELL]: [[later.settings], []],
         [later.settings]: [[part("table")], []],
         [part("table")]: [[], []],
-        [part("button")]: [[], []],
+        [part("message")]: [[], []],
       }),
     )
     expect(leaks).toEqual([{ what: "settings", path: ["/app/src/main.js", SHELL, later.settings] }])
@@ -354,6 +373,28 @@ describe("startup check", () => {
     expect(asked(["zh-Hant-HK", "en"])).toEqual(["/assets/texts-zh-TW-a.js"])
     expect(asked(["fr", "de-AT"])).toEqual(["/assets/texts-de-a.js"])
     expect(asked(["de"], "en")).toEqual([])
+  })
+
+  it("asks for the shell of the chosen layout only where the screen would not", () => {
+    const tag = (media, href) => ({ attrs: { media, href } })
+    const script = chosenShellHint([
+      tag(TOUCH_MEDIA, "/touch.js"),
+      tag(DESKTOP_MEDIA, "/desk.js"),
+      tag(DESKTOP_MEDIA, "/parts.js"),
+    ])
+    const asked = (chosen, screen) => {
+      const head = document.createElement("head")
+      const page = { head, createElement: (name) => document.createElement(name) }
+      const run = new Function("document", "localStorage", "matchMedia", script)
+      const kept = { getItem: (key) => (key === "kt.density.override" ? chosen : null) }
+      run(page, kept, (media) => ({ matches: media === screen }))
+      return [...head.children].map((link) => link.getAttribute("href"))
+    }
+    expect(asked("tablet", DESKTOP_MEDIA)).toEqual(["/touch.js"])
+    expect(asked("desktop", TOUCH_MEDIA)).toEqual(["/desk.js", "/parts.js"])
+    expect(asked("compact", TOUCH_MEDIA)).toEqual([])
+    expect(asked(null, DESKTOP_MEDIA)).toEqual([])
+    expect(asked("of a later version", DESKTOP_MEDIA)).toEqual([])
   })
 
   it("tells what every screen loads from the shell only one kind of screen asks for", () => {

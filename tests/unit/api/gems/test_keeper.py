@@ -182,10 +182,19 @@ def test_a_gem_over_http_and_after_a_restart(folder, monkeypatch):
         return await resume_session(*args, **options)
 
     monkeypatch.setattr(session, "resume_session", slowly)
+    looks, tend = threading.Event(), GemKeeper.tend
+
+    async def later(self):
+        while not looks.is_set():
+            await asyncio.sleep(0.01)
+        await tend(self)
+
+    monkeypatch.setattr(GemKeeper, "tend", later)
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         # The user reads that it comes back, from the start on until it is there.
         assert _reasons(client, its) == {"coming"}
+        looks.set()
         assert _until(keeper.has_any)
         assert _reasons(client, its) == {"coming"}
         opens.set()

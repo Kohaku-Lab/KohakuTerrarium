@@ -13,7 +13,9 @@ from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.io import attach_io
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.logging import get_logger
@@ -24,6 +26,7 @@ router = APIRouter()
 
 # How long a client waits to be attached before its connection opens without that.
 OPEN_SECONDS = 3.0
+_LOOK_SECONDS = 0.1
 
 
 class _Door:
@@ -52,8 +55,14 @@ class _Door:
             self._is_open = True
             return True
 
-    async def open_late(self) -> None:
-        await asyncio.sleep(OPEN_SECONDS)
+    async def open_late(self, directory: OwnDirectory | None) -> None:
+        """Open it after :data:`OPEN_SECONDS`, or once the process of the creatures is
+        known to be held up."""
+        late = asyncio.get_running_loop().time() + OPEN_SECONDS
+        while asyncio.get_running_loop().time() < late:
+            if directory is not None and directory.is_held_up:
+                break
+            await asyncio.sleep(_LOOK_SECONDS)
         try:
             await self.open()
         except Exception as exc:
@@ -69,12 +78,16 @@ async def session_creature_chat(
     websocket: WebSocket,
     session_id: str,
     creature_id: str,
+    groups: bool = False,
     service: TerrariumService = Depends(get_service),
     authority: CommandAuthority = Depends(get_command_authority),
 ):
-    """Bidirectional engine-backed chat for one creature."""
+    """Bidirectional engine-backed chat for one creature.
+
+    ``groups``: the client takes the frames that are ready together in one message.
+    """
     door = _Door(websocket)
-    late = asyncio.create_task(door.open_late())
+    late = asyncio.create_task(door.open_late(directory_of(service)))
     try:
         await attach_io(
             websocket,
@@ -83,6 +96,7 @@ async def session_creature_chat(
             creature_id,
             authority=authority,
             attached=door.attached,
+            groups=groups,
         )
     except KeyError:
         try:

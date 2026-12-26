@@ -13,7 +13,7 @@
         </p>
         <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 kt-text-caption leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
         <div v-if="chip || machine || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
-          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"
+          <span v-if="chip" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="chip" :title="statusHint(row, t)" :data-test="`lab-recent-status-${row.status}`"
             ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ statusText(row, t) }}</span></span
           >
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
@@ -42,7 +42,7 @@ import { recentUnder } from "@/features/history/list/touch/recentRow"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"
-import { statusText } from "@/features/history/list/statusText"
+import { statusHint, statusText } from "@/features/history/list/statusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

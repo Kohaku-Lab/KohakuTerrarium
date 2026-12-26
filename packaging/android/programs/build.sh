@@ -8,12 +8,19 @@ work=/work
 jobs=$(nproc); [ "$jobs" -gt 12 ] && jobs=12
 pages="-Wl,-z,max-page-size=16384"
 
-apk add -q build-base clang lld llvm make perl python3 patch bash bison autoconf automake file linux-headers
+# The packages are signed, so any mirror will do.
+packages="build-base clang lld llvm make perl python3 patch bash bison autoconf automake cmake file linux-headers"
+for mirror in cdn.alpinelinux.org mirrors.edge.kernel.org/alpine mirror.leaseweb.com/alpine none; do
+    [ $mirror != none ] || { echo "Alpine Linux: no mirror gives its packages"; exit 1; }
+    sed -i "s|//.*/v|//$mirror/v|" /etc/apk/repositories
+    apk add -q $packages && break
+    sleep 20
+done
 mkdir -p $work $root/etc/apk
 cp -r /etc/apk/keys /etc/apk/repositories $root/etc/apk/
 # The scripts of a foreign architecture cannot run here, and are not needed.
 apk add -q --root $root --arch $arch --initdb --no-scripts --allow-untrusted \
-    musl-dev gcc zlib-dev zlib-static mbedtls-dev mbedtls-static linux-headers || true
+    musl-dev gcc linux-headers || true
 rm -f $root/usr/bin/*ld* $root/usr/$target/bin/*
 
 export LD=ld.lld AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip
@@ -53,6 +60,19 @@ llvm-strip -o /out/libbash.so bash
 unset LDFLAGS CFLAGS CC_FOR_BUILD CFLAGS_FOR_BUILD
 
 # For git over https. Mbed TLS may be used under the GPL, as git is.
+unpack zlib
+CFLAGS="-Os -fPIE" quietly zlib.configure ./configure --static --prefix=/usr
+quietly zlib make -j$jobs libz.a
+cp libz.a $root/usr/lib/; cp zlib.h zconf.h $root/usr/include/
+
+unpack mbedtls
+quietly mbedtls.configure cmake -S . -B out -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=$arch \
+    -DCMAKE_C_COMPILER=clang -DCMAKE_C_COMPILER_TARGET=$target -DCMAKE_SYSROOT=$root \
+    -DCMAKE_EXE_LINKER_FLAGS=--ld-path=/usr/bin/ld.lld -DCMAKE_C_FLAGS="-Os -fPIE" -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF
+quietly mbedtls cmake --build out -j$jobs
+DESTDIR=$root quietly mbedtls.install cmake --install out
+
 unpack curl
 CFLAGS="-Os -fPIE" quietly curl.configure ./configure --host=$target --build=x86_64-alpine-linux-musl \
     --prefix=/usr --disable-shared --enable-static --with-mbedtls=$root/usr --without-openssl --with-zlib \

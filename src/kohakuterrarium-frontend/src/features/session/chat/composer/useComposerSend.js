@@ -8,7 +8,8 @@
  * `attachments` is a ref of the open conversation's, `filesOf(tab)` that of another one; `onSent()`
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
- * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
+ * the message each draft answers (`of(tab)`, `drop(tab)`, `set(tab, answered)`): a row of a
+ * channel, or for a creature what the message carries of it.
  * `viewing` is the session's open file (`viewing.said(tab)`). `writeTo()` gives what the empty
  * box says where the page has words of its own, `toldAs()` the step of a guide that a sent message ends.
  */
@@ -20,11 +21,19 @@ import { pointedFile } from "@/features/files/reference/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
 import { guestOfTab, hasCreatureTab } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import { talksWith } from "@/features/voice/conversation/talking"
+import { withSpoken } from "@/features/voice/hearing/withSpoken"
+import { whatIsRead } from "@/features/voice/prefs"
+import { awaitAnswer, noteStopped } from "@/features/voice/reading/awaited"
+import { canRead, stopReading } from "@/features/voice/reading/reader"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
+import { partOfQuote, splitAnswered } from "@/state/message/answered"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
 import { forgetUnsure, placeIn } from "@/features/chat/store/sending/sentAgain"
 import { useConversationsStore } from "@/state/sessions/conversations"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { baseName } from "@/features/files/languageOf"
 import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import {
@@ -136,6 +145,7 @@ export function useComposerSend({
     const pointing = attachments.value.find((one) => one.kind === "pointing")
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     const machine = chat.machineAwayAt(tab)
+    if (machine && chat.isUnreadAt?.(tab)) return t("machine.composerUnread")
     if (machine) return t("machine.composer", { machine })
     return writeTo() || t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })
@@ -212,7 +222,7 @@ export function useComposerSend({
     ({ key, text }) => {
       if (key !== draftKey()) return
       inputText.value = text
-      nextTick(() => composerEl.value?.[text ? "resize" : "resetHeight"]?.())
+      nextTick(() => composerEl.value?.resize?.())
     },
     { flush: "sync" },
   )
@@ -244,7 +254,9 @@ export function useComposerSend({
 
   /** Add the content of a message that was taken back to the draft of its conversation. */
   function takeBack(tab, content) {
-    const { text, attachments: files } = contentToEditableDraft(content)
+    const { quote, rest } = splitAnswered(content)
+    if (quote && !answering?.of(tab)) answering?.set(tab, quote)
+    const { text, attachments: files } = contentToEditableDraft(rest)
     const added = filesOf(tab)
     if (files.length) added.value = [...added.value, ...files]
     if (!text) return
@@ -254,9 +266,65 @@ export function useComposerSend({
     if (tabKey.value === tab) onInputChanged()
   }
 
-  // The open file goes with what is said to a creature of KT.
-  const said = (tab) =>
-    viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
+  /** What the user may say here: the creatures, channels, the project and the open file. */
+  function spokenOf() {
+    const { creatures = [], channels = [], name = "", pwd = "" } = instance.value || {}
+    const folder = creatures.find((one) => one.name === guestlessTab())?.pwd || pwd || ""
+    const file = viewing?.file?.value?.path || ""
+    const named = [...creatures, ...channels].map((one) => one?.name || one)
+    return { names: [baseName(file), ...named, baseName(folder), name].filter(Boolean), folder }
+  }
+  const guestlessTab = () => creatureNameFor(tabKey.value || "", chat._rootSourceName)
+
+  // The drafts with words that were spoken, by key.
+  const spoken = new Set()
+  watch(inputText, (text) => !text.trim() && spoken.delete(draftKey()), { flush: "sync" })
+
+  /**
+   * Put the spoken `text` into the draft under `key`, at the cursor when it is the open one.
+   * `again(words)` puts other words in its place while it `stands`, and says whether it could.
+   */
+  function writeSpoken(key, text) {
+    const open = mounted && key === draftKey()
+    const box = open ? composerEl.value?.textarea : null
+    let before = null
+    let at = null
+    let after = ""
+    function put(words) {
+      changeDraftOf(
+        key,
+        (draft) => {
+          before ??= draft
+          at ??= box ? [box.selectionStart, box.selectionEnd] : [draft.length, draft.length]
+          const made = withSpoken(before, words, at)
+          after = made.text
+          if (box) nextTick(() => box.setSelectionRange(made.end, made.end))
+          return after
+        },
+        mounted && key === draftKey() ? inputText.value : undefined,
+      )
+      spoken.add(key)
+      if (open) onInputChanged()
+    }
+    put(text)
+    const stands = () => key === draftKey() && inputText.value === after
+    const undo = () => {
+      if (!stands()) return
+      changeDraftOf(key, () => before, after)
+      if (!before.trim()) spoken.delete(key)
+    }
+    const again = (words) => stands() && (put(words), true)
+    return { stands, undo, again }
+  }
+
+  // The open file goes with what is said to a creature of KT, and that its answer is heard.
+  const said = (tab, isSpoken = false) =>
+    tab.startsWith("ch:") || guest.value
+      ? {}
+      : {
+          ...(viewing ? { viewing: viewing.said(tab) } : {}),
+          ...(isSpoken ? { listening: true } : {}),
+        }
 
   // Without a connection a message waits for the next one.
   const connects = () =>
@@ -313,7 +381,7 @@ export function useComposerSend({
       const sendText = inputText.value
       const sendAttachments = [...attachments.value]
       const isChannel = sendTab.startsWith("ch:")
-      const answered = isChannel ? answering?.of(sendTab) : null
+      const answered = answering?.of(sendTab)
       const isBtw = !isChannel && _parseSlashCommand(sendText)?.command === "btw"
       if (isBtw && sendAttachments.length) {
         ElMessage.error("/btw accepts text only. Remove attachments first.")
@@ -360,6 +428,9 @@ export function useComposerSend({
         return
       }
       if (!sameSession()) return clearOwnedSlashTarget()
+      // A command answers nothing: the quote waits for the next message.
+      if (slashTarget || isBtw) sent.answered = null
+      else if (answered && !isChannel) parts.unshift(partOfQuote(answered))
       chat.markSlashTarget(sendTab, slashTarget)
       ownedSlashTarget = chat._slashTargetByTab?.[sendTab]
 
@@ -391,11 +462,14 @@ export function useComposerSend({
           return
         }
         if (parsed) slash.noteSent(slashTarget)
-        const replyTo = answered?.message_id || answered?.id
+        const replyTo = isChannel && (answered?.message_id || answered?.id)
+        const heard = !isChannel && !inline && !isBtw && spoken.has(draftKey())
+        const talks = talksWith(chat, sendTab)
+        if (heard && !talks) awaitAnswer(chat, sendTab)
         const pending = chat.send(parts, {
           tab: sendTab,
           ...(replyTo ? { replyTo } : {}),
-          ...said(sendTab),
+          ...said(sendTab, heard && (talks || whatIsRead.value !== "never") && canRead()),
         })
         let outcome = viaHttp ? null : await pending
         if (sameSession()) {
@@ -440,7 +514,9 @@ export function useComposerSend({
           )
         else
           ElMessage.error(
-            v2t(isChannel ? "room.notSent" : "composer.commandFailed", { error: errorText(err) }),
+            v2t(parsed || isBtw ? "composer.commandFailed" : "room.notSent", {
+              error: errorText(err),
+            }),
           )
       }
     } finally {
@@ -503,9 +579,19 @@ export function useComposerSend({
     send,
     sendBeside,
     takeBack,
+    /** The key of the open conversation's draft, "" without one. */
+    draftKey,
+    spokenOf,
+    writeSpoken,
+    /** What the box holds now was spoken. */
+    noteSpoken: () => spoken.add(draftKey()),
     compact,
     clear,
-    interrupt: () => chat.interrupt(tabKey.value),
+    interrupt() {
+      noteStopped(chat, tabKey.value)
+      if (talksWith(chat, tabKey.value)) stopReading()
+      return chat.interrupt(tabKey.value)
+    },
     onInputChanged,
     onAttachmentError,
     transformAttachment: namePastedFile,

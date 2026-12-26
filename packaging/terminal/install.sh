@@ -4,7 +4,8 @@
 #   curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
 #
 # Installs, for this user only (no root):
-#   ~/.kohakuterrarium/runtime/terminal/   a Python of its own and the launcher
+#   ~/.kohakuterrarium/runtime/terminal/   a Python of its own and the launcher, each
+#                                          version in its own folder
 #   ~/.kohakuterrarium/runtime/versions/   the release, shared with the desktop app
 #   ~/.local/bin/                          kt, kt-ui, kt-cli, kt-tui
 # and adds one marked line to your shell's start file when ~/.local/bin is not on PATH.
@@ -194,11 +195,15 @@ at_terminal() {
     [ -t 1 ] && (: < /dev/tty) 2>/dev/null
 }
 
-# Whether the runtime in place came from the archive with checksum $1 and starts.
-runtime_is() {
-    [ "$(cat "$terminal/$RECORD" 2>/dev/null || true)" = "$1" ] || return 1
-    PYTHONPATH="$terminal/bootstrap" PYTHONNOUSERSITE=1 "$terminal/python/bin/python3" \
-        -c "import kohakuterrarium.launcher" </dev/null >/dev/null 2>&1
+# Finds the runtime that came from the archive with checksum $1 and starts, as $own.
+find_runtime() {
+    for own in "$terminal"/*/; do
+        own="${own%/}"
+        [ "$(cat "$own/$RECORD" 2>/dev/null || true)" = "$1" ] || continue
+        PYTHONPATH="$own/bootstrap" PYTHONNOUSERSITE=1 "$own/python/bin/python3" \
+            -c "import kohakuterrarium.launcher" </dev/null >/dev/null 2>&1 && return 0
+    done
+    return 1
 }
 
 install_runtime() {
@@ -209,17 +214,11 @@ install_runtime() {
     tar -xzf "$staging/$name" -C "$staging"
     printf '%s\n' "$wanted" > "$staging/kt-runtime/$RECORD"
 
-    rm -rf "$runtime/terminal.old"
-    had=0
-    if [ -d "$terminal" ]; then
-        mv "$terminal" "$runtime/terminal.old"
-        had=1
-    fi
-    if ! mv "$staging/kt-runtime" "$terminal"; then
-        [ "$had" = 1 ] && mv "$runtime/terminal.old" "$terminal"  # the previous one stays
-        fail "could not put the runtime in place"
-    fi
-    rm -rf "$runtime/terminal.old"
+    # earlier ones stay: KT deletes them once nothing runs from them
+    own="$terminal/$(printf '%.12s' "$wanted")"
+    [ ! -e "$own" ] || own="$own-$$"
+    mkdir -p "$terminal"
+    mv "$staging/kt-runtime" "$own" || fail "could not put the runtime in place"
 }
 
 main() {
@@ -250,7 +249,7 @@ main() {
     terminal="$runtime/terminal"
     name="kt-runtime-$platform.tar.gz"
     mkdir -p "$runtime"
-    # downloaded and unpacked beside the runtime, swapped in once complete
+    # downloaded and unpacked beside the runtimes, moved there once complete
     staging="$runtime/terminal.new"
     rm -rf "$staging"
     mkdir -p "$staging"
@@ -259,14 +258,14 @@ main() {
 
     fetch "$base/$name.sha256" "$staging/$name.sha256"
     wanted="$(cut -d' ' -f1 < "$staging/$name.sha256")"
-    if runtime_is "$wanted"; then
+    if find_runtime "$wanted"; then
         say "The KohakuTerrarium runtime is already in place."
     else
         install_runtime
     fi
 
-    python="$terminal/python/bin/python3"
-    bootstrap="$terminal/bootstrap"
+    python="$own/python/bin/python3"
+    bootstrap="$own/bootstrap"
     export PYTHONPATH="$bootstrap" PYTHONNOUSERSITE=1 KT_PYTHON="$python" \
         KT_BOOTSTRAP_DIR="$bootstrap" KT_LAUNCHER_TERMINAL=1
 
@@ -288,16 +287,16 @@ main() {
     bin="$HOME/.local/bin"
     say ""
     say "KohakuTerrarium is installed."
-    start=kt-ui web="kt web"
+    start=kt web="kt web"
     case ":$PATH:" in
         *":$bin:"*) ;;
         *)
-            start="$bin/kt-ui" web="$bin/kt web"
+            start="$bin/kt" web="$bin/kt web"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
-                say "To type just kt-ui, add this line to $(shell_start_file):"
+                say "To type just kt, add this line to $(shell_start_file):"
                 say "    $(path_line)"
             else
-                say "New terminals find the commands kt and kt-ui. For this one, type:"
+                say "New terminals find the command kt. For this one, type:"
                 say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac

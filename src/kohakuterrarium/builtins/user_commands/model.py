@@ -1,6 +1,8 @@
 """List available LLM profiles or switch the focused agent's model."""
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.tools.media.chosen import can_draw
+from kohakuterrarium.builtins.user_commands.model_pictures import WORD, run
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
@@ -19,7 +21,7 @@ from kohakuterrarium.utils.config_dir import to_run
 class ModelCommand(BaseUserCommand):
     name = "model"
     aliases = ["llm"]
-    description = "List models or switch: /model [name]"
+    description = "List models or switch: /model [name], for pictures /model pictures"
     layer = CommandLayer.AGENT
 
     async def _execute(
@@ -27,6 +29,9 @@ class ModelCommand(BaseUserCommand):
     ) -> UserCommandResult:
         if not args:
             return self._list_models(context)
+        word, _, rest = args.strip().partition(" ")
+        if word == WORD:
+            return await run(rest.strip(), context)
         return self._switch_model(args.strip(), context)
 
     def _list_models(self, context: UserCommandContext) -> UserCommandResult:
@@ -69,7 +74,7 @@ class ModelCommand(BaseUserCommand):
                 if variations:
                     parts = []
                     for group_name in sorted(variations):
-                        options = sorted((variations[group_name] or {}).keys())
+                        options = variations[group_name] or {}
                         parts.append(f"{group_name}={{{'|'.join(options)}}}")
                     variation_note = "  [" + "; ".join(parts) + "]"
                 lines.append(
@@ -88,6 +93,8 @@ class ModelCommand(BaseUserCommand):
             lines.append(say("No models with API keys configured."))
             lines.append(say("Run: {command}", command=to_run("kt login <provider>")))
         lines.append("")
+        if can_draw(context.agent):
+            lines.append(say("The model that draws: /model pictures"))
         lines.append(
             say(
                 "Switch: /model <provider>/<name>  "

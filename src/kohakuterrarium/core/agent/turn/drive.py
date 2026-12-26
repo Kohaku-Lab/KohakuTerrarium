@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.input import drive_input
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
+from kohakuterrarium.core.incoming.listening import LISTENING
 from kohakuterrarium.core.incoming.viewing import VIEWING
 from kohakuterrarium.core.incoming.ways import WAY
 from kohakuterrarium.core.recovery.budget import (
@@ -127,6 +128,7 @@ class AgentDriveMixin:
         capture: ReplyCapture | None = None,
         viewing: dict[str, Any] | None = None,
         way: dict[str, Any] | None = None,
+        listening: bool = False,
     ) -> bool:
         """Inject user input, optionally continuing a selected persisted branch.
 
@@ -140,7 +142,8 @@ class AgentDriveMixin:
         ``branch_view`` reseats the in-memory conversation onto that
         persisted subtree before the new turn runs.
         ``viewing`` is the file the user has open beside the chat (:mod:`core.viewing`),
-        ``way`` how the message came (:mod:`core.ways`).
+        ``way`` how the message came (:mod:`core.ways`), ``listening`` whether they hear
+        the answer instead of reading it.
         ``capture`` receives the text of every turn this input opens, folds
         into, or owes a completion turn to; a request that is rejected or
         consumed without a turn closes the capture.
@@ -181,6 +184,8 @@ class AgentDriveMixin:
             event.context[VIEWING] = viewing
         if way is not None:
             event.context[WAY] = way
+        if listening:
+            event.context[LISTENING] = True
         try:
             if view:
                 processed = await continue_on_branch(self, event, view, capture=capture)

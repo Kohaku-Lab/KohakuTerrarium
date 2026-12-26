@@ -286,6 +286,10 @@ class PluginManager(
             for key in getattr(plugin, "not_for_buds", ())
         }
 
+    def fault_notes(self) -> set[str]:
+        """The notes on the config that say what a guard says of itself."""
+        return {getattr(one, "fault_note", "") for one in self._plugins} - {""}
+
     def get_plugin(self, name: str) -> "BasePlugin | None":
         """Return the registered plugin instance with this name, or None."""
         for p in self._plugins:

@@ -2,6 +2,7 @@
 
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.modules.trigger.happening import HappeningTrigger
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
 
@@ -9,6 +10,7 @@ UNIVERSAL_TRIGGER_CLASSES: tuple[type[BaseTrigger], ...] = (
     TimerTrigger,
     ChannelTrigger,
     SchedulerTrigger,
+    HappeningTrigger,
 )
 
 

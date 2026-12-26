@@ -209,6 +209,9 @@ class ScriptedPage:
         result = await self._enter(name, **kwargs)
         return default if result is _MISSING else result
 
+    async def devtools(self, method: str, params: dict | None = None) -> dict:
+        return await self._do("devtools", {"windowId": 1}, method=method, params=params)
+
     async def title(self, timeout: float) -> str:
         return await self._do("title", self.title_text, timeout=timeout)
 
@@ -416,6 +419,7 @@ class ScriptedBrowser:
         self.driver = driver
         self.plan = plan
         self.sink = sink
+        self.jar: dict[str, dict] = {}
         self.alive = True
         self.connected = True
         self.dead = False
@@ -462,11 +466,21 @@ class ScriptedBrowser:
     def is_connected(self) -> bool:
         return self.connected
 
+    async def cookies(self) -> list[dict]:
+        return list(self.jar.values())
+
+    async def set_cookies(self, cookies: list[dict]) -> None:
+        for cookie in cookies:
+            self.jar.pop(cookie["name"], None)
+            if cookie["expires"] == -1 or cookie["expires"] > time.time():
+                self.jar[cookie["name"]] = cookie
+
     async def passing_cookies(self) -> list[dict]:
-        return []
+        return [cookie for cookie in self.jar.values() if cookie["expires"] == -1]
 
     async def add_cookies(self, cookies: list[dict]) -> None:
-        """Nothing here asks for a cookie."""
+        for cookie in cookies:
+            self.jar.setdefault(cookie["name"], cookie)
 
     async def process_ids(self) -> list[int]:
         return list(self.pids) if self.connected else []

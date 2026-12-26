@@ -1,4 +1,4 @@
-"""``kt-ui`` with nothing to start: it says so, and offers the starter package."""
+"""``kt ui`` with nothing to start: it says so, and offers the starter package."""
 
 from kohakuterrarium.cli.entry import ui
 from kohakuterrarium.studio.setup import start, state
@@ -7,7 +7,7 @@ from kohakuterrarium.studio.setup.start import OWN_CREATURE
 
 
 class _Terminal:
-    """``kt-ui``'s collaborators: what the launcher returns, the answers typed, the installs."""
+    """``kt ui``'s collaborators: what the launcher returns, the answers typed, the installs."""
 
     def __init__(self, monkeypatch, chosen, answer, installed=0):
         self.installs: list[str] = []

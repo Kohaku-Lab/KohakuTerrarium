@@ -104,11 +104,8 @@ class TestAutoInjectProviderNativeTools:
 
         AgentInitMixin._auto_inject_provider_native_tools(fake)
 
-        assert set(registry.list_tools()) == {"grok_image_gen", "video_gen"}
-        assert all(
-            not registry.get_tool(name).is_provider_native
-            for name in registry.list_tools()
-        )
+        assert set(registry.list_tools()) == {"image_gen", "video_gen"}
+        assert not registry.get_tool("video_gen").is_provider_native
 
     def test_disabled_tool_not_injected(self):
         registry = Registry()

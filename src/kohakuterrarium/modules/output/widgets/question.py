@@ -4,6 +4,7 @@ from itertools import takewhile
 from typing import Any
 
 from kohakuterrarium.modules.output.questions.deeds import NAMES, deed_of
+from kohakuterrarium.modules.output.questions.model import short_answers
 
 MAX_TEXT = 200
 
@@ -28,7 +29,8 @@ def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, 
 
     A tool approval has its ``tool`` and the start of the call as ``text``;
     any other question has only its first line. ``args`` holds what names the deed
-    of an approval (``deed_of``), where it has a name.
+    of an approval (``deed_of``), where it has a name, ``choices`` the options of a
+    question that is answered without its card (:func:`short_answers`).
     """
     spec = spec if isinstance(spec, dict) else {}
     tool, args = spec.get("tool"), spec.get("args")
@@ -48,4 +50,7 @@ def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, 
             ]
         return question
     text = _first_line(spec.get("prompt") or spec.get("title") or title)
-    return {"id": widget_id, "tool": "", "subagent": "", "text": text}
+    question = {"id": widget_id, "tool": "", "subagent": "", "text": text}
+    if (choices := short_answers(widget_id, spec)) is not None:
+        question["choices"] = choices
+    return question

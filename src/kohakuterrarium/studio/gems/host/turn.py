@@ -10,6 +10,7 @@ from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.incoming.ways import ALONG
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.session.store.events.tally import CHILD_TOKEN_TYPES, event_turn
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
@@ -79,7 +80,9 @@ async def run_turn(
     """
     report, used = TurnReport(), []
 
-    def count(_key: str, event: dict[str, Any]) -> None:
+    def count(key: str, event: dict[str, Any]) -> None:
+        if is_beside(key):
+            return
         match event.get("type"):
             case "tool_call":
                 report.calls += 1

@@ -35,8 +35,9 @@ from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
-from kohakuterrarium.core.jobs.job import running_jobs
+from kohakuterrarium.core.jobs.job import in_background, running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.attention.hearers import tell_listeners
 from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -126,6 +127,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.wording.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
@@ -746,6 +748,7 @@ class LocalTerrariumService(
 
     async def start_creature(self, creature_id: str) -> None:
         await self._engine.start(creature_id)
+        await tell_listeners(self._engine)
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         await self._engine.stop(creature_id)
@@ -856,9 +859,11 @@ class LocalTerrariumService(
         channel: str | None = None,
         into: str | None = None,
     ) -> ConnectionResult:
-        return await self._engine.connect(
+        done = await self._engine.connect(
             sender_id, receiver_id, channel=channel, into=into
         )
+        await tell_listeners(self._engine)
+        return done
 
     async def disconnect(
         self,
@@ -868,9 +873,11 @@ class LocalTerrariumService(
         channel: str | None = None,
         heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
-        return await self._engine.disconnect(
+        done = await self._engine.disconnect(
             sender_id, receiver_id, channel=channel, heard_elsewhere=heard_elsewhere
         )
+        await tell_listeners(self._engine)
+        return done
 
     # === Interaction ===
 
@@ -913,7 +920,10 @@ class LocalTerrariumService(
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
-        return [job.to_dict() for job in running_jobs(agent)]
+        return [
+            {**job.to_dict(), "background": in_background(agent, job.job_id)}
+            for job in running_jobs(agent)
+        ]
 
     async def stop_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
@@ -1164,6 +1174,7 @@ class LocalTerrariumService(
             edge = (channel, direction)
             member = _member_to_wire(self._engine, graph_id, creature_id, *edge)
             await _unwire_creature(self._engine, member.creature_id, *edge)
+            await tell_listeners(self._engine)
             return
         if join:
             graph_id = await self._engine.join_channel_graph(
@@ -1173,6 +1184,7 @@ class LocalTerrariumService(
             self._engine, graph_id, creature_id, channel, direction
         )
         await self._engine.checkpoint_graph(graph_id)
+        await tell_listeners(self._engine)
 
     async def list_output_wiring(self, creature_id: str) -> list[dict[str, Any]]:
         try:
@@ -1224,8 +1236,11 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        async with status_read(self._engine.list_creatures()):
-            snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
+        with one_look():
+            async with status_read(self._engine.list_creatures()):
+                snap = _build_runtime_graph_snapshot_for(
+                    self._engine, meta_lookup=meta_fn
+                )
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)
         return snap

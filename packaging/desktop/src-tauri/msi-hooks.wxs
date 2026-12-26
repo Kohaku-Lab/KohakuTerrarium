@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- Windows PowerShell runs installer.ps1 with an action. The script is read from the .msi, as the KT that is there can
+       be of another version. The first of the folders that has a Python in it is that of the app. [\{] and [\}] are braces,
+       which mean something to Windows Installer. -->
+  <?define KtShell = "[System64Folder]WindowsPowerShell\v1.0\powershell.exe" ?>
+  <?define KtKept = "$t = Join-Path $env:TEMP 'KohakuTerrarium-msi'; $env:KT_NOTE_FILE = Join-Path $t 'note.txt'; $env:KT_WORKERS_FILE = Join-Path $t 'workers.txt'; $env:KT_SERVERS_FILE = Join-Path $t 'servers.txt'" ?>
+  <?define KtRead = "$d = (New-Object -ComObject WindowsInstaller.Installer).OpenDatabase('[OriginalDatabase]', 0); function Read-Part($n) [\{] $v = $d.OpenView('SELECT Data FROM Binary WHERE Name = ''' + $n + ''''); $null = $v.Execute(); $r = $v.Fetch(); $r.ReadStream(1, $r.DataSize(1), 2) [\}]; $env:KT_REMOVAL = Join-Path $t 'removal.ps1'; Read-Part KtRemoval | Set-Content -LiteralPath $env:KT_REMOVAL" ?>
+  <?define KtRun = "| ? [\{] $_ -and (Test-Path -LiteralPath (Join-Path $_ 'python\python.exe')) [\}] | select -First 1 | % [\{] $env:KT_APP_PYTHON = Join-Path $_ 'python\'; iex ('& [\{]' + (Read-Part KtInstaller) + '[\}] ' + $a) [\}]" ?>
+  <?define KtBefore = "rd -Recurse -Force $t -ErrorAction SilentlyContinue; $null = md -Force $t; $(var.KtRead); $a = 'before-msi'; '[KTMSIDIR]', '[KTSETUPDIR]' $(var.KtRun)" ?>
+  <?define KtAfter = "$(var.KtRead); $a = 'after-msi'; '[INSTALLDIR]', '[KTMSIDIR]', '[KTSETUPDIR]' $(var.KtRun); rd -Recurse -Force $t" ?>
   <Fragment>
     <!-- The folder that setup.exe wrote down, and the app in it when it is still there. -->
-    <Property Id="KTSETUPDIR">
+    <Property Id="KTSETUPDIR" Secure="yes">
       <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="raw" />
     </Property>
-    <Property Id="KTSETUPAPP">
+    <Property Id="KTSETUPAPP" Secure="yes">
       <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
         <FileSearch Id="KtSetupApp" Name="kohakuterrarium.exe" />
       </RegistrySearch>
@@ -13,6 +22,42 @@
 
     <!-- A folder without an app is no place to install to: the .msi takes its own. -->
     <CustomAction Id="KtOwnFolder" Property="INSTALLDIR" Value="{}" Execute="firstSequence" />
+
+    <!-- KT is installed once: what setup.exe installed goes first, with its entry in the list of
+         apps, as setup.exe removes what an .msi installed. What KT added to this computer stays
+         for the KT that comes. It has to end before Windows compares the files that are there. -->
+    <Property Id="KTSETUPENTRY" Secure="yes">
+      <RegistrySearch Id="KtSetupEntry" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\KohakuTerrarium" Name="UninstallString" Type="raw" />
+    </Property>
+    <Property Id="KTSETUPREMOVE" Secure="yes">
+      <RegistrySearch Id="KtSetupRemoveDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
+        <FileSearch Id="KtSetupRemove" Name="uninstall.exe" />
+      </RegistrySearch>
+    </Property>
+    <!-- What runs from the app's Python holds its files. The app, the server and what a login starts end before that,
+         with everything saved; server and starts at login start again at the end, also after an installation that was cancelled or failed. -->
+    <Binary Id="KtInstaller" SourceFile="$(sys.SOURCEFILEDIR)installer.ps1" />
+    <Binary Id="KtRemoval" SourceFile="$(sys.SOURCEFILEDIR)..\..\..\src\kohakuterrarium\launcher\removal.ps1" />
+    <Property Id="KTMSIDIR" Secure="yes">
+      <RegistrySearch Id="KtMsiDirOfUser" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Name="InstallDir" Type="raw" />
+      <RegistrySearch Id="KtMsiDir" Root="HKLM" Key="Software\kohaku\KohakuTerrarium" Name="InstallDir" Type="raw" />
+    </Property>
+    <CustomAction Id="KtPauseLine" Property="WixQuietExec64CmdLine" Execute="immediate"
+                  Value="&quot;$(var.KtShell)&quot; -NoProfile -NonInteractive -Command &quot;$(var.KtKept); $(var.KtBefore)&quot;" />
+    <CustomAction Id="KtPause" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
+    <CustomAction Id="KtGoOnLine" Property="WixQuietExec64CmdLine" Execute="immediate"
+                  Value="&quot;$(var.KtShell)&quot; -NoProfile -NonInteractive -Command &quot;$(var.KtKept); $(var.KtAfter)&quot;" />
+    <CustomAction Id="KtGoOn" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore" />
+    <CustomAction Id="KtShellPath" Property="KTSHELL" Value="$(var.KtShell)" Execute="immediate" />
+    <CustomAction Id="KtGoOnCancelled" Property="KTSHELL" Execute="immediate" Return="ignore"
+                  ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$(var.KtKept); if (-not (Test-Path $t)) [\{] exit [\}]; $(var.KtAfter)&quot;" />
+    <CustomAction Id="KtGoOnFailed" Property="KTSHELL" Execute="immediate" Return="ignore"
+                  ExeCommand="-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;$(var.KtKept); if (-not (Test-Path $t)) [\{] exit [\}]; $(var.KtAfter)&quot;" />
+    <UI>
+      <ProgressText Action="KtPause">KohakuTerrarium saves its sessions and closes. This can take half a minute.</ProgressText>
+      <ProgressText Action="KtGoOn">Starting the KT server again</ProgressText>
+    </UI>
+    <CustomAction Id="KtRemoveSetup" Property="KTSETUPREMOVE" Execute="immediate" Return="ignore" ExeCommand="/S /KTREPLACED _?=[KTSETUPDIR]" />
 
     <!-- As the uninstaller of setup.exe: KT removes what it added to this computer, then
          the Python and the launcher go with everything that was written into them. Files in
@@ -30,11 +75,33 @@
     </InstallUISequence>
     <InstallExecuteSequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+      <Custom Action="KtShellPath" After="AppSearch" />
+      <Custom Action="KtPauseLine" Before="KtPause"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
+      <Custom Action="KtPause" Before="KtRemoveSetup"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
+      <Custom Action="KtRemoveSetup" Before="CostInitialize"><![CDATA[KTSETUPENTRY AND KTSETUPREMOVE AND NOT Installed]]></Custom>
       <Custom Action="KtEndServer" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtLeave" After="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtGoOnLine" Before="KtGoOn"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
+      <Custom Action="KtGoOn" After="InstallFinalize"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
+      <Custom Action="KtGoOnCancelled" OnExit="cancel"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
+      <Custom Action="KtGoOnFailed" OnExit="error"><![CDATA[(KTMSIDIR OR KTSETUPENTRY) AND NOT REMOVE="ALL"]]></Custom>
     </InstallExecuteSequence>
 
-    <ComponentGroup Id="KtHooks" />
+    <!-- An uninstaller that runs in its folder leaves itself behind, one of 2.x also the folder it wrote down and an
+         empty type of the session files. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="KtSetupRemains" Guid="6f0b8d0e-3c5d-4b9a-9a57-2f1c7e64d1a3">
+        <RegistryValue Root="HKMU" Key="Software\kohaku\KohakuTerrarium" Name="Installer" Type="string" Value="msi" KeyPath="yes" />
+        <RemoveRegistryValue Id="KtSetupPlace" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" />
+        <RemoveRegistryValue Id="KtSetupType" Root="HKCU" Key="Software\Classes\.kohakutr" />
+        <RemoveRegistryValue Id="KtSetupTypeBefore" Root="HKCU" Key="Software\Classes\.kohakutr" Name="KohakuTerrarium session_backup" />
+        <RemoveFile Id="KtSetupUninstaller" Property="KTSETUPDIR" Name="uninstall.exe" On="install" />
+        <RemoveFolder Id="KtSetupFolder" Property="KTSETUPDIR" On="install" />
+      </Component>
+    </DirectoryRef>
+    <ComponentGroup Id="KtHooks">
+      <ComponentRef Id="KtSetupRemains" />
+    </ComponentGroup>
   </Fragment>
 </Wix>

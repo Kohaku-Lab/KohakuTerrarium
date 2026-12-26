@@ -3,10 +3,8 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "KohakuTerrarium {version} needs another Python than the one installed here. "
     "Install it from {site} over this one: sessions, settings and packages stay.": (
-        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
-        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
-        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} "
-        "直接安装在现有的上面；会话、设置和包都会保留。",
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} 直接安裝在現有的上面；紀錄、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
         "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
         "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "
@@ -94,6 +92,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{updated}개를 업데이트했고 {skipped}개는 그대로입니다.",
         "{updated} aktualisiert, {skipped} unverändert.",
     ),
+    "What starts from now on uses the new version. A server or app that is running takes "
+    "it in by itself once its creatures have finished; open a KT in a terminal again.": (
+        "從現在起啟動的都會用新版。已經在跑的伺服器或 app，等生物做完手上的事就會自己換上；終端機裡開著的 KT 請關掉重開。",
+        "从现在起启动的都会用新版本。已经在运行的服务器或应用，等生物干完手头的活就会自动换上；终端里开着的 KT 请关掉重开。",
+        "これから起動するものは新しい版を使います。動作中のサーバーやアプリは、クリーチャーの作業が終わると自動で切り替わります。ターミナルで開いている KT は開き直してください。",
+        "이제부터 시작하는 것은 새 버전을 씁니다. 실행 중인 서버나 앱은 크리처의 작업이 끝나면 자동으로 바꿉니다. 터미널에 열려 있는 KT는 닫았다가 다시 여세요.",
+        "Was ab jetzt startet, benutzt die neue Version. Ein laufender Server oder die App übernimmt sie von selbst, sobald die Kreaturen fertig sind; ein KT im Terminal bitte neu öffnen.",
+    ),
     "Name a package, or update all: {command}": (
         "請寫出套件名稱，或全部更新：{command}",
         "请写出包名称，或全部更新：{command}",
@@ -160,21 +166,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No source answered. Packages in stored lists: {count}": (
         "沒有任何來源回應。先前存下的清單裡有 {count} 個套件",
-        "没有任何来源回应。之前存下的列表里有 {count} 个包",
+        "没有任何来源响应。之前存下的列表里有 {count} 个包",
         "どの取得元からも応答がありません。保存済みの一覧のパッケージ数：{count}",
         "응답한 출처가 없습니다. 저장된 목록의 패키지 수: {count}",
         "Keine Quelle hat geantwortet. Pakete in den gespeicherten Listen: {count}",
     ),
     "{source} did not answer. Its stored list of {time} is used.": (
         "{source} 沒有回應，改用 {time} 存下的清單。",
-        "{source} 没有回应，改用 {time} 存下的列表。",
+        "{source} 没有响应，改用 {time} 存下的列表。",
         "{source} から応答がありません。{time} に保存した一覧を使います。",
         "{source}이(가) 응답하지 않습니다. {time}에 저장한 목록을 씁니다.",
         "{source} hat nicht geantwortet. Benutzt wird die gespeicherte Liste vom {time}.",
     ),
     "{source} did not answer, and no list of it is stored.": (
         "{source} 沒有回應，也沒有存下的清單。",
-        "{source} 没有回应，也没有存下的列表。",
+        "{source} 没有响应，也没有存下的列表。",
         "{source} から応答がなく、保存済みの一覧もありません。",
         "{source}이(가) 응답하지 않고 저장된 목록도 없습니다.",
         "{source} hat nicht geantwortet, und eine gespeicherte Liste gibt es nicht.",
@@ -218,13 +224,13 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "triggers": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
     "subagents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agents",
     ),
-    "skills": ("技能", "技能", "スキル", "스킬", "Skills"),
+    "skills": ("skill", "技能", "スキル", "스킬", "Skills"),
     "io": ("輸入與輸出", "输入与输出", "入出力", "입출력", "Ein- und Ausgabe"),
     "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "user_commands": (
@@ -243,6 +249,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "チャットアプリ",
         "채팅 앱",
         "Chat-Apps",
+    ),
+    "voice_services": (
+        "語音服務",
+        "语音服务",
+        "音声サービス",
+        "음성 서비스",
+        "Sprachdienste",
     ),
     "llm_backends": (
         "模型供應商",
@@ -271,7 +284,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "model": ("模型", "模型", "モデル", "모델", "Modell"),
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
-        "子代理",
+        "sub-agent",
         "子代理",
         "サブエージェント",
         "하위 에이전트",

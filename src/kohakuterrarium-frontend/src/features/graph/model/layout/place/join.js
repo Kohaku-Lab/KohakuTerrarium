@@ -28,11 +28,11 @@ function areaOf(boxes) {
   return span("x", "width") * span("y", "height")
 }
 
-/** The places right beside `boxes`: below, above and at both sides of each. */
-const placesBeside = (boxes, { width, height }) =>
+/** The places right beside `boxes`: below and above each, `rowGap` away, and at both sides of it. */
+const placesBeside = (boxes, { width, height }, rowGap) =>
   boxes.flatMap((b) => [
-    { x: b.x, y: b.y + b.height + GAP, width, height },
-    { x: b.x, y: b.y - GAP - height, width, height },
+    { x: b.x, y: b.y + b.height + rowGap, width, height },
+    { x: b.x, y: b.y - rowGap - height, width, height },
     { x: b.x + b.width + GAP, y: b.y, width, height },
     { x: b.x - GAP - width, y: b.y, width, height },
   ])
@@ -41,7 +41,7 @@ const placesBeside = (boxes, { width, height }) =>
  * The boxes of all nodes of `projection` when those not in `boxes` join, or
  * null where one of them has no free place beside its own kind.
  */
-export function joined({ nodes, edges, groups }, boxes) {
+export function joined({ nodes, edges, groups }, boxes, rowGap = GAP) {
   const all = new Map(nodes.filter((n) => boxes.has(n.id)).map((n) => [n.id, boxes.get(n.id)]))
   for (const node of nodes) {
     if (all.has(node.id)) continue
@@ -65,6 +65,7 @@ export function joined({ nodes, edges, groups }, boxes) {
     for (const at of placesBeside(
       kin.map((n) => all.get(n.id)),
       sizeOf(node),
+      rowGap,
     )) {
       const grown = groupBackdrops(groups, new Map([...all, [node.id, at]]))
       const frame = grown.find((f) => f.group.id === node.parent)

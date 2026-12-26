@@ -1,9 +1,9 @@
 """One inline ``<ui>`` block: validated, drawn, interactive while live, then frozen (D26).
 
-A block is drawn in a light frame through a ``slot.Slot``, so every redraw updates its nodes
-in place; the frame's colour and note say whether it takes keys. It takes input once it is
-closed and until it freezes: controls write its state (re-evaluating ``let`` values and
-redrawing), buttons send a message or set state. State is restored from and saved to the
+A block is drawn in a light frame, and drawn anew when its state changes (``Node.draw``, so a
+control keeps the keys and its caret); the frame's colour and note say whether it takes keys.
+It takes input once it is closed and until it freezes: controls write its state (re-evaluating
+``let`` values and redrawing), buttons send a message or set state. State is restored from and saved to the
 agent's ``InlineUiStates`` (``inline_ui_state`` events), keyed by the reply's turn and branch
 and the block id (source hash + occurrence), as the web client does.
 
@@ -14,13 +14,14 @@ turn.
 """
 
 import asyncio
+import itertools
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakutui import Event
-from kohakutui.ui import Frame, Node, Stack, Text
+from kohakutui.ui import Component, Frame, Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
@@ -28,13 +29,14 @@ from kohakuterrarium.builtins.kt_ui.salvage import drawable
 from kohakuterrarium.builtins.kt_ui.spec import ValidatedSpec, build_scope
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.terminal.ktui.ui.components import mount
-from kohakuterrarium.terminal.ktui.ui.mount import REPEATED
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import REPEATED, Box
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# tells the controls of one block from those of the others
+_NUMBERS = itertools.count(1)
 SAVE_DELAY = 0.4
 # a second press this soon after the one that sent something is the same press
 DOUBLED = 1.0
@@ -77,7 +79,6 @@ class Control:
     names in ``keys.table.BLOCK``); ``acts``: event kind → what it does."""
 
     block: "BlockView"
-    node: Node
     keys: str
     acts: dict[str, Callable[[Any], None]]
 
@@ -87,21 +88,22 @@ class UiHost:
     keys."""
 
     def __init__(self) -> None:
-        self.controls: dict[int, Control] = {}
-        # the node that has the keys, whatever it is
-        self._at: int | None = None
+        # by the ``key`` each is drawn with
+        self.controls: dict[tuple, Control] = {}
+        # the control that has the keys, None: something else
+        self._at: tuple | None = None
         # open widgets of tools: tab reaches them before the blocks of the transcript
         self._front: list["BlockView"] = []
 
-    def register(self, node: Node, control: Control) -> None:
-        self.controls[node.id] = control
+    def register(self, key: tuple, control: Control) -> None:
+        self.controls[key] = control
 
-    def drop(self, ids: list[int]) -> None:
-        for node_id in ids:
-            self.controls.pop(node_id, None)
+    def drop(self, keys: list[tuple]) -> None:
+        for key in keys:
+            self.controls.pop(key, None)
 
     def handle(self, ev: Event) -> bool:
-        control = self.controls.get(ev.id) if ev.id is not None else None
+        control = self.controls.get(ev.data.get("key"))
         if control is None or ev.kind not in ("change", "select", "submit"):
             return False
         act = control.acts.get(ev.kind)
@@ -121,11 +123,11 @@ class UiHost:
         control = self.controls.get(self._at)
         return control is not None and control.block is block
 
-    def keys_at(self, node_id: int | None) -> None:
-        """Another node has the keys now."""
+    def keys_at(self, key: tuple | None) -> None:
+        """The node drawn with ``key`` has the keys now."""
         before = self.controls.get(self._at)
-        self._at = node_id
-        after = self.controls.get(node_id)
+        self._at = key
+        after = self.controls.get(key)
         for block in {c.block for c in (before, after) if c is not None}:
             block.refresh_hint()
 
@@ -180,8 +182,11 @@ class BlockUi:
     def value(self, name: Any) -> Any:
         return self.block.state.get(name) if isinstance(name, str) else None
 
-    def bind(self, node: Node, name: str, keys: str) -> None:
-        self.on_change(node, lambda value: self.block.set_state({name: value}), keys)
+    def bind(self, spec: Component, place: str, name: str, keys: str) -> None:
+        def write(value: Any) -> None:
+            self.block.set_state({name: value})
+
+        self.on_change(spec, place, write, keys)
 
     def set_state(self, changes: dict[str, Any]) -> None:
         self.block.set_state(changes)
@@ -189,7 +194,8 @@ class BlockUi:
     # -- what the reader did, which is not state: the open tab, a sorted column -----------
 
     def key(self, node: dict, scope: dict[str, Any]) -> str:
-        """Names ``node`` in ``remember``, each time it is repeated apart."""
+        """The place of ``node`` in the block, each time it is repeated apart: its name in
+        ``remember`` and for what is used in it."""
         place = self.block.places.get(id(node), "")
         return f"{node.get('type')}:{place}:{scope.get(REPEATED, ())}"
 
@@ -207,19 +213,25 @@ class BlockUi:
 
     # -- events -------------------------------------------------------------------------
 
-    def on_change(self, node: Node, act: Callable[[Any], None], keys: str) -> None:
+    def on_change(
+        self, spec: Component, place: str, act: Callable[[Any], None], keys: str
+    ) -> None:
         """``submit`` is enter in a text field, which goes on to the next control."""
-        go_on = {"submit": lambda _: self.block.next_after(node)}
-        self.block.listen(node, keys, {"change": act, **go_on})
+        go_on = {"submit": lambda _: self.block.next_after(spec.key)}
+        self.block.listen(spec, place, keys, {"change": act, **go_on})
 
     def on_select(
-        self, node: Node, act: Callable[[Any], None], keys: str = "button"
+        self,
+        spec: Component,
+        place: str,
+        act: Callable[[Any], None],
+        keys: str = "button",
     ) -> None:
-        self.block.listen(node, keys, {"select": act})
+        self.block.listen(spec, place, keys, {"select": act})
 
-    def takes_keys(self, node: Node, keys: str) -> None:
-        """``node`` is used with the keys, with nothing to be told about it."""
-        self.block.listen(node, keys, {})
+    def takes_keys(self, spec: Component, place: str, keys: str) -> None:
+        """``spec`` is used with the keys, with nothing to be told about it."""
+        self.block.listen(spec, place, keys, {})
 
     # -- the world outside --------------------------------------------------------------
 
@@ -278,9 +290,9 @@ class BlockView:
         self.quiet = False
         self.turn = turn
         self.link = link
-        self.slot: Slot | None = None
-        # the line above and beside the block
-        self.frame: Slot | None = None
+        self._number = next(_NUMBERS)
+        # it has a line above and beside it
+        self._framed = False
         # a tool's title for its widget, in place of the spec's own
         self.title = title
         self.source = ""
@@ -291,13 +303,13 @@ class BlockView:
         self.view_state: dict[str, Any] = {}
         self.places: dict[int, str] = {}
         self.settled = ""
-        self._shown: dict[str, Any] = {"tone": "border"}
+        self._shown: dict[str, Any] = {}
         self.block_id: str | None = None
         self.frozen = False
         self.live = False
         # when it last sent something
         self.sent_at = float("-inf")
-        self._listening: list[int] = []
+        self._listening: list[tuple] = []
         self._save: asyncio.TimerHandle | None = None
 
     # -- streaming --------------------------------------------------------------------------
@@ -346,22 +358,21 @@ class BlockView:
         self.live = self.closed and not self.frozen and self.ctx is not None
         if self.link is not None and not self.link.interactive and not self.line:
             self.live = False
-        self._begin()
         root = self.validated.spec.get("root")
         scope = build_scope(self.validated, self.state)
-        if self._bare(root):
-            self.frame, inner = None, self.slot.add(Stack())
-        else:
+        self._framed = not self._bare(root)
+        inner = Box(Stack(), BlockUi(self))
+        if self._framed:
             title = self.title or self.validated.spec.get("title")
-            frame = Frame(
-                title=str(title) if title else None, align_labels=True, **self._shown
-            )
-            self.frame = inner = self.slot.add(frame)
+            inner.spec = Frame(title=str(title) if title else None, align_labels=True)
         mount(inner, root, scope)
         if not self.closed:
             inner.add(Text(say(BUILDING), tone="muted", italic=True))
-        self.slot.finish()
-        self.refresh_hint()
+        if self._framed:
+            # what is in it says whether it takes keys
+            self._shown = self._look()
+            inner.spec = replace(inner.spec, **self._shown)
+        self.holder.draw(inner.spec)
 
     @property
     def line(self) -> bool:
@@ -376,16 +387,10 @@ class BlockView:
         parts = root.get("children") if root.get("type") == "stack" else [root]
         return bool(parts) and all(part.get("type") in BARE for part in parts)
 
-    def _begin(self) -> None:
-        previous = self.slot.drawn if self.slot is not None else None
-        self.slot = Slot(self.holder, BlockUi(self), previous)
-
     def _draw_text(self, text: str, tone: str) -> None:
         self._drop_listeners()
-        self._begin()
-        self.frame = None
-        self.slot.add(Text(text, tone=tone, italic=tone == "muted"))
-        self.slot.finish()
+        self._framed = False
+        self.holder.draw(Text(text, tone=tone, italic=tone == "muted"))
 
     def _look(self) -> dict[str, Any]:
         """The frame says whether something in it takes keys, and how they get there."""
@@ -403,9 +408,9 @@ class BlockView:
         return {"tone": "accent", "note": say(note), "note_tone": "accent"}
 
     def refresh_hint(self) -> None:
-        self._shown = self._look()
-        if self.frame is not None:
-            self.frame.update(**self._shown)
+        """The keys went into the block or out of it."""
+        if self._framed and self._look() != self._shown:
+            self.draw()
 
     @property
     def interactive(self) -> bool:
@@ -421,18 +426,27 @@ class BlockView:
     # -- input ------------------------------------------------------------------------------
 
     def listen(
-        self, node: Node, keys: str, acts: dict[str, Callable[[Any], None]]
+        self,
+        spec: Component,
+        place: str,
+        keys: str,
+        acts: dict[str, Callable[[Any], None]],
     ) -> None:
+        """``spec`` can be used; it gets the key it is found by when it is drawn again."""
         if self.ctx is None:
             return
-        self.ctx.host.register(node, Control(self, node, keys, acts))
-        self._listening.append(node.id)
+        name = (self._number, place, spec.kind)
+        before = sum(key[:3] == name for key in self._listening)
+        spec.key = (*name, before)
+        self.ctx.host.register(spec.key, Control(self, keys, acts))
+        self._listening.append(spec.key)
 
-    def next_after(self, node: Node) -> None:
-        """Gives the keys to the control drawn after ``node``, when there is one."""
-        after = self._listening[self._listening.index(node.id) + 1 :]
-        if after:
-            self.ctx.host.controls[after[0]].node.focus()
+    def next_after(self, key: tuple) -> None:
+        """Gives the keys to the control drawn after ``key``, when there is one."""
+        after = self._listening[self._listening.index(key) + 1 :]
+        node = self.holder.app.node(after[0]) if after else None
+        if node is not None:
+            node.focus()
 
     def _drop_listeners(self) -> None:
         if self.ctx is not None:

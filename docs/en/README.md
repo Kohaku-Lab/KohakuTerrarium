@@ -57,13 +57,14 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Back up and move](guides/back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](guides/cost.md): what a session spends, and how to spend less.
 - [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
-- [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
+- [Terminal commands](guides/terminal-commands.md): install with one line, `kt` and its launcher, sessions that outlive the terminal.
 - [KT in scripts](guides/scripts.md): one task from a shell script, CI, cron or PowerShell, its answer and exit code.
 - [Desktop app](guides/desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
 - [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
 - [Proposals](guides/proposals.md): answer what creatures ask, look at what they hand in and say what to change.
 - [Stickers](guides/stickers.md): send them, let a Gems answer with one, and make a pack of your own.
+- [Voice](guides/voice.md): speak into the message box, with a model of your own computer if you like, and have answers read aloud.
 - [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
 - [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
 

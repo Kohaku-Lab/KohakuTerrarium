@@ -88,4 +88,12 @@ def listeners_of(engine: "Terrarium", graph_id: str, channel: str) -> list[Liste
     return list(found.values())
 
 
-__all__ = ["Listener", "listeners_here", "listeners_of"]
+async def tell_listeners(engine: "Terrarium") -> None:
+    """After a change of who listens: whoever speaks from now on, on any machine, marks a
+    message by who listens now."""
+    link = getattr(engine, "_broadcast_adapter", None)
+    if link is not None:
+        await link.tell_listeners()
+
+
+__all__ = ["Listener", "listeners_here", "listeners_of", "tell_listeners"]

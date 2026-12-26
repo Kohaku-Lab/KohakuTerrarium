@@ -66,7 +66,10 @@ def test_an_invitation_is_listed_used_once_and_taken_back(folder):
         assert client.delete(f"{URL}/{made['guest_id']}").status_code == 200
         refused = client.post("/api/link/join", json={"code": made["code"]})
         assert refused.status_code == 403
-        assert client.delete(f"{URL}/{made['guest_id']}").status_code == 404
+        # It is gone already, which is what was asked for.
+        assert client.delete(f"{URL}/{made['guest_id']}").status_code == 200
+        never = client.delete(f"{URL}/never-there")
+        assert never.status_code == 404 and "never-there" not in never.text
 
         seat = _join(client)
         assert seat["whole_kt"] and seat["cursor"] == {"seq": 1}

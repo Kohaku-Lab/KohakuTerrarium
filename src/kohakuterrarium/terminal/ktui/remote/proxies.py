@@ -38,6 +38,7 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 )
 from kohakuterrarium.terminal.ktui.history.turns import versions_at
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
@@ -114,6 +115,11 @@ class RemoteRouter:
         self._output = output
         if output is not None:
             object.__setattr__(output, "_router", self)
+
+    @property
+    def machine(self) -> str:
+        """The machine that what it asks about is done on; empty for the server's own."""
+        return self.agent.session.home_of(self.agent.creature_id)
 
     @property
     def away_at(self) -> str:
@@ -390,9 +396,10 @@ class RemoteAgent:
         self.session.spawn(self.session.post(self._path(f"promote/{job_id}")))
         return True
 
-    def allow_more(self) -> None:
+    async def allow_more(self) -> bool:
         """Have it go on beyond the limit that ended its turn."""
-        self.session.spawn(self.session.post(self._path("go-on"), {"more": True}))
+        done = await self.session.post(self._path("go-on"), {"more": True})
+        return bool((done or {}).get("going"))
 
     async def set_working_dir(self, path: str) -> None:
         body = await self.session.put(self._path("working-dir"), {"path": path})
@@ -460,6 +467,15 @@ class RemoteAgent:
 
     async def export(self, fmt: str) -> str:
         return await self.session.export(self.config.name, fmt)
+
+    async def session_tree(self) -> dict[str, Any]:
+        """What the session has beside its creatures, as the viewer shows it."""
+        return await self.session.viewed("tree")
+
+    async def session_events(self, name: str, cursor: int | None) -> dict[str, Any]:
+        """A page of the events recorded for ``name``, those after ``cursor``."""
+        after = {} if cursor is None else {"cursor": cursor}
+        return await self.session.viewed("events", agent=name, limit=1000, **after)
 
     def get_system_prompt(self) -> str:
         if not self.system_prompt:
@@ -664,6 +680,7 @@ class RemoteCreature:
         self.bud_of = info.get("bud_of")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
+        self.capabilities = normalize_capabilities(info.get("capabilities"))
         # set while its machine is away
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say

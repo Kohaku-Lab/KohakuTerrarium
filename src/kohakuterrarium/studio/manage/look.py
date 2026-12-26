@@ -1,7 +1,7 @@
 """``kt_look``: what is going on in KT, in as few words as possible."""
 
 import asyncio
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
@@ -26,7 +26,7 @@ from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
-from kohakuterrarium.studio.manage.clock import minute
+from kohakuterrarium.studio.manage.clock import minute, next_at
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.know.settings.show import visible
@@ -51,7 +51,7 @@ from kohakuterrarium.studio.persistence.projects import (
     session_scope,
 )
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
-from kohakuterrarium.studio.persistence.session_index.only import Only
+from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.viewer.exchanges import (
     build_exchanges_payload,
     with_times,
@@ -63,6 +63,8 @@ LISTED = 30
 # How many saved sessions, newest first, are looked through for open questions.
 CLOSED_READ = 500
 LINE = 160
+# So much of an open question a list of sessions has.
+ASKED = 80
 PROBLEM = 400
 PEARLS = "/?open=pearls"
 FOR_USER = " (for the user to decide; what you send to it is kept on its card)"
@@ -141,12 +143,20 @@ async def look(
 
 
 async def glance(
-    service: Any, reach: Reach, caller: Caller, since: float
+    service: Any,
+    reach: Reach,
+    caller: Caller,
+    since: float,
+    earlier: Mapping[str, float],
 ) -> tuple[str, str]:
-    """What runs now, and the saved sessions that something happened in after ``since``."""
+    """What runs now, and the saved sessions that something happened in after ``since``.
+
+    Those of a machine in ``earlier`` count from its time on.
+    """
     views, unknown = await _others(service, caller)
     own = session_name(service, caller.home) if caller.home else ""
-    saved = await asyncio.to_thread(_saved_lines, reach, "", None, own, since)
+    only = Only(since=since, earlier=tuple(sorted(earlier.items())))
+    saved = await asyncio.to_thread(_saved_lines, reach, "", None, own, only)
     return _running(views) + unknown, "\n".join(saved) or "- none"
 
 
@@ -306,8 +316,8 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
         lines += [
-            f"Wakes {one['when']} by itself as long as it runs ({one['id']}), next "
-            f"{minute(one['at'])}: {cut(one['prompt'])}"
+            f"Wakes {one['when']} by itself as long as it runs ({one['id']})"
+            f"{next_at(one['at'])}: {cut(one['prompt'])}"
             for one in member.times
         ]
         said = await member.timed_exchanges(last)
@@ -448,16 +458,13 @@ def _saved_lines(
     search: str,
     project: str | None,
     own: str,
-    since: float | None = None,
+    only: Only = EVERYTHING,
 ) -> list[str]:
-    """The saved sessions that fit, without ``own``, the one the caller lives in.
-
-    With ``since`` only those that something happened in after it.
-    """
+    """The saved sessions that fit, without ``own``, the one the caller lives in."""
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
     marks = marks_now(index, reach.user_id)
-    only, put_away = Only(since=since), []
+    put_away = []
     if not search and marks.hidden:
         rows = index.matching(locations=locations, only=only)
         away = out_of_sight(marks.hidden, rows, ())
@@ -485,7 +492,9 @@ def _saved_lines(
         when = minute(str(row.get("last_active") or ""))
         flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
         marked = "".join(f" ({flag})" for flag, names in flags if row["name"] in names)
-        lines.append(f'{row["name"]} "{title}"{marked}{where} {when}: {about}')
+        asks = [cut(one["text"], ASKED) for one in row.get("questions") or ()]
+        waits = f" [waits for an answer: {'; '.join(asks)}]" if asks else ""
+        lines.append(f'{row["name"]} "{title}"{marked}{where} {when}: {about}{waits}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
     if put_away:

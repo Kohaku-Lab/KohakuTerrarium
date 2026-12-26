@@ -49,6 +49,10 @@ def _session(folder, name, creature, model, tokens):
             {"cost_usd": 2, "covered_usd": 2, "covered_tokens": 9},
             "covered by a subscription ($2.00 if paid by API)",
         ),
+        (
+            {"cost_usd": 0.001, "covered_usd": 0.001, "covered_tokens": 9},
+            "covered by a subscription",
+        ),
         ({"unpriced_tokens": 1500}, "no price known for 1.5k tokens"),
         (
             {

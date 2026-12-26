@@ -14,12 +14,12 @@
       <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.creatures')}`" data-test="inside-add-creature" data-control="session.add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
-    <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
+    <div v-for="row in creatures" :key="row.key" class="kt-row kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
           <CreatureMark :state="row.mark" />
         </span>
-        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0" />
+        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0 max-[239px]:!hidden" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px]" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
@@ -37,7 +37,7 @@
       <LessonEntry v-if="creatures.length > 1" id="channels" :busy="isSessionBusy(ctx.chat)" />
       <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" data-control="session.add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
-    <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
+    <div v-for="row in channels" :key="row.key" class="kt-row kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-channel-${row.name}`" :data-control="`channel.open:${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 text-center font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
         <span class="flex-1 min-w-0">
@@ -49,15 +49,15 @@
     </div>
 
     <h3 class="m-0" :class="HEAD">{{ t("touch.session.tools") }}</h3>
-    <div class="grid grid-cols-2 gap-2 px-3.5">
+    <div class="grid grid-cols-2 max-[299px]:grid-cols-1 gap-2 px-3.5">
       <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" :data-control="{ graph: graph ? null : 'session.graph', canvas: 'session.canvas' }[tool.id]" @click="openTool(tool)">
         <span :class="tool.icon" class="text-[17px] text-warm-500 shrink-0" /><span class="flex-1 min-w-0 truncate">{{ tool.label }}</span
         ><span v-if="tool.count" class="shrink-0 font-mono text-[13px] text-warm-500">{{ tool.count }}</span>
       </button>
     </div>
 
-    <div class="kt-v2-line mt-3 min-h-[52px] flex items-center gap-3 px-4 border-t text-[15.5px] text-warm-800 dark:text-warm-100" data-test="inside-text-size">
-      <span class="i-carbon-text-scale w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0">{{ t("textSize.of", { place: t("textSize.place.chat") }) }}</span
+    <div class="kt-v2-line mt-3 min-h-[52px] flex flex-wrap items-center gap-x-3 px-4 border-t text-[15.5px] text-warm-800 dark:text-warm-100" data-test="inside-text-size">
+      <span class="i-carbon-text-scale w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0 basis-22">{{ t("textSize.of", { place: t("textSize.place.chat") }) }}</span
       ><TextSizeSteps place="chat" />
     </div>
 
@@ -83,6 +83,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { isSessionBusy, rosterPending } from "@/state/sessions/members/creatures"
 import { useContextFill } from "@/features/session/model/status/useUsage"
+import { useLeftRunning } from "@/features/session/model/status/useLeftRunning"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { waitersOf } from "@/state/waiting/asks"
@@ -124,6 +125,7 @@ const live = useGraphLiveStore()
 const conversations = useConversationsStore()
 const { store: drives } = useSessionDrives(ctx)
 const { activeContext } = useContextFill(ctx)
+const leftBehind = useLeftRunning(ctx, { often: false })
 const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 
 const name = title.name
@@ -136,7 +138,7 @@ const graph = computed(() => buildSessions(live.model).find((s) => s.id === ctx.
 const tiles = computed(() => {
   const context = activeContext.value
   return [
-    { id: "jobs", label: t("touch.session.jobs"), value: pending.value ? "–" : Object.keys(chat.runningJobs || {}).length },
+    { id: "jobs", label: t("touch.session.jobs"), value: pending.value ? "–" : Object.keys(chat.runningJobs || {}).length + leftBehind.rows.value.length },
     { id: "drives", label: t("touch.session.drives"), value: drives.loaded ? drives.order.length : "–" },
     { id: "usage", label: t("touch.session.context"), value: context?.maxContext ? `${context.pct}%` : "–", tone: FULL_TONE[context?.tone] },
   ]

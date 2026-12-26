@@ -284,6 +284,21 @@ async def post_rollback(request: Request) -> dict[str, Any]:
     return _result_to_dict(result)
 
 
+@router.post("/restart", dependencies=[Depends(require_operator)])
+async def post_restart(request: Request) -> dict[str, bool]:
+    """End this background server and start the KT that is installed now, with the same
+    options; sessions are saved, and come back as after any restart."""
+    anew = getattr(request.app.state, "start_anew", None)
+    if anew is None or not anew.is_possible():
+        raise HTTPException(
+            409,
+            "Only a server that `kt serve start` or a login started can start the "
+            "installed KT, and only while one is installed",
+        )
+    await asyncio.to_thread(anew)
+    return {"ok": True}
+
+
 @router.post("/check")
 async def post_check(request: Request) -> dict[str, Any]:
     """Probe what would be installed without doing it."""

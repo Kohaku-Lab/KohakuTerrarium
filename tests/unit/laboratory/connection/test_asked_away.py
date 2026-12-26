@@ -8,9 +8,9 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     open_session_rows,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import version_id
-from kohakuterrarium.studio.attach.asked_away import decline_away, find_asked_away
+from kohakuterrarium.studio.attach.asked_away import answer_away, find_asked_away
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
     answers_alone,
@@ -130,7 +130,12 @@ async def test_a_question_waits_on_while_its_machine_is_away(
         assert await _asked(one) == (both, 2)
         await hears(allow())
         await hears(
-            decline_away(one.service, await find_asked_away(one.service, WHICH.id), me)
+            answer_away(
+                one.service,
+                await find_asked_away(one.service, WHICH.id),
+                me,
+                UIReply(WHICH.id, "no"),
+            )
         )
         assert await _asked(one) == ({}, 0)
         assert await find_asked_away(one.service, WHICH.id) is None

@@ -368,10 +368,14 @@ class BrowserDriver(Protocol):
 
     async def new_page(self, timeout: float) -> PageDriver: ...
 
-    async def new_window(
-        self, bounds: tuple[int, int, int, int] | None, timeout: float
-    ) -> PageDriver:
-        """A page in a window of its own, minimized without ``bounds``."""
+    async def new_window(self, timeout: float) -> PageDriver:
+        """A page in a window of its own."""
+
+    async def cookies(self) -> list[dict]:
+        """Every cookie of the browser."""
+
+    async def set_cookies(self, cookies: list[dict]) -> None:
+        """Set ``cookies`` over what the browser has; one that ended is dropped."""
 
     async def passing_cookies(self) -> list[dict]:
         """The cookies the browser forgets when it closes."""

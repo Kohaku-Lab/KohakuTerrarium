@@ -4,10 +4,12 @@ import os
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.open_in_app import shell_executable
 from kohakuterrarium.hosting.installs.installs import KtCommand, kt_commands
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import (
+    lock_path,
     package_releases_dir,
     runtime_dir,
     terminal_dir,
@@ -51,7 +53,13 @@ def other_commands() -> list[KtCommand]:
 def is_shared() -> bool:
     """Whether another KT here uses the same folder."""
     beside_the_app = is_desktop_app() and terminal_dir().exists()
-    return beside_the_app or bool(other_commands())
+    return beside_the_app or _app_is_beside() or bool(other_commands())
+
+
+def _app_is_beside() -> bool:
+    """Whether this KT is the terminal install and the desktop app is here too."""
+    of_the_terminal = is_launcher_install() and not is_desktop_app()
+    return of_the_terminal and shell_executable() is not None
 
 
 def is_desktop_app() -> bool:
@@ -65,9 +73,15 @@ def runtime_parts() -> list[Path]:
     """What the launcher or a package put into the runtime folder, for this KT."""
     folder = runtime_dir()
     if package_install():
-        return [path for path in [package_releases_dir()] if path.exists()]
+        if not package_releases_dir().exists():
+            return []
+        # the updates of another install take the lock too
+        lock = [] if other_commands() else [lock_path()]
+        return [package_releases_dir(), *lock]
     if is_desktop_app() and terminal_dir().exists():
-        return []  # the one-line install runs the same releases
+        return []  # the terminal install runs the same releases
+    if _app_is_beside():
+        return [path for path in [terminal_dir()] if path.exists()]
     if not is_launcher_install():
         # the rest of a one-line install whose commands are gone
         in_use = any(one.wrapped and not one.package for one in other_commands())

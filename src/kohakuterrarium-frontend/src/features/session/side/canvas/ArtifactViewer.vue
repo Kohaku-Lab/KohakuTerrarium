@@ -1,9 +1,9 @@
 <template>
   <CanvasWidgetView v-if="viewer === 'widget'" :store="ctx.chat" :canvas="canvas" :event-id="artifact.content" />
   <InlineUiBlock v-else-if="viewer === 'ktui' && !source" :source="artifact.content" fill @say="(text) => sayToChat(ctx.chat, text)" />
-  <div v-else class="h-full min-h-0 overflow-auto" :class="viewer === 'image' ? 'flex items-center justify-center bg-warm-100 dark:bg-warm-950 p-4' : ''">
-    <img v-if="viewer === 'image'" :src="picture" :alt="artifact.name" class="max-w-full max-h-full object-contain rounded shadow-sm" />
-    <AppFrame v-else-if="viewer === 'html' && !source" ref="frame" :html="artifact.content" :title="artifact.name" :bar="false" bridge fill />
+  <PictureView v-else-if="viewer === 'image'" :key="artifact.id" :src="picture" :name="artifact.name" />
+  <div v-else class="h-full min-h-0 overflow-auto">
+    <AppFrame v-if="viewer === 'html' && !source" ref="frame" :html="artifact.content" :title="artifact.name" :bar="false" bridge fill />
     <div v-else-if="viewer === 'markdown' && !source" class="px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200" :style="textZoom('canvas')"><MarkdownRenderer :content="artifact.content" /></div>
     <div v-else class="px-3 py-2 kt-text-caption" :style="textZoom('canvas')"><MarkdownRenderer :content="fenced" /></div>
   </div>
@@ -14,6 +14,7 @@ import { computed, ref } from "vue"
 
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import AppFrame from "@/features/pageFrame/AppFrame.vue"
+import PictureView from "@/features/pictures/PictureView.vue"
 import CanvasWidgetView from "@/features/chat/widgets/CanvasWidgetView.vue"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { sayToChat } from "@/features/chat/widgets/ktui/live/sayMessage.js"

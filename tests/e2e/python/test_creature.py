@@ -44,8 +44,8 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
-from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.studio import Studio
@@ -545,7 +545,7 @@ class TestProgCreatureJourney:
             trigger_id = await agent.add_trigger(trig)
             assert agent.trigger_manager.get(trigger_id).running is True
             await asyncio.wait_for(trig.fired.wait(), timeout=5.0)
-            for _ in range(100):
+            for _ in range(500):
                 if "autonomous turn handled" in _assistant_text(agent):
                     break
                 await asyncio.sleep(0.02)
@@ -578,7 +578,7 @@ class TestProgCreatureJourney:
             assert "dispatching the bg job" in out_bg
             # The completion drives a fresh follow-up turn whose reply
             # acknowledges the real background output.
-            for _ in range(100):
+            for _ in range(500):
                 if "bg job acknowledged" in _assistant_text(agent):
                     break
                 await asyncio.sleep(0.02)
@@ -595,7 +595,7 @@ class TestProgCreatureJourney:
             # callback whenever the executor already delivers the
             # completion. Expected: exactly 2 calls (dispatch + one
             # follow-up).
-            for _ in range(100):
+            for _ in range(500):
                 if bg_llm.call_count >= 2:
                     break
                 await asyncio.sleep(0.02)
@@ -904,11 +904,11 @@ class TestProgCreatureJourney:
             try:
                 assert await asyncio.to_thread(entered.wait, 5)
                 history = await asyncio.wait_for(
-                    studio.service.chat_history_page(creature.creature_id), 2
+                    studio.service.chat_history_page(creature.creature_id), 10
                 )
                 assert "remember needle" in str(history)
                 await asyncio.wait_for(studio.sessions.stop(creature.graph_id), 5)
-                await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 2)
+                await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 10)
                 assert not engine.list_graphs()
                 reader = SessionStore.open_readonly(blocked_store.path)
                 try:

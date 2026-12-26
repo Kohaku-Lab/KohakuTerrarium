@@ -11,14 +11,14 @@ from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.media.reference import session_media_scope
 from kohakuterrarium.llm.recovery.recordings import RecordingRefused
 from kohakuterrarium.llm.recovery.status import observe_model_recovery
-from kohakuterrarium.llm.stream.signs import Sign, observe_signs
+from kohakuterrarium.llm.stream.signs import Again, Sign, observe_signs
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.utils.limits import Limits, under
 
 
-def _unheard(sign: Sign) -> None:
+def _unheard(sign: Sign | Again) -> None:
     """Nobody follows how long this request takes."""
 
 

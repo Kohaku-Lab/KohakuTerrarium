@@ -19,7 +19,8 @@ from pathlib import Path
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.paths import scheme_site_dirs
-from kohakuterrarium.packages.libraries.missing import listed_in, missing_among
+from kohakuterrarium.packages.libraries.missing import accepts, missing_among
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.libraries.state import (
     found_all,
     is_wanting,
@@ -27,7 +28,7 @@ from kohakuterrarium.packages.libraries.state import (
     state_file,
 )
 from kohakuterrarium.packages.locations import get_package_root, is_local_project
-from kohakuterrarium.packages.manifest import _install_python_deps, _load_manifest
+from kohakuterrarium.packages.manifest import _install_python_deps, named_libraries
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -74,16 +75,18 @@ def bring_back(
 
 def _look(tell: Callable[[list[str]], None] | None) -> dict[str, str]:
     importlib.invalidate_caches()
+    # What another process of KT has installed is not missing.
+    see_new_libraries()
     unwanted = left_out()
-    declared = {
+    asked = {
         name: (root, needs)
         for name, root in _package_roots()
-        if str(root) not in unwanted and (needs := list(_declared(root)))
+        if str(root) not in unwanted and (needs := list(declared(root)))
     }
     useless = _built_for_another_python()
     lacking = {
         name: root
-        for name, (root, needs) in declared.items()
+        for name, (root, needs) in asked.items()
         if useless or any(_is_missing(need) for need in needs)
     }
     if lacking and tell is not None:
@@ -112,22 +115,22 @@ def _package_roots() -> Iterator[tuple[str, Path]]:
             yield package["name"], root
 
 
-def _declared(root: Path) -> Iterator[str]:
+def declared(root: Path) -> Iterator[str]:
     """What a package asks pip for, one requirement or pip option each."""
     try:
-        yield from map(str, _load_manifest(root).get("python_dependencies") or [])
+        yield from named_libraries(root)
     except PackageError:
         # The list of packages says that it cannot be read.
-        pass
-    yield from listed_in(root / "requirements.txt")
+        return
 
 
 def lacking(root: Path) -> list[str]:
-    """The libraries that the package at ``root`` names and this Python does not have.
+    """The libraries that the package at ``root`` names and this Python does not have, or
+    in another version.
 
     What only pip can read, such as an address, is not among them.
     """
-    return missing_among(_declared(root))
+    return missing_among(declared(root))
 
 
 def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = None):
@@ -143,6 +146,9 @@ def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = Non
     try:
         found = importlib.metadata.distribution(requirement.name)
     except importlib.metadata.PackageNotFoundError:
+        return True
+    # What the libraries say of each other is the business of pip.
+    if seen is None and not accepts(requirement, found):
         return True
     seen = set() if seen is None else seen
     key = (requirement.name, *sorted(requirement.extras))
@@ -200,4 +206,4 @@ def _one_process() -> Iterator[None]:
         lock.__exit__()
 
 
-__all__ = ["bring_back", "lacking"]
+__all__ = ["bring_back", "declared", "lacking"]

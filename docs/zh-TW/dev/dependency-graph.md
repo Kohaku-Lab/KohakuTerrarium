@@ -9,8 +9,7 @@ tags:
 
 # 相依規則
 
-這個套件有嚴格的單向匯入規範。此規範由慣例維持，並由
-`scripts/dep_graph.py` 驗證。執行期相依循環目前是零；請繼續維持。
+這個套件有嚴格的單向匯入規範。此規範由慣例維持，並由 `scripts/dep_graph.py` 驗證。執行期相依循環目前是零；請繼續維持。
 
 ## 規則
 
@@ -26,15 +25,15 @@ tags:
 | cli | `cli` | 指令 kt。 |
 | programs | `serving` | 實際執行的伺服器與視窗。 |
 | faces | `terminal`, `api` | 人或瀏覽器看到的部分。 |
-| machines | `machines`, `mcp_server` | 在另一台機器上、以及為外部程式回答的部分。 |
+| machines | `machines`, `mcp_server` | 在另一台電腦上、以及為外部程式回答的部分。 |
 | studio | `studio`, `package_check`, `compose`, `validate`, `testing` | 管理整個 KT，以及 engine 之上的 Python 介面。 |
 | terrarium | `terrarium` | graph 中的生物。 |
-| hosting | `hosting`, `packaging` | 作為 KT 住處的這台電腦：程序、安裝、通道。 |
+| hosting | `hosting`, `packaging` | 作為 KT 住處的這台電腦：process、安裝、通道。 |
 | assembly | `bootstrap`, `external`, `core/agent`, `session/resume`, `plugins_context` | 由各部分組成的生物。 |
-| builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、子代理、外掛與指令。 |
-| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物運行所依賴的部分；這些套件可以互相匯入。 |
-| wire | `laboratory` | 機器之間的連線。 |
-| llm | `llm` | 模型與它們的提供者。 |
+| builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、sub-agent、外掛與指令。 |
+| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物執行所依賴的部分；這些套件可以互相匯入。 |
+| wire | `laboratory` | 電腦之間的連線。 |
+| llm | `llm` | 模型和它們的供應商。 |
 | pieces | `looks`, `skill_docs`, `parsing`, `screen`, `builtin_skills`, `packages`, `browser`, `computer` | 各是一種能力，可單獨使用。 |
 | utils | `utils` | 沒有自己主題的工具。 |
 | ground | `errors`, `link`, `launcher` | 獨立；其他程式與安裝器不需要其餘部分就能使用。 |
@@ -50,10 +49,12 @@ tags:
 這些規則服務三個目標：
 
 1. **沒有循環。** 循環會導致初始化順序脆弱、部分匯入錯誤，以及在啟動時容易出問題的匯入期副作用。
-2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 Agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
-3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你能預期變更的爆炸半徑。
+2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
+3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你知道一次修改會影響到哪裡。
 
 `core/__init__.py` 使用模組層級的 `__getattr__` 做延遲的公開匯出。函式內匯入要在 dep-graph allowlist 說明理由，而不是用來繞過循環。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。
+
+好幾個 thread 同時需要這樣的模組時，一次只由一個 thread 來 import。模組名稱要到 KT 執行時才組得出來的情況，以及套件裡按需載入各部分的 `__getattr__`，請用同一個檔案的 `import_module`，不要用 `importlib` 的：兩個 thread 在同一刻分別 import 套件和它裡面的模組，最後會出現 `_DeadlockError`。
 
 ## 工具：`scripts/dep_graph.py`
 
@@ -64,6 +65,14 @@ tags:
 - **in-function**：函式內匯入。預設/循環視圖會包含這些邊，以便找出隱藏循環；`--module-only` 只看頂層匯入。
 
 import hygiene lint 會根據 stdlib、必要依賴、可選依賴、平台限定模組與 `scripts/dep_graph_allowlist.json` 來分類函式內匯入。每個 allowlist 條目都要寫明 reason。
+
+### 別人的模組
+
+原始碼裡匯入、用 `deferred` 延後或用 `import_module` 載入的每個第三方模組，在 `pip install kohakuterrarium` 之後都必須存在，否則 KT 必須知道它可能不在。由 `pyproject.toml` 決定：
+
+- **一定在**：列在 `dependencies`，適用於所有系統，Android 應用也保留。
+- **可能不在**：在某個 extra 裡、`dependencies` 中只給部分系統、被 `packaging/android/postcreate.py` 去掉，或來自別處（腳本裡的 `FROM_ELSEWHERE` 寫明來源）。它要在 `try`/`except ImportError` 或函式裡匯入。任何模組的頂層匯入都不能一路走到它，只有 `PARTS_FOR` 裡的部分例外，例如 `terminal/ktui`。
+- **不允許**：哪裡都沒列，或只在 `dev` 裡；使用者沒有 `dev`。
 
 ### 指令
 

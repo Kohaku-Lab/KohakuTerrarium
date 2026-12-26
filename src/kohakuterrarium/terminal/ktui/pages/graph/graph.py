@@ -6,11 +6,11 @@ import time
 from typing import TYPE_CHECKING
 
 from kohakutui import Event
-from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Pane, Stack, Text
+from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Stack, Text
 
 from kohakuterrarium.terminal.ktui.around.looks import Beside, change_look
+from kohakuterrarium.terminal.ktui.frame.areas import ABOUT, is_narrow
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
-from kohakuterrarium.terminal.ktui.frame.widths import about_columns, is_narrow
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.keys.stack import MAIN, Place
 from kohakuterrarium.terminal.ktui.pages.graph import facts
@@ -18,6 +18,7 @@ from kohakuterrarium.terminal.ktui.pages.graph import picture
 from kohakuterrarium.terminal.ktui.pages.graph.budding import (
     become_two,
     bud_of,
+    may_become_two,
     take_back,
 )
 from kohakuterrarium.terminal.ktui.pages.graph.edits import GraphEdit
@@ -86,7 +87,6 @@ class GraphPage:
         if self.shown:
             self.shown = False
             self._name(False)
-            self._pane.update(hidden=True)
             self._below.update(hidden=True)
 
     def resized(self) -> None:
@@ -105,11 +105,6 @@ class GraphPage:
         if self._matrix is not None:
             (self._field if self.naming else self._matrix).focus()
 
-    def beside(self, columns: int) -> int:
-        """The columns the words take, with their divider and a column of air."""
-        taken = about_columns(columns)
-        return taken + 2 if taken else 0
-
     def place(self) -> Place:
         return Place(page=GRAPH, area=NAME if self.naming else MAIN)
 
@@ -122,20 +117,15 @@ class GraphPage:
         self._matrix = cell.add(Matrix(report_cursor=True))
         self._legend = self._doc.add(Text("", tone="muted"))
         self._session = Sections(self._doc)
-        self._pane = app.panels.add(
-            Pane(side="right", min=30, width=42, background=FRAME)
-        )
-        self._sentence = self._pane.add(Text("", bold=True))
-        self._picture = Beside(self.shell, self._pane)
-        self._about = Sections(self._pane, gap=True)
+        words = app.area(ABOUT).update(background=FRAME)
+        self._sentence = words.add(Text("", bold=True))
+        self._picture = Beside(self.shell, words)
+        self._about = Sections(words, gap=True)
         self._below = app.live.add(Stack([Divider()]))
         self._brief = [self._below.add(Text("", bold=True)), self._below.add(Text(""))]
 
     def _lay_out(self) -> None:
-        columns = self.shell.size[0]
-        narrow = is_narrow(columns)
-        self._pane.update(hidden=narrow, width=about_columns(columns) or None)
-        self._below.update(hidden=not narrow)
+        self._below.update(hidden=not is_narrow(self.shell.size[0]))
         self._told = ()
 
     # -- content --------------------------------------------------------
@@ -226,7 +216,7 @@ class GraphPage:
                 can |= {"model", "before", "stop" if runs(entry) else "start"}
             if absence_of(entry.creature) is None:
                 can.add("look")
-                if guest_of(entry.creature) is None:
+                if may_become_two(entry.creature):
                     can.add("two")
                 if bud_of(entry.creature) is not None:
                     can.add("back")

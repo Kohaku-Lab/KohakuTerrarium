@@ -13,6 +13,7 @@ real provider is asked for. Needs the built page, Playwright and a Chromium, as
 """
 
 import pytest
+from playwright.sync_api import expect
 
 from tests.e2e._kt import Kt
 from tests.helpers.models.fake_model_server import fake_model_server
@@ -25,6 +26,13 @@ DEFAULT = "/api/settings/default-model"
 EFFORTS = {
     level: {"extra_body.reasoning_effort": level} for level in ("low", "medium", "high")
 }
+
+# The options of a model that are seen on the button of the model menu.
+OPTIONS_SHOWN = """(pill) => [...pill.querySelectorAll('.model-pill-options, .model-pill-options-short')]
+    .filter((one) => one.getClientRects().length)
+    .map((one) => one.textContent.trim()).join()"""
+NAME_CUT = """(pill) => [...pill.querySelectorAll('[data-test=model-pill-name] span')]
+    .some((one) => one.scrollWidth > one.clientWidth)"""
 
 
 def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, browser):
@@ -88,7 +96,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"{server.url}/?open=settings/models")
         chosen = page.locator("[data-place=default-model] .model-pill")
-        chosen.get_by_text("context=64k, reasoning=high").wait_for(timeout=SHOWN)
+        chosen.get_by_text("Context 64k · Reasoning high").wait_for(timeout=SHOWN)
         chosen.click()
         menu = choose("low", "32k")
         menu.get_by_role("button", name="Use this model").click()
@@ -103,11 +111,41 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         choose("medium").get_by_role("button", name="Switch", exact=True).click()
         menu.wait_for(state="hidden", timeout=SHOWN)
         is_default("acme/think@context=32k,reasoning=low")
+        # In a narrow row first the titles of the options give way, then the options; the name of the model does not.
+        pill = page.locator("[data-test=v2-composer-model] .model-pill")
+        for width, options in (
+            (760, "Reasoning medium · Context 32k"),
+            (700, "medium · 32k"),
+            (250, ""),
+        ):
+            page.locator("[data-test=v2-chat-column-host]:visible").evaluate(
+                "(e, width) => Object.assign(e.style, {flex: 'none', width})",
+                f"{width}px",
+            )
+            wait_until_sync(
+                lambda: pill.evaluate(OPTIONS_SHOWN) == options,
+                what=f"{options or 'no options'} at {width}",
+            )
+            assert not pill.evaluate(NAME_CUT)
         page.locator("[data-test=v2-composer-model] .model-pill").click()
+        for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
+        expect(for_new).not_to_be_checked()
         menu.locator("[data-test=model-for-new]").click()
         menu.get_by_role("button", name="Save", exact=True).click()
         is_default("acme/think@context=32k,reasoning=medium")
         starts_with("medium", 32_000)
+        # Opened again it tells the truth, also of another choice; a press says why it stays.
+        menu.wait_for(state="hidden", timeout=SHOWN)
+        page.locator("[data-test=v2-composer-model] .model-pill").click()
+        expect(for_new).to_be_checked(timeout=SHOWN)
+        menu.locator("[data-test=model-for-new]").click()
+        menu.locator("[data-test=model-for-new-stays]").wait_for()
+        expect(for_new).to_be_checked()
+        choose("low")
+        expect(for_new).not_to_be_checked()
+        menu.get_by_role("button", name="Cancel", exact=True).click()
+        menu.wait_for(state="hidden", timeout=SHOWN)
+        is_default("acme/think@context=32k,reasoning=medium")
 
         # Written by hand: the short form is read in full, a wrong option is told.
         file = kt.home / "kt" / "llm_profiles.yaml"
@@ -126,7 +164,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             page.goto(f"{server.url}/?open=settings/models")
 
         write("high")
-        chosen.get_by_text("reasoning=high").wait_for(timeout=SHOWN)
+        chosen.get_by_text("Reasoning high").wait_for(timeout=SHOWN)
         starts_with("high", 128_000)
         write("reasoning=huge")
         gone = page.get_by_text("does not have this option any more")

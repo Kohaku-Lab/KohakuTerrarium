@@ -186,6 +186,8 @@ export function historyRow(session, t = null) {
     status: sessionStatus(session),
     // What else has it open, in every language.
     openIn: session?.open_in || null,
+    // the port of the KT it ran in, which alone brings it back
+    ofPort: session?.of_port || null,
     notBack: notBackIn(session),
     gemId,
     // The machine whose own part this is, when the session went on on another one.

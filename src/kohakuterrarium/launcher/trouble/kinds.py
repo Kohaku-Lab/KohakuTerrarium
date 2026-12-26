@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 from kohakuterrarium.launcher._lock import LockBusy
 from kohakuterrarium.launcher.downloader import DownloadError
-from kohakuterrarium.launcher.feeds import FeedError
+from kohakuterrarium.launcher.feeds import FeedError, NotOfferedError, OtherPythonError
 from kohakuterrarium.launcher.outside.told import (
     NOT_ALLOWED,
     PROXY,
@@ -32,6 +32,8 @@ _IN_THE_WAY = {
 
 # troubles of the computer: another way to get a release meets them as well
 OF_THE_COMPUTER = (words.DISK_FULL, words.NOT_WRITABLE)
+# troubles of the list of versions, which say nothing about what is installed here
+OF_THE_LIST = (words.NO_LIST, words.NOT_OFFERED)
 
 
 def _causes(error: BaseException | None) -> Iterator[BaseException]:
@@ -54,9 +56,15 @@ def trouble_of(error: BaseException) -> str:
             in_use = getattr(cause, "winerror", None) in _IN_USE
             if cause.errno in _REFUSED and not in_use:
                 return words.NOT_WRITABLE
-    unreachable = isinstance(error, FeedError) and error.__cause__ is not None
-    if unreachable or isinstance(error, DownloadError):
-        return words.NO_DOWNLOAD
+    match error:
+        case OtherPythonError():
+            return words.NO_RELEASE
+        case NotOfferedError():
+            return words.NOT_OFFERED
+        case FeedError() if not isinstance(error.__cause__, OSError):
+            return words.NO_LIST
+        case FeedError() | DownloadError():
+            return words.NO_DOWNLOAD
     return words.NO_RELEASE
 
 
@@ -68,4 +76,4 @@ def said(trouble: str, package: PackageInstall | None = None) -> str:
     return words.say(trouble, site=SITE, folder=str(runtime_dir()))
 
 
-__all__ = ["OF_THE_COMPUTER", "said", "trouble_of"]
+__all__ = ["OF_THE_COMPUTER", "OF_THE_LIST", "said", "trouble_of"]

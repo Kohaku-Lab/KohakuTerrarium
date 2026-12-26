@@ -24,12 +24,14 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import version_id
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terminal.ktui.history.turns import is_open
 from kohakuterrarium.terminal.ktui.pages.graph.picture import resting
 from kohakuterrarium.terminal.ktui.remote import servers
 from kohakuterrarium.terminal.ktui.remote.absence import absence_in, absence_of
 from kohakuterrarium.terminal.ktui.remote.errors import NotRunning
 from kohakuterrarium.terminal.ktui.remote.proxies import RemoteCreature
 from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -184,6 +186,47 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         assert (await http.get(f"{at}/far/input")).json()["answers"] == []
 
 
+async def test_a_turn_that_goes_on_while_the_line_breaks_for_a_moment_is_still_open(
+    tmp_path, monkeypatch
+):
+    """Else ktui draws the call that runs as one that has no result."""
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _page(lambda: one.service) as http,
+    ):
+        lead = await one.service.add_creature(
+            AgentConfig(name="lead"), is_privileged=True
+        )
+        there = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        far = one.engine.get_creature(there.creatures[0]["creature_id"])
+        far.is_privileged, far.parent_creature_id = False, lead.creature_id
+        await one.service.list_creatures()
+        await one.service.group.kin.settled()
+        far.agent.llm = far.agent.controller.llm = slow = ScriptedLLM(
+            [ScriptEntry("word " * 40, delay_per_chunk=0.1, chunk_size=5)]
+        )
+        session = RemoteSession("http://kt", lead.graph_id)
+        await session.http.aclose()
+        session.http = http
+        await session.open()
+        shown = session.creatures[far.creature_id]
+        turn = asyncio.create_task(far.run("count", timeout=30))
+        await wait_until(lambda: slow.call_count)
+        # As with a socket to the host, which stays up all the time.
+        session.connected = True
+        await one.leave()
+        await session.refresh_creatures()
+        assert absence_of(shown) is not None
+        await one.come_back()
+        await one.service.list_creatures()
+        await session.refresh_creatures()
+        assert absence_of(shown) is None and not turn.done()
+        assert is_open(shown.agent)
+        turn.cancel()
+
+
 async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeypatch):
     """Also of a server that was started again meanwhile."""
     async with (
@@ -218,7 +261,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         await terminal.open()
         assert [c.name for c in terminal.creatures.values()] == ["far"]
         await open_one.refresh_creatures()
-        assert _marks(shown) == {("○", "running", "idle")}
+        assert _marks(shown) == {("◯", "running", "idle")}
 
 
 async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
@@ -249,7 +292,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         attached.http = http
         shown = RemoteCreature(attached, {"creature_id": "far", "name": "far"})
         attached.creatures["far"] = shown
-        assert _marks(shown) == {("○", "running", "idle")}
+        assert _marks(shown) == {("◯", "running", "idle")}
         said = []
         attached.on_state = lambda _level, text: said.append(text)
         for _ in range(2):

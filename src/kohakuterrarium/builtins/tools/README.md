@@ -17,7 +17,7 @@ stay at the top level.
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
 | `web/`                       | `web_fetch` (`page/`: the page itself, an empty browser, the reader service; or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |
-| `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_preview`                                                      |
+| `media/`                     | `image_gen` (its model: `chosen`), `video_gen`, `canvas_preview`                                                  |
 | `browser/`, `computer/`, `view/` | the tools of the plugins of these names: `browser_*`, `computer_look` / `computer_do`, `adjust_view` |
 | `canvas/`                    | `canvas` (`tool`): its arguments and former ones (`call`), `page`, `picture`, allowed `hosts`                     |
 | `python.py`                  | `python`: subprocess python execution                                                                             |
@@ -58,7 +58,7 @@ No tool imports another tool's implementation except `multi_edit` and
 - Web tools degrade gracefully when `ddgs` or a browser is
   not there; they log a warning and return a
   useful `ToolResult.error`.
-- Setup-able triggers (`add_timer`, `watch_channel`, `add_schedule`) are
+- Setup-able triggers (`add_timer`, `watch_channel`, `add_schedule`, `add_happening`) are
   not defined here; they come from
   `modules/trigger/callable.py:CallableTriggerTool` wrapping each
   `universal = True` trigger class. A creature opts in per-entry with

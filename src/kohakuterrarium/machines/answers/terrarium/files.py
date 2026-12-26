@@ -242,7 +242,7 @@ class TerrariumFilesAdapter:
             )
         async with aiofiles.open(target, "rb") as f:
             data = await f.read()
-        # APP msgpack payloads cannot carry raw bytes, so encode them as base64.
+        # A machine with kohakuvault before 1.4.1 reads no raw bytes, so send base64.
         return {"bytes_b64": _b64encode(data), "sha256": _hash_bytes(data)}
 
     async def _op_write(self, body: dict[str, Any]) -> dict[str, Any]:

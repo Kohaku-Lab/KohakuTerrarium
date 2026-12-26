@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import pytest
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
@@ -178,14 +179,15 @@ def _said(url: str, session_id: str) -> list:
     return [e["content"] for e in events if e["type"] in kinds]
 
 
-async def _until_said(url: str, session_id: str, count: int) -> list:
-    """The same once it is ``count`` things."""
+async def _until(read: Callable[[str, str], list], url: str, sid: str, count: int):
+    """What ``read`` gives once it is ``count`` things. The terminal runs in this loop, so
+    the server is asked beside it."""
     for _ in range(100):
-        said = await asyncio.to_thread(_said, url, session_id)
-        if len(said) >= count:
+        found = await asyncio.to_thread(read, url, sid)
+        if len(found) >= count:
             break
         await asyncio.sleep(0.2)
-    return said
+    return found
 
 
 def _posted(url: str, session_id: str) -> list[str]:
@@ -297,6 +299,7 @@ def _what_attach_says(*args: str) -> str:
     return (ended.stdout + ended.stderr).decode()
 
 
+@pytest.mark.timeout(180)
 def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     monkeypatch, tmp_path, capsys
 ):
@@ -328,6 +331,7 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
     assert "last words" in left
 
 
+@pytest.mark.timeout(180)
 def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
     """A command of the user, a choice in a widget, typed answers to questions and a call
     that goes to the background while the line is gone; then another client writes, has a
@@ -482,7 +486,7 @@ async def _story(
     await terminal.shows("› first words", "› second words")
     assert "did not arrive" not in terminal.screen
     said = ["hello", "change it", "first words", "second words"]
-    assert await _until_said(url, session_id, 4) == said
+    assert await _until(_said, url, session_id, 4) == said
 
     road.cut()
     terminal.line("third words")
@@ -492,7 +496,7 @@ async def _story(
     terminal.line("posted once")
     await terminal.shows("connection lost")
     road.mend()
-    await wait_until(lambda: _posted(url, session_id), what="the post")
+    assert await _until(_posted, url, session_id, 1) == ["posted once"]
     await terminal.hides("not sent yet")
     await terminal.goes_to("alice")
     await terminal.shows("› third words")
@@ -529,7 +533,7 @@ async def _story(
     terminal.keys("tab")
     await terminal.shows("> compare with @two.txt")
     terminal.keys("enter")
-    *before_it, parts = await _until_said(url, session_id, 6)
+    *before_it, parts = await _until(_said, url, session_id, 6)
     assert before_it == said
     await terminal.shows("› compare with @two.txt", "⎘ report.pdf")
     paths = [
@@ -638,11 +642,14 @@ async def _together(
     await terminal.shows("now it is done")
 
     # what the server does not have yet does not stand between the words of others
-    road.cut(words_only=True)
-    terminal.line("my words")
-    await terminal.shows("not sent yet · my words")
-    await other.does("input", content="your words", event_id="the-words-of-others")
-    await terminal.shows("heard: your words")
+    with pytest.MonkeyPatch.context() as patient:
+        # A server that is quiet for a moment is not given up: no words get there to ask it.
+        patient.setattr(remote, "GIVE_UP_AFTER", 60.0)
+        road.cut(words_only=True)
+        terminal.line("my words")
+        await terminal.shows("not sent yet · my words")
+        await other.does("input", content="your words", event_id="the-words-of-others")
+        await terminal.shows("heard: your words")
     assert "› my words" not in terminal.screen
     road.mend()
     await terminal.shows("heard: my words")
@@ -661,7 +668,7 @@ async def _together(
 
     # each finds the name that the other gave
     terminal.line("/rename named here")
-    for _ in range(100):
+    for _ in range(200):
         if await other.title() == "named here":
             break
         await asyncio.sleep(0.05)
@@ -686,7 +693,7 @@ async def _together(
         "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
     )
     other.name = "anna"
-    await terminal.shows("○ anna")
+    await terminal.shows("◯ anna")
     await terminal.goes_to("anna")
     await terminal.shows("message anna")
     terminal.line("is it you")

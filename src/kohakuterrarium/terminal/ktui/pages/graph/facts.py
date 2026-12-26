@@ -9,7 +9,13 @@ import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.terminal.ktui.format import clock, headed, one_line, tokens
+from kohakuterrarium.terminal.ktui.format import (
+    clock,
+    headed,
+    one_line,
+    said_line,
+    tokens,
+)
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.history.spent import money
 from kohakuterrarium.terminal.ktui.pages.graph import growth
@@ -19,7 +25,7 @@ from kohakuterrarium.terminal.ktui.pages.graph.picture import state
 from kohakuterrarium.terminal.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.terminal.ktui.pages.sections import Section
 from kohakuterrarium.terminal.ktui.pages.work.memory import notes_in
-from kohakuterrarium.terminal.ktui.remote.absence import absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import absence_of, machine_of
 from kohakuterrarium.terminal.ktui.words import many, say
 
 if TYPE_CHECKING:
@@ -117,9 +123,9 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
         parts = [entry.view.name, state(shell, entry)[2]]
         if (away := absence_of(entry.creature)) is not None:
-            parts += [say("on {machine}", machine=away.machine)] + (
-                [away.later] if away.later else []
-            )
+            if away.machine != HOST_NODE:
+                parts.append(say("on {machine}", machine=away.machine))
+            parts += [away.later] if away.later else []
         elif guest_of(entry.creature) is not None:
             parts.append(say(OUTSIDE))
         else:
@@ -177,7 +183,9 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     entry = shell.entries[cid]
     if (away := absence_of(entry.creature)) is not None:
-        rows = [(say("state"), str(away)), (say("machine"), away.machine)]
+        rows = [(say("state"), str(away))]
+        if away.machine != HOST_NODE:
+            rows.append((say("machine"), away.machine))
         rows += [(say("then"), away.later)] if away.later else []
         rows += [(say("reason"), away.failed)] if away.failed else []
         return rows + _wired(team, cid) + _origin(shell, team, cid)
@@ -221,8 +229,8 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 
 def _machine(entry: Any) -> Rows:
     """Where it runs, when that is not the server itself."""
-    home = getattr(entry.creature, "home", HOST_NODE)
-    return [] if home == HOST_NODE else [(say("machine"), home)]
+    machine = machine_of(entry.creature)
+    return [(say("machine"), machine)] if machine else []
 
 
 def _wired(team: Team, cid: str) -> Rows:
@@ -283,7 +291,7 @@ def _latest(shell: "KtuiShell", team: Team) -> Rows:
             found.append((_when(message.timestamp), name, message))
     found.sort(key=lambda f: f[0], reverse=True)
     return [
-        (f"{at:%H:%M} {m.sender} → #{name}", one_line(_text(m.content), 200))
+        (f"{at:%H:%M} {m.sender} → #{name}", said_line(_text(m.content), 200))
         for at, name, m in found[:LATEST]
     ]
 

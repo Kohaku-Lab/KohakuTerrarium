@@ -8,15 +8,15 @@ export default {
     "btw.reopen": "Reopen:",
   },
   "zh-TW": {
-    "btw.title": "順便問一下",
-    "btw.from": "來自 {name} · 當時的上下文",
+    "btw.title": "順便問",
+    "btw.from": "來自 {name} · 當時的 context",
     "btw.about": "這是獨立的對話。關閉視窗不會停止它，也不會把回答送回原本的聊天。",
     "btw.reopen": "重新開啟：",
   },
   "zh-CN": {
     "btw.title": "顺便问一下",
     "btw.from": "来自 {name} · 当时的上下文",
-    "btw.about": "这是独立的对话。关闭窗口不会停止它，也不会把回答送回原来的聊天。",
+    "btw.about": "这是单独的顺便问。关闭窗口不会停止它，也不会把回答送回原来的聊天。",
     "btw.reopen": "重新打开：",
   },
   ja: {

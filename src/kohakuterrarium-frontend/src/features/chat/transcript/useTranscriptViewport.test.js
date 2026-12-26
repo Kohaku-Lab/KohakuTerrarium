@@ -235,6 +235,8 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
     for (let i = 0; i < 24; i += 1) await settle()
     expect(el.scrollTop).toBe(1640)
 
+    s.viewport.handlers.onTouchStart({ touches: [{ clientY: 100 }] })
+    s.viewport.handlers.onTouchMove({ touches: [{ clientY: 110 }] })
     el.scrollTop = 1630
     s.viewport.handlers.onScroll()
     await settle()
@@ -246,6 +248,48 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
     await settle()
     await more(4)
     expect(el.scrollTop).toBe(1720)
+    s.wrapper.unmount()
+  })
+})
+
+describe("useTranscriptViewport and a view at the end that moves up a little", () => {
+  async function open() {
+    const s = setup()
+    const el = fakeViewport()
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (value) => (top = Math.min(value, el.scrollHeight - el.clientHeight)),
+    })
+    el.contains = () => true
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 24; i += 1) await settle()
+    return { s, el }
+  }
+
+  it.each([
+    ["is written on", 30],
+    ["stands still", 0],
+  ])("goes back while a text %s that was lower for a moment", async (_, grown) => {
+    const { s, el } = await open()
+    Object.assign(el, { scrollTop: 1574, scrollHeight: 2000 + grown })
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect([el.scrollTop, s.viewport.isNearBottom.value]).toEqual([1600 + grown, true])
+    s.wrapper.unmount()
+  })
+
+  const on = (name, more) => Object.assign(new Event(name, { bubbles: true }), more)
+  it.each([
+    ["the middle button", [on("pointerdown", { button: 1 }), on("pointerup", { button: 1 })]],
+    ["Tab", [on("keydown", { key: "Tab" }), on("focusin")]],
+  ])("lets a reader go who moved it with %s", async (_, sign) => {
+    const { s, el } = await open()
+    for (const event of sign) document.body.dispatchEvent(event)
+    el.scrollTop = 1574
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect([el.scrollTop, s.viewport.isNearBottom.value]).toEqual([1574, false])
     s.wrapper.unmount()
   })
 })
@@ -276,6 +320,29 @@ describe("useTranscriptViewport and a reader who turns to the end of a growing a
     return { s, el, scrollTo }
   }
 
+  it("lets go of the end for a small turn of the wheel that a busy page draws late", async () => {
+    const s = setup()
+    const el = Object.assign(fakeViewport(), { contains: () => false, children: [] })
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (to) => (top = Math.min(to, el.scrollHeight - el.clientHeight)),
+    })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(top).toBe(1600)
+    const at = performance.now()
+    const now = vi.spyOn(performance, "now").mockReturnValue(at)
+    s.viewport.handlers.onWheel({ deltaY: -60 })
+    now.mockReturnValue(at + 900)
+    el.scrollTop = 1540
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect([s.viewport.isNearBottom.value, top]).toEqual([false, 1540])
+    now.mockRestore()
+    s.wrapper.unmount()
+  })
+
   it("follows again from the end as it stood when the wheel turned", async () => {
     const { s, el, scrollTo } = await above()
     s.viewport.handlers.onWheel({ deltaY: 600 })
@@ -300,27 +367,6 @@ describe("useTranscriptViewport and a reader who turns to the end of a growing a
     s.viewport.handlers.onScroll()
     await settle()
     expect(s.viewport.isNearBottom.value).toBe(true)
-    s.wrapper.unmount()
-  })
-
-  it.each([
-    ["is written on", 30, true],
-    ["stands still", 0, false],
-  ])("a text that %s: a view 26 px up without a gesture", async (_, grown, follows) => {
-    const s = setup()
-    const el = fakeViewport()
-    let top = 0
-    Object.defineProperty(el, "scrollTop", {
-      get: () => top,
-      set: (value) => (top = Math.min(value, el.scrollHeight - el.clientHeight)),
-    })
-    s.viewport.handlers.onViewportReady(el)
-    for (let i = 0; i < 8; i += 1) await settle()
-    // It got shorter by 26 px, was measured, and got longer again.
-    Object.assign(el, { scrollTop: 1574, scrollHeight: 2000 + grown })
-    s.viewport.handlers.onScroll()
-    await settle()
-    expect(s.viewport.isNearBottom.value).toBe(follows)
     s.wrapper.unmount()
   })
 

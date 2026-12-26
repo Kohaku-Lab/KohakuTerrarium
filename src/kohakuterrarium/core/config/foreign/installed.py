@@ -8,6 +8,7 @@ from kohakuterrarium.core.config.foreign.parts import (
     FROM_A_FILE,
     MCP,
     MODEL,
+    MODEL_OPTIONS,
     SEARCH,
     Part,
     parts_of,
@@ -30,6 +31,8 @@ load_agent_config = deferred("kohakuterrarium.core.config.load:load_agent_config
 pack_agent_config = deferred("kohakuterrarium.core.config.serde:pack_agent_config")
 _loading = deferred_module("kohakuterrarium.core.loader")
 _load_backends = deferred("kohakuterrarium.llm.profiles.backends:load_backends")
+_load_profiles = deferred("kohakuterrarium.llm.profiles.resolve:load_profiles")
+_offers_model = deferred("kohakuterrarium.session.search.models.presets:offers_model")
 
 
 def is_installed(part: Part, entry: Any, folder: str) -> bool:
@@ -40,7 +43,11 @@ def is_installed(part: Part, entry: Any, folder: str) -> bool:
     """
     if part.kind == MCP and part.form in {server_part(one).form for one in _servers()}:
         return True
+    if part.kind == SEARCH and part.late:
+        return _offers_model(part.name) or part.form in _forms_of_installed(folder)
     if part.kind in (MODEL, SEARCH) and _is_provider(entry):
+        return True
+    if part.kind == MODEL_OPTIONS and _has_profile_with(entry):
         return True
     if part.module and not part.reaches and _is_installed_code(part, folder):
         return True
@@ -59,6 +66,12 @@ def _is_provider(entry: Any) -> bool:
         address in ("", _plain(one.base_url)) and key in ("", one.api_key_env)
         for one in once("providers", _load_backends).values()
     )
+
+
+def _has_profile_with(extra: Any) -> bool:
+    """Whether the settings have a model that is asked with just ``extra``."""
+    found = once("model settings", _load_profiles).values()
+    return any(one.extra_body == extra for one in found)
 
 
 def _plain(address: Any) -> str:

@@ -7,6 +7,7 @@ import { useNotificationsStore } from "@/state/attention/notifications"
 import { roomsAPI } from "@/state/rooms/roomsApi"
 import { mountInRoom, row } from "@/features/session/testing/roomHost"
 import { terrariumAPI } from "@/platform/api/api"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -86,6 +87,30 @@ describe("members", () => {
     expect(calls.on).toEqual([["bob_1", "tasks", "listen"]])
   })
 
+  it.each([
+    ["it is a member again by another way", ({ room }) => room.join("bob")],
+    [
+      "another window put it back",
+      ({ instance }) => (instance.value.creatures[1].send_channels = ["tasks"]),
+    ],
+    [
+      "another session is opened",
+      () => useTabsStore().openTab({ kind: "attach", id: "attach:g2", target: "g2" }),
+    ],
+  ])("offers Undo until %s", async (_, act) => {
+    const host = mountInRoom()
+    wired(host.instance)
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "attach", id: "attach:g1", target: "g1" })
+    await host.room.leave("bob")
+    tabs.openTab({ kind: "settings", id: "settings" })
+    await flushPromises()
+    expect(toasts()).toHaveLength(1)
+    await act(host)
+    await flushPromises()
+    expect(toasts()).toEqual([])
+  })
+
   it("says why a member could not be changed and offers no undo", async () => {
     const { room } = mountInRoom()
     vi.spyOn(terrariumAPI, "unwireCreature").mockRejectedValue(new Error("offline"))
@@ -147,6 +172,50 @@ describe("messages", () => {
     await flushPromises()
     expect(viewport.shown).toEqual(["ch_m1"])
     expect(toasts()).toHaveLength(1)
+  })
+
+  const cut = (id) => ({ id, role: "file_note", note: { kind: "cut_off" } })
+  const asked = (id) => ({ id, role: "trigger", content: "news" })
+  it.each([
+    ["its line at the end", [asked("q1"), cut("n1")], ["end"], "n1"],
+    ["its line above another note", [asked("q1"), cut("n1"), { id: "x" }], ["n1"], "n1"],
+    [
+      "the end, not the line of an earlier turn",
+      [cut("n1"), asked("q2"), { id: "e2" }],
+      ["end"],
+      "e2",
+    ],
+  ])("goes to where the last turn broke off: %s", async (_name, rows, shown, lit) => {
+    const { room, viewport } = mountInRoom(null, {
+      chat: { activeTab: "ann", messagesByTab: { ann: rows } },
+    })
+    viewport.followAfterSend = () => viewport.shown.push("end")
+    await room.showBreak()
+    expect([viewport.shown, room.flash.value]).toEqual([shown, lit])
+  })
+
+  it("goes to what an answer to a creature quotes and back, and says when it is gone", async () => {
+    const said = (id, role, turnIndex, content) => ({ id, role, turnIndex, content })
+    const rows = [
+      said("q1", "user", 1, "Where is the kettle?"),
+      said("a1", "assistant", 1, "On the stove."),
+      said("q2", "user", 2, "Thank you"),
+    ]
+    const { room, viewport } = mountInRoom(null, {
+      chat: { activeTab: "ann", messagesByTab: { ann: rows } },
+    })
+    await room.goToAnswered({ by: "creature", turn: 1, text: "On the stove." }, rows[2])
+    expect(room.flash.value).toBe("a1")
+    room.goBack()
+    expect(viewport.shown).toEqual(["a1", "q2"])
+    expect(toasts()).toEqual([])
+    rows[1].assistantBranchCount = 2
+    await room.goToAnswered({ by: "creature", turn: 1, text: "On the shelf." }, rows[2])
+    expect(room.flash.value).toBe("a1")
+    expect(toasts()).toHaveLength(1)
+    useNotificationsStore().toasts.length = 0
+    await room.goToAnswered({ by: "creature", turn: 7, text: "Elsewhere" })
+    expect(toasts()).toMatchObject([{ title: "That message is no longer in this chat" }])
   })
 
   it("forgets a search when the reader opens something else", async () => {

@@ -1,4 +1,4 @@
-"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ``kt-ui``
+"""Finding a KT server and its sessions, for ``kt attach``, ``kt resume`` and the ktui
 launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` recorded in
 ``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``. Where nobody named one,
 every other server of this user on this machine, the desktop app included, is asked too.
@@ -19,6 +19,7 @@ from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.network.host_api import is_loopback, ports
 from kohakuterrarium.utils.outside.clients import async_client, client
+from kohakuterrarium.utils.wording.plain import plain_text
 
 httpx = deferred_module("httpx")
 AppPass = deferred("kohakuterrarium.terminal.ktui.remote.app_pass:AppPass")
@@ -33,6 +34,7 @@ logger = get_logger(__name__)
 DEFAULT_URL = "http://127.0.0.1:8001"
 # The list of open sessions, with what waits for the user in each.
 OPEN = "/api/sessions/open"
+RUNNING = "/api/sessions/active"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
 _LOOPBACK_CONNECT_S = 0.5
 # Before the address of a server: the name its sign-in has among the stored keys.
@@ -340,23 +342,30 @@ async def someone_works(url: str, session_id: str) -> bool:
 
 async def running_sessions(url: str) -> list[dict]:
     """The server's running sessions (``[]`` when it is not reachable)."""
-    listed = await _rows(url, "/api/sessions/active")
-    return [s for s in listed if s.get("session_id")]
+    return [s for s in await _rows(url, RUNNING) if s.get("session_id")]
 
 
 async def _rows(url: str, path: str) -> list[dict]:
+    return await _answered(url, path) or []
+
+
+async def _answered(url: str, path: str) -> list[dict] | None:
+    """The rows of a list of the server, ``None`` when it did not answer."""
     try:
         async with client_of(url) as http:
             response = await http.get(path)
             response.raise_for_status()
             listed = response.json()
     except (httpx.HTTPError, ValueError):
-        return []
+        return None
     return [row for row in listed or [] if isinstance(row, dict)]
 
 
-# What the lists call a session by, as the page does: the first of these that it has.
-_CALLED = ("title", "summary", "preview")
+def shown_name(row: dict[str, Any]) -> str:
+    """What the lists call a session, as the page does: its title, else its summary or what
+    was said first in it, both without the marks of Markdown; "" when new."""
+    about = str(row.get("summary") or row.get("preview") or "")
+    return str(row.get("title") or "").strip() or plain_text(about)
 
 
 def said_below(row: dict[str, Any]) -> str:
@@ -369,19 +378,27 @@ async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
     called as ``shown``, what stands below that as ``about``, how much waits for the user
     in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
-    running, opened = await asyncio.gather(running_sessions(url), _rows(url, OPEN))
+    said = await asyncio.gather(*(_answered(url, path) for path in (RUNNING, OPEN)))
+    if said.count(None) == 1:
+        # The server is there: on a busy computer one question may come too late.
+        said = [
+            await _answered(url, path) if one is None else one
+            for path, one in zip((RUNNING, OPEN), said)
+        ]
+    running, opened = (one or [] for one in said)
     rows = {row.get("runtime_id"): row for row in opened}
     return [
         {
             **one,
             "url": url,
             "saved_name": row.get("saved_name") or "",
-            "shown": next(filter(None, map(row.get, _CALLED)), ""),
+            "shown": shown_name(row),
             "about": said_below(row),
             "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),
         }
         for one in running
+        if one.get("session_id")
         for row in [rows.get(one["session_id"]) or {}]
     ]
 

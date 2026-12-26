@@ -58,9 +58,7 @@ async function pick(choice) {
 .kt-asking:hover {
   color: var(--kc-text);
 }
-@container (max-width: 34rem) {
-  .kt-asking-word {
-    display: none;
-  }
+[data-gone~="asking"] .kt-asking-word {
+  display: none;
 }
 </style>

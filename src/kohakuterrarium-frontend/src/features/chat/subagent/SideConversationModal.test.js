@@ -19,6 +19,7 @@ const thread = {
   key: "session:root:job",
   sessionId: "session",
   parent: "root",
+  speaker: "Mika",
   job_id: "job",
   name: "fork",
   run: 0,
@@ -71,7 +72,9 @@ it.each([false, true])(
       name: "fork",
     })
     expect(wrapper.text()).toContain("side answer")
-    expect(wrapper.text()).toContain("From root · captured context")
+    expect(wrapper.text()).toContain("From Mika · captured context")
+    const speakers = wrapper.findAll("[data-test=said-by]").map((one) => one.text())
+    expect(speakers).toEqual(["You", "Mika"])
     expect(wrapper.text()).toContain("Captured turn ")
     expect(wrapper.text()).not.toContain("parent private question")
     expect(wrapper.text()).not.toContain("private policy")
@@ -128,6 +131,10 @@ it("continues a completed thread via command, preserves failed draft, and explic
   await flushPromises()
   expect(wrapper.text()).toContain("busy")
   expect(input.element.value).toBe("follow up")
+  terrariumAPI.getSubagentConversation.mockResolvedValue({
+    ...transcript,
+    meta: { ...transcript.meta, status: "running" },
+  })
   await input.trigger("keydown", { key: "Enter" })
   await flushPromises()
   expect(terrariumAPI.executeCreatureCommand).toHaveBeenLastCalledWith(

@@ -93,19 +93,20 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     return text[: PREVIEW_CHARS - 1] + "…"
 
 
-def _in_channel(event: TriggerEvent, kind: str) -> dict[str, Any]:
+def _in_channel(event: TriggerEvent, kind: str, aside: bool) -> dict[str, Any]:
     if kind != "channel":
         return {}
     message_id = str(event.context.get("message_id") or "")
-    return {"message_id": message_id, LATER: is_later(event)}
+    return {"message_id": message_id, LATER: aside or is_later(event)}
 
 
-def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
+def describe_waiting(env: EventEnvelope, aside: bool = False) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
     A user message keeps its whole text, so an interface can offer to edit it, and one
     with files has their names as ``files`` and its words alone as ``text``. A channel
-    message has its ``message_id``, and ``later`` when it opens no turn by itself.
+    message has its ``message_id``, and ``later`` when it opens no turn by itself, as one
+    that is ``aside``.
     """
     event = env.event
     ctx = event.context or {}
@@ -127,7 +128,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         and bool(pending_id)
         and isinstance(event.content, str),
         **(carried(event.content) if kind == "user" else {}),
-        **_in_channel(event, kind),
+        **_in_channel(event, kind, aside),
         **quoted(ctx),
     }
 
@@ -177,6 +178,7 @@ class AgentWaitingMixin:
             self.reads_later.recall(saved)
         else:
             self._keep_activity()
+        self._follow_limit()
         self._mail_kept = {}
         self._keep_mail()
 
@@ -229,8 +231,10 @@ class AgentWaitingMixin:
         ]
 
     def _queued_events(self) -> list[dict[str, Any]]:
+        aside = {id(env) for env in self._event_inbox.aside}
         return [
-            describe_waiting(env) for env in self._held_events()[:MAX_WAITING_SHOWN]
+            describe_waiting(env, id(env) in aside)
+            for env in self._held_events()[:MAX_WAITING_SHOWN]
         ]
 
     def _keep_mail(self) -> None:

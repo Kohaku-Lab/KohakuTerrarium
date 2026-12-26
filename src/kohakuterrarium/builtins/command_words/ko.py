@@ -31,9 +31,6 @@ WORDS = {
     "List or switch the live branch of a turn (regen / edit alternatives)": (
         "턴의 현재 분기를 나열하거나 전환(regen / edit로 생긴 다른 답변)"
     ),
-    "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
-        "현재 컨텍스트로 곁가지 질문하기, --continue/--open/--stop JOB_ID"
-    ),
     "List channels the focused creature participates in": "포커스된 크리처가 참여하는 채널 나열",
     "Clear conversation context (history preserved in session)": (
         "대화 컨텍스트 지우기(기록은 세션에 남습니다)"
@@ -55,7 +52,6 @@ WORDS = {
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
-    "List models or switch: /model [name]": "모델 나열 또는 전환: /model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …"
     ),
@@ -82,7 +78,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | remove <번호>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | when charging: <글> | remove <번호>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
     ),
@@ -138,17 +134,21 @@ WORDS = {
         "분기에 없음: {names}. 이유는 분기 안에 적혀 있습니다."
     ),
     # /btw, /channels, /jobs
-    "Use --continue, --open, or --stop with a side conversation job ID": (
-        "--continue, --open, --stop 뒤에는 곁가지 대화의 작업 ID를 붙이세요"
-    ),
+    "Ask something beside the conversation; --continue QUESTION, --more, --open and --stop go on with the newest one": "대화 옆에서 따로 질문하기; --continue 질문, --more, --open, --stop은 가장 최근 것에 이어집니다",
+    '"{title}" is asked beside the conversation. /btw --open shows it.': '"{title}"을(를) 옆에서 물었습니다. /btw --open으로 볼 수 있습니다.',
+    '"{title}" goes on beside the conversation.': '"{title}"이(가) 옆에서 이어집니다.',
+    "Asked here, the newest first; every command also takes one of the IDs:": "여기서 물은 것(최신순). 모든 명령에 ID를 붙일 수도 있습니다:",
+    "Nothing was asked with /btw here yet": "여기서는 아직 /btw로 물은 것이 없습니다",
+    "{command} allows more and takes the question up again.": "{command}: 한도를 늘리고 이 질문에 이어서 답합니다.",
+    "Context forks and /btw are disabled (fork_enabled: false)": "컨텍스트 포크와 /btw가 꺼져 있습니다 (fork_enabled: false)",
+    "The fork sub-agent is unavailable": "fork 하위 에이전트가 없습니다",
+    "Not a /btw conversation": "/btw 대화가 아닙니다",
+    "Side conversation not found for this creature": "이 크리처에게 그런 곁가지 대화가 없습니다",
+    "Side conversation has no saved context": "이 곁가지 대화는 저장된 내용이 없습니다",
+    "Side conversation is still running; wait or stop it before following up": "곁가지 대화가 아직 답하는 중입니다. 기다리거나 중지한 뒤 이어서 물으세요",
     "Side conversation stopped": "곁가지 대화를 중지했습니다",
     "Side conversation is not running": "곁가지 대화가 실행 중이 아닙니다",
     "A follow-up question is required": "이어서 물을 질문을 적어 주세요",
-    "Continuing side conversation {id}": "곁가지 대화 {id}을(를) 이어갑니다",
-    "Side conversation is starting": "곁가지 대화를 시작하는 중입니다",
-    "Side conversation {id} started. /btw --open {id} to view it.": (
-        "곁가지 대화 {id}을(를) 시작했습니다. /btw --open {id}로 볼 수 있습니다."
-    ),
     "{name}: no channels (single-creature setup?)": "{name}: 채널 없음(크리처가 하나뿐인가요?)",
     "Channels for {name}:": "{name}의 채널:",
     "listen: {channels}": "수신: {channels}",
@@ -438,13 +438,24 @@ WORDS = {
     "every hour": "매시간",
     "every {n} hours": "{n}시간마다",
     "{when}, only on {days}": "{when}, {days}에만",
+    "when a phone begins to charge": "휴대폰이 충전을 시작할 때",
+    "when a phone is unplugged": "휴대폰 충전기를 뽑을 때",
+    "when the tag “{name}” is touched": "‘{name}’ 태그에 댈 때",
+    "when any tag is touched": "아무 태그에나 댈 때",
+    "when a phone arrives at “{name}”": "휴대폰이 ‘{name}’에 도착할 때",
+    "when a phone arrives at a place": "휴대폰이 아무 장소에나 도착할 때",
+    "when a phone leaves “{name}”": "휴대폰이 ‘{name}’에서 떠날 때",
+    "when a phone leaves a place": "휴대폰이 아무 장소에서나 떠날 때",
+    "when {what} happens": "{what}이(가) 일어날 때",
+    "{when}, between {start} and {end}": "{when}, {start}~{end} 사이",
     "next {when}": "다음 {when}",
     "A time that comes while it works is left out.": "작업 중에 온 시각은 건너뜁니다.",
     "No timed check {which}; /triggers shows them": "정해진 알림 {which}이(가) 없습니다. /triggers로 볼 수 있습니다",
     "Removed: {what}": "삭제함: {what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | remove <번호>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | when charging: <글> | remove <번호>",
     "timer": "타이머",
     "schedule": "예약",
+    "happening": "휴대폰에서 일어난 일",
     "channel": "채널",
     "context change": "컨텍스트 변경",
     # /unsent
@@ -568,7 +579,6 @@ WORDS = {
     "The creature goes on.": "크리처가 계속합니다.",
     "The money limit of {name} is reached. Allow more there.": "{name}의 금액 한도에 도달했습니다. 그쪽에서 더 허용하세요.",
     "The money limit is not reached, so nothing was changed.": "금액 한도에 도달하지 않아 아무것도 바꾸지 않았습니다.",
-    "{command} allows more; then ask again.": "{command}: 한도를 늘립니다. 그런 다음 다시 물어보세요.",
     "More is allowed. Ask again.": "한도를 늘렸습니다. 다시 물어보세요.",
     "{command} goes on.": "{command}: 계속합니다.",
     "Stopped": "중지됨",
@@ -619,6 +629,9 @@ WORDS = {
     ),
     "The model of {service} is thinking and has not begun to answer": (
         "{service} 모델이 생각하는 중이며 아직 답을 시작하지 않았습니다"
+    ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} 서비스가 답하지 않아 다시 묻고 있습니다({of}번 중 {n}번째)"
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",

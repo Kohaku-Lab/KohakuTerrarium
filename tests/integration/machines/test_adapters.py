@@ -33,6 +33,7 @@ import os
 import shutil
 import time
 from contextlib import asynccontextmanager, nullcontext
+from contextvars import ContextVar
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -757,6 +758,7 @@ def _users(events):
 class TestWorkerSessionResume:
     """Worker sessions closed and resumed through the API route, repeatedly."""
 
+    @pytest.mark.timeout(180)
     async def test_a_session_resumed_again_continues_its_saved_file(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
@@ -1367,16 +1369,18 @@ class TestWorkerSessionResume:
                 for row in (await http.get("/active")).json()
             }
 
-        # A creature here asks no worker anything.
+        # A creature here asks no worker anything. The host does so by itself, when a
+        # worker joins and about its settings: that is no work of what is begun here.
         asked, request = [], cluster.host.request
+        of_ann = ContextVar("of_ann", default=False)
 
         async def note(**message):
-            asked.append((message["to_node"], message["type"]))
+            if of_ann.get():
+                asked.append((message["to_node"], message["type"]))
             return await request(**message)
 
-        # What is asked when a worker joins is answered first.
-        await asyncio.sleep(0.2)
         cluster.host.request = note
+        of_ann.set(True)
         here = await lifecycle.start_creature(service, config=AgentConfig(name="ann"))
         ids = {"ann": here.creatures[0]["creature_id"]}
         await service.inject_input(ids["ann"], "alone")
@@ -1786,7 +1790,7 @@ class TestWorkerSessionResume:
             await cluster.start_host()
             await cluster.start_worker("w1")
             await asyncio.wait_for(tried_out(), 5)
-            assert "not a database" in (await failed())["failed"]
+            assert "is damaged" in (await failed())["failed"]
             await cluster.stop_worker("w1")
             await cluster.stop_host()
             saved().write_bytes(whole)
@@ -2945,6 +2949,13 @@ class TestStudioIdentityAdapter:
 
                 # The worker resolves the host's key through the identity cache.
                 assert await identity.get_api_key("openai") == "sk-test-key"
+
+                # What draws there while nobody chose anything, and where it is asked.
+                told = await identity.get_pictures("", "")
+                assert told["selector"] == "openai/gpt-image-2.6-sunburst"
+                assert told["backend"]["base_url"] == "https://api.openai.com/v1"
+                named = "openai/gpt-image-2.5-flare"
+                assert (await identity.get_pictures(named, ""))["selector"] == named
 
                 profiles = (await call("list_profiles", {}))["profiles"]
                 assert [(p["name"], p["provider"], p["model"]) for p in profiles] == [

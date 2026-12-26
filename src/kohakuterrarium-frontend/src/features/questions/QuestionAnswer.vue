@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-2 min-w-0" data-test="question-answer">
     <div v-if="spec.options?.length" class="flex flex-col gap-1.5">
       <div v-for="option in spec.options" :key="option.id">
-        <button type="button" class="kt-question-option kt-v2-line" :data-test="`question-option-${option.id}`" @click="guard(() => send('submit', { selected: option.id }))">
+        <button type="button" class="kt-question-option kt-v2-line" :class="{ 'is-picked': picked === option }" :aria-pressed="option.remark ? picked === option : undefined" :data-test="`question-option-${option.id}`" @click="guard(() => choose(option))">
           <span class="kt-question-number">{{ option.id }}</span>
           <span class="min-w-0">
             <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ option.label }}</span>
@@ -21,19 +21,25 @@
       <el-button class="!ml-0" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
-    <div class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <el-input :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 10 }" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @keydown="onKey" />
-      <el-button :type="spec.takes_yes || spec.options?.length ? '' : 'primary'" :disabled="!text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
+    <VoiceLine :voice="voice" />
+    <div ref="words" class="flex gap-2 items-end flex-wrap" data-kept-typing>
+      <AnswerField ref="field" v-model="text" :aria-label="wanted" :placeholder="wanted" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
+      <VoiceButton :voice="voice" class="w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 flex items-center justify-center rounded-md border-0 bg-transparent text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :takes-keys="hasCursor" />
+      <el-button :type="!picked && (spec.takes_yes || spec.options?.length) ? '' : 'primary'" :disabled="!picked && !text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
-import { ElButton, ElInput } from "element-plus"
+import { computed, ref, shallowRef, watch } from "vue"
+import { ElButton } from "element-plus"
 
+import AnswerField from "@/features/questions/AnswerField.vue"
 import { keepTypedAnswer, typedAnswer } from "@/features/questions/typedAnswers"
 import { allShown } from "@/features/questions/model"
+import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
+import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
+import { useVoiceBox } from "@/features/voice/hearing/useVoiceBox"
 import ShownList from "@/features/questions/shown/ShownList.vue"
 import { remarksOf } from "@/features/questions/remarks"
 import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
@@ -41,7 +47,8 @@ import { useSettledTap } from "@/state/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The answers to one open question: its options or yes and no by one press, and always
+ * The answers to one open question: its options or yes and no by one press (an option that
+ * asks for a remark is picked first and sent with it), and always
  * words of one's own; where a folder is asked for, one that is picked. What is typed, and the remarks on places, go with any of them.
  * With `pictures`, `open(item)` asks to see what an option shows.
  */
@@ -65,6 +72,14 @@ const shownOf = (option) =>
     : []
 const choosing = ref(false)
 const text = ref(typedAnswer(props.id))
+const field = ref(null)
+// The option that waits for its remark.
+const picked = shallowRef(null)
+const wanted = computed(() => picked.value?.remark || props.spec.placeholder || t(remarks.value.length ? "question.andMore" : "question.ownWords"))
+const words = ref(null)
+const box = () => words.value?.querySelector("textarea")
+const hasCursor = () => !!box() && document.activeElement === box()
+const voice = useVoiceBox({ text, box, place: `question:${props.id}`, names: () => ({ names: [props.spec.title, ...(props.spec.options || []).map((one) => one.label)] }) })
 const remarks = computed(() => remarksOf(props.id).map(({ place, text, out }) => ({ place, text, ...(out && { out }) })))
 
 watch(text, (now) => keepTypedAnswer(props.id, now))
@@ -78,6 +93,13 @@ function send(action, values = {}) {
   emit("answer", action, { ...values, ...(said && { text: said }), ...(remarks.value.length && { remarks: remarks.value }) })
 }
 
+/** An option by one press; one that asks for a remark is only picked, and let go by a second press. */
+function choose(option) {
+  if (!option.remark) return send("submit", { selected: option.id })
+  picked.value = picked.value === option ? null : option
+  if (picked.value) field.value?.focus()
+}
+
 /** The folder is the answer; what was typed stands below it. */
 function pick(folder) {
   text.value = [folder, text.value.trim()].filter(Boolean).join("\n")
@@ -85,13 +107,8 @@ function pick(folder) {
 }
 
 function submit() {
+  if (picked.value) return send("submit", { selected: picked.value.id })
   if (text.value.trim() || remarks.value.length) send("submit")
-}
-
-function onKey(event) {
-  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
-  event.preventDefault()
-  submit()
 }
 </script>
 
@@ -114,14 +131,14 @@ function onKey(event) {
   border-color: var(--kg-edge-iolite);
   background: color-mix(in srgb, var(--kg-mark-iolite) 6%, transparent);
 }
+.kt-question-option.is-picked {
+  border-color: var(--kg-edge-iolite);
+  background: color-mix(in srgb, var(--kg-mark-iolite) 12%, transparent);
+}
 @media (pointer: coarse) {
   .kt-question-option,
   .el-button {
     min-height: 44px;
-  }
-  :deep(.el-textarea__inner) {
-    min-height: 44px !important;
-    padding-block: 0.625rem;
   }
 }
 .kt-question-number {

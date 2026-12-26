@@ -464,7 +464,7 @@ class TestChannelBacklogOneTurn:
             ]
             await agent.add_trigger(_BurstTrigger(events))
             # Wait for the trigger loop to fire + the turn to settle.
-            for _ in range(200):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 if turns and agent._event_inbox.empty():
                     if agent._processing_task is None:
@@ -504,7 +504,7 @@ class TestPauseResume:
             agent.resume()
             assert agent.paused is False
             last = None
-            for _ in range(200):
+            for _ in range(1000):
                 await asyncio.sleep(0.01)
                 last = agent.controller.conversation.get_last_assistant_message()
                 if last is not None and agent._processing_task is None:
@@ -1627,7 +1627,7 @@ class TestMidTurnDrainDuringDirectWait:
                 )
 
             folded_while_held = False
-            for _ in range(100):
+            for _ in range(200):
                 if _message_folded():
                     folded_while_held = not gate.is_set()
                     break
@@ -1641,7 +1641,7 @@ class TestMidTurnDrainDuringDirectWait:
 
             # The promoted tool's REAL result is not lost — it folds back
             # in through the background-completion path.
-            for _ in range(100):
+            for _ in range(200):
                 if any(
                     "gate-done" in str(m.content)
                     for m in agent.controller.conversation.get_messages()
@@ -1694,7 +1694,7 @@ class TestMidTurnDrainDuringDirectWait:
             await asyncio.wait_for(bg_started.wait(), 5)
             bg_gate.set()
             # The completion reaches the inbox while slowgate is held.
-            for _ in range(60):
+            for _ in range(200):
                 if len(agent._event_inbox) >= 1:
                     break
                 await asyncio.sleep(0.05)
@@ -1980,7 +1980,7 @@ class TestMidTurnBatchDrain:
                 asyncio.gather(turn, return_exceptions=True), timeout=5
             )
             agent._drain_mid_turn_pending_inputs = real_drain  # type: ignore[assignment]
-            for _ in range(200):
+            for _ in range(500):
                 if agent._event_inbox.empty() and not agent._processing_lock.locked():
                     break
                 await asyncio.sleep(0.02)

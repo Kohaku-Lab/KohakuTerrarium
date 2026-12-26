@@ -1,5 +1,8 @@
 """``postcreate.py``: what it makes of the Android project Briefcase generates."""
 
+import json
+import re
+
 import pytest
 
 from tests.helpers.scripts import ROOT, load_script
@@ -28,11 +31,15 @@ def project(tmp_path):
         "app/src/main/res/xml/network_security_config.xml": "only the phone",
         "app/src/main/res/xml/file_paths.xml": "theirs",
         "template/app/src/main/res/xml/network_security_config.xml": "every address",
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "one colour",
+        "template/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "amber",
+        "template/app/src/main/res/drawable-mdpi/kt_notice.png": "mark",
         "app/src/main/assets/sandbox/bin/arm64-v8a/old": "old",
         "app/src/main/jniLibs/arm64-v8a/libold.so": "old",
         "template/app/src/main/java/org/kohaku/terrarium/MainActivity.java": "ours",
         "template/app/src/main/java/org/kohaku/terrarium/Service.java": "ours",
         "bin/manifest.json": "{}",
+        "bin/licences.json": '[{"name": "bash", "text": "GPL"}]',
         "bin/arm64-v8a/busybox": "busybox",
         "bin/arm64-v8a/libbash.so": "bash",
         "bin/x86_64/libbash.so": "bash",
@@ -66,14 +73,35 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     rules = main / "res" / "xml"
     assert (rules / "network_security_config.xml").read_text() == "every address"
     assert (rules / "file_paths.xml").read_text() == "theirs"
+    icon = rules.parent / "mipmap-anydpi-v26" / "ic_launcher.xml"
+    assert icon.read_text() == "amber"
+    assert (rules.parent / "drawable-mdpi" / "kt_notice.png").read_text() == "mark"
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert 'android:name="org.kohaku.terrarium.MainActivity"' in manifest
     assert '".MainActivity"' not in manifest
+    assert (main / "assets" / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    # The page stays when the phone turns dark or is turned.
+    changes = re.search(r'android:configChanges="([^"]*)"', manifest)[1].split("|")
+    assert {"uiMode", "orientation", "screenSize", "keyboardHidden"} <= set(changes)
     # Android starts programs only from here, and packs only these names.
     assert _files(main / "jniLibs") == {"arm64-v8a/libbash.so", "x86_64/libbash.so"}
     # and nothing is in the app twice.
-    others = {"manifest.json", "arm64-v8a/busybox"}
+    others = {"manifest.json", "licences.json", "arm64-v8a/busybox"}
     assert _files(main / "assets/sandbox/bin") == others
+    # The app shows the licences of its programs and of each Java library it is built with.
+    texts = json.loads((main / "assets/sandbox/bin/licences.json").read_text("utf-8"))
+    named = {one["name"]: one["text"] for one in texts}
+    assert named["bash"] == "GPL"
+    assert "Apache License" in named["connector"]
+
+
+@pytest.mark.parametrize("listed", [None, '[{"name": "bash", "text": " "}]'])
+def test_programs_without_the_text_of_their_licence_fail_the_build(project, listed):
+    texts = project / "bin" / "licences.json"
+    texts.unlink()
+    if listed:
+        texts.write_text(listed, encoding="utf-8")
+    assert _run(project) == 1
 
 
 @pytest.mark.parametrize(

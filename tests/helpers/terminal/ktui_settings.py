@@ -10,6 +10,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import Kept
 from kohakuterrarium.terminal.ktui.keys.stack import DETAIL, Place
 from kohakuterrarium.terminal.ktui.models.book import ModelBook
 from kohakuterrarium.terminal.ktui.models.items import model_id
+from kohakuterrarium.terminal.ktui.models.pictures import Draws
 from kohakuterrarium.terminal.ktui.pages.settings.settings import SettingsPage
 from kohakuterrarium.terminal.ktui.settings.settings import Settings
 from kohakuterrarium.terminal.ktui.history.spent import Usage
@@ -115,12 +116,6 @@ class Frame:
     def focus(self):
         pass
 
-    def beside(self, columns):
-        return 42
-
-    def width(self):
-        return 38
-
     def is_list(self, node_id):
         return node_id == 0
 
@@ -158,6 +153,7 @@ class Shell:
         self.entries = {}
         self.gone = Gone(self)
         self.asks = Asks(self)
+        self.draws = Draws(self)
         self.focus_id = "alice"
         self.models = ModelBook(self, lambda: self.page.models_changed())
         self.page = SettingsPage(self)
@@ -166,6 +162,7 @@ class Shell:
             pages=SimpleNamespace(settings=self.page),
             page="settings",
             go=self.page.show,
+            columns=lambda page="": 78,
         )
 
     @property

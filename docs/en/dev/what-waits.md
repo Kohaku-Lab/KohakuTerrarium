@@ -63,6 +63,8 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
 | Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |
 | Notification of the page | `useWaiting`, over `features/waiting/notices.js` | once for each question, when the user is not at the page, also for one that came with the history after a lost connection | with the question, or when it is opened |
 | Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
+| Notification of the Android app | the same list, `api/push/`: a message with `ask`, the options and where the answer goes | as web push; from the KT on the phone by a call, `api/push/in_app.py` | the same; an answer given on it goes to `POST /api/sessions/saved/{name}/questions/{id}/answer`, which wakes a session that sleeps. The first answer counts, `over` tells the second |
+| Widget of the Android app | `GET /api/push/now` | with each notification, and every half hour | with the next look |
 | ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
 | ktui: other sessions, title | the same list, `terminal/ktui/asked/` | in an attached ktui; what a Gems keeps for itself is left to its own list | with the question |
 | `kt gems` | `gems/view.py::questions`, at the call | while the question of a Gems is open | with the question |
@@ -90,14 +92,18 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
   (`studio/node/process.py`), and by every worker (`studio/sessions/cluster/host_settings.py`).
 
 - **A turn that a restart cut off** (a crash, an update, a node process that ended) waits only when KT does not go on
-  with it by itself. `cut_off` has one entry for each restart, `{id, creatures, at, crashed}`: a team is one row, and `id` names
+  with it by itself. It does after an end that KT was told of, never after a crash (`left_in_order` in `studio/sessions/live/run_classes.py`).
+  The turn of a Drive waits only once it is known that the Drive does not give the work again. `cut_off` has one entry for each restart, `{id, creatures, at, crashed, unexpected}`: a team is one row, and `id` names
   the restart, so it is the same in every session. `crashed` says that only the node process ended while its server went
   on; the server notes that in the live list at that moment (`crashed` in `studio/sessions/live/after_start.py`), and every
-  place then says "the creatures' process ended" and not "KT restarted". A notification goes by the id: one for one restart, with the number
+  place then says "the creatures' process ended" and not "KT restarted". `unexpected` says that all of KT ended without being
+  told to, and the words are "KT ended unexpectedly". A notification goes by the id: one for one restart, with the number
   of sessions. `POST /api/sessions/{session_id}/go-on` has all of them go on, who was spawned before who waits for it.
   It is over with that, with the next message, and when the creature is stopped. The run record in the file keeps it
   (`cut_by` in `session/run_state.py`), so a session that sleeps still has it; `studio/persistence/listed/waiting.py` says which count.
-  A session that was stopped by hand, or was not open when KT ended, has none, nor have those that Studio and Gems keep.
+  A session that is closed by hand has none until it is opened again, by the user or because KT loads it anew ("Use all"
+  of a session from elsewhere); then it waits as before, under the same `id`. One that was not open when KT ended has
+  none, nor have those that Studio and Gems keep.
 
 ## A new place
 

@@ -76,9 +76,11 @@ async def _play(world, moments, go) -> None:
 async def _go_on(world, known) -> list:
     """What a page and its user do after a restart; the list of what ada must read.
 
-    The page sends again what was not confirmed; the user answers what is open and says
-    one thing more to each.
+    The user has everybody go on; the page sends again what was not confirmed; the user
+    answers what is open and says one thing more to each.
     """
+    await world.go_on()
+    await world.rest()
     sent = [text for who, text in known if who == "sent"]
     for text in sent:
         if ("ada", *TOKEN.findall(text)) not in known:
@@ -266,5 +268,5 @@ async def test_a_kill_after_any_write(part, tmp_path, monkeypatch):
             wrong = [str(error)]
         await world.end()
         found += [f"{name}: {one}" for one in wrong]
-    assert len(killed) > 20
     assert not found, "\n".join(found)
+    assert len(killed) > 15

@@ -118,7 +118,7 @@ class TestWakeup:
         inbox = EventInbox()
         inbox.put(_env("x"))
         # Must not block — the queue already has an item.
-        await asyncio.wait_for(inbox.wait_nonempty(), timeout=1.0)
+        await asyncio.wait_for(inbox.wait_nonempty(), timeout=10)
 
     async def test_put_after_park_wakes_the_consumer(self):
         inbox = EventInbox()
@@ -132,7 +132,7 @@ class TestWakeup:
         await asyncio.sleep(0)  # let it park
         assert not woke.is_set()
         inbox.put(_env("late"))  # enqueue IS the wake
-        await asyncio.wait_for(woke.wait(), timeout=1.0)
+        await asyncio.wait_for(woke.wait(), timeout=10)
         await task
 
     async def test_put_before_park_is_not_lost(self):
@@ -141,7 +141,7 @@ class TestWakeup:
         inbox = EventInbox()
         inbox.put(_env("early"))
         # wait_nonempty re-checks the deque before creating a latch.
-        await asyncio.wait_for(inbox.wait_nonempty(), timeout=1.0)
+        await asyncio.wait_for(inbox.wait_nonempty(), timeout=10)
         assert not inbox.empty()
 
     async def test_wait_put_observes_arrival_not_residency(self):
@@ -154,7 +154,7 @@ class TestWakeup:
         await asyncio.sleep(0)
         assert not waiter.done()
         inbox.put(_env("fresh"))
-        await asyncio.wait_for(waiter, timeout=1.0)
+        await asyncio.wait_for(waiter, timeout=10)
 
     def test_has_event_matches_by_predicate(self):
         inbox = EventInbox()

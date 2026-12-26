@@ -20,12 +20,15 @@ from kohakuterrarium.studio.persistence.history import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids, works_now
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.deferred import deferred
 
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 view_named = deferred("kohakuterrarium.studio.persistence.viewer.views:view_named")
+
+# A session that stops may have its last rows still to write.
+CLOSES_WITHIN = 10.0
 
 
 @node_op("sessions.path")
@@ -47,12 +50,7 @@ async def session_team(service: Any, *, name: str) -> dict[str, Any]:
 @node_op("sessions.at_work")
 async def sessions_at_work(service: Any) -> list[str]:
     """The names of the creatures that are in a turn or have a job that runs."""
-    return [
-        creature.name
-        for creature in service.engine.list_creatures()
-        if getattr(creature.agent, "is_processing", False)
-        or agent_live_job_ids(creature.agent)
-    ]
+    return [one.name for one in service.engine.list_creatures() if works_now(one)]
 
 
 @node_op("sessions.conversation_id")
@@ -80,7 +78,8 @@ async def session_view(
     try:
         return await read_beside(store, build, stem)
     except SessionViewClosedError:
-        # The session stopped during the read; its file is complete.
+        # The session stopped during the read; its file is complete once it is closed.
+        await asyncio.to_thread(store.wait_closed, CLOSES_WITHIN)
         return await asyncio.to_thread(read_view, path, view, args)
 
 

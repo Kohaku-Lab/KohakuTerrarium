@@ -9,6 +9,10 @@
 
 import { existsSync } from "node:fs"
 
+import { completeWhenBuilt, redirects } from "./redirects.mjs"
+
+completeWhenBuilt()
+
 // ---------------------------------------------------------------------------
 // Shared sidebar shape — the same ordered page list for every locale.
 // Per-locale sidebar objects only differ in the `text` labels.
@@ -399,6 +403,7 @@ export default {
   docsDir: "./docs",
   projectRoot: ".",
   defaultLocale: "en",
+  redirects,
   // The URL of a page without a translation shows the English page.
   missingTranslation: "fallback",
   markdown: {

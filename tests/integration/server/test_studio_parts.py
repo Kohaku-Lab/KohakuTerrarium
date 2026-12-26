@@ -1,6 +1,8 @@
 """What Studio tells of a creature in words is read from it and from its base."""
 
+import shutil
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -124,3 +126,36 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     (team,) = summary["terrariums"]
     assert team["members"] == ["head", "hand"]
     assert set(team["of_creatures"]) == {one["path"] for one in summary["creatures"]}
+
+
+def test_two_windows_each_work_in_the_folder_they_show(studio, tmp_path):
+    other = tmp_path / "茶 room"
+    config = other / "creatures" / "gardener" / "config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("name: gardener\nsystem_prompt: You brew.\n", "utf-8")
+    first, second = (
+        {"X-KT-Folder": quote(str(folder), safe="")} for folder in (tmp_path, other)
+    )
+    studio.post("/api/studio/workspace/open", json={"path": str(other)})
+
+    url = "/api/studio/creatures/gardener"
+    mine = studio.get(url, headers=first).json()["config"]
+    assert mine["system_prompt"] == "You keep a garden."
+    saved = studio.put(
+        url, headers=first, json={"config": {**mine, "description": "Typed on."}}
+    )
+    assert saved.status_code == 200, saved.text
+    assert "Typed on." in (tmp_path / "creatures/gardener/config.yaml").read_text(
+        "utf-8"
+    )
+    assert config.read_text("utf-8") == "name: gardener\nsystem_prompt: You brew.\n"
+    assert studio.get("/api/studio/workspace", headers=second).json()["root"] == str(
+        other
+    )
+
+    # A server that has started again needs no folder opened, and one that is gone is told.
+    catalog_deps.set_workspace(None)
+    assert studio.get(url, headers=first).json()["config"]["description"] == "Typed on."
+    shutil.rmtree(other)
+    gone = studio.get(url, headers=second)
+    assert gone.status_code == 409 and gone.json()["detail"]["code"] == "no_workspace"

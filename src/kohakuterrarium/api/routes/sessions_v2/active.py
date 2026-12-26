@@ -56,10 +56,10 @@ from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.multi_node.service import (
-    HOST_NODE,
-    MultiNodeTerrariumService,
-)
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import machines_of
+from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.soon import known_last
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -440,13 +440,27 @@ async def get_terrarium_session(
 
 
 async def active_session_rows(service: TerrariumService) -> list[dict]:
-    """Every active session; those of a silent worker as last known.
+    """Every active session; those of a silent or late worker as last known.
 
     Refresh remote metadata first so model changes made directly on workers are
-    visible on the next read.
+    visible on the next read. ``machines`` are those of a session with its team, and
+    ``last_known`` the ones that are away (``parts_away``) or say nothing now.
     """
     await follow_sessions(service)
-    return [one.to_dict() for one in await lifecycle.listed_sessions(service)]
+    listed = await lifecycle.listed_sessions(service)
+    old, record = known_last(service), record_of(service)
+    rows = []
+    for one in listed:
+        team = record.team_of(service, one.session_id)
+        machines = {one.node_id, *machines_of(service, team).values()}
+        away = machines & record.left.keys()
+        told = {
+            "machines": sorted(machines),
+            "last_known": sorted(machines & old | away),
+            "parts_away": sorted(away),
+        }
+        rows.append({**one.to_dict(), **told})
+    return rows
 
 
 async def active_session_row(service: TerrariumService, session_id: str) -> dict:
@@ -460,13 +474,12 @@ async def list_active_sessions(
 ):
     """Return every active session in the unified shape.
 
-    Sessions of a worker that did not answer are listed as last known, and
+    Sessions of a worker that did not answer yet are listed as last known, and
     ``X-KT-Unanswered-Nodes`` names the worker.
     """
     rows = await active_session_rows(service)
-    if isinstance(service, MultiNodeTerrariumService):
-        if silent := sorted(service.unanswered_nodes()):
-            response.headers[UNANSWERED_NODES_HEADER] = ",".join(map(quote, silent))
+    if silent := sorted(known_last(service)):
+        response.headers[UNANSWERED_NODES_HEADER] = ",".join(map(quote, silent))
     return rows
 
 

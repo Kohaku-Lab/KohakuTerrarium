@@ -1,9 +1,10 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, ref } from "vue"
 
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
+import "@/features/shell/commands/ShortcutWindow.vue"
 import "@/design/dialog/elementDialog"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
 import { phoneChat, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
@@ -16,7 +17,7 @@ import { loadView } from "@/platform/pageVersion/lazyView"
 
 const mounted = []
 
-function shell({ id = "g1", focused = true, phone = false } = {}) {
+function shell({ id = "g1", focused = true, phone = false, more = {} } = {}) {
   const ctx = createSessionV2({
     instance: ref({ ...PHONE_INSTANCE, id }),
     instanceId: ref(id),
@@ -25,7 +26,7 @@ function shell({ id = "g1", focused = true, phone = false } = {}) {
     phone: ref(phone),
   })
   const wrapper = mount({
-    setup: () => (useSessionCommands(ctx, { phone: ref(phone) }), () => null),
+    setup: () => (useSessionCommands(ctx, { phone: ref(phone), ...more }), () => null),
   })
   mounted.push(wrapper)
   return { ctx, wrapper }
@@ -133,6 +134,16 @@ describe("session commands", () => {
     expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(false)
   })
 
+  it("offers a tablet's layout its pages and the tools, with keys only for a real keyboard", () => {
+    const { wrapper } = shell({ more: { touch: ref(true) } })
+    expect(labels()).not.toContain("Go to Workspace")
+    expect(labels()).toContain("Open Terminal")
+    expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(true)
+    wrapper.unmount()
+    shell({ more: { touch: ref(true), keys: () => false } })
+    expect(usePaletteStore().commands.some((c) => c.shortcut)).toBe(false)
+  })
+
   it("is what the shortcut help lists, only while a session is shown", async () => {
     await loadView(ElementDialog)
     const help = mount(ShortcutHelp, {
@@ -140,7 +151,7 @@ describe("session commands", () => {
     })
     mounted.push(help)
     press("?", { ctrlKey: false })
-    await nextTick()
+    await vi.waitFor(() => expect(help.text()).not.toBe(""))
     expect(help.text()).toContain("Search and commands")
     expect(help.text()).not.toContain("This session")
     expect(help.text()).not.toMatch(/preset|layout/i)

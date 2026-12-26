@@ -1,21 +1,26 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
+import { ElInputNumber, ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 const lab = vi.hoisted(() => ({
   listBlocked: vi.fn(),
   unblockClient: vi.fn(),
   blockClient: vi.fn(async () => ({})),
   disconnectClient: vi.fn(async () => ({})),
+  connectAgain: vi.fn(async () => ({})),
+  takeOffList: vi.fn(async () => ({})),
   startsAtLogin: vi.fn(),
   setStartAtLogin: vi.fn(),
 }))
+const nodes = vi.hoisted(() => ({ labStatus: vi.fn(), list: vi.fn() }))
 const graph = vi.hoisted(() => ({ snapshot: vi.fn() }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   labAPI: lab,
   runtimeGraphAPI: graph,
+  nodesAPI: nodes,
 }))
 const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
 vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
@@ -51,12 +56,16 @@ beforeEach(() => {
   lab.listBlocked.mockResolvedValue({ blocked: [] })
   joining.read.mockResolvedValue(SWITCH)
   joining.token.mockResolvedValue("code")
+  nodes.labStatus.mockRejectedValue(new Error("no server"))
 })
 afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
-    global: { components: { ElOption, ElSelect, ElSwitch }, stubs: { ElDialog: true } },
+    global: {
+      components: { ElInputNumber, ElOption, ElSelect, ElSwitch },
+      stubs: { ElDialog: true },
+    },
   })
   await flushPromises()
   return wrapper
@@ -110,6 +119,60 @@ it("asks before a machine leaves only while a creature works there, and never be
   expect(lab.disconnectClient.mock.calls).toEqual([["nas"]])
   expect(lab.blockClient.mock.calls[0][0]).toBe("gpu")
   confirm.mockRestore()
+})
+
+it("offers a disconnected machine back, and takes one that is away off the list", async () => {
+  const status = { mode: "lab-host", clients: [{ node_id: "old", stays_off: false }] }
+  const gone = [
+    { node_id: "desk", last_seen: 1, sessions: ["s1"] },
+    { node_id: "gone", last_seen: 1 },
+  ]
+  const parted = [
+    { node_id: "desk", at: 1 },
+    { node_id: "idle", at: 1 },
+  ]
+  nodes.list.mockResolvedValue({ nodes: [{ node_id: "old", status: "online" }] })
+  for (const layout of ["regular", "compact"]) {
+    vi.clearAllMocks()
+    nodes.labStatus.mockResolvedValue({ ...status, away: gone, disconnected: parted })
+    useDensity().setOverride(layout)
+    await useClusterStore().hydrate()
+    const wrapper = await show()
+    const said = (name) => row(wrapper, name).find("[data-test='site-absent-status']").text()
+    const back = (name) => row(wrapper, name).find("[data-test='site-connect-again']")
+    expect([said("desk"), said("idle")].every((one) => one.startsWith("disconnected since"))).toBe(
+      true,
+    )
+    expect(said("gone")).toMatch(/^away since/)
+    expect([back("desk").exists(), back("idle").exists(), back("gone").exists()]).toEqual([
+      true,
+      true,
+      false,
+    ])
+    expect(wrapper.findAllComponents(MachineMenu)[0].props()).toMatchObject({
+      nodeId: "old",
+      older: true,
+      away: false,
+    })
+
+    await back("desk").trigger("click")
+    expect(lab.connectAgain).toHaveBeenCalledWith("desk")
+    nodes.labStatus.mockResolvedValue({
+      ...status,
+      away: gone,
+      disconnected: parted,
+      unlisted: ["gone", "idle"],
+    })
+    row(wrapper, "gone").findComponent(MachineMenu).vm.$emit("command", "remove")
+    await flushPromises()
+    expect(lab.takeOffList).toHaveBeenCalledWith("gone")
+    expect([
+      row(wrapper, "desk").exists(),
+      row(wrapper, "gone").exists(),
+      row(wrapper, "idle").exists(),
+    ]).toEqual([true, false, false])
+    wrapper.unmount()
+  }
 })
 
 it("says of a machine with a newer KohakuTerrarium that this one has to be updated", async () => {
@@ -270,6 +333,20 @@ it("writes the command with the pass code, and forgets that when nobody may join
   joining.change.mockResolvedValue(SWITCH)
   await store.change({ on: false })
   expect(store.command()).toBe("")
+})
+
+it("is free for the next change while the machines are still asked for", async () => {
+  const wrapper = await show()
+  nodes.labStatus.mockReturnValue(new Promise(() => {}))
+  joining.token.mockReturnValue(new Promise(() => {}))
+  joining.change.mockResolvedValue({ ...SWITCH, state: "waiting", reason: "port_in_use" })
+  await wrapper.get("[data-test='join-more']").trigger("click")
+  const port = () => wrapper.findComponent(ElInputNumber)
+  void useJoiningStore().change({ on: true })
+  await nextTick()
+  expect(port().props("disabled")).toBe(true)
+  await flushPromises()
+  expect(port().props("disabled")).toBe(false)
 })
 
 it("lets an administrator have the command for the machine of somebody else", async () => {

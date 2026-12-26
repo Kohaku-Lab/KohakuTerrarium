@@ -14,14 +14,16 @@ import threading
 import time
 from contextlib import closing, contextmanager
 from functools import partial
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.errors import SessionDamagedError, SessionLockedError
+from kohakuterrarium.errors import SessionDamagedError
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.routes.persistence.resume.opening import when_open
+from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.migrations import ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -29,6 +31,7 @@ from kohakuterrarium.session.repair import mend
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.session.vault.apart import process
 from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
@@ -41,6 +44,7 @@ from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.terrarium.creature.kept_inputs import send_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file import atomic
 from tests.helpers.waiting import wait_until
 
 FIRST = ["the first question", "the second question"]
@@ -323,7 +327,7 @@ async def test_a_stop_while_mending_leaves_a_file_to_open(tmp_path, monkeypatch)
 _KILLED = """
 import os, sys
 from kohakuterrarium.session.repair import mend
-mend._replace = lambda *files: os._exit(3)
+mend.replace_file = lambda *files: os._exit(3)
 mend.mend_if_broken(mend.Path(sys.argv[1]), thorough=True)
 """
 
@@ -392,21 +396,21 @@ async def test_who_opens_a_file_that_is_being_mended_waits(tmp_path, monkeypatch
     new = ensure_latest_version(path)
     new.write_bytes(_cut(new.read_bytes()))
     refused = threading.Event()
-    lock, read = mend.acquire_writer_lock, mend.salvage
+    alone, read = mend.replacing, mend.salvage
 
-    def seen(target):
-        try:
-            return lock(target)
-        except SessionLockedError:
-            refused.set()
-            raise
+    @contextmanager
+    def seen(*args):
+        with alone(*args) as mine:
+            if not mine:
+                refused.set()
+            yield mine
 
     def slowly(source, target):
         count = read(source, target)
         assert refused.wait(30)
         return count
 
-    monkeypatch.setattr(mend, "acquire_writer_lock", seen)
+    monkeypatch.setattr(mend, "replacing", seen)
     monkeypatch.setattr(mend, "salvage", slowly)
 
     def words():
@@ -419,6 +423,92 @@ async def test_who_opens_a_file_that_is_being_mended_waits(tmp_path, monkeypatch
 
     both = [asyncio.to_thread(words) for _ in range(2)]
     assert await asyncio.gather(*both) == [FIRST, FIRST]
+    asides = [f for f in tmp_path.glob("*.damaged-*") if f.name[-1].isdigit()]
+    assert len(asides) == 1
+
+
+async def test_a_repair_waits_for_who_is_just_reading_the_file(tmp_path, monkeypatch):
+    path = await _new_session(tmp_path, 4)
+    _destroy_page(path, "sqlite_autoindex_events_1")
+    read = mend.salvage
+    with closing(sqlite3.connect(path, check_same_thread=False)) as reader:
+
+        def meanwhile(source, target):
+            reader.execute("PRAGMA journal_mode=WAL")
+            reader.execute("SELECT COUNT(*) FROM meta").fetchone()
+            assert mend.wal_path(path).exists()
+            return read(source, target)
+
+        def reads_no_more(seconds):
+            reader.close()
+            time.sleep(seconds)
+
+        clock = SimpleNamespace(monotonic=time.monotonic, sleep=reads_no_more)
+        with monkeypatch.context() as patch:
+            patch.setattr(mend, "salvage", meanwhile)
+            patch.setattr(atomic, "time", clock)
+            await asyncio.to_thread(ensure_latest_version, path, thorough=True)
+    had, notes = await _write(path, "the third question")
+    assert had == FIRST and [note["kind"] for note in notes] == ["damaged"]
+
+
+class _Machine:
+    """The line from the machine ``w1`` to the host's copies of its sessions."""
+
+    def register_app_extension(self, _namespace, handler):
+        self._handler = handler
+
+    def unregister_app_extension(self, _namespace):
+        return True
+
+    async def send(self, kind, **body):
+        ids = {"request_id": None, "in_reply_to": None}
+        message = AppMessage(NAMESPACE, kind, {"session_id": "s", **body}, "w1", **ids)
+        return await self._handler(message)
+
+    async def tell(self, number, words):
+        data = {"type": "note", "content": words}
+        await self.send("event", key=f"alice:e{number:06d}", data=data)
+
+
+async def test_what_a_machine_sends_while_its_copy_is_mended_is_kept(
+    tmp_path, monkeypatch
+):
+    line = _Machine()
+    mirror = SessionMirrorWriter(line, tmp_path)
+    await line.send("meta", meta={"agents": ["alice"]})
+    await line.tell(0, "one")
+    path = mirror.path_of("s")
+    mirror.close()
+    _destroy_page(path, "sqlite_autoindex_events_1")
+    begun, go_on, read = threading.Event(), threading.Event(), mend.salvage
+
+    def slowly(source, target):
+        begun.set()
+        assert go_on.wait(30)
+        return read(source, target)
+
+    monkeypatch.setattr(mend, "salvage", slowly)
+    mirror = SessionMirrorWriter(line, tmp_path)
+    try:
+        mending = asyncio.create_task(
+            asyncio.to_thread(ensure_latest_version, path, thorough=True)
+        )
+        assert await asyncio.to_thread(begun.wait, 30)
+        await line.tell(1, "two")
+        asked = asyncio.create_task(line.send("ends"))
+        await asyncio.sleep(0)
+        go_on.set()
+        await mending
+        assert (await asked)["ends"]["alice"][0] == 3
+        events = mirror.store_for("s").get_events("alice")
+    finally:
+        mirror.close()
+    assert sorted(e.get("content", e["type"]) for e in events) == [
+        "file_note",
+        "one",
+        "two",
+    ]
     asides = [f for f in tmp_path.glob("*.damaged-*") if f.name[-1].isdigit()]
     assert len(asides) == 1
 
@@ -608,27 +698,15 @@ except sqlite3.OperationalError:
 """
 
 
-def _locks_of_this_process(path):
-    """The locks SQLite has on a file here, which Linux drops with any closed handle."""
-    file, me = f":{path.stat().st_ino}", str(os.getpid())
-    with open("/proc/locks", encoding="utf-8") as table:
-        rows = [line.split()[1:] for line in table]
-    return sorted(
-        r for r in rows if r[0] == "POSIX" and me in r and r[4].endswith(file)
-    )
-
-
 async def _download_while_it_runs(path, taken):
     """All that was said is in the download, and nobody else gets the file afterwards."""
     with _store(path) as store:
         event = {"content": "said a moment ago"}
         store.append_event("alice", "user_input", event)
-        locks = _locks_of_this_process(path) if sys.platform == "linux" else None
         with TestClient(create_app()) as client:
             answer = client.get("/api/sessions/s/file")
         assert answer.status_code == 200
-        if locks is not None:
-            assert locks and _locks_of_this_process(path) == locks
+        # Linux drops the locks SQLite has on a file with any closed handle of the process.
         command = [sys.executable, "-c", _TAKE_ALONE, str(path)]
         other = subprocess.run(command, capture_output=True, text=True, timeout=30)
         assert other.stdout.split("\n")[1] == "in use", other

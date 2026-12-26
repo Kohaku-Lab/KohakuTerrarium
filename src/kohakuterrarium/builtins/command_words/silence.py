@@ -11,6 +11,7 @@ _SAID = {
     "silent": "The service of {service} has the request and has not begun to answer",
     "works": "The service of {service} is at work and has not begun to answer",
     "thinks": "The model of {service} is thinking and has not begun to answer",
+    "again": "The service of {service} did not answer and is asked again, try {n} of {of}",
 }
 
 
@@ -29,16 +30,26 @@ def silence_line(
 
     ``time_first`` is for a row that may cut its end.
     """
-    say = say or Say(system_language())
-    since = datetime.fromisoformat(one["waits_since"])
-    gone = max(0, int((datetime.now(timezone.utc) - since).total_seconds()))
-    minutes, seconds = divmod(gone, 60)
+    minutes, seconds = divmod(silent_for(one), 60)
     hours, minutes = divmod(minutes, 60)
     time = (
         f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
     )
-    said = say(_SAID[one["how"]], service=one["service"])
+    said = silence_said(one, say)
     return f"{time} · {said}" if time_first else f"{said} · {time}"
 
 
-__all__ = ["silence_line", "silence_of"]
+def silence_said(one: dict[str, Any], say: Callable[..., str] | None = None) -> str:
+    """The line for one entry without its time."""
+    say = say or Say(system_language())
+    values = {"service": one["service"], "n": one.get("try"), "of": one.get("of")}
+    return say(_SAID[one["how"]], **values)
+
+
+def silent_for(one: dict[str, Any]) -> int:
+    """For how many seconds the service of an entry has not begun to answer."""
+    since = datetime.fromisoformat(one["waits_since"])
+    return max(0, int((datetime.now(timezone.utc) - since).total_seconds()))
+
+
+__all__ = ["silence_line", "silence_of", "silence_said", "silent_for"]

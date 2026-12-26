@@ -73,6 +73,11 @@ names the function at its top with `deferred("package.module:name")`
 (`utils/deferred.py`): it is imported at the first call, and the graph and
 its cycle check still see the edge.
 
+Of several threads that need such a module at once, one imports at a time. For a name that
+is put together while KT runs, and in the `__getattr__` of a package that loads its parts on
+demand, use `import_module` of the same file and not that of `importlib`: two threads that
+import a package and a module of it at the same moment end in a `_DeadlockError`.
+
 ## The tool: `scripts/dep_graph.py`
 
 Static AST analyzer. Walks every `.py` under `src/kohakuterrarium/`,
@@ -90,6 +95,20 @@ Import-hygiene linting classifies in-function imports against stdlib,
 required deps, optional deps, platform-only modules, and
 `scripts/dep_graph_allowlist.json`. Every allowlisted import needs a
 reason.
+
+### Modules of others
+
+Every module of a third party that the source imports, defers or loads with
+`import_module` has to be there after `pip install kohakuterrarium`, or KT has to know
+that it may be missing. `pyproject.toml` says which is which:
+
+- **Always there**: in `dependencies`, for every system, and kept in the Android app.
+- **May be missing**: in an extra, in `dependencies` for some systems only, left out by
+  `packaging/android/postcreate.py`, or from somewhere else (`FROM_ELSEWHERE` in the
+  script says from where). It is imported inside `try`/`except ImportError` or in a
+  function. No module may need it on the way of its imports at the top, except the parts
+  in `PARTS_FOR`, such as `terminal/ktui`.
+- **Refused**: in no list, or only in the extra `dev`, which no user has.
 
 ### Commands
 

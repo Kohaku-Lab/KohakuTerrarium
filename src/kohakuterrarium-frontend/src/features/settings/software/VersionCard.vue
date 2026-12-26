@@ -71,7 +71,7 @@ const version = computed(() => props.update.state.active?.version || props.diagn
 const meta = computed(() => {
   const parts = []
   const kind = props.diagnostics?.install_kind
-  if (kind) parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
+  if (kind && kind !== "phone") parts.push(kind === "wrapper" ? t("about.installWrapper") : t("about.installUser"))
   if (props.update.state.platform) parts.push(props.update.state.platform)
   if (props.update.state.active?.build_id) parts.push(t("software.build", { id: props.update.state.active.build_id }))
   return parts
@@ -91,7 +91,7 @@ const statusText = computed(() => {
     case "container":
       return t("software.status.container")
     case "unmanaged":
-      return t("software.status.unmanaged")
+      return t(props.diagnostics?.install_kind === "phone" ? "phonePrograms.update" : "software.status.unmanaged")
     default:
       return t("software.status.unknown")
   }

@@ -22,6 +22,7 @@ from kohakuterrarium.hosting.loop_ending import StepEnding
 from kohakuterrarium.packages.installed.at_fault import package_among, package_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import KT_FOLDER, step_of
+from kohakuterrarium.utils.timing.together import until_next
 
 logger = get_logger(__name__)
 
@@ -98,13 +99,16 @@ class LoopWatchdog:
 
     def __init__(self, settings: WatchdogSettings | None = None) -> None:
         self._settings = settings or WatchdogSettings.from_env()
-        self._period = min(max(self._settings.threshold / 2, 0.005), 0.25)
+        # A longer stall than this and the threshold is never missed.
+        self._period = min(max(self._settings.threshold * 2, 0.005), 1.0)
         self._ending = StepEnding(self._settings.end_after)
         self._stopped = threading.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._timer: asyncio.TimerHandle | None = None
         self._loop_thread = 0
         self._beat = 0.0
+        # When the next beat is to come.
+        self._due = 0.0
         # The longest finished stall the watching thread has not looked at.
         self._missed = 0.0
         self._gc_started = 0.0
@@ -118,8 +122,7 @@ class LoopWatchdog:
             return
         self._loop = asyncio.get_running_loop()
         self._loop_thread = threading.get_ident()
-        self._beat = time.perf_counter()
-        self._timer = self._loop.call_later(self._period, self._tick)
+        self._next_beat()
         gc.callbacks.append(self._on_gc)
         threading.Thread(target=self._watch, name="kt-watchdog", daemon=True).start()
 
@@ -137,14 +140,18 @@ class LoopWatchdog:
         except ValueError:
             pass
 
+    def _next_beat(self) -> None:
+        wait = until_next(self._period)
+        self._beat = time.perf_counter()
+        self._due = self._beat + wait
+        self._timer = self._loop.call_later(wait, self._tick)
+
     def _tick(self) -> None:
-        now = time.perf_counter()
-        late = now - self._beat - self._period
+        late = time.perf_counter() - self._due
         if late > self._settings.threshold:
             self._missed = max(self._missed, late)
-        self._beat = now
         if not self._stopped.is_set():
-            self._timer = self._loop.call_later(self._period, self._tick)
+            self._next_beat()
 
     def _on_gc(self, phase: str, _info: dict) -> None:
         now = time.perf_counter()
@@ -157,9 +164,12 @@ class LoopWatchdog:
         """Body of the watching thread."""
         stalled_since: float | None = None
         logged = False
-        while not self._stopped.wait(self._period) and not self._loop.is_closed():
+        while (
+            not self._stopped.wait(until_next(self._period))
+            and not self._loop.is_closed()
+        ):
             beat = self._beat
-            late = time.perf_counter() - beat - self._period
+            late = time.perf_counter() - self._due
             if stalled_since is not None and beat != stalled_since:
                 # Taken before logging: the loop may end another stall meanwhile.
                 ended, self._missed = self._missed, 0.0

@@ -63,17 +63,19 @@ def note_answer(engine: Any, creature: Any, reached: str) -> bool:
     return owed
 
 
-def note_said(
-    engine: Any, creature: Any, listeners: set[str], at_once: set[str]
-) -> None:
-    """``creature`` writes on a channel that ``listeners`` hear, and ``at_once`` read now.
+def note_said(engine: Any, creature: Any, at_once: set[str]) -> None:
+    """``creature`` writes on a channel, and ``at_once`` read it now.
 
     What its creator reads only later is no word to it.
     """
     if _is_creator(engine, creature, at_once):
         creature.duty.speaks = creature.duty.word = True
+
+
+def note_heard(engine: Any, sender_id: str, listeners: set[str]) -> None:
+    """``sender_id``, here or on another machine, writes on a channel of ``listeners``."""
     for one in map(engine._creatures.get, listeners):
-        if getattr(one, "parent_creature_id", None) == creature.creature_id:
+        if hasattr(one, "duty") and _is_creator(engine, one, {sender_id}):
             _is_written_to(one)
 
 
@@ -378,6 +380,7 @@ __all__ = [
     "may_go_on",
     "note_answer",
     "note_answered",
+    "note_heard",
     "note_said",
     "note_task",
     "note_told",

@@ -16,18 +16,21 @@ from pathlib import Path
 
 from kohakuterrarium.launcher import migration as _migration
 from kohakuterrarium.launcher import settings as _settings
+from kohakuterrarium.launcher.listing import list_version
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
     package_deps_prefix,
+    python_for,
     runtime_dir,
     scheme_site_dirs,
     settings_path,
     site_packages_dir,
     version_dir,
 )
+from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.splash.server import SplashServer
 from kohakuterrarium.launcher.splash.window import run_with_splash
 from kohakuterrarium.launcher.tree_ops import (
@@ -101,6 +104,18 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "progress, then exit (the one-line installers use this).",
     )
     parser.add_argument(
+        "--bundled",
+        action="store_true",
+        help="With --install: the release in KT_BUNDLED_RELEASE_DIR instead, unless a "
+        "newer one is there (the setup program for the terminal uses this).",
+    )
+    parser.add_argument(
+        "--add-commands",
+        action="store_true",
+        help="With --install: also write the kt commands and put their folder on the "
+        "PATH of the user, unless KT_NO_MODIFY_PATH is set.",
+    )
+    parser.add_argument(
         "--channel",
         choices=_settings.CHANNELS,
         default=None,
@@ -116,7 +131,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Open the splash window with a scripted progress sequence.",
     )
-    known, _ = parser.parse_known_args(argv)
+    known, rest = parser.parse_known_args(argv)
+    known.command = rest[0] if rest else ""
     return known
 
 
@@ -135,7 +151,8 @@ def prepare(
     """
     log = get_logger(starting=True)
     try:
-        return _prepare(_parse_args(argv), progress, log)
+        words_given = sys.argv[1:] if argv is None else list(argv)
+        return _prepare(_parse_args(argv), words_given, progress, log)
     except OSError as e:
         log.error("launcher: could not prepare the runtime: %s", e)
         log.info("launcher: raised at", exc_info=True)
@@ -149,8 +166,20 @@ def _not_started(result: UpdateResult, *, exit_code: int = 5) -> PrepareResult:
     )
 
 
+def _is_about_the_install(argv: list[str]) -> bool:
+    """Whether a command changes or ends this KT itself: an update that came before it
+    would be what the command then goes back from, or removes."""
+    match argv:
+        case ["self-update" | "self-uninstall", *_] | ["serve", "stop", *_]:
+            return True
+    return False
+
+
 def _prepare(
-    args: argparse.Namespace, progress: ProgressCallback | None, log
+    args: argparse.Namespace,
+    argv: list[str],
+    progress: ProgressCallback | None,
+    log,
 ) -> PrepareResult:
     runtime_dir().mkdir(parents=True, exist_ok=True)
     trust_as_the_system_does()
@@ -206,6 +235,8 @@ def _prepare(
         )
         return PrepareResult(exit_code=0, done=True)
 
+    # What was installed here, the newest last.
+    told: list[UpdateResult] = []
     pointer = read_active_pointer()
     if pointer is None:
         # First installation can block on extraction, download, and smoke
@@ -223,16 +254,23 @@ def _prepare(
         if pointer is None:
             log.error("launcher: first_install reported ok but pointer absent")
             return _broken(7, "post-install pointer absent")
+        told.append(install_result)
     else:
         adopted = adopt_newer_bundle(progress)
         if not adopted.ok:
             log.warning("launcher: bundled release not adopted (%s)", adopted.error)
         elif adopted.skipped_reason is None:
             log.info("launcher: adopted bundled release %s", adopted.version)
+            told.append(adopted)
         pointer = read_active_pointer() or pointer
-        update_result = maybe_update(progress)
+        if _is_about_the_install(argv):
+            update_result = UpdateResult(ok=True, skipped_reason="not-now")
+        elif isinstance(progress, TerminalProgress):
+            update_result = maybe_update(TerminalProgress(unasked=True))
+        else:
+            update_result = maybe_update(progress)
         if not update_result.ok:
-            log.warning(
+            log.info(
                 "launcher: maybe_update reported failure (%s); "
                 "starting the existing version anyway",
                 update_result.error,
@@ -242,6 +280,7 @@ def _prepare(
                 "launcher: maybe_update installed %s (auto mode)",
                 update_result.version,
             )
+            told.append(update_result)
             pointer = read_active_pointer()
             if pointer is None:
                 log.error("launcher: post-update pointer absent")
@@ -260,9 +299,12 @@ def _prepare(
                 log.error("launcher: no installed release runs: %s", result.error)
                 return _not_started(result)
             version = result.version
+            told.append(result)
         log.warning(
             "launcher: %s does not run here; running %s", pointer.version, version
         )
+    if told and in_terminal():
+        _say_installed(told[-1])
     target = version_dir(version)
     site = site_packages_dir(target)
     if not site.is_dir():
@@ -303,11 +345,14 @@ def _prepare_package(
         return PrepareResult(
             exit_code=5, error=str(e), said=said(trouble_of(e), package)
         )
+    version = str(read_manifest(tree).get("version") or tree.name)
+    if args.reset_runtime:
+        _say_installed(UpdateResult(ok=True, version=version))
     return PrepareResult(
         done=args.reset_runtime or args.no_exec,
         version_root=tree,
         site_packages=site_packages_dir(tree),
-        version=str(read_manifest(tree).get("version") or tree.name),
+        version=version,
     )
 
 
@@ -325,12 +370,31 @@ def main(argv: list[str] | None = None) -> int:
 
     log = get_logger()
     forward = sys.argv[1:] if argv is None else list(argv)
-    os.environ["PYTHONPATH"] = _build_pythonpath(result.version_root)
-    os.environ["PYTHONNOUSERSITE"] = "1"
-    os.environ["KT_LAUNCHER_EXEC"] = "1"
-    py = str(sys.executable)
+    os.environ.update(_release_environment(result.version_root))
     # Only the command: what follows it may be a token or a key.
-    log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, *forward[:1] or [""])
+    log.info(
+        "launcher: exec %s -m kohakuterrarium.cli %s",
+        python_for(result.version_root),
+        *forward[:1] or [""],
+    )
+    return _hand_off(_release_command(result.version_root, forward))
+
+
+def _release_environment(version_root: Path) -> dict[str, str]:
+    """What a command of the release ``version_root`` finds around it."""
+    env = {
+        "PYTHONPATH": _build_pythonpath(version_root),
+        "PYTHONNOUSERSITE": "1",
+        "KT_LAUNCHER_EXEC": "1",
+    }
+    # what it starts runs on its own Python too, where the release has one
+    if (python := python_for(version_root)).is_relative_to(version_root):
+        env["KT_PYTHON"] = str(python)
+    return env
+
+
+def _release_command(version_root: Path, words_given: list[str]) -> list[str]:
+    """``kt`` of the release ``version_root`` with ``words_given``."""
     # PYTHONPATH alone does not process the active release's .pth files.
     # An older release has no ``doors``.
     bootstrap = (
@@ -341,12 +405,14 @@ def main(argv: list[str] | None = None) -> int:
         "runpy.run_module('kohakuterrarium.doors' if doors else 'kohakuterrarium.cli', "
         "run_name='__main__', alter_sys=True)"
     )
-    return _hand_off([py, "-c", bootstrap, str(result.site_packages), *forward])
+    site = str(site_packages_dir(version_root))
+    return [str(python_for(version_root)), "-c", bootstrap, site, *words_given]
 
 
 def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     """``--install``: the newest release of the (given) channel, installed and activated
-    with progress on stderr; exit code 0 when it is in place."""
+    with progress on stderr; exit code 0 when it is in place, and the commands with
+    ``--add-commands``."""
     if args.channel is not None or args.feed_url is not None:
         if args.channel is not None:
             cfg.channel = args.channel
@@ -361,13 +427,36 @@ def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     progress = TerminalProgress()
     if read_active_pointer() is None:
         result = first_install(progress)
+    elif args.bundled:
+        result = adopt_newer_bundle(progress, asked=True)
     else:
         result = run_update(progress)
-    if not result.ok:
+    pointer = read_active_pointer()
+    if not result.ok or pointer is None:
         log.error("launcher: install failed: %s", result.error)
         return _not_started(result)
-    _say_installed(result)
+    make_current()
+    if args.add_commands and (code := _add_commands(version_dir(pointer.version))):
+        error = f"the kt commands were not created (code {code})"
+        log.error("launcher: %s", error)
+        return PrepareResult(exit_code=code, error=error, said=error)
+    list_version(pointer.version)
+    _say_installed(replace(result, version=result.version or pointer.version))
     return PrepareResult()
+
+
+def _add_commands(version_root: Path) -> int:
+    """Have the release ``version_root`` write the ``kt`` commands; its exit code."""
+    env = {**os.environ, **_release_environment(version_root)}
+    path = [] if os.environ.get("KT_NO_MODIFY_PATH") else ["--add-to-path"]
+    code = 0
+    # a pinned release of KT 2 does not know the option
+    for more in (path, []):
+        command = _release_command(version_root, ["shims", "install", *more])
+        code = subprocess.call(command, env=env, stdin=subprocess.DEVNULL)
+        if code != 2:
+            break
+    return code
 
 
 def _say_installed(result: UpdateResult) -> None:

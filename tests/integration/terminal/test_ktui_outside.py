@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import httpx
+import pytest
 from kohakutui import App
 
 from kohakuterrarium.api.app import create_app
@@ -53,6 +54,7 @@ async def _started(http: httpx.AsyncClient, folder: Path, title: str = "") -> st
     return made.json()["session_id"]
 
 
+@pytest.mark.timeout(180)
 def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
     """The cards of a guest, a Symbiont and a Gems in one queue; a remark on a line, the next
     version with what is new in it; the list of agents outside KT: what each did last, in
@@ -235,9 +237,10 @@ async def _the_list(terminal: Terminal, boss: Machine) -> None:
     await boss.run("send", "user", "All lamps are up")
     await terminal.shows("Boss writes to you: All lamps are up")
     await terminal.line("/invite")
-    await terminal.shows("◇ Codex", "wrote to you: That works too")
-    await terminal.shows("◇ Claude", "in painter", "wrote to painter:")
-    await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps are up")
+    # After midnight the day is said too, and less of the words has room.
+    await terminal.shows("◇ Codex", "wrote to you: That")
+    await terminal.shows("◇ Claude", "in painter", "wrote to painter")
+    await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps")
     terminal.text("Boss")
     await asyncio.sleep(0.2)
     terminal.keys("enter")
@@ -292,8 +295,11 @@ async def _answered_there(
     terminal: Terminal, http: httpx.AsyncClient, session_id: str
 ) -> None:
     await terminal.shows("Blue or red?", "answer below")
+    # Enter without a word is no answer.
+    terminal.keys("enter")
+    await asyncio.sleep(0.2)
     await terminal.line("blue")
-    await terminal.shows("All done.")
+    await terminal.shows("⎿  blue", "All done.")
     assert await _to_decide(http) == {"painter": 1}
     await terminal.hides("in other sessions")
 
@@ -327,7 +333,7 @@ async def _answered_there(
     terminal.keys("alt+1")
     await terminal.shows("message painter")
     terminal.keys("ctrl+k")
-    await asyncio.sleep(0.2)
+    await terminal.shows("a name, a command")
     terminal.text("back to")
     await terminal.shows("Back to alice")
     await asyncio.sleep(0.2)

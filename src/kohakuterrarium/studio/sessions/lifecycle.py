@@ -53,6 +53,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    calling,
     free_in_team,
     of_team,
     keep_suggested_name,
@@ -594,18 +595,20 @@ async def _rename_session_now(
         raise ValueError("name must not be empty")
     part = cluster_fold.naming_member(service, session_id)
     if is_session_here(service, part):
-        renamed = await ask_here(
-            service,
-            "sessions.rename",
-            session_id=part,
-            name=name,
-        )
+        async with calling(service, part):
+            renamed = await ask_here(
+                service,
+                "sessions.rename",
+                session_id=part,
+                name=name,
+            )
         await name_team(service, part, name)
         if session_scope(service, part) == {part}:
             return Session(**renamed)
         return get_session(service, part)
     await learn_start(service, part)
-    await rename_remote_session(service, part, name)
+    async with calling(service, part):
+        await rename_remote_session(service, part, name)
     await name_team(service, part, name)
     return get_session(service, part)
 
@@ -652,10 +655,11 @@ async def _rename_creature_now(
 
 
 async def set_look(
-    service: "TerrariumService", creature_id: str, look: str
+    service: "TerrariumService", creature_id: str, look: str, *, chosen: bool = True
 ) -> dict[str, str]:
-    """Show a creature of any machine with another look, from now on."""
-    asked = {"creature_id": creature_id, "look": look}
+    """Show a creature of any machine with another look, from now on; ``chosen`` says that
+    the user did that."""
+    asked = {"creature_id": creature_id, "look": look, "chosen": chosen}
     async with once_back(service, creature_id):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
@@ -664,6 +668,10 @@ async def set_look(
         )
         # The host gives nobody else in the team this look.
         await service.list_creatures(nodes={service.home_of(creature_id)})
+        if chosen and (place := given.get("made_of")) and runs_here(service):
+            # What it is made of may be of this computer, where Studio shows it.
+            kept = {"place": place, "name": given["name"], "look": given["look"]}
+            await ask_here(service, "raising.picked_there", **kept)
         return given
 
 
@@ -995,5 +1003,5 @@ async def find_session_for_creature(
     if info.graph_id not in meta_for(service):
         node = getattr(service, "home_of", lambda _id: None)(creature_id)
         if node in getattr(service, "connected_nodes", tuple)():
-            await follow_sessions(service, nodes={node})
+            await follow_sessions(service, nodes={node}, wait=True)
     return info.graph_id

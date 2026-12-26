@@ -23,6 +23,7 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.hosting.installs.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import (
     START_LOCK,
+    config_dir,
     config_path,
     server_run_dir,
     with_home,
@@ -66,7 +67,7 @@ START_LOCK_SECONDS = 90.0
 
 # The options of ``kt serve start`` that a restart keeps, as they are when not given.
 KEPT_OPTIONS = {
-    "host": "127.0.0.1",
+    "host": None,
     "port": 8001,
     "dev": False,
     "log_level": "INFO",
@@ -74,6 +75,7 @@ KEPT_OPTIONS = {
     "lab_bind": "",
     "lab_token": "",
     "home_dir": "",
+    "no_resume": False,
 }
 
 logger = get_logger(__name__)
@@ -104,6 +106,7 @@ def start_lock() -> Iterator[None]:
 
     Raises :class:`StartBusy` when another start does not finish in time.
     """
+    config_dir()
     server_run_dir().mkdir(parents=True, exist_ok=True)
     lock = FileLock(server_run_dir() / START_LOCK)
     deadline = time.monotonic() + START_LOCK_SECONDS
@@ -439,10 +442,7 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
             "log_level": ("log_level",),
         },
     )
-    # Parser defaults are not explicit operator choices, so lower config layers
-    # may replace them.
-    if args.host == "127.0.0.1":
-        overrides.get("http", {}).pop("host", None)
+    # The default of the parser is no choice, so lower config layers may replace it.
     if args.port == 8001:
         overrides.get("http", {}).pop("port", None)
     cfg = load_layered_config("host", overrides)
@@ -518,11 +518,13 @@ def _check_home() -> None:
     """Raise why this computer refuses the config folder, without which no server starts."""
     home = config_path()
     try:
-        home.mkdir(parents=True, exist_ok=True)
+        config_dir()
         with tempfile.TemporaryFile(dir=home):
             pass
     except OSError as exc:
-        raise computer_refusal(exc, home) or exc from exc
+        if refusal := computer_refusal(exc, home):
+            raise refusal from exc
+        raise
 
 
 @contextmanager
@@ -621,7 +623,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
         log_level=args.log_level,
         given=given,
     )
-    if not recorded and (url := address_without_record(pid)):
+    if not recorded and (url := address_without_record(pid, args.host, args.port)):
         print(say("The KT server runs in the background now."))
         _print_facts(("address", url), ("process", pid))
         print(say(sentences.NOT_RECORDED, command=_by_hand(pid)))
@@ -840,6 +842,14 @@ def run_server_internal(args: argparse.Namespace) -> int:
     )
     if getattr(args, "in_terminal", False):
         tell_unsaved(since)
+        return 0
+    state = _load_state()
+    # The recorded process may be the launcher of the environment, which waits for this one.
+    # Whose work ended stays for the command that asked for the stop.
+    # What a login started finds in the record that it is to start the server anew.
+    kept = state.get("ending") or state.get("anew")
+    if state.get("pid") in (os.getpid(), os.getppid()) and not kept:
+        _remove_runtime_files()
     return 0
 
 

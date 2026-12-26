@@ -732,7 +732,7 @@ async def test_same_branch_paused_input_runs_after_resume(
         assert load_persisted_branch_view(agent.session_store, "alice") == current
         reads.clear()
         agent.resume()
-        for _ in range(80):
+        for _ in range(500):
             if provider.call_count > 2:
                 break
             await asyncio.sleep(0.02)
@@ -778,7 +778,7 @@ async def test_user_input_folded_behind_a_channel_message_opens_its_turn(tmp_pat
         )
         assert folded is False
         agent.resume()
-        await asyncio.wait_for(provider.entered.wait(), 2)
+        await asyncio.wait_for(provider.entered.wait(), 10)
         assert live_branch_path(agent) == {1: 1, 2: 1}
         queued = await agent.inject_input(
             "Q", source="web", pending_id="p-q", branch_view=attach_view
@@ -786,7 +786,7 @@ async def test_user_input_folded_behind_a_channel_message_opens_its_turn(tmp_pat
         assert queued is False
         provider.release.set()
         await delivered
-        for _ in range(100):
+        for _ in range(500):
             if provider.call_count == 3 and not agent.is_processing:
                 break
             await asyncio.sleep(0.02)
@@ -849,7 +849,7 @@ async def test_continuation_during_rerun_write_is_rejected(tmp_path, phase):
         inbox_before = len(agent._event_inbox)
         agent.session_store.run = blocked_run
         rerun = asyncio.create_task(agent.regenerate_last_response())
-        await asyncio.wait_for(entered.wait(), 2)
+        await asyncio.wait_for(entered.wait(), 10)
         calls = provider.call_count
         live = live_branch_path(agent)
         with pytest.raises(ConflictError):
@@ -943,7 +943,7 @@ async def test_same_view_input_queues_during_rerun_generation(tmp_path):
     try:
         await creature.run("U1", timeout=8)
         rerun = asyncio.create_task(agent.regenerate_last_response())
-        await asyncio.wait_for(provider.entered.wait(), 2)
+        await asyncio.wait_for(provider.entered.wait(), 10)
         assert provider._calls_started == 2
         live = selected_branch_view(agent)
         inject = asyncio.create_task(agent.inject_input("follow-up", branch_view=live))

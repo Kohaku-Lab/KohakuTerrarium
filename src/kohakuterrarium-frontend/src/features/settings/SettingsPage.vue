@@ -10,7 +10,7 @@
 
         <!-- ════════════════════════ Providers (custom backends) ════════════════════════ -->
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" /></template>
+          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" :hint="t('settings.providers.targetNodeHint')" /></template>
           <ConnectPart v-if="connecting" />
           <div v-else class="flex flex-col gap-6">
             <ConnectedGroup v-if="providerNode === '_host'" />
@@ -97,6 +97,7 @@
         <!-- ════════════════════════ Appearance ════════════════════════ -->
         <AppearanceSection v-if="section.id === 'appearance'" />
         <NotificationsSection v-if="section.id === 'notifications'" />
+        <VoiceSection v-if="section.id === 'voice'" />
         <DesktopAppSettings v-if="section.id === 'desktop'" />
         <StartupSection v-if="section.id === 'startup'" />
         <RemoteSection v-if="section.id === 'remote'" />
@@ -140,6 +141,7 @@ import SectionShell from "@/design/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
 import ModelsSection from "@/features/settings/sections/ModelsSection.vue"
 import NotificationsSection from "@/features/settings/sections/NotificationsSection.vue"
+import VoiceSection from "@/features/settings/sections/VoiceSection.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsLayout from "@/features/settings/layout/SettingsLayout.vue"
 import { step } from "@/features/pointing/pointing"
@@ -521,6 +523,7 @@ onMounted(async () => {
   await loadNativeTools()
 })
 useServerChanged(["settings", "packages"], () => {
+  loadKeys()
   loadBackends()
 })
 </script>

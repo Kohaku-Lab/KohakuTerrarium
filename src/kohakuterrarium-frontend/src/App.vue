@@ -5,6 +5,8 @@
       <DeviceRequest />
       <NodeStoppedBar />
       <DiskFullBar />
+      <ReplacedBar />
+      <AtHand v-if="atHand" />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -44,6 +46,7 @@ import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.
 import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
+import ReplacedBar from "@/features/update/ReplacedBar.vue"
 import UpdateBar from "@/features/update/UpdateBar.vue"
 import EditorBar from "@/features/shell/macro/EditorBar.vue"
 import UpdateProgress from "@/features/update/UpdateProgress.vue"
@@ -62,6 +65,7 @@ import { useBuiltinCommands } from "@/features/shell/commands/useBuiltinCommands
 import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
 import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useDesktopCommands } from "@/features/shell/desktop/useDesktopCommands"
 import { useDesktopMenu } from "@/features/shell/desktop/useDesktopMenu"
 import { useKeepAwake } from "@/features/shell/desktop/useKeepAwake"
@@ -90,6 +94,7 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { installPlaceLinks, openPlace } from "@/features/places/places"
 import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { appHands } from "@/platform/device/phoneApp"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
@@ -98,6 +103,7 @@ const BudDialog = lazyView(() => import("@/features/budding/BudDialog.vue"), { p
 const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
+const AtHand = lazyView(() => import("@/features/atHand/AtHand.vue"), { prefetch: false, beside: true, quiet: true })
 const LostComputer = lazyView(() => import("@/features/accounts/hosts/places/LostComputer.vue"), { prefetch: false })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
@@ -111,6 +117,8 @@ const props = defineProps({
   /** What the app of a phone wants first after it left a computer: `chosen`, or `list` and `add` of the places. */
   show: { type: String, default: "" },
 })
+// The app of a phone and what it has at hand for the page.
+const atHand = appHands()
 let firstPlace = props.place
 function goToFirstPlace() {
   if (firstPlace) openPlace(firstPlace)
@@ -137,10 +145,9 @@ const { isCompact } = useDensity()
 theme.init()
 locale.init()
 
-// Theme keeps separate desktop/mobile zoom levels; sync the active
-// one off the density signal (compact = mobile zoom, otherwise =
-// desktop zoom).
-watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
+// A phone and a desktop each keep a size of the whole page.
+const { phoneSized } = useShellKind()
+watch(phoneSized, (phone) => theme.setMobileMode(phone), { immediate: true })
 
 const auth = useAuthStore()
 watch(

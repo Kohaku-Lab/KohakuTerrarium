@@ -13,6 +13,7 @@
 
 char __app_program[4096];
 char __app_loader[4096];
+int __app_answers;
 
 /* The filter of Android traps a system call it does not know. */
 static void refused(int sig, siginfo_t *info, void *context)
@@ -28,7 +29,7 @@ static void refused(int sig, siginfo_t *info, void *context)
 static void answer_refused(void)
 {
 	struct sigaction sa = { .sa_sigaction = refused, .sa_flags = SA_SIGINFO|SA_NODEFER|SA_ONSTACK|SA_RESTART };
-	sigaction(SIGSYS, &sa, 0);
+	__app_answers = !sigaction(SIGSYS, &sa, 0);
 }
 
 static void read_link(const char *path, char *to, size_t size)

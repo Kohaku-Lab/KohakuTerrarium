@@ -46,7 +46,13 @@ html.dark .kt-graph-surface {
   outline-offset: 3px;
 }
 
+/* Vue Flow gives each node a visibility of its own. */
+.kt-graph-canvas.is-arriving :is(.vue-flow__transformationpane, .vue-flow__node) {
+  visibility: hidden !important;
+}
 .kt-graph-surface .vue-flow__controls {
+  /* The canvas stands without the zoom of the page (`design/dom/ownFlow.js`). */
+  zoom: var(--kt-zoom);
   box-shadow: none;
   border: 1px solid var(--kt-graph-panel-border);
   border-radius: 0.5rem;
@@ -68,6 +74,7 @@ html.dark .kt-graph-surface .vue-flow__controls-button:hover {
   background: var(--kt-color-warm-800);
 }
 .kt-graph-surface .vue-flow__minimap {
+  margin: calc(15px * var(--kt-zoom));
   background: var(--kt-graph-panel);
   border: 1px solid var(--kt-graph-panel-border);
   border-radius: 0.5rem;

@@ -25,6 +25,12 @@ export const LABELS = {
   "notifications.badge_icon": "settings.prefs.faviconBadge",
   "notifications.window": "settings.prefs.desktopAttention",
   "models.default": "settings.changed.defaultModel",
+  "picture-model.model": "pictureModel.title",
+  "picture-model.last_pictures": "pictureModel.last",
+  "voice-model.model": "voiceModel.model",
+  "voice.words": "voiceModel.words",
+  "voice.read": "voiceModel.read",
+  "voice.pause": "voiceModel.pause",
   "compaction-model.model": "compactModel.title",
   "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",
@@ -44,6 +50,7 @@ export const LABELS = {
   "pictures.shown": "looks.title",
   "pictures.faces": "looks.faces",
   "pictures.size": "looks.size",
+  "pictures.moves": "looks.moves",
   "node.process": "settings.node.title",
   "updates.at_start": "software.mode.title",
   "updates.channel": "software.channel.title",
@@ -60,6 +67,7 @@ export const LABELS = {
   "gems.creature": "gems.setup.creature",
   "gems.rhythm": "gems.setup.rhythm",
   "gems.slots": "gems.setup.times",
+  "gems.wakes_on": "gems.setup.happens",
   "gems.own_ideas": "gems.setup.ideas",
   "gems.compact_at": "gems.setup.length",
   "gems.stickers": "stickers.gems",
@@ -173,7 +181,10 @@ export function changedText(entry, t) {
       const id = `${entry.setting}.${key}`
       const own = LABELS[id] ? t(LABELS[id]) : name
       const label = LABELS[id] ? [...new Set([owner, own])].filter(Boolean).join(" · ") : name
-      return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
+      return t("common.fact", {
+        label,
+        value: `${valueText(id, was, t)} → ${valueText(id, now, t)}`,
+      })
     })
-    .join("; ")
+    .join(t("settings.changed.join"))
 }

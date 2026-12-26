@@ -2,7 +2,7 @@
   <span v-if="actor" ref="root" hidden />
   <Teleport v-if="actor && layer" :to="layer">
     <div class="card-figure" :class="{ 'is-right': end.side === 'right', 'is-inside': end.inside }" :style="place" aria-hidden="true" data-test="node-look" :data-up="up">
-      <Transition name="card-figure">
+      <Transition name="card-figure" :css="looksMove">
         <span v-if="up" class="card-figure__rise"><ActingFigure ref="figure" :look="looks[end.look].value" :situation="situation" :stopped="!!creature.interrupted" :holds="holds" :size="end.size" :stage="stage" @greeted="wake" @away="onHer = false" /></span>
       </Transition>
       <HelperAnimals v-if="up && end.helpers && creature.helpers" class="card-figure__helpers" :subagents="those('subagents')" :commands="those('commands')" :height="animals" />
@@ -27,13 +27,14 @@ function stand(who, at) {
 
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch, watchPostEffect } from "vue"
-import { useNode, useVueFlow } from "@vue-flow/core"
+import { useNode } from "@vue-flow/core"
 
+import { useOwnFlow } from "@/design/dom/ownFlow"
 import { shownStatus } from "@/state/sessions/members/creatureStatus"
 import { figureOfGem, gemOfCreature } from "@/state/gems/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import { lookOf } from "@/features/looks/store/catalog"
-import { looksShown } from "@/features/looks/store/shown"
+import { looksMove, looksShown } from "@/features/looks/store/shown"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { FIRST_ROW, boxesAt, edgeAbove, freePlace, isUnder, leastAt, lineEnds, placeInside, sizeAt } from "@/features/looks/graph/standing"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
@@ -114,7 +115,7 @@ const figure = ref(null)
 watch(figure, () => (onHer.value = false))
 // So are the words of a port the pointer is on.
 const onPort = ref(false)
-const { getEdges, getNodes, viewport } = useVueFlow()
+const { getEdges, getNodes, viewport } = useOwnFlow()
 const size = computed(() => sizeAt(viewport.value.zoom))
 const animals = computed(() => Math.round(end.value.size * 0.36))
 // What she may need, the most first: with her helpers, without them, without her strong loop, only her still picture.
@@ -319,12 +320,6 @@ watch(
 .card-figure-enter-from,
 .card-figure-leave-to {
   transform: translateY(140%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-figure-enter-active,
-  .card-figure-leave-active {
-    transition: none;
-  }
 }
 :global([data-soft]) {
   transition: opacity 0.15s;

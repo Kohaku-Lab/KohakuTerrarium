@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     load_backend_class,
     load_creature_class,
 )
+from kohakuterrarium.llm.voice.service import VoiceService
 from kohakuterrarium.modules.chat_app.base import ChatApp
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -65,6 +67,7 @@ _PARTS: dict[str, tuple[Part, ...]] = {
     "user_commands": (Part("slash command", BaseUserCommand, ("execute",)),),
 }
 _CHAT_APP = Part("chat app", ChatApp)
+_VOICE_SERVICE = Part("voice service", VoiceService)
 FOLDERS = {
     "creatures": ("config.yaml", "config.yml", "config.json", "config.toml"),
     "terrariums": ("terrarium.yaml", "terrarium.yml"),
@@ -103,7 +106,8 @@ class ManifestCheck:
             "subagents": self._subagent,
             "skills": self._skill,
             "stickers": self._stickers,
-            "chat_apps": self._chat_app,
+            "chat_apps": partial(self._class_of, _CHAT_APP),
+            "voice_services": partial(self._class_of, _VOICE_SERVICE),
             "llm_backends": self._backend,
             "drive_registrations": self._registration,
         }
@@ -260,14 +264,14 @@ class ManifestCheck:
             return  # Not known: a class alone may not be able to say it.
         self.options[(module_type, name)] = schema or {}
 
-    def _chat_app(self, kind: str, i: int, entry: dict) -> None:
-        if unfinished := unfinished_entry(self.name, _CHAT_APP.kind, entry):
+    def _class_of(self, part: Part, kind: str, i: int, entry: dict) -> None:
+        if unfinished := unfinished_entry(self.name, part.kind, entry):
             self.tell(unfinished, kind, i)
             return
         name = entry.get("class") or entry["class_name"]
-        if not _CHAT_APP.fits(self.loader.load_class(entry["module"], name, "package")):
+        if not part.fits(self.loader.load_class(entry["module"], name, "package")):
             place = self.loader.module_file(entry["module"], "package")
-            raise _CHAT_APP.no_fit(name, place or entry["module"])
+            raise part.no_fit(name, place or entry["module"])
 
     def _subagent(self, kind: str, i: int, entry: dict) -> None:
         if not entry.get("module"):

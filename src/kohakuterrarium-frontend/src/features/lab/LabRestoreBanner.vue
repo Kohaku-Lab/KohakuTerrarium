@@ -36,7 +36,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 /**
  * After a server restart: "restoring N sessions" while the server brings
  * running sessions back, then the tool / sub-agent jobs the restart killed
- * (their creatures were told; Dismiss hides the list in this browser) and any
+ * (their creatures are told; Dismiss hides the list in this browser) and any
  * session it could not restore, those of other machines too, each with its reason,
  * Retry and Dismiss. Shows nothing otherwise.
  */

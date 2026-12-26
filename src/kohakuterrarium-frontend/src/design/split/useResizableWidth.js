@@ -7,14 +7,16 @@
 
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
+import { ownPx } from "@/platform/device/pageZoom"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
   const clamp = (v) => Math.max(min, Math.min(max, v))
   const width = ref(clamp(Number(readLocalPref(key)) || initial))
   const dragging = ref(false)
-  let stopDrag = () => {}
+  let letGo = () => {}
 
   function save() {
     writeLocalPref(key, String(Math.round(width.value)))
@@ -27,32 +29,23 @@ export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
 
   /** Pointer-down handler for a grip whose parent element is the panel. */
   function startDrag(e) {
-    const grip = e.currentTarget
-    const rect = grip.parentElement.getBoundingClientRect()
+    const rect = e.currentTarget.parentElement.getBoundingClientRect()
     e.preventDefault()
-    grip.setPointerCapture?.(e.pointerId)
     dragging.value = true
-    const onMove = (ev) => {
-      width.value = clamp(edge === "left" ? rect.right - ev.clientX : ev.clientX - rect.left)
-    }
-    const onUp = () => {
-      dragging.value = false
-      save()
-      stopDrag()
-    }
-    stopDrag = () => {
-      grip.releasePointerCapture?.(e.pointerId)
-      document.removeEventListener("pointermove", onMove)
-      document.removeEventListener("pointerup", onUp)
-      document.removeEventListener("pointercancel", onUp)
-      stopDrag = () => {}
-    }
-    document.addEventListener("pointermove", onMove)
-    document.addEventListener("pointerup", onUp)
-    document.addEventListener("pointercancel", onUp)
+    letGo = holdPointer(e, {
+      move(ev) {
+        width.value = clamp(
+          ownPx(edge === "left" ? rect.right - ev.clientX : ev.clientX - rect.left),
+        )
+      },
+      end() {
+        dragging.value = false
+        save()
+      },
+    })
   }
 
-  onBeforeUnmount(() => stopDrag())
+  onBeforeUnmount(() => letGo())
 
   function set(size) {
     width.value = clamp(size)

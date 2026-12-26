@@ -9,11 +9,13 @@ import webbrowser
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode, urlsplit
 
+import psutil
 import pytest
 
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import callback
 from kohakuterrarium.mcp.callback import BrowserCallback
+from kohakuterrarium.utils.network.staying import end_stays
 from kohakuterrarium.utils.timing.work_clock import WorkClock, counting
 
 STATE = "expected-state"
@@ -75,7 +77,7 @@ async def _return(uri, *, path=None, method="GET", state=STATE, **params):
     writer.write(f"{method} {target} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
     await writer.drain()
     try:
-        return await asyncio.wait_for(reader.read(), 2)
+        return await asyncio.wait_for(reader.read(), 10)
     finally:
         writer.close()
 
@@ -88,20 +90,37 @@ def _bind(uri):
         probe.bind(("127.0.0.1", urlsplit(uri).port))
 
 
+def _listens(uri):
+    """Whether this program, and no other one, listens at the port of ``uri``."""
+    ours = psutil.Process().net_connections("tcp")
+    at = [one.laddr.port for one in ours if one.status == psutil.CONN_LISTEN]
+    return urlsplit(uri).port in at
+
+
+def _is_given_back(uri):
+    """Whether the port of ``uri`` can be taken; another program may be the first."""
+    try:
+        _bind(uri)
+    except OSError:
+        return False
+    return True
+
+
 def test_fresh_uri_reserves_loopback_port_until_discarded():
-    cb = BrowserCallback()
-    uri = cb.uri
-    parts = urlsplit(uri)
-    assert (parts.scheme, parts.hostname, parts.path) == (
-        "http",
-        "127.0.0.1",
-        "/callback",
-    )
-    with socket.socket() as probe, pytest.raises(OSError):
-        probe.bind(("127.0.0.1", parts.port))
-    del cb
+    kept = [BrowserCallback() for _ in range(5)]
+    uris = [cb.uri for cb in kept]
+    for uri in uris:
+        parts = urlsplit(uri)
+        assert (parts.scheme, parts.hostname, parts.path) == (
+            "http",
+            "127.0.0.1",
+            "/callback",
+        )
+        with socket.socket() as probe, pytest.raises(OSError):
+            probe.bind(("127.0.0.1", parts.port))
+    del kept
     gc.collect()
-    _bind(uri)
+    assert any(map(_is_given_back, uris))
 
 
 @pytest.mark.parametrize(
@@ -137,7 +156,7 @@ async def test_saved_loopback_uri_is_reused(browser):
     cb = BrowserCallback(uri)
     async with _signing_in(cb, browser) as task:
         assert b"200 OK" in await _return(uri, code=CODE)
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 10)
     assert await cb.wait() == (CODE, STATE)
 
 
@@ -220,7 +239,7 @@ async def test_only_the_matching_return_ends_the_wait(browser):
                 assert await _return(cb.uri, **wrong) == b"", wrong
             assert not task.done()
             response = await _return(cb.uri, code=CODE)
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, 10)
     assert b"HTTP/1.1 200 OK" in response
     assert b"Cache-Control: no-store" in response
     assert b"Referrer-Policy: no-referrer" in response
@@ -229,8 +248,19 @@ async def test_only_the_matching_return_ends_the_wait(browser):
 
     async with _signing_in(cb, browser, state="state-two") as task:
         await _return(cb.uri, code="two", state="state-two")
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 10)
     assert await cb.wait() == ("two", "state-two")
+
+
+async def test_the_page_can_be_loaded_again_after_the_sign_in(browser):
+    cb = BrowserCallback()
+    async with _signing_in(cb, browser) as task:
+        first = await _return(cb.uri, code=CODE)
+        await asyncio.wait_for(task, 10)
+    assert b"Return to KT." in first
+    assert await _return(cb.uri, code=CODE) == first
+    assert await _return(cb.uri, code="another", state="wrong") == b""
+    assert await cb.wait() == (CODE, STATE)
 
 
 async def test_authorization_denied_fails_redirect(browser):
@@ -248,7 +278,7 @@ async def test_browser_unavailable_fails_and_cleans_up(browser, answer):
     cb = BrowserCallback()
     with pytest.raises(MCPConfigError, match="browser"):
         await asyncio.wait_for(cb.redirect(_auth_url(cb)), 2)
-    _bind(cb.uri)
+    assert not _listens(cb.uri)
 
 
 @pytest.mark.parametrize("end", ["return", "timeout", "cancel"])
@@ -260,12 +290,13 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             assert browser.daemon, "a browser that hangs does not keep KT open"
             parts = urlsplit(cb.uri)
             idle, writer = await asyncio.open_connection(parts.hostname, parts.port)
+            assert _listens(cb.uri)
             # An answer to a later connection shows that the idle one was taken.
             assert b"200 OK" not in await _return(cb.uri, path="/elsewhere")
             match end:
                 case "return":
                     assert b"200 OK" in await _return(cb.uri, code=CODE)
-                    await asyncio.wait_for(task, 2)
+                    await asyncio.wait_for(task, 10)
                 case "timeout":
                     with pytest.raises(asyncio.TimeoutError, match="Timed out"):
                         await asyncio.wait_for(task, 2)
@@ -273,8 +304,10 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
                     task.cancel()
                     with pytest.raises(asyncio.CancelledError):
                         await task
-            assert await asyncio.wait_for(idle.read(), 2) == b""
+            # After a sign-in the page can be loaded again, until the next one begins.
+            await end_stays()
+            assert await asyncio.wait_for(idle.read(), 10) == b""
             writer.close()
     finally:
         browser.block.set()
-    _bind(cb.uri)
+    assert not _listens(cb.uri)

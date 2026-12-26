@@ -163,7 +163,7 @@ export default {
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
       "預設關閉，需要時再開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
-    "remote.cutOff": "這個裝置已經斷線，要等網址再次開啟才能連上。",
+    "remote.cutOff": "這個裝置現在斷線了，要等網址再打開才連得上。",
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，要等有人再次開啟才能連上。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
@@ -172,7 +172,7 @@ export default {
       "kt mcp-serve 也開著這個網址，所以 agent 或裝置可能連到兩者中的任何一個。要停止那一個，請執行：{command}",
     "remote.shared.ngrok":
       "kt mcp-serve 也開著這個網址，而 ngrok 只會把它連到兩者中的一個。要停止那一個，請執行：{command}",
-    "remote.reason.tunnel_ended": "已關閉：通道程式結束了，請重新開啟。",
+    "remote.reason.tunnel_ended": "已關閉：tunnel 程式結束了，請重新打開。",
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
@@ -182,12 +182,12 @@ export default {
       "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.public.title": "來自網際網路的請求",
     "remote.public.refused": "已拒絕：經由 {name} 的請求",
-    "remote.public.unnamed": "通道",
+    "remote.public.unnamed": "一條 tunnel",
     "remote.public.refusedHint":
-      "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的通道或代理已經會檢查誰能進來，就可以放行。",
+      "KT 沒有設定登入，知道網址的人都能在這台電腦上執行指令。如果你自己的 tunnel 或 proxy 已經會檢查誰能進來，就可以放行。",
     "remote.public.allow": "我已自行保護",
     "remote.public.allowed": "來自網際網路的請求會放行",
-    "remote.public.allowedHint": "KT 沒有設定登入，誰能進來只由你自己的通道或代理決定。",
+    "remote.public.allowedHint": "KT 沒有設定登入，誰能進來只由你自己的 tunnel 或 proxy 決定。",
     "remote.public.refuse": "改回拒絕",
     "remote.way.home": "家中網路",
     "remote.way.home.hint": "給同一個網路上的裝置使用。連線沒有加密，請只在信任的網路上使用。",
@@ -209,7 +209,7 @@ export default {
     "remote.setup.again": "重新設定：移除這個網址",
     "remote.setup.againDevices": "重新設定：移除這個網址和它的 {n} 台裝置",
     "remote.setup.login.hint":
-      "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你的使用者資料夾底下的 .cloudflared 資料夾。",
+      "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你使用者資料夾裡的 .cloudflared 資料夾。",
     "remote.setup.login.link": "沒有出現瀏覽器視窗？",
     "remote.setup.login.page": "開啟登入頁面",
     "remote.setup.login.do": "登入",
@@ -243,13 +243,13 @@ export default {
     "remote.reason.name_taken": "你的網域已經用了這個名稱，請換一個。",
     "remote.reason.wrong_domain":
       "登入的是另一個網域：{detail}。請用那個網域的名稱，或刪除 .cloudflared 資料夾裡的 cert.pem 再重新登入。",
-    "remote.reason.setup_failed": "設定失敗，原因請看日誌。",
+    "remote.reason.setup_failed": "設定失敗，原因看 log。",
     "remote.reason.key_invalid": "這看起來不是 ngrok 的金鑰。",
     "remote.reason.key_refused": "ngrok 不接受這個金鑰（{detail}），請重新設定。",
     "remote.reason.ngrok_refused":
       "ngrok 拒絕了：{detail}。錯誤代碼的說明在 ngrok.com/docs/errors。",
-    "remote.reason.tunnel_failed": "已關閉：通道沒有給網址。請稍後再試，詳情請看日誌。",
-    "remote.reason.failed": "無法開啟，原因請看日誌。",
+    "remote.reason.tunnel_failed": "已關閉：tunnel 沒給網址。請晚點再試，詳情看 log。",
+    "remote.reason.failed": "打不開，原因看 log。",
     "remote.pair.title": "加入裝置",
     "remote.pair.qr": "給裝置掃描的 QR code",
     "remote.pair.scan": "用手機的相機掃描 QR code。",
@@ -291,7 +291,7 @@ export default {
     "remote.pages.linkHere": "或在這台電腦的瀏覽器打開這個連結；其他裝置連不到這個 KT：",
     "remote.pages.refused": "已拒絕：{name}（{n} 個請求）",
     "remote.pages.refusedHint":
-      "如果這是你自己的網站，用代碼允許它。如果請求是經由你自己的代理進來，而且代理會檢查誰能進來，就可以全部放行。",
+      "如果這是你自己的網站，用代碼允許它。如果請求是從你自己的 proxy 進來、而且 proxy 會檢查誰能進來，就可以全部放行。",
     "remote.pages.nameless": "沒有網址的網頁",
     "remote.ask.comparePage": "那個網頁上必須顯示相同的數字：",
     "remote.ask.meansPage":
@@ -311,7 +311,7 @@ export default {
     "remote.cutOff": "这个设备已经断开，要等网址再次打开才能连上。",
     "remote.state.openHere":
       "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，要等有人再次打开才能连上。",
-    "remote.state.waiting": "目前连不到，KT 会自己再试。",
+    "remote.state.waiting": "现在连不上，KT 会自己重试。",
     "remote.reason.open_elsewhere": "这台电脑上的另一个 KT 已经打开了这个网址。",
     "remote.shared":
       "kt mcp-serve 也开着这个网址，所以 Agent 或设备可能连到两者中的任何一个。要停止那一个，请执行：{command}",
@@ -329,10 +329,10 @@ export default {
     "remote.public.refused": "已拒绝：经由 {name} 的请求",
     "remote.public.unnamed": "隧道",
     "remote.public.refusedHint":
-      "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或代理已经会检查谁能进来，就可以放行。",
+      "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或反向代理已经会检查谁能进来，就可以放行。",
     "remote.public.allow": "我已自行保护",
     "remote.public.allowed": "来自互联网的请求会放行",
-    "remote.public.allowedHint": "KT 没有设置登录，谁能进来只由你自己的隧道或代理决定。",
+    "remote.public.allowedHint": "KT 没有设置登录，谁能进来只由你自己的隧道或反向代理决定。",
     "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
@@ -372,7 +372,7 @@ export default {
     "remote.state.open": "已打开，只有配对过的设备能进来。",
     "remote.reason.not_protected":
       "已关闭：KT 测试时发现，不配对也能从这个网址进来。请反馈这个问题。",
-    "remote.reason.unreachable": "已关闭：KT 连不到自己的网址。",
+    "remote.reason.unreachable": "已关闭：KT 连不上自己的网址。",
     "remote.reason.entrance_stopped": "已关闭：入口停止了，请重新打开。",
     "remote.reason.network_changed": "已关闭：这台电脑的网络地址变了，请重新打开。",
     "remote.reason.no_network": "这台电脑没有连上网络。",
@@ -399,11 +399,11 @@ export default {
     "remote.pair.qr": "给设备扫描的二维码",
     "remote.pair.scan": "用手机的相机扫描二维码。",
     "remote.pair.compare": "手机会显示一组数字，在这里核对后允许手机。",
-    "remote.pair.type": "或在设备上输入这个代码（iPhone 或 iPad 主屏幕上的 KT 会要求输入）：",
+    "remote.pair.type": "或在设备上输入这个配对码（iPhone 或 iPad 主屏幕上的 KT 会要求输入）：",
     "remote.pair.link": "或在设备上打开这个链接：",
     "remote.pair.left": "{time} 内有效，只能用于一台设备。",
-    "remote.pair.voided": "输入错误太多次，这个二维码已经失效。",
-    "remote.pair.another": "每台设备都需要自己的二维码。",
+    "remote.pair.voided": "输错次数太多，这个配对码已经失效。",
+    "remote.pair.another": "每台设备都要单独的配对码。",
     "remote.pair.show": "显示二维码",
     "remote.devices.title": "已配对的设备",
     "remote.device.unknown": "未知的设备",
@@ -421,14 +421,14 @@ export default {
     "remote.ask.refuse": "拒绝",
     "remote.pages.title": "其他 KohakuTerrarium 的网页",
     "remote.pages.hint":
-      "KT 没有设置登录，所以在你允许之前，不会回应互联网上的网页。你自己网络上的网页不受影响。",
+      "KT 没有设置登录，所以在你允许之前，它不会响应互联网上的网页。你自己网络上的网页不受影响。",
     "remote.pages.allow": "允许另一个网页",
-    "remote.pages.allowHint": "只对一个浏览器里的一个网站有效。那个网页会要求输入代码。",
-    "remote.pages.show": "显示代码",
+    "remote.pages.allowHint": "只对一个浏览器里的一个网站有效。那个网页会要求输入配对码。",
+    "remote.pages.show": "显示配对码",
     "remote.pages.compareThere":
       "那个网页会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.pages.qr": "给网页用的二维码",
-    "remote.pages.enter": "在另一个网页把这个 KT 添加为服务器，然后输入这个代码：",
+    "remote.pages.enter": "在另一个网页里把这个 KT 添加为服务器，再输入这个配对码：",
     "remote.pages.left": "{time} 内有效，只能用于一个网页。",
     "remote.pages.address": "另一个网页的网址，用来生成链接和二维码（可不填）",
     "remote.pages.makeLink": "生成链接",
@@ -436,13 +436,13 @@ export default {
     "remote.pages.linkHere": "或在这台电脑的浏览器打开这个链接；其他设备连不到这个 KT：",
     "remote.pages.refused": "已拒绝：{name}（{n} 个请求）",
     "remote.pages.refusedHint":
-      "如果这是你自己的网站，用代码允许它。如果请求是经由你自己的代理进来，而且代理会检查谁能进来，就可以全部放行。",
+      "如果这是你自己的网站，用配对码允许它。如果请求是经由你自己的反向代理进来的，而且代理会检查谁能进来，就可以全部放行。",
     "remote.pages.nameless": "没有网址的网页",
     "remote.ask.comparePage": "那个网页上必须显示相同的数字：",
     "remote.ask.meansPage":
-      "允许后，这个网站在那个浏览器里能做你在这里能做的事，包括使用终端。如果你刚才没有在那里输入代码，请拒绝。",
-    "remote.reason.desktop_only": "桌面版只回应自己的窗口。",
-    "remote.reason.not_needed": "不需要代码：这个 KT 已设置登录，或由你自己保护。",
+      "允许后，这个网站在那个浏览器里能做你在这里能做的事，包括使用终端。如果你刚才没有在那里输入配对码，请拒绝。",
+    "remote.reason.desktop_only": "桌面版只响应它自己的窗口。",
+    "remote.reason.not_needed": "不需要配对码：这个 KT 已经设置了登录，或由你自己保护。",
     "remote.reason.page_invalid": "网址格式不对，应该像 https://kt.example.com 这样。",
     "remote.self.title": "这台设备已配对为 {name}",
     "remote.self.leave": "解除配对",

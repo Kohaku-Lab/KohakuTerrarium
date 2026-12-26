@@ -61,7 +61,7 @@ class Desk:
         def pump() -> None:
             for ev in self.app.events():
                 if ev.kind == "keys":
-                    self.host.keys_at(ev.id)
+                    self.host.keys_at(ev.data.get("key"))
                 elif not self.host.handle(ev) and ev.kind in ("submit", "action"):
                     self.passed.append(ev)
 
@@ -78,12 +78,13 @@ class Desk:
             time.sleep(0.02)
 
     @property
-    def nodes(self) -> list[int]:
+    def nodes(self) -> list[tuple]:
         """The controls, from top to bottom."""
-        return sorted(self.host.controls)
+        return list(self.host.controls)
 
     def use(self, at: int, kind: str, value=None) -> None:
-        event = SimpleNamespace(id=self.nodes[at], kind=kind, value=value)
+        data = {"key": self.nodes[at]}
+        event = SimpleNamespace(data=data, kind=kind, value=value)
         assert self.host.handle(event)
 
     def rows(self) -> list[str]:
@@ -270,7 +271,7 @@ def test_a_quiz_is_answered_once_and_says_so(desk):
     assert reply.interactive and "to use" in desk.screen()
     desk.use(0, "select", 0)
     screen = desk.screen()
-    assert "● three" in screen and "○ four" in screen
+    assert "● three" in screen and "◯ four" in screen
     assert "✗ the answer is four  count them" in screen
     assert not reply.interactive and "answered" in screen and "to use" not in screen
 
@@ -330,24 +331,24 @@ def test_a_frame_only_where_it_says_something(desk, source, framed):
     assert ("╭─" in "\n".join(desk.app.screen())) == framed
 
 
-def test_a_chart_is_fed_again_only_when_its_data_changes(desk, monkeypatch):
+def test_a_chart_follows_its_data_and_keeps_its_gaps(desk):
     desk.write("""<ui title="Calc">
 <state n={2} other={1}/>
 <chart kind="line" title="t" labels={["a", "b", "c"]} series={[{name: "s", data: [1, null, n]}]}/>
 <slider label="N" bind="n" min={0} max={9}/><slider label="O" bind="other" min={0} max={9}/>
 </ui>""")
-    fed = []
-    real = type(desk.app.transcript).append
 
-    def append(node, piece):
-        fed.append(piece)
-        return real(node, piece)
+    def chart() -> str:
+        return desk.screen().partition("N ")[0]
 
-    monkeypatch.setattr(type(desk.app.transcript), "append", append)
+    before = chart()
     desk.use(1, "change", 5)
-    assert fed == []
+    assert chart() == before
     desk.use(0, "change", 7)
-    assert [piece["s"][::2] for piece in fed] == [[1, 7]]
+    after = chart()
+    assert "7" in after and "7" not in before
+    desk.use(0, "change", 2)
+    assert chart() == before, "nothing is left of the data in between"
 
 
 def test_points_stand_where_their_x_is(desk):

@@ -13,6 +13,7 @@ import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const DESIGN = Symbol("design")
 
@@ -41,21 +42,22 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   /** Those of the user, the project and packages, as the server knows them; null before that. */
   const others = shallowRef(null)
-  watch(
-    () => creature.saved,
-    async (saved) => {
-      if (!saved) return
-      const of = folder()
-      try {
-        const found = await raiseAPI.skills(name())
-        if (of === folder()) others.value = found.filter((one) => one.origin !== "creature")
-      } catch {
-        // Its own are known all the same.
-        others.value ||= []
-      }
-    },
-    { immediate: true },
-  )
+  async function readSkills() {
+    if (!creature.saved) return
+    const of = folder()
+    try {
+      const found = await raiseAPI.skills(name())
+      if (of === folder()) others.value = found.filter((one) => one.origin !== "creature")
+    } catch {
+      // Its own are known all the same.
+      others.value ||= []
+    }
+  }
+  watch(() => creature.saved, readSkills, { immediate: true })
+  useServerChanged(["settings", "packages"], () => {
+    if (catalog.loaded) void catalog.fetchAll()
+    void readSkills()
+  })
   const own = computed(() =>
     Object.keys(creature.prompts)
       .filter((file) => file === skillFile(skillOf(file)))
@@ -94,9 +96,22 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   // ── the part that is open ──
 
+  /**
+   * What `raiseAPI` calls the creature that is open: another object, with another `id`, for
+   * another creature, and the same one while it goes on under another name.
+   */
+  const place = shallowRef({ id: 0, at: name() })
   const opened = ref(takePart(folder()))
   watch(opened, (id) => leavePart(folder(), id))
-  watch(folder, () => (opened.value = ""), { flush: "sync" })
+  watch(
+    [folder, () => JSON.stringify(name())],
+    ([now], [before]) => {
+      if (now === before || (now && creature.name === now)) return void (place.value.at = name())
+      place.value = { id: place.value.id + 1, at: name() }
+      opened.value = ""
+    },
+    { flush: "sync" },
+  )
   const part = computed(() => {
     if (!opened.value) return null
     const [kind, ...rest] = opened.value.split(":")
@@ -128,6 +143,7 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   const design = {
     name,
+    place,
     raised,
     /** Who it is raised together with; null for a creature by itself. */
     team,

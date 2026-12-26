@@ -27,10 +27,10 @@ def test_the_host_knows_whose_files_are_kept_there(directory, tmp_path):
     tracking.keep(str(other), RUBY)
     kept = {str(mine): RUBY}
 
-    directory.take({"full": True, "graphs": {}, "about": {"kept": kept}})
+    directory.take({"full": True, "graphs": {}, "stirs": 0, "about": {"kept": kept}})
     assert about() == {"kept": {str(other): RUBY, str(mine): RUBY}}
     assert tracking.kept_by(mine, {"kind": "gem"}) == RUBY
-    directory.take({"full": False, "graphs": {}, "about": {"kept": {}}})
+    directory.take({"full": False, "graphs": {}, "stirs": 0, "about": {"kept": {}}})
     assert about() == {"kept": {str(other): RUBY}}
 
 
@@ -39,6 +39,11 @@ def test_what_a_session_here_was_told_does_not_touch_that_of_a_worker(directory)
     keep_facts(service)
     meta_for(service)["far"] = {"on_node": "w1"}
     meta_for(service)["near"] = {"name": "Walk"}
-    gone = {"full": False, "graphs": {"near": None, "far": None}, "about": {}}
+    gone = {
+        "full": False,
+        "graphs": {"near": None, "far": None},
+        "about": {},
+        "stirs": 0,
+    }
     directory.take(gone)
     assert meta_for(service) == {"far": {"on_node": "w1"}}

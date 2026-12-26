@@ -6,6 +6,8 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.session.reasons import said_in_all
+
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
@@ -33,7 +35,12 @@ class FailedReturn:
 
     def told(self) -> dict[str, object]:
         """What a page shows of it."""
-        return {"error": self.error, "again_at": self.again_at, "path": self.path}
+        return {
+            "error": self.error,
+            "said": said_in_all(self.error),
+            "again_at": self.again_at,
+            "path": self.path,
+        }
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@
 from kohakutui.ui import Button, Markdown, Stack, Text
 from rich.cells import cell_len
 
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import options, rich, text
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -12,7 +12,7 @@ GAP = "    "
 ROW = 48
 
 
-def _quiz(parent: Slot, node: dict, scope: dict) -> None:
+def _quiz(parent: Box, node: dict, scope: dict) -> None:
     ui = parent.ui
     choices = options(node.get("options"), scope)
     key = ui.key(node, scope) if ui is not None else ""
@@ -26,10 +26,11 @@ def _quiz(parent: Slot, node: dict, scope: dict) -> None:
     if picked is None and ui is not None and ui.live:
         rows = [range(len(labels))] if one_row else [[i] for i in range(len(labels))]
         for row in rows:
-            segments = [{"label": f"○ {labels[i]}", "value": i} for i in row]
+            segments = [{"label": f"◯ {labels[i]}", "value": i} for i in row]
             drawn = box.add(Button(segments=segments, separator=GAP, tone="text"))
             ui.on_select(
-                drawn.node,
+                drawn.spec,
+                key,
                 lambda at: ui.remember(key, at, draw=True),
                 "quiz" if one_row else "quiz_row",
             )
@@ -42,7 +43,7 @@ def _quiz(parent: Slot, node: dict, scope: dict) -> None:
         tone = "muted"
         if picked is not None and (right or i == picked):
             tone = "ok" if right else "danger"
-        mark = "●" if i == picked else "○"
+        mark = "●" if i == picked else "◯"
         end = "" if i == len(choices) - 1 else GAP if one_row else "\n"
         runs.append({"text": f"{mark} {choice['label']}{end}", "tone": tone})
     if runs:

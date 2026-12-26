@@ -80,3 +80,54 @@ class KeyState:
         """A page has the keys."""
         taken = self.dialog or self.form or self.covered or self.writing or self.block
         return self.page != "chat" and not taken
+
+    def holds(self) -> frozenset[str]:
+        """Everything that is so, by the names the conditions of the key table use: what is
+        open or typed, ``on_<page>``, ``in_<control>`` of a block, ``can_<what>`` on a page.
+        """
+        free = self.typing or self.paging or self.inside
+        drafting = self.typing and self.draft and not (self.picking or self.completing)
+        plain = {
+            "typing": self.typing,
+            "resting": self.empty,
+            "drafting": drafting,
+            "draft": self.draft,
+            "completing": self.typing and self.completing,
+            "editing": self.editing,
+            "answering": self.answering,
+            "inside": self.inside,
+            "paging": self.paging,
+            "naming": self.writing,
+            "form": self.form,
+            "picking": self.picking,
+            "choosing": self.picking and not self.dialog,
+            "covered": self.covered,
+            "opened": self.opened,
+            "goes_back": not self.dialog
+            and (self.paging or self.form or self.picking or self.writing),
+            "works": self.working,
+            "stops": self.stops,
+            "outage": self.typing and self.outage,
+            "more": self.typing and self.more,
+            "converter": self.typing and self.converter,
+            "hangs": free and self.node == "hangs",
+            "stopped": free and self.node == "stopped",
+            "waits": free and (self.waiting or self.stopped or self.elsewhere),
+            "several_wait": free and self.waiting > 1,
+            "queued": self.queued,
+            "chats": self.chats > 1,
+            "active": self.active,
+        }
+        names = {name for name, so in plain.items() if so}
+        if self.paging:
+            names.add(f"on_{self.page}")
+            names |= {f"can_{what.partition(':')[0]}" for what in self.can}
+        if self.inside:
+            names.add(f"in_{self.block}")
+        return frozenset(names)
+
+    @property
+    def enters(self) -> str:
+        """What enter does on a page that names it (``enter:<word>`` of its ``can``)."""
+        words = (c.partition(":")[2] for c in self.can if c.startswith("enter:"))
+        return next(words, "")

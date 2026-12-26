@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
@@ -20,6 +21,8 @@ WHOSE = "creature"
 TEAMS = "terrariums"
 # In place of the reason of a generation: the user made a team one creature again.
 ONE_AGAIN = "one creature again"
+# So many folders on other machines are known as those of one creature.
+MOST_SENT = 50
 # What a file says of one creature, without what is empty; and which state it is in.
 Row = dict[str, Any]
 Stamp = tuple[int, int, int] | None
@@ -75,6 +78,8 @@ class Raised:
     went_into: str = ""
     # Which picture stands for it, by ""; in a team for each member by its name.
     looks: dict[str, str] = field(default_factory=dict)
+    # The folders its files went to other machines in, the newest last.
+    sent_as: list[str] = field(default_factory=list)
     # Of a team: the folder of the creature it grew from, and the generation that one
     # was in then.
     grown_from: str = ""
@@ -125,7 +130,7 @@ class Records:
             return None
         kinds = {one.name: _kind_of(one) for one in fields(Raised)}
         rows = {
-            _key(row["folder"]): {
+            folder_key(row["folder"]): {
                 key: kinds[key](row[key]) for key in kinds.keys() & row.keys()
             }
             for row in saved.get("creatures") or []
@@ -154,12 +159,12 @@ class Records:
         self._saved = now
 
     def of(self, folder: str | Path) -> Raised:
-        return self._known.setdefault(_key(folder), Raised(str(folder)))
+        return self._known.setdefault(folder_key(folder), Raised(str(folder)))
 
     def look(self, folder: str | Path, name: str = "") -> str:
         """The picture kept for what is raised in ``folder``, in a team for its member
         ``name``; "" when there is none."""
-        one = self._known.get(_key(folder))
+        one = self._known.get(folder_key(folder))
         return one.looks.get(name, "") if one is not None else ""
 
     def keep_look(self, folder: str | Path, look: str, name: str = "") -> None:
@@ -168,17 +173,32 @@ class Records:
             self.forget(folder)
         self.of(folder).looks[name] = look
 
+    def went_out(self, folder: str | Path, name: str) -> bool:
+        """Note that what is raised in ``folder`` is in a folder ``name`` on another
+        machine; whether that is new."""
+        one = self._known.get(folder_key(folder))
+        if one is None or name in one.sent_as:
+            return False
+        one.sent_as = [*one.sent_as, name][-MOST_SENT:]
+        return True
+
+    def sent_from(self, place: str) -> Path | None:
+        """The folder here that ``place`` of another machine is a copy of."""
+        parts = set(re.split(r"[\\/]", place))
+        found = (one for one in self._known.values() if parts & {*one.sent_as})
+        return next((Path(one.folder) for one in found), None)
+
     def rename(self, old: str | Path, new: str | Path) -> Raised:
         """The record goes along to ``new``; ``old`` says where it went."""
-        moved = self._known.pop(_key(old), None) or Raised(str(old))
+        moved = self._known.pop(folder_key(old), None) or Raised(str(old))
         moved.folder, moved.moved_to = str(new), ""
-        self._known[_key(new)] = moved
-        if _key(old) != _key(new):
-            self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
+        self._known[folder_key(new)] = moved
+        if folder_key(old) != folder_key(new):
+            self._known[folder_key(old)] = Raised(str(old), moved_to=Path(new).name)
             for one in self._known.values():
-                if one.went_into and _key(one.went_into) == _key(old):
+                if one.went_into and folder_key(one.went_into) == folder_key(old):
                     one.went_into = str(new)
-                if one.grown_from and _key(one.grown_from) == _key(old):
+                if one.grown_from and folder_key(one.grown_from) == folder_key(old):
                     one.grown_from = str(new)
         return moved
 
@@ -207,8 +227,8 @@ class Records:
             grows=True,
             looks=self.of(new).looks,
         )
-        self._known[_key(new)] = after
-        self._known[_key(old)] = Raised(
+        self._known[folder_key(new)] = after
+        self._known[folder_key(old)] = Raised(
             str(old),
             id=before.id,
             wish=before.wish,
@@ -232,27 +252,29 @@ class Records:
 
     def now(self, folder: str | Path) -> Raised:
         """The record of the creature that ``folder`` was of, under the name it has now."""
-        one = self._known.get(_key(folder)) or Raised(str(folder))
+        one = self._known.get(folder_key(folder)) or Raised(str(folder))
         while one.moved_to:
             moved = str(Path(one.folder).with_name(one.moved_to))
-            one = self._known.get(_key(moved)) or Raised(moved)
+            one = self._known.get(folder_key(moved)) or Raised(moved)
         return one
 
     def is_of(self, mark: dict[str, str], folder: str | Path) -> bool:
         """Whether a session with that ``folder`` and ``creature`` in its row belongs to
         the creature that is in ``folder`` now."""
         one = self.whose(mark["folder"], mark.get(WHOSE, ""))
-        return one is not None and _key(one.folder) == _key(folder)
+        return one is not None and folder_key(one.folder) == folder_key(folder)
 
     def under(self, folder: str | Path) -> list[Raised]:
         """The records of the creatures whose folders are in ``folder``."""
-        home = _key(folder)
+        home = folder_key(folder)
         return [
-            one for one in self._known.values() if _key(Path(one.folder).parent) == home
+            one
+            for one in self._known.values()
+            if folder_key(Path(one.folder).parent) == home
         ]
 
     def forget(self, folder: str | Path) -> None:
-        self._known.pop(_key(folder), None)
+        self._known.pop(folder_key(folder), None)
 
     def keys(self) -> list[str]:
         """What tells the creatures apart."""
@@ -284,16 +306,16 @@ class Records:
 
         One that had this name before keeps its folder.
         """
-        others = [one for key, one in self._known.items() if key != _key(folder)]
+        others = [one for key, one in self._known.items() if key != folder_key(folder)]
         taken = {Path(one.works_in).name for one in others}
-        mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
+        mark = hashlib.sha256(folder_key(folder).encode()).hexdigest()[:8]
         name = f"{Path(folder).name}-{mark}"
         return self.home / "trials" / free_name(name, taken.__contains__)
 
     def is_work_folder(self, folder: str | Path) -> bool:
         """Whether ``folder`` is one that was made for a trial."""
         homes = [str(self.home / "trials"), *self._trials]
-        return _key(Path(folder).parent) in map(_key, homes)
+        return folder_key(Path(folder).parent) in map(folder_key, homes)
 
 
 def _kind_of(one: Field) -> Callable[[Any], Any]:
@@ -318,7 +340,8 @@ def _stamp(path: Path) -> Stamp:
     return found and (found.st_ino, found.st_mtime_ns, found.st_size)
 
 
-def _key(folder: str | Path) -> str:
+def folder_key(folder: str | Path) -> str:
+    """What two spellings of one folder have in common."""
     return os.path.normcase(os.path.abspath(folder))
 
 
@@ -330,4 +353,5 @@ __all__ = [
     "Records",
     "is_team",
     "studio_folder",
+    "folder_key",
 ]

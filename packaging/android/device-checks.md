@@ -1,7 +1,7 @@
 # Checks on a real Android phone
 
 What no test here can see: a first installation, and how the app ends on a real device.
-About 30 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
+About 40 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
 released: on GitHub, Actions -> the Android workflow -> Run workflow, with **sign** on.
 
 ## Before you start
@@ -64,15 +64,49 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 
 Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
+## 0b. Python of a creature
+
+| Ask the creature to run with its tool `python` | You must see |
+|---|---|
+| `import numpy, os; print(numpy.__version__, os.getpid())`, twice | The version, and another number each time |
+| The number of sensors of the phone, through the application context | A number above 0 |
+| `while True: pass`; then press Stop | The turn ends, and the phone does not get warm |
+| `import os; os.abort()` | "Python exited with code -6" in the result (before Android 11 "code -1"); KT is still there, and Android says nothing about an app that stopped |
+
+## 0c. A phone with memory pages of 16 KB
+
+Only for a phone with the developer option "Boot with 16 KB page size"; to switch it may wipe the phone.
+
+| Do | You must see |
+|---|---|
+| Open KT on Android 16 or later | It starts as on other phones, and a creature answers |
+| Open KT on Android 15 | One sentence that names the option and Android 16; the app stays open |
+
+## 0d. A phone whose browser part is old
+
+The page is shown by "Android System WebView", on Android 9 and before by Chrome.  A phone that was never
+updated has an old one: the emulator images of Android 9 (69) and 12 (91), without a store.
+
+| Do | You must see |
+|---|---|
+| Open KT where it is older than 97 | One sentence that names the part to update, and a button |
+| Press the button | The page of that part in the store, without a store in the browser |
+| Open KT where it is 97 or newer | It starts as on other phones |
+
+`OLDEST` in `BrowserPart.java` is the oldest Chromium in which a conversation opens and is answered.  To find it
+again: open the built page in old builds of Chromium (`chromium-browser-snapshots`), start with `--headless`, and
+open a conversation, not only the first screen, which already shows from 92 on.  Below 105 the Library and some
+settings are cramped, because their layout uses container queries.
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |
 |---|---|
-| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving the sessions.  Stops by itself." and is gone a few seconds later |
+| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving your sessions, then it stops by itself." (in the language of the phone) and is gone a few seconds later |
 | Read the log | `task removed; ending the host`, then `the host has saved and returned`, at most about 5 seconds apart; no `FATAL EXCEPTION` |
 | Open KT again | As under "After every check" |
 
-Wrong: the notification stays, "Host running" is there again without you opening KT, or the
+Wrong: the notification stays, "Runs on this phone" is there again without you opening KT, or the
 second line is missing in the log.
 
 ## 2. Swipe it away and open it at once
@@ -88,29 +122,13 @@ Wrong: "KohakuTerrarium stopped on this phone", an empty page, or a page that do
 
 Try it three times: how fast you are decides which way it goes.
 
-## 3. The time limit of Android 15
-
-Android 15 lets the service of KT run for six hours a day in the background.  For the check
-the limit is set to one minute.  It holds for all apps of the phone, so set it back after it.
-
-```bash
-adb -s <serial> shell device_config put activity_manager data_sync_fgs_timeout_duration 60000
-```
+## 3. A long time in the background
 
 | Do | You must see |
 |---|---|
-| Open KT, start the long turn, go to the home screen (do not swipe KT away), and wait two minutes | The notification of KT goes away by itself; no message that KT keeps stopping |
-| Read the log | `time in the background used up; ending the host`, then `the host has saved and returned` within 5 seconds; no `did not stop within its timeout` |
-| Open KT again from the recent apps | The page loads anew and works, as under "After every check" |
+| Open KT, start a turn that takes long, go to the home screen (do not swipe KT away) and leave the phone on its charger for more than six hours | The notification of KT is still there, and the turn has gone on |
 
-Then set the limit back and restart the phone:
-
-```bash
-adb -s <serial> shell device_config delete activity_manager data_sync_fgs_timeout_duration
-adb -s <serial> shell device_config get activity_manager data_sync_fgs_timeout_duration   # null
-```
-
-Wrong: "KT keeps stopping", or an old page that no longer answers after you come back.
+Wrong: the notification is gone, or "KT keeps stopping".
 
 ## 4. Phones that kill an app on a swipe
 
@@ -143,6 +161,82 @@ Needs a computer with KT in the same Wi-Fi.
 
 Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
 that the camera shows and the app does not read.
+
+### The phone as a machine of that computer
+
+On the computer, Settings, **Machines**: **Let other machines join**, in the home network.
+
+| Do | You must see |
+|---|---|
+| In the app, Settings, **Phone and remote**, switch on **This phone works for the computer** | "Connected as" with the model of the phone within a minute; a notification with **Turn off**; the phone among the machines of the computer |
+| At the computer, start a session on the phone and have the creature list its files | It answers from the phone |
+| Swipe the app away; leave the phone for an hour, once plugged in and once on its battery | Plugged in it stays connected; on the battery it may be away, and is back within a minute after the screen goes on |
+| Restart the phone and unlock it, without opening the app | The notification and the machine come back |
+| Press **Turn off** on the notification | It goes, the machine is away, the switch is off |
+
+### A tag and the charger
+
+Give a creature of a running session a time "When your phone touches an NFC tag", with the name Desk, and one for charging.
+
+| Do | You must see |
+|---|---|
+| Write "Desk" on an empty NTAG213 under **Write an NFC tag**; on a locked one too | "Written"; for the locked one that it cannot be written |
+| Close the app and touch the tag with the unlocked phone | "Tag read: Desk", and the creature wakes |
+| Write it again with a conversation to open, and touch it | The app opens that conversation |
+| Plug the phone in and unplug it, with the switch above on, then with it off and the app closed | At once; then within some minutes |
+
+## 6. Files, Back and the dark theme
+
+| Do | You must see |
+|---|---|
+| In a session, "+", **Files**: choose two | Both stand above the message field |
+| "+", **Take a photo** | Android asks once for the camera; the photo stands above the field |
+| Open a text file of the session and press **Save** | "Saved in Downloads", and the file is there |
+| History, "…" of a session, **Export as a session file** | The same |
+| Save the same two things with the KT of a computer on the page | The same |
+| Settings, **Appearance**, theme **System**; then turn the dark theme of the phone on and off | The page, the strip with the clock and the bar at the bottom change together, and the page is not loaded again |
+| Open a session, a file in it, and go Back three times | Each step goes back one page; only the first page leaves KT |
+| Settings, **Version and updates**, "Programs in this app", **Licences** | Each program with the text of its licence |
+
+### A place
+
+Give a creature of a running session a time "When your phone leaves a place" and one "When your phone arrives at a place".
+
+| Do | You must see |
+|---|---|
+| At home, Settings, **Phone and remote**, **Name this place**, 200 m | Android asks for the position, then opens its settings; after "Allow all the time" the place is in the list |
+| Close the app, go at least 500 m away and stay ten minutes | The creature was woken once, "left", with the time it was noticed |
+| Come home | The same, "arrived" |
+| Restart the phone at home, without opening the app | Nothing is told |
+| Restart it away from home, then come home | "arrived" is told; on a phone without Google's services not, if it was off while it left |
+| Stop the app by force in Android's settings, open it once, leave and come home | Both are told |
+
+Write down how many minutes late each one came.
+
+## 7. Notifications, sharing and the home screen
+
+Once with the KT of a computer on the page and once with **Run on this phone**.  The model must be able to use tools.
+
+| Do | You must see |
+|---|---|
+| Settings, **Notifications**, switch them on | Android asks once; four more switches appear below |
+| Ask a creature: *"Ask me with the tool ask whether the shed gets amber or moss green."* Then leave KT and lock the phone | A notification with the face of the creature, the question and both options |
+| Press an option without opening KT | "Sent" beside it, then it goes away; the creature goes on with that answer |
+| The same once more, but write the answer in the notification | The same |
+| Swipe KT away, wait ten minutes, ask from the computer | The notification comes all the same |
+| End KT on the computer, press an option, start KT again | "Is sent as soon as your computer can be reached"; within some minutes the creature has it |
+| Give a creature work of two minutes and leave KT | After twenty seconds a silent note says who works; it becomes the answer |
+| In the gallery share a picture with KT, choose a creature | The picture stands above its message field; nothing was sent |
+| Mark text in the browser, "…", **Give to KohakuTerrarium** | The text stands in the message field |
+| Settings, **Phone and remote**, add the widget, a creature and the tile | Each works from the home screen, also after a restart of the phone |
+| Settings, **Models**, **Voice**: no model. Press the microphone in the message field and speak | The speech screen of the phone, then the words in the field |
+| Choose a model there, press the microphone, speak, press it again | Android asks once; the levels move, then the words stand in the field, with none missing at the beginning or end |
+| Leave KT while it records | The recording ends, and what was said until then stands in the field |
+| Send a spoken message | The answer is read aloud with a voice of the phone; pressing the microphone ends it |
+| **Run on this phone**: ask a creature where the phone is, and stay in KT | Android asks once; the creature names a position. Settings, **Phone and remote** shows "Location: allowed" |
+| The same for a recording of ten seconds, but refuse | The creature says that it may not |
+
+Wrong: a notification of something that is already answered, two for one question, or one while its conversation is open.
 
 ## What to write down
 

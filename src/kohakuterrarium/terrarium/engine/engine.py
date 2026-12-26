@@ -52,6 +52,7 @@ from kohakuterrarium.core.config.attention import (
 )
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.jobs.left_running import LeftRunning
 from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictError
 from kohakuterrarium.llm.profiles.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
@@ -66,7 +67,7 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
-from kohakuterrarium.terrarium.creature.looks import no_look_kept
+from kohakuterrarium.terrarium.creature.looks import keep_no_look, no_look_kept
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.events import (
@@ -199,6 +200,8 @@ class Terrarium:
         # Saved sessions of graphs whose creatures are still being restored.
         self._restoring_stores = RestoringStores()
         self.arrivals = Arrivals()
+        # What commands of its creatures left running, also of those that are gone.
+        self.left_running = LeftRunning()
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -217,6 +220,8 @@ class Terrarium:
         )
         # The look that is kept for what a new creature is made of, "" for none.
         self.look_kept: Callable[[Creature], Awaitable[str]] = no_look_kept
+        # Keeps the look the user chose for a creature for what that is made of.
+        self.keep_look: Callable[[Creature, str], Awaitable[None]] = keep_no_look
         # Told the id of a creature and the look the user chose for it.
         self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
@@ -239,6 +244,8 @@ class Terrarium:
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
+        # Called with every event the moment it is emitted.
+        self.on_event: list[Callable[[EngineEvent], None]] = []
         # Each says whether it takes the questions of a creature that nobody sees.
         self._answerers: list[Callable[[Creature], bool]] = (
             [lambda _creature: True] if served else []
@@ -718,6 +725,7 @@ class Terrarium:
             if self._creatures.get(cid) is not c:
                 return
             old_gid = c.graph_id
+            self.left_running.moved(cid, old_gid)
             graph = self._topology.graphs[old_gid]
             orphans = children_of(graph, cid)
             heir = graph.parent_links.get(cid) or parent_elsewhere(self, c)

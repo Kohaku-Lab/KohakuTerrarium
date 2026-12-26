@@ -27,7 +27,7 @@ You do not need to write code.
 2. When the setup is done, a conversation opens. Ask for something real, for example to tidy up the files in a folder.
 3. Close it, then open the same conversation again. Each conversation you start, together with the creatures in it, is called a **session**. [Sessions](../guides/sessions.md) lists every way to open one again.
 
-No account for any model yet? In the setup, choose "Try the demo without a model" and take five short lessons in a practice folder. The answers there were written beforehand. You get to know the screen, but it cannot do your own work.
+No account for any model yet? In the setup, choose the demo among the choices and take five short lessons in a practice folder. The answers there were written beforehand. You get to know the screen, but it cannot do your own work.
 
 Read these when you need them:
 

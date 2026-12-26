@@ -1,0 +1,51 @@
+// The names of a model's options, the same in Settings, the model picker and the conversation.
+export default {
+  en: {
+    "modelOption.reasoning": "Reasoning",
+    "modelOption.effort": "Effort",
+    "modelOption.speed": "Speed",
+    "modelOption.mode": "Mode",
+    "modelOption.thinking": "Thinking",
+    "modelOption.cache": "Cache",
+  },
+  "zh-CN": {
+    "modelOption.reasoning": "推理",
+    "modelOption.effort": "强度",
+    "modelOption.speed": "速度",
+    "modelOption.mode": "模式",
+    "modelOption.thinking": "思考",
+    "modelOption.cache": "缓存",
+  },
+  "zh-TW": {
+    "modelOption.reasoning": "推理",
+    "modelOption.effort": "強度",
+    "modelOption.speed": "速度",
+    "modelOption.mode": "模式",
+    "modelOption.thinking": "思考",
+    "modelOption.cache": "快取",
+  },
+  ja: {
+    "modelOption.reasoning": "推論",
+    "modelOption.effort": "強さ",
+    "modelOption.speed": "速度",
+    "modelOption.mode": "モード",
+    "modelOption.thinking": "思考",
+    "modelOption.cache": "キャッシュ",
+  },
+  ko: {
+    "modelOption.reasoning": "추론",
+    "modelOption.effort": "강도",
+    "modelOption.speed": "속도",
+    "modelOption.mode": "모드",
+    "modelOption.thinking": "사고",
+    "modelOption.cache": "캐시",
+  },
+  de: {
+    "modelOption.reasoning": "Denkaufwand",
+    "modelOption.effort": "Aufwand",
+    "modelOption.speed": "Tempo",
+    "modelOption.mode": "Modus",
+    "modelOption.thinking": "Denken",
+    "modelOption.cache": "Cache",
+  },
+}

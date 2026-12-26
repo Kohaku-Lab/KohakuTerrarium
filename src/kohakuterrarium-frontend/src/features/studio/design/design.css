@@ -161,6 +161,15 @@ button.st-crumb:hover {
     gap: 8px;
     padding: 0 8px;
   }
+  /* While something waits the name keeps its place before a word and the face. */
+  .st-head:has(.kt-waiting-pill) .st-word {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .st-head:has(.kt-waiting-pill) .st-face {
+    display: none;
+  }
 }
 
 /* stage */
@@ -618,6 +627,12 @@ li + li > .st-pick {
 .st-text > div {
   color: transparent;
   min-height: 1.8em;
+}
+/* `style.css` gives fields this size where a finger is used. */
+@media (pointer: coarse) {
+  .st-text > div {
+    font-size: max(16px, 1rem) !important;
+  }
 }
 .st-text ins {
   text-decoration: none;

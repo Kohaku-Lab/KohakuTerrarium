@@ -130,6 +130,12 @@ def standing(creature: Creature) -> str:
     return next(m["standing"] for m in modules if m["name"] == "browser")
 
 
+def kept_from(creature: Creature) -> set[str]:
+    """The browser tools that the list of its tools shows as not there now."""
+    modules = agent_list_modules(creature.agent)
+    return {m["name"] for m in modules if m.get("held_back_by") == "browser"}
+
+
 async def has_browser(creature: Creature) -> bool:
     """What holds after another turn, in the tools it may call and in what it is told."""
     result = await within(creature.agent.run("go on"), "a turn")
@@ -170,13 +176,14 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
         "shared",
         "own",
     ]
+    assert "browser_navigate" in kept_from(plain) and not kept_from(named)
 
     # Reading an address needs no switch, also when the page draws its text by itself.
     drawn = await plain.call("web_fetch", url=site.url("/drawn"))
     assert "Drawn a moment later" in drawn and "Who is it" in drawn
 
     assert (await house.ask("PUT", open=True))["open"] is True
-    assert await has_browser(plain)
+    assert await has_browser(plain) and not kept_from(plain)
 
     # While another KohakuTerrarium has the logins open, a browser without them serves.
     lock = FileLock(KeptFolder(folder_of(house.engine.data_dir)).lock)
@@ -303,6 +310,22 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     (handle,) = engine.list_creatures()
     house = House(engine)
     assert await has_browser(Creature(handle.agent, llm))
+    await house.close()
+
+
+async def test_no_creature_has_a_browser_where_there_can_be_none(tmp_path, monkeypatch):
+    """As on a phone: also who names it is offered no tool that never works."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setattr(PROGRAM, "can_be_here", lambda: False)
+    operations.load()
+    house = House(Terrarium(session_dir=str(tmp_path / "sessions")))
+    await house.ask("PUT", open=True)
+    plain = await house.move_in(tmp_path, "plain")
+    always = "    options: {use: 'on'}\n"
+    named = await house.move_in(tmp_path, "named", NAMED + always)
+    for one in (plain, named):
+        assert not await has_browser(one)
+        assert standing(one) == "never" and "browser_navigate" in kept_from(one)
     await house.close()
 
 

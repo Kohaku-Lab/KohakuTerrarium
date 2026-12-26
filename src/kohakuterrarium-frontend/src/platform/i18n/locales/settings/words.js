@@ -2,7 +2,7 @@
 export default {
   en: {
     "settings.words.appearance":
-      "theme dark light language zoom font text too small size colour color layout phone picture desk pet figure character face avatar hide off overlay",
+      "theme dark light language zoom font text too small size colour color layout phone picture desk pet figure character face avatar animation motion still hide off overlay",
     "settings.words.notifications": "sound badge alert attention quiet silent mute noise loud",
     "settings.words.desktop": "tray startup shortcut terminal keychain",
     "settings.words.startup": "autostart boot login restart computer background server",
@@ -28,29 +28,30 @@ export default {
   },
   "zh-TW": {
     "settings.words.appearance":
-      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物 人物 臉 關掉 關閉 隱藏",
+      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物 人物 臉 動畫 不動 關掉 關閉 隱藏",
     "settings.words.notifications": "聲音 提醒 提示 安靜 靜音 太吵 吵 打擾",
     "settings.words.desktop": "系統匣 開機 快速鍵 終端機 視窗",
     "settings.words.startup": "開機 登入 自動啟動 重新開機 背景 伺服器",
     "settings.words.remote": "手機 平板 掃碼 遠端 裝置 配對 網路 外面 出門 在外面使用",
-    "settings.words.providers": "金鑰 密鑰 登入 訂閱 模型 來源 提供者 用量 額度 費用 花費 太貴 錢",
+    "settings.words.providers":
+      "金鑰 密鑰 登入 訂閱 模型 來源 供應商 提供者 用量 額度 費用 花費 太貴 錢 token",
     "settings.words.models": "模型 預設集 別的模型 換模型 便宜 太貴 費用",
     "settings.words.mcp": "伺服器 工具",
     "settings.words.modules": "工具 外掛 搜尋",
     "settings.words.runtime":
-      "詢問 一直問 允許 許可 權限 開著的檔案 摘要 驅力 數量 上限 頻道 訊息 回合 重新啟動 卡住 生物執行 重啟 重開",
+      "詢問 一直問 允許 許可 權限 開著的檔案 摘要 drive 驅力 數量 上限 頻道 訊息 回合 一輪 重新啟動 卡住 生物執行 重啟 重開",
     "settings.words.computer": "桌面 滑鼠 鍵盤 瀏覽器 螢幕",
     "settings.words.account": "登入 密碼 使用者 家人 分享 別人",
-    "settings.words.sites": "機器 電腦 叢集 節點 站點",
-    "settings.words.software": "更新 升級 版本 關於 診斷 壞掉 問題 記錄 軟體 記錄檔 日誌",
+    "settings.words.sites": "機器 電腦 叢集 節點 node 站點 worker",
+    "settings.words.software": "更新 升級 版本 關於 診斷 壞掉 問題 log 紀錄 軟體 記錄檔 日誌",
     "settings.words.setup": "教學 導覽 示範 說明 新手 怎麼用 練習",
     "settings.words.storage":
-      "檔案 路徑 資料夾 在哪 磁碟 空間 刪除 圖片 設定檔 記錄 日誌 儲存 檔案在哪 我的檔案 記錄檔 備份",
+      "檔案 路徑 資料夾 在哪 磁碟 硬碟 空間 刪除 圖片 設定檔 log 紀錄 日誌 儲存 檔案在哪 我的檔案 記錄檔 備份",
     "settings.words.audit": "安全 權限 允許 檢查 風險",
   },
   "zh-CN": {
     "settings.words.appearance":
-      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 关掉 关闭 隐藏",
+      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 动画 静止 不动 关掉 关闭 隐藏",
     "settings.words.notifications": "声音 提醒 提示 安静 静音 太吵 吵 打扰",
     "settings.words.desktop": "托盘 开机 快捷键 终端 窗口",
     "settings.words.startup": "开机 登录 自启动 自动启动 重启 后台 服务器",
@@ -61,14 +62,14 @@ export default {
     "settings.words.mcp": "服务器 工具",
     "settings.words.modules": "工具 插件 搜索",
     "settings.words.runtime":
-      "询问 一直问 允许 许可 权限 打开的文件 摘要 驱力 数量 上限 频道 消息 回合 重启 卡住 生物运行 重新启动 重开",
+      "询问 一直问 允许 许可 权限 打开的文件 摘要 Drive 驱力 数量 上限 频道 消息 回合 轮 重启 卡住 生物运行 重新启动 重开",
     "settings.words.computer": "桌面 鼠标 键盘 浏览器 屏幕",
-    "settings.words.account": "登录 密码 用户 家人 分享 别人",
+    "settings.words.account": "登录 密码 用户 账号 账户 家人 分享 别人",
     "settings.words.sites": "机器 电脑 集群 节点 站点",
     "settings.words.software": "更新 升级 版本 关于 诊断 坏了 问题 日志 软件 日志文件",
     "settings.words.setup": "教程 导览 演示 说明 新手 怎么用 练习",
     "settings.words.storage":
-      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 文件在哪 我的文件 日志文件 备份",
+      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 对话记录 文件在哪 我的文件 日志文件 备份",
     "settings.words.audit": "安全 权限 允许 检查 风险",
   },
   ja: {

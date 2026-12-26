@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-jobs">
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
-    <div v-if="!rows.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.jobs.empty") }}</div>
+    <div v-if="!rows.length && !left.rows.value.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.jobs.empty") }}</div>
     <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-200/60 dark:hover:bg-warm-800/60">
       <span class="shrink-0 w-6 flex justify-center">
         <HelperMark :kind="helperKind(j)"><span class="kt-text-body" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" /></HelperMark>
@@ -17,6 +17,7 @@
       <span v-if="j.cancelling" class="kt-text-caption text-warm-400 shrink-0">{{ t("widget.jobs.cancelling") }}</span>
       <button v-else class="h-6 px-2 rounded kt-text-body text-coral hover:bg-coral/10 shrink-0" @click="stop(j)">{{ t("widget.stop") }}</button>
     </div>
+    <LeftRunning :left="left" />
   </div>
 </template>
 
@@ -29,16 +30,19 @@ import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { tabLabel } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { jobRows } from "@/features/session/model/status/statusModel"
+import { useLeftRunning } from "@/features/session/model/status/useLeftRunning"
+import LeftRunning from "@/features/session/status/LeftRunning.vue"
 import { useStopJob } from "@/features/session/model/status/useStopJob"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
-/** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. */
+/** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. Below them what ended commands left running. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
 const { error, stop, ownerOf } = useStopJob(ctx)
+const left = useLeftRunning(ctx)
 
 const rows = computed(() => jobRows(ctx.chat.runningJobs || {}))
 

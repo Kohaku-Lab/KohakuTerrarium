@@ -27,7 +27,9 @@ To open this KT in the browser of another computer, with the creatures staying h
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
-| Disconnect or block it | Settings → **Machines** → the machine's menu | | |
+| [Disconnect it](#disconnect-a-machine) | Settings → **Machines** → the machine's menu | `/machines` → **change one** | Ctrl+C on that machine |
+| Connect it again | Settings → **Machines** → its row → **Connect again** | `/machines` → **change one** | Enter in the terminal of the worker, or `kt service join` there |
+| Block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
 **Run on** and **Manage on** appear while another machine is connected.
@@ -47,6 +49,11 @@ Let other machines join when:
 
 For everything else (single-user, single-machine), stay on
 `kt serve` / `kt web` / `kt app`; they're simpler.
+
+> **Tried with two real computers:** a Windows PC as host and a MacBook in one home network,
+> connected through SSH, with scripted answers of the model. Not tried yet: a laptop that is closed
+> and opened again, another Wi-Fi, the question of the Windows firewall, a real Linux computer as
+> the other one, a real model, and many hours.
 
 ## Let machines join, from the page
 
@@ -138,10 +145,11 @@ The web UI still serves on `--host:--port` (default `127.0.0.1:8001`)
 exactly as in standalone mode; `--lab-bind` is a *second* listener for
 worker connections.
 
-`kt host` is the short form for a server that other machines reach at once: it stays in
-the foreground, with the web page at `0.0.0.0:8001` and the workers' port at
-`0.0.0.0:8100`. The flags of `kt serve start`, and port, token and config folder of
-`kt host`, can also stand in environment variables or in `host.yaml`: see
+`kt host` is the short form for a server that workers reach at once: it stays in the
+foreground, with the workers' port at `0.0.0.0:8100`. The web page is at `127.0.0.1:8001`,
+for this computer only; `--host 0.0.0.0` opens it to others. The flags of `kt serve start`,
+and address, port, token and config folder of `kt host`, can also stand in environment
+variables or in `host.yaml`: see
 [Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 ## Connect a worker
@@ -155,6 +163,9 @@ kt lab-client \
   --name  worker-gpu-1                       \
   --home-dir ~/.kohakuterrarium-workers/gpu1
 ```
+
+A phone with the KT app joins from its settings, see
+[The Android app](use-from-outside.md#the-android-app).
 
 Flags:
 
@@ -256,6 +267,27 @@ a container.
 On Linux the same command with `sudo` installs a
 [unit of the whole computer](deployment-systemd.md) instead. That one starts with the
 computer and has a folder of its own below `/var/lib`.
+
+## Disconnect a machine
+
+**Disconnect** parts from a machine until somebody wants it back. It stays off when either
+side starts again.
+
+- **On that computer** its creatures go on with their work. The terminal of the worker says
+  that it was disconnected, and by which host.
+- **Here** the machine shows as disconnected and its creatures as away. What you send them
+  waits, and so do their questions.
+- **To have it back** press **Connect again** here: the worker asks every few seconds
+  whether it may come. Or join again on that computer, with Enter in the terminal of the
+  worker or, when it runs in the background, with `kt service join`. On a phone, switch
+  **This phone works for the computer** off and on. The pass code stays
+  the same.
+- **Take off this list**, in the menu of a machine that is away, hides it until it connects.
+  Its sessions stay. One that was disconnected can then only be connected on that computer.
+- **Block** is the harder one: the machine cannot join, whatever is done there, until you
+  unblock it.
+- A worker that still runs KohakuTerrarium 2 does not know this: it connects again by itself
+  after a moment. The menu says so.
 
 ## Encryption between the machines
 
@@ -696,14 +728,16 @@ again by itself. Until then the host remembers what it runs:
   meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
   in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
   **Continue**, with what it had answered so far. If the
-  host was down too, as after a power cut, such a creature goes on by itself like
-  those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
+  host was started again too, such a creature goes on by itself like those of the
+  host, unless the worker had crashed or lost its power: then it waits for
+  **Continue** all the same. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a
   creature of a team also on the graph and in its chat (`did not come back`). After a
   failure that may pass, such as a lost connection or a file that is still open, it is
   tried again after 5 and 15 seconds and 1, 3 and 10 minutes, and the page says when. A
   missing folder or a damaged file waits for you, as does what failed every time. `Retry`
-  brings it back at once, and a turn that was cut off then goes on. `Dismiss` leaves it as
+  brings it back at once; a turn that was cut off goes on or waits for **Continue** as
+  above. `Dismiss` leaves it as
   it is; you can still resume it from History. What you write to such a creature
   meanwhile waits for it.
 
@@ -712,6 +746,11 @@ connection. After about one and a half heartbeats without a sign of life
 (7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
+
+A worker that only answers late holds up nobody else. The lists, the graph, the channels
+and the chat of a team open at once with what it said last, and what is new follows when
+its answer is there. When it has said nothing for 20 seconds, `last known` stands at its
+name. Only what needs that very worker waits for it.
 
 What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the

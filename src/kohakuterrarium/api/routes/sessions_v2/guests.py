@@ -11,7 +11,7 @@ from kohakuterrarium.api.auth.accounts.first_admin import owned_ids
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.link.door import OpenSession, open_sessions
+from kohakuterrarium.api.link.door import OpenSession, find_among_open
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.link.lines import invitation_text
@@ -19,6 +19,8 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
+
+_NOT_RUNNING = {"code": "not_running", "message": "This session is not running."}
 
 
 class InvitationPayload(BaseModel):
@@ -42,10 +44,13 @@ def _links_of(
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:
     scope = session_scope(service, session_id)
-    for session in await open_sessions(service):
-        if session.graph_id in scope and session.residents:
-            return session
-    raise HTTPException(404, f"session {session_id!r} is not open")
+    session = await find_among_open(
+        service,
+        lambda sessions: next((s for s in sessions if s.graph_id in scope), None),
+    )
+    if session is None:
+        raise HTTPException(404, _NOT_RUNNING)
+    return session
 
 
 @router.post("/{session_id}/guests/invitations")
@@ -129,13 +134,23 @@ async def remove_guest(
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Take back an invitation or a key; a guest that is here leaves at once."""
+    """Take back an invitation or a key; a guest that is here leaves at once.
+
+    One that is gone already is removed too.
+    """
     session = await _open(service, session_id)
     links = await asyncio.to_thread(_links_of, request, session, user)
     seated = guest_id in {g["creature_id"] for g in session.guests}
     if not seated and guest_id not in {link.guest_id for link in links}:
-        raise HTTPException(404, f"guest {guest_id!r} is not in this session")
+        if not await asyncio.to_thread(LinkKeys().is_gone, guest_id):
+            raise HTTPException(404, "That guest is not in this session.")
     await asyncio.to_thread(LinkKeys().forget, guest_id)
     if seated:
-        await service.remove_creature(guest_id)
+        try:
+            await service.remove_creature(guest_id)
+        except KeyError:
+            # Somebody else took it out meanwhile, unless it is still there.
+            now = await _open(service, session_id)
+            if guest_id in {g["creature_id"] for g in now.guests}:
+                raise
     return {"removed": guest_id}

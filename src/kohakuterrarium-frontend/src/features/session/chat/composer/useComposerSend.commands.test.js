@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessageBox } from "element-plus"
+import { ElMessage, ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { computed, defineComponent, h, ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -90,6 +90,26 @@ describe("commands typed in the v2 composer", () => {
     expect(composer.placeholder.value).toContain("desk gets it once it is back")
     await type("while you are gone")
     expect(send).toHaveBeenCalledOnce()
+  })
+
+  it("promises nothing for a creature of this computer whose file cannot be read", async () => {
+    const missed = (home_node) => ({
+      creatures: [{ name: "root", status: "away", home_node, notBack: { error: "damaged" } }],
+    })
+    const waits = "root gets it once it is back"
+    chat._noteAway(missed("desk"))
+    expect(composer.placeholder.value).toContain(waits)
+    chat._noteAway(missed("_host"))
+    expect(composer.placeholder.value).toContain("Not reachable")
+    // What the server refuses was a message, which stays in the box.
+    const said = vi.spyOn(ElMessage, "error").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(chat, "send").mockRejectedValue(new Error("the file is damaged"))
+    await type("Are you there?")
+    expect(said.mock.calls).toEqual([["Not sent: the file is damaged"]])
+    expect(composer.inputText.value).toBe("Are you there?")
+    chat._noteAway(missed("desk"))
+    expect(composer.placeholder.value).toContain(waits)
   })
 
   it("sends the next message while a command still runs its turn", async () => {

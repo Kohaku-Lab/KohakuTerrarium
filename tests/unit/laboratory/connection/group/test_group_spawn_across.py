@@ -17,6 +17,7 @@ from kohakuterrarium.machines.answers.terrarium.group import NAMESPACE
 from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.attention.hearers import listeners_of
 from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.host import CutOff
@@ -45,6 +46,7 @@ from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.managers.gem_life import call
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(90)
@@ -200,6 +202,42 @@ async def test_a_creator_hears_of_a_silent_end_over_machines(scout, monkeypatch)
         assert "TOO EARLY" not in read_by(lead)
 
 
+async def test_a_word_from_another_machine_asks_for_a_new_one(scout, monkeypatch):
+    """Fault: what a creature said before its creator wrote to it counted as its answer."""
+    go_on = asyncio.Event()
+    says = call("send_channel", "half of it", channel="pair")
+    answers = [says]
+    with open(Path(scout) / "config.yaml", "a", encoding="utf-8") as config:
+        config.write("tool_format: bracket\n")
+
+    async def works(messages, **kwargs):
+        if answers:
+            yield answers.pop()
+        else:
+            await go_on.wait()
+            yield "ALL DONE"
+
+    async with lead_on_w1() as (_service, engines, lead):
+        await use(lead, GroupChannelTool(), action="create", channel="pair")
+        child = await child_of(
+            engines, lead, "w2", scout, name="child", channels=["pair"]
+        )
+        await use(
+            lead, GroupChannelTool(), action="wire", channel="pair", creature_id="lead"
+        )
+        monkeypatch.setattr(child.agent.llm, "chat", works)
+        kin = partial(kin_elsewhere, engines["w2"], child.creature_id)
+        await wait_until(lambda: kin().get("creator"))
+        hears = partial(listeners_of, engines["w2"], child.graph_id, "pair")
+        await wait_until(lambda: lead.creature_id in {one.id for one in hears()})
+        await use(lead, GroupSendTool(), to="child", message="find the logs")
+        await wait_until(lambda: child.duty.word, timeout=10)
+        await use(lead, SendChannelTool(), channel="pair", message="and the rest?")
+        await wait_until(lambda: not child.duty.word, timeout=10)
+        go_on.set()
+        await wait_until(lambda: "ALL DONE" in read_by(lead), timeout=15)
+
+
 async def test_who_waits_for_one_on_another_machine_is_not_called_done(
     scout, monkeypatch
 ):
@@ -226,7 +264,7 @@ async def test_who_waits_for_one_on_another_machine_is_not_called_done(
         monkeypatch.setattr(waits.agent.llm, "chat", says)
         kin = partial(kin_elsewhere, engines["w2"], waits.creature_id)
         await wait_until(lambda: kin().get("creator"))
-        await use(waits, SendChannelTool(), channel="pair", message="anybody?")
+        await use(waits, SendChannelTool(), channel="pair", message="@there, anybody?")
         await wait_until(lambda: there.status == "busy")
         await use(lead, GroupSendTool(), to="waits", message="find the logs")
         await wait_until(lambda: waits.duty.held is not None)

@@ -50,13 +50,16 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
-from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
+from kohakuterrarium.terrarium.multi_node.routing import graph_members
+from kohakuterrarium.terrarium.multi_node.taking import bind_home
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_CORRUPT = "corrupt_cluster_members"
 
 # What an entry of a saved team calls its session by.
 _NAMES = ("sid", "file")
@@ -280,8 +283,13 @@ def _saved_members(path: Path, members: list[ClusterMember]) -> list[ClusterMemb
 def _corrupt_cluster_members(message: str) -> HTTPException:
     return HTTPException(
         status_code=422,
-        detail={"code": "corrupt_cluster_members", "message": message},
+        detail={"code": _CORRUPT, "message": message},
     )
+
+
+def is_unreadable(exc: HTTPException) -> bool:
+    """Whether a saved session could not be read, which one being deleted cannot either."""
+    return isinstance(exc.detail, dict) and exc.detail.get("code") == _CORRUPT
 
 
 def read_saved_session_id(path: Path) -> str:
@@ -559,9 +567,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors or isinstance(exc, remote_mirror_rollback_error):
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster member resume failed: {text_of(exc)}"
@@ -599,8 +609,8 @@ async def resume_cluster(
         try:
             nodes = {node for _sid, _meta, node in resumed.values()}
             roster = tuple(await list_creatures(nodes=nodes))
-        except asyncio.CancelledError as exc:
-            rollback_errors = await rollback_cluster_resume(
+        except asyncio.CancelledError:
+            await rollback_cluster_resume(
                 service,
                 started(),
                 registered_session_ids,
@@ -610,8 +620,6 @@ async def resume_cluster(
                 saved_before,
                 records,
             )
-            if rollback_errors:
-                raise partial_dirty(exc, rollback_errors) from exc
             raise
         except Exception:  # pragma: no cover - defensive
             roster = ()
@@ -670,9 +678,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster registration failed: {text_of(exc)}"
@@ -716,9 +726,11 @@ async def resume_cluster(
             saved_before,
             records,
         )
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc
-        if isinstance(exc, (HTTPException, asyncio.CancelledError)):
+        if isinstance(exc, HTTPException):
             raise
         raise HTTPException(
             status_code=502, detail=f"cluster relink failed: {text_of(exc)}"

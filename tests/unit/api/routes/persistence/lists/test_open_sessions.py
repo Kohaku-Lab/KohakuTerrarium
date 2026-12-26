@@ -20,11 +20,13 @@ from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.held import writes
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
 )
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.live.tracking import kept_files, release
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
@@ -76,7 +78,13 @@ counting = ContextVar("counting", default=False)
 @pytest.fixture
 def looks(monkeypatch):
     """Counts what the caller asks the disk while its ``counting`` is set."""
+    # The list looks at each session that a Gems of this process keeps, of other tests too.
+    for path, _by in kept_files():
+        release(str(path))
     counts = Counter()
+    # Once a second at most an open session looks whether its file is still the same; how
+    # many do so in one reading depends on when they were opened.
+    monkeypatch.setattr(writes, "_LOOK_SECONDS", 600)
 
     def counted(owner, name, label=None):
         real = getattr(owner, name)

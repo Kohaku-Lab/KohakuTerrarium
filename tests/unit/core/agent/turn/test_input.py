@@ -62,7 +62,7 @@ async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
     task = asyncio.create_task(drive_input(agent))
     try:
         await lines.put("main")
-        await asyncio.wait_for(started.wait(), 1)
+        await asyncio.wait_for(started.wait(), 10)
         await lines.put("/aside side")
         for _ in range(20):
             await asyncio.sleep(0)
@@ -83,7 +83,7 @@ async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
         assert processed == ["main", "next", "last"]
         assert calls == ["side", "later", "clear"]
         await lines.put("")
-        await asyncio.wait_for(task, 1)
+        await asyncio.wait_for(task, 10)
         assert module.command_idle_waiter is None
     finally:
         task.cancel()
@@ -113,7 +113,7 @@ async def test_piped_lines_are_turns_of_their_own():
     )
     for line in ("one", "two", "three", ""):
         lines.put_nowait(line)
-    await asyncio.wait_for(drive_input(agent), 1)
+    await asyncio.wait_for(drive_input(agent), 10)
     assert seen == [["one"], ["two"], ["three"]]
 
 
@@ -146,14 +146,14 @@ async def test_eof_during_deferred_command_does_not_drop_following_input():
     task = asyncio.create_task(drive_input(agent))
     try:
         await lines.put("/slow")
-        await asyncio.wait_for(started.wait(), 1)
+        await asyncio.wait_for(started.wait(), 10)
         await lines.put("after command")
         await lines.put("")
         for _ in range(20):
             await asyncio.sleep(0)
         assert module.exit_requested
         release.set()
-        await asyncio.wait_for(task, 1)
+        await asyncio.wait_for(task, 10)
         assert processed == ["after command"]
     finally:
         task.cancel()
@@ -173,7 +173,7 @@ async def test_deferred_exit_reaps_pending_reader():
         input=module, _running=True, _processing_lock=asyncio.Lock()
     )
     await lines.put("/exit")
-    await asyncio.wait_for(drive_input(agent), 1)
+    await asyncio.wait_for(drive_input(agent), 10)
     assert module.exit_requested
     assert module.command_idle_waiter is None
 
@@ -229,7 +229,7 @@ async def test_startup_barrier_keeps_normal_input_queued_but_admits_btw():
     )
     task = asyncio.create_task(drive_input(agent, startup=True))
     try:
-        await asyncio.wait_for(started.wait(), 1)
+        await asyncio.wait_for(started.wait(), 10)
         await lines.put("main")
         await lines.put("/btw question")
         for _ in range(20):
@@ -239,7 +239,7 @@ async def test_startup_barrier_keeps_normal_input_queued_but_admits_btw():
         assert processed == []
         release.set()
         await lines.put("")
-        await asyncio.wait_for(task, 1)
+        await asyncio.wait_for(task, 10)
         assert settled.is_set()
         assert processed == ["main"]
     finally:

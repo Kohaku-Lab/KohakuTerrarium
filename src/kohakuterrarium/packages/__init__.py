@@ -56,7 +56,7 @@ Submodules:
 - :mod:`.marketplace` — ``@name`` install-spec resolution against TerrariumMarket.
 """
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 # name → module that defines it. Resolution is deferred to first
 # attribute access (PEP 562) so ``import kohakuterrarium.packages.resolve``
@@ -95,6 +95,7 @@ _EXPORTS = {
     "get_package_framework_hints": "kohakuterrarium.packages.manifest",
     # typed errors
     "PackageError": "kohakuterrarium.errors",
+    "LibraryVersionError": "kohakuterrarium.errors",
     "PackageLibrariesError": "kohakuterrarium.errors",
     "PackageRefError": "kohakuterrarium.errors",
     "PackageNotInstalledError": "kohakuterrarium.errors",
@@ -108,7 +109,7 @@ def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value  # cache — next access skips __getattr__
     return value
 

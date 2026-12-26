@@ -433,7 +433,8 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
 
     A page is told the same as before: who is away, where and since when. What was
     ended or removed meanwhile does not come back with the machine, the others do: one
-    in the middle of an answer goes on, a stopped one stays stopped.
+    in the middle of an answer does not begin it again, as its machine was killed, but
+    reads what was typed after it; a stopped one stays stopped.
     """
     host = Kt(tmp_path / "host", ["Noted."] * 40)
     long = {"match": "Tell me all", "response": "word " * 400, "delay_per_chunk": 0.5}
@@ -582,6 +583,9 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             here(server, "bay")
             wait_until_sync(lambda: is_here(server, "tom"), what="tom")
             assert told(server) == before
+            # Whether it goes on there cannot be known here.
+            at = f"/api/sessions/{tom[0]}/creatures/{lea[1]}/history?limit=400"
+            assert server.get(at)["is_processing"] is None
             opened = server.post(f"/api/sessions/{lea[0]}/resume", {})
             assert opened["already_running"]
             assert [one["name"] for one in opened["absent"]] == ["lea"]
@@ -614,17 +618,14 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                     what="what was typed to it",
                 )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
-                # What was typed is read with the turn that goes on, or right after it.
+                # What was typed is answered; the answer that was cut off is not begun again.
                 wait_until_sync(
-                    lambda: all(
-                        one in str(said(server, solo))
-                        for one in ("Here is the rest.", "And then?")
-                    ),
-                    what="solo to go on",
+                    lambda: said(server, solo)[-2:] == ["And then?", "Noted."],
+                    what="solo to answer",
                     timeout=60,
                 )
                 heard = said(server, solo)
-                assert heard.count("Here is the rest.") == 1
+                assert "Here is the rest." not in str(heard)
                 assert str(heard).count("Tell me all") == 1
                 assert str(heard).count("And then?") == 1
                 for one in (solo, still):
@@ -680,14 +681,14 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         rows = answer.json()["messages"] if answer.status_code == 200 else ()
         return [str(one["content"]) for one in rows if one["role"] == role]
 
-    def heard(server: Server, place: tuple[str, str]) -> int:
-        """How often it was given the words, by a message or after a restart."""
+    def heard(server: Server, place: tuple[str, str]) -> list[str]:
+        """The id of each message it was given, by itself or after a restart."""
         path = f"/api/sessions/{place[0]}/creatures/{place[1]}/history"
         answer = server.http.get(path, params={"stream": "events", "limit": 2000})
         rows = answer.json()["events"] if answer.status_code == 200 else ()
         given = (one for one in rows if one["type"] in ("slip", "inbound_message"))
         texts = (str(one.get("slip_text") or one.get("content")) for one in given)
-        return sum(text.count("tom speaks") for text in texts)
+        return [one for text in texts for one in re.findall(r"tom, id (\w+)", text)]
 
     def say(server: Server, place: tuple[str, str], text: str) -> None:
         to = f"/api/sessions/{place[0]}/creatures/{place[1]}/input"
@@ -706,7 +707,7 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         for name in names:
             times[name] += 1
         wait_until_sync(
-            lambda: {n: heard(server, at) for n, at in places.items()} == times,
+            lambda: {n: len(heard(server, at)) for n, at in places.items()} == times,
             what=f"{names} to hear tom",
             timeout=30,
             interval=0.2,
@@ -781,6 +782,12 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
                     f"/api/sessions/topology/{tom[0]}/connect",
                     {**body, "channel": "plan"},
                 )
+                # What lea missed is given to it now.
+                times["lea"] = times["out"]
+                hear(server, "lea", "out")
+        # The host and that machine were ended again; nothing is given a second time.
+        with serve() as server:
+            with join(desk, "desk"):
                 hear(server, "lea", "out")
             # That machine is gone for good: the user resumes both on the host, and they
             # hear what was said meanwhile.
@@ -803,11 +810,14 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
             server.post(f"/api/sessions/{sessions[0]}/resume", body)
             times.update({name: before + 1 for name, before in times.items()})
             wait_until_sync(
-                lambda: {n: heard(server, at) for n, at in places.items()} == times,
+                lambda: {n: len(heard(server, at)) for n, at in places.items()}
+                == times,
                 what="both to hear what was said meanwhile",
                 timeout=30,
             )
             hear(server, "lea", "out")
+            lea, out = (heard(server, place) for place in places.values())
+            assert sorted(lea) == sorted(out) == sorted(set(out))
 
 
 def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):

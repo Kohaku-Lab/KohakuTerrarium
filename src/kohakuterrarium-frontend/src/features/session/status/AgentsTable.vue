@@ -105,6 +105,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { configAPI, terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useWhileShown } from "@/platform/time/useWhileShown"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
@@ -153,6 +154,7 @@ async function loadModels() {
   }
 }
 useWhileShown(loadModels)
+useServerChanged(["settings", "packages"], loadModels)
 
 const refresh = () => ctx.refresh()
 

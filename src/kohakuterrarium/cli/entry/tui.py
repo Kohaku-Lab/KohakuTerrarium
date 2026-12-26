@@ -1,12 +1,13 @@
-"""``kt-tui`` — the full-screen terminal front door.
+"""``kt tui`` (also the command ``kt-tui``): the full-screen front door.
 
-With kohakutui installed it is ktui (``kt-ui``) opening full screen. Without it, and as
+With kohakutui installed it is ktui (``kt ui``) opening full screen. Without it, and as
 ``legacy-tui``, it is the Textual TUI: ``kt run <creature> --mode tui`` with an optional
 creature (startup picker when omitted) and a leading ``resume`` verb.
 """
 
 import sys
 
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.parser.doors import parse_standalone_args
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.terminal.launch.ktui_support import (
@@ -25,12 +26,12 @@ resolve_then_run = deferred("kohakuterrarium.cli.run.run:resolve_then_run")
 
 
 def main(argv: list[str] | None = None) -> int:
-    """``kt-tui``: ktui (full screen); the full-screen Textual TUI when kohakutui is not installed."""
+    """``kt tui``: ktui (full screen); the full-screen Textual TUI when kohakutui is not installed."""
     if ktui_unavailable():
         if too_old := ktui_too_old():
             print(too_old, file=sys.stderr)
-        return legacy_main(argv, prog="kt-tui")
-    return ui_main(argv, prog="kt-tui", preset=fullscreen)
+        return legacy_main(argv, prog="kt tui")
+    return ui_main(argv, prog="kt tui", preset=fullscreen)
 
 
 def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
@@ -38,6 +39,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
     configure_utf8_stdio(log=True)
     lift_process_limits(log=True)
     trust_as_the_system_does()
+    note_first_use()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="tui")
@@ -67,7 +69,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
 
 
 def fullscreen(_remembered: str) -> str:
-    """kt-tui always opens full screen."""
+    """kt tui always opens full screen."""
     return "fullscreen"
 
 

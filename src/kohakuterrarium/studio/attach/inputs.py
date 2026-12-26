@@ -118,6 +118,21 @@ class TypedInputs:
         await stream.send(frame)
         await self._confirm(asked, kept)
 
+    async def hold(self, node: str, place: ChatPlace, frame: dict[str, Any]) -> bool:
+        """Send an input to a machine whose stream is not open yet; the client hears
+        that it waits. False for what only a stream can carry."""
+        if self._messages is None or frame.get("type") != "input":
+            return False
+        if settings := getattr(self._service, "host_settings", None):
+            settings.heed(node, frame)
+        asked = frame.get(CONFIRMS_INPUT)
+        frame = confirmed_as(self._after_answers(frame), _id_of_client(frame))
+        message = input_message(self._authority, place, node, frame)
+        self._send_on(message)
+        await self._confirm(asked, message)
+        await self._say(_waits(frame, node, place.called))
+        return True
+
     def _after_answers(self, frame: dict[str, Any]) -> dict[str, Any]:
         """An input with the open answers to the same creature, unless it has its own."""
         target = frame.get("target")
@@ -165,7 +180,8 @@ class TypedInputs:
                 one.told = True
                 await self._messages.secure(one.message)
                 try:
-                    await self._say(_waits(one))
+                    called = one.message.body["called"]
+                    await self._say(_waits(one.frame, one.stream.node, called))
                 except Exception as exc:
                     logger.debug("the client left", error=str(exc))
                     return
@@ -206,12 +222,12 @@ def _note(message: Message, sending: asyncio.Future[Delivery]) -> None:
         )
 
 
-def _waits(one: _Open) -> dict[str, Any]:
+def _waits(frame: dict[str, Any], node: str, called: str) -> dict[str, Any]:
     return {
         "type": "input_waits",
-        "source": one.frame.get("target") or one.message.body["called"],
-        "event_id": one.frame.get("event_id"),
-        "machine": one.stream.node,
+        "source": frame.get("target") or called,
+        "event_id": frame.get("event_id"),
+        "machine": node,
         "ts": time.time(),
     }
 

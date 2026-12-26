@@ -10,6 +10,7 @@
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 
+import { ownScreen } from "@/platform/device/pageZoom"
 import { conversationOptions } from "@/state/sessions/members/creatures"
 
 export const MIN_WINDOW_PX = 1100
@@ -18,7 +19,7 @@ export const MIN_COLUMN_PX = 320
 const MEMBERS_PX = 240
 const MIN_BESIDE_LIST_PX = 560
 
-const windowWidth = () => (typeof window === "undefined" ? 0 : window.innerWidth)
+const windowWidth = () => (typeof window === "undefined" ? 0 : ownScreen().width)
 
 export function useSecondColumn(ctx, els, { phone = ref(false) } = {}) {
   const { chat } = ctx

@@ -42,7 +42,7 @@
       <div v-else-if="!entry" class="widget-notice" data-test="widget-unsupported">
         <div class="kt-text-body whitespace-pre-wrap">{{ widget.fallback || t("chat.widget.unsupported", { name: widget.renderer }) }}</div>
       </div>
-      <el-dialog v-else-if="placement === 'modal'" v-model="dialogOpen" :title="widget.title || summary" width="min(640px, 92vw)" append-to-body data-test="widget-modal">
+      <el-dialog v-else-if="placement === 'modal'" v-model="dialogOpen" :title="widget.title || summary" width="min(640px, 92%)" append-to-body data-test="widget-modal">
         <component :is="entry.component" :widget="widget" :host="host" />
       </el-dialog>
       <component :is="entry.component" v-else :widget="widget" :host="host" />

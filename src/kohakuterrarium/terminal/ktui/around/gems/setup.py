@@ -1,5 +1,6 @@
 """A new Gems, and the settings of one: a list of what can be set, each with its value."""
 
+import math
 import re
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
@@ -9,7 +10,9 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.builtins.command_words.trigger import time_text
 from kohakuterrarium.looks.own import look_names
+from kohakuterrarium.modules.trigger.when import typed_form
 from kohakuterrarium.studio.gems.talk.kinds import a_month
 from kohakuterrarium.terminal.ktui.around.looks import choose_look
 from kohakuterrarium.terminal.ktui.format import one_line
@@ -18,6 +21,7 @@ from kohakuterrarium.terminal.ktui.models.sources import source_for
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.select.select import enumerate_runnables
+from kohakuterrarium.utils.timing.happenings import rules_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -43,7 +47,8 @@ IDEAS = {
     "branch": "On a branch of its own",
     "in_place": "Directly in the project",
 }
-LENGTHS = (50_000, 100_000, 200_000, 400_000, 0)
+# 0 is as long as the model can hold
+LENGTHS = (200_000, 400_000, 600_000, 0)
 _CLOCK = re.compile(r"(\d{1,2}):?(\d{2})?")
 OTHER = "other"
 Values = dict[str, Any]
@@ -275,6 +280,28 @@ async def _times(desk: Desk, values: Values) -> Values | None:
     return {"settings": {"slots": [] if slots == list(usual) else slots}}
 
 
+async def _happenings(desk: Desk, values: Values) -> Values | None:
+    """What wakes it on a phone, typed as in a timed check, one behind the other."""
+    now = "; ".join(map(typed_form, values["settings"]["wakes_on"]))
+    question = say(
+        "What wakes it on your phone? For example: when charging between 18:00-06:00; "
+        "when tag desk"
+    )
+    said = await desk.text(question, now)
+    if said is None:
+        return None
+    try:
+        rules = rules_in(said)
+    except ValueError:
+        text = say(
+            "Write it as: when charging, when unplugged, when tag desk or when "
+            "arrived home."
+        )
+        desk.shell.app.notify(text, "error")
+        return None
+    return {"settings": {"wakes_on": rules}}
+
+
 async def _folders(desk: Desk, values: Values) -> Values | None:
     """What it looks at first: projects KT knows, and any other folder."""
     known = (await desk.shell.kt.get("/api/projects"))["projects"]
@@ -321,7 +348,7 @@ async def _length(desk: Desk, values: Values) -> Values | None:
     now = values["settings"]["compact_at"]
     rows = [
         {"label": _tokens(size), "value": str(size), "current": size == now}
-        for size in LENGTHS
+        for size in _lengths(now)
     ]
     title = f"{say('Length of its conversation')} · {say(_LENGTH)}"
     picked = await desk.pick(title, rows)
@@ -376,6 +403,11 @@ def _slots(desk: Desk, values: Values) -> list[str]:
     return settings["slots"] or list(desk.slots.get(settings["rhythm"], ()))
 
 
+def _lengths(now: int) -> list[int]:
+    """What can be chosen, and the one set now, the shortest first."""
+    return sorted({*LENGTHS, now}, key=lambda size: size or math.inf)
+
+
 def _tokens(size: int) -> str:
     if not size:
         return say("As long as the model can hold")
@@ -421,6 +453,13 @@ ITEMS = (
         "Fixed times",
         lambda desk, v: " ".join(_slots(desk, v)),
         _times,
+    ),
+    Item(
+        "wakes_on",
+        "What happens on your phone",
+        lambda _, v: " · ".join(map(time_text, v["settings"]["wakes_on"]))
+        or say("nothing there wakes it"),
+        _happenings,
     ),
     Item(
         "looks_after",

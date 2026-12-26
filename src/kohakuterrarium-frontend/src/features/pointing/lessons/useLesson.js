@@ -1,12 +1,7 @@
 import { computed, onBeforeUnmount, toValue, watch } from "vue"
 
-import {
-  LESSONS,
-  beginByItself,
-  isPending,
-  loadKept,
-  mayBegin,
-} from "@/features/pointing/lessons/lessons"
+import { loadKept } from "@/features/pointing/lessons/kept"
+import { LESSONS, beginByItself, isPending, mayBegin } from "@/features/pointing/lessons/lessons"
 import { loadSetup, setup } from "@/state/setup/state"
 
 const LOOK_MS = 500

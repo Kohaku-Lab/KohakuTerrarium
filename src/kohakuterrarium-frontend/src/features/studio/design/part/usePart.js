@@ -16,8 +16,8 @@ import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
  * while the page goes to another one.
  */
 export function usePart(row, entry) {
-  const { creature, name, raised } = useDesign()
-  const at = [name(), entry, row().name]
+  const { creature, place, raised } = useDesign()
+  const [whose, id] = [place.value, row().name]
   /** The answer of the server, null until it is there. */
   const part = shallowRef(null)
   const error = ref("")
@@ -32,7 +32,7 @@ export function usePart(row, entry) {
   async function load() {
     const mine = ++asked
     try {
-      const found = await raiseAPI.part(...at)
+      const found = await raiseAPI.part(whose.at, entry, id)
       if (mine !== asked) return
       part.value = found
       error.value = ""
@@ -49,7 +49,7 @@ export function usePart(row, entry) {
       busy.value = true
       error.value = ""
       try {
-        const found = await raiseAPI.writePart(...at, change)
+        const found = await raiseAPI.writePart(whose.at, entry, id, change)
         asked += 1
         part.value = found
         void raised.look()

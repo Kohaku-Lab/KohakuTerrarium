@@ -28,6 +28,7 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.host_resources import engine_of
+from kohakuterrarium.core.known_files.reads import follow_file_reads
 from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures, whole_cost
@@ -212,6 +213,8 @@ class AgentSessionMixin:
             self.subagent_manager._parent_name = self.config.name
         self.trigger_manager._session_store = store
         self.trigger_manager._agent_name = self.config.name
+        self.trigger_manager.save_ends()
+        follow_file_reads(self)
         if self.compact_manager:
             self.compact_manager._session_store = store
         if store is None:

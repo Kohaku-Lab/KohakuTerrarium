@@ -1,5 +1,5 @@
 <template>
-  <el-popover v-model:visible="open" :width="400" placement="bottom-end" trigger="click" popper-class="kt-tap studio-past" :hide-after="0" @show="load">
+  <ListPopover v-model:visible="open" :width="400" placement="bottom-end" popper-class="kt-tap studio-past" @show="load">
     <template #reference>
       <button type="button" class="h-9 px-3 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-iolite/10" :title="t('design.past.title')" :aria-label="t('design.past.title')" :aria-expanded="open" data-control="studio.past" data-test="design-past">
         <span class="i-carbon-recently-viewed" aria-hidden="true" /><span v-if="!small">{{ t("design.past.title") }}</span>
@@ -18,13 +18,13 @@
         </span>
       </li>
     </ul>
-  </el-popover>
+  </ListPopover>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue"
-import { ElPopover } from "element-plus"
 
+import ListPopover from "@/design/menu/ListPopover.vue"
 import { useDesign } from "@/features/studio/design/useDesign"
 import { raiseAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"

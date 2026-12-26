@@ -1,4 +1,6 @@
 name: CI
+# auto-patch-release.yml knows by this name a run that says nothing of the other systems.
+run-name: ${{ inputs.mac && 'macOS alone' || '' }}
 
 on:
   push:
@@ -10,6 +12,11 @@ on:
   schedule:
     - cron: "23 1 * * *"
   workflow_dispatch:
+    inputs:
+      mac:
+        description: "Label of a Mac of our own: the macOS jobs alone, there. Empty: everything, at GitHub"
+        type: string
+        default: ""
 
 # A new push to a pull request cancels the run of the previous one. Every other
 # run is a group of its own: each commit on main keeps its result.
@@ -45,11 +52,13 @@ jobs:
         run: >-
           python3 scripts/ci_matrix.py
           --event "${GITHUB_EVENT_NAME}"
+          ${{ inputs.mac && '--macos-only' || '' }}
           --changed-files changed.txt
           --github-output "${GITHUB_OUTPUT}"
 
   # Checks of the source that run nothing of KT. Each runs also after a failed one.
   guards:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +83,10 @@ jobs:
 
   test:
     needs: [plan]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}
+    # Twice what the slowest one takes. A test that stands still ends before that
+    # and says where (tests/helpers/system/standstill.py).
+    timeout-minutes: 30
     # ``-n auto`` (pyproject addopts) resolves to one xdist worker per vCPU on
     # hosted runners; plans/ci-parallel-tests/00-plan.md has the measurements.
     strategy:
@@ -130,6 +142,10 @@ jobs:
           --to "${{ runner.temp }}/part.txt"
       - name: Run unit and integration tests
         run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=30 --junitxml=test-times/tests.xml
+      # pytest writes it into the results, which everybody can read.
+      - name: Leave out the name of a Mac of our own
+        if: always() && inputs.mac
+        run: perl -pi -e 'BEGIN { ($n) = `hostname` =~ /([\w-]+)/ } s/\Q$n\E(\.local)?/a-mac/gi' test-times/*.xml
       - name: Keep the seconds of every test
         if: always()
         uses: actions/upload-artifact@v4
@@ -140,6 +156,7 @@ jobs:
           retention-days: 30
 
   test-browser:
+    if: ${{ !inputs.mac }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
@@ -159,6 +176,7 @@ jobs:
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
 
   test-e2e:
+    if: ${{ !inputs.mac }}
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
     # worker processes.
     name: test-e2e (${{ matrix.machines }}, ${{ matrix.part }})
@@ -211,9 +229,9 @@ jobs:
         run: |
           git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
           kt install "$RUNNER_TEMP/kt-biome" -e
-      - name: Install Chromium and its system libraries
+      - name: Install Chromium, WebKit and their system libraries
         if: matrix.page
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium webkit
       - name: Mount a small disk for the journey that fills one
         if: matrix.page
         run: |
@@ -225,8 +243,10 @@ jobs:
           python scripts/ci_parts.py ${{ matrix.part }} ${{ matrix.files }}
           --to "${{ runner.temp }}/part.txt"
       - name: Run e2e tests
+        env:
+          KT_TEST_PICTURES: test-times/pages
         run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=15 --junitxml=test-times/e2e.xml
-      - name: Keep the seconds of every test
+      - name: Keep the seconds of every test, and the pages of those that failed
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -241,7 +261,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.shells) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}
     defaults:
       run:
         working-directory: packaging/desktop/src-tauri
@@ -259,6 +279,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packaging/desktop/src-tauri
+          # A release reads this cache: it holds only what GitHub's machines built.
+          save-if: ${{ !inputs.mac }}
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
@@ -276,6 +298,7 @@ jobs:
           $run cargo test --features source-dev --locked
 
   frontend-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -330,6 +353,7 @@ jobs:
         run: test -f src/kohakuterrarium/web_dist/index.html
 
   vscode-extension-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -368,7 +392,7 @@ jobs:
   # drawings of the creatures are checked.
   site-check:
     needs: [plan]
-    if: needs.plan.outputs.site == 'true'
+    if: ${{ !inputs.mac && needs.plan.outputs.site == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -392,6 +416,7 @@ jobs:
         run: npm run test:snippets
 
   package-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

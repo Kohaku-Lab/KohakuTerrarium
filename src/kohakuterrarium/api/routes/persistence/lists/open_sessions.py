@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from contextlib import suppress
 from datetime import datetime, timezone
 from functools import partial
@@ -90,11 +90,15 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, kept_by
 from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
+from kohakuterrarium.terrarium.multi_node.late import SOON_SECONDS
+from kohakuterrarium.terrarium.multi_node.soon import known_last, list_soon
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import found_at
 
 logger = get_logger(__name__)
 router = Router()
@@ -600,16 +604,11 @@ def _fold_turn(turns: list[dict | None]) -> dict | None:
     return terminal if terminal["state"] in priority else None
 
 
-async def _node_turns(
-    service: TerrariumService, node: str | None = None
-) -> dict[str, list] | None:
-    """By graph the turns of its creatures; None when the machine does not answer."""
+def _turns_of(
+    service: TerrariumService, creatures: Iterable[CreatureInfo], node: str = ""
+) -> dict[str, list]:
+    """By graph the turns of these creatures, which run on ``node``."""
     by_graph: dict[str, list] = {}
-    try:
-        worker = service if node is None else service.service_for(node)
-        creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
-    except Exception:
-        return None
     ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
@@ -628,12 +627,40 @@ async def _node_turns(
     return by_graph
 
 
+async def _turns_here(service: TerrariumService) -> dict[str, list]:
+    """The turns of a service without other machines; none when it is busy."""
+    try:
+        creatures = await asyncio.wait_for(service.list_creatures(), SOON_SECONDS)
+    except Exception:
+        found_at()
+        return {}
+    return _turns_of(service, creatures)
+
+
+async def _turns_on(
+    service: TerrariumService, nodes: Collection[str]
+) -> dict[str, dict[str, list] | None]:
+    """The turns on each machine, on one that is late as known last; None on one that
+    does not answer."""
+    await list_soon(service, nodes=nodes)
+    known, silent = record_of(service).creatures, service.unanswered_nodes()
+    return {
+        node: (
+            None
+            if node in silent or node not in known
+            else _turns_of(service, known[node], node)
+        )
+        for node in nodes
+    }
+
+
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str, str]:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
     they ask (``asks``), all open ``questions`` of the tool ``ask``, the
     ``stopped_drives`` that need the user, what a restart ``cut_off`` and when a person
-    last asked one of the creatures for something (``asked_at``). Returns the graphs of
-    other machines that did not answer, each with its machine."""
+    last asked one of the creatures for something (``asked_at``); ``last_known`` are its
+    machines that say nothing now. Returns the graphs of other machines that did not
+    answer, each with its machine."""
     live = [row for row in rows if row["is_live"]]
     silent: dict[str, str] = {}
     if not live:
@@ -644,13 +671,12 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str
             or [(row["node_id"], row["runtime_id"])]
             for row in live
         ]
-        nodes = tuple({node for group in members for node, _graph in group})
-        snapshots = dict(
-            zip(
-                nodes,
-                await asyncio.gather(*(_node_turns(service, node) for node in nodes)),
-            )
-        )
+        nodes = {node for group in members for node, _graph in group}
+        snapshots = await _turns_on(service, nodes)
+        old = known_last(service)
+        for row, group in zip(live, members):
+            names = {normalize_node(node) for node, _graph in group} & old
+            row["last_known"] = sorted(names)
         by_row = [
             [
                 turn
@@ -666,7 +692,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str
             if snapshots[node] is None and normalize_node(node)
         }
     else:
-        snapshot = await _node_turns(service) or {}
+        snapshot = await _turns_here(service)
         by_row = [snapshot.get(row["runtime_id"], []) for row in live]
     now = datetime.now(timezone.utc).isoformat()
     for row, turns in zip(live, by_row):
@@ -723,6 +749,7 @@ async def _say_what_waits(
     for row, found in zip(waiting, judged):
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
+        row["of_port"] = found.get("of_port")
         node = normalize_node(row["node_id"])
         row["is_away"] = bool(node) and node not in listed
         if row["is_away"]:
@@ -758,6 +785,7 @@ async def open_session_rows(
         silent = await _attach_turns(service, rows)
     except Exception:
         logger.warning("Failed to attach open session turns", exc_info=True)
+        found_at()
         for row in rows:
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []

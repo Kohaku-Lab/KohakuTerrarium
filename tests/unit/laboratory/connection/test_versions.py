@@ -54,11 +54,11 @@ ASKED_OF_HOSTS = {
     "1.1": {
         "studio.fork": "team",
         "studio.identity": "get_api_key get_codex_token get_compact_model"
-        " get_default_model get_profile get_session_summary",
+        " get_default_model get_pictures get_profile get_session_summary",
         "studio.sessions": "known",
         "terrarium.broadcast": "heard_in hears hears_less inject listeners subscribe"
         " unsubscribe",
-        "terrarium.group": "act call_off drives files is_awaited machines money parts"
+        "terrarium.group": "act allow_more call_off drives files is_awaited machines money parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
         "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"

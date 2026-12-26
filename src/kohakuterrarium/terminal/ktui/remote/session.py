@@ -316,6 +316,10 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self.request("GET", path, timeout=120)).text
 
+    async def viewed(self, view: str, **params: Any) -> dict[str, Any]:
+        """A view of the record of this session, as the server's viewer reads it."""
+        return await self.get(f"/api/sessions/{self.session_id}/{view}", **params)
+
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []
@@ -499,8 +503,8 @@ class RemoteSession(FrameDispatch):
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
-                elif not self.connected:
-                    # while it is, the frames say so
+                elif was_away or not self.connected:
+                    # else the frames say so
                     creature.agent.processing = in_turn(info)
                 if not away and (was_away or cid in self._unread):
                     self.spawn(self._later(self._read(creature)))
@@ -525,7 +529,7 @@ class RemoteSession(FrameDispatch):
                 f"/api/sessions/topology/{self.session_id}/channels"
             )
         except RemoteError:
-            channels = []
+            channels = self.channels
         names = {c.get("name") for c in self.channels}
         self.channels = [c for c in channels or [] if c.get("name")]
         there = {c["name"] for c in self.channels}
@@ -603,9 +607,13 @@ class RemoteSession(FrameDispatch):
             if turns:
                 await held.read_back(ask, turns)
             else:
+                held.current = False
                 await held.read(ask, anew)
+                held.current = True
                 self.undrawn.discard(creature.creature_id)
                 creature.agent._branch_view = dict(held.branches)
+                if held.in_turn is not None:
+                    creature.agent.processing = held.in_turn
                 if held.answered or absence_of(creature) is not None:
                     held.answered = await self.answers_held(creature)
         except RemoteError as exc:
@@ -708,7 +716,8 @@ class RemoteSession(FrameDispatch):
 
     def _chat_url(self) -> str:
         first = next(iter(self._present() or self.creatures.values())).creature_id
-        return self.socket_url(f"/ws/sessions/{self.session_id}/creatures/{first}/chat")
+        path = f"/ws/sessions/{self.session_id}/creatures/{first}/chat?groups=1"
+        return self.socket_url(path)
 
     async def run(self) -> None:
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
@@ -851,12 +860,14 @@ class RemoteSession(FrameDispatch):
                         # What came before this frame is in the history only.
                         await self._redraw(ws)
                         continue
-                    try:
-                        await self.dispatch(frame)
-                    except Exception as exc:  # one bad frame must not drop the link
-                        logger.warning(
-                            "remote frame failed", error=str(exc), exc_info=True
-                        )
+                    together = frame.get("type") == "frames"
+                    for one in frame["frames"] if together else (frame,):
+                        try:
+                            await self.dispatch(one)
+                        except Exception as exc:  # one bad frame must not drop the link
+                            logger.warning(
+                                "remote frame failed", error=str(exc), exc_info=True
+                            )
         finally:
             self.line.up = False
             for task in tasks:

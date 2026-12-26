@@ -1,8 +1,8 @@
-"""``kt-ui --daemon <creature>``: the session runs in the background KT server, ktui attaches.
+"""``kt ui --daemon <creature>``: the session runs in the background KT server, ktui attaches.
 
 The server is the one ``kt serve`` runs (one per machine, shared with the web UI). When none
 runs, it is started for this, and then stops by itself a while after its last session ends.
-Leaving ktui (``/exit``) detaches and the session keeps working; ``kt-ui attach`` (or the
+Leaving ktui (``/exit``) detaches and the session keeps working; ``kt attach`` (or the
 launcher's running group) comes back to it, ``/stop`` there ends it.
 
 A server older than this install (an upgrade since it started) is restarted when it has no
@@ -105,7 +105,7 @@ def _signed_in(url: str) -> bool:
 
 
 def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
-    """``kt-ui --daemon <ref>``, in the server that ``--url`` names where it does."""
+    """``kt ui --daemon <ref>``, in the server that ``--url`` names where it does."""
     if getattr(ns, "add_creatures", None) or getattr(ns, "add_channels", None):
         print(
             say(

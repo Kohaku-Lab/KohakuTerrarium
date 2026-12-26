@@ -5,7 +5,7 @@
         <h3 v-if="title" class="flex-1 min-w-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ title }}</h3>
         <slot name="action" />
       </div>
-      <p v-if="description" class="kt-text-caption text-warm-500 mt-0.5">{{ description }}</p>
+      <p v-if="description" class="kt-text-caption text-warm-500 mt-0.5 [text-wrap:pretty]">{{ description }}</p>
     </header>
     <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden"><slot /></div>
   </section>

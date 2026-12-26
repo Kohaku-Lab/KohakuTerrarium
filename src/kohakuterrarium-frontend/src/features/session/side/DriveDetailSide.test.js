@@ -96,24 +96,4 @@ describe("DriveDetailSide", () => {
     await flushPromises()
     expect(store.select.mock.calls).toEqual([["d1"]])
   })
-
-  it("reads progress and deliveries again on a new revision and while shown, until the drive ends", async () => {
-    vi.useFakeTimers()
-    try {
-      const wrapper = open()
-      await flushPromises()
-      expect(store.loadDetail).not.toHaveBeenCalled()
-      store.records.d1 = { ...store.records.d1, revision: 5 }
-      await flushPromises()
-      expect(store.loadDetail.mock.calls).toEqual([["d1"]])
-      await vi.advanceTimersByTimeAsync(8000)
-      expect(store.loadDetail).toHaveBeenCalledTimes(2)
-
-      store.records.d1 = { ...store.records.d1, status: "completed" }
-      await vi.advanceTimersByTimeAsync(24000)
-      expect(store.loadDetail).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
 })

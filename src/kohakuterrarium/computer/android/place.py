@@ -70,7 +70,7 @@ class AndroidPlace:
     """Phones in Google's emulator; the first one is prepared, the others are copies."""
 
     id = "android"
-    features = Features(steps=OF_A_DESKTOP | {"listen"}, about=ABOUT)
+    features = Features(steps=OF_A_DESKTOP | {"listen"}, about=ABOUT, sleeps=True)
 
     def __init__(
         self,

@@ -63,6 +63,8 @@ import { noteView } from "@/features/chat/store/history/held"
 import { smoothScroll } from "@/platform/device/motion"
 import { cssZoom } from "@/platform/textSize/cssZoom"
 
+// A place this near to the kept one is the kept one.
+const SAME_PX = 2
 const NEAR_BOTTOM_PX = 80
 // A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
 const AT_END_PX = 2
@@ -97,6 +99,8 @@ const FEW_ROWS = { unitBudget: 250, messageLimit: 40 }
 const READ_BACK_RETRIES = 3
 // So many messages may come while a page is loaded again without the reader losing their place.
 const MOST_NEW = 100
+// Over more than so many heights of the view the reader does not glide.
+const FAR_VIEWS = 3
 
 /** Lets a frame be drawn between two parts of a longer piece of work. */
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -168,8 +172,8 @@ export function useTranscriptViewport({
     const page = tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null
     if (page?.loadFailed && chat.machineAwayAt?.(tabKey.value)) return "away"
     if (page?.loadFailed || (earlierFailed.value && hasEarlier.value)) return "failed"
-    if (tabKey.value && !page && !chat._historyLoaded) return "loading"
-    if (page && !page.initialized) return page.pending ? "loading" : ""
+    if (!page && !chat._historyLoaded) return "loading"
+    if (page && !page.initialized) return page.pending || !chat._historyLoaded ? "loading" : ""
     if (hasEarlier.value) return loadingEarlier.value ? "loading" : "more"
     return page?.initialized && messages.value.length ? "start" : ""
   })
@@ -249,12 +253,13 @@ export function useTranscriptViewport({
   }
 
   /**
-   * Whether the layout alone explains that a view at the end now has a smaller
+   * Whether the reader had no hand in it that a view at the end now has a smaller
    * offset: rows left the render window above it, the last one was replaced
-   * (what came live by what was stored), the view got another size,
-   * the content got shorter by at least as much, it got shorter and longer again
-   * between two looks, or rows took their real height while the view is `arriving`
-   * at the end. Never while the reader makes a gesture.
+   * (what came live by what was stored), the view got another size, the content got
+   * shorter by at least as much, or it moved only a little, as when something was lower
+   * for a moment between two looks (a browser that cuts the offset then does not give it
+   * back), or rows took their real height while the view is `arriving` at the end.
+   * Never while the reader makes a gesture.
    */
   function movedByLayout(el, arriving) {
     if (gesture.acting()) return false
@@ -266,8 +271,7 @@ export function useTranscriptViewport({
     // A search in the page makes no gesture; it brings what it found to the middle of the view.
     // The offset may be a fraction of a point, the heights are whole.
     if (shorter > up - 1) return true
-    // What else measures the page while text is short has the browser take the view back at once.
-    return shorter !== 0 && up < (arriving ? el.clientHeight / 2 : NEAR_BOTTOM_PX)
+    return up < (arriving ? el.clientHeight / 2 : NEAR_BOTTOM_PX)
   }
 
   const historyExpander = createChatHistoryExpander({
@@ -316,7 +320,8 @@ export function useTranscriptViewport({
     canExpand: () => shown && isHistoryMode.value && !earlierFailed.value && hasEarlier.value,
     topDistance: lookahead,
     continuous: true,
-    between: (next) => requestAnimationFrame(next),
+    between: (next) =>
+      requestAnimationFrame(() => (around.leaveBelow() ? requestAnimationFrame(next) : next())),
     captureAnchor: () => capturePrependAnchor(viewportEl.value),
     restoreAnchor: (anchor) => restorePrependAnchor(viewportEl.value, anchor),
     onBusy: (busy) => {
@@ -405,6 +410,7 @@ export function useTranscriptViewport({
   function updateNearBottom() {
     const el = viewportEl.value
     if (!el || !shown) return
+    lookForEnd()
     isNearBottom.value =
       atEnd.value && textEnd(el) - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
     remember(el)
@@ -434,7 +440,20 @@ export function useTranscriptViewport({
     return at - el.scrollTop - el.clientHeight <= AT_END_PX
   }
 
+  // Whether the whole last line is in view: what is below it then is only the room of a figure.
+  const seesEnd = ref(false)
+  /** How far the end of the last line is below the top of the view, in px of the view. */
+  function lastLineAt(el) {
+    const row = el.firstElementChild?.lastElementChild
+    return row ? topOf(el, row) + row.offsetHeight - el.scrollTop : Infinity
+  }
+  function lookForEnd() {
+    const el = viewportEl.value
+    if (el && shown) seesEnd.value = atEnd.value && lastLineAt(el) <= el.clientHeight + 1
+  }
+
   function letGo(el) {
+    lookForEnd()
     const left = textEnd(el) - el.scrollTop - el.clientHeight
     isNearBottom.value = atEnd.value && (gesture.acting() ? left < 1 : left <= AT_END_PX)
     remember(el)
@@ -520,11 +539,13 @@ export function useTranscriptViewport({
     growthObserver = new ResizeObserver(() => {
       if (!shown) return
       drawnEnd = textEnd(viewport)
+      lookForEnd()
       if (!followGrowth || tailFrame !== null) return
       if (noticeUp(viewport) === "reader") return
       if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
     })
-    growthObserver.observe(content)
+    // With its padding, which keeps lines free of a figure on the composer.
+    growthObserver.observe(content, { box: "border-box" })
     growthViewport = viewport
     viewport.addEventListener("click", pauseGrowthFollow, true)
     viewport.addEventListener("keydown", pauseGrowthFollow, true)
@@ -539,7 +560,8 @@ export function useTranscriptViewport({
   }
 
   // A width change reflows the text: stay on the tail, or keep the same line at the top. A height
-  // change (a composer that grows, a keyboard) covers or uncovers the end: a reader there stays there.
+  // change (a composer that grows, a keyboard) covers or uncovers the end: a reader there stays there,
+  // and one a little above it, who sees the last line, keeps it as far above the composer.
   let sizeObserver = null
   let viewportWidth = 0
   let viewportHeight = 0
@@ -558,6 +580,24 @@ export function useTranscriptViewport({
     if (resizeFrame !== null) cancelAnimationFrame(resizeFrame)
     resizeFrame = null
   }
+  /**
+   * The view has another height: a reader above the end who had the last line in it keeps that
+   * line as far above the composer. False when there is no such reader.
+   */
+  function keepLastLine(viewport) {
+    const height = viewport.clientHeight
+    if (!shown || !height || height === viewportHeight || isNearBottom.value || !atEnd.value)
+      return false
+    if (Math.abs(viewport.clientWidth - viewportWidth) >= 1) return false
+    // The browser may have moved a view that became higher.
+    const moved = viewport.scrollTop - lastScrollTop
+    if (lastLineAt(viewport) + moved > viewportHeight + 1) return false
+    viewport.scrollTop = lastScrollTop + viewportHeight - height
+    viewportHeight = height
+    remember(viewport)
+    readingAnchor = captureReadingAnchor(viewport)
+    return true
+  }
   function observeSize(viewport) {
     sizeObserver?.disconnect()
     sizeObserver = null
@@ -571,6 +611,8 @@ export function useTranscriptViewport({
       const wasAtEnd =
         isNearBottom.value ||
         (atEnd.value && textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX)
+      if (keepLastLine(viewport)) return
+      lookForEnd()
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -592,9 +634,13 @@ export function useTranscriptViewport({
     // A column that hides and goes at once is told so before `shown` is.
     if (!el || !key || !shown || el.isConnected === false) return
     // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
-    const place = isNearBottom.value
+    const seen = isNearBottom.value
       ? null
       : placeOf(el, readingAnchor) || placeOf(el, captureReadingAnchor(el))
+    // One that was only brought back stays as it was: a view stands on whole pixels of the screen.
+    const before = kept.places.get(key)
+    const same = seen && before?.id === seen.id && Math.abs(before.offset - seen.offset) < SAME_PX
+    const place = same ? before : seen
     if (place) kept.places.set(key, place)
     else kept.places.delete(key)
     const at = place ? around.indexOf(place.id) : -1
@@ -758,6 +804,8 @@ export function useTranscriptViewport({
     onScroll() {
       const el = viewportEl.value
       if (el && returning === scrollKey() && !isNearBottom.value && !gesture.acting()) return
+      // The event of a view that became higher comes before its observer.
+      if (el && keepLastLine(el)) return
       if (noticeUp(el) === "layout") {
         goToTail(el)
         return
@@ -798,6 +846,7 @@ export function useTranscriptViewport({
         }
         scrolledUp = false
         scrolledDown = false
+        lookForEnd()
         savePosition()
       })
     },
@@ -951,7 +1000,7 @@ export function useTranscriptViewport({
 
   /**
    * Bring message `id` into view, widening the render window when it lies above it;
-   * `block` is the edge of the view it goes to, `behavior` how.
+   * `block` is the edge of the view it goes to, `behavior` how. One far away is there at once.
    */
   async function scrollToMessage(id, { block = "center", behavior = smoothScroll() } = {}) {
     const index = messages.value.findIndex((m) => m.id === id)
@@ -962,8 +1011,12 @@ export function useTranscriptViewport({
     cancelTailFrame()
     isNearBottom.value = false
     const show = (how) => {
-      const row = `[data-message-id="${CSS.escape(String(id))}"]`
-      viewportEl.value?.querySelector(row)?.scrollIntoView?.({ behavior: how, block })
+      const view = viewportEl.value
+      const row = view?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
+      if (!row) return
+      const [at, from] = [row.getBoundingClientRect(), view.getBoundingClientRect()]
+      const isFar = Math.abs(at.top - from.top) > FAR_VIEWS * from.height
+      row.scrollIntoView?.({ behavior: isFar ? "instant" : how, block })
     }
     if (index >= windowStart.value && index < rows.windowEnd.value) return show(behavior)
     // Other rows take the place of those in view, so there is no way to show between them.
@@ -1049,6 +1102,7 @@ export function useTranscriptViewport({
   return {
     viewportEl,
     isNearBottom,
+    seesEnd,
     messages,
     tailSignature,
     processing,
@@ -1063,6 +1117,7 @@ export function useTranscriptViewport({
     scrollToBottom,
     scheduleScrollToBottom,
     followAfterSend,
+    notReading: gesture.drop,
     scrollToMessage,
     readBackTo,
     openAt,

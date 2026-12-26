@@ -13,7 +13,12 @@ from functools import partial
 from pathlib import Path
 
 from kohakuterrarium.link.client.files import home
-from kohakuterrarium.link.client.hooks import HAS_NEWS, hook_in, unhook
+from kohakuterrarium.link.client.hooks import (
+    HAS_NEWS,
+    hook_in,
+    renew_hook,
+    unhook,
+)
 from kohakuterrarium.link.client.news import (
     LOOK,
     hand_over,
@@ -30,7 +35,7 @@ from kohakuterrarium.link.client.program import (
     itself,
     still_there,
 )
-from kohakuterrarium.link.client.seats import Place, my_place
+from kohakuterrarium.link.client.seats import Place, my_place, places
 from kohakuterrarium.link.client.server import LinkError, POLL_SECONDS
 from kohakuterrarium.link.client.texts import (
     BY_ITSELF,
@@ -66,6 +71,17 @@ def set_up_waking(place: Place) -> str:
             "`kt-link leave` takes it out again"
         )
     return ""
+
+
+def renew_hooks(is_past: Callable[[str], bool]) -> None:
+    """Have the hooks of every seat run this KT, where they name a program ``is_past``."""
+    for place in places():
+        try:
+            hook = place.load().get("hook")
+        except (LinkError, OSError, ValueError, AttributeError):
+            continue
+        if hook:
+            renew_hook(Path(hook), place.label, is_past)
 
 
 def _start_waker(place: Place) -> bool:
@@ -148,7 +164,7 @@ def wait_cmd(args: argparse.Namespace) -> None:
                 try:
                     _wake_until_replaced(place, args.only, is_mine, prompt)
                 except LinkError as exc:
-                    if exc.code == "link_void":
+                    if exc.code == "link_void" and not place.left:
                         _told_at_last(prompt, str(exc))
                     raise
         else:
@@ -254,9 +270,11 @@ def hear_cmd(args: argparse.Namespace) -> None:
         except LinkError as exc:
             if exc.code != "link_void":
                 raise
+            if place.left:
+                return
             print(f"From KT: {exc}")
             raise SystemExit(HAS_NEWS) from exc
-        if not messages:
+        if not messages or place.was_left():
             return
         data = place.load()
         print(f"New in KT for you, {data['name']}:")

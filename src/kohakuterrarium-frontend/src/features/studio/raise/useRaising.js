@@ -15,7 +15,8 @@ const LOOK_MS = 2000
 
 /**
  * `name()` is what `raiseAPI` calls it. `onMoved(name)` runs when it was given another name,
- * `onFiles()` when its files are others than the last time, `onFirst(state)` once, and
+ * `onFiles(first)` when its files may be others than those the page has read, until it answers that
+ * it read them, `onFirst(state)` once, and
  * `onBecame(address, first)` when it grew into a team or a team is one creature again;
  * `first` says that it was so when the page opened.
  */
@@ -24,26 +25,36 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
   let timer = 0
   let looking = null
   let lookedAt = ""
+  // The state of the files that the page has read.
+  let read = ""
+  let reading = false
   // Whose state it is that is known.
   let known = ""
   const isOpen = (at) => keyOf(at) === keyOf(name())
   // Counts what was asked for here, so that a look from before it is not taken for the state after.
   let asks = 0
 
-  function take(found, asked) {
+  async function readFiles(files) {
+    if (reading || files === read) return
+    reading = true
+    try {
+      if (await onFiles(!read)) read = files
+    } finally {
+      reading = false
+    }
+  }
+
+  async function take(found, asked) {
     if (!isOpen(asked)) return
     if (found.became) return void onBecame(found.became, false)
     if (found.team && !isTeam(asked))
       return void onBecame({ of: "teams", name: found.team }, known !== keyOf(asked))
-    if (found.moved_to) {
-      onMoved(found.moved_to)
-      return
-    }
-    const before = state.value
+    if (found.moved_to) return onMoved(found.moved_to)
+    const isFirst = !state.value
     known = keyOf(asked)
     state.value = found
-    if (!before) onFirst(found)
-    else if (before.files !== found.files) onFiles()
+    if (isFirst) onFirst(found)
+    void readFiles(found.files)
   }
 
   /** Look now; the page goes on without an answer when the server is away. */
@@ -57,7 +68,7 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
     }
     try {
       const found = await looking
-      if (at === asks) take(found, asked)
+      if (at === asks) await take(found, asked)
     } catch {
       // The next look tells.
     }
@@ -68,7 +79,7 @@ export function useRaising(name, { onMoved, onFiles, onFirst, onBecame = () => {
     const asked = name()
     asks += 1
     try {
-      take(await work(asked), asked)
+      await take(await work(asked), asked)
     } finally {
       asks += 1
     }

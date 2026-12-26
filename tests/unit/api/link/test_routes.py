@@ -21,6 +21,7 @@ from kohakuterrarium.api.auth.gates.launch_token import (
     LaunchTokenMiddleware,
 )
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import (
     LocalTerrariumService,
@@ -111,7 +112,12 @@ class TestInvitation:
         client, engine, _run, session = server
         session("ada")
         nowhere = "/api/sessions/nowhere/guests/invitations"
-        assert client.post(nowhere, json={}).status_code == 404
+        closed = client.post(nowhere, json={})
+        assert (closed.status_code, closed.json()["detail"]["code"]) == (
+            404,
+            "not_running",
+        )
+        assert "nowhere" not in closed.text
         assert join(client, "aaaa-bbbb-cccc-dddd").status_code == 403
         assert call(client, "nonsense", "who").status_code == 403
         assert call(client, "", "who").status_code == 403
@@ -152,8 +158,30 @@ class TestInvitation:
         first, second = session("ada"), session("eve")
         seat = join(client, invite(client, first)["code"]).json()
         path = f"/api/sessions/{second}/guests/{seat['guest_id']}"
-        assert client.delete(path).status_code == 404
+        refused = client.delete(path)
+        assert refused.status_code == 404 and seat["guest_id"] not in refused.text
         assert call(client, seat["key"], "who").status_code == 200
+        assert client.delete(f"/api/sessions/{first}/guests/ada").status_code == 404
+
+    @pytest.mark.parametrize("at", ["before", "in the same moment"])
+    def test_a_guest_that_is_gone_already_is_removed(self, server, monkeypatch, at):
+        """Two windows show the guest, and it is taken out in both."""
+        client, engine, run, session = server
+        sid = session("ada")
+        seat = join(client, invite(client, sid)["code"]).json()
+        path = f"/api/sessions/{sid}/guests/{seat['guest_id']}"
+        if at == "before":
+            assert client.delete(path).status_code == 200
+        else:
+            forget = LinkKeys.forget
+
+            def other_was_first(keys, *guests):
+                run(engine.remove_creature, seat["guest_id"])
+                forget(keys, *guests)
+
+            monkeypatch.setattr(LinkKeys, "forget", other_was_first)
+        assert client.delete(path).json() == {"removed": seat["guest_id"]}
+        assert len(engine.list_creatures()) == 1
 
     def test_the_code_survives_a_session_that_is_closed(self, server):
         client, engine, run, session = server

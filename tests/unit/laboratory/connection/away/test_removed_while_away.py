@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import ctl
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.multi_node import late as late_machines
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
     MachineLostError,
@@ -71,7 +72,7 @@ async def _team(service, engines):
     a.is_privileged = False
     a.parent_creature_id = b.creature_id
     c = await _child(engines["w1"], "c", a, graph=a.graph_id)
-    await service.list_creatures()
+    await service.list_creatures(nodes={"w1"})
     await service.group.kin.settled()
     return a, b, c
 
@@ -134,7 +135,7 @@ async def test_one_made_privileged_below_a_removed_one_stays_too():
     async with two_workers() as (service, engines, _w1, _w2):
         a, b, c = await _team(service, engines)
         beside = await _child(engines["w1"], "beside", a, graph=a.graph_id)
-        await service.list_creatures()
+        await service.list_creatures(nodes={"w1"})
         await service.leave()
         await use(b, GroupRemoveNodeTool(), creature_id="a", subtree=True)
         c.is_privileged = True
@@ -395,7 +396,7 @@ async def test_the_session_page_stops_and_removes_on_a_machine_that_is_away(
         first = await _saved(one, "first")
         kid = await _child(one.engine, "kid", first, graph=first.graph_id)
         gone = await _child(one.engine, "gone", first, graph=first.graph_id)
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.leave()
         async with _page(one.service) as http:
             at = f"/sessions/{first.graph_id}/creatures/kid"
@@ -431,7 +432,7 @@ async def test_the_session_page_removes_what_is_below_on_a_machine_that_is_away(
         middle = await _child(one.node.engine, "middle", lead, graph=lead.graph_id)
         last = await _child(one.engine, "last", middle)
         direct = await _child(one.engine, "direct", lead)
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.service.group.kin.settled()
         await one.leave()
         waiting = await lifecycle.remove_creature(
@@ -476,7 +477,7 @@ async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
         )
         far = await _child(one.engine, "far", lead)
         alone = await _saved(one, "alone")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.service.group.kin.settled()
         before = time.time()
         await one.leave()
@@ -537,15 +538,22 @@ async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
         await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
 
 
-async def test_a_machine_that_only_does_not_answer_removes_it_later(monkeypatch):
+@pytest.mark.parametrize("is_late", [False, True], ids=["in time", "late"])
+async def test_a_machine_that_only_does_not_answer_removes_it_later(
+    monkeypatch, is_late
+):
+    """Fault: a machine that answers slowly is taken to have removed it already."""
+    if is_late:
+        for patience in ("SOON_SECONDS", "AGAIN_SECONDS"):
+            monkeypatch.setattr(late_machines, patience, 0)
     async with two_workers() as (service, engines, _w1, _w2):
         a, b, _c = await _team(service, engines)
         changes = "kohakuterrarium.terrarium.multi_node.group.changes"
-        monkeypatch.setattr(
-            f"{changes}.absence", lambda part: part["machine"] == "w1" and "silent"
-        )
-        done = await use(b, GroupRemoveNodeTool(), creature_id="a")
-        monkeypatch.undo()
+        with monkeypatch.context() as silent:
+            silent.setattr(
+                f"{changes}.absence", lambda part: part["machine"] == "w1" and "silent"
+            )
+            done = await use(b, GroupRemoveNodeTool(), creature_id="a")
         assert "a on 'w1'" in done
         await service.list_creatures()
         await wait_until(lambda: a.creature_id not in engines["w1"], timeout=10)

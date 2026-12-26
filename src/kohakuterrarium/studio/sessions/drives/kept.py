@@ -1,14 +1,18 @@
-"""Read the Drives of creatures whose machine is away from this computer's copies.
+"""Read the Drives of creatures that cannot answer from the files of this computer.
+
+Their machine is away, or the node process here is held up.
 
 Nothing is changed or woken here: only the machine that runs a session does that.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.drive.errors import DriveNotFoundError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
@@ -16,9 +20,15 @@ from kohakuterrarium.terrarium.drive.service.reads import DriveHistoryReadMixin
 from kohakuterrarium.terrarium.drive.service.wire import DriveView
 from kohakuterrarium.terrarium.drive.snapshot.stopped import stop_in
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_path
-from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
+from kohakuterrarium.terrarium.drive.store.store import (
+    SqliteDriveRepository,
+    open_running_drive_repository,
+)
+from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+
+Answer = TypeVar("Answer")
 
 
 @dataclass(frozen=True)
@@ -122,22 +132,55 @@ async def _view(graph: _KeptGraph, record: DriveRecord) -> DriveView:
 
 
 @asynccontextmanager
-async def kept_drives(copies: Sequence[Path]) -> AsyncIterator[KeptDrives]:
-    """The Drives beside these copies of sessions, open until the end of the block."""
+async def kept_drives(
+    copies: Sequence[Path],
+    opens: Callable[[Path], SqliteDriveRepository] = SqliteDriveRepository,
+) -> AsyncIterator[KeptDrives]:
+    """The Drives beside these files of sessions, open until the end of the block."""
     async with AsyncExitStack() as opened:
         repositories = []
         for path in copies:
             if (drives := Path(drive_sidecar_path(path))).exists():
-                repositories.append(SqliteDriveRepository(drives))
+                repositories.append(opens(drives))
                 opened.push_async_callback(repositories[-1].close)
         yield KeptDrives(repositories)
 
 
-@asynccontextmanager
-async def reader_of(service: Any, session_id: str, drive_id: str) -> AsyncIterator[Any]:
-    """Who reads this Drive: ``service``, or the copies while its machine is away."""
-    async with kept_drives(parts_of(service, session_id).copies) as kept:
-        yield kept if await kept.holds(drive_id) else service
+async def read_running(
+    service: Any, graph_id: str, read: Callable[[Any], Awaitable[Answer]]
+) -> Answer:
+    """What ``read`` finds with ``service``, or in the file while that is held up."""
+    directory = directory_of(service)
+    path = directory and directory.path(graph_id)
+    if not path:
+        return await read(service)
+
+    async def saved() -> Answer:
+        async with kept_drives([path], open_running_drive_repository) as kept:
+            return await read(kept)
+
+    return await unless_held_up(directory, partial(read, service), saved)
 
 
-__all__ = ["KeptDrives", "Parts", "kept_drives", "parts_of", "reader_of"]
+async def read_drive(
+    service: Any,
+    session_id: str,
+    drive_id: str,
+    read: Callable[[Any], Awaitable[Answer]],
+) -> Answer:
+    """What ``read`` finds of one Drive where it runs, or here while that cannot answer."""
+    parts = parts_of(service, session_id)
+    async with kept_drives(parts.copies) as kept:
+        if await kept.holds(drive_id):
+            return await read(kept)
+    return await read_running(service, parts.there or session_id, read)
+
+
+__all__ = [
+    "KeptDrives",
+    "Parts",
+    "kept_drives",
+    "parts_of",
+    "read_drive",
+    "read_running",
+]

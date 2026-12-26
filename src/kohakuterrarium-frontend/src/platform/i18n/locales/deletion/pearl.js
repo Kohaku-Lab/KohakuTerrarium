@@ -8,12 +8,12 @@ export default {
   "zh-TW": {
     "pearl.delete.inChat": "圖片本身會留在顯示它的那則訊息裡。",
     "pearl.delete.done": "已刪除「{name}」",
-    "pearl.delete.sessions": "從 {n} 個工作階段裡刪除。",
+    "pearl.delete.sessions": "從 {n} 段對話裡刪除。",
   },
   "zh-CN": {
     "pearl.delete.inChat": "图片本身会留在显示它的那条消息里。",
     "pearl.delete.done": "已删除“{name}”",
-    "pearl.delete.sessions": "从 {n} 个会话里删除。",
+    "pearl.delete.sessions": "从 {n} 个对话里删除。",
   },
   ja: {
     "pearl.delete.inChat": "画像そのものは、表示しているメッセージに残ります。",

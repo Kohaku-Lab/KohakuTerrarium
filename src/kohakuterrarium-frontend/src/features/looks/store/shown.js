@@ -2,11 +2,19 @@
 
 import { computed, ref } from "vue"
 
-import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
+import {
+  getHybridPrefSync,
+  onPrefsReplaced,
+  readLocalJsonPref,
+  setHybridPref,
+  writeLocalJsonPref,
+} from "@/platform/prefs/uiPrefs"
 
 const SHOWN = "kt.looks"
 const FACES = "kt.looks.faces"
 const SIZE = "kt.looks.size"
+const MOVES = "kt.looks.moves"
+const PLACE = "kt.looks.place"
 /** The size of the figure on the composer of a phone, in px. */
 export const PHONE_PX = 120
 const PX = { none: 0, small: 160, medium: 200, large: 240 }
@@ -18,6 +26,8 @@ const read = () => {
     shown: getHybridPrefSync(SHOWN, "1") !== "0",
     faces: getHybridPrefSync(FACES, "1") !== "0",
     size: CHAT_SIZES.includes(size) ? size : "small",
+    // Null as long as nothing was chosen.
+    moves: { 1: true, 0: false }[getHybridPrefSync(MOVES, null)] ?? null,
   }
 }
 const chosen = ref(read())
@@ -47,7 +57,15 @@ export const facesShown = computed({
     setHybridPref(FACES, on ? "1" : "0")
   },
 })
-export const looksMove = computed(() => chosen.value.shown && !reduced.value)
+/** Whether they are animated, else each shows a still picture of what happens; as the system asks until the user has chosen. */
+export const looksAnimated = computed({
+  get: () => chosen.value.moves ?? !reduced.value,
+  set(on) {
+    chosen.value = { ...chosen.value, moves: on }
+    setHybridPref(MOVES, on ? "1" : "0")
+  },
+})
+export const looksMove = computed(() => chosen.value.shown && looksAnimated.value)
 
 /** The figure on the message box: one of `CHAT_SIZES`, `none` for no figure there. */
 export const chatSize = computed({
@@ -55,6 +73,23 @@ export const chatSize = computed({
   set(size) {
     chosen.value = { ...chosen.value, size }
     setHybridPref(SIZE, size)
+  },
+})
+const readPlace = () => {
+  const kept = readLocalJsonPref(PLACE, null)
+  return Number.isFinite(kept) ? Math.max(0, Math.min(1, kept)) : null
+}
+const place = ref(readPlace())
+if (typeof window !== "undefined")
+  window.addEventListener("storage", ({ key }) => {
+    if (key === PLACE || key === null) place.value = readPlace()
+  })
+/** Where the user has put it on this device, from 0 at the left end of the chat to 1 at the right one; null for its own place. */
+export const chatPlace = computed({
+  get: () => place.value,
+  set(at) {
+    place.value = at
+    writeLocalJsonPref(PLACE, at)
   },
 })
 /** Its size on a wide page in px, 0 for none on any page. */

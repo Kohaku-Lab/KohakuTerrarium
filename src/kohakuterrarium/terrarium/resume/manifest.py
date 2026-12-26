@@ -13,6 +13,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
+from kohakuterrarium.core.config.foreign.parts import recipe_part
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.own.parts import EVERYTHING, OWN_PARTS, Known
@@ -22,6 +23,7 @@ from kohakuterrarium.session.own.resuming import (
     known_of,
     sifted_snapshot,
     unread_folders,
+    unread_sources,
 )
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -146,6 +148,12 @@ async def resume_manifest_into_engine(
         )
 
 
+def _only(item: _manifest.ManifestCreature) -> dict[str, Any]:
+    """What a manifest says of where ``item`` was read from."""
+    said = {"source_ref": item.source_ref, "injected_runtime": item.injected_runtime}
+    return {"creatures": [said]}
+
+
 def _said_of_parts(store: SessionStore) -> dict[str, Any]:
     """What a session file says of its parts, with every path as it was saved."""
     return {key: store.meta.get(key) for key in (_manifest.MANIFEST_KEY, OWN_PARTS)}
@@ -237,6 +245,9 @@ async def _resume_reserved_manifest(
             if missing:
                 creature.agent.missing_keys.marks = missing
             creature.agent.left_out.take(known, left)
+            for source in unread_sources({_manifest.MANIFEST_KEY: _only(item)}):
+                creature.injected_runtime = item.injected_runtime
+                creature.agent.left_out.miss(recipe_part(source))
             if folder != item.pwd:
                 creature.agent.left_out.stay_out_of(item.pwd, creature.build_pwd)
             creature.agent._llm_spec = None
@@ -340,7 +351,9 @@ async def _resume_reserved_manifest(
         for creature in created:
             schedule_drive_reconcile(engine, creature)
         workspace_persisted = True
-        store.meta["pwd"] = _legacy_pwd_projection(manifest)
+        store.meta["pwd"] = _folder_of_session(
+            manifest, created, str(store.meta.get("pwd") or "")
+        )
         await _checkpoint.save_beside(engine, manifest.graph_id)
         if not await _checkpoint.checkpoint(engine, manifest.graph_id):
             raise SessionNotResumableError(
@@ -418,22 +431,42 @@ async def _resume_reserved_manifest(
         raise
 
 
-def _legacy_pwd_projection(manifest: _manifest.GraphManifest) -> str:
-    paths = {item.pwd for item in manifest.creatures}
+def _folder_of_session(
+    manifest: _manifest.GraphManifest, created: list[Creature], began_in: str
+) -> str:
+    """The folder whose project the session belongs to; empty when no one folder is it.
+
+    That is ``began_in`` while a member works there. A bud with a copy of its own counts
+    for the folder it is a copy of.
+    """
+    folders = {item.creature_id: item.pwd for item in manifest.creatures}
+    for creature in created:
+        own = creature.descent.own if creature.descent is not None else None
+        if own is not None and _same(folders[creature.creature_id], own.folder):
+            folders[creature.creature_id] = own.stands_for
+    paths = set(folders.values())
+    if any(_same(began_in, path) for path in paths if began_in):
+        return began_in
     if len(paths) == 1:
         return next(iter(paths))
     roots = [item for item in manifest.creatures if item.parent_creature_id is None]
-    root_paths = {item.pwd for item in roots}
+    root_paths = {folders[item.creature_id] for item in roots}
     if len(root_paths) == 1:
         return next(iter(root_paths))
-    privileged_paths = {item.pwd for item in roots if item.is_privileged}
-    if len(privileged_paths) == 1:
-        return next(iter(privileged_paths))
+    privileged = {folders[item.creature_id] for item in roots if item.is_privileged}
+    if len(privileged) == 1:
+        return next(iter(privileged))
     # A root whose folder holds every member's folder (nested worktrees) wins.
     for item in sorted(roots, key=lambda root: not root.is_privileged):
-        if all(_contains(item.pwd, other) for other in paths):
-            return item.pwd
+        if all(_contains(folders[item.creature_id], other) for other in paths):
+            return folders[item.creature_id]
     return ""
+
+
+def _same(one: str, other: str) -> bool:
+    return os.path.normcase(os.path.normpath(one)) == (
+        os.path.normcase(os.path.normpath(other))
+    )
 
 
 def _contains(parent: str, child: str) -> bool:

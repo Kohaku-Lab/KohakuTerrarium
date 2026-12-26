@@ -15,7 +15,7 @@ def add_serve_subparser(subparsers) -> None:
     )
     serve_parser.set_defaults(
         serve_command="start",
-        host="127.0.0.1",
+        host=None,
         port=8001,
         dev=False,
         log_level="INFO",
@@ -67,7 +67,7 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("--lab-token")
     restart_parser.add_argument("--home-dir")
     restart_parser.add_argument("-f", "--foreground", action="store_true")
-    restart_parser.add_argument("--no-resume", action="store_true")
+    restart_parser.add_argument("--no-resume", action="store_true", default=None)
 
     status_parser = serve_sub.add_parser("status", help="Whether it runs, and where")
     at_login = serve_sub.add_parser(
@@ -92,7 +92,10 @@ def add_serve_subparser(subparsers) -> None:
 
 def _add_start_options(parser: Any) -> None:
     """How a background server starts, now or at the login."""
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument(
+        "--host",
+        help="The address it listens at (default: only this computer; 0.0.0.0: the home network too)",
+    )
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument(
         "--log-level",

@@ -11,6 +11,7 @@
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
         <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" data-control="history.search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
       </label>
+      <button v-if="!byFinger" type="button" class="shrink-0 w-9 h-11 -mr-2 rounded-xl border-0 bg-transparent flex items-center justify-center text-[17px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-test="history-refresh" @click="refresh"><span class="i-carbon-renew" /></button>
       <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project || narrowed ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName, monthName, creature].filter(Boolean).join(': ')" aria-haspopup="dialog" data-control="history.filter" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>
 
@@ -24,9 +25,9 @@
         <button type="button" :class="RETRY" @click="fetchSessions(true)">{{ t("common.retry") }}</button>
       </div>
       <p v-if="unread" class="m-0 px-4 pt-3 flex items-center gap-2 text-[13px] text-warm-600 dark:text-warm-400 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin shrink-0" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
-      <TeamsHere v-if="teamsHere" touch :project-id="project" class="kt-v2-line border-b" />
+      <TeamsHere v-if="teamsHere.length" touch :teams="teamsHere" class="kt-v2-line border-b" />
       <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
-      <div v-else-if="!rows.length && !error && (away || !teamsHere)" :class="NOTE" data-test="history-empty">
+      <div v-else-if="!rows.length && !error && (away || !teamsHere.length)" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
         <p v-if="filtered && !reading && away" class="m-0 mt-1 kt-text-caption tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</p>
@@ -82,7 +83,7 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
  * of order and filter beside it (several can be chosen there to pin, put away or delete them together), then the sessions under the day they were
  * last active, or under their project. A tap opens the chat of a running one, what can be
  * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
- * list grows at its end, is read again when pulled down, and is found as it
+ * list grows at its end, is read again when pulled down or by the button a mouse gets, and is found as it
  * was left.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
@@ -93,7 +94,7 @@ const BOX = "shrink-0 w-5 h-5 rounded border-warm-300 dark:border-warm-600 accen
 const RETRY = "shrink-0 min-h-11 px-3 border-0 bg-transparent text-sm font-medium text-iolite dark:text-iolite-light"
 
 const { t, locale } = useI18n()
-const { columns } = useShellKind()
+const { columns, byFinger } = useShellKind()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()

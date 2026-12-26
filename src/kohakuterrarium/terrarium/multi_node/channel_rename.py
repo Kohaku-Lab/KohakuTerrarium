@@ -9,7 +9,9 @@ from itertools import count
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
+from kohakuterrarium.terrarium.multi_node.late import in_the_end
 from kohakuterrarium.terrarium.multi_node.record import (
     Bridge,
     changing_teams,
@@ -26,6 +28,8 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
 logger = get_logger(__name__)
+
+_REFUSALS = (ChannelRenameError, ValueError)
 
 
 async def rename_channel(
@@ -74,15 +78,19 @@ async def _rename_there(
     team: Collection[str],
 ) -> tuple[set[str], set[str]]:
     """Rename in the parts whose machine is there: the graphs that did, and those that
-    gave no answer. One that refuses has the others take their old name again."""
+    gave no answer yet. One that refuses has the others take their old name again.
+
+    A late machine is waited for only when no other one has the channel.
+    """
     done: dict[str, str] = {}
     lost: dict[str, Exception] = {}
     for part in filter(is_there, parts):
         graph_id, node = part["graph_id"], part["machine"]
         try:
             worker = service.service_for(node)
-            await worker.rename_channel(graph_id, old, new, team=team)
-        except (ChannelRenameError, ValueError):
+            renaming = worker.rename_channel(graph_id, old, new, team=team)
+            await record_of(service).late.ask(node, renaming)
+        except _REFUSALS:
             for one, at in done.items():
                 await _take_back(service.service_for(at), one, new, old, team)
             raise
@@ -92,7 +100,13 @@ async def _rename_there(
         else:
             done[graph_id] = node
     if not done:
-        raise next(iter(lost.values()), KeyError(f"channel {old!r} not found"))
+        ends = await ask_each((one, in_the_end(why)) for one, why in lost.items())
+        lost = {one: end for one, end in ends if isinstance(end, Exception)}
+        done = dict.fromkeys(one for one, _end in ends if one not in lost)
+    if not done:
+        refused = (why for why in lost.values() if isinstance(why, _REFUSALS))
+        missing = KeyError(f"channel {old!r} not found")
+        raise next(refused, next(iter(lost.values()), missing))
     return set(done), set(lost)
 
 

@@ -29,6 +29,7 @@ from kohakuterrarium.packages.installed.record import (
     without_login,
 )
 from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.libraries.fitting import check_fitting
 from kohakuterrarium.packages.libraries.restore import lacking
 from kohakuterrarium.packages.locations import (
     _packages_dir,
@@ -44,6 +45,7 @@ from kohakuterrarium.packages.manifest import (
     _install_python_deps,
     _load_manifest,
     _validate_package,
+    named_libraries,
 )
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.sources import (
@@ -61,6 +63,8 @@ logger = get_logger(__name__)
 
 # The sources of the packages that are installed because another one needs them.
 _BRINGING: ContextVar[frozenset[str]] = ContextVar("bringing", default=frozenset())
+# What Python has compiled belongs to the files it was made from.
+_COMPILED = shutil.ignore_patterns("__pycache__")
 # What a record says of where the package is from.
 _ORIGIN = ("ref", "spec", "source_alias", "pinned", "version", "framework")
 
@@ -236,6 +240,7 @@ def install_package(
         Installed package name.
 
     Raises:
+        LibraryVersionError: this KT can never have a library it needs; nothing changed.
         PackageLibrariesError: the package is in place, its Python libraries are not.
     """
     _check_deps_policy(deps)
@@ -247,17 +252,22 @@ def install_package(
             if ref is None:
                 source, ref = with_version(source)
                 intent = intent or ({"pinned": True, "version": ref} if ref else None)
-            name = _install_from_git(source, name_override, ref, intent or {}, report)
+            name = _install_from_git(
+                source, name_override, ref, intent or {}, report, deps
+            )
         case sources.ZIP:
             local = Path(source).expanduser().exists()
             with unpacked(source) as folder:
                 name = _copy_in(
-                    folder, name_override, report, source="" if local else source
+                    folder, name_override, report, deps, "" if local else source
                 )
         case sources.FOLDER if editable:
-            name = _link(Path(source).expanduser().resolve(), name_override, report)
+            name = _link(
+                Path(source).expanduser().resolve(), name_override, report, deps
+            )
         case sources.FOLDER:
-            name = _copy_in(Path(source).expanduser().resolve(), name_override, report)
+            folder = Path(source).expanduser().resolve()
+            name = _copy_in(folder, name_override, report, deps)
         case _:
             raise ValueError(
                 f"Cannot install from: {hide_logins(source)}. Give @name for the "
@@ -330,7 +340,7 @@ def update_package(
     Files the user changed are taken along (:mod:`.installed.changes`); ``report`` says so.
 
     Raises FileNotFoundError when nothing by that name is installed, and
-    PackageError for a refusal or a failed update.
+    PackageError for a refusal or a failed update; the version that is there stays.
     """
     _check_deps_policy(deps)
     if is_local_project(name):
@@ -363,7 +373,8 @@ def update_package(
     # exits 0 and changes nothing. Re-resolve them by name instead.
     legacy = spec is None and record.get("ref") and marketplace.has_entry(name)
     if legacy or (spec and marketplace.is_spec(spec)):
-        if not _update_from_marketplace(name, record, report) and not lacking(target):
+        moved = _update_from_marketplace(name, record, report, deps)
+        if not moved and not lacking(target):
             _require_answer(record.get("source_alias"))
             return name
     # A detached HEAD cannot fast-forward. Git reports success and does
@@ -379,7 +390,9 @@ def update_package(
     else:
         logger.info("Updating package", package=name, path=str(target))
         try:
-            _pull(target, name, report)
+            _pull(target, name, report, deps)
+        except PackageError:
+            raise
         except RuntimeError as error:
             raise PackageError(str(error)) from error
     complete_package(name, deps=deps, report=report)
@@ -396,7 +409,9 @@ def _require_answer(alias: str | None) -> None:
             raise PackageError(Refusal("unreached", host, said=why).plain())
 
 
-def _update_from_marketplace(name: str, record: dict, report: Report) -> bool:
+def _update_from_marketplace(
+    name: str, record: dict, report: Report, deps: str
+) -> bool:
     """Put the version the marketplace offers in place; whether that is another one.
 
     Uses the recorded source alias so ``@myfork/pkg`` cannot silently
@@ -426,12 +441,17 @@ def _update_from_marketplace(name: str, record: dict, report: Report) -> bool:
         "framework": version.framework or entry.framework,
     }
     url = marketplace.install_url(entry, version)
-    _clone(url, name, version.commit or version.tag, origin, report)
+    _clone(url, name, version.commit or version.tag, origin, report, deps)
     return True
 
 
 def _install_from_git(
-    url: str, name_override: str | None, ref: str | None, intent: dict, report: Report
+    url: str,
+    name_override: str | None,
+    ref: str | None,
+    intent: dict,
+    report: Report,
+    deps: str,
 ) -> str:
     """Clone a git repo into the packages directory.
 
@@ -442,11 +462,11 @@ def _install_from_git(
     target = _packages_dir() / name
     if ref is None and _is_clone_of(target, url):
         logger.info("Updating package", package=name)
-        _pull(target, name, report)
+        _pull(target, name, report, deps)
         remove_link(name)
     else:
         logger.info("Cloning package", package=name, url=url, ref=ref or "default")
-        _clone(url, name, ref, intent, report)
+        _clone(url, name, ref, intent, report, deps)
     logger.info("Package installed", package=name, path=str(target))
     return name
 
@@ -459,15 +479,24 @@ def _is_clone_of(target: Path, url: str) -> bool:
     return source == without_login(url) and not git_backend.is_detached(target)
 
 
-def _clone(url: str, name: str, ref: str | None, origin: dict, report: Report) -> None:
+def _check_new(folder: Path, name: str, deps: str) -> None:
+    """Look at a package before it is put in place; raises when it can never work here."""
+    _validate_package(folder, name)
+    if deps != "never":
+        check_fitting(name, named_libraries(folder))
+
+
+def _clone(
+    url: str, name: str, ref: str | None, origin: dict, report: Report, deps: str
+) -> None:
     """Clone ``url`` and put it in the place of package ``name`` once it is whole."""
     with staging(name) as new:
         git_backend.clone_repo(url, new, ref=ref)
-        _validate_package(new, name)
+        _check_new(new, name, deps)
         put(new, name, report, source=url, ref=ref, **origin)
 
 
-def _pull(target: Path, name: str, report: Report) -> None:
+def _pull(target: Path, name: str, report: Report, deps: str) -> None:
     """Fast-forward a clone, in a copy that then takes its place.
 
     A checkout that lies elsewhere and is only linked is the user's own: it is pulled
@@ -488,20 +517,24 @@ def _pull(target: Path, name: str, report: Report) -> None:
     source = record.get("source") or git_backend.origin(target)
     before = git_backend.head_commit(target)
     with staging(name) as new:
-        shutil.copytree(target, new, symlinks=True)
+        shutil.copytree(target, new, symlinks=True, ignore=_COMPILED)
         for file, came in changed_files(target).items():
             if came == ADDED:
-                (new / file).unlink()
+                (new / file).unlink(missing_ok=True)
         git_backend.restore(new)
         git_backend.pull_repo(new)
         if before and before == git_backend.head_commit(new):
             return
-        _validate_package(new, name)
+        _check_new(new, name, deps)
         put(new, name, report, source=source, **origin)
 
 
 def _copy_in(
-    folder: Path, name_override: str | None, report: Report, source: str = ""
+    folder: Path,
+    name_override: str | None,
+    report: Report,
+    deps: str,
+    source: str = "",
 ) -> str:
     """Install a copy of ``folder``; the one that is installed itself is used as it is."""
     name = _own_name(folder, name_override)
@@ -512,20 +545,20 @@ def _copy_in(
         logger.info("Package is in place", package=name, path=str(target))
         return name
     with staging(name) as new:
-        shutil.copytree(folder, new)
-        _validate_package(new, name)
+        shutil.copytree(folder, new, ignore=_COMPILED)
+        _check_new(new, name, deps)
         put(new, name, report, source=source)
     logger.info("Package installed (copy)", package=name, source=str(folder))
     return name
 
 
-def _link(folder: Path, name_override: str | None, report: Report) -> str:
+def _link(folder: Path, name_override: str | None, report: Report, deps: str) -> str:
     """Install ``folder`` as a link to it."""
     name = _own_name(folder, name_override)
     target = _packages_dir() / name
     if target.is_dir() and not is_link(target) and target.samefile(folder):
-        return _copy_in(folder, name_override, report)
-    _validate_package(folder, name)
+        return _copy_in(folder, name_override, report, deps)
+    _check_new(folder, name, deps)
     # A part of the installed folder is linked beside it.
     if target.resolve() not in folder.parents:
         take_out(name, report)

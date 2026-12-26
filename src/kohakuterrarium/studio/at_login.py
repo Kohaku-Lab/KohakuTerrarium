@@ -13,7 +13,9 @@ _said: WeakKeyDictionary[Any, dict[str, dict[str, Any]]] = WeakKeyDictionary()
 
 async def states(service: TerrariumService) -> dict[str, dict[str, Any]]:
     """The state of every machine that ever answered, by name."""
-    answers = await service.node_call_each("login.state", timeout=ANSWER_SECONDS)
+    answers = await service.node_call_each(
+        "login.state", timeout=ANSWER_SECONDS, soon=True
+    )
     answers.pop(service.node_id, None)
     said = _said.setdefault(service, {})
     said.update(answers)

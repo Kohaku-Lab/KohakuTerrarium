@@ -4,14 +4,17 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.core.budget import BudgetAxis, dollars
+from kohakuterrarium.core.budget import (
+    COST_REACHED,
+    COST_REACHED_BY_TEAM,
+    BudgetAxis,
+    dollars,
+)
 from kohakuterrarium.llm.cost import provider_of, uncounted_by
 from kohakuterrarium.llm.profiles.backend_registry import package_backends
 from kohakuterrarium.llm.profiles.resolve import get_default_model, get_profile
 from kohakuterrarium.modules.plugin.calls import StopTurn
 
-REACHED = "cost_reached"
-REACHED_BY_TEAM = "cost_reached_team"
 # How many of those who spent the most are named.
 _NAMED = 3
 
@@ -49,11 +52,11 @@ def reached(
     """
     limit, used = dollars(axis.hard), dollars(axis.used)
     more = dollars(next_step(axis.used, axis.hard, step))
-    parts: dict[str, Any] = {"code": REACHED, "limit": limit, "used": used}
-    said = "sub-agents included"
+    said = "sub-agents and /btw included"
+    parts: dict[str, Any] = {"code": COST_REACHED, "limit": limit, "used": used}
     if team > 0:
         own, below = dollars(axis.used - team), dollars(team)
-        parts |= {"code": REACHED_BY_TEAM, "own": own, "team": below, "who": who}
+        parts |= {"code": COST_REACHED_BY_TEAM, "own": own, "team": below, "who": who}
         said = f"${own} by itself and ${below} by the creatures it spawned ({who})"
     return StopTurn(
         f"the money limit of ${limit} is reached: ${used} used, {said}",
@@ -98,8 +101,6 @@ def without_price(cost: dict[str, Any]) -> list[str]:
 
 
 __all__ = [
-    "REACHED",
-    "REACHED_BY_TEAM",
     "default_uncounted",
     "next_step",
     "reached",

@@ -70,6 +70,11 @@ class MoneyOfTeams:
         self._asking: dict[str, asyncio.Task[None]] = {}
         self._tasks: set[asyncio.Task[Any]] = set()
         self._telling: set[str] = set()
+        # What is to be told, by the word and the one below whom it is about: the target,
+        # what goes with it and who tells it. A newer one takes the place.
+        self._words: dict[tuple[str, str], tuple[str, Any, str]] = {}
+        self._on_way: set[tuple[str, str]] = set()
+        self._back = asyncio.Event()
 
     def follow(self, creature: "Creature") -> None:
         """Have the agent of ``creature`` ask for the money of its team."""
@@ -234,15 +239,12 @@ class MoneyOfTeams:
 
     async def stopped(self, creature: "Creature") -> StopTurn | None:
         """The end of the turn of ``creature`` when a limit above it is reached."""
-        if creature.is_privileged or not creature.parent_creature_id:
+        cid, top = creature.creature_id, await self._holder(creature)
+        _save(creature, HELD_BY, top.name if top is not None else "")
+        if top is None:
+            self._words.pop((HELD, cid), None)
             return None
-        team = await self.team(creature)
-        over = [one for one in team.above(creature.creature_id) if team.is_spent(one)]
-        _save(creature, HELD_BY, over[-1].name if over else "")
-        if not over:
-            return None
-        top = over[-1]
-        self._tell(top.creature_id, HELD, creature, creature.creature_id)
+        self._tell(top.creature_id, HELD, cid, cid, sender=cid)
         limit = dollars(top.limit["hard"])
         return StopTurn(
             f"the money limit of ${limit} of {top.name} is reached",
@@ -257,11 +259,41 @@ class MoneyOfTeams:
         above = self._known(creature).above(creature.creature_id)
         return [(one.name, dollars(one.limit["hard"])) for one in above if one.limit]
 
-    def allow_above(self, creature: "Creature") -> bool:
-        """Raise the limit that holds ``creature``; False when none does."""
-        here = self._engine._creatures
-        top = next((one for one in here.values() if _holds(one, creature)), None)
-        return top is not None and top.agent.allow_more()
+    async def _holder(self, creature: "Creature") -> Spender | None:
+        """The highest of those above ``creature`` whose limit is reached."""
+        if creature.is_privileged or not creature.parent_creature_id:
+            return None
+        team = await self.team(creature)
+        over = [one for one in team.above(creature.creature_id) if team.is_spent(one)]
+        return over[-1] if over else None
+
+    async def allow_above(self, creature: "Creature") -> bool:
+        """Raise the limit that holds ``creature``, also on another machine.
+
+        False when none held it. One that is no longer reached lets it go on too. Raises
+        an ``UnansweredError`` when the machine with the limit cannot be asked.
+        """
+        cid, top = creature.creature_id, await self._holder(creature)
+        if top is None:
+            if not _saved(creature).get(HELD_BY):
+                return False
+            _save(creature, HELD_BY, "")
+            creature.agent.go_on_beyond()
+            return True
+        if self._find(top.creature_id) is not None:
+            return await self.allow(top.creature_id, cid)
+        link = getattr(self._engine, "_group_link", None)
+        return link is not None and await link.allow_more(cid, top.creature_id)
+
+    async def allow(self, to: str, held: str) -> bool:
+        """Raise the limit of a creature here, which holds ``held`` below it."""
+        top = self._find(to)
+        if top is None:
+            return False
+        _hold(top, held)
+        self._asked_at.clear()
+        await top.agent.plugins.before_request()
+        return await top.agent.allow_more()
 
     def release(self, top: "Creature") -> bool:
         """Have everyone go on that the limit of ``top`` held."""
@@ -272,41 +304,70 @@ class MoneyOfTeams:
         self._keep(self._release(top, held))
         return True
 
+    def allowed(self, creature: "Creature") -> None:
+        """The drives of ``creature`` that rested at a limit go on."""
+        drives = getattr(self._engine, "_drive_runtime", None)
+        if drives is not None:
+            drives.on_more_allowed(creature.creature_id)
+
     async def _release(self, top: "Creature", held: list[str]) -> None:
         team = await self.team(top)
         below = {one.creature_id for one in team.below(team.members[top.creature_id])}
         for cid in below | set(held):
-            self._tell(cid, GO_ON, top, cid in held)
+            self._tell(cid, GO_ON, cid, cid in held, sender=top.creature_id)
 
     # ── a word to a creature, here or on another machine ─────────────
 
-    def _tell(self, to: str, word: str, sender: "Creature", value: Any) -> None:
-        self._keep(self._bring(to, word, sender, value))
+    def _tell(self, to: str, word: str, below: str, value: Any, *, sender: str) -> None:
+        """Have ``to`` hear the word about ``below``, instead of one still on its way."""
+        key = (word, below)
+        self._words[key] = (to, value, sender)
+        if key not in self._on_way:
+            self._on_way.add(key)
+            self._keep(self._bring(key))
 
-    async def _bring(self, to: str, word: str, sender: "Creature", value: Any) -> None:
-        """Hand the word over; one for a machine that is away is sent until it arrives."""
+    async def _bring(self, key: tuple[str, str]) -> None:
+        """Hand a word over, as it is by then; one for a machine that is away waits."""
         wait = AGAIN_SECONDS
-        while not await self.hear(to, word, value):
-            link = getattr(self._engine, "_group_link", None)
-            if link is None or await link.money(sender.creature_id, to, word, value):
-                return
-            await asyncio.sleep(wait)
-            wait = min(wait * 2, SELDOM_SECONDS)
+        try:
+            while (now := self._words.get(key)) is not None:
+                if not await self._hand_over(key[0], *now):
+                    with suppress(asyncio.TimeoutError):
+                        await asyncio.wait_for(self._back.wait(), wait)
+                    wait = min(wait * 2, SELDOM_SECONDS)
+                elif self._words.get(key) == now:
+                    return
+        finally:
+            self._on_way.discard(key)
+            self._words.pop(key, None)
+
+    async def _hand_over(self, word: str, to: str, value: Any, sender: str) -> bool:
+        if await self.hear(to, word, value):
+            return True
+        link = getattr(self._engine, "_group_link", None)
+        return link is None or await link.money(sender, to, word, value)
+
+    def try_now(self) -> None:
+        """Try again at once what waits: a machine may be back."""
+        back, self._back = self._back, asyncio.Event()
+        back.set()
+
+    def _find(self, creature_id: str) -> "Creature | None":
+        """A creature here, also by an earlier id."""
+        here = self._engine._creatures
+        return here.get(creature_id) or next(
+            (one for one in here.values() if creature_id in one.former_ids), None
+        )
 
     async def hear(self, to: str, word: str, value: Any) -> bool:
         """Take a word for a creature here; False when it is not here."""
-        creature = self._engine._creatures.get(to) or next(
-            (one for one in self._engine._creatures.values() if to in one.former_ids),
-            None,
-        )
+        creature = self._find(to)
         if creature is None:
             return False
         agent = creature.agent
         match word:
             case "held":
-                held = _saved(creature).get(HELD) or []
-                if value not in held:
-                    _save(creature, HELD, [*held, value])
+                _hold(creature, value)
                 if to not in self._telling:
                     self._telling.add(to)
                     self._keep(self._tell_user(creature, to))
@@ -428,14 +489,17 @@ class MoneyOfOne:
     async def stopped(self) -> StopTurn | None:
         return await self._teams.stopped(self._creature)
 
-    def allow_above(self) -> bool:
-        return self._teams.allow_above(self._creature)
+    async def allow_above(self) -> bool:
+        return await self._teams.allow_above(self._creature)
 
     def held_by(self) -> str:
         return _saved(self._creature).get(HELD_BY) or ""
 
     def release(self) -> bool:
         return self._teams.release(self._creature)
+
+    def allowed(self) -> None:
+        self._teams.allowed(self._creature)
 
     def bud_of(self) -> str:
         return (bud_of(self._creature) or {}).get("name", "")
@@ -444,9 +508,11 @@ class MoneyOfOne:
         return self._teams.buds_apart(self._creature)
 
 
-def _holds(top: "Creature", creature: "Creature") -> bool:
-    ids = {creature.creature_id, *creature.former_ids}
-    return bool(ids & set(_saved(top).get(HELD) or ()))
+def _hold(top: "Creature", below: str) -> None:
+    """Note that the limit of ``top`` holds one below it."""
+    held = _saved(top).get(HELD) or []
+    if below not in held:
+        _save(top, HELD, [*held, below])
 
 
 def _row(creature: "Creature") -> str:

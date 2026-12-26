@@ -32,13 +32,14 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Installed packages (creatures, terrariums, tools, plugins), grouped by type. */
 const t = useV2T()
 const { describe } = useI18n()
 const items = ref([])
 const query = ref("")
-const loading = ref(false)
+const loading = ref(true)
 const error = ref("")
 
 const groups = computed(() => {
@@ -62,7 +63,6 @@ function normalize(data) {
 }
 
 async function load() {
-  loading.value = !items.value.length
   error.value = ""
   try {
     items.value = normalize(await registryAPI.listLocal())
@@ -76,4 +76,5 @@ async function load() {
 
 onMounted(load)
 onShownAgain(load)
+useServerChanged(["packages"], load)
 </script>

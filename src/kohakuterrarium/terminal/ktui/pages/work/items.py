@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.terminal.rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.terrarium.drive.words import said_change
 from kohakuterrarium.terminal.ktui.format import clock, one_line, waited
+from kohakuterrarium.terminal.ktui.frame.left import title_of, whose
 from kohakuterrarium.terminal.ktui.pages.work.memory import day_of, notes_in
+from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, absence_of
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
@@ -23,6 +25,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.view.state import Job
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
+LEFT = "left running by commands that ended"
 ELSEWHERE = "needs you in other sessions"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
@@ -57,6 +60,7 @@ def groups(
         (NEEDS_YOU, waiting(shell) + cut_off + [_goal(shell, d) for d in held]),
         (ELSEWHERE, [one.entry() for one in shell.elsewhere.items]),
         (RUNNING, running(shell)),
+        (LEFT, left_running(shell)),
         (GOALS, [_goal(shell, d) for d in going]),
         (MEMORY, memory(shell)),
         (TEAM_MEMORY, shared_memory(shell, TEAM)),
@@ -91,20 +95,38 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
     for cid, entry in shell.entries.items():
         if of and cid != of:
             continue
+        away = absence_of(entry.creature) is not None
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.told or job.detail, 120),
-                kind=clock(job.so_far()),
+                about=one_line(job.detail if away else job.told or job.detail, 120),
+                # nobody knows how long it runs there, or whether it still does
+                kind=say("away") if away else clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
-                icon="◆" if agent else WORKS,
-                tone="running",
+                icon=AWAY if away else "◆" if agent else WORKS,
+                tone="muted" if away else "running",
             )
             found.append((job.started, made))
     return [made for _, made in sorted(found, key=lambda f: f[0])]
+
+
+def left_running(shell: "KtuiShell") -> list[Entry]:
+    """What commands left running, also of creatures that are gone."""
+    shell.left_running.poll()
+    return [
+        Entry(
+            name=title_of(row),
+            about=whose(row),
+            kind=row["tool"],
+            action=f"program:{row['id']}",
+            icon=WORKS,
+            tone="running",
+        )
+        for row in shell.left_running.rows
+    ]
 
 
 def finished(

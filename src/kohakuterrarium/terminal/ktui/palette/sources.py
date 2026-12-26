@@ -10,6 +10,7 @@ from kohakuterrarium.terminal.ktui.format import one_line
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.models.items import model_id, model_items
 from kohakuterrarium.terminal.ktui.models.offers import offer_items
+from kohakuterrarium.terminal.ktui.models.pictures import draws_for
 from kohakuterrarium.terminal.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.terminal.ktui.pages.settings.sections import (
     BEHAVIOUR,
@@ -17,14 +18,19 @@ from kohakuterrarium.terminal.ktui.pages.settings.sections import (
     LOOK,
     MODELS,
     SECTIONS,
+    Section,
     look_key,
 )
 from kohakuterrarium.terminal.ktui.palette.also import PLACES
 from kohakuterrarium.terminal.ktui.palette.also import SECTIONS as SECTION_WORDS
 from kohakuterrarium.terminal.ktui.palette.elsewhere import elsewhere
 from kohakuterrarium.terminal.ktui.palette.entry import COMMAND, Entry
-from kohakuterrarium.terminal.ktui.settings.settings import shown_item
-from kohakuterrarium.terminal.ktui.shell.commands import command_list, skill_list
+from kohakuterrarium.terminal.ktui.settings.settings import SESSION_MODEL, shown_item
+from kohakuterrarium.terminal.ktui.shell.commands import (
+    command_list,
+    opens_page,
+    skill_list,
+)
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
@@ -59,6 +65,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         models,
         plugins,
         settings,
+        draws,
         pages,
         on_the_page,
         offers,
@@ -126,7 +133,7 @@ def left(shell: "KtuiShell") -> list[Entry]:
             about=say("read what it said"),
             kind=say("left"),
             action=f"left:{name}",
-            icon="○",
+            icon="◯",
         )
         for name in shell.gone.names()
     ]
@@ -244,6 +251,21 @@ def commands(shell: "KtuiShell") -> list[Entry]:
     ]
 
 
+def typed_commands(shell: "KtuiShell") -> list[Entry]:
+    """What a ``/`` in the input box finds: the commands, and the pages by their names."""
+    return commands(shell) + [
+        Entry(
+            name=f"/{page}",
+            about=say(about),
+            kind=COMMAND,
+            action=f"{COMMAND}:{page}",
+            words=f"{name} {say(name)}",
+        )
+        for name, about, page in PAGES
+        if opens_page(shell, page)
+    ]
+
+
 def asks(shell: "KtuiShell") -> list[Entry]:
     """Whether the creature on screen asks before it changes something."""
     entry = shell.focused
@@ -259,6 +281,23 @@ def asks(shell: "KtuiShell") -> list[Entry]:
             action=f"asks:{entry.creature.creature_id}",
             icon="?",
             words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
+        )
+    ]
+
+
+def draws(shell: "KtuiShell") -> list[Entry]:
+    """Which model draws for the creature on screen."""
+    entry = shell.focused
+    now = shell.draws.words(entry)
+    if not now:
+        return []
+    return [
+        Entry(
+            name=draws_for(entry.view.name),
+            about=now,
+            kind=say("creature"),
+            action=f"draws:{entry.creature.creature_id}",
+            words=f"{say('Model for pictures')} {say('Model for images')} pictures images draw image_gen model",
         )
     ]
 
@@ -304,7 +343,7 @@ def _model(item: dict[str, Any], kind: str, action: str) -> Entry:
         about=about,
         kind=kind,
         action=action,
-        icon="●" if item["current"] else "○",
+        icon="●" if item["current"] else "◯",
     )
 
 
@@ -324,18 +363,19 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
                 about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
                 kind=say("plugin"),
                 action=f"plugins:{module['group']}" if words.group else action,
-                icon="✓" if on else "○",
+                icon="✓" if on else "◯",
             )
         )
     return out
 
 
 def settings(shell: "KtuiShell") -> list[Entry]:
-    """The sections of the Settings page and what they set; inline, those ``/config`` lists."""
-    full = shell.mode == "fullscreen"
+    """The sections of the Settings page and what they set; inline, those ``/config`` lists,
+    where the model of the creature is one of the settings."""
+    full, name = shell.mode == "fullscreen", shell.focused.view.name
     sections = [
         Entry(
-            name=say(s.title),
+            name=_named(s, name),
             about=say(s.about),
             kind=say("settings"),
             words=f"{s.title} {s.words} {SECTION_WORDS.get(s.id, '')}",
@@ -343,7 +383,7 @@ def settings(shell: "KtuiShell") -> list[Entry]:
             icon="≡",
         )
         for s in SECTIONS
-        if full or s.listed
+        if full or (s.listed and not s.whose)
     ]
     rows = []
     for s in SECTIONS:
@@ -351,8 +391,8 @@ def settings(shell: "KtuiShell") -> list[Entry]:
             continue
         for item in shell.settings.items_of(s.listed):
             at = item["value"]
-            if at.startswith("around:"):
-                # those are listed as commands
+            if at.startswith("around:") or (full and at == SESSION_MODEL):
+                # listed as a command, or as a section
                 continue
             if full and s.id == LOOK:
                 at = look_key(at.partition(":")[2])
@@ -363,9 +403,18 @@ def settings(shell: "KtuiShell") -> list[Entry]:
                     kind=say("settings"),
                     action=f"settings:{s.id if full else s.listed}/{at}",
                     icon="≡",
+                    words=item.get("words", ""),
                 )
             )
     return sections + rows
+
+
+def _named(section: Section, creature: str) -> str:
+    """What a section is called among everything else there is."""
+    title = say(section.alone or section.title)
+    if section.whose:
+        return say("{setting} for {name}", setting=title, name=creature)
+    return title
 
 
 def pages(shell: "KtuiShell") -> list[Entry]:

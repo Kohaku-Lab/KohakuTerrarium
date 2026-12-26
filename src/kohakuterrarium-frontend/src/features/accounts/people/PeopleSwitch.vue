@@ -50,6 +50,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import "@/platform/i18n/accountsTexts"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings, Account: whether everybody who opens this KT logs in, for whoever runs it. */
 const { t } = useI18n()
@@ -64,10 +65,13 @@ const error = ref("")
 const complete = computed(() => form.username.trim().length > 1 && form.password.length > 0)
 const oldest = computed(() => status.value.administrators[0] || "")
 
-authApi.readAccounts().then(
-  (found) => (status.value = found),
-  () => {},
-)
+const look = () =>
+  authApi.readAccounts().then(
+    (found) => (status.value = found),
+    () => {},
+  )
+look()
+useServerChanged(["accounts"], look)
 
 const openAccounts = () => tabs.openTab({ kind: "admin", id: "admin" })
 

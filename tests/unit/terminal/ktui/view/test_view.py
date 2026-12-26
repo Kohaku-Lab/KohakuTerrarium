@@ -496,6 +496,71 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     assert order == sorted(order), shown
 
 
+REPLY = """First words.
+
+{block}
+
+Last words."""
+BLOCKS = [
+    "```python\ndef one(text):\n\n    return text\n```",
+    "| a | b |\n| --- | --- |\n| one | two |",
+    '<ui title="Cost">\n<stat label="Seats">8</stat>\n</ui>',
+]
+
+
+@pytest.mark.parametrize("block", BLOCKS)
+def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+
+    def shown() -> list[str]:
+        app.sync()
+        return [row.rstrip() for row in app.screen() if row.strip()]
+
+    def parts(told: list[str]) -> list[str]:
+        """Without the command; a reply that goes on below it has its mark again."""
+        return [row.lstrip(" ●") for row in told if "jobs" not in row.lower()]
+
+    reply = REPLY.format(block=block)
+    whole = CreatureView(app, "a", "whole", ui=ui)
+    whole.render("text", reply)
+    whole.render("status_off")
+    rows = shown()
+    for cut in range(len(reply)):
+        view = CreatureView(app, "c", "coder", ui=ui)
+        view.render("text", reply[:cut])
+        view.aside("user_message", "/jobs", None)
+        view.aside("markdown_notice", "/jobs", "No jobs run", False)
+        view.render("text", reply[cut:])
+        view.render("status_off")
+        assert parts(shown()) == parts(rows), cut
+        # and so it is when the session is read again
+        answer = {"command": "/jobs", "detail": "No jobs run"}
+        events = [
+            {"type": "text", "content": reply[:cut]},
+            {"type": "activity:command_result", **answer},
+            {"type": "text", "content": reply[cut:]},
+            {"type": "processing_end"},
+        ]
+        replay(CreatureView(app, "r", "read", ui=ui), events, dividers=False)
+        assert parts(shown()) == parts(rows), cut
+
+
+def test_an_older_reply_with_a_form_is_drawn_to_its_end(app):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+    view = CreatureView(app, "c", "coder", ui=ui)
+    view.render("older", 1)
+    view.render("text", "The newest reply")
+    above = view.above()
+    above.view.render("text", REPLY.format(block=BLOCKS[2]))
+    above.done(0, False)
+    app.sync()
+    shown = "\n".join(app.screen())
+    order = [shown.index(part) for part in ("First words", "Last words", "The newest")]
+    assert order == sorted(order), shown
+
+
 def test_a_time_stands_only_where_the_conversation_paused_and_after_a_long_turn(app):
     """The same for what is read from the history and for what is said now."""
     app.inject({"resize": (80, 60)})

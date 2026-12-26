@@ -5,6 +5,7 @@ A real server; the keys go in through ``App.inject`` and the screen is read.
 """
 
 import asyncio
+import re
 from pathlib import Path
 
 import httpx
@@ -56,6 +57,7 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
         made = await http.post("/api/sessions/active/creature", json=body)
         here = made.json()["session_id"]
         ruby = {"name": "Ruby", "creature": str(folder / "jewel")}
+        ruby["settings"] = {"compact_at": 150_000}
         assert (await http.post("/api/gems", json=ruby)).status_code == 200
         apps: list[App] = []
 
@@ -85,9 +87,8 @@ async def _story(url: str, folder: Path, monkeypatch) -> None:
 
 
 async def _found(terminal: Terminal, word: str, command: str) -> None:
-    """Opens in the palette what ``word`` finds first."""
+    """Opens in the palette what ``word`` finds first, typed right behind ctrl+k."""
     terminal.keys("ctrl+k")
-    await asyncio.sleep(0.2)
     terminal.text(word)
     await terminal.shows(f"›   {command} ")
     terminal.keys("enter")
@@ -113,6 +114,20 @@ async def _a_gems(terminal: Terminal, http: httpx.AsyncClient) -> None:
     await terminal.shows("End the rest")
     [gem] = (await http.get("/api/gems")).json()
     assert gem["rest_until"]
+    # its length is one of those offered, beside the one that was set elsewhere
+    await terminal.line("Settings")
+    await terminal.shows("Settings of Ruby")
+    await terminal.line("Length of its")
+    await terminal.shows("every wake reads it again")
+    offered = re.findall(r"Up to (\d+)K|(As long as) the model", terminal.screen)
+    sizes = ["150", "200", "400", "600", "As long as"]
+    assert [size or whole for size, whole in offered] == sizes
+    await terminal.line("600K")
+    await terminal.shows("Settings of Ruby", "Up to 600K tokens")
+    gem = (await http.get(f"/api/gems/{gem['id']}")).json()
+    assert gem["settings"]["compact_at"] == 600_000
+    terminal.keys("esc")
+    await terminal.shows("End the rest")
     terminal.keys("esc")
     await terminal.hides("End the rest")
 

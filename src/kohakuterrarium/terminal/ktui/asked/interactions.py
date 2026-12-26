@@ -43,6 +43,7 @@ from kohakuterrarium.terminal.ktui.asked.card import (
 from kohakuterrarium.terminal.ktui.asked.pending import Pending, clip_rows
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
+from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
@@ -76,6 +77,11 @@ def after(pending: Pending) -> str:
     if machine := away_at(pending):
         return say("{machine} gets the answer once it is back", machine=machine)
     return getattr(pending.router, "then", "")
+
+
+def machine_of(pending: Pending) -> str:
+    """The machine of who asks, when that is not the server's own; else empty."""
+    return getattr(pending.router, "machine", "")
 
 
 def _outsider(pending: Pending) -> str:
@@ -117,9 +123,10 @@ class Interactions:
         self._notice: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
-        # its dialog as it is drawn, and the title of that
+        # its dialog as it is drawn, the title of that, and whether it takes the keys
         self._dialog: Node | None = None
         self._head = ""
+        self._takes_keys = False
         # the one that opened by itself after an answer
         self._followed: Pending | None = None
         # when the last answer was given here, None once something was pressed after it, and
@@ -408,7 +415,8 @@ class Interactions:
         if hidden:
             more = many(hidden, "… {n} more line", "… {n} more lines")
             lines.append(Text(more, tone="muted"))
-        lines.append(Text(self._hint(pending, opened), tone="muted"))
+        hint = self._hint(pending, opened and self._takes_keys)
+        lines.append(Text(hint, tone="muted"))
         self._told_keys = self._keys()
         spec = Cell(
             role="system",
@@ -424,8 +432,9 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _who(self, pending: Pending) -> str:
-        """Who asks, where that can be more than one."""
-        return pending.view.name if self.shell.multi else _outsider(pending)
+        """Who asks, where that can be more than one, and on which other machine."""
+        name = pending.view.name if self.shell.multi else _outsider(pending)
+        return " · ".join(filter(None, (name, machine_of(pending))))
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that
@@ -473,11 +482,7 @@ class Interactions:
         beside the side panels, the question and the hints."""
         columns, lines = shutil.get_terminal_size((100, 30))
         if self.shell.mode == "fullscreen":
-            width, rows = (
-                columns - self.shell.chrome.beside_chat(columns),
-                lines // 3 - 4,
-            )
-            width -= 4
+            width, rows = self.shell.chrome.columns(CHAT) - 4, lines // 3 - 4
         else:
             width, rows = columns - 6, lines // 2 - 4
         rows = max(2, rows)
@@ -561,6 +566,7 @@ class Interactions:
         if self._open is not None:
             _, task = self._open
             self._open = self._dialog = self._followed = None
+            self._takes_keys = False
             task.cancel()
 
     async def _ask(self, pending: Pending, unseen: float = 0.0) -> None:
@@ -569,6 +575,8 @@ class Interactions:
         more = any(map(spec.get, ("show", "ran", "undo")))
         # a question with nothing to pick and nothing more to read is answered at once
         pending.in_words = asked.only_words(spec) and not (more or self._clipped)
+        # an option whose remark is typed now
+        picked = ""
 
         def typed(event: Event) -> None:
             if "draft" in (event.value or {}):
@@ -581,12 +589,33 @@ class Interactions:
             self._dialog = node
             self._title()
             self.app.on("change", node)(typed)
+            if not self._takes_keys:
+                self._takes_keys = True
+                self.redraw()
+
+        def following(answer: Any) -> Component | None:
+            """The line for words, which stays while nothing stands in it, or the one
+            for the remark an option asks for, which may stay empty."""
+            nonlocal picked
+            if picked:
+                return None
+            option = asked.words_with(spec, str(answer))
+            if option is not None and not pending.in_words:
+                picked = str(answer)
+                title = f"{pending.title} · {option['label']}"
+                wanted = {"placeholder": option["remark"]}
+                return asked.words_dialog(title, wanted, pending.typed)
+            if answer == OWN_WORDS:
+                pending.in_words = True
+            elif str(answer).strip() or pending.spec is None or pending.remarks:
+                return None
+            return pending.dialog(self._clipped or more, self._head)
 
         try:
-            while answer in (SHOW_ALL, OWN_WORDS, REMARK, LEAVE_OUT):
+            while answer in (SHOW_ALL, REMARK, LEAVE_OUT):
                 self._head = pending.head(self._who(pending), self._place(pending))
                 shown = pending.dialog(self._clipped or more, self._head)
-                answer = await self.shell.dialog(shown, opened, unseen)
+                answer = await self.shell.dialog(shown, opened, unseen, following)
                 unseen = 0.0
                 if answer == SHOW_ALL:
                     if self.shell.mode == "fullscreen":
@@ -597,8 +626,6 @@ class Interactions:
                         await self._show_parts(pending, pending.spec)
                     else:
                         self._show_all(pending)
-                elif answer == OWN_WORDS:
-                    pending.in_words = True
                 elif answer == REMARK:
                     await self._remark(pending)
                 elif answer == LEAVE_OUT:
@@ -607,13 +634,18 @@ class Interactions:
             self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
                 self._open = self._dialog = self._followed = None
+                self._takes_keys = False
         if pending not in self.items:
             return
         if answer is None or answer == LATER:
             self.redraw()
             return
         if pending.spec is not None:
-            self._answer_asked(pending, str(answer))
+            if picked:
+                pending.typed = str(answer)
+                self._answer_asked(pending, picked, pending.typed.strip())
+            else:
+                self._answer_asked(pending, str(answer))
             return
 
         match pending.event.type:
@@ -671,14 +703,14 @@ class Interactions:
         self.redraw()
         self.shell.refresh()
 
-    def _answer_asked(self, pending: Pending, answer: str) -> None:
+    def _answer_asked(self, pending: Pending, answer: str, words: str = "") -> None:
         remarks = {"remarks": pending.remarks} if pending.remarks else {}
         if pending.in_words:
             pending.typed = answer
             self._reply(pending, "submit", {"text": answer, **remarks})
             return
         action_id, values = asked.reply_of(answer)
-        values |= remarks
+        values |= remarks | ({"text": words} if words else {})
         self._reply(pending, action_id, values)
         if action_id == NO and not pending.waits and not after(pending):
             text = f"{pending.title} · {pending.answer(action_id, values)}"

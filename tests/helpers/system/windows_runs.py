@@ -1,4 +1,5 @@
-"""What a test run on Windows needs: free TCP ports, and timeouts that say so.
+"""What a test run on Windows needs: free TCP ports, servers that go on listening, and
+timeouts that say so.
 
 Windows builds the socket pair of every event loop over TCP. A closed pair keeps
 one of the machine's 16,000 temporary ports for two minutes, and once they are
@@ -19,6 +20,10 @@ from pathlib import Path
 import pytest
 import pytest_timeout
 
+from kohakuterrarium.utils.network.listening import keep_listening
+
+from tests.helpers.system.standstill import waiting_tasks
+
 _RUNNER = ("_pytest", "pluggy", "xdist", "execnet", "pytest_timeout")
 _FOLDER = "kt_timeout_folder"
 _socketpair = socket.socketpair
@@ -30,6 +35,8 @@ def install(config: pytest.Config) -> None:
         return
     if socket.socketpair is not _pair_without_wait:
         socket.socketpair = _pair_without_wait
+    # The servers of the tests are not all of KT.
+    keep_listening()
     worker = getattr(config, "workerinput", None)
     if worker is None:
         config.pluginmanager.register(_Controller(), "kt-timeouts")
@@ -52,7 +59,8 @@ def _record_timeouts(folder: Path) -> None:
     def note_and_end(item, settings):
         try:
             _note(folder, item.nodeid).write_text(
-                f"Timed out after {settings.timeout:g} s: {item.nodeid}\n{_stacks()}",
+                f"Timed out after {settings.timeout:g} s: {item.nodeid}\n{_stacks()}"
+                f"{waiting_tasks()}\n",
                 encoding="utf-8",
             )
         finally:

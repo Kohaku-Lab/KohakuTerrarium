@@ -193,6 +193,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "ブロック済み",
   "settings.prefs.notificationPermission.unsupported": "利用不可",
   "settings.prefs.notificationPermission.homescreen": "ホーム画面への追加が必要",
+  "settings.prefs.notificationPermission.app": "アプリでは未対応",
   "settings.prefs.notificationPermissionHint.default":
     "システム通知を送るにはブラウザーの明示的な許可が必要です。",
   "settings.prefs.notificationPermissionHint.denied":
@@ -201,6 +202,8 @@ export default {
     "この環境ではシステム通知を利用できません。",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone と iPad の Safari では、ホーム画面に追加したページだけが通知を表示できます。「共有」から「ホーム画面に追加」を選び、そこから KT を開いてください。",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android アプリはまだ通知を表示できません。KT がパソコンで動いていて https のアドレスがあるときは、このスマホの Chrome でそのアドレスを開き、そこで通知をオンにしてください。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 内ではブラウザーのシステム通知を利用できません。下のデスクトップウィンドウ通知を使用してください。",
   "settings.prefs.dynamicTitle": "ウィンドウのタイトルの数字",
@@ -443,7 +446,6 @@ export default {
   "chat.inlineUi.rate": "{max} 段階の {n} と評価",
   "chat.inlineUi.pros": "長所",
   "chat.inlineUi.cons": "短所",
-  "chat.inlineUi.closeImage": "閉じる",
   "chat.subagent.conversation": "会話",
   "chat.subagent.empty": "（メッセージなし）",
   "chat.subagent.readOnly": "読み取り専用 — このサブエージェントは終了しています。",
@@ -829,6 +831,11 @@ export default {
   "graph.toast.sendFailed": "チャンネルに投稿できませんでした",
   "tray.show": "KohakuTerrarium を表示",
   "tray.waiting": "あなたを待っています",
+  "tray.tip.waiting": "返事待ち {n}",
+  "tray.tip.failed": "失敗 {n}",
+  "tray.tip.running": "実行中 {n}",
+  "tray.tip.finished": "完了 {n}",
+  "tray.tip.and": "、",
   "tray.sessions": "セッション",
   "tray.newSession": "新しいセッション",
   "tray.openFolder": "フォルダーをセッションとして開く…",
@@ -1156,6 +1163,7 @@ export default {
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.sites": ({ n }) => `LAB · マシン ${n} 台`,
+  "cluster.pill.away": ({ n }) => `LAB · ${n} 台が未接続`,
   "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
   "cluster.popover.title": "接続中のマシン",
   "cluster.popover.close": "閉じる",
@@ -1173,8 +1181,19 @@ export default {
   "cluster.settings.refresh": "再読み込み",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "切断",
+  "cluster.settings.disconnectNote":
+    "そこのクリーチャーは今の作業を最後まで続けます。送ったメッセージはここで待ちます。ここかそのマシンでもう一度接続するまで、切れたままです。",
+  "cluster.settings.disconnectNoteOlder":
+    "KohakuTerrarium が古いため、しばらくすると自分で再接続します。入れないようにするにはブロックを使ってください。",
+  "cluster.settings.connectAgain": "もう一度接続",
+  "cluster.settings.connectingAgain": "{node} で KT が動いていれば、数秒でつながります",
+  "cluster.settings.remove": "一覧から外す",
+  "cluster.settings.removeNote": "セッションは残ります。次につながると、またここに出ます。",
+  "cluster.settings.removeNoteParted":
+    "セッションは残ります。外したあとは、そのマシンでしか再接続できません。",
+  "cluster.settings.removed": "{node} を一覧から外しました",
   "cluster.settings.disconnectConfirm":
-    "{node} でまだ作業中のクリーチャーがいます。それでも切断しますか？そのマシンは有効なトークンがあれば再接続できます。",
+    "{node} でまだ作業中のクリーチャーがいます。切断しても作業は続きますが、あなたへの質問と、あなたが送るメッセージは、もう一度つながるまで待ちます。切断しますか？",
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockNote": "ブロックを解除するまで、別の名前でも参加できません。",
@@ -1602,6 +1621,9 @@ export default {
   "lab.history.status.running": "実行中",
   "lab.history.status.crashed": "途中で切断",
   "lab.history.status.shutdown": "サーバー停止",
+  "lab.history.status.ofPort": "ポート {port} で実行",
+  "lab.history.status.ofPortHint":
+    "ポート {port} の KT で動いていました。そのポートで KT を起動すると自動で戻ります。ここで再開することもできます",
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
   "lab.history.status.elsewhereHint":
@@ -1633,7 +1655,7 @@ export default {
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",
   "lab.restore.failed": "{n} 件のセッションを復元できませんでした",
-  "lab.restore.killed": "再起動で {n} 件のジョブが中断しました。クリーチャーには伝えてあります",
+  "lab.restore.killed": "再起動で {n} 件のジョブが中断しました。クリーチャーに伝えます",
   "lab.restore.retry": "再試行",
   "lab.restore.dismiss": "閉じる",
   "lab.restore.retried": "セッションを復元しました",

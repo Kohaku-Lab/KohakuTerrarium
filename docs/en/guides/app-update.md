@@ -9,11 +9,13 @@ tags:
 
 # App update
 
-The desktop app and the [one-line install](terminal-commands.md) update KohakuTerrarium by themselves:
+The desktop app and the [one-line install](terminal-commands.md), also when winget brought them, update
+KohakuTerrarium by themselves:
 the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
 have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
-that tool instead. `kt` from apt, dnf, winget or Homebrew, and the desktop app from apt or dnf, are updated by
-[that package manager](package-managers.md).
+that tool instead. `kt` from apt, dnf or Homebrew, and the desktop app from apt or dnf, are updated by
+[that package manager](package-managers.md). These packages come with KT 3.0, to winget as soon as
+Microsoft has accepted them.
 
 An update runs no `pip`, `venv` or `git` on your machine.
 
@@ -44,6 +46,9 @@ active, downloads and unpacks releases, and starts the active one:
     │   │   ├── scripts/kt
     │   │   └── manifest.json
     │   └── 3.0.1/
+    ├── terminal/                   ← for `kt` in a terminal: a Python and the launcher,
+    │   └── 1f937e488cbe/              each version of them in its own directory
+    ├── package/                    ← for `kt` from Homebrew: each version with its Python
     └── manifest-cache/             ← the last manifest of each channel
 ```
 
@@ -64,8 +69,9 @@ the channel. Without network it stops with the message that the first launch nee
 A release is built for one version of Python, and the app or the one-line install brings that Python.
 KohakuTerrarium runs only releases for its own Python. When the newest release needs a newer one, the
 update says so: install KohakuTerrarium again, over the one you have. Sessions, settings and packages
-stay, and the libraries that packages need are installed again at the next start. With a system package
-(apt, dnf, brew, winget) the Python comes with the update.
+stay, and the libraries that packages need are installed again at the next start. A `kt` or a server that is open
+meanwhile goes on with the Python it was started with. With a system package
+(apt, dnf, brew) the Python comes with the update.
 
 ## Updating
 

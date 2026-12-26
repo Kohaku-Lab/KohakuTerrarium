@@ -37,7 +37,7 @@ contributes the tools; nothing about it is built into the framework core.
 | Sign in to websites, forget the logins | the same place | | |
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | `/plugin` → **Computer and browser** | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → **Computer and browser** → **Browser** | | |
-| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 | Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
 ## Open it
@@ -45,7 +45,8 @@ contributes the tools; nothing about it is built into the framework core.
 Open **Settings > Computer and browser** and turn on **Creatures have a browser**.
 Every creature has the six tools from its next answer on, those that run too; with
 the switch off no creature sees them, except one that has the browser by its own
-config.
+config. The tools of a creature then show them folded under **Browser**, with the
+reason and **Open settings**, which leads to the switch.
 
 The page says which browser there is and gets what is missing:
 
@@ -54,7 +55,10 @@ The page says which browser there is and gets what is missing:
   Linux the page also names the one command an administrator runs when libraries of
   the system are missing.
 - An installed **Google Chrome** or **Microsoft Edge** is used when there is no
-  Chromium. Only what drives it is fetched then, about 40 MB.
+  Chromium. Only what drives it is fetched then, about 40 MB. On a Mac take Chromium:
+  macOS holds the hidden Chrome or Edge of a creature and your own for one app, so while a
+  creature uses it a click on your icon opens nothing, and links from other programs can
+  open unseen in the creature's browser. A browser you opened before that goes on as usual.
 - **Browser that is used** chooses between several. Logins belong to one browser: in
   another one you sign in again, and the old ones stay until you empty them. The page
   says so, also when a browser was uninstalled and another takes its place.
@@ -98,7 +102,8 @@ when it may not use the resources of the host (see [Multi-user hosts](#multi-use
 
 A creature can have the browser whatever the settings say. The option `use` decides:
 `settings` (the default) follows the switch, `on` and `off` do not. Naming the plugin
-in the config, or enabling it for the creature, counts as `on` as well.
+in the config, or enabling it for the creature, counts as `on` as well. Where there can be
+no browser, as on a phone, no creature has it.
 
 ### In config
 

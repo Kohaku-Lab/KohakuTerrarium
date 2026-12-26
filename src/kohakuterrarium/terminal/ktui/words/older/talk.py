@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     " ↑↓ choose  Space look inside  Enter go there  Esc close": (
-        " ↑↓ 選擇  空白鍵 看一眼  Enter 過去  Esc 關閉",
+        " ↑↓ 選擇  空白鍵 查看  Enter 過去  Esc 關閉",
         " ↑↓ 选择  空格 看一眼  Enter 过去  Esc 关闭",
         " ↑↓ 選択  スペース のぞく  Enter 移動  Esc 閉じる",
         " ↑↓ 선택  스페이스 살펴보기  Enter 이동  Esc 닫기",
@@ -63,13 +63,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "準備完了",
         "준비됨",
         "bereit",
-    ),
-    "btw · side conversation {id}": (
-        "順帶一問 · 旁支對話 {id}",
-        "顺带一问 · 旁支对话 {id}",
-        "ちなみに · 脇の会話 {id}",
-        "그런데 · 곁가지 대화 {id}",
-        "nebenbei · Nebengespräch {id}",
     ),
     "Card": (
         "卡片",
@@ -350,13 +343,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "↓ あと {n} 件",
         "↓ {n}개 더",
         "↓ noch {n}",
-    ),
-    "Side conversation started": (
-        "旁支對話開始了",
-        "旁支对话开始了",
-        "脇の会話が始まりました",
-        "곁가지 대화가 시작되었습니다",
-        "Das Nebengespräch hat begonnen",
     ),
     "Search for commands…": (
         "找指令…",

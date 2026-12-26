@@ -13,7 +13,7 @@
     </div>
 
     <ReturnFailed v-if="creature.notBack" :failed="creature.notBack">
-      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: creature.hostId }) }}</p>
+      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: machineName(creature.hostId, t) }) }}</p>
     </ReturnFailed>
 
     <p v-if="creature.guest" class="kt-text-caption text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
@@ -51,8 +51,8 @@
       <p v-if="waits && channelRows.length" class="m-0 kt-text-caption text-warm-500" data-test="channels-wait">{{ waits }}</p>
       <div v-for="row in channelRows" :key="row.name" class="flex items-center gap-2 kt-text-caption">
         <button class="font-mono text-aquamarine-shadow dark:text-aquamarine-light hover:underline truncate text-left flex-1" @click="selectChannel(row.name)">≋ {{ row.name }}</button>
-        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
-        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :aria-pressed="row.send" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :aria-pressed="row.listen" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
       </div>
       <div v-if="!channelRows.length" class="kt-text-caption text-warm-400">{{ t("graph.empty.noChannels") }}</div>
     </section>
@@ -92,6 +92,7 @@
 import { computed, ref, watch } from "vue"
 
 import { offeredAction } from "@/state/machines/absent"
+import { machineName } from "@/state/machines/machineName"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Card, Node, Picker
 
 from kohakuterrarium.terminal.ktui.format import duration, one_line
+from kohakuterrarium.terminal.ktui.frame.left import title_of, whose
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.terminal.ktui.view.calls.trace import (
@@ -23,7 +24,7 @@ from kohakuterrarium.terminal.ktui.view.calls.trace import (
     trace_view,
 )
 from kohakuterrarium.terminal.ktui.view.signs import ASKS
-from kohakuterrarium.terminal.ktui.words import many, say
+from kohakuterrarium.terminal.ktui.words import many, reason_of, say
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
@@ -65,7 +66,7 @@ class Board:
 
         kind, _, rest = str(choice).partition(":")
         match kind:
-            case "trace" | "job" if shell.mode == "fullscreen":
+            case "trace" | "job" | "program" if shell.mode == "fullscreen":
                 shell.chrome.choose(str(choice))
             case "creature":
                 shell.focus(rest)
@@ -79,6 +80,8 @@ class Board:
             case "job":
                 cid, _, job_id = rest.partition(":")
                 await self.job(cid, job_id)
+            case "program":
+                await self.program(rest)
 
     def items(self) -> list[dict]:
         shell = self.shell
@@ -105,7 +108,7 @@ class Board:
                 )
         items += [
             {
-                "label": f"○ {name}",
+                "label": f"◯ {name}",
                 "detail": say("read what it said"),
                 "value": f"left:{name}",
                 "group": say("left"),
@@ -135,6 +138,16 @@ class Board:
                         "group": say("jobs"),
                     }
                 )
+        shell.left_running.poll()
+        items += [
+            {
+                "label": f"⏵ {title_of(row)}",
+                "detail": f"{whose(row)} · {say('its command has ended')}",
+                "value": f"program:{row['id']}",
+                "group": say("jobs"),
+            }
+            for row in shell.left_running.rows
+        ]
         for pending in shell.interactions.items:
             items.append(
                 {
@@ -154,6 +167,8 @@ class Board:
         jobs = [j for e in shell.entries.values() for j in e.view.jobs.values()]
         agents = sum(1 for j in jobs if j.kind == "subagent")
         background = sum(1 for j in jobs if j.background and j.kind == "tool")
+        shell.left_running.poll()
+        background += len(shell.left_running.rows)
         if agents:
             segments.append(
                 {
@@ -217,6 +232,26 @@ class Board:
                     shell.app.notify(
                         say("this job cannot move to the background"), "warning"
                     )
+
+    async def program(self, left_id: str) -> None:
+        """What a command left running: whose it is, and ending it."""
+        shell = self.shell
+        row = shell.left_running.find(left_id)
+        if row is None:
+            shell.app.notify(say("that job already finished"), "info")
+            return
+        body = f"`{title_of(row)}`\n\n{whose(row)} · {say('its command has ended')}"
+        actions = [
+            {"id": "stop", "label": say("Stop")},
+            {"id": "back", "label": say("Back")},
+        ]
+        card = Card(title=row["tool"], body=body, actions=actions)
+        if await shell.panel(card) != "stop":
+            return
+        try:
+            await shell.left_running.end(left_id)
+        except Exception as exc:  # noqa: BLE001 - said to the user
+            shell.app.notify(one_line(reason_of(exc), 300), "error")
 
     async def trace(self, cid: str, job_id: str) -> None:
         """A sub-agent's trace, docked at the input; follows it while it runs."""

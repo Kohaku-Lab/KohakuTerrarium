@@ -12,7 +12,6 @@ from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.turn_error import (
-    said_beside,
     said_error,
     said_subagent_error,
 )
@@ -37,6 +36,7 @@ from kohakuterrarium.terminal.ktui.format import (
     trigger_line,
 )
 from kohakuterrarium.terminal.ktui.history.replay import draw, replay
+from kohakuterrarium.terminal.ktui.history.beside import tell_ended, tell_started
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, Usage, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     files_of,
@@ -53,7 +53,7 @@ from kohakuterrarium.terminal.ktui.history.turns import (
 )
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.terminal.ktui.view.inbound import inbound_of
-from kohakuterrarium.terminal.ktui.view.state import MORE_BESIDE, Job
+from kohakuterrarium.terminal.ktui.view.state import Job
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary
 from kohakuterrarium.core.given.carried import carried
@@ -69,6 +69,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
 from kohakuterrarium.session.pearls.record import PAGE_RENDERER
 from kohakuterrarium.core.conversation.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.answered import split_answered
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -142,8 +143,6 @@ class KtuiOutput(BaseOutputModule):
         on_the_way = getattr(self.agent, "on_the_way", frozenset())
         self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
         self.view.processing, self._wrote = True, False
-        if self.view.more == MORE_BESIDE:
-            self.view.more = False
         self.view.turn_began = time.monotonic()
         self.view.turn_starts()
         self.view.render("status_on")
@@ -216,7 +215,8 @@ class KtuiOutput(BaseOutputModule):
         self._held[pending_id] = content
         beside = carried(content)
         text = beside.get("text", content_display_text(content))
-        self.view.queue(pending_id, text, len(beside.get("files", ())))
+        files, quote = len(beside.get("files", ())), beside.get("quote")
+        self.view.queue(pending_id, text, files, quote)
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:
@@ -243,8 +243,9 @@ class KtuiOutput(BaseOutputModule):
             if pending_id in self._shown:
                 return
             self._shown.add(pending_id)
-        text = content_display_text(content)
-        self.view.render("user_message", text, pending_id, turn)
+        quote, said = split_answered(content)
+        text = content_display_text(said)
+        self.view.render("user_message", text, pending_id, turn, None, quote)
         for url, name in images_of(content):
             self.view.render("image", url, name)
         for url, name in files_of(content):
@@ -338,7 +339,7 @@ class KtuiOutput(BaseOutputModule):
         for method, args in new:
             view.render(method, *args)
         view.usage = recorded.usage
-        if recorded.more or view.more != MORE_BESIDE:
+        if recorded.more or view.more is True:
             view.more = recorded.more
         self._count_unshown()
         self._keep_children(before)
@@ -618,19 +619,14 @@ class KtuiOutput(BaseOutputModule):
                 pass
             case "command_result":
                 said = str(md.get("answer") or detail)
-                view.render("markdown_notice", f"/{_command(md)}", said, False)
+                view.aside("markdown_notice", f"/{_command(md)}", said, False)
             case "command_error":
                 said = str(md.get("answer") or detail)
-                view.render("error", f"/{_command(md)}: {said}")
+                view.aside("error", f"/{_command(md)}: {said}")
             case "btw_started":
-                view.render(
-                    "notice", f"btw · {one_line(say(detail), 90)}", "accent", None
-                )
+                tell_started(view, detail, md)
             case "btw_result":
-                said = said_beside(detail, md, "/setup", "alt+m")
-                if (md.get("stop_parts") or {}).get("more"):
-                    view.more = view.more or MORE_BESIDE
-                view.render("markdown_notice", "btw", said, False)
+                tell_ended(view, detail, md)
             case "widget":
                 view.render("notice", one_line(detail, 160), "muted", None)
             case "user_input_injected":

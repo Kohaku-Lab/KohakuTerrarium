@@ -9,7 +9,8 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.session.command_answers import keep_answer
+from kohakuterrarium.modules.user_command.offered import offered_to
+from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.around.looks import change_look
 from kohakuterrarium.terminal.ktui.around.machines import show_machines
 from kohakuterrarium.terminal.ktui.around.space import show_space
@@ -151,6 +152,9 @@ SECTION_OF = {
     "mode": LOOK,
 }
 
+# in full screen the name of a page opens it, unless the creature has such a command
+PAGES = frozenset({"graph", "work", "debug"})
+
 
 def registry_of(entry: Any) -> dict:
     """The creature's user commands (name → command)."""
@@ -181,7 +185,7 @@ def command_list(
         if c["name"] not in left_out
     ]
     known = {c["name"] for c in listed}
-    registry = registry_of(entry)
+    registry = offered_to(entry.agent, registry_of(entry))
     for name, cmd in sorted(registry.items()):
         if known.isdisjoint((name, *(getattr(cmd, "aliases", None) or ()))):
             listed.append(
@@ -218,6 +222,15 @@ def help_text(entry: Any, remote: bool = False) -> str:
         for c in command_list(entry, remote)
     ]
     return "\n".join([*lines, "", say("F1 lists every key.")])
+
+
+def opens_page(shell: Any, name: str) -> bool:
+    if name not in PAGES or shell.mode != "fullscreen":
+        return False
+    entry = shell.focused
+    return name not in registry_of(entry) and all(
+        s["name"].lower() != name for s in skill_list(entry)
+    )
 
 
 async def stop_remote(shell: Any) -> None:
@@ -277,9 +290,12 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         area = DETAIL if section else MAIN
         shell.chrome.go(Place(page="settings", area=area, item=section))
         return
+    if opens_page(shell, name):
+        shell.chrome.go(Place(page=name))
+        return
     # A skill comes back as a message of its own, which shows the line.
     if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
-        view.render("user_message", text, None)
+        view.aside("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
     match name:
         case "exit" | "quit" | "q":
@@ -317,7 +333,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)
-            view.render("markdown_notice", "/help", shown, False)
+            view.aside("markdown_notice", "/help", shown, False)
             return
         case "keys":
             shell.spawn(shell.show_help())
@@ -424,17 +440,19 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if isinstance(data, dict) and await _command_data(shell, data):
         pass
     elif result is None:
-        view.render("error", say("unknown command: /{name}", name=name))
+        view.aside("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("error", said_reason(str(result.error)))
+            view.aside("error", said_reason(str(result.error)))
+    elif told_by_events(result):
+        pass
     elif result.output and result.consumed:
         if name == "more":
             view.more = False
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("markdown_notice", f"/{name}", str(result.output), False)
+            view.aside("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model

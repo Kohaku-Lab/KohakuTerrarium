@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
+from kohakutui import App
 
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.terminal.ktui.history.spent import Usage
@@ -12,6 +13,13 @@ from kohakuterrarium.terminal.ktui.view.drawn import Drawn
 from kohakuterrarium.terminal.ktui.view.state import AtLimit, Job
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
 from kohakuterrarium.testing.output import OutputRecorder
+
+
+@pytest.fixture
+def app():
+    app = App(backend="test", size=(80, 30), interrupt="event").start()
+    yield app
+    app.stop()
 
 
 def _shell():
@@ -27,6 +35,8 @@ def _shell():
 
 class _View(AtLimit):
     tell_wait = CreatureView.tell_wait
+    may_allow_more = CreatureView.may_allow_more
+    processing = False
 
     def __init__(self):
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
@@ -41,6 +51,8 @@ class _View(AtLimit):
 
     def render(self, *args):
         self.rendered.append(args)
+
+    aside = render
 
 
 def test_background_results_clear_every_delivered_job_and_show_counts():
@@ -181,9 +193,9 @@ async def test_resumed_history_shows_the_selected_version(agent, shown, version)
     assert (users, view.versions) == ([shown], {1: version})
 
 
-async def test_resumed_history_names_who_gave_the_copy():
-    view = _View()
-    view.usage = SimpleNamespace()
+async def test_resumed_history_names_who_gave_the_copy(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
     typed = {"type": "user_input", "branch_id": 1}
     events = [
         {
@@ -196,8 +208,14 @@ async def test_resumed_history_names_who_gave_the_copy():
         {**typed, "content": "ho", "event_id": 2, "turn_index": 2},
     ]
     await KtuiOutput(_shell(), view, None).on_resume(events)
-    drawn = [args for args in view.rendered if args[0] == "user_message"]
-    assert [(args[1], *args[4:]) for args in drawn] == [("hi", "mira"), ("ho",)]
+    app.sync()
+    rows = [row.split() for row in app.screen() if row.strip()]
+    said = [row for row in rows if {"mira", "hi", "ho"} & {*row}]
+    assert [word for row in said for word in row if word.isalpha()] == [
+        "mira",
+        "hi",
+        "ho",
+    ]
 
 
 async def test_resumed_history_shows_how_a_turn_failed():
@@ -217,3 +235,32 @@ async def test_resumed_history_shows_how_a_turn_failed():
     await output.on_resume(events)
     drawn = [args[:2] for args in view.rendered if args[0] in ("text", "error")]
     assert drawn == [("text", "trying"), ("error", "Stopped: refused [10] times")]
+
+
+def test_a_question_beside_the_conversation_is_named_by_what_was_asked():
+    view = _View()
+    output = KtuiOutput(_shell(), view)
+    asked = {"job_id": "agent_fork_1", "title": "What is it?"}
+    held = {"code": "cost_reached", "more": True}
+
+    def tell(kind, detail="", **data):
+        output.on_activity_with_metadata(kind, detail, {**asked, **data})
+        return " ".join(str(part) for part in view.rendered.pop())
+
+    said = [tell("btw_started"), tell("btw_result", "A stone.", status="done")]
+    assert not view.more
+    said += [tell("btw_result", "", error="the limit", stop_parts=held)]
+    assert view.more == "agent_fork_1" and view.may_allow_more
+    said += [tell("btw_started")]
+    assert not view.more
+    assert all("What is it?" in line and "agent_fork_1" not in line for line in said)
+    # Where the turn itself ended at the limit, that is what goes on.
+    view.more = True
+    tell("btw_result", "", error="the limit", stop_parts=held)
+    tell("btw_started")
+    assert view.more is True
+    assert view.rendered == [] and list(view.jobs) == [
+        "bash_6ebd80",
+        "read_fbce44",
+        "keep_1",
+    ]

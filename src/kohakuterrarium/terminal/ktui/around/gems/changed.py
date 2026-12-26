@@ -26,6 +26,8 @@ LABELS = {
     "notifications.badge_icon": "Marks on the browser icon",
     "notifications.window": "Desktop window attention",
     "models.default": "Default model",
+    "picture-model.model": "Model for pictures",
+    "picture-model.last_pictures": "Last pictures",
     "compaction-model.model": "Model for compaction",
     "session-summary.source": "Written by",
     "session-summary.every_n_turns": "Again after how many turns",
@@ -38,6 +40,7 @@ LABELS = {
     "open-file.tell": "Tell creatures which file is open",
     "pictures.shown": "Pictures of creatures and Gems",
     "pictures.size": "Size in the chat",
+    "pictures.moves": "Animated figures",
     "node.process": "Where creatures run",
     "updates.at_start": "Automatic updates",
     "updates.channel": "Which versions",
@@ -54,6 +57,7 @@ LABELS = {
     "gems.creature": "Made from",
     "gems.rhythm": "Rhythm",
     "gems.slots": "Fixed times",
+    "gems.wakes_on": "What happens on your phone",
     "gems.own_ideas": "Changes it thought of itself",
     "gems.compact_at": "Length of its conversation",
     "gems.stickers": "Stickers",
@@ -127,7 +131,7 @@ TITLES = {
 def changed_text(entry: dict[str, Any]) -> str:
     """``label: old → new`` for each value of one ``set`` entry of a diary."""
     group = str(entry.get("setting") or "")
-    return "; ".join(_change(group, one) for one in entry["changes"])
+    return say("; ").join(_change(group, one) for one in entry["changes"])
 
 
 def _change(group: str, change: dict[str, Any]) -> str:
@@ -140,7 +144,7 @@ def _change(group: str, change: dict[str, Any]) -> str:
     if at in LABELS:
         label = " · ".join(dict.fromkeys(filter(None, (owner, say(LABELS[at])))))
     was, now = (_value(at, str(change[side])) for side in ("was", "now"))
-    return f"{label}: {was} → {now}"
+    return say("{name}: {value}", name=label, value=f"{was} → {now}")
 
 
 def _value(at: str, value: str) -> str:

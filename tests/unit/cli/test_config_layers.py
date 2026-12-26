@@ -24,7 +24,10 @@ def test_what_nobody_set(monkeypatch):
     assert host["http"] == {"host": "127.0.0.1", "port": 8001}
     assert host["lab"]["bind"] == "127.0.0.1:8100" and host["auto_resume"] is True
     assert load_layered_config("client")["host_url"] == ""
-    assert load_layered_config("all")["http"]["host"] == "0.0.0.0"
+    whole = load_layered_config("all")
+    # The page opens on purpose only; the port of the workers has a token.
+    assert whole["http"]["host"] == "127.0.0.1"
+    assert whole["lab"]["bind"] == "0.0.0.0:8100"
     with pytest.raises(ValueError, match="unknown config role"):
         load_layered_config("worker-deluxe")
 

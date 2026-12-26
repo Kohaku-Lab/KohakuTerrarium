@@ -21,7 +21,7 @@ Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md),
 |---|---|---|---|
 | Make a new creature | **Studio** → say what it shall do → **Raise it** | | `kt setup --start own`, or a folder with a `config.yaml` |
 | Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
-| Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt-ui <folder>` |
+| Start it | **New session** → **One creature** | `/spawn <folder>` in a session | `kt ui <folder>` |
 | Change a running one only | The session's **Settings** | In full screen (`ctrl+t`): Settings (`alt+5`), the part **This session** | |
 
 ## Anatomy
@@ -279,7 +279,7 @@ write your own, see the Triggers section of [Custom Modules](custom-modules.md).
 See [reference/builtins](../reference/builtins.md) for the complete tool and sub-agent catalog; [Custom Modules](custom-modules.md) for writing your own.
 
 On providers that advertise native tools, some tools can appear without being
-listed here at all. Codex-backed creatures, for example, get `image_gen`
+listed here at all. Creatures on a ChatGPT or Grok subscription, for example, get `image_gen`
 auto-injected unless the creature opts out with `disable_provider_tools`.
 
 ## Triggers
@@ -306,12 +306,15 @@ runs already gets its times from you ([below](#timed-checks)), a [Gems](gems.md)
 "every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
 
+A `timer` of a minute or more goes on where it was when KT starts again: of four hours, with one left, it fires
+in an hour. When its time came while KT was off, it fires once, a few seconds after the start.
+
 ### Timed checks
 
-You can tell a running creature something at set times, in your own words, for example every 30 minutes
-"Read your rules again and check what you do against them":
+You can tell a running creature something at set times or [when something happens on your phone](#what-happens-on-your-phone),
+in your own words, for example every 30 minutes "Read your rules again and check what you do against them":
 
-- **Page and phone:** the session's Settings, **Triggers**, "Tell it something at set times". The row shows when it
+- **Page and phone:** the session's Settings, **Triggers**, "Tell it something then". The row shows when it
   comes next; there you change or remove it.
 - **ktui:** Settings `alt+5`, **Triggers**.
 - **Every chat:** `/triggers every 30m <text>`, `/triggers hourly 15 <text>` or `/triggers daily 09:00 <text>`; with
@@ -321,6 +324,23 @@ The times are those of the clock: every 30 minutes is on the hour and half past.
 works is left out, so that checks never pile up; one of a day (`daily`) reaches it between two steps instead. They are
 kept in the session and work for a creature on another machine too, by the clock there. While the session does not run,
 no time counts. A creature run by another program (Claude Code, Codex) has none.
+
+### What happens on your phone
+
+The [KT app on an Android phone](use-from-outside.md#the-android-app) tells your KT when the phone begins to charge
+(`charging`), is unplugged (`unplugged`), touches an NFC tag (`tag`), arrives at a place you named (`arrived`) or leaves it
+(`left`). A creature that waits for it hears the text you gave it, at once or, while it works, between two steps:
+
+- **Page and phone:** at the same place as the times; choose what happens instead of a time. Tags and places have names,
+  such as `desk` or `home`; without one any of them counts.
+- **ktui and every chat:** `/triggers when charging: <text>`, `/triggers when tag desk: <text>`, `/triggers when arrived
+  home: <text>`, with the colon before the text. In front of it goes `between 18:00-06:00`, for a phone that is charged more than once a day, and `on mon,thu`.
+  The hours after midnight belong to the evening before.
+- **In its config:** `- {type: happening, what: tag, which: desk, prompt: Tidy the desk list}`; see
+  [reference/configuration](../reference/configuration.md#triggers).
+
+The same thing within a minute counts once. One that KT hears of more than twelve hours later wakes nobody, and neither
+does one that comes while the session does not run.
 
 ## Startup trigger
 
@@ -382,6 +402,7 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 | `/status` | `/info` | Model, messages, tools, jobs, compact state |
 | `/clear` | | Clear conversation |
 | `/model [name]` | `/llm` | List or switch LLM profile |
+| `/model pictures [name]` | | List or switch [the model that draws](models-and-keys.md#the-model-that-draws) |
 | `/compact` | | Manual compaction |
 | `/regen` | `/regenerate`, `/retry` | Rerun last assistant turn |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | Manage lifecycle plugins |

@@ -1,10 +1,11 @@
 <template>
-  <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
+  <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden [@media(max-width:767px)_and_(max-height:700px),(max-height:480px)]:overflow-y-auto">
+    <!-- On a low screen what stands above the list scrolls with it. -->
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
       <Segments v-model="activeTab" :options="tabs" :label="t('lab.library.title')" test-id="library" />
 
-      <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
+      <div class="relative flex-1 min-w-[min(12rem,100%)] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !kt-text-body" :placeholder="searchPlaceholder" />
       </div>
@@ -45,8 +46,10 @@
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
 
+    <NewCodeLine class="mx-3 tight:mx-4 mt-2" />
+
     <!-- Content -->
-    <div class="flex-1 overflow-y-auto p-3 tight:px-4">
+    <div class="flex-1 overflow-y-auto p-3 tight:px-4 [@media(max-width:767px)_and_(max-height:700px),(max-height:480px)]:flex-none [@media(max-width:767px)_and_(max-height:700px),(max-height:480px)]:overflow-visible">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
       <!-- Loading skeleton (only when truly empty) -->
       <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
@@ -126,6 +129,7 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
+import NewCodeLine from "@/features/catalog/newer/NewCodeLine.vue"
 import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"

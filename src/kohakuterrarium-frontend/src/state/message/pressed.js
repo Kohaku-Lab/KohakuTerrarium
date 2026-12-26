@@ -2,7 +2,7 @@
 
 // What the creature is told of its calls stands behind the yes, up to the end of the line.
 const PRESSED =
-  /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
+  /^(?:(yes)(?:(?:\. (?:The calls|Now run the commands|Now make each call) you listed|, with what is said below\. )[^\n]*)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
 /** `{word, rest}` of an answer: a yes, a no or the picked option in the words of `t`, and what was typed. */
 export function pressedIn(said, t) {

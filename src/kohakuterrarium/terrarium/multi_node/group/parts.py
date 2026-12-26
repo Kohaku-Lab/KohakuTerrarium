@@ -1,6 +1,6 @@
 """Ask every machine for its part of a graph that runs on several."""
 
-from collections.abc import Iterable
+from collections.abc import Awaitable, Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
@@ -8,6 +8,7 @@ from kohakuterrarium.terrarium.graph.part import part_from_infos
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.node import PART
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import list_until
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -30,24 +31,35 @@ async def part_of(
 
 
 async def gather_parts(
-    service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
+    service: "MultiNodeTerrariumService",
+    graph_ids: Iterable[str],
+    *,
+    needed: Collection[str] | None = None,
 ) -> list[dict[str, Any]]:
     """The parts with these graph ids; one that no machine has is left out.
 
     Each names its ``machine``. One that is away says since when and one that does
-    not answer is ``silent``; both hold what is known from before.
+    not answer is ``silent``; both hold what is known from before. So does one that is
+    late, unless its machine is ``needed``, as all are without it. A graph that is not
+    on record is on one of these.
     """
     wanted, record = sorted(set(graph_ids)), service._record
     homes = graph_homes(service)
     away = {g: node for g in wanted if (node := _absent_worker(service, g))}
     if any(g not in homes and g not in away for g in wanted):
-        await service.list_creatures()
+        await list_until(
+            service, lambda _: graph_homes(service).keys() >= set(wanted), needed
+        )
         homes = graph_homes(service)
     asked = {g: homes[g] for g in wanted if g in homes}
-    answers = await ask_each(
-        (graph_id, part_of(service, node, graph_id=graph_id))
-        for graph_id, node in asked.items()
-    )
+
+    def part(node: str, graph_id: str) -> Awaitable[Any]:
+        request = part_of(service, node, graph_id=graph_id)
+        if needed is None or node in needed:
+            return request
+        return record.late.ask(node, request)
+
+    answers = await ask_each((g, part(node, g)) for g, node in asked.items())
     parts = []
     for graph_id, answer in answers:
         if isinstance(answer, BaseException):

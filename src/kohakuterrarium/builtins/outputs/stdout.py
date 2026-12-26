@@ -28,7 +28,10 @@ trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_
 file_note_line = deferred("kohakuterrarium.builtins.outputs.file_note:file_note_line")
 many = deferred("kohakuterrarium.builtins.plain_words:many")
 say = deferred("kohakuterrarium.builtins.plain_words:say")
-said_beside = deferred("kohakuterrarium.builtins.command_words.turn_error:said_beside")
+_SAID = "kohakuterrarium.builtins.command_words.turn_error"
+beside_started = deferred(f"{_SAID}:beside_started")
+beside_title = deferred(f"{_SAID}:beside_title")
+said_beside = deferred(f"{_SAID}:said_beside")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
@@ -232,12 +235,15 @@ class StdoutOutput(BaseOutputModule):
             _write_safe(sys.stderr, f"\n{file_note_line(note) if note else detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
-        job_id = metadata.get("job_id", "")
-        status = say("error" if metadata.get("error") else "side conversation")
-        started = activity_type == "btw_started"
-        text = say(detail) if started else said_beside(detail, metadata)
+        title = beside_title(metadata)
+        if activity_type == "btw_started":
+            dot = "" if detail else " ·"
+            shown = f"\n[{title}{dot} {beside_started(detail)}]\n"
+        else:
+            head = f"{title} · {say('error')}" if metadata.get("error") else title
+            shown = f"\n[{head}]\n{said_beside(detail, metadata)}\n[/btw]\n"
         self._begin()
-        _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
+        _write_safe(sys.stdout, shown)
         _flush_safe(sys.stdout)
         prompt_line.again()
 

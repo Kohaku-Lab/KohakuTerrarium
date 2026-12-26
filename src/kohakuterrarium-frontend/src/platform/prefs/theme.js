@@ -6,6 +6,8 @@ import {
   writeLocalPref,
 } from "@/platform/prefs/uiPrefs"
 import { inEditor, watchEditorTheme } from "@/platform/desktop/vscode/editor"
+import { setPageZoom } from "@/platform/device/pageZoom"
+import { tellGround } from "@/platform/device/phoneApp"
 
 export const MIN_UI_ZOOM = 0.6
 export const MAX_UI_ZOOM = 2
@@ -55,6 +57,8 @@ export const useThemeStore = defineStore("theme", {
   }),
 
   getters: {
+    /** Whether the size for a phone is the one in use here. */
+    sizedForPhone: (state) => state._isMobile,
     uiZoom: (state) => (state._isMobile ? state.mobileZoom : state.desktopZoom),
   },
 
@@ -108,28 +112,19 @@ export const useThemeStore = defineStore("theme", {
     },
 
     applyZoom() {
-      // Apply zoom to ``<html>`` (documentElement), NOT ``#app``.  Vue
-      // ``<Teleport to="body">`` (rail drawer, host-picker modal) and
-      // every Element Plus dialog / drawer / popover / select dropdown
-      // mount as direct children of ``<body>`` — i.e. OUTSIDE #app.
-      // Scoping zoom to #app left those teleported surfaces at 1.0×
-      // while the rest of the UI scaled, producing the "navbar super
-      // small / dropdown overflows on mobile" mismatch the user sees
-      // every time they tune the zoom preference.  Setting zoom on
-      // ``<html>`` covers everything inside the document, including
-      // teleported content.
-      const el = document.documentElement
-      if (!el) return
-      const z = clampZoom(this.uiZoom, this._isMobile ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM)
-      el.style.zoom = z === 1.0 ? "" : String(z)
+      setPageZoom(
+        clampZoom(this.uiZoom, this._isMobile ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM),
+      )
     },
 
     apply() {
       const root = document.documentElement
       root.classList.toggle("dark", this.dark)
       // The browser paints its own bar, and the clock's line of a home-screen page, like the top bar.
+      const ground = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
       const bar = document.querySelector('meta[name="theme-color"]')
-      if (bar) bar.content = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
+      if (bar) bar.content = ground
+      tellGround(ground)
     },
 
     /** Take the system's light / dark setting until the user has chosen one. */

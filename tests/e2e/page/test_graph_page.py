@@ -3,7 +3,7 @@
 ``kt serve`` runs a team of three. In a real Chromium the person pulls a line
 from port to port, changes and cuts one on its card, talks to a creature inside
 its node, sees on its card that it waits for an answer, moves it, zooms, loads the page again, does the same with a finger on
-a small screen, talks on in the other views and stops the session from the
+a small screen, talks on in the other views, makes the page larger and stops the session from the
 canvas. After every step each line on the page ends in the middle of two ports,
 and the server has exactly the connections the page draws. Then others join a team,
 which keeps its name.
@@ -518,7 +518,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(1500)
         at = chat.evaluate(READS)
         assert at[0] != "Part 89 of the story.", at
-        for view in ("Flow", "Network"):
+        for view in ("Flow", "Network") * 2:
             page.get_by_role("radio", name=view).click()
             node("Otto").locator(".kt-graph-chat").wait_for(timeout=SHOWN)
             page.wait_for_timeout(500)
@@ -828,6 +828,26 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(400)
         shows(now, "back in the network view")
 
+        # In a page made larger the creature stays under the pointer, and so does a line.
+        resize = "(zoom) => localStorage.setItem('kt-desktop-zoom', zoom)"
+        for zoom in (1.5, 1):
+            page.evaluate(resize, zoom)
+            page.reload()
+            node("Otto").wait_for(timeout=SHOWN)
+            page.get_by_title("Fit to view").click()
+            page.wait_for_timeout(500)
+            assert page.evaluate("document.documentElement.currentCSSZoom") == zoom
+            head = node("Mika").locator(".kt-graph-head")
+            was, (x, y) = node("Mika").bounding_box(), _middle(head.bounding_box())
+            pull((x, y), (x + 40, y + 30))
+            page.wait_for_timeout(300)
+            now_at = node("Mika").bounding_box()
+            moved_by = (now_at["x"] - was["x"], now_at["y"] - was["y"])
+            assert moved_by == pytest.approx((40, 30), abs=2.5), zoom
+            said = pull(port("Otto", "give"), port("Ren", "take"), drop=False)
+            assert "Ren" in said, zoom
+            shows(now, f"at the size {zoom}")
+
         # A click in the Bus puts a creature of another session on the channel, as a
         # line pulled to it does.
         page.get_by_role("radio", name="Bus").click()
@@ -928,7 +948,9 @@ def test_a_team_grows_while_two_of_its_chats_are_open(tmp_path, browser):
         canvas = page.locator(".kt-graph-canvas").bounding_box()
         assert shown["y"] >= canvas["y"], (shown, canvas)
         assert shown["y"] + shown["height"] <= canvas["y"] + canvas["height"]
-        node("Otto").locator("[data-test=graph-opened-close]").click()
+        # Of the other one the head is still there, which closes it too.
+        node("Otto").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        node("Otto").locator("textarea").wait_for(state="detached", timeout=SHOWN)
 
         # It stays where it can be read while others join the team.
         for more in ("Ada", "Ben", "Cleo", "Dora", "Edda", "Finn"):

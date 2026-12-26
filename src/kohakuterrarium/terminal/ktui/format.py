@@ -24,6 +24,8 @@ from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import CRASHED, RESTARTED
 from kohakuterrarium.studio.gems.talk.kinds import reason
+from kohakuterrarium.utils.wording.answered import answered_line
+from kohakuterrarium.utils.wording.plain import plain_text
 
 _HEADING = re.compile(r"#{1,6}\s")
 # The argument that best identifies a call, per tool; other tools show their first string.
@@ -53,6 +55,9 @@ _STEPS = {"computer_do": ("steps", "do"), "browser_act": ("actions", "kind")}
 
 # How much a line shows of what the user had asked for.
 WHY_CHARS = 40
+
+# How many characters of a message are read for each column of the line that quotes it.
+SAID_READ = 20
 
 _MARKS = re.compile(r"([\\`*_\[\]<>~])")
 
@@ -90,6 +95,12 @@ def one_line(text: Any, limit: int = 80) -> str:
     if len(line) <= limit and cell_len(line) <= limit:
         return line
     return set_cell_size(line[:limit], limit - 1).rstrip() + "…"
+
+
+def said_line(text: Any, limit: int = 80) -> str:
+    """How a message written in Markdown begins: its words in ``limit`` columns, no marks."""
+    begins = str(text or "").strip()[: SAID_READ * limit]
+    return one_line(" ".join(plain_text(begins).split()), limit)
 
 
 def args_preview(tool: str, args: Any, limit: int = 72) -> str:
@@ -219,17 +230,26 @@ def size_text(count: float) -> str:
 # what tells calls of one tool apart in the labels of KT
 _JOB_ID = re.compile(r"\[[0-9a-f]{6}\]")
 
+# columns of the quote in the row of a message that waits
+QUOTE_WAITS = 30
 
-def with_files(said: str, files: int) -> str:
-    """The words of a queued message in one short line, after how many files it carries."""
-    carried = [many(files, "{n} file", "{n} files")] if files else []
+
+def with_files(said: str, files: int, quote: dict | None = None) -> str:
+    """The words of a queued message in one short line, after how the message it answers
+    begins and how many files it carries."""
+    carried = [one_line(answered_line(quote), QUOTE_WAITS)] if quote else []
+    carried += [many(files, "{n} file", "{n} files")] if files else []
     return " · ".join([*carried, *filter(None, [one_line(said, 70)])])
 
 
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     files = item.get("files") or ()
-    said = with_files(item.get("text" if files else "preview", ""), len(files))
+    said = item.get("text" if "text" in item else "preview", "")
+    if item.get("kind") not in ("user", "job"):
+        said = said_line(said, 70)
+    mine = item.get("kind") == "user"
+    said = with_files(said, len(files), item.get("quote") if mine else None)
     sender = str(item.get("from", "") or "")
     if line := restart_line(sender):
         return say("  queued · {restart_line}", restart_line=line), "faint"
@@ -271,7 +291,7 @@ def trigger_line(data: dict, name: str = "") -> str:
     if whys := data.get("why"):
         said = " · ".join(reason(why, say) for why in whys)
         return f"⚡ {say('woke up: {why}', why=one_line(said, 100))}"
-    said = one_line(content_display_text(data.get("content", "")), 100)
+    said = said_line(content_display_text(data.get("content", "")), 100)
     kind = str(data.get("event_type") or "")
     name = trigger_name(str(data.get("trigger_id") or name), kind)
     return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
@@ -293,8 +313,8 @@ def cleared_line(data: dict) -> str:
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
     if name := data.get(WRITTEN_BY):
-        return say("○ Stopped by {name}", name=name)
-    return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
+        return say("◯ Stopped by {name}", name=name)
+    return say("◯ Stopped by you" if data.get("stopped_by") else "◯ interrupted")
 
 
 def page_line(data: dict) -> str:

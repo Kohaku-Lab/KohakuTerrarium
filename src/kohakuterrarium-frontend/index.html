@@ -4,11 +4,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>KohakuTerrarium</title>
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/favicon-tile-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <meta name="theme-color" content="#1a1816" />
+    <script>
+      // JavaScript of 2009, as in old-browser.js, which says that a browser is too old for the page.
+      ;(function () {
+        var told = false
+        function tell() {
+          var app = document.getElementById("app")
+          if (told || (app && app.firstChild)) return
+          told = true
+          var script = document.createElement("script")
+          script.src = "/old-browser.js"
+          document.head.appendChild(script)
+        }
+        window.addEventListener("error", function (event) {
+          if (event.error instanceof SyntaxError) tell()
+        })
+        try {
+          new RegExp("(?<=a)b")
+          if (![].findLast) tell()
+        } catch (e) {
+          tell()
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

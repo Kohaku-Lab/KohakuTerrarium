@@ -16,10 +16,10 @@
 
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, watch } from "vue"
-import { useVueFlow } from "@vue-flow/core"
 
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
+import { useOwnFlow } from "@/design/dom/ownFlow"
 import { lodForZoom } from "@/features/graph/graphTheme"
 import GraphSlots from "@/ext/kinds/graph/GraphSlots.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -33,7 +33,7 @@ const props = defineProps({
 const PULSE_MS = 700
 
 const { t } = useI18n()
-const { viewport } = useVueFlow()
+const { viewport } = useOwnFlow()
 const openMenu = inject("ktGraphMenu", () => {})
 
 const ch = computed(() => props.data.channel)

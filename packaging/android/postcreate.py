@@ -17,11 +17,11 @@ Layout this script expects:
     ├── template/                       ← source of overrides
     │   ├── app/src/main/java/...       ← Java to drop in
     │   └── app/src/main/res/...        ← resources to drop in
-    └── bin/                            ← CI-populated busybox tree
+    ├── libraries/                      ← licences of the Java libraries
+    └── bin/                            ← what ``programs/build.py`` builds
         ├── manifest.json
-        ├── arm64-v8a/busybox
-        ├── armeabi-v7a/busybox
-        └── x86_64/busybox
+        ├── licences.json
+        └── arm64-v8a/lib*.so
 
 After Briefcase generates the project under
 ``build/kohakuterrarium/android/gradle/app/``, run this:
@@ -34,31 +34,43 @@ It:
      into the generated tree's same path.
      and the files of ``template/app/src/main/res/`` over the generated ones.
   2. Copies the ``lib*.so`` of ``bin/`` into ``jniLibs`` and the rest into
-     ``build/.../app/src/main/assets/sandbox/bin/``.
+     ``build/.../app/src/main/assets/sandbox/bin/``, and KT's own licence
+     into ``assets/``. The licences of the Java libraries join those of the programs.
   3. Removes Briefcase's default placeholder Activity (it ships
      ``org.beeware.android.MainActivity``; we use our own).
   4. Patches the generated ``AndroidManifest.xml`` so the launcher
-     activity points at our ``MainActivity`` instead of beeware's.
+     activity points at our ``MainActivity`` instead of beeware's, and
+     keeps its page through every change of the phone's settings.
 
 CI runs this between ``create`` and ``build``.
 """
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = REPO_ROOT / "packaging" / "android" / "template"
 BIN_DIR = REPO_ROOT / "packaging" / "android" / "bin"
+LIBRARIES = REPO_ROOT / "packaging" / "android" / "libraries"
 GENERATED_PROJECT = (
     REPO_ROOT / "build" / "kohakuterrarium" / "android" / "gradle" / "app"
 )
 
 OUR_PACKAGE = "org.kohaku.terrarium"
 OUR_PACKAGE_PATH = "org/kohaku/terrarium"
+
+# Android begins the activity anew, and the page with it, for a change not named here:
+# another size, light and dark, a keyboard that is attached.
+CONFIG_CHANGES = (
+    "orientation|screenSize|smallestScreenSize|screenLayout|density|"
+    "keyboard|keyboardHidden|navigation|uiMode"
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -106,9 +118,13 @@ def main(argv: list[str] | None = None) -> int:
     rc |= copy_resources(args.template, gen)
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
+    rc |= check_licences(args.sandbox)
+    rc |= add_library_licences(gen)
+    rc |= copy_own_licence(gen)
     rc |= build_pure_wheels(gen)
     rc |= patch_android_requirements(gen)
     rc |= patch_launcher_activity(gen)
+    rc |= patch_config_changes(gen)
     rc |= patch_allow_backup(gen)
     rc |= remove_default_activity(gen)
     return rc
@@ -141,14 +157,15 @@ def copy_resources(template_dir: Path, generated: Path) -> int:
 
     ``xml/network_security_config.xml`` is among them: Briefcase's own permits
     cleartext to the phone itself only, and it outweighs the attribute
-    ``usesCleartextTraffic``.
+    ``usesCleartextTraffic``. So is the launcher icon, whose ground Briefcase would
+    make of one colour.
     """
     src_root = template_dir / "app" / "src" / "main" / "res"
     if not src_root.is_dir():
         print(f"error: template res dir missing: {src_root}", file=sys.stderr)
         return 1
     dst_root = generated / "src" / "main" / "res"
-    for src in src_root.rglob("*.xml"):
+    for src in (path for path in src_root.rglob("*") if path.is_file()):
         dst = dst_root / src.relative_to(src_root)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
@@ -251,6 +268,50 @@ def copy_sandbox_assets(sandbox_dir: Path, generated: Path, skip_check: bool) ->
         shutil.copy2(src, dst)
         copied += 1
     print(f"  sandbox  {copied} file(s) -> {dst_root.relative_to(generated)}")
+    return 0
+
+
+def check_licences(sandbox_dir: Path) -> int:
+    """Refuse an app whose programs come without the texts of their licences."""
+    if not any(sandbox_dir.rglob("lib*.so")):
+        return 0
+    listed = sandbox_dir / "licences.json"
+    if listed.is_file() and all(
+        one["text"].strip() for one in json.loads(listed.read_text(encoding="utf-8"))
+    ):
+        return 0
+    print(
+        f"error: no licence texts in {listed}.  Run "
+        "``python packaging/android/programs/build.py`` first.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def add_library_licences(generated: Path) -> int:
+    """List the Java libraries among the programs whose licences the app shows."""
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    android = project["tool"]["briefcase"]["app"]["kohakuterrarium"]["android"]
+    pinned = (LIBRARIES / "libraries.toml").read_text(encoding="utf-8")
+    known = {one["name"]: one for one in tomllib.loads(pinned)["library"]}
+    rows, unknown = [], []
+    for dependency in android["build_gradle_dependencies"]:
+        name, _, version = dependency.rpartition(":")
+        if not (one := known.get(name)):
+            unknown.append(name)
+            continue
+        text = one.get("says") or (LIBRARIES / one["text"]).read_text(encoding="utf-8")
+        row = {"name": name.partition(":")[2], "version": version}
+        rows.append({**row, "licence": one["licence"], "url": "", "text": text})
+    if unknown:
+        print(
+            f"error: no licence of {', '.join(unknown)} in {LIBRARIES}", file=sys.stderr
+        )
+        return 1
+    shown = generated / "src/main/assets/sandbox/bin/licences.json"
+    if shown.is_file():
+        rows = json.loads(shown.read_text(encoding="utf-8")) + rows
+        shown.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     return 0
 
 
@@ -781,6 +842,34 @@ def patch_launcher_activity(generated: Path) -> int:
 
     manifest.write_text(text, encoding="utf-8")
     print(f"  manifest  launcher activity -> {OUR_PACKAGE}.MainActivity")
+    return 0
+
+
+def copy_own_licence(generated: Path) -> int:
+    """Put KT's own licence in the assets: Briefcase leaves it out of the package."""
+    assets = generated / "src" / "main" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO_ROOT / "LICENSE", assets / "LICENSE")
+    print("  asset  LICENSE")
+    return 0
+
+
+def patch_config_changes(generated: Path) -> int:
+    """Have the activity live through the changes of ``CONFIG_CHANGES``."""
+    manifest = generated / "src" / "main" / "AndroidManifest.xml"
+    if not manifest.is_file():
+        print(f"error: manifest missing at {manifest}", file=sys.stderr)
+        return 1
+    text = manifest.read_text(encoding="utf-8")
+    ours = f'android:configChanges="{CONFIG_CHANGES}"'
+    text, found = re.subn(r'android:configChanges="[^"]*"', ours, text, count=1)
+    if not found:
+        text, found = re.subn(r"(<activity\b)", rf"\1 {ours}", text, count=1)
+    if not found:
+        print("error: no <activity> in AndroidManifest.xml", file=sys.stderr)
+        return 1
+    manifest.write_text(text, encoding="utf-8")
+    print("  manifest  configChanges -> the page stays")
     return 0
 
 

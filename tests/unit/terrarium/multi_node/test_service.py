@@ -57,6 +57,12 @@ class _FakeService:
     async def list_graphs(self):
         return tuple(self._graphs)
 
+    async def channel_history(self, gid, name, *, limit=None, recorded=False):
+        return []
+
+    async def node_call(self, name, args=None, **_where):
+        self.calls.append((name, args))
+
     async def get_graph(self, gid):
         for g in self._graphs:
             if g.graph_id == gid:

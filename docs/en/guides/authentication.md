@@ -104,7 +104,8 @@ never appear in ``/proc/<pid>/environ``.
 ## Requests from the internet
 
 Without a login, KT answers everybody who can reach it. A tunnel program on the same machine
-makes that everybody on the internet. So KT refuses (403) a request that carries the marks of
+makes that everybody on the internet. Only a login protects a KT that others can reach. As a
+safety net for one that has none, KT refuses (403) a request that carries the marks of
 a tunnel or public proxy, such as a public host name, unless one of these is set:
 
 - a host token

@@ -335,7 +335,7 @@ class TestTheBudget:
                 await turn(provider)
 
         task = asyncio.create_task(run())
-        await asyncio.wait_for(waiting.wait(), 2)
+        await asyncio.wait_for(waiting.wait(), 10)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

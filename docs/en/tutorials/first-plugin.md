@@ -85,6 +85,8 @@ Notes:
 - Add at the end, never before or into earlier messages: providers cache a
   conversation from its beginning, and everything behind a changed place is paid
   for again. The role is `user`, since `system` is read as part of the system prompt.
+  The note is part of this one request. For text the model should still see later,
+  use [`add_slip`](../reference/plugin-hooks.md).
 - `priority` is an int. Lower runs earlier, in `pre_*` and in `post_*` hooks.
 - The `[utc_injector]` prefix is a convention so you can see which
   plugin contributed what when you log messages.

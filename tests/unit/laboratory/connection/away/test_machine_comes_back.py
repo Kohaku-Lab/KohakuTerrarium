@@ -8,11 +8,13 @@ import asyncio
 import json
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
+from kohakuterrarium.api import node as api_node
 from kohakuterrarium.api.deps import (
     get_service,
     get_service_factory,
@@ -20,6 +22,11 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.routes.persistence import history, saved
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    bring_back,
+    missed_sessions,
+    try_now,
+)
 from kohakuterrarium.api.routes.persistence.viewer import subagents
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -27,13 +34,22 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     command,
     subagents as live_subagents,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
+    TypedInput,
+    send_input,
+)
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.machines.answers import _worker_session
+from kohakuterrarium.machines.answers import (
+    TerrariumSessionAdapter,
+    _worker_session,
+)
 from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terminal.ktui.remote.absence import absence_in
 from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.sessions.slow_opening import being_opened
@@ -452,3 +468,177 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
         await one.restart_worker()
         await asyncio.wait_for(looking, 20)
         assert seen == [away, back]
+
+
+@pytest.mark.parametrize("leaves", ["while it comes back", "while that is undone"])
+async def test_a_machine_that_leaves_again_is_not_brought_anything_any_more(
+    leaves, tmp_path, monkeypatch
+):
+    """What was begun for it cannot be undone there; nothing goes on for it either."""
+    taken_in, reached, goes_on = [], threading.Event(), threading.Event()
+    take_in, write = api_node.take_in, resume._persist_remote_workspace_meta
+
+    async def told_how_it_ends(service, node):
+        try:
+            await take_in(service, node)
+        except asyncio.CancelledError:
+            taken_in.append("cancelled")
+            raise
+        taken_in.append("whole")
+
+    def slow_write(*args, **kwargs):
+        reached.set()
+        goes_on.wait(20)
+        return write(*args, **kwargs)
+
+    def no_write(*_args, **_kwargs):
+        raise OSError("the disk is full")
+
+    async def slow_undoing(_adapter, _body):
+        reached.set()
+        await asyncio.to_thread(goes_on.wait, 20)
+        return {"ok": True}
+
+    monkeypatch.setattr(api_node, "take_in", told_how_it_ends)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        started = [
+            await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=name), on_node=where
+            )
+            for name, where in (("lead", "_host"), ("bay", "w1"))
+        ]
+        ends = [session.creatures[0]["creature_id"] for session in started]
+        await one.service.connect(*ends, channel="room")
+        copy = one.service.mirror.path_of(started[1].session_id)
+        await wait_until(copy.exists, timeout=10)
+        await one.leave()
+        is_undone = leaves == "while that is undone"
+        writes = no_write if is_undone else slow_write
+        monkeypatch.setattr(resume, "_persist_remote_workspace_meta", writes)
+        monkeypatch.setattr(
+            TerrariumSessionAdapter, "_op_rollback_resume", slow_undoing
+        )
+        try:
+            await one.restart_worker()
+            await wait_until(reached.is_set, timeout=10, what="the return of bay")
+            await one.leave()
+        finally:
+            goes_on.set()
+        await wait_until(lambda: len(taken_in) == 2, timeout=10, what="its end")
+        assert taken_in == ["whole", "cancelled"]
+
+
+@asynccontextmanager
+async def _one_copy_is_broken(tmp_path, monkeypatch, *, not_yet=False):
+    """A team of a creature here and two of a machine that is away, and one alone there;
+    the copy of one member, the first by its id, cannot be read, or ``not_yet``. The
+    sessions by role."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+
+        async def start(name, where="w1"):
+            session = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=name), on_node=where
+            )
+            return session.session_id, session.creatures[0]["creature_id"]
+
+        lead, alone = await start("lead", "_host"), await start("alone")
+        broken, whole = sorted([await start("bay"), await start("fern")])
+        for _, creature in (broken, whole):
+            await one.service.connect(lead[1], creature, channel="room")
+        mirror = one.service.mirror
+        copies = [mirror.path_of(sid) for sid, _ in (broken, whole, alone)]
+        await wait_until(lambda: all(copy.exists() for copy in copies), timeout=10)
+        await one.leave()
+        if not not_yet:
+            mirror.release(broken[0])
+            copies[0].write_bytes(b"broken" * 1000)
+        yield one, lead[0], alone[0], broken[0], whole[0]
+
+
+async def _team_of(one, lead):
+    """The creatures a page shows in the team of ``lead``, by their session."""
+    rows = (await one.http.get(f"/sessions/active/{lead}/creatures")).json()
+    return {row["graph_id"]: row for row in rows}
+
+
+async def test_a_copy_that_nobody_can_read_keeps_only_itself_away(
+    tmp_path, monkeypatch
+):
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch)
+    async with broken_copy as (one, lead, alone, broken, whole):
+        await one.restart_worker()
+
+        def back():
+            return {graph.graph_id for graph in one.engine.list_graphs()}
+
+        await wait_until(lambda: back() == {whole, alone}, timeout=10, what="both")
+        team = await _team_of(one, lead)
+        assert team.keys() == {lead, broken, whole}
+        assert "is damaged" in team[broken]["return_failed"]["error"]
+        assert "return_failed" not in team[whole]
+
+
+@pytest.mark.parametrize("broken_is", ["another", "the one asked for", "the one here"])
+async def test_a_team_opens_without_the_one_that_nobody_can_read(
+    tmp_path, monkeypatch, broken_is
+):
+    """The user opens it as the page does."""
+    monkeypatch.setenv("KT_AUTO_RESUME", "0")
+    here = broken_is == "the one here"
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch, not_yet=here)
+    async with broken_copy as (one, _lead, _alone, broken, _whole):
+        [store] = one.node.engine._session_stores.values()
+        saved = Path(store.path)
+        await one.restart_host()
+        if here:
+            saved.write_bytes(b"broken" * 1000)
+        copy = saved if here else one.service.mirror.path_of(broken)
+        name = broken if broken_is == "the one asked for" else saved.stem
+        await one.restart_worker()
+        check = await one.http.post(f"/sessions/{name}/resume/preflight", json={})
+        assert check.status_code == 200 and check.json()["ready"], check.text
+        members = [
+            {"sid": part["sid"], "on_node": part["on_node"]}
+            for part in check.json()["members"]
+        ]
+        # The page names the machine of the one it asks for.
+        asked = {"members": members} | ({"on_node": "w1"} if name == broken else {})
+        opened = await one.http.post(f"/sessions/{name}/resume", json=asked)
+        assert opened.status_code == 200, opened.text
+        rows = (await _team_of(one, opened.json()["instance_id"])).values()
+        [row] = [r for r in rows if "return_failed" in r]
+        assert row["return_failed"]["path"] == str(copy)
+        # A terminal promises a message only to one whose machine takes it later.
+        hint = absence_in(row).input_hint(row["name"])
+        assert ("not reachable" in hint) is here
+        # The page shows the reason in its own language.
+        said = row["return_failed"]["said"]
+        assert "已損壞" in said["zh-TW"] and copy.name in said["zh-TW"]
+        [place] = missed_sessions(one.service)
+        why = await try_now(one.service, place)
+        assert why is not None and "damaged" in why.error
+        if here:
+            # A message for one of this computer is not kept: nothing brings it there.
+            words, sid = TypedInput(content="Hi", event_id="1"), opened.json()
+            with pytest.raises(HTTPException) as refused:
+                await send_input(
+                    sid["instance_id"], saved.stem, words, one.service, None
+                )
+            assert refused.value.detail == why.error
+        assert len(one.engine.list_graphs()) + len(one.node.engine.list_graphs()) == 2
+
+
+async def test_a_copy_that_nobody_can_read_does_not_part_a_team(tmp_path, monkeypatch):
+    """The server starts again while the machine is still away."""
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch)
+    async with broken_copy as (one, lead, _alone, broken, whole):
+        [store] = one.node.engine._session_stores.values()
+        saved = Path(store.path)
+        await one.restart_host()
+        await resume_session(one.service, saved, restore_runs=False)
+        await bring_back(one.service, saved)
+        team = await _team_of(one, lead)
+        assert {sid for sid, row in team.items() if "away_since" in row} == {
+            broken,
+            whole,
+        }

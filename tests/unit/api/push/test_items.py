@@ -34,8 +34,8 @@ def _turn(state: str, ended: str = LATER, **more) -> dict:
     [
         (_turn("completed"), ASKED, "", "completed"),
         (_turn("failed"), ASKED, "", "failed"),
-        # It goes on, or was never asked for by a person.
-        (_turn("running", ""), ASKED, "", None),
+        # It runs, waits, or was never asked for by a person.
+        (_turn("running", ""), ASKED, "", "running"),
         (_turn("waiting", ""), ASKED, "", None),
         (_turn("completed"), None, "", None),
         # The end is that of an older turn; the new one has only just begun.
@@ -52,6 +52,29 @@ def test_the_end_of_a_turn_that_a_person_asked_for(turn, asked, before, how):
     assert [item.how for item in read.items.values()] == ([how] if how else [])
     # What a person asked for stays known until that turn has ended.
     assert read.asked == ({"s": asked or before} if asked or before else {})
+
+
+@pytest.mark.parametrize(
+    "who, asked_later, state, asks",
+    [
+        # The turn put a question to the user and rests: the question says it all.
+        ("ann", 290, "completed", {"waits": False, "ended": True}),
+        # The question is of an earlier turn, so that the end of this one is news.
+        ("ann", -5, "completed", {"waits": False, "ended": False}),
+        # She asked and went on with her work, or somebody else asks: the result is news.
+        ("ann", 60, "completed", {"waits": False, "ended": False}),
+        ("bob", 290, "completed", {"waits": False, "ended": False}),
+        ("ann", 290, "running", {"waits": False, "works": False}),
+    ],
+)
+def test_a_turn_that_ended_with_a_question_is_told_by_it(who, asked_later, state, asks):
+    at = datetime.fromisoformat(ASKED).timestamp() + asked_later
+    question = {"id": "q", "creature": who, "wait": False, "asked_at": at}
+    read = read_items(
+        [_row(turn=_turn(state), asked_at=ASKED, questions=[question])], {}
+    )
+    assert {item.kind: item.asks for item in read.items.values()} == asks
+    assert read.asked == {"s": ASKED}
 
 
 def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_unclear():
@@ -89,6 +112,9 @@ def test_what_one_restart_cut_off_is_one_notification_for_all_sessions():
     crashed = {**words, "crashedBody": "{target} ended", "crashedMany": "{n} ended"}
     assert told(crash, crashed)["body"] == "2 ended"
     assert told(crash[:1], crashed)["body"].endswith("bob ended")
+    gone = [_row(id="s", cut_off=[{**cut, "unexpected": True}])]
+    ended = {**crashed, "endedBody": "{target}: KT ended"}
+    assert told(gone, ended)["body"].endswith("bob: KT ended")
     # A device that signed up before these words were there is told all the same.
     assert told(rows[:1], {"waitingBody": "{target} waits"})["body"].endswith("waits")
 
@@ -194,3 +220,60 @@ def test_a_copy_is_told_until_it_is_seen_and_leads_to_itself(more, place):
         message = json.loads(opening(item, _device(words)))
         assert (message["title"], message["body"]) == (title, "Shed")
         assert (message["place"], message["asks"]) == (place, "")
+
+
+def test_a_notification_says_the_words_of_an_answer_without_its_marks():
+    row = _row(title="", preview="Plan **the** line", turn=_turn("completed"))
+    (item,) = read_items([row], {"s": ASKED}).items.values()
+    words = {"completedTitle": "Done", "completedBodySummary": "{target}: {summary}"}
+    answer = "## Plan\n\n| Line | Stops |\n|---|---|\n| **North** | 6 |"
+    text = opening(item, _device(words, preview=True), answer).decode()
+    assert "Plan the line · ann: Plan Line Stops North 6" in text
+
+
+def _asked(**given) -> dict:
+    one = {"id": "q_0a1b2c-1", "creature": "ann", "text": "Which colour?", **given}
+    row = _row(questions=[one])
+    (item,) = read_items([row], {}).items.values()
+    return item
+
+
+def _message(item, **wants) -> dict:
+    device = _device({"allowTool": "Allow {tool}?"}, answers=True, **wants)
+    packed = opening(item, device)
+    # What a push service takes, less the seal.
+    assert len(packed) <= 3993
+    return json.loads(packed)
+
+
+def test_a_question_comes_with_its_options_and_where_the_answer_goes():
+    long = [{"id": str(n), "label": "\u8272" * 80} for n in range(1, 31)]
+    item = _asked(text="\u8272" * 400, choices=long)
+    message = _message(item, preview=True)
+    options, ask = message["ask"]["options"], message["ask"]
+    assert ask["to"] == "api/sessions/saved/questions/q_0a1b2c-1/answer"
+    assert ask["more"] and 5 < len(options) < 30 and options[0][0] == "1"
+    few = _message(_asked(choices=[{"id": "1", "label": "Blue"}]), preview=True)
+    assert few["ask"]["options"] == [["1", "Blue"]] and "more" not in few["ask"]
+    # A device that shows no words cannot offer them as buttons.
+    assert "says" not in _message(item) and "ask" not in _message(item)
+    # A browser gets the message it knows.
+    assert "ask" not in json.loads(opening(item, _device({}, preview=True)))
+
+
+@pytest.mark.parametrize("given", [{"tool": "bash"}, {}])
+def test_what_is_decided_in_kt_has_no_answer_on_a_notification(given):
+    assert "ask" not in _message(_asked(**given), preview=True)
+
+
+def test_the_end_of_a_turn_takes_the_place_of_that_it_runs():
+    def told(turn):
+        row = _row(turn=turn, asked_at=ASKED)
+        (item,) = read_items([row], {}).items.values()
+        return item, _message(item)
+
+    (runs, before), (ended, after) = told(_turn("running", "")), told(
+        _turn("completed")
+    )
+    assert runs.id != ended.id and before["tag"] == after["tag"]
+    assert before["at"] == datetime.fromisoformat(ASKED).timestamp()

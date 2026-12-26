@@ -39,7 +39,7 @@
 
       <div v-else-if="rollup.turns.length" class="relative" :style="{ height: `${totalSize}px` }">
         <div v-for="vRow in virtualRows" :key="vRow.key" :data-index="vRow.index" :ref="measureRow" class="absolute top-0 left-0 w-full pb-1.5" :style="{ transform: `translateY(${vRow.start}px)` }">
-          <TraceTurnGroup :turn="displayedTurns[vRow.index]" :agent="rollup.agent" :session-name="detail.name" :expanded="expandedTurns.has(displayedTurns[vRow.index].turn_index)" :filters="filters" :live-events="liveEventsObjects" :selected-event-id="selectedEventId" :focus-event-ids="focusEventIds" :jump-event-id="jumpIdFor(displayedTurns[vRow.index].turn_index)" :jump-member="jumpMemberFor(displayedTurns[vRow.index].turn_index)" @toggle="onToggle" @select-event="onSelectEvent" @matches="onTurnMatches" @jumped="onJumped" />
+          <TraceTurnGroup :turn="displayedTurns[vRow.index]" :agent="rollup.agent" :agent-label="detail.labelOf(rollup.agent)" :session-name="detail.name" :expanded="expandedTurns.has(displayedTurns[vRow.index].turn_index)" :filters="filters" :live-events="liveEventsObjects" :selected-event-id="selectedEventId" :focus-event-ids="focusEventIds" :jump-event-id="jumpIdFor(displayedTurns[vRow.index].turn_index)" :jump-member="jumpMemberFor(displayedTurns[vRow.index].turn_index)" @toggle="onToggle" @select-event="onSelectEvent" @matches="onTurnMatches" @jumped="onJumped" />
         </div>
       </div>
     </div>
@@ -47,7 +47,7 @@
     <!-- Event detail drawer -->
     <el-drawer v-model="detailOpen" :title="t('sessionViewer.detail.title')" direction="rtl" size="40%" :modal="false" :destroy-on-close="false">
       <div class="h-full min-h-0 flex flex-col">
-        <SubagentConversationPanel v-if="conversationRef" :session-id="conversationSessionId" :parent="conversationRef.parent" :job-id="conversationRef.jobId" :name="conversationRef.name" :run="conversationRef.run" :live="false" fill show-back @back="onCloseConversation" />
+        <SubagentConversationPanel v-if="conversationRef" :session-id="conversationSessionId" :parent="conversationRef.parent" :speaker="detail.labelOf(conversationRef.parent)" :job-id="conversationRef.jobId" :name="conversationRef.name" :run="conversationRef.run" :live="false" fill show-back @back="onCloseConversation" />
         <TraceEventDetail v-else :event="selectedEvent" :parent-agent="rollup.agent || filters.agent" :completed-job-ids="completedJobIds" @open-conversation="onOpenSubagent" />
       </div>
     </el-drawer>
@@ -187,7 +187,7 @@ const completedJobIds = computed(() => {
   return ids
 })
 
-const agents = computed(() => detail.agents || [])
+const agents = computed(() => [...(detail.agents || []), ...(detail.beside || []).map((run) => run.id)])
 
 const liveEvents = liveStream.events
 const newSinceLastClear = liveStream.newSinceLastClear
@@ -406,6 +406,16 @@ watch(
     rollupGeneration = rollup.loadGeneration
     timeline.load(detail.name, agent)
     timelineGeneration = timeline.loadGeneration
+  },
+  { immediate: true },
+)
+
+watch(
+  () => detail.traceOf,
+  (agent) => {
+    if (!agent) return
+    filterModel.value = { ...filters.value, agent }
+    detail.traceOf = ""
   },
   { immediate: true },
 )

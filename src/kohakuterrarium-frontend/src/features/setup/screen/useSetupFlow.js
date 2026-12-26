@@ -8,7 +8,7 @@
 import { computed, onScopeDispose, ref, watch } from "vue"
 
 import { useGemsStore } from "@/state/gems/gems"
-import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/lessons"
+import { chooseWay, kept, loadKept } from "@/features/pointing/lessons/kept"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
 import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
@@ -142,18 +142,18 @@ export function useSetupFlow({ again = false } = {}) {
 
   function act(action, value) {
     if (action === "other_way") return attemptOver()
-    if (action === "sign_in_here") {
-      attemptOver()
-      return search()
-    }
+    if (action === "sign_in_here") return attemptOver()
     if (action === "demo") return tutorial({ demo: true })
     if (action === "open_settings_file") return openSettingsSection("storage")
     return attempt.run(changed(attempt.request.value, action, value))
   }
 
   function attemptOver() {
+    const kind = attempt.request.value?.kind
     attempt.cancel()
     attempt.request.value = null
+    // Its package may be here by now, or its login gone.
+    if (kind === "program") return search()
   }
 
   const byCode = () => attempt.run({ ...attempt.request.value, same_computer: false })

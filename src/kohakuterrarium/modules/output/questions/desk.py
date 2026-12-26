@@ -21,6 +21,7 @@ from kohakuterrarium.modules.output.questions.model import (
     may_answer_hint,
     named,
     read_answer,
+    short_answers,
     split_version_id,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -44,6 +45,12 @@ class OpenQuestion:
     @property
     def question_id(self) -> str:
         return split_version_id(self.id)[0]
+
+
+def _choices(question: OpenQuestion) -> dict[str, Any]:
+    """What its row says of how it can be answered without its card."""
+    choices = short_answers(question.id, question.spec)
+    return {} if choices is None else {"choices": choices}
 
 
 @dataclass
@@ -87,6 +94,8 @@ class QuestionDesk:
         self.sent_back = False
         # Gives the creature a message under an id; set by who hosts it.
         self.deliver: Callable[[str, str], Any] = self._inject
+        # Hears how a question was answered, by the action; None when that is taken back.
+        self.on_answer: Callable[[OpenQuestion, str | None], None] | None = None
         # Whether the asker sits outside KT and reads messages only, no slips.
         self.outside = False
         # How it says that words of the user answered the question ``{id}``.
@@ -183,6 +192,7 @@ class QuestionDesk:
                 "wait": self._waits(one.id),
                 "asked_at": self._time_of(one),
                 **({"for_user": True} if is_proposal(one.spec) else {}),
+                **_choices(one),
                 **({"said": self._said[one.id]} if one.id in self._said else {}),
             }
             for one in found
@@ -286,6 +296,7 @@ class QuestionDesk:
     def note_answer(self, question: OpenQuestion, reply: UIReply) -> None:
         """Let the calls of a pressed yes run once each, those of an older one no more."""
         self._over(question)
+        self._tell_answer(question, reply.action_id)
         if reply.action_id == YES:
             entries, pairs = question.spec.get("then") or (), sorted(question.pairs)
             self._granted += [
@@ -293,6 +304,14 @@ class QuestionDesk:
                 for index, entry in enumerate(entries)
             ]
             self._keep_grants()
+
+    def _tell_answer(self, question: OpenQuestion, action_id: str | None) -> None:
+        if self.on_answer is None:
+            return
+        try:
+            self.on_answer(question, action_id)
+        except Exception as exc:  # noqa: BLE001 - the answer itself has arrived
+            logger.warning("Nobody else was told of an answer", error=str(exc))
 
     def settle(self, question: OpenQuestion, said: str) -> None:
         """End a question that was answered in the conversation."""
@@ -320,6 +339,7 @@ class QuestionDesk:
         if question is None:
             return
         self._void(question.question_id)
+        self._tell_answer(question, None)
         self._widgets.closed_interactions.pop(question.id, None)
         self._recent[question.id] = question
         event = OutputEvent(

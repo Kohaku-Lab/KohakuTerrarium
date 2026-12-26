@@ -9,6 +9,7 @@ import { useInstancesStore } from "@/state/sessions/instances"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { addApi } from "@/state/sessions/adding/runAddPlan"
 import { configAPI } from "@/platform/api/api"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 vi.mock("@/features/connect/programsApi", () => ({
   programsAPI: { list: vi.fn(), prepare: vi.fn() },
@@ -19,6 +20,15 @@ vi.mock("@/features/symbionts/api", () => ({
 vi.mock("@/features/symbionts/guests/guestsApi", async (original) => ({
   ...(await original()),
   guestsAPI: { list: vi.fn(async () => ({ guests: [], invitations: [] })), invite: vi.fn() },
+}))
+
+const wire = vi.hoisted(() => ({ requests: [], scripts: [] }))
+vi.mock("@/state/setup/setupApi", () => ({
+  setupAPI: {},
+  async *connectEvents(request) {
+    wire.requests.push(request)
+    yield* wire.scripts.shift()
+  },
 }))
 
 const SESSION = {
@@ -49,6 +59,19 @@ const PREPARED = {
   model: "claude-code/opus",
 }
 
+const said = (text) => ({ text })
+const DONE = { type: "done", creature: "", text: said("Claude Code is connected.") }
+const NO_PACKAGE = {
+  type: "problem",
+  problem: {
+    id: "package_install",
+    title: said("Not installed"),
+    cause: said("No network"),
+    actions: [{ id: "retry", label: "Try again" }],
+  },
+}
+const UNFINISHED = { installs: true, package: "kt-claude-code", button: "Install it and use it" }
+
 let wrapper
 const part = (id) => wrapper.find(`[data-test="${id}"]`)
 
@@ -63,6 +86,7 @@ async function pick(program) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  wire.requests.length = wire.scripts.length = 0
   const instances = useInstancesStore()
   instances.list = [SESSION]
   vi.spyOn(instances, "fetchAll").mockResolvedValue()
@@ -135,6 +159,34 @@ it("opens with the program that was offered, once", async () => {
   expect(part("program-use").exists()).toBe(false)
 })
 
+it("finishes a signed-in program without its package at the one press that opened it", async () => {
+  programsAPI.list.mockResolvedValue([row("claude-code", UNFINISHED)])
+  wire.scripts.push([NO_PACKAGE], [DONE])
+  await open({ start: "creature", program: "claude-code" })
+  expect(part("program-claude-code").text()).toContain("No network")
+  expect(programsAPI.prepare).not.toHaveBeenCalled()
+  await part("setup-act-retry").trigger("click")
+  await flushPromises()
+  expect(part("program-connected").text()).toBe("Claude Code is connected.")
+  expect(part("program-add").exists()).toBe(true)
+  // What KT begins with stays as it is.
+  const wanted = { kind: "program", provider: "claude-code", beside: true }
+  expect(wire.requests).toMatchObject([wanted, wanted])
+})
+
+it("goes on by itself once the program is signed in", async () => {
+  const steps = { usable: false, command: "claude auth login", package: "kt-claude-code" }
+  programsAPI.list.mockResolvedValue([row("claude-code", steps)])
+  await open({ start: "creature" })
+  await pick("claude-code")
+  programsAPI.list.mockResolvedValue([row("claude-code", UNFINISHED)])
+  wire.scripts.push([DONE])
+  await part("setup-look").trigger("click")
+  await flushPromises()
+  expect(part("program-connected").exists()).toBe(true)
+  expect(wire.requests).toHaveLength(1)
+})
+
 it("leads from a phone to the KT of a computer", async () => {
   const far = row("agy", { usable: false, elsewhere: true, how: "On the computer", command: "" })
   programsAPI.list.mockResolvedValue([far])
@@ -155,6 +207,11 @@ it("asks which session it is about where there is none, and invites into that on
   await flushPromises()
   await part("invite-create").trigger("click")
   expect(guestsAPI.invite.mock.calls[0][0]).toBe("g1")
+  wrapper.findComponent({ name: "InvitePanel" }).vm.$emit("talk", { name: "claude" })
+  const tabs = useTabsStore()
+  expect(tabs.byId["attach:g1"].initialTab).toBe("claude")
+  expect(tabs.takeWantedChat("g1").conversation).toBe("claude")
+  expect(wrapper.emitted("opened")).toHaveLength(1)
   await part("connect-manage").setValue()
   expect(part("connect-session-choice").exists()).toBe(false)
   await part("invite-create").trigger("click")

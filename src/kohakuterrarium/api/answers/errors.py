@@ -27,6 +27,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
 )
 from kohakuterrarium.modules.chat_app.base import ChatRefused
+from kohakuterrarium.session.reasons import said_in_all
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveError,
@@ -40,7 +41,6 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fetching.errors import UnreachableError
 from kohakuterrarium.utils.file.computer import (
     FULL,
@@ -51,11 +51,6 @@ from kohakuterrarium.utils.file.computer import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
-open_in_all_languages = deferred(
-    "kohakuterrarium.session.occupancy.open_words:in_all_languages"
-)
 
 # Errors whose answer says more than a text.
 _WITH_CODE = (
@@ -73,6 +68,7 @@ _UNANSWERED_STATUS = {
     unanswered.START_SLOW: 504,
     unanswered.ADD_SLOW: 504,
     unanswered.STARTING: 503,
+    unanswered.AWAY: 503,
 }
 
 _FILE_ERROR_STATUS = {
@@ -116,14 +112,9 @@ def kt_error_status(exc: KTError) -> int:
     return 500
 
 
-def said_in_all(text: str) -> dict[str, str]:
-    """``text``, a reason in English, in every language of the page; empty without one."""
-    return in_all_languages(text) or open_in_all_languages(text)
-
-
 def _content(detail: Any) -> dict[str, Any]:
     """The body of a refusal: ``detail`` in English, and ``said`` for a config error or a
-    session that is open elsewhere.
+    session that is open elsewhere or damaged.
 
     ``said`` maps each language of the page to the same sentence.
     """

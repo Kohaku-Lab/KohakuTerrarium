@@ -1,12 +1,18 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.tracking`."""
 
+import asyncio
+
+import pytest
+
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.session_summary import save_settings
-from kohakuterrarium.studio.sessions.lifecycle import start_creature
+from kohakuterrarium.studio.sessions.lifecycle import start_creature, stop_session
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.sources import LLM_MARKER
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.waiting import wait_until
 
 
 class _Keyed(ScriptedLLM):
@@ -102,3 +108,39 @@ async def test_a_summary_is_written_with_the_key_saved_since(
         assert read_summary(store)["text"] == "The notes are written"
     finally:
         await engine.shutdown()
+
+
+@pytest.mark.parametrize("ends_by", ["closing KT", "ending the session"])
+async def test_a_summary_under_way_counts_whatever_becomes_of_the_session(
+    tmp_path, scripted, creature_dir, monkeypatch, ends_by
+):
+    """The service charges for it; the user would read a sum that is too small."""
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    save_settings({"source": "llm", "every_n_turns": 1})
+    usage = {"prompt_tokens": 700, "completion_tokens": 7, "total_tokens": 707}
+    entry = ScriptEntry("Release notes", usage=usage, delay_per_chunk=60)
+    writer = ScriptedLLM([entry])
+    monkeypatch.setattr(tracking, "summary_llm", lambda *_: writer)
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    try:
+        session = await start_creature(service, config_path=str(creature_dir))
+        cid = session.creatures[0]["creature_id"]
+        path = engine._session_stores[session.session_id].path
+        await _chat(service, cid, "Draft the release notes")
+        await wait_until(lambda: writer.call_count, what="the summary to be asked for")
+        if ends_by == "ending the session":
+            await stop_session(service, session.session_id)
+    finally:
+        await asyncio.wait_for(engine.shutdown(), 20)
+    store = SessionStore.open_to_read(path)
+    rows = [
+        event
+        for agent in store.discover_agents_from_events()
+        for event in store.get_events(agent)
+        if event["type"] == "subagent_token_usage"
+    ]
+    store.close()
+    assert [(one["name"], one["prompt_tokens"]) for one in rows] == [
+        (tracking.ROLE, 700)
+    ]

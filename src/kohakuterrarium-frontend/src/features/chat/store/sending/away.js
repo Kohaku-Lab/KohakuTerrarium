@@ -11,6 +11,7 @@
  * These actions are mixed into the chat store.
  */
 
+import { isUnreadHere } from "@/state/machines/absent"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -27,6 +28,11 @@ export const awayActions = {
   /** Whom the chat of `tab` waits for: a machine, a creature that did not come back, or "". */
   machineAwayAt(tab) {
     return this.awayMachine || this.awayByTab[tab] || ""
+  },
+
+  /** Whether nothing reaches the creature of `tab`: no machine keeps a message for it. */
+  isUnreadAt(tab) {
+    return this.unreadTabs.includes(tab)
   },
 
   /** The machine the creature of `tab` runs on, when that is another one than the server; else "". */
@@ -58,10 +64,12 @@ export const awayActions = {
   _noteAway(instance) {
     const away = {}
     const present = {}
+    const unread = []
     for (const c of instance.creatures || []) {
       const tab = c.name === this._rootSourceName ? "root" : c.name
       if (c.status === "away") away[tab] = c.notBack ? c.name : c.home_node
       else present[tab] = c.home_node || "_host"
+      if (isUnreadHere(c)) unread.push(tab)
     }
     const before = this.awayByTab
     if (instance.creatures?.length) {
@@ -69,6 +77,7 @@ export const awayActions = {
       this.tabsLeft = [...new Set(known)].filter((tab) => !away[tab] && !present[tab])
     }
     this.awayByTab = away
+    this.unreadTabs = unread
     this._machineByTab = present
     // A machine that comes back is not on a connection from before.
     const there = Object.values(present)
@@ -276,7 +285,9 @@ export const awayActions = {
         !this.machineAwayAt(tab) && rows.some((row) => row.waitsFor && !row.undelivered),
     )
     const due = [...(this._answers?.values() || [])].some(
-      ({ tab, held, answer }) => !answer.ended && !!held !== !!this.machineAwayAt(tab),
+      ({ tab, held, answer }) =>
+        !answer.ended &&
+        (!!held !== !!this.machineAwayAt(tab) || (!held && this._isOffSocket(tab))),
     )
     if (!rests && !due) return
     this._reviewTimer = setTimeout(() => void this._reviewWaiting(), ASK_AGAIN_MS)

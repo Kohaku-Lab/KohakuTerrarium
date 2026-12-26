@@ -3,7 +3,7 @@
 import api from "@/platform/api/api"
 
 export const auditAPI = {
-  /** `{ findings, silent }`; a finding's `node` is empty for the host itself. */
+  /** `{ findings, silent, coming }`; a finding's `node` is empty for the host itself. */
   async read() {
     return (await api.get("/audit")).data
   },

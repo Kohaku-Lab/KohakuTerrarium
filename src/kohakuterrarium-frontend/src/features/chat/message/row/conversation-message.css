@@ -48,7 +48,7 @@
 
 /* A row is laid out and painted by itself, so rows that come above it only move it. What lies
    over the whole page takes its row out of this while it is open. */
-.kt-conversation-row:not(:has(.ktui-gallery-zoom, .app-frame-max)) {
+.kt-conversation-row:not(:has(.app-frame-max)) {
   contain: layout style;
 }
 
@@ -271,7 +271,7 @@
   height: 0.375rem;
   border-radius: 999px;
   background: var(--kt-conversation-warning);
-  animation: kt-conversation-pulse 1.5s steps(22, jump-none) infinite;
+  animation: kt-conversation-pulse calc(44s / 30) steps(22, jump-none) infinite;
 }
 
 .kt-conversation-compact__label {
@@ -403,7 +403,7 @@
 
 @supports (max-width: 65cqw) {
   .kt-conversation-image {
-    max-width: 65cqw;
+    max-width: min(100%, 65cqw);
     max-height: 50cqh;
   }
 }

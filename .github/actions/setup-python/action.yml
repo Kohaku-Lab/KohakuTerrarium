@@ -1,0 +1,31 @@
+name: Set up Python
+description: Python of a version, on GitHub's machines and on a Mac of our own.
+
+inputs:
+  python-version:
+    description: The version, such as 3.13.
+    default: "3.13"
+
+runs:
+  using: composite
+  steps:
+    - if: runner.environment != 'self-hosted'
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    # On macOS actions/setup-python knows only /Users/runner, which GitHub's Macs have.
+    - if: runner.environment == 'self-hosted'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.python-version }}
+      run: |
+        for at in "$RUNNER_TOOL_CACHE/Python/$VERSION".*/arm64; do
+          if [ -x "$at/bin/python" ]; then
+            echo "$at/bin" >> "$GITHUB_PATH"
+            echo "pythonLocation=$at" >> "$GITHUB_ENV"
+            "$at/bin/python" --version
+            exit 0
+          fi
+        done
+        echo "::error::no Python $VERSION in $RUNNER_TOOL_CACHE"
+        exit 1

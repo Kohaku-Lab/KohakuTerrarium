@@ -5,11 +5,12 @@
  *   after timeoutMs (default 6s). Level: info | warn | error | ok.
  *   actions: [{label, run}], the buttons of the toast; each closes it.
  *   onClose() runs once when the toast goes, after the action that closed it.
+ *   until() is a getter: the toast goes as soon as it is true.
  * - dismiss(id) removes a toast (but keeps it in history).
  */
 
 import { defineStore } from "pinia"
-import { ref } from "vue"
+import { effectScope, ref, watch } from "vue"
 
 const DEFAULT_TIMEOUT = 6000
 const HISTORY_LIMIT = 200
@@ -27,6 +28,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     actions = [],
     timeoutMs = DEFAULT_TIMEOUT,
     onClose = null,
+    until = null,
   } = {}) {
     const id = `n${nextId++}`
     const entry = {
@@ -43,7 +45,25 @@ export const useNotificationsStore = defineStore("notifications", () => {
     if (timeoutMs > 0) {
       setTimeout(() => dismiss(id), timeoutMs)
     }
+    if (until) dismissOnce(id, until)
     return id
+  }
+
+  // It outlives the component that said it.
+  function dismissOnce(id, until) {
+    const scope = effectScope(true)
+    const isOver = () => until() || !toasts.value.some((toast) => toast.id === id)
+    scope.run(() => {
+      watch(
+        isOver,
+        (over) => {
+          if (!over) return
+          dismiss(id)
+          queueMicrotask(() => scope.stop())
+        },
+        { immediate: true },
+      )
+    })
   }
 
   function dismiss(id) {

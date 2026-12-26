@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -205,14 +206,21 @@ def test_one_command_opens_a_temporary_address(endpoint):
 @pytest.mark.timeout(120)
 def test_a_saved_setup_stays_beside_a_temporary_run(endpoint):
     cli, store, settled = endpoint.cli, endpoint.store, endpoint.settled
+    url_in, ask = endpoint.url_in, endpoint.ask
     endpoint.install()
     # With a saved setup it is a run beside it, and the setup stays as it is.
     options = ("setup", "--non-interactive", "--port", free_port(), "--mode")
     assert cli(*options, "external", "--origin", "https://kt.example.com")[0] == 0
     saved = store.record_path.read_bytes()
-    code, said = cli("start", "--temporary", "--wait", "120")
+    with socket.socket() as other:
+        # Its port is taken by the time it wants to have it, and it takes another one.
+        other.bind(("127.0.0.1", store.load().port))
+        other.listen()
+        code, said = cli("start", "--temporary", "--wait", "120")
     assert code == 0 and store.load().secret not in said, said
-    assert not settled(lambda s: s["state"] == "ready")["restart_required"]
+    runs = settled(lambda s: s["state"] == "ready")
+    assert not runs["restart_required"] and runs["port"] != store.load().port
+    assert ask(url_in(said), "workspaces").status_code == 200
     assert store.record_path.read_bytes() == saved
     assert cli("url", "--configured")[1].startswith("https://kt.example.com/mcp/")
     assert cli("stop")[0] == 0
@@ -220,5 +228,5 @@ def test_a_saved_setup_stays_beside_a_temporary_run(endpoint):
     # Saved as the way in, it keeps its secret and gets its address at the start.
     assert cli(*options, "cloudflare-quick")[0] == 0
     code, said = cli("start", "--wait", "120")
-    assert code == 0 and store.load().secret in endpoint.url_in(said), said
+    assert code == 0 and store.load().secret in url_in(said), said
     assert not settled(lambda s: s["state"] == "ready")["restart_required"]

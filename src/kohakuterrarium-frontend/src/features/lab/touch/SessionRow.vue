@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''">
+  <div class="kt-row kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''">
     <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :aria-current="current ? 'page' : undefined" :data-test="`lab-session-${session.id}`" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
       <SessionJar :creatures="session.creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
@@ -30,6 +30,9 @@
             </span>
             <span v-if="machine" class="max-w-full truncate"
               >· <span data-test="lab-machine">{{ machine }}</span></span
+            >
+            <span v-if="row?.last_known?.length" class="max-w-full truncate"
+              >· <span data-test="lab-last-known">{{ t("machine.lastKnown") }}</span></span
             >
             <span v-if="row?.started_by" class="max-w-full truncate"
               >· <span data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></span

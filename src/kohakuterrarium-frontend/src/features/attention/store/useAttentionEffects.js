@@ -36,6 +36,7 @@ import {
 } from "@/platform/desktop/hostBridge"
 import { say } from "@/platform/device/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { plainLine } from "@/state/message/plainText"
 import { confirmWords } from "@/state/waiting/approval"
 import { openPlace, placeOf } from "@/features/places/places"
 import { useWaiting } from "@/features/waiting/useWaiting"
@@ -43,6 +44,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"
 const RUNG = "kt.attention.rung"
+const APP = "KohakuTerrarium"
 /** How much of a call is said with the question whether it may run. */
 const CALL_CHARS = 200
 const FOCUS_ATTENTION_EVENT = "kt:desktop-focus-attention"
@@ -67,7 +69,7 @@ export function useAttentionEffects() {
   const prefs = useAttentionPrefs()
   const shell = useShellSettings()
   const waiting = useWaiting()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   let unsubscribeEdges
   let unsubscribeAttention
   let desktopSurface = hasDesktopHost()
@@ -150,7 +152,7 @@ export function useAttentionEffects() {
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
     // An approval says its question in the language of the page.
-    const words = event.tool ? confirmWords(event, t).prompt : event.summary
+    const words = event.tool ? confirmWords(event, t).prompt : plainLine(event.summary)
     const summary = (prefs.state.notificationPreview && words) || ""
     const body = waiting
       ? summary
@@ -174,7 +176,7 @@ export function useAttentionEffects() {
     if (event.takesYes) labels.push(t("question.yes"), t("question.no"))
     const call = (event.tool && event.detail) || ""
     const begins = call.length > CALL_CHARS ? `${call.slice(0, CALL_CHARS)}…` : call
-    const text = [prompt || event.summary, begins].filter(Boolean).join("\n")
+    const text = [prompt || plainLine(event.summary), begins].filter(Boolean).join("\n")
     const asked = t("said.asks", { name: whoAsks(event), text })
     return labels.length ? `${asked}\n${t("said.answers", { list: labels.join(", ") })}` : asked
   }
@@ -331,6 +333,14 @@ export function useAttentionEffects() {
     playSound(event.kind)
   }
 
+  /** What the icon in the tray says when it is pointed at. */
+  function trayTip(overview) {
+    const parts = ["waiting", "failed", "running", "finished"]
+      .filter((part) => overview[part] > 0)
+      .map((part) => t(`tray.tip.${part}`, { n: overview[part] }))
+    return [APP, parts.join(t("tray.tip.and"))].filter(Boolean).join(" - ")
+  }
+
   function publishTrayBadge() {
     if (!inEditor() && (!desktopSurface || hostCapabilities?.trayBadge !== true)) return
     const overview = {
@@ -338,11 +348,12 @@ export function useAttentionEffects() {
       waiting: waiting.count.value,
       held: waiting.held.value,
     }
-    const key = JSON.stringify(overview)
+    const tip = trayTip(overview)
+    const key = JSON.stringify([overview, tip])
     if (key === lastBadge) return
     lastBadge = key
     if (inEditor()) tellEditor("status", { counts: overview })
-    else void setAttentionState(overview)
+    else void setAttentionState({ ...overview, tip })
   }
 
   /** What waits, also in the session on the screen; else what ended unseen. */
@@ -411,7 +422,7 @@ export function useAttentionEffects() {
     void audioContext?.close?.().catch(() => {})
   })
 
-  watch([() => prefs.state.faviconBadge, waiting.count, waiting.held], updateFavicon)
+  watch([() => prefs.state.faviconBadge, waiting.count, waiting.held, locale], updateFavicon)
   watch(waiting.all, clearAnswered)
 }
 

@@ -5,6 +5,7 @@ requires the lab host transport to be listening in ``lab-host`` mode. Neither
 route performs disk or LLM I/O so infrastructure can poll them frequently.
 """
 
+import os
 from typing import Any
 
 from fastapi import Request
@@ -17,11 +18,17 @@ router = Router()
 
 
 @router.get("/healthz")
-async def healthz() -> dict[str, str]:
-    """Liveness: process is up and serving HTTP; ``model`` tells a scripted server."""
+async def healthz(process: int = 0) -> dict[str, str]:
+    """Liveness: process is up and serving HTTP; ``model`` tells a scripted server.
+
+    ``process`` comes back when it is the server's own, or the one that started it.
+    """
+    said = {"status": "ok"}
     if scripted_models():
-        return {"status": "ok", "model": "scripted"}
-    return {"status": "ok"}
+        said["model"] = "scripted"
+    if process and process in (os.getpid(), os.getppid()):
+        said["process"] = str(process)
+    return said
 
 
 @router.get("/readyz")

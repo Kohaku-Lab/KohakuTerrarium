@@ -104,14 +104,18 @@ async def end_symbiont(
     symbionts: AccountManagers = Depends(get_symbionts),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Take back an invitation or a key; its timeline is kept."""
+    """Take back an invitation or a key; its timeline is kept.
+
+    One that is gone already is removed too.
+    """
     links = await asyncio.to_thread(_links_of, request, user)
     has_key = symbiont_id in {link.guest_id for link in links}
     if has_key:
         await asyncio.to_thread(LinkKeys().forget, symbiont_id)
     seated = await symbionts.ask("dismiss", symbiont_id=symbiont_id)
     if not seated and not has_key:
-        raise NotFoundError(f"There is no Symbiont {symbiont_id!r}")
+        if not await asyncio.to_thread(LinkKeys().is_gone, symbiont_id):
+            raise NotFoundError("That Symbiont does not manage this KT.")
     return {"removed": symbiont_id}
 
 

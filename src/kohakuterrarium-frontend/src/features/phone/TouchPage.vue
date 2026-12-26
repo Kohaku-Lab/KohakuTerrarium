@@ -1,6 +1,6 @@
 <template>
   <div ref="pageEl" role="region" :aria-label="title || null" class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
-    <TouchHeader v-if="header" :title="title" :sub="sub" :pill-except="pillExcept" @back="$emit('back')">
+    <TouchHeader v-if="header" v-show="!cramped" :title="title" :sub="sub" :pill-except="pillExcept" @back="$emit('back')">
       <template v-if="$slots.title" #title><slot name="title" /></template>
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     </TouchHeader>
@@ -14,6 +14,7 @@ import { inject, ref } from "vue"
 import { useLayer } from "@/design/dom/useLayer"
 import { LAYER_Z } from "@/design/sheet/layerZ"
 import TouchHeader from "@/features/phone/TouchHeader.vue"
+import { useCramped } from "@/features/phone/useCramped"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useOpeningTap } from "@/platform/navigation/useOpeningTap"
 
@@ -29,6 +30,7 @@ defineProps({
 const emit = defineEmits(["back"])
 const z = inject(LAYER_Z, null)
 const onClick = useOpeningTap()
+const cramped = useCramped()
 useBackClose(() => emit("back"))
 const pageEl = ref(null)
 useLayer(pageEl, { page: true, beside: "[data-beside-pages]" })

@@ -30,6 +30,7 @@ import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** One line to copy that brings another machine in, while they may join. */
 const { t } = useI18n()
@@ -39,11 +40,9 @@ const auth = useAuthStore()
 const admin = useAdminStore()
 /** The other people a machine may be for; only an administrator has them. */
 const others = computed(() => (auth.isAdmin ? admin.users.filter((user) => user.is_active && user.id !== auth.currentUser.id) : []))
-watch(
-  () => auth.isAdmin,
-  (is) => is && admin.fetchUsers().catch(() => {}),
-  { immediate: true },
-)
+const readPeople = () => auth.isAdmin && admin.fetchUsers().catch(() => {})
+watch(() => auth.isAdmin, readPeople, { immediate: true })
+useServerChanged(["accounts"], readPeople)
 const reachesOut = computed(() => joinEncryption(joining.address) === "unencrypted")
 
 async function ask() {

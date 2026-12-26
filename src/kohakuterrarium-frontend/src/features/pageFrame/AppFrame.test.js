@@ -70,6 +70,39 @@ describe("AppFrame", () => {
     w.unmount()
   })
 
+  it("saves a file of KT from the app of a phone only when the user pressed in the page", async () => {
+    const saved = []
+    window.KohakuBridge = { place: () => "{}" }
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      saved.push(this.getAttribute("href"))
+    })
+    const w = mount(AppFrame, {
+      props: { widget: widget({ html: "<p>Tea</p>" }), host: host() },
+      attachTo: document.body,
+    })
+    try {
+      await flushPromises()
+      const frame = w.get('[data-test="app-frame-iframe"]')
+      // The browser view of the app would save what the frame leads itself to.
+      expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms")
+      const url = `${window.location.origin}/api/sessions/s/viewer/export`
+      const data = { jsonrpc: "2.0", method: "kt/openLink", params: { url } }
+      const ask = () =>
+        window.dispatchEvent(
+          new MessageEvent("message", { data, source: frame.element.contentWindow }),
+        )
+      ask()
+      expect(saved).toEqual([])
+      await frame.trigger("focus")
+      ask()
+      expect(saved).toEqual([url])
+    } finally {
+      w.unmount()
+      click.mockRestore()
+      delete window.KohakuBridge
+    }
+  })
+
   it("loads a stored document through the API client", async () => {
     api.get.mockResolvedValue({ data: "<p>stored</p>" })
     const w = mount(AppFrame, {

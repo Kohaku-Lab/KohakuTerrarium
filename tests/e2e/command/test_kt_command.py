@@ -11,6 +11,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from functools import partial
 
@@ -20,6 +21,7 @@ from websockets.sync.client import connect
 
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
+from tests.helpers.network.broken_off import break_off
 from tests.helpers.packages.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -265,6 +267,22 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
     try:
         assert late and not kept.exists()
         assert answers_saved() == [*before, late]
+        # The button of the page that starts it anew, as after an update.
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as http:
+
+            def process() -> int:
+                try:
+                    about = http.get("/api/catalog/server-info/diagnostics").json()
+                except httpx.HTTPError:
+                    return 0
+                return about["daemon"]["pid"]
+
+            first = process()
+            assert http.post("/api/app/restart").json() == {"ok": True}
+            wait_until_sync(
+                lambda: process() not in (0, first), what="the new server", timeout=90
+            )
+        assert str(port) in said("serve", "status")
     finally:
         assert str(saved) not in said("serve", "stop")
     with pytest.raises(httpx.ConnectError):
@@ -279,6 +297,9 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
         (page / name).write_text(text, encoding="utf-8")
     kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
+        # Browsers that are closed while they connect; it goes on answering.
+        with ThreadPoolExecutor(4) as closed:
+            list(closed.map(break_off, [server.port] * 4, [100] * 4))
         assert server.url in said("serve", "status")
         # Beside the creatures, in a process of their own, it is the same.
         there = server.post(f"/api/sessions/{saved.stem}/resume", {})["instance_id"]

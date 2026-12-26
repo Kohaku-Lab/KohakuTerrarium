@@ -34,6 +34,26 @@ it.each([
   expect(w.emitted("answer")).toEqual([["submit", { text: "/notes\nonly the ones of May" }]])
 })
 
+it("sends an option at once, and one that asks for a remark only with a second act", async () => {
+  const options = [
+    { id: "1", label: "Send it back", remark: "say who pays" },
+    { id: "2", label: "Keep it" },
+  ]
+  const w = mount(QuestionAnswer, { props: { id: "q-remark", spec: { options } } })
+  vi.advanceTimersByTime(1000)
+  await at(w, "question-option-1").trigger("click")
+  expect(w.emitted("answer")).toBeUndefined()
+  expect(at(w, "question-option-1").attributes("aria-pressed")).toBe("true")
+  await at(w, "question-words").setValue("the shop pays")
+  await at(w, "question-send").trigger("click")
+  vi.advanceTimersByTime(1000)
+  await at(w, "question-option-2").trigger("click")
+  expect(w.emitted("answer")).toEqual([
+    ["submit", { selected: "1", text: "the shop pays" }],
+    ["submit", { selected: "2", text: "the shop pays" }],
+  ])
+})
+
 it("offers no folder where none is asked for", () => {
   const w = mount(QuestionAnswer, { props: { id: "q", spec: { takes_yes: true } } })
   expect(at(w, "question-folder").exists()).toBe(false)

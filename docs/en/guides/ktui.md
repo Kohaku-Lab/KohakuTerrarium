@@ -10,13 +10,13 @@ tags:
 # Terminal interface
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
-runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
+runs in a KT server. `kt` opens it; [Terminal commands](terminal-commands.md) has every way to
 start it, and how to install it; with `pip` it is the extra `ktui`:
 `pip install "kohakuterrarium[ktui]"`.
 
 ```sh
-kt-ui                                  # the launcher
-kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
+kt                                     # the launcher
+kt ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 
@@ -49,6 +49,9 @@ sign such as `™` instead, and `alt` with an arrow is the arrow alone. In Termi
 Keyboard > Use Option as Meta Key**; in iTerm2 set **Settings > Profiles > Keys > Left Option key** to
 **Esc+**. Without that, `ctrl+k` goes to every page and every conversation.
 
+**In xterm**, `alt` with a key writes a letter such as `²` until the line `XTerm*metaSendsEscape: true` is in
+`~/.Xresources` (`xrdb -merge ~/.Xresources` reads it, for windows opened afterwards). `ctrl+k` works without it.
+
 | Page | What it is for |
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |
@@ -79,6 +82,7 @@ than 15 minutes.
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
 | `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
+| `ctrl+↑`, then `a` | In full screen: pick a message, yours or the creature's, and answer it. Your next message quotes how it begins; `esc` takes the quote off. `ctrl+f` finds the message it came from. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
@@ -204,6 +208,10 @@ page says why.
 The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
 drive with its goal and progress.
 
+A program that a command left running after it ended, such as a test server, has a group of its own, with the
+creature that started it, also when that creature is gone. `s` ends it; nothing else does while it runs. KT knows
+of it until KT itself is started again.
+
 | Key | Does |
 | --- | --- |
 | `s` | Stop the call or the sub-agent. |
@@ -245,12 +253,12 @@ thing has the same name as on the web page.
 ## Colours and the terminal
 
 With the theme `auto`, which ktui starts with, it is dark in a dark terminal and light in a light one.
-On Windows it is dark. `/theme` chooses one that stays.
+`/theme` chooses one that stays.
 
 - **ssh and tmux** need no setting. Text you select goes to the clipboard of the computer you sit at, if
   its terminal takes it (OSC 52); in tmux it is also in the tmux buffer.
-- **GNU screen** with a Chinese, Japanese or Korean language counts lines and dots as two columns. Put
-  `cjkwidth off` into `~/.screenrc`. ktui says so when it starts there.
+- **A terminal that draws lines and dots two columns wide** (GNU screen with a Chinese, Japanese or
+  Korean language) gets plainer signs in their place, so everything stays where it belongs.
 
 ## Where it is kept
 

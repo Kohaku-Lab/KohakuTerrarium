@@ -26,14 +26,20 @@ def runtime_dir() -> Path:
     configuration directory.
     """
     match Path(os.environ.get("KT_BOOTSTRAP_DIR", "")).parts:
-        case (*above, "runtime", "terminal", "bootstrap"):
+        case (*above, "runtime", "terminal", "bootstrap") | (
+            *above,
+            "runtime",
+            "terminal",
+            _,
+            "bootstrap",
+        ):
             return Path(*above, "runtime")
     return config_home() / "runtime"
 
 
 def terminal_dir() -> Path:
-    """The terminal install's own interpreter (``python/``) and launcher (``bootstrap/``),
-    put there by the one-line installers; release trees are shared with the desktop app.
+    """What the one-line installers and the setup program for the terminal put here: the
+    ``runtimes``; release trees are shared with the desktop app.
     """
     return runtime_dir() / "terminal"
 
@@ -49,8 +55,8 @@ def version_dir(name: str) -> Path:
 
 
 def package_releases_dir() -> Path:
-    """Where a system package that brings its release packed unpacks it, apart from the
-    releases the launcher installs and updates."""
+    """Where a system package that brings its release packed unpacks it, with a copy of
+    its Python, apart from the releases the launcher installs and updates."""
     return runtime_dir() / "package"
 
 
@@ -160,13 +166,10 @@ def manifest_path(version_root: Path) -> Path:
 
 
 def python_for(version_root: Path) -> Path:
-    """Return the ABI-matched interpreter used for a release.
-
-    Releases currently share the embedding interpreter, so ``version_root`` is
-    accepted for API symmetry but does not affect the result.
-    """
-    _ = version_root
-    return Path(sys.executable)
+    """The interpreter a release runs on: its own where it has one, as in the copy of a
+    package, else the one of this process."""
+    own = version_root / "python" / "bin" / "python3"
+    return own if own.is_file() else Path(sys.executable)
 
 
 __all__ = [

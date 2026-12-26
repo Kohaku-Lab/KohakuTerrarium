@@ -27,6 +27,9 @@ export function appPlace() {
   }
 }
 
+/** Whether the app hands this page the rest of the phone, see `phoneHands.js`; one of before does not. */
+export const appHands = () => typeof bridge()?.hand === "function"
+
 /** Whether KT and its creatures run on this very phone. */
 export const onThisPhone = () => inPhoneApp() && appPlace().phone === window.location.origin
 
@@ -54,6 +57,11 @@ export const readPhoneClipboard = () =>
     window.addEventListener("kt-clipboard", ({ detail }) => resolve(detail), { once: true })
     ask("paste")
   })
+
+/** Tell the app the colour of the bar of the page, which the bars of the phone take too. */
+export function tellGround(colour) {
+  if (typeof bridge()?.ground === "function") bridge().ground(colour)
+}
 
 /** Tell the app what the computer in use calls itself. */
 export function tellComputerName(name) {

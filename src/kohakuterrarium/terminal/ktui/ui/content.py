@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.builtins.kt_ui.shapes import is_safe_src
 from kohakuterrarium.builtins.kt_ui.values import to_display
-from kohakuterrarium.terminal.ktui.ui.slot import Slot
+from kohakuterrarium.terminal.ktui.ui.mount import Box
 from kohakuterrarium.terminal.ktui.ui.values import (
     TONES,
     flag,
@@ -37,7 +37,7 @@ from kohakuterrarium.terminal.ktui.words import say
 STEP_MARKS = {
     "done": ("✓ ", "ok", {"tone": "muted"}),
     "current": ("● ", "accent", {"bold": True}),
-    "todo": ("○ ", "muted", {"tone": "muted"}),
+    "todo": ("◯ ", "muted", {"tone": "muted"}),
 }
 SPARK = "▁▂▃▄▅▆▇█"
 SPARK_POINTS = 24
@@ -52,7 +52,7 @@ def _entries(node: dict, scope: dict) -> list[dict]:
     ]
 
 
-def _text(parent: Slot, node: dict, scope: dict) -> None:
+def _text(parent: Box, node: dict, scope: dict) -> None:
     body = text(node.get("value"), scope)
     if flag(node.get("muted", False), scope) or node.get("size") == "sm":
         parent.add(Text(spans=rich(body, tone="muted")))
@@ -60,7 +60,7 @@ def _text(parent: Slot, node: dict, scope: dict) -> None:
         parent.add(Markdown(source=body))
 
 
-def _heading(parent: Slot, node: dict, scope: dict) -> None:
+def _heading(parent: Box, node: dict, scope: dict) -> None:
     level = number(node.get("level", 2), scope) or 2
     tone = "muted" if level >= 3 else None
     box = parent.add(Stack(gap=0))
@@ -69,7 +69,7 @@ def _heading(parent: Slot, node: dict, scope: dict) -> None:
         box.add(Divider())
 
 
-def _badge(parent: Slot, node: dict, scope: dict) -> None:
+def _badge(parent: Box, node: dict, scope: dict) -> None:
     shown = f" {text(node.get('value'), scope)} "
     run = {"text": shown, "tone": tone_of(node), "background": "raised"}
     parent.add(Text(spans=[run]))
@@ -83,7 +83,7 @@ def _spark(values: Sequence[float]) -> str:
     return "".join(SPARK[round((v - low) / span * (len(SPARK) - 1))] for v in values)
 
 
-def _stat(parent: Slot, node: dict, scope: dict) -> None:
+def _stat(parent: Box, node: dict, scope: dict) -> None:
     label = text(node.get("label"), scope)
     hint = text(node.get("hint"), scope)
     tone = tone_of(node)
@@ -103,21 +103,21 @@ def _stat(parent: Slot, node: dict, scope: dict) -> None:
         box.add(Text(hint, tone="muted"))
 
 
-def _callout(parent: Slot, node: dict, scope: dict) -> None:
+def _callout(parent: Box, node: dict, scope: dict) -> None:
     title = text(node.get("title"), scope) or None
     tone = tone_of(node, "info") or "muted"
     box = parent.add(Frame(bar=True, tone=tone, title=title))
     box.add(Markdown(source=text(node.get("value"), scope)))
 
 
-def _quote(parent: Slot, node: dict, scope: dict) -> None:
+def _quote(parent: Box, node: dict, scope: dict) -> None:
     runs = rich(text(node.get("value"), scope), italic=True)
     if node.get("cite"):
         runs.append({"text": f"  {text(node['cite'], scope)}", "tone": "muted"})
     parent.add(Frame(bar=True, tone="muted")).add(Text(spans=runs))
 
 
-def _steps(parent: Slot, node: dict, scope: dict) -> None:
+def _steps(parent: Box, node: dict, scope: dict) -> None:
     current = number(node.get("current"), scope)
     box = parent.add(Stack(gap=0))
     for index, entry in enumerate(_entries(node, scope)):
@@ -134,7 +134,7 @@ def _steps(parent: Slot, node: dict, scope: dict) -> None:
         box.add(Text(spans=runs, hang=2))
 
 
-def _timeline(parent: Slot, node: dict, scope: dict) -> None:
+def _timeline(parent: Box, node: dict, scope: dict) -> None:
     entries = _entries(node, scope)
     dates = [to_display(e.get("date")) if e.get("date") else "" for e in entries]
     dated = any(dates)
@@ -149,7 +149,7 @@ def _timeline(parent: Slot, node: dict, scope: dict) -> None:
         box.add(Text(spans=runs, hang=cell_len(date) + 4 if dated else 2))
 
 
-def _progress(parent: Slot, node: dict, scope: dict) -> None:
+def _progress(parent: Box, node: dict, scope: dict) -> None:
     total, done = number(node.get("max", 100), scope), number(node.get("value"), scope)
     if total is None or done is None:
         parent.add(Text(node_text(node, scope)))
@@ -159,7 +159,7 @@ def _progress(parent: Slot, node: dict, scope: dict) -> None:
     parent.add(bar)
 
 
-def _kv(parent: Slot, node: dict, scope: dict) -> None:
+def _kv(parent: Box, node: dict, scope: dict) -> None:
     fields = [
         {"label": to_display(f.get("label")), "value": to_display(f.get("value"))}
         for f in items(node.get("fields"), scope)
@@ -175,7 +175,7 @@ def _kv(parent: Slot, node: dict, scope: dict) -> None:
         row.add(KV(fields=fields[at : at + size]))
 
 
-def _list(parent: Slot, node: dict, scope: dict) -> None:
+def _list(parent: Box, node: dict, scope: dict) -> None:
     ordered = flag(node.get("ordered", False), scope)
     entries = items(node.get("items"), scope)
     marks = [f"{i + 1}. " if ordered else "• " for i in range(len(entries))]
@@ -185,7 +185,7 @@ def _list(parent: Slot, node: dict, scope: dict) -> None:
         box.add(Text(spans=runs, hang=cell_len(mark)))
 
 
-def _code(parent: Slot, node: dict, scope: dict) -> None:
+def _code(parent: Box, node: dict, scope: dict) -> None:
     value = text(node.get("value"), scope)
     if parent.ui is not None and parent.ui.line:
         parent.add(Text(value, tone="muted"))
@@ -193,7 +193,7 @@ def _code(parent: Slot, node: dict, scope: dict) -> None:
         parent.add(Code(value=value, lang=node.get("lang")))
 
 
-def _picture(parent: Slot, src: str, caption: str) -> None:
+def _picture(parent: Box, src: str, caption: str) -> None:
     """An image (or what stands for one that cannot be drawn) over its caption. A source
     that is not a data URL or a local file is named, never opened."""
     if not is_safe_src(src):
@@ -206,11 +206,11 @@ def _picture(parent: Slot, src: str, caption: str) -> None:
         box.add(Text(caption, tone="muted"))
 
 
-def _image(parent: Slot, node: dict, scope: dict) -> None:
+def _image(parent: Box, node: dict, scope: dict) -> None:
     _picture(parent, text(node.get("src"), scope), text(node.get("alt"), scope))
 
 
-def _gallery(parent: Slot, node: dict, scope: dict) -> None:
+def _gallery(parent: Box, node: dict, scope: dict) -> None:
     pictures = [
         item if isinstance(item, dict) else {"src": item}
         for item in items(node.get("items"), scope)
@@ -222,7 +222,7 @@ def _gallery(parent: Slot, node: dict, scope: dict) -> None:
         _picture(row, text(item.get("src"), scope), text(caption, scope))
 
 
-def _compare(parent: Slot, node: dict, scope: dict) -> None:
+def _compare(parent: Box, node: dict, scope: dict) -> None:
     entries = [i for i in items(node.get("items"), scope) if isinstance(i, dict)]
     count = min(len(entries), GALLERY_COLUMNS) or 1
     row = parent.add(Columns(count=count, gap=3, min_width=24, rule=True))
@@ -239,7 +239,7 @@ def _compare(parent: Slot, node: dict, scope: dict) -> None:
             box.add(Text(spans=[{"text": "→ ", "tone": "muted"}, *verdict], hang=2))
 
 
-def _left_out(parent: Slot, node: dict, scope: dict) -> None:
+def _left_out(parent: Box, node: dict, scope: dict) -> None:
     """A component that is wrong, once it is complete: while it streams it may be cut off."""
     if parent.ui is None or parent.ui.block.closed:
         why = say("{what} left out: {why}", what=node["what"], why=node["why"])

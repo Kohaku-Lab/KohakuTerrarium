@@ -1,5 +1,6 @@
 """``utils/file/atomic.py``: a file is replaced as a whole or stays as it was."""
 
+import math
 import os
 import subprocess
 import threading
@@ -14,6 +15,7 @@ from kohakuterrarium.utils.file.atomic import (
     write_atomic,
     write_json,
 )
+from kohakuterrarium.utils.timing.found_at import reading
 
 
 def test_write_makes_folders_and_leaves_no_temporary_file(tmp_path):
@@ -68,6 +70,42 @@ def test_a_reader_waits_while_the_file_is_replaced(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "open", refused_twice)
     assert read_json(path) == ["kept"]
+
+
+def test_a_file_whose_bytes_are_locked_is_waited_for_and_told(tmp_path, monkeypatch):
+    """It opens, and only the reading is refused."""
+    path = tmp_path / "x.json"
+    write_json(path, ["kept"])
+    real, refusals = Path.open, 0
+
+    class Locked:
+        def __init__(self, file):
+            self.file = file
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_error):
+            self.file.close()
+
+        def read(self):
+            nonlocal refusals
+            if refusals:
+                refusals -= 1
+                raise PermissionError(13, "Permission denied")
+            return self.file.read()
+
+    monkeypatch.setattr(Path, "open", lambda *args, **kw: Locked(real(*args, **kw)))
+    monkeypatch.setattr(atomic.time, "sleep", lambda _seconds: None)
+    if os.name == "nt":
+        refusals = 2
+        assert read_json(path) == ["kept"]
+    monkeypatch.setattr(atomic, "PATIENCE_SECONDS", 0)
+    seen = []
+    for refusals in (1, 0):
+        with reading() as this:
+            seen.append((read_json(path), this.again_at < math.inf))
+    assert seen == [(None, True), (["kept"], False)]
 
 
 def test_a_file_is_deleted_once_its_writer_lets_go(tmp_path):

@@ -1,8 +1,12 @@
 """A uvicorn server that sleeps while nothing happens."""
 
 import asyncio
+import socket
 
 import uvicorn
+
+from kohakuterrarium.utils.network.listening import keep_listening
+from kohakuterrarium.utils.timing.together import until_next
 
 # How often the Date header is made anew.
 _TICK_SECONDS = 1.0
@@ -33,6 +37,10 @@ class QuietServer(uvicorn.Server):
             # The loop has closed, so the server has ended already.
             pass
 
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        keep_listening()
+        await super().startup(sockets=sockets)
+
     async def main_loop(self) -> None:
         self._woken = asyncio.Event()
         self._loop = asyncio.get_running_loop()
@@ -40,7 +48,7 @@ class QuietServer(uvicorn.Server):
         while not await self.on_tick(count):
             count += _TICKS_A_SECOND
             try:
-                await asyncio.wait_for(self._woken.wait(), _TICK_SECONDS)
+                await asyncio.wait_for(self._woken.wait(), until_next(_TICK_SECONDS))
             except asyncio.TimeoutError:
                 pass
 

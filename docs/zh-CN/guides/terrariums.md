@@ -1,6 +1,6 @@
 ---
 title: 生态瓶
-summary: 让好几只生物一起工作：用频道说话、把每一轮的输出接给下一只、让一只带领团队、运行中加人或换人。
+summary: 横向多 Agent：频道、输出转发、特权生物、热插拔和旁观。
 tags:
  - guides
  - terrarium
@@ -9,78 +9,80 @@ tags:
 
 # 生态瓶
 
-这一页给想让好几只生物一起工作的人。
+想让几只生物配合干活？看这一页。
 
-**生态瓶**是运行所有生物的引擎。只有一只生物时，它是一张只有一个点的图；一个团队则是用频道连起来的图。谁连着谁、频道里的话送给谁、每一轮的输出送到哪里、生物什么时候开始和结束、会话存在哪里，都由引擎管。引擎自己没有模型，也不思考，思考的是里面的生物。生物不需要知道自己在生态瓶里：它只知道自己听哪些频道、能在哪些频道说话。
+**生态瓶**是一个运行时引擎，进程里所有在运行的生物都住在里面。单独一个 Agent 就是只有一只生物的团队；多只生物的团队是一张用频道连起来的连通图。生命周期、共享频道、热插拔、输出转发，以及团队结构变化后随之而来的拓扑和记录管理，都归引擎管。引擎不调用模型，也没有推理循环，模型都在里面的生物身上。引擎决定的是结构上的事：哪些生物在同一个连通分量里、哪个频道触发器对哪个 Agent 触发、每一轮结束的输出送到哪里、哪份记录文件对应哪个团队。生物不知道自己身处生态瓶：它们按频道名收听、按频道名发言，是引擎让这些名字真正起作用。
 
-`terrarium.yaml` 是一份**配方**，写着要有哪些生物、哪些频道、怎么连。引擎照着它把团队建起来。
+`terrarium.yaml` 是一份**配方**：依次写“添加这些生物、声明这些频道、接上这些连接”，引擎照着执行。
 
-先读概念：[生态瓶](../concepts/multi-agent/terrarium.md)、[特权生物](../concepts/multi-agent/privileged-node.md)、[会变动的图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
+先了解概念：[生态瓶](../concepts/multi-agent/terrarium.md)、[特权生物](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
-需要的零件都有了：频道、输出接线、运行中加人、从旁观察、向 root 回报，kt-biome 的三个生态瓶全部用上了。还在摸索的是怎么用最好，见下面的[现在到哪里了](#现在到哪里了)和 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+我们把生态瓶看作横向多 Agent 的一个架构提案：几个部分能配合起来（输出转发、频道、热插拔、旁观，以及发给 root 的生命周期通知），kt-biome 的三个生态瓶也把它们从头到尾用了一遍。还在摸索的是惯用法，见下面的[现在做到哪一步了](#现在做到哪一步了)和 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
-## 让两只生物一起做
+<a id="让两只生物一起做"></a>
 
-不需要写文件。在运行中的会话里：
+## 让两只生物一起干活
 
-- **直接跟正在聊的生物说**：“找第二只生物来检查你的工作。”它会加一只、把事情交代给它，再告诉你结果。你也可以指定要用哪一只。
-- **自己加一只**：按 **生物** 旁的 **+**。再告诉其中一只另一只是来做什么的，它们可以写消息给对方。
-- **让它们在同一个频道里说话**：按 **频道** 旁的 **+**，把两只都加进去。一只说的话另一只听得到，你也可以在里面说话。
+不用写任何文件。在一个运行中的对话里：
 
-想再次用这个团队开始，就在左栏的会话上点右键 → **保存这个团队…**：之后它会出现在 **新会话** → **一个团队**，
-也在 Studio 里。也可以像下面那样写一份配方。两只大约用掉一只的两倍 Token：
-分工不同时才值得，例如一只写、一只检查。
+- **直接跟正在聊的生物说**：“找第二只生物来检查你的工作。” 它会添加一只，把任务交给它，再告诉你结果。也可以指定用哪一只。
+- **自己加一只**：在对话里点 **生物** 旁边的 **+**。然后告诉其中一只，另一只是干什么的：它们能互相写消息。
+- **让它们在一个房间里聊**：点 **频道** 旁边的 **+**，把两只都设为成员。一只在里面说的话另一只听得到，你也可以在里面说。
+
+想反复用这样的团队开工，就在左栏里右键它的对话 → **保存这个团队…**：之后在 **新对话** → **一个团队** 里能选到它，Studio 里也有。或者照下面的写法写一份配方。两只生物大约花两倍的 Token：它们做的事不同时才值得，比如一只写、一只检查。
 
 ## 在哪里设置
 
-| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+| 要做什么 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
-| 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
-| 启动 | **新会话** → **一个团队** | | `kt run <recipe>`、`kt-ui <recipe>` |
-| 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | 关系图页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
-| 改变谁听得到谁 | 频道的成员；关系图 | 关系图页 | 配方里的 `channels` 与 `output_wiring` |
-| 设置团队能长多大 | 设置 → **行为**；单只生物则在关系图里它的详细信息 | `ctrl+k` → **派生的生物** | `kt config spawn` |
+| 把团队写成配方 | | | 一个带 `terrarium.yaml` 的文件夹 |
+| 启动团队 | **新对话** → **一个团队** | | `kt run <recipe>`、`kt ui <recipe>` |
+| 给运行中的对话添加生物或频道 | 对话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | 关系图页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
+| 改谁听得到谁 | 频道的成员；关系图 | 关系图页 | 配方里的 `channels` 和 `output_wiring` |
+| 设置团队能长多大 | 设置 → **行为**；单只生物在关系图里它的详情中 | `ctrl+k` → **帮手生物** | `kt config spawn` |
 
-## 设置结构
+<a id="设置结构"></a>
+
+## 配置长什么样
 
 ```yaml
 terrarium:
   name: swe-team
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md    # 这个团队自己的分工说明，和生态瓶放在一起
+    system_prompt_file: prompts/root.md    # team-specific delegation prompt, co-located with the terrarium
   creatures:
     - name: swe
       base_config: "@kt-biome/creatures/swe"
-      output_wiring: [reviewer]            # 一定会走的路：swe 每做完一轮 → reviewer
+      output_wiring: [reviewer]            # deterministic edge: every swe turn → reviewer
       channels:
         listen:   [tasks, feedback]
         can_send: [status]
     - name: reviewer
       base_config: "@kt-biome/creatures/swe"
-      system_prompt_file: prompts/reviewer.md   # 审阅者的工作写在提示词里
+      system_prompt_file: prompts/reviewer.md   # reviewer role expressed as a prompt, not a dedicated creature
       channels:
         listen:   [status]
-        can_send: [feedback, results, status]  # 看情况：通过 → results，退回 → feedback
+        can_send: [feedback, results, status]  # conditional: approve → results, revise → feedback
   channels:
-    tasks:    "团队拉取的工作项"
-    feedback: "送回作者的审阅备注"
-    results:  "已通过的草稿"
-    status:   "大家都看得到的进度"
+    tasks:    "work items the team pulls from"
+    feedback: "review notes routed back to the writer"
+    results:  "approved drafts"
+    status:   "broadcast status pings"
 ```
 
-- **`creatures`**：写法和单独的生物一样，一样可以继承。多了 `channels.listen`、`channels.can_send` 和选填的 `output_wiring`。
-- **`channels`**：频道的名字，后面可以写一句说明。每个频道里的话，在听的生物全都会收到。
-- **`output_wiring`**：这只生物每做完一轮，输出就自动送给这些对象。见[输出接线](#输出接线)。
-- **`root`**：选填，和用户说话的那一只，它是特权生物，见下面。kt-biome 没有通用的 `root`，每个生态瓶有自己的 `prompts/root.md`。
+- **`creatures`**：继承和覆盖规则跟单独的生物一样。每只生物另外还有 `channels.listen` / `channels.can_send`，以及可选的 `output_wiring`。
+- **`channels`**：按名字声明，可以带一句可选的说明。所有频道都是广播：每个收听者都收得到每一条。引擎这一层没有队列、也没有“取走即消费”的模式。
+- **`output_wiring`**：每只生物一份目标列表，这只生物每轮结束的输出自动发给它们。见[输出转发](#输出接线)。
+- **`root`**：可选，面向用户、被提升来管理团队的那只生物，见下文。kt-biome 不带单独的 `root` 生物，每个生态瓶自带自己的 `prompts/root.md`。
 
-字段参考：[配置参考](../reference/configuration.md)。
+字段参考：[配置文件参考](../reference/configuration.md)。
 
 ### 生物的输入
 
-配方里的生物会用自己设置里的 `input`，所以 webhook 或聊天机器人可以叫醒整个团队。从终端读字的输入（`cli`、`tui`，或没有写）不会启动，因为一个终端没办法同时给整个团队用；你打的字给谁，由 `kt run` 决定（见 [命令行参考](../reference/cli.md)的 `--mode`）。在 Studio 或 `kt serve` 启动的会话，以及恢复的会话，不会运行这些输入，消息从连上的画面来。
+配方里的生物用它配置里声明的 `input`（继承来的或自己写的都算），所以 webhook 或聊天机器人可以启动团队。读终端的输入（`cli`、`tui`，或没有声明）会被去掉：一个终端没法同时伺候整个团队，你打的字交给谁由 `kt run` 决定（见[命令行参考](../reference/cli.md)里的 `--mode`）。Studio 和 `kt serve` 启动的对话，以及继续的对话，不运行任何声明的输入，消息来自连上来的客户端。
 
-生物自己带了输入，而你只想让它当团队的一员时，在配方里拿掉：
+想让一只自带输入的生物只当普通成员，就在配方里把输入拿掉：
 
 ```yaml
 creatures:
@@ -92,11 +94,11 @@ creatures:
 
 <a id="recipe-只管图结构"></a>
 
-## 配方只管图的结构
+## 配方只描述团队结构
 
-配方只写有哪些生物、哪些频道、怎么连，不写引擎的设置。所以配方里**没有任何[驱力](../concepts/multi-agent/drive.md)的字段**：不能打开或关掉它，不能选种类，也不能先创建几个。旧的配方照样能用。
+配方描述的是**结构**：有哪些生物、哪些频道、接了哪些连接。它从不携带运行时资源配置。尤其是，配方里**没有任何 [Drive](../concepts/multi-agent/drive.md) 字段**：没有运行时开关，没有注册项选择，也没有预置的 Drive 记录。现有的配方完全不知道 Drive，照样有效。
 
-驱力的设置是创建 `Terrarium(...)` 时的参数，和配方分开：
+Drive 的运行时配置是 `Terrarium(...)` 构造函数的显式参数，套在“应用配方”这件事外面，不写在配方里面：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -105,117 +107,115 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 
-# 驱力的设置给引擎；配方只加入生物、频道和接线。
-# 引擎里的每只生物都会得到这些能力，配方创建的也是。
+# The engine is configured with its runtime capabilities; the recipe only
+# adds creatures/channels/wiring. The already-configured engine injects its
+# Drive capabilities into every creature the recipe creates.
 async with Terrarium(
     session_dir="runs/",
     drive_config=DriveRuntimeConfig(enabled=True),
     drive_registrations=default_registrations(),
 ) as engine:
     await engine.apply_recipe("@kt-biome/terrariums/swe_team")
-    # ... 之后在这里用 service 创建驱力 ...
+    # ... create Drive records explicitly here via the service ...
 ```
 
-`from_recipe`、`resume` 和 `with_creature` 也接受同样的参数。同一份配方放进两个设置不同的引擎，能用的驱力可能不同。网页、TUI 和 `kt` 会从 [`drive-settings.yaml`](../reference/configuration.md)读这些设置，直接使用引擎时则不会。见[从 Python 使用驱力](programmatic-drive.md)。
+`from_recipe`、`resume` 和 `with_creature` 把同样的 Drive 参数原样传给构造函数，配方对象不变。所以同一份配方放到两个配置不同的引擎上，得到的 Drive 能力可能不一样。现成的产品（网页、TUI、`kt`）通过 Studio 从 [`drive-settings.yaml`](../reference/configuration.md#drive-设置-drive-settingsyaml) 解析这些参数；底层引擎从不读这个文件。见[从 Python 使用 Drive](programmatic-drive.md)。
 
 <a id="自动建立的频道"></a>
 
-## 自动多出来的频道
+## 自动创建的频道
 
-KT 一定会创建：
+运行时总会创建：
 
-- 每只生物一条和它同名的频道，别人可以用 `send_channel` 单独找它。
-- 有 `root` 时，再加一条 `report_to_root`：每只生物都能在那里说话，只有 root 在听。
+- 每只生物一个同名频道，别人可以用 `send_channel` 单独发消息给它。
+- 设了 `root` 时，再加一个 `report_to_root` 频道：其他每只生物都能在里面发言，只有 root 收听。
 
-这些不用自己写。
+这些不用你声明。
 
 <a id="频道怎么接起来"></a>
 
-## 频道怎么运作
+## 频道是怎么接上的
 
-生物在 `listen` 里的每个频道，KT 都会装上一个 `ChannelTrigger`，把每条消息带给它（[谁立刻读](#谁立刻读)）。系统提示词里会有一小段，写着它听哪些频道、能在哪些频道说话；特权生物能在图里所有频道说话。
+对每只生物的每个 `listen:` 条目，运行时注册一个 `ChannelTrigger`，把每条消息带给这只生物（[谁马上读](#谁马上读)）。系统提示词里会多一小段拓扑说明，告诉生物它收听哪些频道、能往哪些频道发言；特权生物能发言的是团队里的每一个频道。
 
-每只生物都有 `send_channel` 工具，参数是 `channel` 与 `message`；`reply_to` 用来回答某一条消息，并引用它的开头。每条消息都带着一个短的 id。
+每只生物都有 `send_channel` 工具，参数是 `channel` 和 `message`；`reply_to` 用来回复某一条消息，并引用它的开头。为此每条消息都带着一个短 ID。
 
-## 在频道里说话
+## 在频道里聊天
 
-在网页上，频道就是一间聊天室。在会话左边的列表里，从 **频道** 底下选它。
+在网页上，频道就是一个聊天室。在对话左侧列表的 **频道** 下面点它。
 
-- 你写的话，每只在听的生物都会收到。你的消息在右边。
-- **@** 用来选一个名字写进消息。那只生物会立刻读，其他生物也会收到这条消息。`all` 是所有生物。
-- 消息上的 **回复** 会引用那条消息。
-- 聊天室旁边的成员列表显示谁在听、谁会写，也可以在那里修改。会话里的生物点击就能加入，**新建生物…** 会启动另一只，移出之后可以撤销。
-- 新成员会收到之前还没有人回应的消息：最近 200 条里，没有人用**回复**回答、也没有点名别人的那些。点到它名字的，它立刻读；
-  其余的取最后 20 条，和它的下一个回合一起读。更早的全部消息，它可以自己用 `group_channel` 读。
-- 成员列表也可以只停下一只生物：**停下 …** 会结束它正在做的事，其他生物继续。
-- 有生物在工作时，输入框旁边会有红色的停止键。它会一次停下全部生物，团队一直互相回话时也停得下来。它们在那之前互相说的话不会不见，等你下一条消息来时会一起读。
+- 你写的内容，每个在里面收听的生物都收得到。你的消息显示在右边。
+- **@** 用来挑一个名字写进消息。那只生物马上读，其他生物也会收到这条消息。`all` 指所有生物。
+- 消息上的 **回复** 会引用它。
+- 聊天室旁边的成员列表显示谁在收听、谁能发言，也能在这里改。对话里的生物点一下就能加入，**新建生物…** 启动一只新的，移出操作可以撤销。
+- 新成员会拿到还没处理完的早先消息：最近 200 条里，没人用 **回复** 回应过、也没有点名别人的那些。点到它名字的，它马上读；其余的最后 20 条随它下一轮一起送到。更早的消息它可以自己用 `group_channel` 读。
+- 成员列表还能只停某一只生物：**停止 …** 结束它正在做的事，其他生物继续。
+- 有生物在里面干活时，输入框旁边有个红色的停止按钮。它一次停掉全部，包括互相回话停不下来的团队。在那之前它们说过的话还在，会和你的下一条消息一起被读到。
 
-读到哪里会跟着会话一起保存：换一个页面、换成手机，或过几天再来，都从**新消息**那条线开始。首页上会话那一行会显示聊天室里最新的一条消息，以及有几条还没读。
+读到哪里跟着对话一起保存：换一个页面、换手机，或隔天再来，都从 **新消息** 那条线开始。首页上这个对话那一行显示聊天室里最新的一条消息，以及有几条没读。
 
-想知道决定了什么，就打开成员列表：上面有**决定**，**在 #… 里找** 则可以用内容或写的人找消息，选一条就会跳到它在聊天室里的位置。生物可以在 `send_channel` 用 `decision` 标记自己的消息；你可以用**标记为决定**标记任何一条，也可以再取消。
+想找之前定下了什么，打开成员列表：上面是 **决定**，**在 #… 里找** 输入框可以按内容或发消息的人搜索。点一条就跳到它在聊天室里的位置。生物用 `send_channel` 里的 `decision` 给自己的消息打标记；你可以用 **标记为决定** 标任何一条消息，也能再取消。
 
-在 ktui 里，频道是其中一个对话，用 `alt+↑` 与 `alt+↓` 切换过去；`/find` 会列出它的决定，也能找消息。见 [ktui](ktui.md)。
+在 ktui 里，频道是其中一个聊天：`alt+↑`、`alt+↓` 切过去，`/find` 列出它的决定、搜索它的消息。见[终端界面](ktui.md#同时用多只生物)。
+
+<a id="谁立刻读"></a>
+
+### 谁马上读
+
+写 `@name`，那只生物马上读你的消息；`@all` 是所有生物。不点名时，由正在参与这场对话的生物回应；没有谁在对话里，就所有生物都读，而且每只都会被告知还有谁在读。要把活交给某一只，就点它的名：不点名的话，可能好几只一起上手。两条消息撞车时，每个读到的生物会得知：发送者发出时还没读到它上一条。生物之间不点名说的话，其他生物晚一点一起读。消息下面的 **稍后读** 列出这些生物：点某个名字，或点整行让它们全部现在就读。在 `kt ui` 里，选中一条消息按 `n`，或输入 `/now`，效果一样。
+
+什么时候读，可以给频道设（在它的成员列表下面），可以给频道里的某一只生物单独设（**什么时候读…**），也可以给整个 KT 设（设置 → **行为**）。见[频道消息什么时候读](../reference/configuration.md#频道消息什么时候读)。
 
 <a id="跑生态瓶"></a>
-
-### 谁立刻读
-
-写 `@名字`，那只生物就立刻读你的消息；`@all` 是所有生物。没有点名时，由正在对话的生物回答；
-没有谁在对话，就全都读，每一只也会知道还有谁在读。要把事情交给某一只，就点它的名；不点名，
-可能好几只同时动手。两条消息交错时，读的一方会知道对方写的时候还没读到自己的上一条。生物之间没点名的话，其他生物稍后一起读。消息下方的**稍后再读**列出它们：
-按名字，或按整行让所有生物，现在就读。在 `kt ui` 里，选了消息按 `n`，或输入 `/now`，也一样。
-
-什么时候读，频道的在成员那里设；单独一只生物的，在那里的**什么时候读...**；整个 KT 的在
-设置 → **行为**。见[频道消息什么时候读](../reference/configuration.md#频道消息什么时候读)。
 
 ## 启动生态瓶
 
 ```bash
-kt-ui @kt-biome/terrariums/swe_team
+kt ui @kt-biome/terrariums/swe_team
 ```
 
-[ktui](ktui.md) 可以看到整个团队：每只生物、每条频道都是一个对话，用 `alt+↑` 与 `alt+↓` 切换。你在频道里写的话会以 `human` 的身份发出，没有 root 的团队就这样拿到第一件工作。关系图页（`alt+2`）可以看到谁听谁的。在网页上，用**新会话**启动团队。
+[ktui](ktui.md) 显示整个团队：每只生物、每个频道都是一个聊天，用 `alt+↑`、`alt+↓` 依次切换。你在频道里写的内容以 `human` 的身份发出去：没有 root 的团队，第一个任务就这么交给它。关系图页（`alt+2`）显示谁在哪里发言、收听。在网页上启动团队，用 **新对话**。
 
-`kt-ui` 和 `kt run` 后面可以写生物的地方，也都可以写配方：放着 `terrarium.yaml` 的文件夹、配方文件，或包里的配方。`kt run` 适合写在脚本里，或没有人看着的团队：
+凡是能填生物的地方，`kt ui` 和 `kt run` 都能填配方：带 `terrarium.yaml` 的文件夹、配方文件本身，或包引用。`kt run` 用于脚本和没人盯着的团队：
 
-- `--mode ktui|tui|cli`：界面。不给 `--mode` 时，在终端里打的字会交给 root；如果有成员带触发器或启动提示（例如由聊天机器人或计时器叫醒的团队），就不需要终端
-- `--llm <profile>`：每只生物都改用这个模型
-- `--session <path>` / `--no-session`：存在哪里，或不存
-- `--add <creature>` / `--channel <name>`：这一次多加几只生物或几条频道
+- `--mode ktui|tui|cli`：选界面。不给 `--mode` 时，你打的字交给 root，但只在终端里、并且没有任何成员带触发器或启动提示词时才这样；由 Discord 机器人或定时器唤醒的团队，没有终端也能运行。
+- `--llm <profile>`：给每只生物换模型
+- `--session <path>` / `--no-session`：保存记录，或不保存
+- `--add <creature>` / `--channel <name>`：只在这次运行里，给配方的团队添加成员和频道
 
-`/channels` 会列出正在对话的生物听哪些频道、能在哪些频道说话。`--mode tui` 和 `--mode cli` 是比较旧的界面，见[在终端里用好几只生物](cli-multi-creature.md)。
+`/channels` 列出你正在聊的生物收听哪些频道、能往哪些发言。`--mode tui` 和 `--mode cli` 是较早的界面，见[较早的命令行界面（rich CLI）](cli-multi-creature.md)。
 
 <a id="特权节点root模式"></a>
 
-## 带领团队的生物（`root:`）
+## 带领团队的特权生物（`root:`）
 
-配方里的 `root:` 会让一只生物成为[特权生物](../concepts/glossary.md#privileged-node--特权节点)。它也在团队里，但是：
+配方的 `root:` 关键字把团队里的一只生物提升为[特权生物](../concepts/glossary.md#privileged-node--特权节点)。它在团队内部管理团队，而不是从外面：
 
-- 听图里所有的频道。
-- 收到 `report_to_root` 里的话，其他生物都能在那里回报。
-- 能在图里所有频道说话，不必写 `can_send`。特权生物都是这样。
-- 能用[组工具](../concepts/glossary.md#group-tools--组工具)管理整张图。其他成员有同样的工具，只能用在自己的团队上。
-- 提示词里会有一段团队的现况：有哪些生物和频道、谁听谁说、输出接到哪里。团队有变化时会更新。
-- 和用户说话的就是它。
+- 自动收听团队里的所有频道。
+- 接收 `report_to_root` 频道，其他每只生物都接好了能在里面发言。
+- 和每只特权生物一样，能在团队的任何频道发言，不用写 `can_send`。
+- 能对整个团队使用[团队工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，只能用在自己那支队伍上。
+- 提示词里会自动多一段生成的团队现状：现在有哪些生物和频道、谁收听谁发言、输出转发给了谁；团队结构一变就更新。
+- 在 TUI/CLI 模式下运行生态瓶时，面向用户的就是它。
 
-想只和一只生物说话、由它分派工作时用 root；只在后台合作的团队不需要。
+想只跟一个对象对话，就用 root；无界面的协作流程可以不要。
 
 ```yaml
 terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md   # 这个团队自己的分工说明
+    system_prompt_file: prompts/root.md   # team-specific delegation prompt
 ```
 
-kt-biome 没有通用的 `root`。每个生态瓶有自己的 `root:` 和 `prompts/root.md`，所以提示词里可以直接写团员的名字（“写程序的事交给 `driver`”）。管理用的工具和团队的现况由 KT 自动加上。
+kt-biome 不带通用的 `root` 生物。每个生态瓶自己写 `root:` 那一块，旁边放自己的 `prompts/root.md`：提示词和它指挥的团队放在一起，所以能直接点名团员（“写代码的事发给 `driver`”）。管理工具和团队现状由框架自动给。
 
-为什么这样设计，见[概念：特权生物](../concepts/multi-agent/privileged-node.md)。
+设计理由见[概念：特权生物](../concepts/multi-agent/privileged-node.md)。
 
 <a id="执行期热插拔"></a>
 
-## 运行中加人、换人
+## 运行中增减生物
 
-root 可以用工具做，你也可以在程序里直接对引擎做：
+可以让 root 用工具做，也可以在代码里直接调引擎：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -225,29 +225,29 @@ async with Terrarium() as engine:
     tester = await engine.add_creature(
         "@kt-biome/creatures/swe", name="tester",
     )
-    # tester 一开始自己一张图，connect() 会把两张图合在一起。
+    # tester lands in its own singleton graph; connect() merges it in.
     swe = engine["swe"]
     result = await engine.connect(swe, tester, channel="review")
     # result.delta_kind == "merge"
 ```
 
-`connect()` 连起两张图时，会把它们合成一张：共用的东西合在一起，会话也合成一份（`parent_session_ids` 记着它从哪里来），新加入的生物开始听频道。`disconnect()` 让一只生物不再听到另一只，频道的其他听众照常听到。它可能把图分成两张，这时两边各有一份原来的对话。可以运行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+跨两个团队调用 `connect()`，会把两张图合并成一张：环境取并集，挂着的记录文件合成一份（`parent_session_ids` 记下来历），新的收听者被装上一个 `ChannelTrigger`。`disconnect()` 让一只生物不再听到另一只；频道上的其他收听者照样听得到。它可能把图重新拆成两半，两边各复制一份原来的记录。可运行的例子见 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
-合并后的会话保留用户取的名称。两边都没有或都有时，沿用 `into` 所指生物的会话名称；没有给 `into` 时，沿用生物较多的那个，再看哪个较早开始。
+合并后的对话沿用用户给其中一个起的名字。两个都没起名，或两个都起了名时，沿用你传给 `into` 的那只生物所在对话的名字；没传 `into`，就用更大的那个的名字，大小一样再用更早的那个。
 
-传话、接线和群组消息只会找同一张图里的对象。最好用生物的 ID；名称只有在图里没有重复时才可以用。对象不明确、已经不在，或在别的图里时，会被拒绝，也不会自动把两张图接起来；要接起来请先用 `connect()`。
+接频道、群组消息、输出转发这类操作，只在调用者当前所在的逻辑团队里找目标。最好用运行时的生物 ID；显示名或配置名只有在这个团队里唯一时才接受；有歧义、已经过期、或属于别的团队的目标一律拒绝。这些操作从不顺手把不相连的团队合并起来：先用确切的两端调用 `connect()`。
 
-生物自己也能做同样的事，用的是组工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。一般生物改变自己的团队，特权生物改变整张图。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
+团队里的生物也能做同样的改动，用团队工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。普通生物用它们改自己那支队伍，特权生物改整个团队。团队能长多大有上限，见[特权生物](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
-新成员需要知道团队里某只生物已经知道的事时，就让那只生物[分化成两只](become-two.md)。
+新成员需要知道团队里某只生物已经知道的东西时，让那只生物[分化成两只](become-two.md)。
 
-这样可以临时加一只专门做某件事的生物，不必重新启动。它马上就能听到频道里的话，提示词里也写着自己在团队里的位置。
+热插拔适合临时加一个专门干某件事的生物，不用重启。现有频道会认上新的收听者；新生物的系统提示词里带着它的频道拓扑。
 
 <a id="观察模式-debug-用"></a>
 
-## 从旁观察（调试用）
+## 调试时旁观
 
-看频道不会拿走里面的话，该收到的生物照样收到。在程序里可以订阅引擎的事件，只留频道消息：
+旁观一个频道不会拿走任何消息：每个收听者照样收得到每一条。代码里可以订阅引擎的事件流，过滤出频道消息：
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -257,11 +257,11 @@ async def watch(engine):
         print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-在网页和 ktui 里，打开频道就看得到。
+在网页和 ktui 里，打开频道本身就能实时看到消息。
 
 <a id="程序化生态瓶"></a>
 
-## 在 Python 里使用
+## 在代码里用生态瓶
 
 ```python
 import asyncio
@@ -270,7 +270,7 @@ from kohakuterrarium import Terrarium
 async def main():
     engine = await Terrarium.from_recipe("@kt-biome/terrariums/swe_team")
     try:
-        # 用 id 找到引擎里某只 Creature
+        # talk to a creature by id
         async for chunk in engine["swe"].chat("Fix the auth bug."):
             print(chunk, end="", flush=True)
     finally:
@@ -279,84 +279,90 @@ async def main():
 asyncio.run(main())
 ```
 
-更多写法 (事件订阅、热插拔、独立 + recipe 共存) 看 [程序化使用指南](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 里可执行的脚本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多用法（订阅事件、热插拔、单独的生物和配方并存）见[从 Python 使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 里能直接运行的脚本（`terrarium_recipe.py`、`terrarium_hotplug.py`）。
 
-新的程序请用 `Terrarium`。
+运行时引擎之上的管理工作（包、活跃对话的句柄、已保存记录的持久化、连接（attach）策略、编辑器流程），用 [`Studio`](studio.md)。
 
-## 输出接线
+<a id="输出接线"></a>
 
-用频道时，生物要**记得**调用 `send_channel`。有些事每次都一定要发生，例如 coder 写完，runner 就要运行它写的东西。这种时候用**输出接线**，不必靠生物记得。
+## 输出转发
 
-在生物的设置里写好输出要送给谁。它每做完一轮，KT 就把输出送过去，对方会收到一个 `creature_output` 事件。
+频道靠生物记得调用 `send_channel`。有些流水线上的连接是固定的（“coder 每次写完，runner 都该运行它写的东西”），框架为此提供另一种办法：**输出转发**（output wiring）。
+
+生物在配置里写明每轮结束的输出该送到哪。每到一轮的边界，框架往每个目标的事件队列里放一个 `creature_output` `TriggerEvent`。不用 `send_channel`，没有 `ChannelTrigger`，中间不经过任何频道。
 
 ```yaml
-# terrarium.yaml 的 creature 区块
+# terrarium.yaml creature block
 - name: coder
   base_config: "@kt-biome/creatures/swe"
   output_wiring:
-    - runner                              # 简写 = {to: runner, with_content: true}
-    - { to: root, with_content: false }   # 只通知做完了，不带内容
+    - runner                              # shorthand = {to: runner, with_content: true}
+    - { to: root, with_content: false }   # lifecycle ping (metadata only)
   channels:
     listen: [reverts, team_chat]
     can_send: [team_chat]
 ```
 
-所有字段见[配置文件参考](../reference/configuration.md#输出接线)。常用的有：
+条目的完整写法见[配置文件参考的输出转发一节](../reference/configuration.md#输出接线)。主要的属性：
 
-- **`to: <creature-name>`**：同一个生态瓶里的另一只生物。
-- **`to: root`**：配方里 `root:` 写的那一只。用来通知它很方便，它不必听任何频道。
-- **`with_content: false`**：不带内容，只告诉对方这一轮结束了。
-- **`prompt` / `prompt_format`**：对方看到的文字可以自己写。
+- **`to: <creature-name>`** 指同一个生态瓶里的另一只生物。
+- **`to: root`** 是一个特殊字符串，指向配方 `root:` 关键字指定的那只特权生物。适合发生命周期通知：即使 root 本来不在听任何频道，也看得到这个事件。
+- **`with_content: false`** 送出的事件 `content` 为空，只带元数据，相当于一个“这一轮结束了”的信号。
+- **`prompt` / `prompt_format`** 自定义接收方那边覆盖提示词的文字。
 
-### 什么时候接线、什么时候用频道
+<a id="什么时候接线什么时候用频道"></a>
 
-这些情况用**输出接线**：
+### 用转发还是用频道
 
-- 输出每次都送给同一个对象。
-- 你想知道它做完了，但不想靠生物记得说。
-- 工作是一条直线，或是每次都回到开头的循环。
+这些情况用 **输出转发**：
 
-这些情况用**频道**：
+- 连接是固定的：一只生物的输出总是进入下一步。
+- 想看到生命周期，又不想要求生物自己调用 `send_channel` 配合。
+- 流水线是一条直线（或者是棘轮式循环，回到起点依然是无条件的）。
 
-- 要看情况决定送给谁。例如审阅者通过或退回；接线不能分岔，频道可以。
-- 说给大家听的话，例如进度和团队聊天。
-- 好几只都会说、好几只都在听。
+这些情况留在 **频道**：
 
-两种可以一起用。[`auto_research`](examples.md) 固定的步骤（ideator → coder → runner → analyzer）用接线，analyzer 决定留下还是丢掉，以及团队的进度，用频道。
+- 连接有条件。审阅者说通过还是修改，分析者说保留还是丢弃。转发不能分叉，频道可以。
+- 内容是广播、进度、团队聊天：可有可无，很多生物在看。
+- 想要群聊的形态：很多生物可以发言，谁都可以收听。
+
+两种机制可以在同一个生态瓶里随意组合。[`auto_research`](examples.md) 用转发接棘轮那几步（ideator → coder → runner → analyzer），用频道做分析者“保留还是丢弃”的决定和团队聊天里的进度。
 
 <a id="接收端看到接线事件时会怎样"></a>
 
-### 收到接线的输出时
+### 收到转发时是什么样
 
-对方正在忙的时候，会在下一次用完工具时读到；空闲的时候，会马上开始一轮。画面上看起来和一般的一轮一样。对方的插件可以在 `on_event` 里看到这个事件。
+事件进入目标生物的事件队列，走和其他触发器一样的路：忙着的接收方在手头这一步（一次模型回答连同它的工具调用）结束时收下，空闲的马上开一轮。TUI 里接收方的标签页照常显示随后这一轮（注入的提示词、模型输出的文字、工具）。接收方装的插件通过现成的 `on_event` hook 看到这个事件，没有新的插件 API。
 
-### 接成一圈的生物
+<a id="接成一圈的生物"></a>
 
-两只互相接线的生物，每做完一轮就会叫醒对方。从第三圈开始，KT 会告诉收到的生物（也告诉你）这是一个圈、现在是第几圈。没有事要做的生物不写回答就结束这一轮，输出不会再传下去，圈就停了。什么都没做、只重复上一次的回答时也一样。你发下一条消息时会重新开始算。
+### 转发成一个圈
+
+两只互相转发的生物，每次一轮结束都会叫醒对方。从第三圈起，事件会告诉接收方（也告诉你）这是一个圈、现在是第几圈。没事可做的生物不写任何回答就结束这一轮：什么都不会传下去，圈就停了。什么都没做、只把上一次的回答重复一遍，也一样。你的下一条消息让计数从头开始。
 
 <a id="如实定位"></a>
 
-## 现在到哪里了
+## 现在做到哪一步了
 
-频道（生物自己决定说不说）和输出接线（每次自动送）已经够现在大多数的团队用。kt-biome 的生态瓶两种都用：固定的步骤用接线，要看情况的和团队聊天用频道。
+今天的大多数团队，两种协作机制就够了：频道（工具加触发器，靠生物主动）和输出转发（框架层面，自动）。kt-biome 的生态瓶两样都用：固定的流水线连接用转发，条件分支和群聊用频道。
 
-还没有定下来的：画面上接线的事件看得没有频道清楚；接线不能分岔，要不要加上条件，想看实际使用再决定；只送最后的回答，还是连过程一起送，也是。这些都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+还在摸索的是惯用法。旁观面板和 TUI 里，转发事件的呈现比频道消息简单。条件分支还得靠频道，因为转发不能分叉；要不要加一个小小的 `when:` 过滤，我们想先用用看再说，不想凭空设计。内容模式（`last_round`、`all_rounds` 或摘要）对想把草稿推理一起带上的流水线可能有用，还不好说。所有待定问题见 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
-如果一只生物自己就能把工作拆开，用**子代理**比较简单，多数“我只是想把上下文分开”的情况都是这样。真的需要不同的生物一起合作，而且每一只也要能单独运行时，再用生态瓶。
+一个父级自己就能拆解任务时，优先用 **子代理**（一只生物内部的纵向委派）：大多数“我需要隔离上下文”的念头，用它解决更简单。确实需要不同的生物协作，并且希望每只生物作为独立配置还能单独拿去用时，再上生态瓶。
 
-## 疑难排解
+## 排查问题
 
-- **团队不动了，没有人说话。** 最常见的原因是该说话的生物忘了用 `send_channel`。有两个办法：
-  - 每次都要送的，改用 `output_wiring:`，KT 不会忘。
-  - 要看情况的，在它的提示词里把这条频道写清楚一点。在 ktui 或网页打开那条频道，看看实际发生了什么。
-- **生物对频道里的话没有反应。** 看看 `listen` 里有没有这条频道。在它的对话输入 `/channels` 就看得到它听哪些。消息下方写着**稍后再读**时，它已经收到，会和接下来的一起读；写 `@名字` 就立刻读。
-- **root 不知道其他生物在做什么。** 有 `root:` 时，每只生物都能在 `report_to_root` 回报。用程序加入的生物要在 root 的图里才行，在 `connect()` 之前它看不到。不想靠生物记得回报，就在 `output_wiring` 加上 `{to: root, with_content: false}`。
-- **接线的对象没收到。** 看看它是不是在同一个生态瓶里、有没有在运行。找不到对象或对象停着时，会跳过，并在日志里写一行。
-- **生物很多时启动很慢。** 每一只都要各自准备，所以时间随着数量增加。
+- **团队卡住了，没有消息在走。** 最常见的原因：发送方指望 `send_channel`，模型却忘了调。两种修法：
+  - 固定的流水线连接加 `output_wiring:`，框架不会忘。
+  - 必须走频道的条件连接，在发送方的提示词里把“要往频道发言”写得更明确。在 ktui 或网页上打开这个频道，实时看消息。
+- **生物对频道消息没反应。** 确认 `listen` 里有这个频道名，并且 `ChannelTrigger` 注册上了（在它的聊天里输入 `/channels`，会列出它收听哪些、能往哪些发言）。消息下面显示 **稍后读**，说明生物已经收到，会和后面的消息一起读；写 `@name` 让它马上读。
+- **root 看不到其他生物在干什么。** 声明了 `root:` 就会自动接好 `report_to_root`，每只生物本来就能往里汇报。如果你是用代码创建的生物，确认它们在 root 的团队里（在别的团队里创建的，`connect()` 之前 root 看不见）。想要不依赖 `send_channel` 的生命周期通知，在 `output_wiring` 里加 `{to: root, with_content: false}`。
+- **转发的目标什么都没收到。** 检查目标生物是否在同一个生态瓶里并且正在运行。转发按生物名（或特殊的 `root`）查找；不认识的或已停止的目标会记日志后跳过。
+- **生物多时启动慢。** 每只生物都要启动自己的模型供应商和触发器管理器，启动时间大致随数量线性增长。
 
 ## 延伸阅读
 
-- [生物](creatures.md)：团队里的每一员都是一只生物。
-- [组合](composition.md)：只要一个小流程、不需要整个生态瓶时，用 Python 写。
+- [做一只生物](creatures.md)：生态瓶里的每个条目都是一只生物。
+- [组合代数](composition.md)：只需要一个小循环、不需要整个生态瓶时，用 Python 写的另一种办法。
 - [从 Python 使用](programmatic-usage.md)：`Terrarium` 引擎。
-- [概念：生态瓶](../concepts/multi-agent/terrarium.md)：为什么长这样。
+- [概念：生态瓶](../concepts/multi-agent/terrarium.md)：生态瓶为什么长这样。

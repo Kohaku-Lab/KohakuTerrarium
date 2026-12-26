@@ -12,6 +12,8 @@ tags:
 There are two packages. Both can be installed side by side; they share your sessions and
 settings in `~/.kohakuterrarium`.
 
+The packages come with KT 3.0; winget has them as soon as Microsoft has accepted them.
+
 | Package | What you get |
 |---|---|
 | `kt` | The commands `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link`, and with `kt serve` the web page |
@@ -57,7 +59,9 @@ winget install KohakuLab.kt
 winget install KohakuLab.KohakuTerrarium
 ```
 
-Open a new terminal afterwards so that it finds `kt`.
+Open a new terminal to find `kt`. It is the same as the [one-line install](terminal-commands.md), with an entry in
+the list of apps of Windows. The second one is the desktop app, which can also bring the commands:
+**Settings → Desktop → Terminal command**.
 
 ## macOS
 
@@ -73,8 +77,8 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 The package manager that installed `kt` also updates it, and on Linux the desktop app too: `kt self-update`
 and Settings → **Version and updates** tell you whether there is a newer version and which command installs it.
 
-The desktop app from winget or Homebrew is the same as the one from the release page: it
-[updates itself](app-update.md), and `winget upgrade` or `brew upgrade` does not take it back to an older version.
+The desktop app from winget or Homebrew and `kt` from winget are the same as those from the release page: they
+[update themselves](app-update.md), and `winget upgrade` or `brew upgrade` does not take them back to an older version.
 
 | | Update | Remove |
 |---|---|---|
@@ -83,11 +87,19 @@ The desktop app from winget or Homebrew is the same as the one from the release 
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-A KT server that runs in the background goes on with the version it was started with: run
-`kt serve restart` after an update.
+A KT server that runs in the background stays the old version until it is restarted. Its page says so once the new
+one is installed, with a button that restarts it; in a terminal it is `kt serve restart`.
 
-Run `kt self-uninstall` first: it takes away the background server, the start at login and what KT downloaded,
-and ends with the command of this table. Your sessions, settings and keys stay in `~/.kohakuterrarium`;
+With winget and Homebrew nothing fails until then: a server or a `kt` that is open keeps the files of its version
+until it ends. apt and dnf replace the files of the running server, so things in it can fail until you restart it.
+The same goes for `pip`, `pipx` and `uv`.
+
+The installer of the desktop app restarts the background server by itself. It also closes a KT that is open in a
+terminal of the app.
+
+Run `kt self-uninstall` first (`winget uninstall` does it by itself): it takes away the background server, the start
+at login and what KT downloaded, and ends with the command of this table. Your sessions, settings and keys stay in
+`~/.kohakuterrarium`;
 `--purge` deletes them too. [More about it](terminal-commands.md#remove-kt-and-come-back).
 
 A `.deb` or `.rpm` you downloaded from the release page works too. Nothing updates it until you add the

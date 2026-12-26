@@ -434,6 +434,10 @@ class TestStudio:
 
         body = {"path": str(host.closed)}
         assert _closed(ann.post(self.OPEN, json=body))
+        # Nor does a request that only names the folder reach it.
+        named = {"X-KT-Folder": str(host.closed)}
+        assert ann.get(self.NOW, headers=named).status_code == 409
+        assert boss.get(self.NOW, headers=named).json()["root"] == body["path"]
         assert boss.post(self.OPEN, json=body).is_success
         assert tess.post(self.OPEN, json=body).is_success
 

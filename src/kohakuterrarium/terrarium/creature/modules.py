@@ -286,6 +286,7 @@ def _inventory_native_tools(agent: Any) -> list[dict[str, Any]]:
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
+            "held_back_by": entry.get("held_back_by", ""),
             "origin": entry.get("origin"),
         }
         for entry in agent_native_tool_inventory(agent)
@@ -302,6 +303,7 @@ def _inventory_tools(agent: Any) -> list[dict[str, Any]]:
             "schema": entry.get("option_schema", {}),
             "options": entry.get("values", {}),
             "enabled": entry.get("enabled", True),
+            "held_back_by": entry.get("held_back_by", ""),
             "origin": entry.get("origin"),
         }
         for entry in agent_tool_inventory(agent)

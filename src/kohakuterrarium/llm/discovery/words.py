@@ -37,7 +37,7 @@ ANSWERED = "It answered: {said}"
 WORDS: Table = {
     NOTHING_ANSWERS: (
         "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
-        "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",
+        "这个供应商的地址没有响应。请先启动它的模型服务器，再试一次。",
         "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
         "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
         "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
@@ -128,7 +128,7 @@ WORDS: Table = {
     ),
     CODEX_LATER: (
         "ChatGPT 的登入需要更新，但它的伺服器沒有回應：{why}",
-        "ChatGPT 的登录需要更新，但它的服务器没有回应：{why}",
+        "ChatGPT 的登录需要更新，但它的服务器没有响应：{why}",
         "ChatGPT のログインを更新する必要がありますが、サーバーが応答しません：{why}",
         "ChatGPT 로그인을 갱신해야 하지만 서버가 응답하지 않습니다: {why}",
         "Die Anmeldung bei ChatGPT muss erneuert werden, aber der Server antwortet nicht: {why}",
@@ -149,7 +149,7 @@ WORDS: Table = {
     ),
     ANSWERED: (
         "它的回應：{said}",
-        "它的回应：{said}",
+        "它返回：{said}",
         "応答：{said}",
         "응답: {said}",
         "Seine Antwort: {said}",

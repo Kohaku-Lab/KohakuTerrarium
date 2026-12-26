@@ -66,10 +66,14 @@ class Part:
         self.tell({**note, "hook": self.hook} if self.hook else note, self.about)
 
 
+def is_own(about: Any) -> bool:
+    """Whether ``about`` is a part of KT itself."""
+    return module_of(about).partition(".")[0] == "kohakuterrarium"
+
+
 def part(name: str, about: Any, **more: Any) -> Part | None:
     """The part ``about`` is, or None for one of KT itself."""
-    own = module_of(about).split(".", 1)[0] == "kohakuterrarium"
-    return None if own else Part(name, about, **more)
+    return None if is_own(about) else Part(name, about, **more)
 
 
 class Step:
@@ -200,6 +204,7 @@ __all__ = [
     "Step",
     "Tell",
     "in_steps",
+    "is_own",
     "module_of",
     "part",
     "run_step",

@@ -10,7 +10,7 @@ every user has seen of them.
 | `lessons.py` | both for Python |
 | `kept.py` | whether a user is new, what they wanted first, which lessons they have seen |
 
-A step is `{control, say, way?, done?, unless?, place?, opens?}`: `say` names its text
+A step is `{control, say, way?, done?, unless?, makes?, place?, opens?}`: `say` names its text
 `lesson.<id>.<say>`, `way` the one while another control has to be opened first, the rest is that of a guide (`features/pointing` of the page, which
 shows them). `phone` holds the steps of a phone where they are others; `false` when a phone
 does not have the lesson.

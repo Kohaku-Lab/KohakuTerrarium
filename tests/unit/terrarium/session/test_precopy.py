@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-import shutil
 import threading
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
@@ -25,6 +24,7 @@ from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file import atomic
 from tests.helpers.loop_witness import LoopWitness
+from tests.helpers.sessions.live_copy import copy_of_live
 
 ROWS = 600
 
@@ -296,11 +296,7 @@ async def test_a_crash_during_the_copy_leaves_only_the_sources_as_sessions(
         merge = asyncio.create_task(engine.connect("alice", "bob", channel="ab"))
         await hold.wait()
         crashed = tmp_path / "crashed"
-        crashed.mkdir()
-        # What a killed process leaves: every file except the shared-memory index.
-        for item in (tmp_path / "sessions").iterdir():
-            if not item.name.endswith(("-shm", ".lock")):
-                shutil.copy(item, crashed / item.name)
+        copy_of_live(tmp_path / "sessions", crashed)
         hold.release.set()
         await merge
 

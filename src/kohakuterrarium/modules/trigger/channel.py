@@ -194,17 +194,16 @@ class ChannelTrigger(BaseTrigger):
         channel = self._registry.get_or_create(self.channel_name)
 
         while self._running:
-            try:
-                # Bounded receives let stop requests terminate an otherwise idle wait.
-                if isinstance(channel, AgentChannel):
-                    self.subscribe()
-                    msg = await self._subscription.receive(timeout=1.0)
-                else:
+            if isinstance(channel, AgentChannel):
+                self.subscribe()
+                msg = await self._subscription.receive()
+            else:
+                try:
+                    # Bounded, so that a stop ends an otherwise idle wait.
                     msg = await channel.receive(timeout=1.0)
-            except asyncio.TimeoutError:
-                continue
-
-            if self._should_skip(msg):
+                except asyncio.TimeoutError:
+                    continue
+            if msg is None or self._should_skip(msg):
                 continue
             return self._message_to_event(msg)
 

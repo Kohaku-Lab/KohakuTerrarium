@@ -14,6 +14,7 @@ from kohakuterrarium.machines.node.apart.keeper import (
     NodeStatus,
 )
 from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.utils.timing.together import until_next
 
 LOOK_SECONDS = 2.0
 HANGS = "hangs"
@@ -37,26 +38,57 @@ def _name_of(user_id: int) -> str:
     return user.username if user is not None else str(user_id)
 
 
-async def tell_of_nodes(state: Any, tell: Tell) -> None:
-    """Call ``tell`` once each time a process of the app with this ``state`` hangs, starts
-    again or stays stopped, and once it answers after that; until it is cancelled."""
-    told: dict[int | None, str] = {}
-    while True:
-        await asyncio.sleep(LOOK_SECONDS)
-        nodes = live_nodes(state)
-        told = {one: told[one] for one in told.keys() & nodes.keys()}
+class NodeNews:
+    """Calls ``tell`` once each time a process hangs, starts again or stays stopped, and
+    once it answers after that; also when all of it happened between two looks."""
+
+    def __init__(self, tell: Tell) -> None:
+        self._tell = tell
+        # By account: the last news, and the process that answered last.
+        self._told: dict[int | None, str] = {}
+        self._answers: dict[int | None, int | None] = {}
+
+    async def look(self, nodes: dict[int | None, Any]) -> None:
+        """Tell what is new of ``nodes``, by account."""
+        for known in (self._told, self._answers):
+            for gone in known.keys() - nodes.keys():
+                del known[gone]
         for user_id, node in nodes.items():
-            if not isinstance(node, ApartNode):
-                continue
-            status = node.keeper.status
-            news = _news(status)
-            if not news or news == told.get(user_id, ANSWERS):
-                continue
-            told[user_id] = news
-            whose = (
-                "" if user_id is None else await asyncio.to_thread(_name_of, user_id)
-            )
-            tell(news, status, whose)
+            if isinstance(node, ApartNode):
+                for news in self._new(user_id, node.keeper.status):
+                    whose = ""
+                    if user_id is not None:
+                        whose = await asyncio.to_thread(_name_of, user_id)
+                    self._tell(news, node.keeper.status, whose)
+
+    def _new(self, user_id: int | None, status: NodeStatus) -> list[str]:
+        news, told = _news(status), self._told.get(user_id, ANSWERS)
+        found = [news] if news and news != told else []
+        if news == ANSWERS:
+            before = self._answers.get(user_id, status.pid)
+            self._answers[user_id] = status.pid
+            ended = status.crashes or status.left_out
+            if not found and before != status.pid and ended:
+                found = [RESTARTING, ANSWERS]
+        if news:
+            self._told[user_id] = news
+        return found
 
 
-__all__ = ["ANSWERS", "HANGS", "RESTARTING", "STOPPED", "tell_of_nodes"]
+async def tell_of_nodes(state: Any, tell: Tell) -> None:
+    """Have ``tell`` hear of the processes of the app with this ``state``
+    (:class:`NodeNews`), until it is cancelled."""
+    news = NodeNews(tell)
+    while True:
+        await asyncio.sleep(until_next(LOOK_SECONDS))
+        await news.look(live_nodes(state))
+
+
+__all__ = [
+    "ANSWERS",
+    "HANGS",
+    "RESTARTING",
+    "STOPPED",
+    "NodeNews",
+    "tell_of_nodes",
+]

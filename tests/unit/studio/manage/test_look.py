@@ -61,7 +61,7 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     # What a Gems is told when it wakes: only what something happened in since.
     caller, now = Caller("gem", "ruby", "Ruby"), datetime.now().timestamp()
     for since, listed in ((now - 3600, True), (now + 3600, False)):
-        runs, new = await desk.manage.glance(caller, since)
+        runs, new = await desk.manage.glance(caller, since, {})
         assert runs == "No session is running."
         assert session_id in new if listed else new == "- none"
 

@@ -14,7 +14,8 @@ they take back one part of what it changed; the rest of the change stays. What i
 name and KT does not have is told over the trial, and handed to the keeper. The creature
 before that and the one after answer the same question side by side, and one is kept. A
 config that nobody can read is handed to the keeper as well. On a tablet and on a phone they
-open it with a finger, for which every button is large enough.
+open it with a finger, for which every button is large enough. A new name leaves the page
+that is open as it is.
 
 A fourth asks the keeper for somebody else beside the creature. The page shows the team, one
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
@@ -62,6 +63,24 @@ TOO_SMALL = """async () => {
     }
     return small
 }"""
+LAYERS = """() => [...document.querySelectorAll(".st-text")].map((text) =>
+    ["div", "textarea"].map((layer) => {
+        const { fontSize, lineHeight, letterSpacing } = getComputedStyle(text.querySelector(layer))
+        return [fontSize, lineHeight, letterSpacing].join()
+    })
+)"""
+LISTS = (
+    "- Green\n  - Sencha\n    - Asatsuyu\n\n1. Boil\n\nLater:\n\n99. Pour\n100. Drink"
+)
+# What stands before each item of a list, and whether there is room for it.
+SIGNS = """() => [...document.querySelectorAll("[data-test=raise-build] .md-content li")].map((item) => {
+    const list = item.parentElement
+    const pen = document.createElement("canvas").getContext("2d")
+    pen.font = getComputedStyle(item).font
+    const number = list.tagName === "OL" ? list.start + [...list.children].indexOf(item) + "." : ""
+    const fits = pen.measureText(number).width < parseFloat(getComputedStyle(list).paddingLeft)
+    return [getComputedStyle(item).listStyleType, fits]
+})"""
 TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
@@ -77,7 +96,13 @@ def _read(file):
 def _write_line(page, old: str, new: str) -> None:
     """Write ``new`` in place of the line of the code editor that has ``old``."""
     editor = page.locator(".monaco-editor:visible").first
-    editor.locator(".view-line", has_text=old).click(timeout=SHOWN)
+    line = editor.locator(".view-line", has_text=old)
+    # The editor draws only the lines that are in view, and wraps by the width of the font.
+    editor.hover()
+    while not line.count():
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(50)
+    line.click(timeout=SHOWN)
     page.keyboard.press("ControlOrMeta+L")
     # The editor begins the line after it by itself.
     page.keyboard.insert_text(f"{new}\n")
@@ -117,9 +142,6 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
-        page.locator("[data-test=creature-copy]").click()
-        note.wait_for(state="hidden", timeout=SHOWN)
-
         def says(what: str) -> None:
             """Write what it is for; the page keeps it by itself."""
             page.locator("[data-test=design-about]").click(timeout=SHOWN)
@@ -128,7 +150,17 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         about = page.locator("[data-test=design-about]")
         assert about.inner_text() == "Helps the crew."
+
+        # What is typed while the copy is made is in the copy.
+        held = []
+        page.route("**/creatures/helper/copy", held.append)
+        page.locator("[data-test=creature-copy]").click()
+        while not held:
+            page.wait_for_timeout(20)
+        made = held[0].fetch()
         says("Helps me.")
+        held[0].fulfill(response=made)
+        note.wait_for(state="hidden", timeout=SHOWN)
 
         mine = project / "creatures" / "helper"
         wait_until_sync(
@@ -136,6 +168,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             what="the saved copy",
             timeout=SHOWN / 1000,
         )
+        assert "Helps the crew." in _read(helper / "config.yaml")
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
@@ -325,7 +358,7 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
     script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
     asks = [["ask", {"question": "Green or black?", "wait": True}]]
     script += [
-        {"response": "It knows tea now."},
+        {"response": f"It knows tea now.\n\n{LISTS}"},
         {"response": "", "calls": asks},
         *writes(second),
     ]
@@ -356,6 +389,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         page.locator("[data-test=raise-name]", has_text="tea-friend").wait_for(
             timeout=SHOWN
         )
+
+        signs = ["disc", "circle", "square", "decimal", "decimal", "decimal"]
+        assert page.evaluate(SIGNS) == [[sign, True] for sign in signs]
 
         page.locator("[data-test=raise-build] textarea:visible").last.fill(
             "Let it keep a list."
@@ -414,7 +450,17 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN
         )
 
-        # The one before the slip answers the same question beside it, and is kept.
+        # The one before the slip answers the same question beside it, and is kept; not
+        # while the keeper is at it.
+        raised = "/api/studio/raise/creatures/tea-friend"
+        page.locator("[data-test=raise-talk-keeper]").get_by_text(
+            "It keeps a list now."
+        ).nth(1).wait_for(timeout=SHOWN)
+        wait_until_sync(
+            lambda: not server.get(raised)["keeper"]["busy"],
+            what="the keeper to rest",
+            timeout=SHOWN / 1000,
+        )
         page.locator("[data-test=design-past]").click()
         page.locator("[data-test^=design-compare-]:enabled").first.click(timeout=SHOWN)
         page.locator("[data-test=raise-compare-said]", has_text="How long?").click(
@@ -456,6 +502,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         reads = tablet.locator("[data-test=design-part-read]")
         reads.wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
+        # What marks new words lies under a field, line for line.
+        layers = tablet.evaluate(LAYERS)
+        assert layers and all(marks == field for marks, field in layers), layers
         reads.tap()
         tablet.locator("[data-test=design-tool-once]").wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
@@ -489,6 +538,23 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         phone.locator("[data-test=raise-tab-design]").tap()
         phone.locator("[data-test=design-part-read]").wait_for(timeout=SHOWN)
         assert phone.evaluate(TOO_SMALL) == []
+
+        # Whoever looks at a part stays there while the creature gets another name.
+        phone.locator("[data-test=design-part-read]").tap()
+        once = phone.locator("[data-test=design-tool-once]").element_handle(
+            timeout=SHOWN
+        )
+        with phone.expect_response("**/creatures/tea-timer", timeout=SHOWN):
+            server.post(f"{raised}/tea-friend/name", {"name": "tea-timer"})
+        phone.wait_for_function(
+            "() => JSON.parse(localStorage['kt.studio.route']).name === 'tea-timer'"
+        )
+        assert once.is_visible()
+        phone.locator("[data-test=creature-back]").tap()
+        phone.locator("[data-test=raise-name]", has_text="tea-timer").wait_for(
+            timeout=SHOWN
+        )
+        assert phone.locator("[data-test=design-part-read]").is_visible()
         assert not errors
 
 

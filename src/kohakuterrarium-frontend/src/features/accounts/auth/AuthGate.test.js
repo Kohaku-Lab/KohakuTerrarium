@@ -7,6 +7,8 @@ import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
+import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
+import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
 
 const reload = vi.fn()
 let page
@@ -37,6 +39,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   page.unmount()
+  _resetTouchHistoryForTests()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -62,6 +65,19 @@ it("asks again who is there once the server is back, as accounts may be off by t
   expect(card().exists()).toBe(false)
 })
 
+it("keeps the question and what is typed while one look at the server gets no answer", async () => {
+  stubServers({ "": { accounts: "required" } })
+  await open()
+  await page.find("[data-test=login-username]").setValue("mira")
+  await page.find("[data-test=login-password]").setValue("what was it")
+  stubServers({})
+  await useAuthStore().check()
+  await flushPromises()
+  expect(reload).not.toHaveBeenCalled()
+  expect(card().find("[data-test=login-username]").element.value).toBe("mira")
+  expect(card().find("[data-test=login-password]").element.value).toBe("what was it")
+})
+
 it("asks for the token at the start and loads the page again with the right one", async () => {
   stubServers({ "": { token: "t" } })
   await open()
@@ -82,6 +98,22 @@ it("begins again when another page of the browser logged out", async () => {
   const event = { key: "kt.unsent.forgotten", newValue: forgotten }
   window.dispatchEvent(new StorageEvent("storage", event))
   expect(reload).toHaveBeenCalledOnce()
+})
+
+it("takes no login on a page that is about to load again after a logout", async () => {
+  stubServers({ "": { accounts: "required", users: { cookie: { id: 2, username: "ben" } } } })
+  await open()
+  vi.useFakeTimers()
+  await useAuthStore().logout()
+  reloadAnyway()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  expect(reload).toHaveBeenCalledOnce()
+  expect(card().exists()).toBe(true)
+  expect(page.find("[data-test=login-pane]").exists()).toBe(false)
+  // The load came to nothing, as without a line.
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(page.find("[data-test=login-pane]").exists()).toBe(true)
 })
 
 it("says that it makes an account while it does", async () => {
@@ -174,6 +206,7 @@ it("asks for the code where the server does not know this website, and goes on w
   await flushPromises()
   expect(hosts.hosts[0].pageKey).toBe("k")
   expect(card().exists()).toBe(false)
+  _resetTouchHistoryForTests() // The page has loaded again.
 
   // Removed at the server: the question is back, and so is the field for the code.
   pages.key = "other"
@@ -195,6 +228,7 @@ it("says when the page is refused, and does not wait for a key that does not wor
   expect(card().get("[data-test=page-code-error]").text()).not.toBe("")
   pages.answer = "allowed"
   await giveToken("C")
+  _resetTouchHistoryForTests()
   pages.key = "changed"
   hosts.updateHost(hosts.activeHostId, { pageKey: "" })
   await useAuthStore().check()

@@ -392,7 +392,8 @@ class SubAgent:
             self.conversation.append(
                 "user", f"[Private context fork instructions]\n{prompt}"
             )
-        self.conversation.append("user", task)
+        if self.side is None or not self.side.goes_on:
+            self.conversation.append("user", task)
         # The tools stay what they are, as the prompt does; a hidden one is refused.
         tools = self.controller.live_tool_schemas()
         self.controller.request_tools = lambda: tools

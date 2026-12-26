@@ -20,14 +20,16 @@
             <p :class="HINT" class="whitespace-pre-line">{{ row.how }}</p>
             <button type="button" :class="PRIMARY" data-control="setup.elsewhere" data-test="program-elsewhere" @click="addServer">{{ row.button }}</button>
           </template>
+          <AttemptCard v-else-if="attempt.request.value" class="w-full" :state="attempt.state" :request="attempt.request.value" :closable="Boolean(attempt.state.error)" @act="act" @cancel="forget" />
           <ProgramSteps v-else-if="!row.usable" :source="row" :searching="loading" @search="load" />
           <p v-else-if="working" class="m-0 flex items-center gap-2 text-warm-500" role="status"><span class="i-carbon-circle-dash animate-spin" aria-hidden="true" />{{ working }}</p>
           <ProblemCard v-else-if="problem" :problem="problem" class="w-full" @act="act" @copy="copy" />
           <template v-else-if="!prepared">
             <p v-if="row.terms" :class="HINT">{{ row.terms }}</p>
-            <button type="button" :class="PRIMARY" data-control="program.use" data-test="program-use" @click="prepare">{{ row.button || t("programs.use") }}</button>
+            <button type="button" :class="PRIMARY" data-control="program.use" data-test="program-use" @click="use(row)">{{ row.button || t("programs.use") }}</button>
           </template>
           <form v-else class="w-full flex flex-col gap-3" @submit.prevent="submit">
+            <p v-if="connected" role="status" class="m-0 flex items-start gap-2" data-test="program-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" aria-hidden="true" />{{ connected }}</p>
             <label class="flex flex-col gap-1">
               <span class="font-medium text-warm-600 dark:text-warm-300">{{ t("programs.model") }}</span>
               <select v-model="form.llm" :class="INPUT" :disabled="busy || !!rest" data-test="program-model">
@@ -42,7 +44,7 @@
             <LocalPathField v-if="needsFolder" v-model="form.pwd" :label="t('programs.folder')" :browse-label="t('programs.browse')" :on-node="node" test-id="program-folder" />
             <button type="submit" :class="PRIMARY" class="self-start" :disabled="busy || !valid" data-control="program.add" data-test="program-add">{{ t(busy ? "programs.adding" : sessionId ? "programs.add" : "programs.begin") }}</button>
           </form>
-          <KeptProgram v-if="row.kept && row.usable && !working" :source="row" @search="load" />
+          <KeptProgram v-if="row.kept && row.usable && !working && !attempt.request.value" :source="row" @search="load" />
           <button v-if="row.id === 'codex'" type="button" :class="LINK" class="-ml-1 text-left !whitespace-normal" data-test="program-itself" @click="$emit('itself')">{{ t("programs.itself") }}</button>
         </div>
       </div>
@@ -64,21 +66,28 @@ import { errorText, runAddPlan } from "@/state/sessions/adding/runAddPlan"
 import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
+import AttemptCard from "@/features/setup/screen/attempt/AttemptCard.vue"
 import ProblemCard from "@/features/setup/screen/attempt/ProblemCard.vue"
+import { changed, requestFor } from "@/features/setup/screen/attempt/requests"
+import { useAttempt } from "@/features/setup/screen/attempt/useAttempt"
 import KeptProgram from "@/features/setup/screen/sources/KeptProgram.vue"
 import ProgramSteps from "@/features/setup/screen/sources/ProgramSteps.vue"
 import { lastWorkdir, rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { configAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Claude Code, Codex or Antigravity as a creature that KT starts: which one is there and signed
  * in, what is missing, then its model and its name. It joins the session `sessionId`, or starts a
- * new one without it. `program` is unfolded from the start. Emits `added` with `{name}` once it is in the session, `opened` when a new
+ * new one without it. `program` is unfolded from the start. One that is signed in and lacks its
+ * package is finished by the attempt of setup: by itself after its sign-in or as `program`, else
+ * at a press. Emits `added` with `{name}` once it is in the session, `opened` when a new
  * session is shown, and `itself` for Codex, which comes in from its own window instead.
  */
 const props = defineProps({
@@ -93,6 +102,7 @@ const { t, locale } = useI18n()
 const st = useV2T()
 const { copy } = useCopy()
 const instances = useInstancesStore()
+const auth = useAuthStore()
 
 const node = ref(HOST)
 const instance = ref(null)
@@ -103,6 +113,9 @@ const open = ref(props.program)
 const working = ref("")
 const problem = ref(null)
 const prepared = ref(null)
+// What an attempt said when the program had answered.
+const connected = ref("")
+const attempt = useAttempt(onConnected)
 const signing = ref(false)
 const root = ref(null)
 const busy = ref(false)
@@ -136,7 +149,7 @@ async function load() {
   error.value = ""
   try {
     const found = await programsAPI.list(locale.value, node.value)
-    if (number === looked) rows.value = found
+    if (number === looked) take(found)
   } catch (err) {
     if (number === looked) error.value = errorText(err)
   } finally {
@@ -144,8 +157,39 @@ async function load() {
   }
 }
 
+const opened = () => rows.value.find((one) => one.id === open.value)
+
+/** Show the rows; a program whose steps are done by now, or that was opened to be finished, goes on by itself. */
+function take(found) {
+  const first = !rows.value.length
+  const before = opened()
+  rows.value = found
+  const now = opened()
+  if (!now?.usable || now.asks_sign_in || attempt.request.value) return
+  if (before?.usable === false || (first && now.installs)) finish(now)
+}
+
+/** Whether KT here may do all of it: install the package of `row`, ask the program and try a model. */
+const mayFinish = (row) => Boolean(row.package) && node.value === HOST && auth.mayChangeHost
+
+function finish(row) {
+  forget()
+  if (mayFinish(row)) attempt.run({ ...requestFor({ kind: "program", provider: row.id }), beside: true })
+  else prepare()
+}
+
+const use = (row) => (row.installs ? finish(row) : prepare())
+
+async function onConnected(event) {
+  await prepare()
+  if (prepared.value) connected.value = event.text.text
+}
+
 function forget() {
   ++asked
+  attempt.cancel()
+  attempt.request.value = null
+  connected.value = ""
   working.value = ""
   problem.value = null
   prepared.value = null
@@ -162,7 +206,7 @@ function pick(row) {
 async function prepare() {
   forget()
   const number = asked
-  const row = rows.value.find((one) => one.id === open.value)
+  const row = opened()
   working.value = t(row.installs ? "programs.installing" : "programs.checking", { name: row.name, package: row.package })
   try {
     const found = await programsAPI.prepare(row.id, locale.value, node.value)
@@ -181,8 +225,10 @@ async function prepare() {
   if (row.installs) load()
 }
 
-function act(action) {
-  if (action === "retry") prepare()
+function act(action, value) {
+  const { request } = attempt
+  if (request.value && ["retry", "choose_model"].includes(action)) attempt.run(changed(request.value, action, value))
+  else if (action === "retry") prepare()
   else if (action === "sign_in") signing.value = true
   else if (action === "sign_in_here") {
     forget()
@@ -273,8 +319,9 @@ watch(
   { immediate: true },
 )
 watch(locale, load)
+useServerChanged(["settings", "packages"], () => busy.value || load())
 // What a press opened is in view.
-watch([open, rows, problem, prepared, working], async () => {
+watch([open, rows, problem, prepared, working, () => attempt.state.problem], async () => {
   await nextTick()
   const row = root.value?.querySelector(`[data-program="${open.value}"]`)
   row?.scrollIntoView?.({ block: "nearest" })

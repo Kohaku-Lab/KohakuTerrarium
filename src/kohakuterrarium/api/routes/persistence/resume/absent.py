@@ -17,12 +17,18 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
-from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
+from kohakuterrarium.api.routes.persistence.resume.missed import (
+    gave_way,
+    keep_in_team,
+)
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.machines.passing import may_pass
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.repair.check import is_damaged
+from kohakuterrarium.session.repair.damage import damaged_error
+from kohakuterrarium.session.vault.lenient import is_file_damage
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     by_itself,
     leave_as_it_is,
@@ -121,6 +127,21 @@ async def stays_away(service: Any, path: Path, node: str) -> bool:
     return bool(creatures) and not not_removed(service, graph_id, creatures, node)
 
 
+async def _if_read(path: Path, stays: Awaitable[bool]) -> bool:
+    """The answer of ``stays`` about a file, False for one that cannot be read: its own
+    resume says what is wrong with it, and the others do not wait for that."""
+    try:
+        return await stays
+    except Exception as exc:  # noqa: BLE001 - said by its own resume
+        logger.warning("a session is not read", path=str(path), error=error_text(exc))
+        return False
+
+
+async def may_return(service: Any, path: Path, node: str) -> bool:
+    """Whether a session is to come back by itself, as far as its file can be read."""
+    return not await _if_read(path, stays_away(service, path, node))
+
+
 async def who_returns(
     service: Any,
     there: Collection[ClusterMember],
@@ -132,12 +153,17 @@ async def who_returns(
     returning, expected = [], []
     for one in there:
         path = await asyncio.to_thread(find, one)
-        gone = path is not None and await stays_away(service, path, one.on_node)
-        if one.sid in running or not gone:
+        if (
+            one.sid in running
+            or path is None
+            or await may_return(service, path, one.on_node)
+        ):
             returning.append(one)
     for one in absent:
         path = await asyncio.to_thread(find, one)
-        if path is None or _is_to_stop(service, path) or not await _has_ended(path):
+        if path is None or not (
+            _is_to_stop(service, path) or await _if_read(path, _has_ended(path))
+        ):
             expected.append(one)
     return returning, expected
 
@@ -160,7 +186,8 @@ async def without_ended(
     for one in there:
         path = await asyncio.to_thread(find, one)
         own = path is None or same_session(path, asked)
-        if own or one.sid in running or not await _has_ended(path):
+        ended = not own and await _if_read(path, _has_ended(path))
+        if one.sid in running or not ended:
             left.append(one)
     return left or list(there)
 
@@ -187,7 +214,8 @@ async def bring_back(
     """Resume the session of a file with its team, or alone if it is to come back so.
 
     Why one of them did not come back is noted; ``again`` when this follows such a
-    note by itself. ``place`` is where the session of ``path`` runs, if on a worker.
+    note by itself. ``place`` is where the session of ``path`` is missed, if it is one of
+    a worker or of a team that runs.
     """
     if not _rejoin or service not in _folders:
         return
@@ -198,34 +226,76 @@ async def bring_back(
     except Exception as exc:  # noqa: BLE001 - a background step ends here
         missed = {place or (HOST_NODE, normalize_session_stem(path)): exc}
     for missing, exc in missed.items():
-        await _note_failed(service, missing, exc, again=again)
+        own = path if missing == place else None
+        await _note_failed(service, missing, exc, again=again, path=own)
+
+
+async def keep_unread(
+    service: Any,
+    session_id: str,
+    left_out: Collection[ClusterMember],
+    find: Callable[[ClusterMember], Path | None],
+) -> None:
+    """Have those members of this computer that a running team was resumed without, for
+    their files cannot be read, stay in it."""
+    unread = set()
+    for one in left_out:
+        path = await asyncio.to_thread(find, one) if one.on_node == HOST_NODE else None
+        try:
+            if path is not None:
+                await _has_ended(path)
+        except Exception:  # noqa: BLE001 - said by its own resume
+            unread.add((one.on_node, one.file or one.sid))
+    home = graph_homes(service).get(session_id, HOST_NODE)
+    keep_in_team(service, unread, {(home, session_id)}, here_too=True)
+
+
+async def note_unread(
+    service: Any, session_id: str, unread: Mapping[Place, tuple[Path, Exception]]
+) -> list[dict[str, Any]]:
+    """Have the members of a running session whose files cannot be read stand in its team,
+    each with the reason; the creatures it misses. ``unread`` has the file of each."""
+    home = graph_homes(service).get(session_id, HOST_NODE)
+    keep_in_team(service, unread, {(home, session_id)}, here_too=True)
+    for place, (path, exc) in unread.items():
+        await _note_failed(service, place, exc, path=path)
+    return absent_members(service, session_id)
 
 
 async def _note_failed(
-    service: Any, place: Place, exc: Exception, *, again: bool = False
+    service: Any,
+    place: Place,
+    exc: Exception,
+    *,
+    again: bool = False,
+    path: Path | None = None,
 ) -> None:
     """Keep why a session did not come back, for the user and for the next try.
 
-    One of this computer is in the list of what ran here, with its own reason.
+    One of this computer, unless its ``path`` is given, is in the list of what ran here,
+    with its own reason.
     """
     node, graph_id = place
     if gave_way(exc) and place not in record_of(service).returns.given_up:
         # Whoever stopped it does not want it back.
         record_of(service).returns.settle_graphs({graph_id})
         return
-    path = service.mirror.path_of(graph_id)
+    noted, path = node != HOST_NODE or path is not None, path or _file_of(
+        service, place
+    )
     note: FailedReturn | None = None
-    if node != HOST_NODE:
+    if noted:
         returns = record_of(service).returns
         creatures = returns.had.get(place) or await asyncio.to_thread(
             creatures_in, path, graph_id
         )
         note = returns.fail(
             place,
-            _reason(exc),
+            await asyncio.to_thread(_reason, exc, path),
             str(path),
             not_removed(service, graph_id, creatures, node),
-            may_pass=may_pass(exc),
+            # Only what a worker misses is tried again by itself.
+            may_pass=node != HOST_NODE and may_pass(exc),
             again=again,
         )
     logger.warning(
@@ -237,8 +307,18 @@ async def _note_failed(
     )
 
 
-def _reason(exc: Exception) -> str:
-    """What an error says to the user."""
+def _file_of(service: Any, place: Place) -> Path:
+    """The file of a session that is missed."""
+    failed = record_of(service).returns.failed.get(place)
+    if place[0] == HOST_NODE and failed is not None:
+        return Path(failed.path)
+    return service.mirror.path_of(place[1])
+
+
+def _reason(exc: Exception, path: Path) -> str:
+    """What an error says to the user of the session in ``path`` (requires blocking)."""
+    if is_file_damage(exc) and path.is_file() and is_damaged(path):
+        exc = damaged_error(path)
     if not isinstance(exc, HTTPException):
         return error_text(exc)
     if isinstance(exc.detail, dict):
@@ -254,7 +334,7 @@ async def _bring_one_back(service: Any, place: Place, *, again: bool = False) ->
         alone = place in returns.cut_off
         if alone:
             returns.coming.add(place)
-        path = service.mirror.path_of(place[1])
+        path = _file_of(service, place)
         await bring_back(service, path, place, again=again)
         # One that a new connection interrupts is still coming.
         if alone and place[0] in service.connected_nodes():
@@ -278,7 +358,7 @@ async def bring_members_back(service: Any, node: str) -> None:
             missed = _is_missed_by_team(service, place)
             if missed and place not in record.returns.given_up:
                 path = service.mirror.path_of(place[1])
-                if not await stays_away(service, path, node):
+                if await may_return(service, path, node):
                     await _bring_one_back(service, place)
             rejoining.discard(place)
     finally:
@@ -286,6 +366,22 @@ async def bring_members_back(service: Any, node: str) -> None:
     # What the first of them hear waited for the others.
     if record.unheard:
         await hear_again(service)
+
+
+def _has_leader_here(path: Path, folder: Path) -> bool:
+    """Whether the team of a session has one of this computer that can be read, and so
+    comes back with that one (requires blocking)."""
+    for one in read_session_meta(path, keys=(TEAM_KEY,)).get(TEAM_KEY) or ():
+        if one.get("on_node") != HOST_NODE:
+            continue
+        try:
+            here = resolve_session_path_in(one.get("file") or one["sid"], folder)
+            if here is not None:
+                read_session_meta(here, keys=(TEAM_KEY,))
+            return True
+        except Exception as exc:  # noqa: BLE001 - said by its own resume
+            logger.warning("a session is not read", session=one, error=error_text(exc))
+    return False
 
 
 async def _comes_by_itself(service: Any, place: Place) -> bool:
@@ -298,8 +394,7 @@ async def _comes_by_itself(service: Any, place: Place) -> bool:
     try:
         if mirror.owner_of(graph_id) != node:
             return False
-        meta = await asyncio.to_thread(read_session_meta, path, keys=(TEAM_KEY,))
-        if any(one.get("on_node") == HOST_NODE for one in meta.get(TEAM_KEY) or ()):
+        if await asyncio.to_thread(_has_leader_here, path, mirror.folder.parent):
             return False
         return not await stays_away(service, path, node)
     except Exception as exc:  # noqa: BLE001 - one file must not hold up the others
@@ -384,8 +479,9 @@ def leave_to_user(service: Any, place: Place) -> None:
 
     A try that runs ends; the others of its team go on.
     """
+    path = _file_of(service, place)
     record_of(service).returns.dismiss(place)
-    leave_as_it_is(service.mirror.path_of(place[1]))
+    leave_as_it_is(path)
     teams_changed(service)
 
 
@@ -411,7 +507,7 @@ async def expect_members(
         if path is None:
             continue
         graph_id = normalize_session_stem(path)
-        creatures = await asyncio.to_thread(saved_creatures, path, graph_id)
+        creatures = await asyncio.to_thread(creatures_in, path, graph_id)
         if expect_back(service, graph_id, creatures, member.on_node, beside):
             graphs.add(graph_id)
     if len(graphs) > 1:
@@ -431,9 +527,12 @@ __all__ = [
     "expect_members",
     "is_missed",
     "keep_trying",
+    "keep_unread",
     "know_folders",
     "leave_to_user",
+    "may_return",
     "missed_sessions",
+    "note_unread",
     "one_team_at_a_time",
     "rejoins_teams",
     "stays_away",

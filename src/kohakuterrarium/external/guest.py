@@ -22,6 +22,8 @@ GUEST_SAYS = "guest_says"
 GUEST_ASKS = "guest_asks"
 #: ``context["to"]`` of a message addressed to the person in the session.
 TO_USER = "user"
+#: Of so many channel messages the line under them is kept until they are read.
+NOTES_KEPT = 200
 #: So much of what it did last is told.
 LAST_LETTERS = 200
 
@@ -51,6 +53,8 @@ class GuestCreature(ExternalCreature):
         # When the user wrote what the agent has not read yet.
         self._unread: list[float] = []
         self._to_ask: dict[str, OutputEvent] = {}
+        # The line under a channel message by its id, such as who else reads it now.
+        self._notes: dict[str, str] = {}
         self.last_seen = time.time()
         # What it did last: ``{at, what, to, text}``.
         self.last: dict[str, Any] | None = None
@@ -112,6 +116,18 @@ class GuestCreature(ExternalCreature):
         """Note what it did last, for lists of the agents outside KT."""
         text = " ".join(text.split())[:LAST_LETTERS]
         self.last = {"at": time.time(), "what": what, "to": to, "text": text}
+
+    def note_under(self, message_id: str, note: str) -> None:
+        """Keep what the reader of a channel message is told with it."""
+        self._notes[message_id] = note
+        for old in list(self._notes)[:-NOTES_KEPT]:
+            del self._notes[old]
+
+    def noted(self, message_id: str, *, keep: bool) -> str:
+        """What :meth:`note_under` kept for a message, or ""."""
+        if keep:
+            return self._notes.get(message_id, "")
+        return self._notes.pop(message_id, "")
 
     def has_read(self, until: float) -> None:
         """The agent was given every message up to the time ``until``."""

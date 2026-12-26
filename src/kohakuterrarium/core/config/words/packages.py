@@ -65,14 +65,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "-e geht nur mit einem Ordner auf diesem Computer: kt install -e <Ordner>",
     ),
     "{service} has no such repository, or it is private.": (
-        "{service} 沒有這個儲存庫，或它是私人的。",
+        "{service} 沒有這個 repository，或它是私人的。",
         "{service} 没有这个仓库，或它是私有的。",
         "{service} にそのリポジトリはないか、非公開です。",
         "{service}에 그런 저장소가 없거나 비공개입니다.",
         "Dieses Repository gibt es bei {service} nicht, oder es ist privat.",
     ),
     "{service} has no such repository, or it is private.\n{said}": (
-        "{service} 沒有這個儲存庫，或它是私人的。\n{said}",
+        "{service} 沒有這個 repository，或它是私人的。\n{said}",
         "{service} 没有这个仓库，或它是私有的。\n{said}",
         "{service} にそのリポジトリはないか、非公開です。\n{said}",
         "{service}에 그런 저장소가 없거나 비공개입니다.\n{said}",
@@ -217,5 +217,26 @@ WORDS: dict[str, tuple[str, ...]] = {
         "パッケージは入りましたが、必要な Python パッケージ（{what}）が KohakuTerrarium {here} に含まれるバージョンと合いません。KohakuTerrarium を更新するか、合うバージョンのパッケージを使ってください。\npip: {error}",
         "패키지는 설치했지만 필요한 Python 패키지({what})가 KohakuTerrarium {here}에 들어 있는 버전과 맞지 않습니다. KohakuTerrarium을 업데이트하거나 맞는 버전의 패키지를 쓰세요.\npip: {error}",
         "Das Paket ist da, aber seine Python-Pakete ({what}) passen nicht zu denen, die KohakuTerrarium {here} mitbringt. Aktualisiere KohakuTerrarium oder nimm eine passende Version des Pakets.\npip: {error}",
+    ),
+    "{package} needs {asks}, and the app has {version}. An app on a phone cannot install Python libraries: update the KT app, or wait for a version of {name} that fits. Nothing was changed.": (
+        "{package} 需要 {asks}，但這個 App 內建的是 {version}。手機 App 不能自己安裝 Python 函式庫，請更新 KT App，或等 {name} 出相容的版本。什麼都沒有改動。",
+        "{package} 需要 {asks}，但这个应用内置的是 {version}。手机应用不能自己安装 Python 库，请更新 KT 应用，或等 {name} 出兼容的版本。什么都没有改动。",
+        "{package} には {asks} が必要ですが、このアプリにあるのは {version} です。スマホのアプリは Python ライブラリをインストールできません。KT アプリを更新するか、合うバージョンの {name} を待ってください。何も変更していません。",
+        "{package}에는 {asks}이(가) 필요하지만 이 앱에 있는 것은 {version}입니다. 휴대폰 앱은 Python 라이브러리를 설치할 수 없습니다. KT 앱을 업데이트하거나 맞는 {name} 버전을 기다리세요. 바뀐 것은 없습니다.",
+        "{package} braucht {asks}, die App hat {version}. Eine App auf dem Handy kann keine Python-Bibliotheken installieren: Aktualisiere die KT-App oder warte auf eine passende Version von {name}. Es wurde nichts geändert.",
+    ),
+    "{package} needs {asks}, and the app does not have it. An app on a phone cannot install Python libraries: update the KT app, or wait for a version of {name} that fits. Nothing was changed.": (
+        "{package} 需要 {asks}，但這個 App 裡沒有。手機 App 不能自己安裝 Python 函式庫，請更新 KT App，或等 {name} 出相容的版本。什麼都沒有改動。",
+        "{package} 需要 {asks}，但这个应用里没有。手机应用不能自己安装 Python 库，请更新 KT 应用，或等 {name} 出兼容的版本。什么都没有改动。",
+        "{package} には {asks} が必要ですが、このアプリにはありません。スマホのアプリは Python ライブラリをインストールできません。KT アプリを更新するか、合うバージョンの {name} を待ってください。何も変更していません。",
+        "{package}에는 {asks}이(가) 필요하지만 이 앱에는 없습니다. 휴대폰 앱은 Python 라이브러리를 설치할 수 없습니다. KT 앱을 업데이트하거나 맞는 {name} 버전을 기다리세요. 바뀐 것은 없습니다.",
+        "{package} braucht {asks}, und die App hat es nicht. Eine App auf dem Handy kann keine Python-Bibliotheken installieren: Aktualisiere die KT-App oder warte auf eine passende Version von {name}. Es wurde nichts geändert.",
+    ),
+    "{package} needs {asks}, and KohakuTerrarium {here} works with {range}. Update KohakuTerrarium, or use a version of {name} that fits. Nothing was changed.": (
+        "{package} 需要 {asks}，但 KohakuTerrarium {here} 只能搭配 {range}。請更新 KohakuTerrarium，或改用相容的 {name} 版本。什麼都沒有改動。",
+        "{package} 需要 {asks}，但 KohakuTerrarium {here} 只支持 {range}。请更新 KohakuTerrarium，或改用兼容的 {name} 版本。什么都没有改动。",
+        "{package} には {asks} が必要ですが、KohakuTerrarium {here} で使えるのは {range} です。KohakuTerrarium を更新するか、合うバージョンの {name} を使ってください。何も変更していません。",
+        "{package}에는 {asks}이(가) 필요하지만 KohakuTerrarium {here}은(는) {range}와만 함께 쓸 수 있습니다. KohakuTerrarium을 업데이트하거나 맞는 {name} 버전을 쓰세요. 바뀐 것은 없습니다.",
+        "{package} braucht {asks}, KohakuTerrarium {here} arbeitet aber mit {range}. Aktualisiere KohakuTerrarium oder nimm eine passende Version von {name}. Es wurde nichts geändert.",
     ),
 }

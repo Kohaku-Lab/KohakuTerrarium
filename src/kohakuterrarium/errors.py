@@ -191,6 +191,10 @@ class PackageLibrariesError(PackageError):
         self.package = package
 
 
+class LibraryVersionError(PackageError):
+    """A package needs a Python library in a version that this KT cannot have."""
+
+
 class PackageRefError(PackageError, ValueError):
     """A package reference is malformed or escapes its package root."""
 
@@ -308,6 +312,10 @@ class LLMNotConfiguredError(LLMError, ValueError):
 
 class ProviderMissingError(LLMNotConfiguredError):
     """The provider of a saved model preset is gone."""
+
+
+class NoModelYetError(LLMNotConfiguredError):
+    """Nobody has connected a model to this KohakuTerrarium so far."""
 
 
 # ---------------------------------------------------------------------------

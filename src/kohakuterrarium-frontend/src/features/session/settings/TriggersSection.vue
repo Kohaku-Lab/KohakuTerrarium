@@ -6,7 +6,7 @@
         <button class="i-carbon-renew text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('set.refresh')" @click="reload" />
       </div>
     </template>
-    <div v-if="loading && !triggers.length" class="kt-text-body text-warm-400">{{ t("loading") }}</div>
+    <div v-if="loading" class="kt-text-body text-warm-400">{{ t("loading") }}</div>
     <template v-else>
       <SettingsGroup :title="t('set.checks.title')" data-test="v2-settings-checks">
         <template v-for="tr in checks" :key="tr.trigger_id">
@@ -47,6 +47,8 @@ import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 import { CLOCK, dateText } from "@/platform/time/dateText"
+import { triggersKind } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** What wakes a creature: the times it is told something, which the user sets and changes here, and its other triggers. */
 const NEW = "new"
@@ -56,7 +58,8 @@ const { t: say } = useI18n()
 const session = useSessionV2()
 const target = useSectionTarget(session)
 const triggers = ref([])
-const loading = ref(false)
+/** Until the list of this creature is there; what is read later comes without a word. */
+const loading = ref(true)
 const error = ref("")
 // The check whose form is open.
 const open = ref(null)
@@ -96,9 +99,9 @@ async function load(isCurrent) {
   const sid = session.sessionId.value
   if (!sid || !target.value) {
     triggers.value = []
+    loading.value = false
     return
   }
-  loading.value = true
   error.value = ""
   try {
     const data = await terrariumAPI.listTriggers(sid, target.value)
@@ -107,15 +110,18 @@ async function load(isCurrent) {
   } catch (err) {
     if (!isCurrent()) return
     error.value = errorText(err)
-    triggers.value = []
   } finally {
     if (isCurrent()) loading.value = false
   }
 }
 
+watch(target, () => {
+  open.value = null
+  triggers.value = []
+  loading.value = true
+})
 const reload = useSectionLoad(load, [target, () => session.sessionId.value])
-
-watch(target, () => (open.value = null))
+useServerChanged(() => [triggersKind(session.sessionId.value, target.value)], reload)
 
 function saved() {
   open.value = null

@@ -6,6 +6,7 @@ from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from kohakuterrarium.utils.wording.answered import answered_in, answered_line
 from kohakuterrarium.utils.wording.carried import clean_text
 
 Role = Literal["system", "user", "assistant", "tool"]
@@ -254,7 +255,8 @@ def content_display_text(
     String content passes through untouched. Multimodal content-part lists
     (e.g. web submissions persisted by ``create_user_input_event``) become
     plain text: text parts are joined with newlines, images render as
-    ``[image]``-style descriptions, and files as ``[file: <name>]``.
+    ``[image]``-style descriptions, files as ``[file: <name>]``, and the message
+    that this one answers as ``↳ <how it begins>``.
     """
     if content is None:
         return ""
@@ -272,6 +274,8 @@ def content_display_text(
                 lines.append(part.text)
         elif isinstance(part, ImagePart):
             lines.append(part.get_description())
+        elif (said := answered_in(part)) is not None:
+            lines.append(answered_line(said))
         elif isinstance(part, FilePart):
             label = part.name or part.path or "file"
             lines.append(f"[file: {label}]")

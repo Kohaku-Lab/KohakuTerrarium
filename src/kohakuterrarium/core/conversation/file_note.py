@@ -105,6 +105,20 @@ LONG_MESSAGE = "long_message"
 # does not know. What the team had on ``machines`` is gone.
 NOT_IN_BRANCH = "not_in_branch"
 
+# Two sessions were joined, or one was split, and the ``missing`` facts of the whole could
+# not be written into the new file: ``error`` says why.
+FACTS_MISSING = "facts_missing"
+
+# What each missing fact is, by its word in ``missing``.
+FACTS = {
+    "origin": "which sessions it came from",
+    "settings": "how it is opened again",
+    "owners": "whose it is",
+    "team": "who is in the team",
+    "starter": "who started it",
+    "trust": "what you allowed in it, so KT may ask again",
+}
+
 # The creature is a bud, and went its own way here: what is above was said with ``of``.
 # ``folder`` is its own copy of the project, on the Git branch ``branch``.
 BEGAN_AS_BUD = "began_as_bud"
@@ -283,6 +297,16 @@ def part_named(note: Mapping[str, Any], *, hook: bool = True) -> str:
     return f"{name} ({note['package']})" if note.get("package") else name
 
 
+def began_with_text(note: dict) -> str:
+    """The line for a conversation that began anew and was given the former one as text."""
+    return (
+        "The program that runs this creature could not copy its conversation up to here, "
+        "so it began a new one. It was given what was said before as text, without what "
+        "its tools returned"
+        + (", and without the beginning, which was too long." if note["cut"] else ".")
+    )
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -315,6 +339,8 @@ def file_note_text(note: dict) -> str:
                 "The former conversation of this creature is on another machine, so it "
                 "began a new one here. It does not know what was said before."
             )
+        case "new_conversation" if note.get("told"):
+            return began_with_text(note)
         case "new_conversation":
             return (
                 "This creature could not go on with its former conversation, so it began "
@@ -432,6 +458,13 @@ def file_note_text(note: dict) -> str:
             )
         case "not_in_branch":
             return " ".join(_not_in_branch(note))
+        case "facts_missing":
+            missing = "; ".join(FACTS[one] for one in note["missing"])
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                "This session was joined or split, and KT could not write into its new "
+                f"file: {missing}. The conversation is all here. {why}"
+            )
         case "folder_gone":
             return (
                 f"The working folder {note['folder']} is not there. What this creature "

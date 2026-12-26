@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 # SQLITE_CORRUPT and SQLITE_NOTADB, and their words where Python gives no number.
 CORRUPT = frozenset({11, 26})
@@ -308,25 +308,25 @@ def _last_row(db: sqlite3.Connection, table: str) -> int:
     return last + _BEYOND
 
 
-def _orders() -> Iterable[tuple[str, tuple]]:
+def _orders(source: BinaryIO) -> Iterable[tuple[str, tuple]]:
     while True:
         try:
-            yield pickle.load(sys.stdin.buffer)
+            yield pickle.load(source)
         except EOFError:
             return
 
 
-def main() -> None:
-    """Take orders on stdin until it ends, and answer each on stdout."""
-    with closing(Work(float(sys.argv[1]))) as work:
-        for order, values in _orders():
+def serve(busy_seconds: float, source: BinaryIO, target: BinaryIO) -> None:
+    """Take orders from ``source`` until it ends, and answer each on ``target``."""
+    with closing(Work(busy_seconds)) as work:
+        for order, values in _orders(source):
             try:
                 answer = (True, getattr(work, order)(*values))
             except Exception as error:  # noqa: BLE001 - whoever gave the order gets it
                 answer = (False, error)
-            pickle.dump(answer, sys.stdout.buffer)
-            sys.stdout.buffer.flush()
+            pickle.dump(answer, target)
+            target.flush()
 
 
 if __name__ == "__main__":
-    main()
+    serve(float(sys.argv[1]), sys.stdin.buffer, sys.stdout.buffer)

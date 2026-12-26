@@ -13,6 +13,7 @@ from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.profiles.service_name import service_name
 from kohakuterrarium.llm.stream.signs import Sign
 from kohakuterrarium.parsing import TextEvent
 from kohakuterrarium.parsing.events import AssistantImageEvent
@@ -272,7 +273,7 @@ class HostOutputMixin:
         """Close the turn's output; later sink calls in this turn are dropped.
 
         ``error`` reports a harness-side failure the same way a provider error
-        is reported for a normal creature.
+        is reported for a normal creature, under the name of the harness.
         """
         if self._turn_end_reason is not None:
             return
@@ -282,8 +283,9 @@ class HostOutputMixin:
         self.turn_is_over()
         if error:
             self.turn_error = error
+            name = service_name(self.creature.llm)
             self.creature.output_router.notify_activity(
                 "processing_error",
-                f"[ExternalHarnessError] {error}",
-                metadata={"error_type": "ExternalHarnessError", "error": error},
+                f"[{name}] {error}",
+                metadata={"error_type": name, "error": error},
             )

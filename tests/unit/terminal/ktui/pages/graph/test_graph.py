@@ -40,7 +40,7 @@ async def page():
 
 async def _shows(page, *words):
     screen = ""
-    for _ in range(100):
+    for _ in range(500):
         await asyncio.sleep(0.02)
         screen = "\n".join(page.shell.app.screen())
         if all(w in screen for w in words):
@@ -49,7 +49,7 @@ async def _shows(page, *words):
 
 
 async def _shows_no_more(page, words):
-    for _ in range(100):
+    for _ in range(500):
         await asyncio.sleep(0.02)
         if words not in "\n".join(page.shell.app.screen()):
             return
@@ -79,14 +79,14 @@ async def test_one_whose_machine_is_away_can_be_stopped_and_removed(
 
 
 async def test_more_creatures_than_fit_scroll_under_the_channel_names(page):
-    screen = await _shows(page, "○ c0", "# tasks", "c0 · idle")
+    screen = await _shows(page, "◯ c0", "# tasks", "c0 · idle")
     assert "c11" not in screen and " →" in screen.split("\n")[0]
     for _ in range(COUNT + 3):
         page.key("right")
     page.key("down")
     page.key("down")
-    screen = await _shows(page, "○ c11", "# tasks", "c11 sends to #tasks and does not")
-    assert "○ c0" not in screen and page.at == Spot("channel:tasks", "c11")
+    screen = await _shows(page, "◯ c11", "# tasks", "c11 sends to #tasks and does not")
+    assert "◯ c0" not in screen and page.at == Spot("channel:tasks", "c11")
     # changed elsewhere: it stays on the same two, or on what took the place of what is gone
     page.shell.entries["new"] = entry("new")
     page.shell.engine.graph.creature_ids.add("new")
@@ -95,7 +95,7 @@ async def test_more_creatures_than_fit_scroll_under_the_channel_names(page):
     del page.shell.entries["c11"]
     page.refresh()
     assert page.at == Spot("channel:tasks", "new")
-    await _shows(page, "○ new", "new is not on #tasks.")
+    await _shows(page, "◯ new", "new is not on #tasks.")
 
 
 async def test_the_letters_do_nothing_where_they_have_no_use(page):

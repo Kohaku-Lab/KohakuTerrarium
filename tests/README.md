@@ -33,7 +33,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 On Windows a test over its time limit ends its whole process. Under xdist the
 failure then reads `Timed out after 60 s: <test>` with the place where every
 thread waited; `worker 'gwN' crashed` means that the process ended for another
-reason.
+reason. On Linux and macOS only the test itself fails, and its error output says where
+each task of the event loop waited. Where the limit does not reach, in a library that
+waits, the process ends a minute later on every system, and the failure reads `Stood
+still past its limit: <test>` with the place of every thread
+(`tests/helpers/system/standstill.py`).
 
 ### Parallel runs
 
@@ -79,6 +83,27 @@ What keeps tests independent across workers:
   A new test that bounds elapsed time is a check on the machine, not the
   design.
 
+### On a slow machine
+
+A machine of GitHub is several times slower than one of ours, and stands still for a
+second now and then. A test holds there when it follows the order of the work, not its
+speed:
+
+- A wait for something that must happen names no seconds
+  (`wait_until(..., what=...)`), or at least ten. When it comes, the wait costs
+  nothing; when it never comes, a longer wait tells it as well.
+- KT writes the log of a session on a thread of its own. `rows_of(agent)`
+  (`tests/helpers/sessions/log_rows.py`) reads behind what is under way; a read from the
+  test's own thread may come before the last row.
+- A patience of KT that a test shortens also runs out while the server only thinks.
+  Shorten it for the step that is about it, not for the whole story.
+- A copy of a folder that KT writes in is made with `copy_of_live`
+  (`tests/helpers/sessions/live_copy.py`): the `-wal` of a database goes when it is closed.
+- What a test leaves behind is found by its name, or among what began since; threads and
+  processes of earlier tests end and begin at any time.
+- A test that needs more than half of its limit on one of GitHub's machines
+  (`test-times-…`) gets a larger one: over its limit it takes the whole worker along.
+
 ### Browser-backed tests
 
 `tests/integration/screen/test_browser.py`, `tests/unit/browser/driver/test_driver.py` and
@@ -101,7 +126,9 @@ They read Playwright's browser cache from the operator's real home
 `PLAYWRIGHT_BROWSERS_PATH` is set. CI's `test` matrix installs no Playwright,
 so there they skip; the `test-browser` job (Ubuntu, Python 3.13) installs
 Chromium with its system libraries and runs `tests/unit/browser/` and
-`tests/integration/screen/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
+`tests/integration/screen/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. The page journeys in `tests/e2e/page/` run in Chromium; one with the fixture
+`each_browser` runs in WebKit too, the engine of the desktop app on macOS and Linux
+(`playwright install webkit`): use it for what the page lays out. Every other browser test drives the session through the scripted
 driver in `tests/helpers/browser/driver.py` and needs no browser.
 
 The terminal is driven without a terminal: `tests/helpers/terminal/screens.py` types into
@@ -117,7 +144,7 @@ Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)
 `scripts/ci_parts.py` puts every test file into one part by its size, and
 `PARTS` in `scripts/ci_matrix.py` says how many there are.
 The e2e tier runs in three Linux jobs (`test-e2e`, Python 3.13): two for `one
-machine` with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and
+machine` with the built frontend, Chromium, WebKit and `KT_TEST_REQUIRE_BROWSER=1`, and
 `several machines` for `tests/e2e/machines/`.
 Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
@@ -305,6 +332,7 @@ Each mirrors how the **real consumer** drives that folder.
 |---|---|---|---|
 | `creature/test_core.py` | `core/` | build an `Agent` → inject input → controller loop → direct + background tool dispatch → sub-agent dispatch → output routing → compaction → termination → interrupt → history ops | `terrarium/creature/host.py`, `bootstrap/agent_init.py` |
 | `creature/test_bootstrap.py` | `bootstrap/` | `Agent.from_path` on a real on-disk config → every factory fires → run a turn proving the wiring is live | `terrarium/creature/host.py`, `core/agent/construct.py` |
+| `sessions/beside/test_beside_a_creature.py` | `session/`, `modules/plugin/` | a plugin runs an agent of its own beside a creature → its record is in the session and the creature notices nothing → killed → resumed → a second record → usage counted once → fork → a copy for somebody else → search | `modules/plugin/base.py` (`PluginContext.build_agent`), `studio/persistence/viewer/` |
 | `sessions/test_session.py` | `session/` | init store → creature writes events → record turns → read back → close → resume → verify → memory search → fork → migration | `terrarium/session/autosession.py`, `studio/sessions/lifecycle.py`, `session/resume/resume.py` |
 | `teams/test_terrarium.py` | `terrarium/` | build graph → add creatures → wire channels → broadcast → privileged node mutates → auto-merge/split → session lineage → hot-plug → recipe apply: driven through `LocalTerrariumService` | `studio/sessions/lifecycle.py` |
 | `machines/test_laboratory.py` | `laboratory/` | real host+client over `InProcTransport`, wired as `cli/serve/serve.py` does → `MultiNodeTerrariumService` → spawn-on-worker → remote chat → remote ops → deploy → session sync | `cli/serve/serve.py` boot dispatch, `api/deps.py` |
@@ -332,6 +360,17 @@ start to end: `page` (the browser), `command` (`kt`), `python`, `server` (HTTP a
 WebSocket), and `machines` for more than one computer.
 `tests/e2e/_kt.py` starts the `kt` command, a server or a worker as a process
 with a home of its own.
+
+When an e2e test fails, its report has the end of the log of each KT process it started
+through `_kt.py`, the requests that were open then, by route and age, with the lines of KT
+they waited in, and the address and the text of each page of the `browser` fixtures
+(`tests/e2e/_words.py`). With `KT_TEST_PICTURES=<folder>` a picture of each page is put there;
+in CI they are in the artifact with the seconds, below `pages/`. Whoever starts a process in
+another way passes `telling(log, env)` and calls `started`; for a browser it is `watch`.
+
+A page with a `route` and a listener on its requests (`page.on("request", …)` or its end)
+stands still while Python sleeps, as in `wait_until_sync`: after a few requests none gets
+through any more. Such a test waits with `page.wait_for_timeout` or has no listener.
 
 | File | Journey (one fat test) |
 |---|---|
@@ -392,7 +431,7 @@ Covered by e2e where possible, manual testing otherwise.
 | `terminal/launch/tui.py`, `terminal/launch/rich.py` | How it looks; what it does is in `tests/integration/terminal/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
-| `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
+| `session/search/models/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
 | `laboratory/_internal/transport/ws.py` | `websockets` library: `InProcTransport` is the test transport |
 | `builtins/inputs/cli*.py`, `builtins/inputs/tui*.py`, `builtins/outputs/*` (terminal/audio) | CLI / TUI / audio UI |
 | `serving/web.py` (the pywebview / uvicorn boot path) | Desktop bundling, manual test only |

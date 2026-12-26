@@ -12,7 +12,8 @@ A message that was sent, and one that waits, is changed and given pictures and f
 What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
 in the sidebar, the bar of a phone, or an older link.
 The size of the text of single places stays as they set it.
-While the model does not answer, the page says when it is asked again.
+While the model does not answer, the page says when it is asked again, and leads to
+where the turn broke off.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They download stickers there and send
@@ -23,6 +24,7 @@ Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
+import contextlib
 import base64
 import io
 import json
@@ -32,6 +34,7 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.wording.answered import part_of_quote, quote_of
 from tests.e2e._kt import Kt
 from tests.helpers.browser.site import FixtureSite
 from tests.helpers.packages.stickers import packed
@@ -62,6 +65,8 @@ def _writes(name: str) -> str:
     return f"[/write]\n@@path={name}\nwritten by the creature\n[write/]"
 
 
+# What the model reads of the message that is answered.
+REPLY = 'your message: "One is red, one is blue.", written after "And in both?"'
 SCRIPT = [
     {"match": "Which room", "response": "The meeting is in room 4."},
     {"match": "Save the agenda", "response": _writes("agenda.txt")},
@@ -93,6 +98,8 @@ SCRIPT = [
         "response": "```markdown\n# Plan of the day\n\nMinutes first.\n```",
     },
     {"match": "And in both", "response": "One is red, one is blue."},
+    {"match": f"[The user replies to {REPLY}]", "response": "The red one is first."},
+    {"match": f"[The user replies to {REPLY}]", "response": "The blue one is last."},
     {
         "match": "Tell the others",
         "response": "[/send_channel]\n@@channel=plan\nI take the minutes.\n[send_channel/]",
@@ -346,6 +353,17 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         say("Dead again?")
         waits.wait_for(timeout=SHOWN)
         answer("Stop trying")
+        # The question itself leads to where the turn broke off, by the keyboard too.
+        name = re.compile(r"^Continue where it broke off\? Go to")
+        question = page.get_by_role("button", name=name)
+        question.wait_for(timeout=SHOWN)
+        view = page.locator(".kt-transcript-viewport:visible").first
+        left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
+        view.hover()
+        page.mouse.wheel(0, -500)
+        wait_until_sync(lambda: view.evaluate(left) > 100, what="the text further up")
+        question.press("Enter")
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="where it broke off")
         page.locator("[data-test=turn-go-on]").click(timeout=SHOWN)
         shows("Awake again.")
         page.locator("[data-test=rail-settings]").click()
@@ -385,7 +403,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "([x, y]) => !!document.elementFromPoint(x, y).closest('.kt-transcript-viewport')",
             [x, y],
         )
-        moves.wait_for(state="detached", timeout=SOON)
+        # An act of a single picture lasts three breaths, 9.9 s.
+        moves.wait_for(state="detached", timeout=SHOWN)
         page.mouse.move(x + 4, y)
         page.wait_for_timeout(600)
         assert moves.count() == 0
@@ -577,6 +596,37 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("One is red, one is blue.")
         both = [square("red"), square("blue")]
         assert was_read(server, "And in both?") == (both, [])
+
+    def they_reply_to_an_answer():
+        """It is quoted over the box and above the message, which stays so when it is changed."""
+        answer = page.locator(".kt-answer-width", has_text="One is red, one is blue.")
+        over_box = page.locator("[data-test=room-replying]:visible")
+        for taken_off in (True, False):
+            answer.hover()
+            answer.locator("[data-test=reply-message]").click()
+            over_box.get_by_text("One is red, one is blue.").wait_for(timeout=SHOWN)
+            if taken_off:
+                page.keyboard.press("Escape")
+                over_box.wait_for(state="detached", timeout=SOON)
+        say("Which is first?")
+        shows("The red one is first.")
+        assert not over_box.count()
+        bubble = page.locator(".kt-conversation-user-bubble", has_text="Which is")
+        quote = bubble.locator("[data-test=room-quote]")
+        page.reload()
+        quote.wait_for(timeout=SHOWN)
+        bubble.hover()
+        page.get_by_role("button", name="Edit and rerun message").last.click()
+        page.locator(".message-edit-form textarea").fill("Which is last?")
+        page.get_by_role("button", name="Save and rerun").click()
+        shows("The blue one is last.")
+        assert quote.inner_text().endswith("One is red, one is blue.")
+        quote.click()
+        page.locator(".room-row--flash", has_text="One is red").wait_for(timeout=SHOWN)
+        page.locator("[data-test=room-pill-back]").click()
+        page.locator(".room-row--flash", has_text="Which is last?").wait_for(
+            timeout=SHOWN
+        )
 
     def a_pearl_is_one_click_away(server):
         """Kept from an answer, found among all that the creatures made, opened by itself and where it is from."""
@@ -801,6 +851,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         a_window_lies_over_the_text()
         they_change_what_they_sent(server)
         the_service_is_away(server)
+        they_reply_to_an_answer()
         a_pearl_is_one_click_away(server)
 
         # In the workspace the letters of the files are too small: the tree gets
@@ -1219,12 +1270,16 @@ def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
             editor.get_by_text(f"of {name}").wait_for(timeout=SHOWN)
         look_at("one")
         editor.get_by_text("of one").click(timeout=SHOWN)
-        page.keyboard.press("Control+End")
+        page.keyboard.press("End")
         page.keyboard.type(" and more")
-        page.keyboard.press("Control+s")
-        wait_until_sync(
-            lambda: files["one"].read_text() == "of one and more", what="the saved file"
-        )
+        page.keyboard.press("ControlOrMeta+s")
+
+        def saved():
+            # Windows refuses to open a file in the moment it is replaced.
+            with contextlib.suppress(PermissionError):
+                return files["one"].read_text() == "of one and more"
+
+        wait_until_sync(saved, what="the saved file")
         assert files["two"].read_text() == "of two"
         page.close()
 
@@ -1276,6 +1331,9 @@ def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
         if turn == 200:
             woke = {"trigger_id": "evening round", "content": KETTLE}
             store.append_event("alice", "trigger_fired", woke, **at)
+        if turn == 400:
+            quote = quote_of("creature", "Answer 30.", 30)
+            asked = [part_of_quote(quote), {"type": "text", "text": "Is that so?"}]
         store.append_event("alice", "user_input", {"content": asked}, **at)
         store.append_event("alice", "processing_start", {}, **at)
         store.append_event("alice", "text", {"content": f"Answer {turn}."}, **at)
@@ -1308,6 +1366,10 @@ def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
             words.press("Enter")
             open_result(word)
 
+        # The newest message answers one that is not loaded yet; a press leads there.
+        tab("Conversation")
+        page.locator("[data-test=room-quote]").click(timeout=SHOWN)
+        assert 0 < top_of("Answer 30.") < size["height"]
         find("lantern")
         # At once to what a timer brought, folded in under its name.
         find("kettle")

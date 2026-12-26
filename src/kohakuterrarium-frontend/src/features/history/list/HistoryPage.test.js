@@ -63,6 +63,7 @@ vi.mock("@/features/history/search/BuildEmbeddingsModal.vue", () => ({
   },
 }))
 
+import "@/design/dialog/elementQuestions"
 import HistoryPage from "./HistoryPage.vue"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useTabsStore } from "@/state/tabs/tabs"

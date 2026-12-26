@@ -6,7 +6,7 @@ from typing import Any
 from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
-from kohakuterrarium.studio.catalog.before_start import clock_times
+from kohakuterrarium.studio.catalog.before_start import wakes_of
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.workspace.manifest import list_creature
@@ -88,13 +88,12 @@ class TeamFiles:
         return needs_of(folders, recipe_file(self.folder))
 
     def times(self) -> list[dict[str, Any]]:
-        """``{id, at, creature}`` for each timer and schedule of a member."""
+        """What wakes each member, with the ``creature`` it is."""
         found = []
         try:
             for one in entries_of(load_terrarium_config(self.folder)):
                 config = build_agent_config(one.config_data, one.base_dir)
-                times = clock_times(config).items()
-                found += [{"id": k, "at": at, "creature": one.name} for k, at in times]
+                found += [{**row, "creature": one.name} for row in wakes_of(config)]
         except (KTError, OSError, ValueError):
             return []
         return found

@@ -1,7 +1,8 @@
 /**
  * The open channel of one chat column as its rows, composer and lists use it:
  * who is in it, the message being answered, going to a message and back, what
- * is new, and the actions of a message. Rows without a room (a saved session,
+ * is new, and the actions of a message. In the chat with one creature it keeps the
+ * message being answered and goes there and back. Rows without a room (a saved session,
  * a look at another conversation) only show what was written.
  */
 
@@ -25,6 +26,9 @@ import {
   reaches,
   saidAt,
 } from "@/features/chat/room/rows"
+import { startsTurn } from "@/features/chat/message/answers"
+import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
+import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
 import { useRoomMembers } from "@/features/chat/room/useRoomMembers"
 import { useRoomReading } from "@/features/chat/room/useRoomReading"
 import { useRoomsStore } from "@/state/rooms/rooms"
@@ -50,6 +54,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   const notes = useNotificationsStore()
   const channel = computed(() => channelOf(tabKey.value))
   const rows = computed(() => (channel.value && chat.messagesByTab?.[tabKey.value]) || [])
+  const rowsHere = () => chat.messagesByTab?.[tabKey.value] || []
   const people = useRoomMembers(ctx, () => channel.value)
 
   // The composer and the viewport of the column, once they exist.
@@ -67,6 +72,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
 
   // ── Answering ────────────────────────────────────────────────────
   const answered = reactive({})
+  // A row of a channel by conversation, or in the chat with a creature what is told of the message.
   const answering = {
     of: (tab) => answered[tab] || null,
     drop: (tab) => delete answered[tab],
@@ -110,27 +116,53 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     light(row)
   }
 
-  /** Show message `id`, reading older pages until it is there; `from` is the row that led to it. */
-  async function jumpTo(id, from = null) {
+  /** Show the row that `find()` returns, reading older pages until it is there; `from` is the row that led to it. Returns it. */
+  async function seek(find, { from, until, gone }) {
     const now = ++trip
     const tab = tabKey.value
-    const find = () => findRow(rows.value, id)
     if (!find()) pill.value = { kind: "finding" }
-    const row = await viewport.value.readBackTo(find).catch(() => null)
+    const row = await viewport.value.readBackTo(find, { until }).catch(() => null)
     if (trip !== now || tabKey.value !== tab) return
     if (!row) {
       pill.value = null
-      notes.push({ title: t("room.gone") })
+      notes.push({ title: t(gone) })
       return
     }
     pill.value = from ? { kind: "back", from: from.id } : null
     await goTo(row)
+    return row
   }
 
+  /** Show message `id` of the channel. */
+  const jumpTo = (id, from = null) =>
+    seek(() => findRow(rows.value, id), { from, until: null, gone: "room.gone" })
+
+  /** Show the message of a creature's chat that `said` tells of. */
+  async function goToAnswered(said, from = null) {
+    const find = () => answeredRow(rowsHere(), said, viewport.value.hasOlderHistory.value)
+    const row = await seek(find, { from, until: reaches(said), gone: "room.answeredGone" })
+    if (row && isOtherVersion(rowsHere(), row, said)) notes.push({ title: t("room.otherVersion") })
+  }
+  provide(GO_TO_ANSWERED, goToAnswered)
+
   function goBack() {
-    const from = rows.value.find((row) => row.id === pill.value?.from)
+    const from = rowsHere().find((row) => row.id === pill.value?.from)
     pill.value = null
     if (from) void goTo(from)
+  }
+
+  /** Show where the last turn of a creature's chat broke off: the line that says so, else what came last. */
+  async function showBreak() {
+    trip += 1
+    pill.value = null
+    const said = rowsHere()
+    const turn = said.slice(said.findLastIndex(startsTurn) + 1)
+    const row = turn.findLast((one) => one.note?.kind === "cut_off") || said.at(-1)
+    if (!row) return
+    if (row !== said.at(-1)) return goTo(row)
+    // At the end the view follows again.
+    viewport.value.followAfterSend()
+    light(row)
   }
 
   /** Open channel `name` at message `id`. */
@@ -226,6 +258,11 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     }
   }
 
+  // ── Who has not got a message yet ────────────────────────────────
+  const waitsFor = computed(
+    () => rooms.stateOf(ctx.sessionId.value, channel.value)?.waits_for || {},
+  )
+
   // ── Who joined and left ──────────────────────────────────────────
   const comings = computed(() => {
     const known = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value)
@@ -314,7 +351,9 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     flash,
     pill,
     jumpTo,
+    goToAnswered,
     goBack,
+    showBreak,
     firstUnread,
     menu,
     openMenu: (row, anchor = null) => (menu.value = { row, anchor }),
@@ -342,6 +381,8 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     /** The members that read `row` later, where that is said. */
     laterOf: (row) => later.value.get(messageId(row)) || [],
     readNow,
+    /** The machines that are away and get `row` once they are back. */
+    machinesWithout: (row) => waitsFor.value[messageId(row)] || [],
     readHere,
     comings,
     firstFromServer,

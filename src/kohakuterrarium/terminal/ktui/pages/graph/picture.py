@@ -13,7 +13,11 @@ from kohakuterrarium.terminal.ktui.pages.graph.team import (
     Spot,
     Team,
 )
-from kohakuterrarium.terminal.ktui.remote.absence import MARK as AWAY, absence_of
+from kohakuterrarium.terminal.ktui.remote.absence import (
+    MARK as AWAY,
+    absence_of,
+    machine_of,
+)
 from kohakuterrarium.terminal.ktui.view.signs import ASKS, IDLE, STOPPED, WORKS
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -21,7 +25,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import Entry, KtuiShell
 
 WAITS = "◷"
-SENDS, LISTENS, BOTH = "●", "○", "◉"
+SENDS, LISTENS, BOTH = "●", "◯", "◎"
 FROM, RIGHT, LEFT = "■", "▶", "◀"
 ABOUT_MAX = 60
 
@@ -78,6 +82,8 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     context = say("ctx {pct}%", pct=pct) if pct is not None else say("ctx —")
     if guest_of(entry.creature) is not None:
         context = say("outside KT")
+    if machine := machine_of(entry.creature):
+        context = f"{context}\n{machine}"
     away = absence_of(entry.creature)
     return {
         "label": name,

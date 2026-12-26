@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build && node scripts/fix-surrogate-escapes.mjs && node scripts/check-startup-assets.mjs && node scripts/compress-assets.mjs",
-    "preview": "vite preview --host 0.0.0.0",
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/vite/bin/vite.js build && node scripts/fix-surrogate-escapes.mjs && node scripts/check-startup-assets.mjs && node scripts/compress-assets.mjs",
+    "preview": "node node_modules/vite/bin/vite.js preview",
     "test": "vitest run",
     "test:desktop-dev": "node --test scripts/vite-desktop.test.mjs scripts/desktop-shell.test.mjs scripts/desktop-page-drop.test.mjs",
     "test:watch": "vitest",
@@ -42,7 +42,7 @@
     "splitpanes": "^4.0.4",
     "vditor": "^3.11.2",
     "vue": "^3.5.32",
-    "vue-router": "^4.6.0"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@iconify-json/carbon": "^1.2.0",
@@ -59,10 +59,10 @@
     "eslint-plugin-vue": "^10.8.0",
     "jsdom": "^29.0.2",
     "prettier": "^3.8.2",
-    "rolldown-vite": "latest",
     "unocss": "^66.6.8",
     "unplugin-auto-import": "^21.0.0",
     "unplugin-vue-components": "^32.0.0",
+    "vite": "^8.4.4",
     "vitest": "^4.1.4",
     "ws": "^8.22.1"
   },

@@ -32,6 +32,10 @@ export function absenceOf(raw) {
   }
 }
 
+/** Whether it is one of the server's own computer that did not come back: what it said
+ * cannot be shown, and nothing keeps a message for it. */
+export const isUnreadHere = (creature) => !!creature.notBack && creature.home_node === "_host"
+
 /** Whether a stop of it is only noted for its machine. */
 const stopWaits = (creature) =>
   ["stop", "kill", "stop_session", "end_session"].includes(creature.held)

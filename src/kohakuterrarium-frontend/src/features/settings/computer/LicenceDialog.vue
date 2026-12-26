@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="true" :title="t('computer.licence.title')" width="min(42rem, calc(100vw - 2rem))" align-center append-to-body @close="$emit('close')">
+  <el-dialog :model-value="true" :title="t('computer.licence.title')" width="min(42rem, calc(100% - 2rem))" align-center append-to-body @close="$emit('close')">
     <div class="flex flex-col gap-3" data-test="computer-licence">
       <p class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("computer.licence.why") }}</p>
       <div class="max-h-[50vh] overflow-y-auto rounded-lg border border-solid border-warm-200 dark:border-warm-700 px-4 py-3" tabindex="0" data-test="computer-licence-text">

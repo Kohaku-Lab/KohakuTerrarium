@@ -17,8 +17,7 @@
  * just a WebView UI that polls the port file the Service's
  * Python writes.  Activity death is harmless; Service is killed
  * only when the user actively swipes the app away
- * (``onTaskRemoved``), when its time in the background is used up
- * (``onTimeout``) or the system reclaims memory.
+ * (``onTaskRemoved``) or the system reclaims memory.
  *
  * Lifecycle:
  *
@@ -27,9 +26,7 @@
  *     - the first one boots Python on a worker thread (Chaquopy);
  *       Python writes port.txt → Activity polls + loads WebView
  *
- *   The end: Service.onTaskRemoved (user swipe) or
- *   Service.onTimeout (Android 15: six hours of ``dataSync`` in the
- *   background)
+ *   The end: Service.onTaskRemoved (user swipe)
  *     - endHost() — touches <configDir>/shutdown; Python cuts the
  *       open requests, saves the sessions and returns
  *     - hostOver() — only then stopSelfResult().  Until then the
@@ -63,9 +60,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 
-import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
-import com.chaquo.python.android.AndroidPlatform;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -88,8 +83,6 @@ public class KohakuHostService extends Service {
     // that is not handled for 5 s counts as "not responding".  Python
     // needs PHONE_REQUESTS_SECONDS (hosting/ending.py) and the saving.
     private static final long DESTROY_WAIT_MS = 4000;
-    // After onTimeout the system allows "a few seconds" until stopSelf.
-    private static final long TIMEOUT_WAIT_MS = 5000;
 
     // The thread Python runs on.  It belongs to the process: a new
     // service instance may come while the last one's Python still saves.
@@ -99,7 +92,7 @@ public class KohakuHostService extends Service {
     static volatile boolean hostDown = false;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable stopNow = this::stopUnlessWanted;
+    private Power power;
     private boolean booted = false;
     private volatile boolean ending = false;
     // The system has been told to stop this instance, or has done so.
@@ -125,6 +118,7 @@ public class KohakuHostService extends Service {
         configDir.mkdirs();
         portFile = new File(configDir, PORT_FILENAME);
         shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
+        power = new Power(this, (plugged) -> Happenings.power(this, plugged));
     }
 
     @Override
@@ -156,22 +150,11 @@ public class KohakuHostService extends Service {
         super.onTaskRemoved(rootIntent);
     }
 
-    /**
-     * Android 15 and later; an app that goes on after it is crashed.
-     * The service is no longer in the foreground here and must not ask
-     * for it, so the notification stays as it is.
-     */
-    @Override
-    public void onTimeout(int startId, int fgsType) {
-        Log.i(TAG, "time in the background used up; ending the host");
-        endHost();
-        main.postDelayed(stopNow, TIMEOUT_WAIT_MS);
-    }
-
     @Override
     public void onDestroy() {
         gone = true;
         main.removeCallbacksAndMessages(null);
+        power.end();
         endHost();
         try {
             if (hostThread != null) hostThread.join(DESTROY_WAIT_MS);
@@ -200,7 +183,6 @@ public class KohakuHostService extends Service {
     private void hostOver() {
         if (gone || !ending) return;
         Log.i(TAG, "the host has saved and returned");
-        main.removeCallbacks(stopNow);
         if (stopUnlessWanted()) return;
         Log.i(TAG, "opened again while saving; booting a new host");
         ending = false;
@@ -289,47 +271,18 @@ public class KohakuHostService extends Service {
                 portFile.delete();
                 shutdownFile.delete();
                 if (ending) return;
-                // Native libraries packaged under ``jniLibs/<abi>/`` get
-                // extracted by Android's PackageManager into
-                // ``ApplicationInfo.nativeLibraryDir`` at install time
-                // — the ONLY directory in the app's installation that
-                // escapes Android 10+'s W^X / noexec policy on data
-                // dirs.  ``libbusybox.so`` lives there; the Python
-                // bash tool reads ``KT_SANDBOX_BIN_DIR`` and invokes
-                // it via ``subprocess.Popen(executable=…)`` with
-                // ``argv[0]="busybox"`` so busybox's multicall
-                // dispatcher still recognises its own applet name.
-                //
-                // The legacy ``extractSandbox()`` (copy from assets
-                // → configDir/bin/, chmod +x) is kept as a fallback
-                // for dev / emulator installs where the jniLibs
-                // path is empty, but its output is no longer the
-                // primary lookup target — Python's
-                // ``utils.mobile_sandbox.sandbox_binary`` probes
-                // ``libbusybox.so`` first and ``busybox`` second.
+                // Android starts programs of an app only from this folder.
                 String nativeLibDir = getApplicationInfo().nativeLibraryDir;
-                File jniBusybox = new File(nativeLibDir, "libbusybox.so");
-                String sandboxBinDir = jniBusybox.isFile()
-                    ? nativeLibDir
-                    : new File(configDir, "bin").getAbsolutePath();
-                if (!jniBusybox.isFile()) {
-                    Log.w(TAG,
-                        "libbusybox.so missing from nativeLibraryDir " + nativeLibDir
-                        + "; falling back to legacy asset extraction (bash tool "
-                        + "will fail with execve EACCES on Android 10+ data dirs)");
+                // Where the bash tool looks for a busybox, when the app brings one.
+                String sandboxBinDir = nativeLibDir;
+                if (!new File(nativeLibDir, "libbusybox.so").isFile()) {
+                    sandboxBinDir = new File(configDir, "bin").getAbsolutePath();
                     try {
                         extractSandbox();
                     } catch (IOException e) {
-                        Log.e(TAG, "sandbox extraction failed; bash tool unavailable", e);
+                        Log.e(TAG, "the binaries in the assets were not copied", e);
                     }
                 }
-                if (!Python.isStarted()) {
-                    Python.start(new AndroidPlatform(getApplication()));
-                }
-                Python py = Python.getInstance();
-                // Set in Python: where the ARM code of the app is translated
-                // (emulators, Chromebooks), it does not see Os.setenv.
-                PyObject environ = py.getModule("os").get("environ");
                 String[][] variables = {
                     {"KT_PROFILE", "mobile"},
                     {"KT_CONFIG_DIR", configDir.getAbsolutePath()},
@@ -338,15 +291,15 @@ public class KohakuHostService extends Service {
                     {"KT_PORT_FILE", portFile.getAbsolutePath()},
                     {"KT_SERVE_PORT", "8001"},
                 };
-                for (String[] pair : variables) {
-                    environ.callAttr("__setitem__", pair[0], pair[1]);
-                }
+                Python py = Pythons.begin(getApplication(), variables);
+                CodeHost.begin(this, CodeHost.OF_PHONE);
                 py.getModule("kohakuterrarium.serving.android")
                     .callAttr("main");
             } catch (Throwable t) {
                 Log.e(TAG, "Python host crashed", t);
             } finally {
                 final Thread self = Thread.currentThread();
+                CodeHost.endAll();
                 main.post(() -> {
                     if (hostThread == self) hostDown = true;
                     hostOver();
@@ -368,18 +321,18 @@ public class KohakuHostService extends Service {
     }
 
     private void createNotificationChannel() {
-        // minSdk = 26, so we always have NotificationChannel.
+        // minSdk = 26, so we always have NotificationChannel.  One that is
+        // there takes the new words and keeps what the user chose for it.
         NotificationManager nm =
             (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-            NotificationChannel chan = new NotificationChannel(
-                CHANNEL_ID,
-                "KohakuTerrarium host",
-                NotificationManager.IMPORTANCE_LOW
-            );
-            chan.setDescription("Keeps the agent host running in the background");
-            nm.createNotificationChannel(chan);
-        }
+        if (nm == null) return;
+        NotificationChannel chan = new NotificationChannel(
+            CHANNEL_ID,
+            Words.of(this, "note_kind"),
+            NotificationManager.IMPORTANCE_LOW
+        );
+        chan.setDescription(Words.of(this, "note_kind_about"));
+        nm.createNotificationChannel(chan);
     }
 
     private Notification buildNotification() {
@@ -392,11 +345,9 @@ public class KohakuHostService extends Service {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
         return new Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("KohakuTerrarium")
-            .setContentText(ending
-                ? "Saving the sessions.  Stops by itself."
-                : "Host running.  Tap to open.")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            // Android writes the name of the app above it.
+            .setContentTitle(Words.of(this, ending ? "note_saving" : "note_running"))
+            .setSmallIcon(Words.id(this, "drawable", "kt_notice"))
             .setContentIntent(pending)
             .setOngoing(true)
             .build();

@@ -117,8 +117,9 @@ explicitly listen on. Full:
 ## Memory
 
 The notes of a creature: short named texts it writes with the `memory`
-tool. When older messages are summarized, the notes stand behind the
-summary word for word. You see and change them in the Memory panel or
+tool. When older messages are summarized, the notes stay as they were written:
+about 2,000 tokens of them stand behind the summary word for word, the others by
+their beginning, or by name and first line, to be read when needed. You see and change them in the Memory panel or
 with `/memory`. They belong to one session; a *team* note is
 shared by all creatures of a graph, and a *kept* note is also there in
 later sessions, usually those in the same project folder. Full:
@@ -318,8 +319,8 @@ discovers their tools, and surfaces them to the LLM through meta-tools
 
 The background process that summarises old conversation turns when the
 context is getting full. Non-blocking: the controller keeps running
-while the summariser works, and the swap happens atomically between
-turns. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
+while the summariser works, and the swap happens atomically, without waiting
+for the turn to end. Full: [non-blocking compaction](impl-notes/non-blocking-compaction.md).
 
 ## Laboratory (Lab)
 

@@ -27,7 +27,7 @@ from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.vault.io import key_text, read_prefix
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import KVault, open_table
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share, shrink_pages
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.config_dir import config_dir
@@ -58,6 +58,12 @@ def hosted_by_another_server(row: dict) -> bool:
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
+def port_of(row: dict) -> int | None:
+    """The port of the server that ran the session of ``row``, as it was asked for."""
+    kind, _, port = str(row.get("server") or "").partition(":")
+    return int(port) if kind == "port" and port.isdigit() else None
+
+
 class LiveSessions:
     """Read and write the live-session rows of one registry file."""
 
@@ -77,9 +83,9 @@ class LiveSessions:
             shrink_pages(self.file)
             ready_share(self.file)
             with opening_database(self.file):
-                table = KVault(
-                    str(self.file),
-                    table=_TABLE,
+                table = open_table(
+                    self.file,
+                    _TABLE,
                     page_size=PAGE_SIZE,
                     enable_wal=not on_share(self.file),
                 )

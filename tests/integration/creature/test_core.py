@@ -1512,7 +1512,7 @@ async def _exercise_settled_media_history(tmp_path):
             media_agent = node.agent
             media_agent.controller.config.include_job_status = False
             await node.run("launch media", timeout=8)
-            await asyncio.wait_for(background.started.wait(), 2)
+            await asyncio.wait_for(background.started.wait(), 10)
             job = media_agent.executor.get_running_jobs()[0]
             task = media_agent.executor._tasks[job.job_id]
             if notify:
@@ -3316,7 +3316,8 @@ class TestCoreIntegration:
 
             with monkeypatch.context() as patch:
                 patch.setattr(output, "flush", fail_after_dispatch)
-                await promoted.run("start both", timeout=5, raise_on_error=False)
+                broken = await promoted.run("start both", raise_on_error=False)
+            assert "post-dispatch flush failed" in broken.error
             jobs = {
                 meta["name"]: jid
                 for jid, meta in promoted_agent._direct_job_meta.items()
@@ -3697,9 +3698,11 @@ class TestCoreIntegration:
 
         class _Creature(_HistoryReplayLLM):
             async def chat(self, messages, **kwargs):
-                if self.call_count == 3:
+                if self.call_count == 1:
                     (job["id"],) = agent._active_handles
                     plan[3] = [call("stop_task", "stop", job_id=job["id"])]
+                    # The short command ends while it is watched, on a slow machine too.
+                    agent.executor.start_seconds = 60
                 async for chunk in super().chat(messages, **kwargs):
                     yield chunk
 
@@ -3720,7 +3723,6 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = creature.agent
-            agent.executor.start_seconds = 1.0
             turn = await creature.run("show me the page", timeout=60)
             assert turn.text == "all done"
             answers = {
@@ -4548,7 +4550,7 @@ class TestCoreIntegration:
                 pending = asyncio.create_task(
                     creature.run("original", timeout=5, raise_on_error=False)
                 )
-                await asyncio.wait_for(llm.started.wait(), 2)
+                await asyncio.wait_for(llm.started.wait(), 10)
                 await service.interrupt(creature.creature_id)
                 await pending
                 assert not agent.is_processing
@@ -4684,7 +4686,7 @@ class TestCoreIntegration:
                     ]
                     assert prefix(llm.call_log[1]) == direct
                     await creature.run("launch", timeout=8)
-                    await asyncio.wait_for(bg.started.wait(), 2)
+                    await asyncio.wait_for(bg.started.wait(), 10)
                     job = agent.executor.get_running_jobs()[0]
                     job_id = job.job_id
                     task = agent.executor._tasks[job_id]
@@ -5145,7 +5147,7 @@ class TestCoreIntegration:
             agent.controller.config.include_job_status = False
             try:
                 await creature.run("launch", timeout=8)
-                await asyncio.wait_for(compact_bg.started.wait(), 2)
+                await asyncio.wait_for(compact_bg.started.wait(), 10)
                 await creature.run("second", timeout=8)
                 async with creature.attach() as stream:
                     compact_bg.release.set()

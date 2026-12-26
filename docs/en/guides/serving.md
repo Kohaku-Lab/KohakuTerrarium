@@ -26,7 +26,7 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Phone and remote** | `kt serve tunnel` |
 | [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Behaviour** → **Advanced** → **Where creatures run** | `kt config node set process same` |
-| With their own process: restart the creatures, not the page | Settings → **Behaviour** → **Restart the creatures** | |
+| Restart the creatures, not the page | Settings → **Behaviour** → **Restart the creatures** (it names what that ends) | |
 
 ## Which one do I want?
 
@@ -90,7 +90,7 @@ kt serve restart                # stop, then start with the same options
 kt serve at-login on            # start it whenever you log in; off by default
 ```
 
-`stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it.
+`stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it. After an end without such an order, such as a crash or a power cut, that turn [waits for you](sessions.md) instead.
 
 State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server's data, not these):
 
@@ -156,10 +156,11 @@ Code of a package that never gives the loop back is ended, so that the other ses
 The server only answers pages, and the creatures of each account run in a process beside it, unless [`node.process: same`](../reference/configuration.md#node-process-nodejson) puts everything into the server:
 
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step. After 70 seconds (10 more than `KT_LOOP_END_SECONDS`) a bar over every page says since when and offers **Restart the creatures**: that ends the step, and its turn waits for you. The terminal UI says it over the input, where `alt+n` restarts them, and so does the terminal of `kt web`; `kt serve logs` has a line of it. KT never does it by itself, as the step may still be at work.
-- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). It is in **For you to decide** until then, a team as one row, and **Continue** there has all of its creatures go on; you get one notification, however many sessions it was. A message that was queued behind it is sent. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). It is in **For you to decide** until then, a team as one row, and **Continue** there has all of its creatures go on; you get one notification, however many sessions it was. A message that was queued behind it is sent. The commands its creatures ran end with it; a program that a finished command had left running goes on. The same holds when the whole server ends by force, once it is started again. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
 - **It ends three times in a row while the same session works, starts or is opened.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
 - **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gems it brought back.
 - **You restart it** in Settings (Behaviour → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+- **A package was updated** whose former code it has loaded: it restarts by itself once [nothing would be lost by it](packages.md#when-a-running-kt-uses-the-new-version).
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
 
@@ -181,6 +182,7 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 - **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Port 8001 is taken.** `kt web` and `kt serve` use the next free port and print the address. Choose another one with `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
+- **The page says that the browser is too old.** It needs Chrome or Edge 97, Firefox 104, or Safari 16.4 (iPhone and iPad: iOS 16.4) or newer. **Try it anyway** is there where the page still opens; parts of it do not work then.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
 - **`kt app` opens no window.** When `pywebview` is missing, the terminal names the command that installs it. For anything else `~/.kohakuterrarium/app.log` says why. `kt web` works without a window.
 

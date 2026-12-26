@@ -7,9 +7,9 @@ it runs and afterwards, for every format of its file. The session file is only r
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.index_files import index_file, remove_index
+from kohakuterrarium.session.search.models.embedding import BaseEmbedder
 from kohakuterrarium.session.search.resources import IndexResources
 from kohakuterrarium.session.search.tables.inside import VectorsInside
 from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE

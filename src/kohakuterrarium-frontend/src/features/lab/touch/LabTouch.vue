@@ -1,5 +1,6 @@
 <template>
-  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden [@media(max-height:400px)]:overflow-y-auto" data-test="lab-touch">
+    <!-- On a low screen all but the field for a new session scrolls. -->
     <TouchHeader root :pill="false">
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
@@ -18,16 +19,16 @@
 
     <PlaceLine v-if="!asksPlace()" class="shrink-0" />
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
-    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain [@media(max-height:400px)]:flex-none [@media(max-height:400px)]:overflow-visible">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
-      <div class="px-4 pb-3 empty:hidden"><LabOffers /></div>
+      <div class="px-4 py-3 empty:hidden"><LabOffers /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows v-if="!setupFirst" touch />
       <template v-if="open.length">
-        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
         <template v-for="item in open" :key="item.key">
           <CutOffRow v-if="item.cutOff" :item="item" :session="waiting.sessionName(item.sessionId)" @open="pickWaiting(item)" />
           <WaitingRow v-else :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -49,7 +50,7 @@
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
       <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : recent.error.value ? t("sessions.failedTitle") : recent.away?.value ? t("marks.count", { n: recent.away.value }) : t("sessions.noSaved") }}</p>
-      <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
+      <div v-for="r in settled ? saved : []" :key="r.key" class="kt-row kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ r.label }}</span>
           <span v-if="r.damage" class="block text-[13px] leading-[18px]" :class="r.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="lab-saved-damage">{{ t(`history.damage.${r.damage}`) }}</span>
@@ -72,7 +73,7 @@
       <div class="h-3" />
     </div>
 
-    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2">
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2 [@media(max-height:400px)]:sticky [@media(max-height:400px)]:bottom-0 [@media(max-height:400px)]:z-1 [@media(max-height:400px)]:mt-auto">
       <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
@@ -118,6 +119,7 @@ import CutOffRow from "@/features/waiting/CutOffRow.vue"
 import PromptSheet from "@/features/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/waiting/WaitingRow.vue"
 import { approvalOf } from "@/state/waiting/approval"
+import { openCount } from "@/features/waiting/model"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import EarlyRows from "@/features/lab/shared/EarlyRows.vue"

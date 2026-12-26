@@ -1,12 +1,11 @@
 """Register and expose built-in terminal, null, TTS, and TUI outputs."""
 
-import importlib
 import threading
 from typing import Any
 
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import PrefixedStdoutOutput, StdoutOutput
-from kohakuterrarium.utils.deferred import lazy_exports
+from kohakuterrarium.utils.deferred import import_module, lazy_exports
 
 _TTS = "kohakuterrarium.builtins.outputs.tts"
 _TUI = "kohakuterrarium.terminal.textual.output"
@@ -49,7 +48,7 @@ def get_builtin_output(name: str) -> type | None:
     cls = _BUILTIN_OUTPUTS.get(name)
     if cls is None and name in _LAZY_OUTPUTS:
         module_name, class_name = _LAZY_OUTPUTS[name]
-        resolved = getattr(importlib.import_module(module_name), class_name)
+        resolved = getattr(import_module(module_name), class_name)
         with _OUTPUTS_LOCK:
             cls = _BUILTIN_OUTPUTS.setdefault(name, resolved)
     return cls

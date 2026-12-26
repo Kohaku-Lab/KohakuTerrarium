@@ -33,7 +33,21 @@ def _case(name, activity, detail, metadata, kind, expected):
             "[bash] running",
             {"job_id": "j1", "args": {"x": 1}},
             "tool_call",
-            {"name": "bash", "call_id": "j1", "args": {"x": 1}, "tool_call_id": None},
+            {
+                "name": "bash",
+                "call_id": "j1",
+                "args": {"x": 1},
+                "tool_call_id": None,
+                "background": None,
+            },
+        ),
+        _case(
+            "tool-in-the-background",
+            "tool_start",
+            "[bash[j2]] (bg) x=1",
+            {"job_id": "j2", "args": {"x": 1}, "background": True},
+            "tool_call",
+            {"call_id": "j2", "args": {"x": 1}, "background": True},
         ),
         _case(
             "tool-label-with-id",

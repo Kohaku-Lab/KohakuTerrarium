@@ -82,12 +82,14 @@ from kohakuterrarium.api.routes.gems import looks as looks_route
 from kohakuterrarium.api.routes import stickers as stickers_route
 from kohakuterrarium.api.routes.gems import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
+from kohakuterrarium.api.routes import happenings as happenings_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes.machines import clients as lab_clients_route
 from kohakuterrarium.api.routes.machines import status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes.machines import nodes as nodes_route
+from kohakuterrarium.api.new_code import NewCode
 from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import given as given_routes
@@ -129,6 +131,7 @@ from kohakuterrarium.api.routes.identity import media as identity_media
 from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
+from kohakuterrarium.api.routes.identity import pictures as identity_pictures
 from kohakuterrarium.api.routes.identity import settings as identity_settings
 from kohakuterrarium.api.routes.identity import logs as identity_logs
 from kohakuterrarium.api.routes.identity import node as identity_node
@@ -177,6 +180,7 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
     guests as sessions_guests,
+    left_running as sessions_left_running,
     search as sessions_search,
     rooms as sessions_rooms,
     task as sessions_task,
@@ -211,6 +215,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     pearls as sessions_creatures_pearls,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pictures as sessions_creatures_pictures,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -229,6 +236,8 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
 from kohakuterrarium.api.routes.unknown import answer_unknown_routes
+from kohakuterrarium.api.routes.voice import hear as voice_hear
+from kohakuterrarium.api.routes.voice import settings as voice_settings
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.caller.typed_rights import rights_now
 from kohakuterrarium.api.caller.work_folders import account_folders
@@ -356,7 +365,9 @@ def create_app(
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
     app.state.account_mode = AccountMode(app)
+    app.state.new_code = NewCode(app.state)
     app.state.push = Push(app, config_path() / "push")
+    app.state.happenings = {}
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -537,7 +548,11 @@ def create_app(
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
+    app.include_router(
+        happenings_route.router, prefix="/api/happenings", tags=["happenings"]
+    )
     app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
+    app.include_router(voice_hear.router, prefix="/api/voice", tags=["voice"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )
@@ -711,6 +726,10 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_compact_idle.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(
+        identity_pictures.router, prefix="/api/settings", tags=["identity"]
+    )
+    app.include_router(voice_settings.router, prefix="/api/settings", tags=["identity"])
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
     app.include_router(
         identity_browser.router, prefix="/api/settings", tags=["identity"]
@@ -747,6 +766,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_creatures_ctl.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        sessions_left_running.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(sessions_task.router, prefix="/api/sessions", tags=["sessions"])
@@ -781,6 +803,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_asking.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_pictures.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]

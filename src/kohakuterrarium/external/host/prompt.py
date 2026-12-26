@@ -23,13 +23,21 @@ from kohakuterrarium.prompt.template import render_template_safe
 
 
 class HostPromptMixin:
-    """``system_prompt``."""
+    """``system_prompt`` and ``begins_anew``."""
 
     creature: Any
 
     def system_prompt(self) -> str:
         """The prompt for the harness; see the module docstring for its parts."""
         return self.creature.harness_prompt()
+
+    def begins_anew(self) -> None:
+        """The harness cannot go on with its conversation and begins a new one.
+
+        Call it before the harness takes ``system_prompt()`` for that: the user is told,
+        and the prompt and the notes in memory are given again.
+        """
+        self.creature.conversation_lost()
 
     def prompt_sections(self) -> list[Section]:
         """The parts of the prompt as they hold now."""

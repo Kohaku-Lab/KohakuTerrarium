@@ -19,8 +19,7 @@ import {
 const START = "[data-region-start]"
 /** What has a use of its own for F6; Ctrl and Alt lead out of it (`keys/letGo.js`). */
 const TAKES_KEYS = ".xterm, [data-takes-keys]"
-/** How long a page may take to draw where one starts, and a dialog to close. */
-const WAITS_MS = 3000
+/** How long a dialog may take to close. */
 const CLOSES_MS = 1000
 
 const last = new WeakMap()
@@ -45,6 +44,8 @@ function enterRegion(region) {
 
 /** What a key does may take its own control away, as an answer does with the question. */
 const ACTS = ["Enter", " ", "Delete", "Escape"]
+/** Of these the ones that only write in a text field. */
+const WRITES = [" ", "Delete"]
 let held = { el: null, regions: [] }
 let watching = false
 
@@ -73,7 +74,8 @@ function watchFocus() {
 }
 
 function onKeydown(event) {
-  if (ACTS.includes(event.key)) watchFocus()
+  const writes = WRITES.includes(event.key) && isTextField(event.target)
+  if (ACTS.includes(event.key) && !writes) watchFocus()
   if (event.key === "Tab" && catchFocus()) return event.preventDefault()
   if (event.key !== "F6" || event.ctrlKey || event.altKey || event.metaKey) return
   if (event.target.closest?.(TAKES_KEYS) || layerOpen()) return
@@ -103,19 +105,20 @@ export function installRegions(root = window) {
   }
 }
 
-/** Put the focus on the page `el`, and on its `data-region-start` as soon as that is drawn. */
+/**
+ * Put the focus on the page `el`, and on its `data-region-start` as soon as that is drawn,
+ * unless the user went elsewhere by then.
+ */
 export function enterPage(el) {
   if (el.contains(document.activeElement) && document.activeElement !== el) return
   const start = startOf(el)
   if (start) return start.focus()
   focusWhole(el)
   const looks = new MutationObserver(() => {
-    const later = document.activeElement === el && startOf(el)
-    if (later) later.focus()
-    if (later || document.activeElement !== el) looks.disconnect()
+    if (document.activeElement === el) startOf(el)?.focus()
   })
   looks.observe(el, { childList: true, subtree: true })
-  setTimeout(() => looks.disconnect(), WAITS_MS)
+  el.addEventListener("blur", () => looks.disconnect(), { once: true })
 }
 
 /** `enterPage` for a page that a key opened, once the dialog or menu it was chosen in is gone. */

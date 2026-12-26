@@ -14,6 +14,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
 _file = ParsedFile(json.loads)
@@ -57,6 +58,10 @@ def load_settings() -> ComputerSettings:
     On an event loop they are what was read or saved last, so that it waits for no disk;
     the file is read again behind that, for whoever asks next.
     """
+    return once((__name__,), _load)
+
+
+def _load() -> ComputerSettings:
     path = settings_path()
     try:
         loop = asyncio.get_running_loop()

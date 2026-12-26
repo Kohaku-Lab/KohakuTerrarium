@@ -9,6 +9,7 @@ import pytest
 from kohakuterrarium.api.auth.gates.launch_token import LaunchGate
 from kohakuterrarium.serving.desktop.stay import server
 from kohakuterrarium.serving.desktop.stay.record import read_record
+from kohakuterrarium.session.run_state import is_left_alone
 
 FIRST = "first-token"
 
@@ -73,8 +74,11 @@ def test_without_a_gem_the_server_ends_with_its_window(life):
     life.work = True
     assert not life.ends()
     assert life.ends(status="closed")
+    assert not is_left_alone()
+    # A window that was killed said nothing.
     life.window.ended = True
     assert life.ends()
+    assert is_left_alone()
 
 
 @pytest.mark.parametrize("crashed", [False, True])

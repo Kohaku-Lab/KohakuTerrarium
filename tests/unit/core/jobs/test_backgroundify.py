@@ -91,7 +91,7 @@ class TestBackgroundifyPromote:
         # Clean up.
         finished.set()
         try:
-            await asyncio.wait_for(task, timeout=1.0)
+            await asyncio.wait_for(task, timeout=10)
         except Exception:
             pass
 

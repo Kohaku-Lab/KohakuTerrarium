@@ -37,6 +37,7 @@ from kohakuterrarium.llm.recovery.refusal import (
     REGION,
     stated_refusal,
 )
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.known_servers import PORTS, START
@@ -90,7 +91,7 @@ class Problem:
             "title": message(f"problem.{self.id}.title", lang, **self.values),
             "cause": message(f"problem.{self.id}.{self.cause}", lang, **self.values),
             "actions": [_action_view(action, lang) for action in self.actions],
-            "detail": self.detail,
+            "detail": translated(self.detail, lang),
         }
 
 

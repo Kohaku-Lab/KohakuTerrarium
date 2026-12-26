@@ -14,7 +14,6 @@ Usage::
 """
 
 import argparse
-import hashlib
 import io
 import json
 import re
@@ -23,12 +22,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+import fetching  # noqa: E402  (packaging/fetching.py)
+
 REPO_ROOT = HERE.parents[1]
 PACKAGE = REPO_ROOT / "src" / "kohakuterrarium"
 STAGE = HERE / "stage"
@@ -41,8 +42,6 @@ BOOTSTRAP_DEPENDENCIES = (
 )
 LAUNCHER_EXCLUDED = frozenset({"android.py"})
 RELEASE_GLOB = "kohakuterrarium-*-py{python}.tar.*"
-
-Fetch = Callable[[str], bytes]
 
 
 def core_version(version: str) -> str:
@@ -69,42 +68,31 @@ def stamp_version(conf_path: Path, version: str) -> str:
     return conf["version"]
 
 
-def python_asset(pin: dict, platform: str) -> tuple[str, str]:
-    """Return ``(archive name, download URL)`` of the pinned interpreter."""
+def point_updates_at(conf_path: Path, feed: str) -> None:
+    """Have the app look for its updates at ``feed`` alone, which may be without TLS."""
+    conf = json.loads(conf_path.read_text(encoding="utf-8"))
+    conf["plugins"]["updater"] |= {
+        "endpoints": [feed],
+        "dangerousInsecureTransportProtocol": True,
+    }
+    conf_path.write_text(json.dumps(conf, indent=2) + "\n", encoding="utf-8")
+
+
+def python_asset(pin: dict, platform: str) -> tuple[str, list[str]]:
+    """Return ``(archive name, download URLs)`` of the pinned interpreter."""
     triple = pin["triples"].get(platform)
     if triple is None:
         raise ValueError(f"no pinned interpreter for platform {platform!r}")
     name = f"cpython-{pin['python']}+{pin['tag']}-{triple}-{pin['variant']}.tar.gz"
-    return name, f"{pin['source']}/{pin['tag']}/{name.replace('+', '%2B')}"
+    file = f"{pin['tag']}/{name.replace('+', '%2B')}"
+    return name, [f"{source}/{file}" for source in pin["sources"]]
 
 
-def expected_sha256(sums: str, name: str) -> str:
-    """Find ``name`` in a ``SHA256SUMS`` listing."""
-    for line in sums.splitlines():
-        digest, _, listed = line.strip().partition(" ")
-        if listed.strip().lstrip("*") == name:
-            return digest
-    raise ValueError(f"{name} is not listed in SHA256SUMS")
-
-
-def fetch_url(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=300) as response:  # noqa: S310
-        return response.read()
-
-
-def download_python(
-    pin: dict, platform: str, destination: Path, fetch: Fetch = fetch_url
-) -> Path:
-    """Download the pinned interpreter archive and verify its checksum."""
-    name, url = python_asset(pin, platform)
-    sums_url = f"{pin['source']}/{pin['tag']}/SHA256SUMS"
-    wanted = expected_sha256(fetch(sums_url).decode("utf-8"), name)
-    data = fetch(url)
-    actual = hashlib.sha256(data).hexdigest()
-    if actual != wanted:
-        raise ValueError(f"{name}: checksum {actual} does not match {wanted}")
+def download_python(pin: dict, platform: str, destination: Path) -> Path:
+    """Download the pinned interpreter archive, checked."""
+    name, urls = python_asset(pin, platform)
     archive = destination / name
-    archive.write_bytes(data)
+    archive.write_bytes(fetching.fetch(name, urls, pin["sha256"][platform]))
     return archive
 
 
@@ -188,9 +176,7 @@ def extract_python(archive: Path, destination: Path) -> Path:
     return destination
 
 
-def add_cpp_runtime(
-    pin: dict, platform: str, python: Path, fetch: Fetch = fetch_url
-) -> list[Path]:
+def add_cpp_runtime(pin: dict, platform: str, python: Path) -> list[Path]:
     """Put the C++ libraries of Microsoft beside the interpreter of a Windows app.
 
     The interpreter brings only those of C, and a new Windows has none; packages such
@@ -199,10 +185,7 @@ def add_cpp_runtime(
     source = pin.get("cpp_runtime", {}).get(platform)
     if source is None:
         return []
-    data = fetch(source["url"])
-    actual = hashlib.sha256(data).hexdigest()
-    if actual != source["sha256"]:
-        raise ValueError(f"C++ runtime: checksum {actual}, not {source['sha256']}")
+    data = fetching.fetch("C++ runtime", [source["url"]], source["sha256"])
     added = []
     with zipfile.ZipFile(io.BytesIO(data)) as wheel:
         for name in wheel.namelist():
@@ -282,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path, required=True)
     parser.add_argument("--stage", type=Path, default=STAGE)
     parser.add_argument("--stamp-version", action="store_true")
+    parser.add_argument("--update-feed", default="", help="for a build that is tried")
     parser.add_argument("--skip-python", action="store_true")
     args = parser.parse_args(argv)
 
@@ -304,6 +288,9 @@ def main(argv: list[str] | None = None) -> int:
     stage_release(args.release_dir, bundled, python_minor(pin))
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))
+    if args.update_feed:
+        point_updates_at(TAURI_CONF, args.update_feed)
+        print("looks for updates at", args.update_feed)
     return 0
 
 

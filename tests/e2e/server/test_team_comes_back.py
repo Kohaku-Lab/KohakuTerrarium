@@ -121,6 +121,12 @@ def _half_written(kt: Kt) -> list[str]:
         return cut_off_texts(store)
 
 
+def _to_go_on(server: Server) -> list[dict]:
+    """What waits for the user since KT ended by force: one entry for each time."""
+    [row] = server.get("/api/sessions/open")
+    return row["cut_off"]
+
+
 def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
     kt = Kt(tmp_path / "home", SCRIPT)
     # A server brings back what it had itself.
@@ -158,7 +164,14 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
 
     with kt.serve(port=port) as server:
         _until(lambda: _team(server)[1].keys() == set(NAMES), "the team once more")
+        _until(lambda: _to_go_on(server), "what was cut off")
+        [cut] = _to_go_on(server)
+        assert cut["creatures"] == ["writer"]
+        assert "Noted." not in _said(server, "writer")
+        session_id, _ = _team(server)
+        server.post(f"/api/sessions/{session_id}/go-on", {"id": cut["id"]})
         _until(lambda: "Noted." in _said(server, "writer"), "the writer to go on")
+        assert _to_go_on(server) == []
         assert _said(server, "writer").startswith("word word")
         told = lambda: "HELLO all" in str(_history(server, "painter", "events"))
         _until(told, "the painter to go on")

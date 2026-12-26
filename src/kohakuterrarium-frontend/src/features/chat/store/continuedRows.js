@@ -78,7 +78,7 @@ function keepParts(old, fresh) {
 
 /**
  * `next` with the end of an answer that only `prev` shows: the log was read from the copy of
- * a machine that left in the middle of it, and `continued` are the `continuedRows` of both.
+ * a machine that left or fell silent in the middle of it, and `continued` are the `continuedRows` of both.
  */
 export function withCutAnswer(prev, next, continued) {
   const at = lastOf(next)
@@ -102,4 +102,12 @@ export function placesOfParts(parts) {
     counts.set(place, (counts.get(place) || 0) + 1)
     return `${place}|${counts.get(place)}`
   })
+}
+
+/** `next`, the rows of a history, with those of `prev` that were sent here and are in no history yet. */
+export function withOnTheirWay(prev, next) {
+  const sent = prev.filter((row) => row._onItsWay)
+  if (!sent.length) return next
+  const there = new Set(next.flatMap((row) => [row.eventId, row.saidAs]))
+  return [...next, ...sent.filter((row) => !there.has(row.eventId))]
 }

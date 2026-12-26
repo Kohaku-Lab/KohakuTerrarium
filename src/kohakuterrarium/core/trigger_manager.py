@@ -26,6 +26,8 @@ SCHEDULE_DRIFT_THRESHOLD_S = 1.0
 # Firings in a row without a wait after which a trigger is held to one per turn.
 MAX_UNPACED_FIRINGS = 32
 UNPACED_DELAY_S = 1.0
+# A shorter interval begins anew after a restart, and is not written down each time.
+SHORTEST_KEPT_SECONDS = 60.0
 
 # In the metadata of a session: no clock wakes its creatures.
 CLOCK_RESTS = "clock_rests"
@@ -41,7 +43,7 @@ class TriggerInfo:
     created_at: datetime
 
 
-def _goes_by_clock(trigger: Any) -> bool:
+def _wakes_by_itself(trigger: Any) -> bool:
     event_at = getattr(trigger, "event_at", None)
     return callable(event_at) and event_at(time.time()) is not None
 
@@ -82,6 +84,8 @@ class TriggerManager:
         # The store of a session that comes back, while it is not attached yet.
         self.returns_to: Any = None
         self._agent_name: str = ""
+        # When the intervals end that ran in the session before, by trigger.
+        self.ends_before: dict[str, float] = {}
         # Saved triggers that are not made here and stay in the session.
         self.only_kept: list[dict[str, Any]] = []
         self._host_agent_ref: Any = None
@@ -136,6 +140,8 @@ class TriggerManager:
     def _bind_host(self, trigger: Any) -> None:
         if hasattr(trigger, "on_arrival"):
             trigger.on_arrival = self._take_arrived
+        if hasattr(trigger, "on_interval"):
+            trigger.on_interval = self.save_ends
         bind = getattr(trigger, "bind_host", None)
         if not callable(bind):
             return
@@ -148,6 +154,29 @@ class TriggerManager:
                 error=str(e),
                 exc_info=True,
             )
+
+    def _go_on(self, trigger_id: str, trigger: BaseTrigger) -> None:
+        """Have a trigger that starts go on with the interval of the run before."""
+        ends = self.ends_before.pop(trigger_id, None)
+        if ends is not None and hasattr(trigger, "go_on"):
+            trigger.go_on(ends)
+
+    def save_ends(self) -> None:
+        """Keep in the session when each interval ends that runs now."""
+        if self._session_store is None:
+            return
+        ends = {
+            trigger_id: trigger.ends
+            for trigger_id, trigger in self._triggers.items()
+            if getattr(trigger, "ends", None)
+            and trigger.interval >= SHORTEST_KEPT_SECONDS
+        }
+        if not ends:
+            return
+        try:
+            self._session_store.save_state(self._agent_name, timer_ends=ends)
+        except Exception as e:
+            logger.warning("Failed to save when timers end", error=str(e))
 
     @contextmanager
     def restoring(self) -> Iterator[None]:
@@ -181,6 +210,7 @@ class TriggerManager:
         self._created_at[trigger_id] = datetime.now()
         self._bind_host(trigger)
 
+        self._go_on(trigger_id, trigger)
         if autostart:
             await trigger.start()
             task = asyncio.create_task(
@@ -292,6 +322,10 @@ class TriggerManager:
         """The registered triggers themselves, also paused ones."""
         return [*self._triggers.values()]
 
+    def by_id(self) -> "list[tuple[str, BaseTrigger]]":
+        """The same, each with its id."""
+        return [*self._triggers.items()]
+
     def list(self) -> list[TriggerInfo]:
         """List all active triggers."""
         return [
@@ -319,22 +353,27 @@ class TriggerManager:
     def next_at(self, trigger: BaseTrigger) -> float | None:
         """When ``trigger`` wakes the creature next; None where no clock does."""
         told = getattr(trigger, "next_at", None)
-        rests = self.clock_rests and _goes_by_clock(trigger)
+        rests = self.clock_rests and _wakes_by_itself(trigger)
         return told() if callable(told) and not rests else None
 
     def clock_times(self) -> dict[str, float]:
         """When each trigger that goes by a clock is due, also while the clock rests."""
-        clocks = [(k, one) for k, one in self._triggers.items() if _goes_by_clock(one)]
+        clocks = [
+            (k, one) for k, one in self._triggers.items() if _wakes_by_itself(one)
+        ]
         times = {key: one.next_at() for key, one in clocks}
         return {key: at for key, at in times.items() if at is not None}
 
     def fire(self, trigger_id: str) -> None:
         """Send now what the clock of a trigger would send when it is due.
 
-        Raises :class:`KeyError` for one that is not there or has no clock.
+        Raises :class:`KeyError` for one that is not there or that only something
+        outside KT can fire.
         """
         trigger = self._triggers[trigger_id]
-        event = trigger.event_at(self.clock_times()[trigger_id])
+        if not _wakes_by_itself(trigger):
+            raise KeyError(trigger_id)
+        event = trigger.event_at(trigger.next_at() or time.time())
         logger.info("Trigger fired by hand", trigger_id=trigger_id)
         self._post_firing(trigger_id, event)
 
@@ -351,6 +390,7 @@ class TriggerManager:
         for trigger_id, trigger in list(self._triggers.items()):
             if trigger_id not in self._tasks:
                 self._bind_host(trigger)
+                self._go_on(trigger_id, trigger)
                 await trigger.start()
                 task = asyncio.create_task(
                     self._run_loop(trigger_id, trigger),
@@ -417,7 +457,7 @@ class TriggerManager:
                 asyncio.get_running_loop().call_soon(waited.append, True)
                 event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
-                if event and self.clock_rests and _goes_by_clock(trigger):
+                if event and self.clock_rests and _wakes_by_itself(trigger):
                     continue
                 if event and getattr(trigger, "skip_busy", False):
                     if self._running_turn() is not None:
@@ -485,7 +525,8 @@ class TriggerManager:
         """Say above a trigger's own prompt that nobody typed it, and what fired."""
         prompt = getattr(self._triggers.get(trigger_id), "prompt", None)
         if prompt and event.prompt_override == prompt:
-            event.prompt_override = f"[Trigger {trigger_id} fired]\n{prompt}"
+            by = f": {event.context['fired_by']}" if "fired_by" in event.context else ""
+            event.prompt_override = f"[Trigger {trigger_id} fired{by}]\n{prompt}"
 
     def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
         """Queue events that a trigger had received when it was taken away."""

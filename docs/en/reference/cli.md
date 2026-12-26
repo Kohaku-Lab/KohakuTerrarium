@@ -220,9 +220,9 @@ kt info <agent_path>
 
 ### `kt ui`, `kt cli`, `kt tui`
 
-Work with agents in ktui, the terminal front end. Same as the `kt-ui`,
-`kt-cli` and `kt-tui` commands: `kt ui` opens in the remembered layout,
-`kt cli` inline or hybrid, `kt tui` full screen. See
+Work with agents in ktui, the terminal front end: `kt ui` opens in the
+remembered layout, `kt cli` inline or hybrid, `kt tui` full screen. The
+commands `kt-ui`, `kt-cli` and `kt-tui` are the same three in one word. See
 [Terminal commands](../guides/terminal-commands.md).
 
 ```
@@ -318,8 +318,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 ### `kt doctor`
 
 Check the setup: config folder, installed packages, the libraries of KT itself, terminal
-commands, desktop window support, and the default model. Exit code `0` only when every check
-passed. After the checks it lists what is open: the same list as **Settings →
+commands, desktop window support, and the default model. Exit code `0` only when no check
+failed: what is only not set up yet, such as the model of a new installation, is marked with `–` and
+fails nothing. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
 
@@ -400,7 +401,8 @@ Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that di
 kt shims {install | status | uninstall}
 ```
 
-- `install`: create the commands in a folder on PATH.
+- `install`: create the commands in a folder on PATH. `--add-to-path` also puts that
+  folder on the PATH of this user when it is not there.
 - `status`: where they are, and whether that folder is on PATH.
 - `uninstall`: remove the ones it created.
 
@@ -726,6 +728,34 @@ the provider's cache runs out ([Compaction](../guides/sessions.md#compaction)). 
 kt config compaction {show | set model <provider/name|default> | set when_idle <tokens|on|off>}
 ```
 
+### `kt config pictures`
+
+Show or set [the model that draws](../guides/models-and-keys.md#the-model-that-draws) for every creature, and how
+many of the last pictures go along with each request. `list` shows the models you can use (`✓`), your own ones and
+the chosen one (`*`), `--all` every one. `add` puts a model that is not in the list at one of your providers.
+
+```
+kt config pictures list [--all]
+kt config pictures {show | set model <provider/model|default> | set last_pictures <0-16|default>}
+kt config pictures add <provider> <model> [--format openai|gemini]
+kt config pictures delete <provider> <model>
+```
+
+### `kt config voice`
+
+Show or choose [the model that writes down what you say](../guides/voice.md) in the message boxes of the page and
+the app, and the names you say often. `list` shows the models you can use (`✓`), your own ones and the chosen one
+(`*`), `--all` every one. `words` adds to your list, or takes out with `--remove`. `download` gets a model for this
+computer; stopped with `Ctrl+C` it goes on the next time.
+
+```
+kt config voice list [--all]
+kt config voice {show | set <provider/model|default>}
+kt config voice add <provider> <model>
+kt config voice words [--remove] [<word> …]
+kt config voice {download | delete} <name>
+```
+
 ### `kt config logs`
 
 Show or set after how many days KT deletes its own log files
@@ -1029,6 +1059,9 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
 
+The page of a background server has a button that does the same once another version of
+KT was installed: a bar at the top says so.
+
 This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
 address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
 `--lab-token` once more.
@@ -1093,7 +1126,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `remove <id>` | Remove a paired device and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
-| `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
+| `allow-public`, `refuse-public` | Let requests that come through a tunnel or under a public host name reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
@@ -1106,7 +1139,8 @@ See [Laboratory](../guides/laboratory.md).
 ### `kt host`
 
 Run the lab host in the foreground: `kt serve start --mode lab-host
---foreground` with defaults that other machines can reach.
+--foreground` with a port for workers that other machines can reach. The page opens only on this
+computer until `--host` opens it.
 
 ```
 kt host [flags]
@@ -1114,7 +1148,7 @@ kt host [flags]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | HTTP bind host. |
+| `--host` | str | `127.0.0.1` | Where the page listens; `0.0.0.0` opens it to other computers. |
 | `--port` | int | `8001` | HTTP port. |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | Where workers connect. |
 | `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | Shared token that workers must present. |
@@ -1155,6 +1189,9 @@ Linux with `sudo`, install and manage systemd units of the whole computer: see
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` lets a worker of this computer join again after it was
+[disconnected at its host](../guides/laboratory.md#disconnect-a-machine). It takes no role.
+
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
 in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given; for
 `status` and `edit` of workers that start at login, all of them.
@@ -1165,7 +1202,7 @@ in one service). `--name` picks the worker of `--client`: `worker-1` when it is 
 | `--home-dir` | `/var/lib/kohakuterrarium…`; a worker that starts at login: `~/.kohakuterrarium` | Config folder. For `--client`: the parent of the workers' folders. |
 | `--host-url` | (none) | `--client`: the lab host's WebSocket URL. |
 | `--host-token` | generated for `--host` | Shared token. |
-| `--http-host`, `--http-port` | `0.0.0.0`, `8001` | `--host`: HTTP address. |
+| `--http-host`, `--http-port` | `127.0.0.1`, `8001` | `--host`, `--all`: where the page listens; `0.0.0.0` opens it to other computers. |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`, `--all`: where workers connect. |
 | `--no-install` | (none) | Write the files to the current directory instead of installing them; Windows, macOS: only say what would be done. |
 
@@ -1384,6 +1421,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `KT_LOG_STDERR` | `1` writes the log of any KT program to stderr too. |
 | `KT_KTUI_RENDERER` | Layout of ktui: `inline`, `hybrid` or `fullscreen`. A flag goes before it, the remembered layout after it. |
 | `KT_SESSION_SUMMARY_SOURCE` | Where the one-line summaries of sessions come from: `llm`, `compaction`, `heuristic` or `off`. Goes before the choice in Settings. |
+| `KT_VOICE_BACKEND` | `cpu` keeps the [models that hear on this computer](../guides/voice.md#the-model) off the graphics card. |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` lets a [sandbox](builtin-plugins.md) that is locked be loosened. |
 | `KT_CREATURES_DIRS`, `KT_TERRARIUMS_DIRS` | Server processes: more folders to look for creatures and recipes in, separated by commas. |
 | `KT_MARKETPLACE_SOURCES`, `KT_MARKETPLACE_CACHE_TTL` | Sources of the marketplace, separated by commas, and how many seconds their lists are kept (default `3600`). See [Packages](../guides/packages.md). |
@@ -1414,8 +1452,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 | `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
 
-`kt host` has addresses of its own that other machines can reach, so it takes only the port,
-the token and the config folder from here.
+`kt host` has an address of its own for the workers, so it does not take `KT_LAB_BIND` from here.
 
 ## Exit codes
 

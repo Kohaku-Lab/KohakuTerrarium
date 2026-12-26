@@ -40,7 +40,7 @@ from kohakuterrarium.cli.run.recipe_terminal import (
 )
 from kohakuterrarium.cli.run.end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.stopped import StoppedRun
+from kohakuterrarium.cli.stopped import STOPPED, StoppedRun
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
@@ -184,7 +184,7 @@ def run_agent_cli(
                 stopped=stopped,
             )
             return asyncio.run(watched(stopped.ends_with(run)))
-    except KeyboardInterrupt:
+    except STOPPED:
         return stopped.told()
     except Exception as exc:
         _print_error(exc)
@@ -219,10 +219,9 @@ def resolve_then_run(
 ) -> int:
     """Resolve a creature/recipe (or run the startup picker) then run it.
 
-    The shared core behind the ``kt-cli`` / ``kt-tui`` front doors and the
-    ``kt cli`` / ``kt tui`` subcommand aliases.  ``io_mode`` is forced by
-    the caller to ``"cli"`` or ``"tui"``.  When ``agent_path`` is ``None``
-    the startup picker runs — which requires an interactive terminal; in a
+    The shared core behind the ``kt ui`` / ``kt cli`` / ``kt tui`` front doors.
+    ``io_mode`` is forced by the caller to ``"ktui"``, ``"cli"`` or ``"tui"``.  When ``agent_path``
+    is ``None`` the startup picker runs — which requires an interactive terminal; in a
     non-TTY context we print guidance and return non-zero instead of
     hanging on a picker nobody can drive.
     """

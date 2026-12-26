@@ -5,10 +5,11 @@
 <script setup>
 import { watch } from "vue"
 
-import { useAuditStore } from "@/state/audit/audit"
+import { AUDITED, useAuditStore } from "@/state/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** How many things were opened since the audit page was last looked at; nothing when there are none. */
 const audit = useAuditStore()
@@ -21,4 +22,5 @@ watch(
   () => audit.loadQuietly(),
   { immediate: true },
 )
+useServerChanged(AUDITED, () => audit.follow())
 </script>
