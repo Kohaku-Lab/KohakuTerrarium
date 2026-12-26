@@ -83,7 +83,7 @@ async def test_a_stop_given_as_the_machine_comes_back_needs_no_page(
     """The machine has listed what it runs already, and nobody asks for a list again."""
     async with host_and_worker(tmp_path, monkeypatch) as one:
         first = await _session(one, "first")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.leave()
         await one.come_back()
         record = one.service._record
@@ -102,7 +102,7 @@ async def test_it_stops_when_its_machine_is_back(tmp_path, monkeypatch, end, res
         first = await _session(one, "first")
         kid = await _child(one.engine, "kid", first, graph=first.graph_id)
         other = await _session(one, "other")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         session_id = first.graph_id
         await wait_until(lambda: one.service.mirror.path_of(session_id).exists())
         rows = (await http.get("/sessions/open")).json()
@@ -160,7 +160,7 @@ async def _team_apart(tmp_path, monkeypatch):
         # As one that a creature made: a privileged one is changed by the user alone.
         far.is_privileged = False
         await one.service.connect(lead.creature_id, far.creature_id, channel="talk")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.service.group.kin.settled()
         copy = one.service.mirror.path_of(far.graph_id)
         await wait_until(lambda: copy.exists(), timeout=10)
@@ -268,7 +268,7 @@ async def test_what_was_removed_does_not_come_back_with_the_session(
     async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
         first = await _session(one, "first")
         kid = await _child(one.engine, "kid", first, graph=first.graph_id)
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.leave()
         at = f"/active/{first.graph_id}"
         asks = [f"{at}/creatures/{kid.creature_id}", at]
@@ -291,7 +291,7 @@ async def test_what_was_removed_does_not_come_back_with_the_session(
 async def test_a_session_that_is_removed_whole_cannot_be_stopped(tmp_path, monkeypatch):
     async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
         first = await _session(one, "first")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.leave()
         at = f"/active/{first.graph_id}"
         await http.delete(f"{at}/creatures/{first.creature_id}")
@@ -313,7 +313,7 @@ async def test_a_session_nobody_stopped_goes_on_with_what_joined_it(
 ):
     async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
         first, other = await _session(one, "first"), await _session(one, "other")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.leave()
         await http.delete(f"/active/{first.graph_id}")
         await one.engine.connect(first.creature_id, other.creature_id, channel="talk")
@@ -331,7 +331,7 @@ async def test_one_that_ended_with_its_machine_is_only_marked(
     async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
         first = await _session(one, "first")
         session_id = first.graph_id
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await wait_until(lambda: one.service.mirror.path_of(session_id).exists())
         await one.leave()
         await http.post(f"/active/{session_id}/end")
@@ -353,7 +353,7 @@ async def test_resuming_it_elsewhere_takes_that_back_unless_the_resume_fails(
     async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
         first = await _session(one, "first")
         session_id = first.graph_id
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"w1"})
         await one.leave()
         await http.delete(f"/active/{session_id}")
         before = held_before(one.service, session_id)

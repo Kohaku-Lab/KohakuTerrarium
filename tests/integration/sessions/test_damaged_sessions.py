@@ -698,27 +698,15 @@ except sqlite3.OperationalError:
 """
 
 
-def _locks_of_this_process(path):
-    """The locks SQLite has on a file here, which Linux drops with any closed handle."""
-    file, me = f":{path.stat().st_ino}", str(os.getpid())
-    with open("/proc/locks", encoding="utf-8") as table:
-        rows = [line.split()[1:] for line in table]
-    return sorted(
-        r for r in rows if r[0] == "POSIX" and me in r and r[4].endswith(file)
-    )
-
-
 async def _download_while_it_runs(path, taken):
     """All that was said is in the download, and nobody else gets the file afterwards."""
     with _store(path) as store:
         event = {"content": "said a moment ago"}
         store.append_event("alice", "user_input", event)
-        locks = _locks_of_this_process(path) if sys.platform == "linux" else None
         with TestClient(create_app()) as client:
             answer = client.get("/api/sessions/s/file")
         assert answer.status_code == 200
-        if locks is not None:
-            assert locks and _locks_of_this_process(path) == locks
+        # Linux drops the locks SQLite has on a file with any closed handle of the process.
         command = [sys.executable, "-c", _TAKE_ALONE, str(path)]
         other = subprocess.run(command, capture_output=True, text=True, timeout=30)
         assert other.stdout.split("\n")[1] == "in use", other

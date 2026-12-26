@@ -70,6 +70,26 @@ describe("the page of a creature whose files others change too", () => {
     expect(raised.differs.value).toBe(false)
   })
 
+  it("shows what the keeper wrote while the page opened", async () => {
+    let answer
+    raiseAPI.look.mockImplementationOnce(() => new Promise((done) => (answer = done)))
+    await open()
+    written("Brews and sings.")
+    answer(await asked())
+    await flushPromises()
+    expect(useStudioCreatureStore().config.description).toBe("Brews and sings.")
+  })
+
+  it("asks again for files that it could not read", async () => {
+    const raised = await open()
+    written("Brews and dances.")
+    creatureAPI.load.mockRejectedValueOnce(new Error("Failed to fetch"))
+    await look(raised)
+    expect(useStudioCreatureStore().config.description).toBe("Brews.")
+    await look(raised)
+    expect(useStudioCreatureStore().config.description).toBe("Brews and dances.")
+  })
+
   it("keeps what the user typed until they take the files", async () => {
     const raised = await open()
     const creature = useStudioCreatureStore()
