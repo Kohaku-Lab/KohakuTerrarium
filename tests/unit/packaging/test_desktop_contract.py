@@ -479,25 +479,16 @@ def test_every_package_names_a_manager_the_launcher_knows():
     """A mark the launcher does not read makes it update a package behind its back."""
     marks = [
         (ROOT / "packaging" / "linux" / "build_packages.py", 2),
-        (ROOT / "packaging" / "terminal" / "build_portable.py", 2),
+        (ROOT / "packaging" / "terminal" / "build_portable.py", 1),
     ]
     for path, count in marks:
         named = re.findall(r'"manager": "([a-z]+)"', path.read_text(encoding="utf-8"))
         assert len(named) == count and set(named) <= set(package_install.UPDATE), path
 
 
-def test_every_package_brings_the_commands_kt_shims_writes():
-    portable = (ROOT / "packaging" / "terminal" / "build_portable.py").read_text(
-        encoding="utf-8"
-    )
+def test_the_formula_brings_the_commands_kt_shims_writes():
     formula = (ROOT / "packaging/homebrew/templates/Formula/kt.rb").read_text(
         encoding="utf-8"
     )
-    manifests = (ROOT / "packaging" / "winget" / "write_manifests.py").read_text(
-        encoding="utf-8"
-    )
     wanted = {name: command or "" for name, command in SHIM_SUBCOMMANDS.items()}
-    assert dict(re.findall(r'"(kt[a-z-]*)": "([a-z]*)"', portable)) == wanted
     assert dict(re.findall(r'"(kt[a-z-]*)" => "([a-z]*)"', formula)) == wanted
-    listed = re.search(r"for name in \((.*?)\)", manifests)[1]
-    assert re.findall(r'"([^"]+)"', listed) == list(wanted)

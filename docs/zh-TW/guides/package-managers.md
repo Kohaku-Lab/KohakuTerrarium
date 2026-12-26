@@ -52,11 +52,10 @@ sudo dnf install kohakuterrarium
 適用 x64，只裝給目前使用者，不用管理員權限：
 
 ```powershell
-winget install KohakuLab.kt
 winget install KohakuLab.KohakuTerrarium
 ```
 
-裝完開一個新的終端機才找得到 `kt`。
+這是桌面應用程式。要用 `kt`、`kt-ui` 等指令，在應用程式裡打開「設定」→ **桌面應用程式** → **終端機指令**，再開一個新的終端機。winget 沒有 `kt` 這個套件；只想用終端機、不裝應用程式的話，改用[一行指令安裝](terminal-commands.md)，它會自己更新。
 
 ## macOS
 
@@ -77,10 +76,12 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 |---|---|---|
 | apt | `sudo apt update && sudo apt install --only-upgrade kt` | `sudo apt remove kt` |
 | dnf | `sudo dnf upgrade --refresh kt` | `sudo dnf remove kt` |
-| winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
+| winget | `winget upgrade --id KohakuLab.KohakuTerrarium` | `winget uninstall --id KohakuLab.KohakuTerrarium` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-背景執行中的 KT 伺服器會繼續用啟動時的版本：更新後請跑 `kt serve restart`。
+背景執行中的 KT 伺服器，更新完請馬上重新啟動：`kt serve restart`。重新啟動前它仍是舊版本，而它的檔案已經被更新換掉或刪掉，有些功能可能會失敗。
+
+用 winget 的話不用做這件事：安裝程式會結束背景伺服器，再重新啟動它。在應用程式的終端機裡開著的 KT，它也會一併關掉。
 
 移除前請先跑 `kt self-uninstall`：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後列出這張表裡的指令。對話紀錄、設定和金鑰留在 `~/.kohakuterrarium`；加 `--purge` 連它們一起刪。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 

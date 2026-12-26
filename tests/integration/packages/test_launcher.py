@@ -429,7 +429,7 @@ class TestLauncherJourney:
         # ── 8. The user installs KT with a package manager: its release runs, and
         # neither the versions of the home folder nor the feed get in its way.
         python = _package(
-            tmp_path / "usr-lib-kt", manager="winget", package="Kt.kt", version="1.5.0"
+            tmp_path / "usr-lib-kt", manager="brew", package="kt-own", version="1.5.0"
         )
         monkeypatch.setattr(sys, "executable", str(python))
         cfg.update.mode = "auto-on-launch"
@@ -438,7 +438,7 @@ class TestLauncherJourney:
         assert started.version == "1.5.0"
         assert started.site_packages.is_relative_to(tmp_path / "usr-lib-kt")
 
-        update = "winget upgrade --id Kt.kt"
+        update = "brew update && brew upgrade kt-own"
         with TestClient(app) as client:
             state = client.get("/api/app/state").json()
             assert state["active"]["version"] == "1.5.0"
@@ -480,7 +480,7 @@ class TestLauncherJourney:
         monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "usr-lib-kt/bootstrap"))
         monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
         assert self_uninstall_cli(argparse.Namespace(purge=False, yes=True)) == 0
-        assert "winget uninstall --id Kt.kt" in capsys.readouterr().out
+        assert "brew uninstall kt-own" in capsys.readouterr().out
         assert python.is_file() and os.path.isfile(home)
         assert {p.version for p in _tree.list_installed_versions()} == {"1.0.0"}
         monkeypatch.delenv("KT_BOOTSTRAP_DIR")

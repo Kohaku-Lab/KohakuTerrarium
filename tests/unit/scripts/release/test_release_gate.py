@@ -15,7 +15,6 @@ BUILDS = {
     "build-terminal-runtime",
     "build-desktop-tauri",
     "build-linux-packages",
-    "build-portable",
     "package-indexes",
 }
 PUBLISHERS = {

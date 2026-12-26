@@ -53,11 +53,12 @@ The first time, dnf shows the keys that sign our packages and asks whether to ac
 On x64, for your user only, without administrator rights:
 
 ```powershell
-winget install KohakuLab.kt
 winget install KohakuLab.KohakuTerrarium
 ```
 
-Open a new terminal afterwards so that it finds `kt`.
+This is the desktop app. For the commands `kt`, `kt-ui` and the others, turn on
+**Settings → Desktop → Terminal command** in it, then open a new terminal. winget has no package `kt`: for the
+terminal without the app, take the [one-line install](terminal-commands.md), which updates itself.
 
 ## macOS
 
@@ -80,11 +81,14 @@ The desktop app from winget or Homebrew is the same as the one from the release 
 |---|---|---|
 | apt | `sudo apt update && sudo apt install --only-upgrade kt` | `sudo apt remove kt` |
 | dnf | `sudo dnf upgrade --refresh kt` | `sudo dnf remove kt` |
-| winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
+| winget | `winget upgrade --id KohakuLab.KohakuTerrarium` | `winget uninstall --id KohakuLab.KohakuTerrarium` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-A KT server that runs in the background goes on with the version it was started with: run
-`kt serve restart` after an update.
+Restart a KT server that runs in the background right after an update: `kt serve restart`. Until then it is
+still the old version, and since the update replaced or deleted its files, things in it can fail.
+
+With winget you need not do that: the installer ends the background server and starts it again. It also closes a KT
+that is open in a terminal of the app.
 
 Run `kt self-uninstall` first: it takes away the background server, the start at login and what KT downloaded,
 and ends with the command of this table. Your sessions, settings and keys stay in `~/.kohakuterrarium`;
