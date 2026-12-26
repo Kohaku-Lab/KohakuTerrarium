@@ -243,6 +243,9 @@ class CuaDriver:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the hand runs on Windows")
+@pytest.mark.skipif(
+    reader_package.runtime_for_here() is None, reason="no reader for this Python"
+)
 async def test_the_real_hand_answers_its_first_reading(tmp_path):
     """On Windows, a library loaded while a thread waits for the input never loads."""
     place, desk = WindowsPlace(tmp_path / "windows"), Desk("s", "reader", tmp_path)

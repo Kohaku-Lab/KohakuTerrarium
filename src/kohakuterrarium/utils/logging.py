@@ -24,6 +24,7 @@ import stat
 import sys
 import threading
 import time
+import traceback
 from contextlib import nullcontext, suppress
 from pathlib import Path
 from typing import IO, Any, cast
@@ -170,7 +171,15 @@ class ColoredFormatter(logging.Formatter):
 
     def formatException(self, ei: Any) -> str:
         """Format exception with color if enabled."""
-        result = _mask_tokens(super().formatException(ei))
+        try:
+            text = super().formatException(ei)
+        except Exception:
+            # To hint at a missing module Python imports its package, which may fail.
+            where = "".join(traceback.format_tb(ei[2]))
+            text = (
+                f"Traceback (most recent call last):\n{where}{ei[0].__name__}: {ei[1]}"
+            )
+        result = _mask_tokens(text)
         if self.use_color:
             return f"{COLORS['ERROR']}{result}{COLORS['RESET']}"
         return result
