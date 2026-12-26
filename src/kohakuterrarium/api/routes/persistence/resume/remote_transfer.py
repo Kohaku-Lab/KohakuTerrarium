@@ -25,6 +25,7 @@ from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
 from kohakuterrarium.session.migrations.v4.copying import copy_drives
 from kohakuterrarium.session.own.resuming import known_of
+from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
@@ -136,6 +137,7 @@ async def push_and_resume_member(
     cut: Mapping[str, Any] | None = None,
     goes_on: bool = False,
     known_parts: Collection[str] = (),
+    counted: Callable[[dict[str, int] | None], None] | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -147,6 +149,7 @@ async def push_and_resume_member(
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
     ``known_parts`` are those of the session that other workers of this host vouch for.
+    ``counted`` is told how many events the file has once nobody else sends any.
     Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
     has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
@@ -178,6 +181,7 @@ async def push_and_resume_member(
                 "guard_defaults": defaults,
             },
             member_id,
+            counted,
         )
         try:
             return await giving_way(sending)
@@ -195,6 +199,7 @@ async def _push(
     bring: Callable[[], Awaitable[None]] | None,
     options: dict[str, Any],
     member_id: str | None,
+    counted: Callable[[dict[str, int] | None], None] | None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Send the held file and have the worker adopt it with ``options``."""
     version = getattr(host, "lab_version_of", lambda _node: "")(on_node)
@@ -203,6 +208,8 @@ async def _push(
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
+    if counted is not None:
+        counted(await asyncio.to_thread(saved_event_ends, path))
 
     resume_token = uuid4().hex
     rel = staged_path(resume_token, path.name)

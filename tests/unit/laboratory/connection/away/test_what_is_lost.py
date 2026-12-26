@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from contextlib import closing
 
 import pytest
 
@@ -16,6 +17,9 @@ from kohakuterrarium.machines.answers.terrarium.broadcast import (
 from kohakuterrarium.machines.answers.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.session.machines.holder import take_from_worker
+from kohakuterrarium.session.machines.parts import PART_KEY
+from kohakuterrarium.session.mirror import files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.registry import meta_for
@@ -184,4 +188,109 @@ async def test_a_session_its_worker_no_longer_runs_leaves_the_list():
             await follow_sessions(service)
             assert set(registry) == {kept.graph_id, "elsewhere"}
         finally:
+            await engine.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("taken_over", "host_restarts"),
+    [(False, False), (False, True), (True, False), (True, True)],
+)
+async def test_what_comes_while_the_copy_is_open_elsewhere_loses_nothing(
+    tmp_path, monkeypatch, taken_over, host_restarts
+):
+    """Fault: ``kt resume --here`` goes on with a session whose machine still sends its
+    last records, and one takes the place of the other in the file, or comes twice."""
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        engine = Terrarium()
+        worker = await join(host, "w1", over=wire)
+        attacher = WorkerSessionAttacher(engine, worker, session_dir=tmp_path / "w1")
+        store = SessionStore(str(tmp_path / "w1" / "s1.kohakutr"))
+        store.init_meta("s1", "agent", "/c", "/w", ["alice"])
+        copy = mirror.path_of("s1")
+
+        def say(where, *texts):
+            for text in texts:
+                where.append_event("alice", "text", {"content": text})
+                if where is store:
+                    where.save_channel_message(
+                        "team", {"content": text, "message_id": text}
+                    )
+
+        def said(path=copy):
+            with closing(SessionStore.open_readonly(path)) as saved:
+                return [event["content"] for event in saved.get_events("alice")]
+
+        def heard():
+            with closing(SessionStore.open_readonly(copy)) as saved:
+                return [one["content"] for one in saved.get_channel_messages("team")]
+
+        def part():
+            """What the machine recorded besides, by its events and what is known of them."""
+            for path in mirror.parts_folder.glob("*.kohakutr"):
+                with closing(SessionStore.open_readonly(path)) as saved:
+                    known = saved.meta[PART_KEY]["known"]["alice"]
+                return said(path)[known:]
+            return []
+
+        try:
+            engine._session_stores["s1"] = store
+            say(store, "there")
+            await wait_until(lambda: copy.exists() and said() == ["there"])
+            here = SessionStore(copy, writer_lock=True)
+            if taken_over:
+                take_from_worker(here.meta, here.opened_ends)
+            say(store, "then", "the last there")
+            await asyncio.sleep(0.5)
+            if host_restarts:
+                wire.cut()
+                mirror.close()
+                mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+            if taken_over:
+                say(here, "here", "and here again")
+            told = ["there", "then", "the last there"]
+            if not taken_over and not host_restarts:
+                # Somebody writes after the copy has counted, before it is alone.
+                alone, told[1:1] = files.alone_in, ["in between"]
+
+                def after_another(path, *known):
+                    monkeypatch.undo()
+                    with closing(SessionStore(path, writer_lock=True)) as other:
+                        say(other, "in between")
+                    return alone(path, *known)
+
+                monkeypatch.setattr(files, "alone_in", after_another)
+            here.close(update_status=False)
+            if taken_over and not host_restarts:
+                wire.cut()
+            if taken_over or host_restarts:
+                await wait_until(lambda: "w1" not in host.alive_clients(), timeout=20)
+                wire.repair()
+                await wait_until(lambda: "w1" in host.alive_clients(), timeout=20)
+            if taken_over:
+                # The machine sends what it has besides as a part of its own.
+                attacher.end_graph("s1")
+                await wait_until(lambda: len(part()) >= 2, timeout=20)
+                assert part() == ["then", "the last there"]
+                assert said() == ["there", "here", "and here again"]
+                return
+            await wait_until(lambda: len(said()) >= len(told), timeout=20)
+            assert said() == told
+            for turn in "abc":
+                with closing(SessionStore(copy, writer_lock=True)) as here:
+                    say(store, f"there {turn}")
+                    await asyncio.sleep(0)
+                    say(here, f"here {turn}")
+                await wait_until(lambda: f"there {turn}" in said(), timeout=20)
+                told += [f"here {turn}", f"there {turn}"]
+            assert said() == told
+            await wait_until(
+                lambda: heard() == [one for one in told if one.startswith("the")],
+                timeout=20,
+            )
+        finally:
+            attacher.close_all()
+            await worker.stop()
+            mirror.close()
+            store.close()
             await engine.shutdown()

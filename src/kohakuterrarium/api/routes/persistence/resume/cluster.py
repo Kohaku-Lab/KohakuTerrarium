@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -35,7 +36,6 @@ from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.machines.unanswered import cut_short
-from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.studio.node.sessions.here import paths_here
@@ -494,9 +494,6 @@ async def resume_cluster(
                     continue
                 choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
                 models = await asyncio.to_thread(saved_models, paths[member.sid])
-                known[member.sid] = await asyncio.to_thread(
-                    saved_event_ends, paths[member.sid]
-                )
                 cut = await asyncio.to_thread(
                     cut_short, paths[member.sid], member.on_node, workers_of(service)
                 )
@@ -532,6 +529,7 @@ async def resume_cluster(
                     bring=bringing_pictures(
                         service, service.mirror, work, paths[member.sid], member.on_node
                     ),
+                    counted=partial(known.__setitem__, member.sid),
                 )
                 resumed_ids.update(
                     str(item["creature_id"])
@@ -602,7 +600,7 @@ async def resume_cluster(
     for original_sid, (new_sid, _meta, node) in started().items():
         if node == HOST_NODE:
             continue
-        resumed_on(service, new_sid, node, known[original_sid])
+        resumed_on(service, new_sid, node, known.get(original_sid))
     list_creatures = getattr(service, "list_creatures", None)
     roster: tuple = ()
     if callable(list_creatures):
