@@ -15,9 +15,9 @@ tags:
 
 ## Server 設定
 
-- 預設 host：`kt web` 與 `kt serve` 為 `127.0.0.1`；`python -m kohakuterrarium.api.main` 為 `0.0.0.0` (所有網路介面)，沒有設定登入時會給出警告。
+- 預設 host：不管怎麼啟動都是 `127.0.0.1`。`--host 0.0.0.0` 開放給所有網路介面，沒有設定登入時啟動會警告。
 - 預設 port：`8001` (`kt web` 底下被佔用會自動遞增)。
-- 覆寫：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
+- 覆寫：`python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆寫預設對話目錄。
 - CORS 全開：`allow_origins=["*"]`、所有方法、所有 header。
 - 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [登入與 token](../guides/authentication.md)。

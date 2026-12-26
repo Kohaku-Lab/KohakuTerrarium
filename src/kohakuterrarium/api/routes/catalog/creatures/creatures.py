@@ -17,7 +17,7 @@ from kohakuterrarium.api.routes.catalog._deps import (
     not_written,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import PackageError
+from kohakuterrarium.errors import ConflictError, PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath, sanitize_name
@@ -55,6 +55,8 @@ class SaveBody(BaseModel):
     prompts: dict[str, str | None] = Field(default_factory=dict)
     #: The settings that go, each as the keys that lead to it.
     removed: list[list[str]] = Field(default_factory=list)
+    #: The ``state`` of the creature as it was read; one that is another now is not saved.
+    seen: str = ""
 
 
 class PromptBody(BaseModel):
@@ -189,7 +191,12 @@ async def save_creature(
                 "config": body.config,
                 "prompts": body.prompts,
                 "removed": body.removed,
+                "seen": body.seen,
             },
+        )
+    except ConflictError as e:
+        raise HTTPException(
+            409, detail={"code": "changed_meanwhile", "message": str(e)}
         )
     except OSError as e:
         raise not_written(e)

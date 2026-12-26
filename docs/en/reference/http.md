@@ -23,11 +23,10 @@ For task-oriented use, see
 
 ## Server configuration
 
-- Default host: `127.0.0.1` under `kt web` and `kt serve`; `0.0.0.0` (every
-  network interface) under `python -m kohakuterrarium.api.main`, which warns
-  when no login is set.
+- Default host: `127.0.0.1`, however the server is started. `--host 0.0.0.0` opens
+  it on every network interface; the start warns when no login is set.
 - Default port: `8001` (auto-increments if busy under `kt web`).
-- Override via `python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`.
+- Override via `python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
 - CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
 - No login by default: anyone who can reach the server can run commands on its

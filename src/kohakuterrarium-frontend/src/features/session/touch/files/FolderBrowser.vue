@@ -12,7 +12,7 @@
       <p v-if="error" :class="NOTE" class="!text-coral-shadow dark:!text-coral-light break-words" role="alert">{{ error }}</p>
       <p v-else-if="loading && !entries.length" :class="NOTE">{{ t("touch.session.loading") }}</p>
       <p v-else-if="!found.length" :class="NOTE">{{ t("touch.files.nothingHere") }}</p>
-      <div v-for="entry in found.slice(0, MAX)" :key="entry.key || entry.path" class="kt-v2-line flex items-center border-b">
+      <div v-for="entry in found.slice(0, MAX)" :key="entry.key || entry.path" class="kt-row kt-v2-line flex items-center border-b">
         <button type="button" :class="ROW" class="!w-auto flex-1 min-w-0 !border-b-0" :data-test="`entry-${entry.name}`" @click="open(entry)">
           <span class="text-[17px] shrink-0" :class="entry.type === 'directory' ? 'i-carbon-folder text-amber' : 'i-carbon-document text-warm-500'" />
           <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ entry.name }}</span>

@@ -56,7 +56,7 @@ its button in the dock takes it away again.
 One view beside the chat at a time: canvas, a file, a sub-agent's run, a second look at a conversation,
 a drive, the terminal, the screen a creature works on, the graph, or a pinned window. Drag its edge to change the width.
 
-The terminal is a PTY shell (bash / PowerShell) in the creature's working directory.
+The terminal is a PTY shell (the shell of your account; PowerShell on Windows) in the creature's working directory.
 
 ### Two conversations
 
@@ -137,6 +137,9 @@ with the three dots of a row.
 | Shortcut | Action |
 |----------|--------|
 | Ctrl+K | Search KT and run commands |
+| Enter | Send the message; on a keyboard on the screen, begin a line |
+| Ctrl+Enter, on a Mac also Cmd+Enter | Send the message, always |
+| Shift+Enter | Begin a line, always |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | F6, Shift+F6 | Go to the next or the previous part of the window: rail, tabs, conversation, what stands beside it |
@@ -149,6 +152,9 @@ with the three dots of a row.
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
 | Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |
+
+What Enter alone does can be chosen for each device: Settings, Appearance, **Enter key on this device**.
+The three keys do the same wherever you write to a creature, in answers to questions too.
 
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
 itself.

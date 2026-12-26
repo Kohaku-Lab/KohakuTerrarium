@@ -190,6 +190,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "차단됨",
   "settings.prefs.notificationPermission.unsupported": "사용 불가",
   "settings.prefs.notificationPermission.homescreen": "홈 화면에 추가 필요",
+  "settings.prefs.notificationPermission.app": "앱에서는 아직 안 됨",
   "settings.prefs.notificationPermissionHint.default":
     "시스템 알림을 보내려면 먼저 브라우저에서 허용해야 합니다.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -198,6 +199,8 @@ export default {
     "이 환경에서는 시스템 알림을 사용할 수 없습니다.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone과 iPad의 Safari에서는 홈 화면에 추가한 페이지만 알림을 표시합니다. 공유를 누르고 ‘홈 화면에 추가’를 선택한 뒤 거기서 KT를 여세요.",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android 앱은 아직 알림을 표시하지 않습니다. KT가 컴퓨터에서 실행 중이고 https 주소가 있으면, 이 휴대폰의 Chrome에서 그 주소를 열고 거기서 알림을 켜세요.",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app에서는 브라우저 시스템 알림을 사용할 수 없습니다. 아래의 데스크톱 창 알림을 사용하세요.",
   "settings.prefs.dynamicTitle": "창 제목의 숫자",

@@ -25,6 +25,7 @@
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
           <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <button v-if="auth.mayChangeHost && ['model', 'key', 'address'].includes(gem.trouble?.kind)" type="button" :class="LINK" data-test="gem-connect" @click="connectModel({ from: { kind: 'gem', id: `gem:${id}`, name: gem.name }, then: wake })">{{ t("gems.setup.connect") }}</button>
         </p>
+        <OnPhone v-if="gem" class="mb-4 max-w-2xl" />
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
           <GemAsks v-if="view === 'diary'" class="max-w-2xl" :session="gem.session_id" />
@@ -57,6 +58,7 @@ import { whenNext } from "@/state/gems/times"
 import { LINK } from "@/design/settings/formText"
 import { connectModel } from "@/state/setup/state"
 import GemSettings from "@/features/gems/setup/GemSettings.vue"
+import OnPhone from "@/features/gems/stay/OnPhone.vue"
 import { useGemsStore } from "@/state/gems/gems"
 import { useGem } from "@/features/gems/store/useGem"
 import GemWork from "@/features/gems/page/GemWork.vue"

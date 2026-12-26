@@ -250,14 +250,16 @@ def test_a_program_from_its_download_to_its_removal(
     # Nor is it whole without a library, which only the app itself can bring.
     _publish(maker, tmp_path)
     failed = _finish(phone)["problem"]
-    assert failed["id"] == "package_install"
+    assert failed["id"] == "package_version"
     assert "kt-library-of-the-app" in failed["detail"]
     assert _row(phone)["installs"] and _offered(phone) == ["kt-claude-code"]
     brought = tmp_path / "newer app" / "kt_library_of_the_app-1.0.dist-info"
     brought.mkdir(parents=True)
-    library = "Metadata-Version: 2.1\nName: kt-library-of-the-app\nVersion: 1.0\n"
-    (brought / "METADATA").write_text(library)
+    library = "Metadata-Version: 2.1\nName: kt-library-of-the-app\nVersion: "
+    (brought / "METADATA").write_text(f"{library}2.0\n")
     monkeypatch.syspath_prepend(str(brought.parent))
+    assert "has 2.0" in _finish(phone)["problem"]["detail"]
+    (brought / "METADATA").write_text(f"{library}1.0\n")
     done = _finish(phone)
     assert (done["type"], done.get("model")) == (
         "done",

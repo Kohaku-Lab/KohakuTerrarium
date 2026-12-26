@@ -108,7 +108,7 @@ export function useShellKind() {
     phoneByItself: computed(
       () => automatic.value.kind === "touch" && automatic.value.columns === 1,
     ),
-    /** Whether the touch shell is used with a finger, whose keyboard is on the screen; a narrow window has a real one. */
+    /** Whether the touch shell is used with a finger. */
     byFinger: computed(() => compact.value && coarse.value),
     /** Whether the page has the size the user chose for a phone, not the one for a desktop. */
     phoneSized,

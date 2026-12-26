@@ -272,6 +272,17 @@ export const answerActions = {
     else this._settleAnswer(eventId)
   },
 
+  /** Lay the answers given here, which the server does not have yet, over the questions of a history. */
+  _keepOwnAnswers(tab) {
+    for (const [eventId, entry] of this._answers || []) {
+      if (entry.tab !== tab || entry.answer.ended) continue
+      const message = this._findWidgetMessage(tab, eventId)
+      if (!message || !isOpenQuestion(message)) continue
+      const out = this.answersOut[eventId]
+      showAnswer(message, entry.answer, { given: true, waits: !!out, machine: out?.machine })
+    }
+  },
+
   /** The connection ended: it may have taken along what was not acknowledged. */
   _keepAnswers() {
     for (const [eventId, entry] of this._answers || []) this._letAnswerWait(eventId, entry)

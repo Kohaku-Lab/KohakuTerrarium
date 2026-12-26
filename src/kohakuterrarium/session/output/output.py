@@ -781,8 +781,11 @@ class SessionOutput(
                 self._begin_assistant_round()
             case "assistant_message":
                 self._finish_assistant_round(event.payload["message"])
-            case "model_recovery" | "tool_args_progress" | "workspace_moved":
+            case "model_recovery" | "tool_args_progress":
                 pass
+            case "workspace_moved":
+                # In the log already; telling it has a place of its own.
+                self.position = next(_POSITIONS)
             case "text":
                 content = event.content
                 if isinstance(content, str) and content:
@@ -794,6 +797,7 @@ class SessionOutput(
             case "processing_end":
                 await self.on_processing_end()
             case "user_input":
+                self.position = next(_POSITIONS)
                 self._note_input(event)
             case "assistant_image":
                 payload = event.payload

@@ -159,6 +159,7 @@ TEXTS: dict[str, str] = {
     "action.sign_in": "サインイン",
     "problem.package_version.title": "{package} はまだこのバージョンの KT に対応していません",
     "problem.package_version.cause": "公開されているどのバージョンのパッケージも、このバージョンの KT では使えません。",
+    "problem.package_version.library": "必要な Python ライブラリのバージョンが、この KT のものと合いません。",
     "problem.package_install.title": "{package} をインストールできませんでした",
     "problem.package_install.cause": "ダウンロードか、その一部に失敗しました。",
     "problem.signed_out.title": "{program} にログインしていません",

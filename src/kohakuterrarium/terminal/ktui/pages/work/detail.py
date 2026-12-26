@@ -15,7 +15,7 @@ from kohakuterrarium.terminal.ktui.asked.card import (
     since_asked,
     whole,
 )
-from kohakuterrarium.terminal.ktui.asked.interactions import away_at
+from kohakuterrarium.terminal.ktui.asked.interactions import away_at, machine_of
 from kohakuterrarium.terminal.ktui.asked.pending import declining_first
 from kohakuterrarium.terminal.ktui.format import age, clock
 from kohakuterrarium.terminal.ktui.frame.left import whose
@@ -135,7 +135,7 @@ class Question(Detail):
     def facts(self) -> str:
         pending = self.pending
         passed = time.monotonic() - pending.created
-        name = pending.view.name
+        name = " · ".join(filter(None, (pending.view.name, machine_of(pending))))
         if not pending.waits:
             said = say("asked {when}", when=age(passed))
         elif passed < 86400:
