@@ -17,7 +17,7 @@ export default {
       "會立刻連上並在背景執行，不需要開著終端機。在 Linux 上，登出時它會結束；指令會印出讓它繼續執行的方法。",
     "cluster.login.linux":
       "這台 Linux 做不到：它的使用者沒有自己的 systemd。如果電腦本身有執行 systemd，sudo kt service install --client 可以讓它開機時自己連回來。",
-    "cluster.login.away": "目前沒有連線，連回來後才能更改。",
+    "cluster.login.away": "目前離線，回來後才能更改。",
     "cluster.login.gone": "它的檔案不見了。關掉再打開一次就好。",
   },
   "zh-CN": {
@@ -27,7 +27,7 @@ export default {
       "会立刻连上并在后台运行，不需要开着终端。在 Linux 上，注销时它会结束；命令会打印让它继续运行的方法。",
     "cluster.login.linux":
       "这台 Linux 做不到：它的用户没有自己的 systemd。如果电脑本身在运行 systemd，sudo kt service install --client 可以让它开机时自己连回来。",
-    "cluster.login.away": "目前没有连接，连回来后才能更改。",
+    "cluster.login.away": "目前离线，回来后才能更改。",
     "cluster.login.gone": "它的文件不见了。关掉再打开一次就好。",
   },
   ja: {

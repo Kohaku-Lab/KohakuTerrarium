@@ -250,7 +250,7 @@ Transport：`stdio` (子程序走 stdin/stdout) 與 `streamable_http`、`http` /
 
 `HostNode` (`machines/node/host.py`) 是一個帳號 (或沒有帳號的伺服器) 的引擎，以及服務它的 worker 的部分。預設情況下，這個引擎在網頁伺服器旁邊自己的 process 裡跑 (`machines/node/apart/`)，死掉時會被重新啟動；兩者之間的連線，與 host 和另一台電腦上的 worker 之間的相同。
 
-要對生物做任何事，都是問 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的電腦。在那裡執行的是 `studio/node/` 的一個操作，用 `@node_op` 以名稱註冊。worker 記錄自己的對話，host 保留每一份的副本 (`session/sync/`、`session/mirror/`)，所以 worker 不在時仍然可以讀取與恢復。
+要對生物做任何事，都是問 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的電腦。在那裡執行的是 `studio/node/` 的一個操作，用 `@node_op` 以名稱註冊。worker 記錄自己的對話，host 保留每一份的副本 (`session/sync/`、`session/mirror/`)，所以 worker 離線時仍然可以讀取與恢復。
 
 細節參考 [concepts/laboratory.md](../concepts/laboratory.md)。
 

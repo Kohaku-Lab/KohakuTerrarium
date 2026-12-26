@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Zurück mit {command}.",
     ),
     "{machine} was answering this when it went out of reach.": (
-        "它正在回答這則時，{machine} 斷線了。",
+        "它正在回答這則時，{machine} 離線了。",
         "{machine} 正在回答这条消息时离线了。",
         "{machine} はこのメッセージに回答している途中で接続が切れました。",
         "{machine}이(가) 이 메시지에 답하는 중에 연결이 끊어졌습니다.",

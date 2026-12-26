@@ -192,7 +192,7 @@ worker 只能向主机要运行生物所需的东西，向其他 worker 只能�
 
 ### 在页面上
 
-**新对话**里的**在哪运行**列出主机和已连接的 worker，默认选主机。选中的 worker 断开了，启动前要重新选一台。选好 worker，再选生物和工作目录，点**启动**。**浏览…** 列出的是那台 worker 上的文件夹，从它的主目录开始。
+**新对话**里的**在哪运行**列出主机和已连接的 worker，默认选主机。选中的 worker 离线了，启动前要重新选一台。选好 worker，再选生物和工作目录，点**启动**。**浏览…** 列出的是那台 worker 上的文件夹，从它的主目录开始。
 
 生物列表按所选 worker 重新加载：它装的包，加上它本地配置的目录（那台 worker 上的 `KT_CREATURES_DIRS`、`./creatures` 和 `./agents`）。这个 KT 有而 worker 没有的排在后面，并写明启动时会带什么过去：这个 KT 里的包按本机版本装到 worker 上，来自文件夹的生物直接发过去。换一台 worker 会清空之前的选择。加载失败时，窗口说明原因，不给选项。
 
@@ -397,7 +397,7 @@ POST /api/sessions/{primary_sid}/resume
 
 省略 `members` 时，接口从保存的记录里读成员。团队运行期间，主机把团队信息写在每个成员的记录文件里，断电也不会丢任何一个。`on_node` 也省略时，每个成员在自己原来的机器上继续。
 
-成员所在的机器没连上，不会拖住别人：连着的那些一起继续，响应里的 `absent` 列出缺席的生物，它们的机器回来后各自自动加入。记录已被你删掉的成员会跳过。把对话带到别的机器上继续时，它不带原来的团队。
+成员所在的机器离线，不会拖住别人：连着的那些一起继续，响应里的 `absent` 列出缺席的生物，它们的机器回来后各自自动加入。记录已被你删掉的成员会跳过。把对话带到别的机器上继续时，它不带原来的团队。
 
 已经在运行的对话（不管在主机还是 worker 上）不会再继续一次：响应返回正在运行的那个对话，带 `"already_running": true`，`on_node` 是它所在的机器，不管请求里写的是哪台机器、哪个目录。团队里还在运行的成员保持原样，其他成员加入它们。
 
@@ -410,7 +410,7 @@ POST /api/sessions/{primary_sid}/resume
 页面只向主机请求；主机通过 worker 主动建立的连接，从存文件的机器取。worker 上不用开任何端口。
 
 - 团队在多个文件夹里工作时（同一台或多台机器），“工作区”标签页会在文件列表上方写出当前显示的是哪个，点它可以切到别的。生物改过的文件，在那只生物所在的机器上打开。
-- 对话保存的图片和其他文件（`<session>.artifacts/`）随对话记录一起复制到主机，worker 离线时也能看。还没复制到的会提示那台机器未连接，机器回来后就显示。
+- 对话保存的图片和其他文件（`<session>.artifacts/`）随对话记录一起复制到主机，worker 离线时也能看。还没复制到的会提示那台机器离线，机器回来后就显示。
 - 消息里按路径引用的图片，从那个对话所在的机器读取，绝不读主机的磁盘。那台机器离线时会直接说明。
 - 对话换到另一台机器上继续时，图片在生物启动前就已传到。超过 8 MB 的文件在启动后接着传。
 - 频道消息里的图片会一起发给其他机器上的生物，超过 2 MB 会先缩小。
@@ -424,7 +424,7 @@ POST /api/sessions/{primary_sid}/resume
 
 ## worker 离线时
 
-断线的 worker 继续运行它的生物，并自己重新加入。在那之前，主机记着它上面跑着什么：
+离线的 worker 继续运行它的生物，并自己重新加入。在那之前，主机记着它上面跑着什么：
 
 - 它的生物、生物 ID 和对话仍归它。别的 worker 报出同名的会被忽略，新生物拿别的 ID。
 - 跨到它的团队，它一回来就重新合为一个团队。如果它的进程重启过，或主机也重启过，主机会在那边继续恢复运行中团队缺的部分。
@@ -518,7 +518,7 @@ curl http://localhost:8001/api/runtime/graph \
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的记录文件没写明是哪只生物。重新启动那只生物。 |
 | `The host has no valid Codex login to lend to this machine` | worker 没有自己的 Codex 登录，主机的登录也没有或已过期。在主机上登录（`kt login codex`）后重新选一次模型；或[在 worker 上登录](#在-worker-上用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | worker 自己的登录过期了。在 [worker 上重新登录](#在-worker-上用-codex)。 |
-| `worker 'X' is not a connected lab node`（继续对话时） | worker 断开了。用 `kt lab-client …` 重新连上再试。 |
+| `worker 'X' is not a connected lab node`（继续对话时） | worker 离线了。用 `kt lab-client …` 重新连上再试。 |
 | 用路径形式 `add_creature("./creature/")` 在远程启动失败 | worker 看不到那个路径。要么共享文件系统，要么先用 `studio.deploy.deploy_creature_to_node(...)`。 |
 
 ## 参考

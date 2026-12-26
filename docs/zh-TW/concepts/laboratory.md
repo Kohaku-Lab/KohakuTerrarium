@@ -141,7 +141,7 @@ Studio 與 Terrarium 透過線路做的事情幾乎都是 **APP** envelope。APP
 
 如果請求的 namespace 或 type 在接收方不存在，接收方會立即回覆，呼叫方得到 `ServiceNotAvailableError`（HTTP 502）。這個回覆不會被記住：稍後才註冊的 handler 可以處理下一個請求。沒有 request id 的訊息永遠不會得到回覆。
 
-其他得不到結果的請求也會在逾時之前結束，各自拋出 `RequestEndedError` 的子類別（HTTP 502）：handler 拋出例外時是 `RequestFailedError`，它只說明是哪個操作，traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離開時是 `RequestAbortedError`；worker 向另一個 worker 請求只有主機才能請求的內容時是 `RequestRefusedError`。
+其他得不到結果的請求也會在逾時之前結束，各自拋出 `RequestEndedError` 的子類別（HTTP 502）：handler 拋出例外時是 `RequestFailedError`，它只說明是哪個操作，traceback 留在出錯節點的 log 裡；對方節點離線或中途離開時是 `RequestAbortedError`；worker 向另一個 worker 請求只有主機才能請求的內容時是 `RequestRefusedError`。
 
 `GET /api/nodes` 會在 worker 的 `unreachable` 狀態旁給出原因；`GET /api/sessions/active` 的回應標頭 `X-KT-Unanswered-Nodes` 會列出沒有回覆的 worker，它們的對話依最後已知的狀態顯示。
 
@@ -218,9 +218,9 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，絕�
 - 對話結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的 `mirrored-<worker>.json` 列出要檢查的對話，主機會回答鏡像裡已有什麼。已被刪除的鏡像不會被更動。
 - 當初沒有頻道訊息的鏡像會補上一次：能送出它們的 worker 啟動時，會查看自己的對話資料夾和歷次恢復留下的檔案，完成後寫下 `.kt-channels-<worker>`。
 - 完整的對話只保存在 worker 的檔案裡。歷史清單和概覽從事件重播出它。
-- 如果那時對話已經屬於另一台電腦，主機會改為給出一個「部分」的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支附加到對話（在它執行的地方，或直接寫進檔案），然後刪除這個部分。擁有對話的電腦不在線時，主機會一直等待，重新啟動後也是如此。
+- 如果那時對話已經屬於另一台電腦，主機會改為給出一個「部分」的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支附加到對話（在它執行的地方，或直接寫進檔案），然後刪除這個部分。擁有對話的電腦離線時，主機會一直等待，重新啟動後也是如此。
 - 合併吸收了一段對話時，它的鏡像會被關閉，恢復時會轉到合併後對話的鏡像，與單機相同。
-- 刪除對話時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔案；產物只有在使用者選擇時才會刪除。worker 不在線時，主機的對話資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重新加入時執行，先於主機詢問它在執行什麼。在此之前，主機不接收該對話的事件。
+- 刪除對話時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔案；產物只有在使用者選擇時才會刪除。worker 離線時，主機的對話資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重新加入時執行，先於主機詢問它在執行什麼。在此之前，主機不接收該對話的事件。
 - 主機的鏡像檔案只能盡量跟上。恢復時一律以 worker 本機的檔案為準。
 
 ### 為什麼這樣設計
@@ -228,7 +228,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，絕�
 兩個理由說明為什麼採用事件鏡像而不是快照鏡像：
 
 1. **即時讀取。** Studio 的歷史檢視器可以在事件抵達的那一刻顯示；不需要 polling、也不會有秒等級的最終一致性意外。
-2. **斷線存活。** 如果一個 worker 在對話進行到一半時掉線，主機仍然擁有截至斷線為止的每一個事件，Studio 持續回應歷史查詢。worker 重新連線時，Tee 先詢問鏡像已有什麼，從 worker 的檔案補上缺少的部分，再從下一個事件接著送。
+2. **斷線存活。** 如果一個 worker 在對話進行到一半時離線，主機仍然擁有截至離線為止的每一個事件，Studio 持續回應歷史查詢。worker 重新連線時，Tee 先詢問鏡像已有什麼，從 worker 的檔案補上缺少的部分，再從下一個事件接著送。
 
 取捨是一段對話同時存在於兩個地方。我們永遠把 worker 的檔案當成權威；鏡像存在是為了讀取方便，並作為我們在恢復時推回給 worker 的磁碟 image（見下）。
 
@@ -313,7 +313,7 @@ Cluster member 清單在 `stop_session` 時被持久化到每個 member 的鏡�
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
 | 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的恢復各自獨立重建自己的圖 |
 | Recipe 檔案內每隻生物標 `on_node` | ❌ 不支援：recipe schema 沒有 node 欄位。請透過個別的 `add_creature(on_node=…)` + `service.connect` 手動組裝 |
-| 團隊的一台電腦不在線時恢復 | ✅ 其他成員先恢復，它的生物等電腦回來後加入 |
+| 團隊有一台電腦離線時恢復 | ✅ 其他成員先恢復，它的生物等電腦回來後加入 |
 | 恢復到請求指定、但離線的 worker | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
 ## 身分：先用自己的
@@ -351,7 +351,7 @@ user -> host Studio / API 設定（已選目標節點）
 
 - **`terrarium.files`**：透過 Lab APP 做 scope 受限的檔案 IO。五個 scope：`workspace://<creature>`、`memory://<creature>`、`package://<name>`、`recipe://<id>`、`config://`。對 >512 KB 的 payload 做串流讀寫；冪等的 atomic commit（被 adopt 的 SessionStore 持有著開啟的目標檔案不會被重寫，見 `_op_write_commit`）。
 - **`studio.deploy`**：`push_creature_bundle`：走訪生物資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查做冪等，所以已經有 recipe 的 worker 不會重新下載。改動過的檔案，或同名的另一個 recipe，會放進旁邊獨立的資料夾。
-- **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、檔案讀取與監看、sub-agent 對話，以及外掛、工具和觸發器的頁面。節點斷線時，其生物的 WebSocket 以代碼 1012 關閉，正透過 HTTP 給出的聊天回答以 503 結束，它為主機執行的 shell 也隨之結束。
+- **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、檔案讀取與監看、sub-agent 對話，以及外掛、工具和觸發器的頁面。節點離線時，其生物的 WebSocket 以代碼 1012 關閉，正透過 HTTP 給出的聊天回答以 503 結束，它為主機執行的 shell 也隨之結束。
 - 路徑形式的 `add_creature("./my-creature/")` 在 worker 檔案系統看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，然後用 worker 側的 `recipe://` 路徑生成。
 
 ## 整個叢集合併顯示

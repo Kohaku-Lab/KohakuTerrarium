@@ -26,7 +26,7 @@ export default {
     "projectDrag.moveFailed": "无法把对话移到这个项目。",
     "projectDrag.reorderFailed": "无法保存项目顺序。",
     "projectDrag.external_creature_unsupported": "有生物在 KT 外面运行的对话不能移动。",
-    "projectDrag.machine_away": "这个对话所在的机器没有连接。",
+    "projectDrag.machine_away": "这个对话所在的机器离线。",
     "projectDrag.mixed_node_unsupported": "分布在多台机器上的对话不能移动。",
     "projectDrag.mixed_workspace_unsupported":
       "这个对话里的生物在不同的文件夹里工作，不能移到其他项目",
@@ -43,7 +43,7 @@ export default {
     "projectDrag.moveFailed": "沒辦法把對話移到這個專案。",
     "projectDrag.reorderFailed": "無法儲存專案順序。",
     "projectDrag.external_creature_unsupported": "這段對話裡有在 KT 外面執行的生物，不能移動。",
-    "projectDrag.machine_away": "這段對話所在的電腦沒有連線。",
+    "projectDrag.machine_away": "這段對話所在的電腦離線中。",
     "projectDrag.mixed_node_unsupported": "分散在好幾台電腦上的對話不能移動。",
     "projectDrag.mixed_workspace_unsupported": "這段對話的生物在不同資料夾工作，不能移到別的專案",
     "projectDrag.target_missing": "目標專案的資料夾已經不在了。",
