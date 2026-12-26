@@ -361,6 +361,11 @@ WebSocket), and `machines` for more than one computer.
 `tests/e2e/_kt.py` starts the `kt` command, a server or a worker as a process
 with a home of its own.
 
+When an e2e test fails, its report has the end of the log of each KT process it started
+through `_kt.py`, the requests that were open then, by route and age, with the lines of KT
+they waited in, and those of its pages (`tests/e2e/_words.py`). Whoever starts one in
+another way passes `telling(log, env)` and calls `started`.
+
 | File | Journey (one fat test) |
 |---|---|
 | `python/test_creature.py` | programmatic: one creature: multi-turn chat → tool calls → sub-agent dispatch → change model → toggle plugin → adjust setting → interrupt → resume → branch/regenerate → memory search |

@@ -1,4 +1,4 @@
-"""The real browser of the page journeys."""
+"""The real browser of the page journeys, and what KT said last when a test fails."""
 
 import os
 from contextlib import contextmanager
@@ -6,7 +6,18 @@ from contextlib import contextmanager
 import pytest
 
 from kohakuterrarium.serving.web import WEB_DIST_DIR
+from tests.e2e import _words
 from tests.helpers.browser.site import PAGE_NOT_BUILT, browsers_env
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.failed:
+        report.sections += _words.last_words()
+    if call.when == "teardown":
+        _words.forget_ended()
+    return report
 
 
 @pytest.fixture
@@ -39,5 +50,6 @@ def _launched(monkeypatch, kind: str):
             one = getattr(playwright, kind.lower()).launch(**how)
         except sync_api.Error as e:
             pytest.skip(f"no {kind} for Playwright: {e}")
+        _words.note_pages(one)
         yield one
         one.close()

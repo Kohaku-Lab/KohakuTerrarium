@@ -12,6 +12,7 @@ import httpx
 import psutil
 
 import kohakuterrarium
+from tests.e2e._words import ask, started, telling
 from tests.helpers.network.ports import free_port
 from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
@@ -185,15 +186,17 @@ class Running:
 
     def __init__(self, kt: Kt, args: tuple[str, ...], log: Path) -> None:
         self.log = log
+        name = " ".join((kt.command, *args[:2]))
         with open(log, "w", encoding="utf-8") as out:
             self.process = subprocess.Popen(
                 [sys.executable, "-m", kt.command, *args],
-                env=kt.env,
+                env=telling(log, kt.env),
                 cwd=kt.work,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=subprocess.STDOUT,
             )
+        started(self.process, name, log)
 
     def said(self) -> str:
         return self.log.read_text(encoding="utf-8", errors="replace")
@@ -206,7 +209,9 @@ class Running:
     def __enter__(self):
         return self
 
-    def __exit__(self, *_exc) -> None:
+    def __exit__(self, kind, *_exc) -> None:
+        if kind is not None:
+            ask(self.process)
         self.kill()
 
 
@@ -226,6 +231,7 @@ class Server(Running):
         try:
             wait_until_sync(self._answers, what="kt serve", timeout=START_LIMIT)
         except BaseException:
+            ask(self.process)
             self.kill()
             raise
 
@@ -246,6 +252,6 @@ class Server(Running):
         answer.raise_for_status()
         return answer.json()
 
-    def __exit__(self, *_exc) -> None:
+    def __exit__(self, *exc) -> None:
+        super().__exit__(*exc)
         self.http.close()
-        self.kill()
