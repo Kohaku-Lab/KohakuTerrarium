@@ -79,6 +79,11 @@ def after(pending: Pending) -> str:
     return getattr(pending.router, "then", "")
 
 
+def machine_of(pending: Pending) -> str:
+    """The machine of who asks, when that is not the server's own; else empty."""
+    return getattr(pending.router, "machine", "")
+
+
 def _outsider(pending: Pending) -> str:
     """The name of who asks when they are not in the session on screen, else empty."""
     outside = getattr(pending.view, "is_outside", False)
@@ -427,8 +432,9 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _who(self, pending: Pending) -> str:
-        """Who asks, where that can be more than one."""
-        return pending.view.name if self.shell.multi else _outsider(pending)
+        """Who asks, where that can be more than one, and on which other machine."""
+        name = pending.view.name if self.shell.multi else _outsider(pending)
+        return " · ".join(filter(None, (name, machine_of(pending))))
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that

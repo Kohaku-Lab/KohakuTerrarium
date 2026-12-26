@@ -137,6 +137,20 @@ describe("paged history consumers", () => {
     expect(content(chat)).toEqual(["20", "21"])
   })
 
+  it("does not call a creature done by a copy that cannot know it", async () => {
+    const read = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+      .mockResolvedValueOnce(page([event(20), event(21)], { is_processing: null }))
+      .mockResolvedValueOnce(page([event(20), event(21)]))
+    for (const works of [true, true, false]) {
+      await chat.initHistoryPage("root")
+      expect(chat.processingByTab.root).toBe(works)
+      expect(chat.attentionByTab.root.processing).toBe(works)
+    }
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
   it("keeps a pending edit running when the held follow-up is dropped for it", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     const read = vi

@@ -85,6 +85,9 @@ class KeptCopy:
                 },
                 **kwargs,
             )
+            if not self.runs:
+                # Whether it works is not known here.
+                page["is_processing"] = None
             run = read_run(store, self.record_key) if self.runs else None
             if run is not None and kwargs.get("before") is None:
                 page["from_file"] = True

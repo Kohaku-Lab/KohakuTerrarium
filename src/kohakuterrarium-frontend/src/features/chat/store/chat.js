@@ -632,6 +632,11 @@ function _takeAhead(controller, records, view) {
   return ahead?.records === records && sameValue(ahead.view, view || null) ? ahead : null
 }
 
+/** Whether a creature works, by a page of its history; one that cannot know says null. */
+function _worksBy(payload, before) {
+  return payload.is_processing === null ? before === true : payload.is_processing === true
+}
+
 /** Note on the records that no compaction in them still runs, where that is known. */
 function _endRuns(controller, records, payload) {
   if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
@@ -7757,7 +7762,7 @@ const _chatStoreOptions = {
         if (controller.kind !== "saved")
           this._reconcileRunningJobs(tab, replay.pendingJobs, fetchedAt)
         if (controller.kind !== "saved") {
-          this.processingByTab[tab] = payload.is_processing === true
+          this.processingByTab[tab] = _worksBy(payload, this.processingByTab[tab])
           this._publishWorkSnapshot(tab)
         }
         this.historyPageByTab[tab] = { ...controller.getState(), initialized: true }
@@ -7772,7 +7777,9 @@ const _chatStoreOptions = {
       // merge or a detail read reuses the last head payload.
       this.processingByTab[tab] =
         controller.kind !== "saved" &&
-        (head === true ? payload.is_processing === true : this.processingByTab[tab] === true)
+        (head === true
+          ? _worksBy(payload, this.processingByTab[tab])
+          : this.processingByTab[tab] === true)
       if (stream === "snapshot") {
         const branchSelection = new Map()
         adoptLocalCommandResultSelections(
