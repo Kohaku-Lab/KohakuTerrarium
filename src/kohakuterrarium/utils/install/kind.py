@@ -11,6 +11,7 @@ import sysconfig
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.request import url2pathname
 
 from kohakuterrarium import __version__
@@ -18,8 +19,8 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 
 try:
-    import tomllib
-except ImportError:  # Python 3.10
+    from kohakuterrarium.utils.file.text.toml import tomllib
+except ImportError:  # Python 3.10, and it can be what is missing
     tomllib = None
 
 NAME = "kohakuterrarium"
@@ -138,19 +139,32 @@ def _pipx_name(metadata: Path) -> str:
         return NAME
 
 
-def _came_from() -> str:
-    """What pip installs to get this very KT again."""
+def _source() -> tuple[dict[str, Any], str]:
+    """What the installer wrote down of where this KT is from, and its version."""
     try:
         known = importlib.metadata.distribution(NAME)
         source = json.loads(known.read_text("direct_url.json") or "{}")
-        version = known.metadata["Version"] or __version__
+        return source, known.metadata["Version"] or __version__
     except (importlib.metadata.PackageNotFoundError, OSError, ValueError, KeyError):
-        source, version = {}, __version__
+        return {}, __version__
+
+
+def checkout_folder() -> Path | None:
+    """The folder with the source of this KT, when it runs from there."""
+    source, _ = _source()
+    if source.get("dir_info", {}).get("editable"):
+        return Path(url2pathname(source["url"].removeprefix("file://")))
+    return None
+
+
+def _came_from() -> str:
+    """What pip installs to get this very KT again."""
+    if folder := checkout_folder():
+        return f'-e "{folder}"'
+    source, version = _source()
     url = source.get("url")
     if not url:
         return f"{NAME}=={version}"
-    if source.get("dir_info", {}).get("editable"):
-        return f'-e "{url2pathname(url.removeprefix("file://"))}"'
     if vcs := source.get("vcs_info"):
         url = f"{vcs['vcs']}+{url}@{vcs['commit_id']}"
     return f'"{NAME} @ {url}"'
@@ -242,6 +256,7 @@ __all__ = [
     "PythonInstall",
     "add_command",
     "as_typed",
+    "checkout_folder",
     "clear_command",
     "python_install",
     "repair_command",

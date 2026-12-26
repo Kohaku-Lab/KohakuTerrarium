@@ -6,6 +6,7 @@ from kohakuterrarium.utils.wording.sentences import Table, speaker
 NOT_WHOLE = (
     "KohakuTerrarium cannot do this: parts of it are missing or do not fit together."
 )
+OUTDATED = "Some libraries are older than the code of this KohakuTerrarium needs:"
 INSTALL_AGAIN = (
     "Install KohakuTerrarium again from {site}. Sessions, settings and packages stay."
 )
@@ -24,6 +25,13 @@ WORDS: Table = {
         "않습니다.",
         "KohakuTerrarium kann das nicht ausführen: Teile davon fehlen oder passen nicht "
         "zusammen.",
+    ),
+    OUTDATED: (
+        "有些函式庫的版本太舊，跟不上這份 KohakuTerrarium 的程式碼：",
+        "有些库的版本太旧，跟不上这份 KohakuTerrarium 的代码：",
+        "この KohakuTerrarium のコードに対して、古すぎるライブラリがあります。",
+        "이 KohakuTerrarium의 코드에 비해 버전이 너무 낮은 라이브러리가 있습니다.",
+        "Einige Bibliotheken sind älter, als der Code dieses KohakuTerrarium sie braucht:",
     ),
     "{package} is missing": (
         "缺少 {package}",
@@ -112,4 +120,11 @@ WORDS: Table = {
 }
 say = speaker(WORDS)
 
-__all__ = ["INSTALL_AGAIN", "NOT_WHOLE", "NO_CPP_RUNTIME", "WORDS", "say"]
+__all__ = [
+    "INSTALL_AGAIN",
+    "NOT_WHOLE",
+    "NO_CPP_RUNTIME",
+    "OUTDATED",
+    "WORDS",
+    "say",
+]

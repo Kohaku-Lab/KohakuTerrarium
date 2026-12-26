@@ -56,6 +56,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 `TimeoutError`), so existing `except` sites keep working.
 
 - `KTError`: base class for every KohakuTerrarium error.
+- `InstallNotWholeError(KTError, ImportError)`: a library KT needs is missing or does not fit; the message names it and the command that repairs the install. Raised where a name is taken from `kohakuterrarium` itself (`from kohakuterrarium import Agent`).
 - Configuration:
   - `ConfigError(KTError, ValueError)`: invalid agent / terrarium config content.
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`: config path or `@pkg` ref not found.
