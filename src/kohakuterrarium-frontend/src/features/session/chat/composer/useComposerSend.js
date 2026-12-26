@@ -138,6 +138,7 @@ export function useComposerSend({
     const pointing = attachments.value.find((one) => one.kind === "pointing")
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     const machine = chat.machineAwayAt(tab)
+    if (machine && chat.isUnreadAt?.(tab)) return t("machine.composerUnread")
     if (machine) return t("machine.composer", { machine })
     return writeTo() || t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })

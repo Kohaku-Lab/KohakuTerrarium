@@ -829,6 +829,13 @@ WORDS = {
         "{why} · 메시지는 기다립니다",
         "{why} · die Nachricht wartet darauf",
     ),
+    "not reachable: its file cannot be read": (
+        "檔案讀不出來，收不到訊息",
+        "文件无法读取，收不到消息",
+        "ファイルを読み込めないため、届きません",
+        "파일을 읽을 수 없어 메시지를 받지 못합니다",
+        "nicht erreichbar: Datei nicht lesbar",
+    ),
     "did not come back": (
         "沒有重新開起來",
         "没能恢复",

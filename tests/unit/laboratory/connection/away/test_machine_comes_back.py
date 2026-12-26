@@ -45,6 +45,7 @@ from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terminal.ktui.remote.absence import absence_in
 from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.sessions.slow_opening import being_opened
@@ -543,8 +544,11 @@ async def test_a_team_opens_without_the_one_that_nobody_can_read(
         opened = await one.http.post(f"/sessions/{name}/resume", json=asked)
         assert opened.status_code == 200, opened.text
         rows = (await _team_of(one, opened.json()["instance_id"])).values()
-        failed = {r["return_failed"]["path"] for r in rows if "return_failed" in r}
-        assert failed == {str(copy)}
+        [row] = [r for r in rows if "return_failed" in r]
+        assert row["return_failed"]["path"] == str(copy)
+        # A terminal promises a message only to one whose machine takes it later.
+        hint = absence_in(row).input_hint(row["name"])
+        assert ("not reachable" in hint) is here
         [place] = missed_sessions(one.service)
         why = await try_now(one.service, place)
         assert why is not None and "damaged" in why.error
