@@ -27,6 +27,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /** Asks before the package of a `kt://install` link is installed; `asked` is `{ spec }` of the newest link. */
 const props = defineProps({ asked: { type: Object, required: true } })
+// Only what stands in for this window while it loads is closed by the page.
+defineEmits(["close"])
 
 const { t } = useI18n()
 const marketplace = useMarketplaceStore()

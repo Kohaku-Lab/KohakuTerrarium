@@ -88,9 +88,8 @@ it("updates the package that a note is about, where there is something newer", a
   expect(update(shown).text()).toContain("plants")
   registry.newer.mockResolvedValue({ packages: [] })
   await update(shown).trigger("click")
-  await flushPromises()
+  await vi.waitFor(() => expect(update(shown).exists()).toBe(false))
   expect(registry.update).toHaveBeenCalledWith("plants")
-  expect(update(shown).exists()).toBe(false)
 })
 
 it("names no creature for what the recipe of the team says, and none twice", async () => {
