@@ -26,6 +26,10 @@ def test_a_new_creature_has_what_its_starter_and_its_maker_say(tmp_path):
     assert config["description"] == "Writes code"
     prompt = (out / "prompts" / "system.md").read_text(encoding="utf-8")
     assert prompt.startswith("# dev\n") and "Maintains the docs site." in prompt
+    # Another of that name takes neither the place nor the words of this one.
+    with pytest.raises(FileExistsError):
+        creatures_crud.scaffold_creature(tmp_path, "dev", None)
+    assert (out / "prompts" / "system.md").read_text(encoding="utf-8") == prompt
 
 
 def test_one_that_extends_another_inherits_instead_of_taking_the_default_starter():
