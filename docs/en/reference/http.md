@@ -254,7 +254,7 @@ Cut the conversation off at a message without answering. Returns
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
 | `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`, `prompt`, `next_at` (seconds) and `time`: when it fires, as a config writes it, or `null` for one without a clock. |
-| `POST {creature}/triggers` | A [timed check](../guides/creatures.md#timed-checks): `{prompt, every_minutes \| hourly_at \| daily_at, days}`. Answers `{id, when, at, prompt}`. |
+| `POST {creature}/triggers` | A [timed check](../guides/creatures.md#timed-checks): `{prompt, every_minutes \| hourly_at \| daily_at, days}` · `{prompt, what, which, between, days}`. Answers `{id, when, at, prompt}`. |
 | `PUT \| DELETE {creature}/triggers/{trigger_id}` | Another time or text for one of its times (same body), or none any more. |
 | `GET {creature}/system-prompt` | The system prompt as the model gets it: `{"text"}`. |
 | `GET {creature}/env` | `{"pwd", "env"}` of its machine, without values that look like credentials. Not for limited accounts. |
@@ -917,6 +917,16 @@ chat socket tells it as a `service_silence` frame, `"silence": [{"service", "wai
 `how` is `silent`, `works` (the service sends signs of life), `thinks`, or at once `again`: the
 service did not answer and is asked again, with `try` and `of` as above. `job` is the job id of
 the sub-agent that asks, or an empty text for the creature itself.
+
+## Happenings
+
+What the devices of the account say has happened. It wakes every creature of a session that runs, on any machine, and
+every Gems that waits for it (`type: happening`, `wakes_on`).
+
+| Request | |
+|---|---|
+| `POST /api/happenings` | `{source, what, which, at}`: `source` names the device, `what` is one word (`charging`, `unplugged`, `tag`), `which` the one of that kind, `at` seconds since 1970, now when left out. Answers `{status, woken}`: `status` is `taken`, `known` (the same less than a minute before or after; it wakes nobody again and gets the same answer) or `late` (older than twelve hours). `woken` has `name` and `place` (`session/<id>`, `gems/<id>`), which the page opens as `/?open=<place>`. Safe to send again after an error. |
+| `GET /api/happenings` | `{happenings}`: the last 50, the newest first, with whom each has `woken`. |
 
 ## Gems
 

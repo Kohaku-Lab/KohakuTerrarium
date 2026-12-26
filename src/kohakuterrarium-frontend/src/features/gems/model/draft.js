@@ -32,6 +32,7 @@ export const emptyDraft = (t, taken) => ({
   settings: {
     rhythm: "day",
     slots: [],
+    wakes_on: [],
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
@@ -45,6 +46,7 @@ const SETTINGS = [
   "timezone",
   "rhythm",
   "slots",
+  "wakes_on",
   "own_ideas",
   "steady_minutes",
   "app_notices",

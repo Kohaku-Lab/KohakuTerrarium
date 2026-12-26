@@ -507,7 +507,7 @@ Tool types:
 - `trigger`: exposes a universal trigger class as an LLM-callable setup
   tool. `name` must match the trigger's `setup_tool_name`. Shipped
   setup tools: `add_timer` (TimerTrigger), `watch_channel`
-  (ChannelTrigger), `add_schedule` (SchedulerTrigger).
+  (ChannelTrigger), `add_schedule` (SchedulerTrigger), `add_happening` (HappeningTrigger).
 - `custom` / `package`: load the class at `module` + `class`.
 
 Provider-native tools are auto-injected from the active backend's
@@ -666,6 +666,11 @@ Common per-type options:
   them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
   fires on each day that is in the list, without `days` on every day. A day that a month does
   not have is its last day.
+- `happening`: something that a device of the user tells KT. `what`: `charging`, `unplugged` or
+  `tag`, or another word that something sends to
+  [`POST /api/happenings`](http.md#happenings). Optional: `which` (the name of the tag; without
+  it any), `between` (two times of day, `["18:00", "06:00"]`; quoted) and `days` as for
+  `schedule`; the hours after midnight belong to the day before.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 

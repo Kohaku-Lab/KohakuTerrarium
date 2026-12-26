@@ -5,8 +5,9 @@ from difflib import get_close_matches
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.modules.trigger.when import is_happening
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
-from kohakuterrarium.studio.manage.clock import minute
+from kohakuterrarium.studio.manage.clock import next_at
 from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -88,10 +89,11 @@ async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
 
 
 async def times(service: Any, subject: Subject, args: dict[str, Any]) -> str:
-    """Set a time by which a creature wakes by itself, or take one from it."""
+    """Set a time or a happening by which a creature wakes, or take one from it."""
     who = {"creature_id": subject.creature_id}
     gone = args.get("remove")
-    operation = "creatures.drop_time" if gone else "creatures.set_time"
+    setting = "set_happening" if is_happening(args.get("when", {})) else "set_time"
+    operation = f"creatures.{'drop_time' if gone else setting}"
     more = {"name": gone} if gone else args
     try:
         row = await service.node_call(
@@ -99,14 +101,14 @@ async def times(service: Any, subject: Subject, args: dict[str, Any]) -> str:
         )
     except NodeOperationError as exc:
         raise InvalidRequestError(
-            f"The KT on the machine of {subject.creature} cannot set times yet; it has "
+            f"The KT on the machine of {subject.creature} cannot set this yet; it has "
             "to be updated first"
         ) from exc
     if gone:
         return f"{subject.creature} no longer wakes {row['when']}."
     back = _call(subject, "times", {"remove": row["id"]})
     return (
-        f"{subject.creature} wakes {row['when']} by itself now, next {minute(row['at'])}. "
+        f"{subject.creature} wakes {row['when']} by itself now{next_at(row['at'])}. "
         f"It does so as long as {subject.session} runs: while that is stopped, and after "
         f"KT was closed until somebody opens it again, it does not wake. Back: {back}"
     )

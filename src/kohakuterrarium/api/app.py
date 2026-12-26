@@ -82,6 +82,7 @@ from kohakuterrarium.api.routes.gems import looks as looks_route
 from kohakuterrarium.api.routes import stickers as stickers_route
 from kohakuterrarium.api.routes.gems import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
+from kohakuterrarium.api.routes import happenings as happenings_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes.machines import clients as lab_clients_route
@@ -363,6 +364,7 @@ def create_app(
     app.state.account_mode = AccountMode(app)
     app.state.new_code = NewCode(app.state)
     app.state.push = Push(app, config_path() / "push")
+    app.state.happenings = {}
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -543,6 +545,9 @@ def create_app(
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
+    app.include_router(
+        happenings_route.router, prefix="/api/happenings", tags=["happenings"]
+    )
     app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]

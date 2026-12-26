@@ -23,6 +23,10 @@ WHY = {
     "chosen": "A time it chose",
     "chosenText": "A time it chose: {text}",
     "itemText": "On its list: {text}",
+    "charging": "Your phone began to charge",
+    "unplugged": "You unplugged your phone",
+    "tag": "You touched a tag",
+    "tagText": "You touched the tag “{text}”",
 }
 TROUBLE = {
     "cut": "KT stopped or restarted in the middle of it",
@@ -198,6 +202,34 @@ WORDS = {
         "チャットへの書き込み",
         "채팅에 누군가 글을 씀",
         "Jemand hat in einem Chat geschrieben",
+    ),
+    "Your phone began to charge": (
+        "手機開始充電了",
+        "手机开始充电了",
+        "スマホの充電が始まった",
+        "휴대폰이 충전을 시작함",
+        "Dein Handy lädt",
+    ),
+    "You unplugged your phone": (
+        "手機拔掉充電線了",
+        "手机拔掉充电线了",
+        "スマホの充電をやめた",
+        "휴대폰 충전기를 뽑음",
+        "Du hast dein Handy vom Strom genommen",
+    ),
+    "You touched a tag": (
+        "手機感應到貼紙了",
+        "手机碰了一下贴纸",
+        "タグにタッチした",
+        "태그에 댐",
+        "Du hast einen Tag berührt",
+    ),
+    "You touched the tag “{text}”": (
+        "手機感應到「{text}」貼紙了",
+        "手机碰了一下“{text}”贴纸",
+        "タグ「{text}」にタッチした",
+        "‘{text}’ 태그에 댐",
+        "Du hast den Tag „{text}“ berührt",
     ),
     "A creature wrote to it": (
         "有生物寫訊息給它",

@@ -293,6 +293,7 @@
   "settings.moduleInfo.plugin.browser.standing.missing": "ブラウザーはオンですが、まだプログラムがありません。",
   "settings.moduleInfo.plugin.browser.standing.never": "この種類のコンピューターで使えるブラウザーはありません。",
   "settings.moduleInfo.plugin.computer.standing.closed": "作業できるコンピューターがオンになっていません。",
+  "settings.moduleInfo.tool.add_happening": "スマホで何かあったとき、たとえば充電が始まったときに自分を起こします。",
   "settings.moduleInfo.tool.add_schedule": "時刻に合わせて自分を起こします。毎日、毎時、数分ごと、または決まった日だけ。",
   "settings.moduleInfo.tool.add_timer": "決めた秒数ごとに自分を起こし、同じことを繰り返し確かめます。",
   "settings.moduleInfo.tool.watch_channel": "チャンネルにメッセージが届いたら自分を起こします。"

@@ -13,6 +13,8 @@ _KINDS = {
     "TimerTrigger": "timer",
     "schedule": "schedule",
     "SchedulerTrigger": "schedule",
+    "happening": "happening",
+    "HappeningTrigger": "happening",
     "channel": "channel",
     "ChannelTrigger": "channel",
     "context": "context change",
@@ -51,10 +53,12 @@ def trigger_name(trigger_id: str, kind: str = "", say: Say | None = None) -> str
 
 
 def time_text(time: dict[str, Any], say: Say | None = None) -> str:
-    """When a trigger with a clock fires, in the user's words."""
+    """When a trigger with a clock or a happening fires, in the user's words."""
     say = say or Say(system_language())
     minutes = time.get("every_minutes")
-    if time.get("daily_at"):
+    if time.get("what"):
+        said = _happening_text(time, say)
+    elif time.get("daily_at"):
         said = say("every day at {time}", time=time["daily_at"])
     elif time.get("hourly_at") is not None:
         said = say("every hour at minute {n}", n=time["hourly_at"])
@@ -66,6 +70,24 @@ def time_text(time: dict[str, Any], say: Say | None = None) -> str:
         said = say.many(minutes // 60, "every hour", "every {n} hours")
     days = ", ".join(map(str, time.get("days") or ()))
     return say("{when}, only on {days}", when=said, days=days) if days else said
+
+
+def _happening_text(rule: dict[str, Any], say: Say) -> str:
+    match rule["what"]:
+        case "charging":
+            said = say("when a phone begins to charge")
+        case "unplugged":
+            said = say("when a phone is unplugged")
+        case "tag" if rule.get("which"):
+            said = say("when the tag “{name}” is touched", name=rule["which"])
+        case "tag":
+            said = say("when any tag is touched")
+        case what:
+            said = say("when {what} happens", what=what)
+    if between := rule.get("between"):
+        start, end = between
+        said = say("{when}, between {start} and {end}", when=said, start=start, end=end)
+    return said
 
 
 def next_text(at: float | None, say: Say | None = None) -> str:

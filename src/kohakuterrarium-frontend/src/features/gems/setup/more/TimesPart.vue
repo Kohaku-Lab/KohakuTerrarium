@@ -7,6 +7,7 @@
         <button v-if="times.length > 1" type="button" class="w-6 h-6 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('common.remove')" @click="dropTime(at)"><span class="i-carbon-close" /></button>
       </span>
       <button type="button" class="h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-test="gem-add-time" @click="addTime"><span class="i-carbon-add" />{{ t("gems.setup.addTime") }}</button>
+      <HappeningChips v-model="draft.settings.wakes_on" />
     </div>
     <span :class="HINT">{{ t("gems.setup.timesHint") }}</span>
     <span v-if="clock" class="flex flex-wrap items-center gap-x-2" :class="HINT" data-test="gem-other-clock"
@@ -18,12 +19,13 @@
 <script setup>
 import { computed } from "vue"
 
+import HappeningChips from "@/features/gems/setup/more/HappeningChips.vue"
 import { otherClock, zoneHere } from "@/state/gems/clock"
 import { ownTimes, timesOf } from "@/features/gems/model/rhythm"
 import { HINT, LABEL, LINK } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The times at which the Gem wakes in any case, and the clock they go by. */
+/** The times at which the Gem wakes in any case, what else wakes it on a phone, and the clock they go by. */
 const props = defineProps({
   // Rhythm → the times it has of its own.
   slots: { type: Object, required: true },

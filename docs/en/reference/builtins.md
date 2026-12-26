@@ -334,6 +334,10 @@ fires, the creature gets its prompt below the line `[Trigger <id> fired]`;
 
 - Args: `prompt` (required); exactly one of `every_minutes`, `daily_at` (HH:MM), `hourly_at` (0-59); optional `days` (`mon` to `sun`, `1` to `31`, `last`; a day that the month does not have is its last day). A time that the computer slept through comes once when it wakes.
 
+**`add_happening`** (wraps `HappeningTrigger`): Something on a device of the user, such as a phone that begins to charge.
+
+- Args: `what` (`charging`, `unplugged`, `tag`) and `prompt` (required); optional `which` (the name of the tag), `between` (two times of day) and `days`.
+
 ### Group tools
 
 These inspect or change the [graph](../concepts/glossary.md#graph) the caller
@@ -514,6 +518,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | Show the system prompt as the model gets it. |
 | `/triggers` | `/trigger` | List what wakes the creature, its times numbered. |
 | `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <text>` | | Tell the creature the text at these times ([timed checks](../guides/creatures.md#timed-checks)). |
+| `/triggers when charging\|unplugged\|tag desk: <text>` | | Tell it the text when that happens [on your phone](../guides/creatures.md#what-happens-on-your-phone). |
 | `/triggers remove <number\|name>` | | Take one of its times away. |
 | `/workspace [path]` | `/pwd`, `/cwd` | Show the working directory or switch it. |
 | `/env [filter]` | `/environment` | List environment variables. Values that look like credentials are hidden. |

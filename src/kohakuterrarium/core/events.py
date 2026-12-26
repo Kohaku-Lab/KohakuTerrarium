@@ -97,6 +97,7 @@ class EventType:
     USER_INPUT = "user_input"
     IDLE = "idle"
     TIMER = "timer"
+    HAPPENING = "happening"
     CONTEXT_UPDATE = "context_update"
     TOOL_COMPLETE = "tool_complete"
     CHANNEL_MESSAGE = "channel_message"

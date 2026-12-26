@@ -335,7 +335,7 @@ dict 字段：`{type, module?, class?, options?, ...类型专属的 key}`。
 工具类型：
 
 - `builtin`：按 `name` 在内置工具目录里找。
-- `trigger`：把一个通用触发器类做成 LLM 能调用的设置工具。`name` 必须和触发器的 `setup_tool_name` 一致。自带的设置工具：`add_timer`（TimerTrigger）、`watch_channel`（ChannelTrigger）、`add_schedule`（SchedulerTrigger）。
+- `trigger`：把一个通用触发器类做成 LLM 能调用的设置工具。`name` 必须和触发器的 `setup_tool_name` 一致。自带的设置工具：`add_timer`（TimerTrigger）、`watch_channel`（ChannelTrigger）、`add_schedule`（SchedulerTrigger）、`add_happening`（HappeningTrigger）。
 - `custom`／`package`：从 `module` + `class` 加载类。
 
 供应商原生工具按当前后端声明的 `provider_native_tools` 自动加入。生物不用在 `tools:` 里列它们，除非想改某个工具的参数。自带的例子是 `image_gen`，用 ChatGPT 或 Grok 订阅的生物会有（这些后端提供的一个普通工具）。
@@ -460,6 +460,7 @@ subagents:
 
 - `timer`：`interval`（秒，默认 `60`）、`immediate`（bool，默认 `false`）。
 - `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分钟，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜起算）三选一。三种都可以加可选的 `days`：星期几（`mon` 到 `sun`）、几号（`1` 到 `31`）和 `last` 组成的列表；列表里的每一天都触发，不写 `days` 就天天触发。当月没有的日期按当月最后一天算。
+- `happening`：用户的设备上报给 KT 的事件。`what`：`charging`、`unplugged`、`tag`，或别的程序发到 [`POST /api/happenings`](http.md#设备事件) 的其他词。可选：`which`（贴纸的名字；不写就是任意一张）、`between`（两个时间，`["18:00", "06:00"]`，要加引号），以及和 `schedule` 一样的 `days`；过了午夜的时间算前一天的。
 - `context`：`debounce_ms`（int，默认 `100`）；带防抖的上下文更新触发器。
 - `channel`：`channel`（频道名）、`filter_sender`（可选）。
 

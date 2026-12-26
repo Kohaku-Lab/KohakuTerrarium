@@ -311,10 +311,10 @@ in an hour. When its time came while KT was off, it fires once, a few seconds af
 
 ### Timed checks
 
-You can tell a running creature something at set times, in your own words, for example every 30 minutes
-"Read your rules again and check what you do against them":
+You can tell a running creature something at set times or [when something happens on your phone](#what-happens-on-your-phone),
+in your own words, for example every 30 minutes "Read your rules again and check what you do against them":
 
-- **Page and phone:** the session's Settings, **Triggers**, "Tell it something at set times". The row shows when it
+- **Page and phone:** the session's Settings, **Triggers**, "Tell it something then". The row shows when it
   comes next; there you change or remove it.
 - **ktui:** Settings `alt+5`, **Triggers**.
 - **Every chat:** `/triggers every 30m <text>`, `/triggers hourly 15 <text>` or `/triggers daily 09:00 <text>`; with
@@ -324,6 +324,23 @@ The times are those of the clock: every 30 minutes is on the hour and half past.
 works is left out, so that checks never pile up; one of a day (`daily`) reaches it between two steps instead. They are
 kept in the session and work for a creature on another machine too, by the clock there. While the session does not run,
 no time counts. A creature run by another program (Claude Code, Codex) has none.
+
+### What happens on your phone
+
+The [KT app on an Android phone](use-from-outside.md#the-android-app) tells your KT when the phone begins to charge
+(`charging`), is unplugged (`unplugged`) or touches an NFC tag (`tag`). A creature that waits for it hears the text you
+gave it, at once or, while it works, between two steps:
+
+- **Page and phone:** at the same place as the times; choose what happens instead of a time. A tag has a name, such as
+  `desk`; without one any tag counts.
+- **ktui and every chat:** `/triggers when charging: <text>`, `/triggers when tag desk: <text>`, with the colon before
+  the text. In front of it goes `between 18:00-06:00`, for a phone that is charged more than once a day, and `on mon,thu`.
+  The hours after midnight belong to the evening before.
+- **In its config:** `- {type: happening, what: tag, which: desk, prompt: Tidy the desk list}`; see
+  [reference/configuration](../reference/configuration.md#triggers).
+
+The same thing within a minute counts once. One that KT hears of more than twelve hours later wakes nobody, and neither
+does one that comes while the session does not run.
 
 ## Startup trigger
 
