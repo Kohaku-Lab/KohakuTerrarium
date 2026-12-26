@@ -342,6 +342,22 @@ class TestRoundBoundary:
         await _idle(agent)
         assert "after the move" in _asked(agent, 2)
 
+    async def test_a_message_sent_now_waits_for_a_pending_move(self, busy):
+        agent = await busy("in the new folder")
+        turn = asyncio.create_task(agent.inject_input("start", source="web"))
+        await _started(agent)
+        moved = asyncio.Event()
+        agent.workspace.request_move(moved.wait)
+        await agent.inject_input("now", source="web", pending_id="now")
+        assert agent.interrupt(send_now="now")
+        await turn
+        await _hops()
+        assert agent.llm.call_count == 1
+        agent.workspace.release_move()
+        moved.set()
+        await _idle(agent)
+        assert "now" in _asked(agent, 1)
+
 
 class TestProducers:
     async def test_a_direct_message_is_queued_when_the_call_returns(self, busy):

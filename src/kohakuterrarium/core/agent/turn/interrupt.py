@@ -42,7 +42,6 @@ class AgentInterruptMixin:
         WITHOUT running and settle as user-interrupted, so the dispatcher pauses
         their drive until the user's next turn."""
         self._goes_first = ""
-        stop = core.StopTurn(for_waiting=bool(send_now))
         if isinstance(send_now, str) and send_now:
             env = self._event_inbox.find(send_now)
             if env is None or any(
@@ -51,7 +50,6 @@ class AgentInterruptMixin:
                 self._goes_first = send_now
                 return False
             env.alone = True
-            stop = core.StopTurn(for_event=env)
         self._note_cut_off(bool(send_now))
         if (turn := self.running_turn) is not None:
             turn.primary.context["interrupted_by_user"] = True
@@ -63,7 +61,7 @@ class AgentInterruptMixin:
             # A turn that is about to open, or waits for what the last stop left behind.
             for env in opening(self._event_inbox.envelopes()):
                 env.stopped = True
-        self._stop_turn(stop)
+        self._stop_turn(core.StopTurn(for_waiting=bool(send_now)))
         if self.plugins:
             asyncio.create_task(self.plugins.notify("on_interrupt"))
         logger.info("Agent interrupted", agent_name=self.config.name)

@@ -117,6 +117,7 @@ class AgentMidTurnMixin:
                 messages += await fold([env], working=True)
         claimed = [env for env in heard.events if not env.internal]
         if claimed:
+            await self._keep_waiting_given()
             claimed += self._claim_late(turn, also)
         joined: list[Message] = []
         while claimed:

@@ -99,6 +99,7 @@ class AgentOpeningMixin:
     ) -> list[Any]:
         events = [env.event for env in turn.run if not env.told]
         begun = len(events)
+        await self._keep_waiting_given()
         if turn.is_shared:
             events += self._join_late(also)
         elif takes_later_along(turn.run[0]):
