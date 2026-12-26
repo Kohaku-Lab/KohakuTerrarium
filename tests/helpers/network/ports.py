@@ -2,6 +2,7 @@
 
 import random
 import socket
+import sys
 
 # Below what Linux, macOS and Windows give to outgoing connections.
 _PORTS = range(20_000, 26_000)
@@ -11,7 +12,9 @@ _random = random.SystemRandom()
 _held: list[socket.socket] = []
 # The phones of the tests: each block is taken by the process that holds one port.
 _PHONES_FROM, _PHONES_HELD_FROM = 10_000, 19_000
-_BLOCK, _BLOCKS = 200, 15
+# On Windows a port is free again at once, so that few do for one process.
+_BLOCK = 40 if sys.platform == "win32" else 200
+_BLOCKS = 3_000 // _BLOCK
 
 
 def free_port(host: str = "127.0.0.1") -> int:
