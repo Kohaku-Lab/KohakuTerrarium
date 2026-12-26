@@ -3,6 +3,16 @@
 // One for all: every range that lives makes each change of the page slower.
 let range = null
 
+/** Whether `node` stands below everything before it in `element`: then what is above it needs no look. */
+function isStacked(element, node) {
+  const { position, float } = getComputedStyle(node)
+  return (
+    ["static", "relative"].includes(position) &&
+    float === "none" &&
+    getComputedStyle(element).display === "block"
+  )
+}
+
 /** The boxes of what can be read in `element` below `top`: the lines of its text, its pictures and its marks. */
 function* readable(element, top) {
   for (let node = element.lastChild; node; node = node.previousSibling) {
@@ -13,7 +23,10 @@ function* readable(element, top) {
       yield* range.getClientRects()
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       const box = node.getBoundingClientRect()
-      if (box.height && box.bottom <= top) continue
+      if (box.height && box.bottom <= top) {
+        if (isStacked(element, node)) return
+        continue
+      }
       if (node.firstChild) yield* readable(node, top)
       else if (box.width && box.height) yield box
     }
