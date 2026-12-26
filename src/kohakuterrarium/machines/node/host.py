@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -139,7 +140,7 @@ class HostNode:
             lambda graph_id: self.record.team_of(self.service, graph_id)
         )
         wires.set_away_at(self.record.away_at)
-        wires.set_may_return(lambda graph_id: may_return(self.service, graph_id))
+        wires.set_may_return(partial(may_return, self.service))
         wires.set_missed(lambda graph_id: machines_missed(self.service, graph_id))
         wires.set_is_starting(
             lambda creature_id: is_starting(self.service, creature_id)

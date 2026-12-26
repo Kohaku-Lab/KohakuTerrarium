@@ -165,7 +165,7 @@ class GroupHost:
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
         ``refused``: why it may not go. ``unknown``: the graph has no such creature;
-        ``may_return`` says that it may get one again, ``missed`` which machines of the
+        ``may_return`` says that it may get it back, ``missed`` which machines of the
         team are away, and ``coming`` that its sessions are just being resumed: so it is
         not known yet who belongs to it.
         """
@@ -183,7 +183,7 @@ class GroupHost:
                 return {"to": to}
             record = self.service._record
             team = record.team_of(self.service, caller.graph_id)
-            back = may_return(self.service, caller.graph_id)
+            back = may_return(self.service, caller.graph_id, to)
             back = back and to not in record.removed_creatures.names(team)
             coming = bool(record.gathering) or any(
                 is_being_resumed(self.service, graph_id) for graph_id in team

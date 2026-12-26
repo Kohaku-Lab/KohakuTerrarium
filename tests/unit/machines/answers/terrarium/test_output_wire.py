@@ -176,7 +176,9 @@ class TestWaitingOutput:
             SimpleNamespace(_creatures={}), _Messenger("_host")
         )
         adapter.set_names({"source-id": {("graph-a", "worker-a", "source-id")}})
-        adapter.set_may_return(lambda graph_id: may_return and graph_id == "graph-a")
+        adapter.set_may_return(
+            lambda graph_id, _name: may_return and graph_id == "graph-a"
+        )
         answer = await adapter._dispatch(_msg("worker-a", _body()))
         assert (answer["delivered"], answer["may_return"]) == (False, may_return)
 
