@@ -10,7 +10,7 @@ import pytest
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.restore.boot import restore_on_boot
-from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume import absent, resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import waiting
 from kohakuterrarium.builtins.tools.ask.tool import AskTool
 from kohakuterrarium.core.config.types import AgentConfig
@@ -287,6 +287,42 @@ async def test_a_word_to_nobody_comes_back_to_its_sender(tmp_path, monkeypatch, 
             await _until_whole(one)
             [far] = one.engine.list_creatures()
             await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
+
+
+async def test_a_first_word_waits_for_who_is_about_to_come_back(tmp_path, monkeypatch):
+    """Fault: between the list of a machine that is back and the resume of its member
+    there was no such creature for who wrote to it first at that moment."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    before_resume, go_on = asyncio.Event(), asyncio.Event()
+    may_return = absent.may_return
+
+    async def slowly(*args):
+        before_resume.set()
+        await go_on.wait()
+        return await may_return(*args)
+
+    async with _team(tmp_path, monkeypatch) as one:
+        [lead] = one.node.engine.list_creatures()
+        await lifecycle.stop_session(one.service, lead.graph_id)
+        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await one.leave()
+        [saved] = one.sessions.glob("*.kohakutr")
+        answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
+        assert answer.status_code == 200, answer.text
+        [lead] = one.node.engine.list_creatures()
+        monkeypatch.setattr(absent, "may_return", slowly)
+        await one.come_back()
+        await asyncio.wait_for(before_resume.wait(), 10)
+
+        words = {"to": "far", "message": "a word to far"}
+        sent = await _use(lead, GroupSendTool, tmp_path, **words)
+        assert not sent.error and json.loads(sent.output)["team_comes_back"]
+        wrong = await _use(lead, GroupSendTool, tmp_path, to="fra", message="hello")
+        assert "no creature 'fra'" in wrong.error
+        go_on.set()
+        await _until_whole(one)
+        [far] = one.engine.list_creatures()
+        await wait_until(lambda: "a word to far" in read_by(far), timeout=20)
 
 
 async def test_who_was_removed_there_meanwhile_does_not_come_back(

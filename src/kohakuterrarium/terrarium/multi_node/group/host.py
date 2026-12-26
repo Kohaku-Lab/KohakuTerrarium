@@ -38,11 +38,11 @@ from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     changing_teams,
-    is_being_resumed,
 )
 from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
     graph_homes,
+    is_coming,
     is_starting,
     machines_missed,
     may_return,
@@ -166,8 +166,8 @@ class GroupHost:
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
         ``refused``: why it may not go. ``unknown``: the graph has no such creature;
         ``may_return`` says that it may get it back, ``missed`` which machines of the
-        team are away, and ``coming`` that its sessions are just being resumed: so it is
-        not known yet who belongs to it.
+        team are away, and ``coming`` that it may just be coming back: its session is
+        about to be resumed, or one is and it is not known yet who belongs to the team.
         """
         try:
             parts, gctx = await self._joined(machine, creature_id)
@@ -185,9 +185,7 @@ class GroupHost:
             team = record.team_of(self.service, caller.graph_id)
             back = may_return(self.service, caller.graph_id, to)
             back = back and to not in record.removed_creatures.names(team)
-            coming = bool(record.gathering) or any(
-                is_being_resumed(self.service, graph_id) for graph_id in team
-            )
+            coming = is_coming(self.service, caller.graph_id, to)
             return {
                 "unknown": str(exc),
                 "may_return": back,
