@@ -175,7 +175,8 @@ def test_a_new_install_keeps_the_addresses_somebody_gave(
         start = f"/bin/kt serve start \\\n    {unit} --port 9001 \\\n"
         start += "    --lab-bind 127.0.0.1:8100"
         unit_file.write_text(f"[Service]\nExecStart={start}\n", encoding="utf-8")
-    env_file.write_text(f"{env}\nKT_LOG_LEVEL=DEBUG\n", encoding="utf-8")
+    token = "KT_HOST_TOKEN=t0ken\n" if unit else ""
+    env_file.write_text(f"{env}\n{token}KT_LOG_LEVEL=DEBUG\n", encoding="utf-8")
 
     home = f"--home-dir {(tmp_path / 'home').as_posix()}"
     words = f"service install --host {home} {options}".split()
@@ -189,7 +190,11 @@ def test_a_new_install_keeps_the_addresses_somebody_gave(
     assert "KT_LOG_LEVEL=DEBUG\n" in settings and ("# mine" in env) == (
         "# mine" in settings
     )
+    # Workers hold the token, so another one is made only where there is none.
+    assert (token in settings) and settings.count("KT_HOST_TOKEN=") == 1
     shown = capsys.readouterr().out
+    assert ("t0ken" in shown) is bool(unit)
+    assert ("New token for the workers" in shown) is not bool(unit)
     assert [line for line in (FROM_2_2, OPEN, CLOSED) if line in shown] == list(told)
 
     status = build_parser().parse_args(["service", "status", "--host"])
@@ -219,3 +224,27 @@ def test_the_status_reads_what_the_service_will_start_with(
     assert OPEN in shown() and "all.yaml" in shown()
     (tmp_path / service.ENV_ALL).write_text("KT_HTTP_HOST='127.0.0.1'\n", "utf-8")
     assert CLOSED in shown() and "all.env" in shown()
+
+
+@pytest.mark.parametrize("role", ["host", "all", "client"])
+def test_a_new_install_stays_in_the_folder_of_the_old_one(tmp_path, monkeypatch, role):
+    _install_kt_as(monkeypatch, "/bin/sh")
+    for name in ("SYSTEMD_UNIT_DIR", "SYSTEMD_ENV_DIR"):
+        monkeypatch.setattr(service, name, tmp_path)
+    monkeypatch.setattr(service, "_systemctl", lambda *_: 0)
+    monkeypatch.setattr(service, "_print_restart", lambda _units: None)
+    monkeypatch.setattr(service, "_require_linux", lambda: None)
+    monkeypatch.setattr(service, "_require_root", lambda _role: None)
+    monkeypatch.setattr(service, "login_entries", lambda: None)
+    words = f"service install --{role} --host-token t --host-url ws://h".split()
+    unit_file = tmp_path / service._service(role, "").unit_file
+    folders = []
+    for given in ([], ["--home-dir", (tmp_path / "a").as_posix()], []):
+        assert service.service_cli(build_parser().parse_args([*words, *given])) == 0
+        lines = _lines(unit_file.read_text(encoding="utf-8"))
+        folders += lines["WorkingDirectory"]
+        # What looks for the home of its user finds the folder of the service.
+        if "DynamicUser" in lines:
+            assert f"HOME={folders[-1]}" in lines["Environment"]
+    own = "/%i" if role == "client" else ""
+    assert folders[1:] == [f"{(tmp_path / 'a').as_posix()}{own}"] * 2 != folders[:1] * 2

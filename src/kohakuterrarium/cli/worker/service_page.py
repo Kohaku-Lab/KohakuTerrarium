@@ -41,9 +41,9 @@ def with_kept_lines(file: Path, new: dict[str, str]) -> str:
     )
 
 
-def page_host_set(env_file: Path) -> str:
-    """The page's address in a settings file; empty when it names none."""
-    return _settings(env_file).get(_HOST, "")
+def setting_in(env_file: Path, name: str) -> str:
+    """The value of ``name`` in a settings file; empty when it sets none."""
+    return _settings(env_file).get(name, "")
 
 
 @dataclass(frozen=True)
@@ -110,8 +110,8 @@ def print_who_gets_in(role: str, unit_file: Path, env_file: Path, home: str) -> 
 __all__ = [
     "EVERY_NETWORK",
     "OldAddresses",
-    "page_host_set",
     "print_how_to_open",
     "print_who_gets_in",
+    "setting_in",
     "with_kept_lines",
 ]

@@ -40,9 +40,9 @@ from kohakuterrarium.cli.worker.login_service import login_service_cli, starts_a
 from kohakuterrarium.cli.worker.service_page import (
     EVERY_NETWORK,
     OldAddresses,
-    page_host_set,
     print_how_to_open,
     print_who_gets_in,
+    setting_in,
     with_kept_lines,
 )
 from kohakuterrarium.hosting.at_login.entries import UserUnits, login_entries
@@ -170,6 +170,9 @@ def _render_place(home: str, default: str, program: str) -> str:
             # The user of a service is another one after each start.
             lines.append(f"ExecStartPre=+/bin/chown -R --reference={own} {home}")
     lines += [f"WorkingDirectory={home}", f"Environment=KT_CONFIG_DIR={home}"]
+    if not account:
+        # The user of a service has no home, or one it may not write to.
+        lines.append(f"Environment=HOME={home}")
     return "\n".join(lines)
 
 
@@ -388,11 +391,20 @@ def _cmd_install(args: argparse.Namespace) -> int:
     return 2
 
 
+def _home_for(args: argparse.Namespace, *, install: bool) -> str:
+    """The folder that was asked for, else the one of the installed service."""
+    service = _service(args.role, args.name)
+    old = _home_in(SYSTEMD_UNIT_DIR / service.unit_file) if install else ""
+    return args.home_dir or (old or service.home).removesuffix("/%i")
+
+
 def _install_host(args, *, out_dir: Path, install: bool) -> int:
     """Install or render the lab-host unit and environment."""
-    home_dir = args.home_dir or DEFAULT_HOME_HOST
+    home_dir = _home_for(args, install=install)
+    env_file = SYSTEMD_ENV_DIR / ENV_HOST
     old = OldAddresses.of(SYSTEMD_UNIT_DIR / UNIT_HOST) if install else OldAddresses()
-    token = args.host_token or secrets.token_hex(24)
+    kept = setting_in(env_file, "KT_HOST_TOKEN") if install else ""
+    token = args.host_token or kept or secrets.token_hex(24)
 
     unit = _render_host_unit(
         home_dir=home_dir,
@@ -425,10 +437,18 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
 
     _make_home(home_dir, _resolve_kt_executable())
     _systemctl("daemon-reload")
-    kept = say("Token for the workers, keep it: {token}", token=token)
-    print(f"\n{kept}\n")
+    if args.host_token:
+        told = "Token for the workers, keep it: {token}"
+    elif kept:
+        told = (
+            "The token for the workers is the same as before: {token}\n"
+            "To set another one, add --host-token."
+        )
+    else:
+        told = "New token for the workers, keep it: {token}"
+    print(f"\n{say(told, token=token)}\n")
     _print_post_install("kohakuterrarium-host.service")
-    if old.page == EVERY_NETWORK and not page_host_set(SYSTEMD_ENV_DIR / ENV_HOST):
+    if old.page == EVERY_NETWORK and not setting_in(env_file, "KT_HTTP_HOST"):
         print(
             say(
                 "The service listened at 0.0.0.0. KT 2.2 set that also when nobody "
@@ -448,7 +468,7 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
         print(say("{flag} is needed.", flag="--host-token"), file=sys.stderr)
         return 2
 
-    home_base = args.home_dir or DEFAULT_HOME_CLIENT_BASE
+    home_base = _home_for(args, install=install)
     unit = _render_client_unit(home_dir_base=home_base)
     env = {"KT_HOST_URL": args.host_url, "KT_HOST_TOKEN": args.host_token}
 
@@ -484,7 +504,7 @@ def _install_client(args, *, out_dir: Path, install: bool) -> int:
 
 def _install_all(args, *, out_dir: Path, install: bool) -> int:
     """Install or render the all-in-one unit and optional environment."""
-    home_dir = args.home_dir or DEFAULT_HOME_ALL
+    home_dir = _home_for(args, install=install)
     unit = _render_all_unit(home_dir=home_dir)
 
     env_pairs: dict[str, str] = {}
