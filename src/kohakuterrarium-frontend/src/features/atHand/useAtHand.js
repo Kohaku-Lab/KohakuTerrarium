@@ -4,7 +4,7 @@ import { onScopeDispose, watch } from "vue"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { hostHeaders } from "@/platform/api/hostHeaders"
-import { hand } from "@/platform/device/phoneApp"
+import { hand } from "@/platform/device/phoneHands"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { followPeople } from "@/features/atHand/people"
 import { followWanted } from "@/features/atHand/wanted"

@@ -40,16 +40,19 @@
 
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <ReadingLine />
+    <VoiceLine v-if="hears" :voice="voice" />
     <ReplyBar v-if="room?.replying.value" class="pl-2.5 pr-1.5" @drop="room.dropReply">
       <AnsweredQuote :quote="room.replying.value" :tab="tabKey || ''" jumps @jump="room.goToAnswered(room.replying.value)" />
     </ReplyBar>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
+        <VoiceButton v-if="hears" :voice="voice" :class="TOOL" :disabled="movePending" :takes-keys="takesKeys" />
         <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :row="guestRow" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <template v-else><ComposerModelPicker :tab-key="tabKey" /><ComposerAsking :tab-key="tabKey" /></template>
-        <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
+        <ActionButtons target="composer" :context="composerActionContext" :button-class="TOOL" icon-class="kt-text-body" />
         <span ref="rowSpace" class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
@@ -107,6 +110,10 @@ import ViewingLine from "@/features/session/chat/composer/ViewingLine.vue"
 import { findSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import StickerButton from "@/features/stickers/StickerButton.vue"
+import { useVoiceInput } from "@/features/voice/hearing/useVoiceInput"
+import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
+import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
+import ReadingLine from "@/features/voice/reading/ReadingLine.vue"
 import AttachSheet from "@/features/chat/composer/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
 import { useGiveWay } from "@/design/dom/useGiveWay"
@@ -179,6 +186,11 @@ room?.useComposer(box)
 onBeforeUnmount(() => room?.useComposer(null))
 /** What a queued message answers; one that this page did not send brings it from the server. */
 const answeredBy = (qm) => qm.quote || splitAnswered(qm.rawContent).quote
+const TOOL = "w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10"
+const hears = !!props.composer.writeSpoken
+const voice = hears && useVoiceInput({ place: props.composer.draftKey, names: props.composer.spokenOf, write: props.composer.writeSpoken })
+/** The keys go to the box that has the cursor, else to that of the conversation used last. */
+const takesKeys = () => (document.activeElement?.tagName === "TEXTAREA" ? document.activeElement === composerEl.value?.textarea : !!session?.focused.value && session.column.actions.value?.composer === props.composer)
 const attaching = ref(false)
 const slashMenuId = `v2-slash-menu-${useId()}`
 const mentionsId = `v2-mentions-${useId()}`

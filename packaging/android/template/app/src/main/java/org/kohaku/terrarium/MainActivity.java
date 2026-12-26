@@ -236,6 +236,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (atHand != null) atHand.end();
         destroyed = true;
         saves.close();
         mainHandler.removeCallbacksAndMessages(null);

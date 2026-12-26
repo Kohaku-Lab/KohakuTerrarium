@@ -51,7 +51,7 @@ KohakuTerrarium ``phone`` or by the address of its computer:
 - ``Kt.java`` — the ones the app knows: where each answers, a request
   to it with the login of its page, and what is kept of it.
 - ``AtHand.java`` — what the page asks of the phone and what the app
-  tells the page (``hand`` in ``platform/device/phoneApp.js``).
+  tells the page (``hand`` in ``platform/device/phoneHands.js``).
 - ``Door.java`` — the one way in: a notification, a creature on the
   home screen, the widget, the tile and a share open a place of
   KohakuTerrarium by it.  ``ShareActivity.java`` takes what another
@@ -70,6 +70,9 @@ KohakuTerrarium ``phone`` or by the address of its computer:
 - ``Permits.java``, ``PermitActivity.java`` — the microphone, the
   position and the camera for what the code of a creature does: asks
   with Android's own question while the page is before the user.
+- ``Microphone.java``, ``Voice.java`` — the microphone for the page
+  and the voices of the phone, which a WebView does not have
+  (``features/voice/`` of the page).
 - ``Tilt.java`` — how the phone is held, for the figure in the chat.
 
 - ``app/src/main/res/values*/{colors,styles}.xml`` — the theme:

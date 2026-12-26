@@ -3,16 +3,16 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { requestNotificationPermission } from "@/features/attention/store/useAttentionEffects"
-import { pushWay } from "@/features/attention/push/way"
 import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { inEditor } from "@/platform/desktop/vscode/editor"
-import { appHands, handAndHear, inPhoneApp } from "@/platform/device/phoneApp"
+import { appHands, inPhoneApp } from "@/platform/device/phoneApp"
+import { handAndHear, mayNotify } from "@/platform/device/phoneHands"
 import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
 
 function readPermission() {
   if (hasDesktopHost()) return "desktop"
   if (inEditor()) return "granted"
-  if (appHands()) return pushWay().permission()
+  if (appHands()) return mayNotify()
   if (inPhoneApp()) return "app"
   if (window.isSecureContext === false) return "unsupported"
   // Safari on an iPhone or iPad has notifications only for a page of the home screen.

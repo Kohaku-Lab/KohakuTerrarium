@@ -4,7 +4,8 @@
  */
 
 import { readyNotices } from "@/features/attention/store/noticeWorker"
-import { appHands, hand, handAndHear } from "@/platform/device/phoneApp"
+import { appHands } from "@/platform/device/phoneApp"
+import { hand, handAndHear, mayNotify } from "@/platform/device/phoneHands"
 
 /** Where `public/notices-sw.js` finds what to renew a subscription with. */
 const RENEWAL = "/kt-push-renewal"
@@ -50,7 +51,7 @@ const browser = {
 }
 
 const app = {
-  permission: () => hand("can").notices || "denied",
+  permission: mayNotify,
   async subscribe(key) {
     const { failed, endpoint, keys } = await handAndHear("noticesOn", { key }, "registered")
     // As a browser calls it that does not reach its push service.

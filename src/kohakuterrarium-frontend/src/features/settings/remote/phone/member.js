@@ -3,7 +3,8 @@
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
 import { useClusterStore } from "@/state/machines/cluster"
-import { appPlace, hand, onThisPhone } from "@/platform/device/phoneApp"
+import { appPlace, onThisPhone } from "@/platform/device/phoneApp"
+import { hand } from "@/platform/device/phoneHands"
 
 const LOOK_MS = 1500
 

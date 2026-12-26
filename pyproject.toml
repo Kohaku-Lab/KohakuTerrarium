@@ -254,6 +254,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.utils.former" = ["places.json"]
 "kohakuterrarium.looks" = ["looks.json", "small/*.webp"]
 "kohakuterrarium.llm.sign_in" = ["page.html"]
+"kohakuterrarium.llm.voice.written" = ["*.txt"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
 "kohakuterrarium.cli" = ["scaffold/*/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
@@ -410,6 +411,7 @@ android_manifest_extra_content = """
 <uses-feature android:name="android.hardware.location.network" android:required="false" />
 <queries>
     <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
 </queries>
 """
 # Fully-qualified class name required: Briefcase's generated applicationId

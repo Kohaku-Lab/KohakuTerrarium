@@ -11,6 +11,7 @@
       </div>
     </SettingsRow>
     <PictureModel @settled="pictures = true" />
+    <VoiceModel @settled="voice = true" />
     <CompactWhenIdle v-if="usable" @settled="idle = true" />
   </div>
 </template>
@@ -24,6 +25,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import ModelPick from "@/features/models/choice/ModelPick.vue"
 import CompactWhenIdle from "@/features/settings/models/use/CompactWhenIdle.vue"
 import PictureModel from "@/features/settings/models/use/PictureModel.vue"
+import VoiceModel from "@/features/settings/models/use/VoiceModel.vue"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { connectModel } from "@/state/setup/state"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -39,9 +41,10 @@ const emit = defineEmits(["settled"])
 const { t } = useI18n()
 const usable = computed(() => props.models.some((model) => model.available !== false))
 const pictures = ref(false)
+const voice = ref(false)
 const idle = ref(false)
 watch(
-  () => pictures.value && (idle.value || !usable.value),
+  () => pictures.value && voice.value && (idle.value || !usable.value),
   (all) => all && emit("settled"),
 )
 /** Why the default model does not work now. */

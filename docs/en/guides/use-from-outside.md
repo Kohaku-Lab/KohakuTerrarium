@@ -98,8 +98,9 @@ What the app adds to the phone, for the KT it shows, on a computer or on the pho
 - **Home screen and quick settings.** Settings → **Phone and remote** adds a widget that shows who waits for you, a
   creature whose conversation opens with a tap, and a tile to write to KT. A long press on the icon of KT shows the creatures
   you used last.
-- **Speaking.** The microphone in the message field opens the speech screen of the phone, and what it understood stands in
-  the field. KT itself does not hear anything.
+- **Speaking.** The microphone in the message field records, and the KT the app shows has a [model](voice.md) write it down;
+  the recording is not kept. Without such a model the speech screen of the phone opens instead: then KT gets only the text
+  and hears nothing. Answers are read aloud with the voices of the phone.
 
 The figure in the chat leans with the phone; it stands still with **Remove animations** in Android's settings.
 

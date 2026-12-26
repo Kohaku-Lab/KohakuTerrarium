@@ -27,41 +27,8 @@ export function appPlace() {
   }
 }
 
-/** Whether the app hands this page the rest of the phone, see `hand`; one of before does not. */
+/** Whether the app hands this page the rest of the phone, see `phoneHands.js`; one of before does not. */
 export const appHands = () => typeof bridge()?.hand === "function"
-
-/**
- * Ask the app for something of the phone (`AtHand.java` has the list): what it answers at
- * once. What takes longer it tells with an event, see `onHand`.
- */
-export function hand(what, values = {}) {
-  if (!appHands()) return {}
-  try {
-    return JSON.parse(bridge().hand(what, JSON.stringify(values))) || {}
-  } catch {
-    return {}
-  }
-}
-
-/** Call `heard(detail)` each time the app tells of `what`. Returns the end of it. */
-export function onHand(what, heard) {
-  const listen = ({ detail }) => detail?.what === what && heard(detail.detail || {})
-  window.addEventListener("kt-hand", listen)
-  return () => window.removeEventListener("kt-hand", listen)
-}
-
-/** Ask for `what` and wait for the event `answer`. */
-export const handAndHear = (what, values, answer) =>
-  new Promise((resolve) => {
-    const stop = onHand(answer, (detail) => {
-      stop()
-      resolve(detail)
-    })
-    hand(what, values)
-  })
-
-/** Whether the phone has a screen that listens and writes what it hears. */
-export const phoneListens = () => hand("can").speak === true
 
 /** Whether KT and its creatures run on this very phone. */
 export const onThisPhone = () => inPhoneApp() && appPlace().phone === window.location.origin
@@ -94,16 +61,6 @@ export const readPhoneClipboard = () =>
 /** Tell the app the colour of the bar of the page, which the bars of the phone take too. */
 export function tellGround(colour) {
   if (typeof bridge()?.ground === "function") bridge().ground(colour)
-}
-
-/** The programs the app brings: `[{ name, version, licence, url, text }]`, empty elsewhere. */
-export function programsOfApp() {
-  if (typeof bridge()?.licences !== "function") return []
-  try {
-    return JSON.parse(bridge().licences())
-  } catch {
-    return []
-  }
 }
 
 /** Tell the app what the computer in use calls itself. */
