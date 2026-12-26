@@ -2,10 +2,10 @@
 // ../docs/docs.config.js; this file adds the pages around them, the menu, the
 // name and a sidebar in groups.
 
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import docs from "../docs/docs.config.js"
-import release from "./src/data/release.json" with { type: "json" }
-import { addressOf, FRAMEWORK, MENU, SOURCE } from "./src/menu.mjs"
+import { line, soon } from "./src/coming.mjs"
+import { FRAMEWORK, menu, news, NEWS, SOURCE } from "./src/menu.mjs"
 import { plain, wordsFor } from "./src/words/index.mjs"
 
 // ---------------------------------------------------------------------------
@@ -113,6 +113,7 @@ const pages = [
       "guides/split-tabs.md",
       "guides/multi-chat.md",
       "guides/giving-files.md",
+      "guides/voice.md",
       "guides/give-a-copy.md",
       "guides/stickers.md",
       "guides/canvas.md",
@@ -238,7 +239,7 @@ function sidebar(locale) {
 function nav(locale) {
   const t = wordsFor(locale)
   return [
-    ...MENU.map(([name, page]) => ({ text: t(name), href: addressOf(page), current: page === "/docs" })),
+    ...menu(locale).map(({ name, page, href }) => ({ text: t(name), href, current: page === "/docs" })),
     { text: "GitHub", href: SOURCE },
   ]
 }
@@ -257,19 +258,6 @@ const brand = {
   logo: "./src/assets/logo.webp",
 }
 
-/** The line above every page of the docs, shown until `npm run release` has read a 3.x release. */
-const notices = {
-  en: ["These docs describe the coming KohakuTerrarium 3.0.", `Docs of ${release.version}`],
-  "zh-TW": ["這份文件說明即將推出的 KohakuTerrarium 3.0。", `${release.version} 的文件`],
-  "zh-CN": ["这份文档说明即将推出的 KohakuTerrarium 3.0。", `${release.version} 的文档`],
-}
-
-function notice(locale) {
-  if (Number(release.version.split(".")[0]) >= 3) return undefined
-  const [text, link] = notices[locale]
-  return { text, link: { text: link, href: `https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${locale}` } }
-}
-
 function around(locale, settings) {
   return {
     ...settings,
@@ -279,7 +267,7 @@ function around(locale, settings) {
       description: plain(wordsFor(locale)("home.lead")),
       image: `./src/assets/cards/home-${locale}.png`,
       nav: nav(locale),
-      notice: notice(locale),
+      notice: soon ? line(locale) : undefined,
     },
     sidebar: sidebar(locale),
   }
@@ -288,18 +276,18 @@ function around(locale, settings) {
 /** Pages of the docs that have a new address. */
 const moved = [
   ["guides/memory", "guides/history-search"],
+  ["guides/antigravity", "guides/external-creatures"],
+  ["guides/coming-from-claude-code-or-codex", "guides/connect-agents"],
   ["concepts/modules/memory-and-compaction", "concepts/modules/history-and-compaction"],
+  ["concepts/multi-agent/root-agent", "concepts/multi-agent/privileged-node"],
+  ["concepts/impl-notes/compact-tail-prefix", "concepts/impl-notes/non-blocking-compaction"],
+  ["concepts/impl-notes/history-mutation-source", "concepts/impl-notes/session-persistence"],
+  ["reference/session-format-bridge", "concepts/impl-notes/session-persistence"],
+  ["reference/drive-session-upgrade", "guides/drive-identity-recovery"],
+  ["development/*", "dev"],
+  ["dev/research/*", "dev"],
+  ["dev/tauri-source-development", "dev"],
 ]
-
-// The addresses that apt and dnf ask, in the order of the file: the first match counts.
-const repositories = readFileSync(
-  new URL("../packaging/linux/repository/redirects.txt", import.meta.url),
-  "utf8",
-)
-  .trim()
-  .split(/\r?\n/)
-  .map((line) => line.split(" "))
-  .map(([from, to, status]) => [from, to, Number(status)])
 
 export default {
   ...docs,
@@ -311,7 +299,10 @@ export default {
     ["/install.ps1", `${installers}/install.ps1`],
     ["/download", "/en/download"],
     ...Object.keys(docs.locales).map((locale) => [`/${locale}/build`, FRAMEWORK.replace("{locale}", locale)]),
-    ...repositories,
+    ...docs.redirects,
+    ...Object.keys(docs.locales)
+      .filter((locale) => news(locale).other)
+      .map((locale) => [`/${locale}${NEWS.page}`, news(locale).href]),
     ...Object.keys(docs.locales).flatMap((locale) =>
       moved.map(([from, to]) => [`/${locale}/docs/${from}`, `/${locale}/docs/${to}`]),
     ),

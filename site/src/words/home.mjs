@@ -8,6 +8,8 @@ export default {
     '每隻生物都是一個 AI agent。事情多了，它會自己再生一隻來幫忙，或跟別的隊伍接起來，做完就離開。誰接著誰，你都看得到。',
     '每只生物都是一个 AI agent。事情多了，它会自己再生一只来帮忙，或跟别的队伍接起来，做完就离开。谁接着谁，你都看得到。',
   ],
+  'home.news': ['What 3.0 brings', '3.0 帶來什麼', '3.0 带来什么'],
+  'home.news.other': ['What 3.0 brings (in Chinese)', '3.0 帶來什麼', '3.0 带来什么（繁体中文）'],
   'in.h': ['Install or download', '安裝或下載', '安装或下载'],
   'in.for': ['Your system', '你的系統', '你的系统'],
   'in.phone': ['Phone', '手機', '手机'],

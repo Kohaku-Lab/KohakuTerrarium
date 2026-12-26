@@ -37,27 +37,14 @@
   color: var(--kg-muted);
 }
 
-/* The same moment on several devices: each cut-out keeps its own size. */
-.cuts > .frame,
-.cuts > .frame > [data-kind] {
-  overflow: visible;
-  height: auto;
-  aspect-ratio: auto;
-}
-
-.cuts.scene > .bar:not([hidden]) {
-  justify-content: flex-start;
-}
-
-.cuts.scene[data-show] figcaption {
+.scene > figcaption {
   margin-top: 10px;
   color: var(--kg-muted);
-  text-align: start;
 }
 
 /* A tablet's question is too wide for a phone, which shows its own. */
 @media (max-width: 899px) {
-  .cuts button[value="tablet"] {
+  .scene button[value="tablet"] {
     display: none;
   }
 }

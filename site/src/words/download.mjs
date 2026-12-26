@@ -15,9 +15,9 @@ export default {
 
   'term.h': ['Terminal and server', '終端機與伺服器', '终端与服务器'],
   'term.p': [
-    'One line gives you `kt`. Alone it opens the terminal front end, where you work with creatures; `kt serve` serves the web page.',
-    '一行指令裝好 `kt`。只輸入 `kt`，就在終端機裡跟生物一起工作；`kt serve` 提供網頁。',
-    '一行命令装好 `kt`。只输入 `kt`，就在终端里和生物一起工作；`kt serve` 提供网页。',
+    'One line gives you `kt`. Alone{soon} it opens the terminal front end, where you work with creatures; `kt serve` serves the web page.',
+    '一行指令裝好 `kt`。只輸入 `kt`{soon}，就在終端機裡跟生物一起工作；`kt serve` 提供網頁。',
+    '一行命令装好 `kt`。只输入 `kt`{soon}，就在终端里和生物一起工作；`kt serve` 提供网页。',
   ],
   'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
   'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],
@@ -80,7 +80,7 @@ export default {
   'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
 
   'then.h': ['Then', '接著', '接着'],
-  'then.app': ['The first time, KohakuTerrarium takes you through these steps itself. `kt setup` does it again. By hand it is three commands:', '第一次使用時，它會一步一步帶你設定。想重來，執行 `kt setup`。想自己動手，就是下面三行指令：', '第一次使用时，它会一步一步带你设置。想重来，执行 `kt setup`。想自己动手，就是下面三行命令：'],
+  'then.app': ['The first time, KohakuTerrarium takes you through these steps itself. `kt setup`{soon} does it again. By hand it is three commands:', '第一次使用時，它會一步一步帶你設定。想重來，執行 `kt setup`{soon}。想自己動手，就是下面三行指令：', '第一次使用时，它会一步一步带你设置。想重来，执行 `kt setup`{soon}。想自己动手，就是下面三行命令：'],
   'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型供應商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型供应商)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],

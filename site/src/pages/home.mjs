@@ -5,7 +5,7 @@ import { animal, EVERY, figure, looksOf } from '../figures/pictures.mjs'
 import { gem, originOf } from '../figures/gems.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
-import { FRAMEWORK } from '../menu.mjs'
+import { FRAMEWORK, news } from '../menu.mjs'
 import { config, data, escape, foot } from './bits.mjs'
 import { alive, kept } from './home/views.mjs'
 import { install } from './install.mjs'
@@ -41,7 +41,7 @@ function waiting(t, asset) {
 function hero(t, code, asset) {
   return `<section class="hero" aria-labelledby="hero-h">
 <header><h1 id="hero-h"><span>${t('home.h1.a')}</span>${code === 'en' ? ' ' : ''}<span>${t('home.h1.b')}</span></h1>
-<p>${t('home.lead')}</p></header>
+<p>${t('home.lead')}</p><p class="news"><a href="${news(code).href}">${t(news(code).other ? 'home.news.other' : 'home.news')}</a></p></header>
 ${install(t, code)}
 <div class="stage" id="stage" role="group" aria-label="${plain(t('home.stage'))}">${waiting(t, asset)}</div>
 <div class="under"><div id="scenes" hidden></div>

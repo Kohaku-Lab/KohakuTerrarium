@@ -7,6 +7,19 @@
   --site-h3: var(--kg-fs-title);
 }
 
+/* The line above every page until 3.0 is out, and the words beside what works only then. */
+.coming {
+  padding: 7px max(var(--gap), calc((100vw - var(--page)) / 2 + var(--gap)));
+  border-bottom: 1px solid var(--kg-line);
+  background: var(--kg-chrome);
+  color: var(--kg-muted);
+}
+
+.soon {
+  color: var(--kg-ink-amber);
+  font-size: var(--kg-fs-caption);
+}
+
 .site {
   --row: clamp(52px, 6.5vw, 96px);
   overflow: clip;

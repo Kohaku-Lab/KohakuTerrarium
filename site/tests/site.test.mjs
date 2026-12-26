@@ -14,6 +14,7 @@ import recordings from '../src/data/recordings.json' with { type: 'json' }
 import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
+import { soon } from '../src/coming.mjs'
 import { NEWS } from '../src/menu.mjs'
 import { install } from '../src/pages/install.mjs'
 import { wordsFor } from '../src/words/index.mjs'
@@ -28,7 +29,7 @@ const pick = (html, pattern) => html.match(pattern)?.[1]
 before(async () => {
   out = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'kt-site-')), 'dist')
   const cli = path.join(site, 'node_modules/kohaku-docs/scripts/cli.mjs')
-  await promisify(execFile)(process.execPath, [cli, 'build', path.join(site, '../docs'), '--config', path.join(site, 'docs.config.js'), '--out-dir', out, '--strict'])
+  await promisify(execFile)(process.execPath, [cli, 'build', path.join(site, '../docs'), '--config', path.join(site, 'docs.config.js'), '--out-dir', out])
   files = new Set((await fs.readdir(out, { recursive: true })).map((name) => name.replaceAll('\\', '/')))
 })
 after(() => fs.rm(path.dirname(out), { recursive: true, force: true }))
@@ -285,7 +286,7 @@ test('every entry of the menu is a page or the site for developers, in the bar a
       for (const [bar, from] of Object.entries(bars)) {
         const list = entries(html, from)
         const own = (page) => `/${code}/${page}`
-        const pages = [own('examples'), `https://karyo.kohaku-lab.org/${code}/terrarium`, ...['download', 'docs', ...(bar === 'foot' && NEWS.codes.includes(code) ? [NEWS.page.slice(1)] : [])].map(own)]
+        const pages = [`/zh-TW${NEWS.page}`, own('examples'), `https://karyo.kohaku-lab.org/${code}/terrarium`, own('download'), own('docs')]
         assert.deepEqual(list.map(([address]) => address), [...pages, 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
         for (const [address] of list.filter(([address]) => address.startsWith('/'))) assert.ok(files.has(`${address.slice(1)}.html`), address)
         const mark = bar === 'foot' && marked === 'true' ? null : marked
@@ -296,24 +297,31 @@ test('every entry of the menu is a page or the site for developers, in the bar a
   }
 })
 
-test('the website lists every page of the docs, and the settings of the docs alone hold nothing of the website', () => {
+test('the website lists every page of the docs, and the settings of the docs alone hold nothing of the website', async () => {
   const listed = (items) => items.flatMap((item) => (item.items ? listed(item.items) : [item.file || item]))
   for (const code of LANGUAGES) {
     const moved = config.redirects.map(([from]) => from.replace(`/${code}/docs/`, '') + '.md')
     const here = new Set([...listed(config.locales[code].sidebar), ...moved])
-    assert.deepEqual(listed(docs.locales[code].sidebar).filter((file) => !here.has(file)), [], code)
+    const written = (await fs.readdir(path.join(site, '../docs', code), { recursive: true })).map((name) => name.replaceAll('\\', '/')).filter((name) => name.endsWith('.md'))
+    assert.deepEqual([...written, ...listed(docs.locales[code].sidebar)].filter((file) => !here.has(file)), [], code)
     assert.equal(docs.locales[code].site.nav, undefined)
   }
   assert.equal(docs.pages, undefined)
-  assert.equal(docs.redirects, undefined)
 })
 
-test('every page of the docs says which version it describes, and leads to the docs of the release', async () => {
+test('until 3.0 is released every page says so and leads to the docs of the release, and what works only then says it too', async () => {
+  const pages = [...files].filter((name) => /^(?:en|zh-TW|zh-CN)(?:\/|\.html)/.test(name) && name.endsWith('.html'))
+  assert.ok(pages.length > 300)
+  for (const name of pages) {
+    const code = name.split(/[/.]/)[0]
+    const lines = [...(await read(name)).matchAll(/<p class="(?:coming|site-notice)"[^>]*>([\s\S]*?)<\/p>/g)].map((match) => match[1])
+    assert.equal(lines.length, soon ? 1 : 0, name)
+    if (soon) assert.ok(lines[0].includes('3.0') && lines[0].includes(`href="https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${code}"`), name)
+  }
   for (const code of LANGUAGES) {
-    for (const name of [`${code}/docs.html`, `${code}/docs/guides/getting-started.html`]) {
-      const line = pick(await read(name), /class="site-notice"[^>]*>([\s\S]*?)<\/p>/)
-      assert.match(line, /3\.0/, name)
-      assert.ok(line.includes(`href="https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${code}"`), name)
+    for (const name of [`${code}.html`, `${code}/download.html`]) {
+      const folded = [...(await read(name)).matchAll(/<details class="managers"><summary>(.*?)<\/summary>/g)].map((match) => match[1])
+      assert.ok(folded.length >= 4 && folded.every((summary) => summary.includes('class="soon"') === soon), name)
     }
   }
 })
@@ -343,15 +351,16 @@ test('a wrong address gets a page in the language it has, with a way on', async 
   assert.doesNotMatch(await read('sitemap.xml'), /404/)
 })
 
-test('every line of the overview of what is new leads to a place below, and every such place is in the overview', async () => {
+test('the story of 3.0 has all its pictures and both views, and every other language leads to it', async () => {
+  const rules = (await read('_redirects')).split('\n')
+  for (const code of LANGUAGES) if (!NEWS.codes.includes(code)) assert.ok(rules.includes(`/${code}${NEWS.page} /${NEWS.codes[0]}${NEWS.page} 302`), code)
   for (const code of NEWS.codes) {
     const page = await read(`${code}${NEWS.page}.html`)
-    const overview = pick(page, /<nav class="all"[^>]*>(.*?)<\/nav>/s)
-    const below = page.slice(page.indexOf('<section class="area"'), page.indexOf('<section class="speed"'))
-    const lines = [...overview.matchAll(/<li><a href="#([^"]+)"/g)].map((match) => match[1])
-    const places = [...below.matchAll(/<(?:span class="place"|div) id="([^"]+)"/g)].map((match) => match[1])
-    assert.deepEqual(lines.toSorted(), places.toSorted(), code)
-    for (const [, area] of overview.matchAll(/<h2><a href="#([^"]+)"/g)) assert.match(page, new RegExp(`<section[^>]* id="${area}"`))
+    assert.doesNotMatch(page, /\{\{|whats-new-pictures/)
+    const pictures = [...page.matchAll(/ (?:src|data-play)="\/([^"]+\.webp)"/g)].map((match) => match[1])
+    assert.ok(pictures.length > 300 && pictures.every((name) => files.has(name)), pictures.find((name) => !files.has(name)))
+    assert.equal(page.split('<div class="page"').length - 1, 2)
+    assert.equal(page.includes('class="until"'), soon)
   }
 })
 

@@ -16,17 +16,17 @@ the same pages without their dates and says so.
 | `src/pages.mjs` | every page, in every language |
 | `src/pages/` | one module for each page: HTML from words and data |
 | `src/menu.mjs` | the entries of the menu, for the bar of the site and the docs and for the end of a page |
-| `src/words/` | the words, each in English, Traditional and Simplified Chinese; `whats-new/` has one file for each language |
+| `src/words/` | the words, each in English, Traditional and Simplified Chinese |
+| `src/coming.mjs` | the time before 3.0: the line above every page and the words beside what works only then |
+| `src/story/`, `src/assets/story/` | the page about what is new, one file for each language, with its styles and pictures; written by a script from sources outside of this folder |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
 | `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the front page, and what it prints |
-| `src/data/measured.json` | the numbers of the table on the page about what is new, and their day |
 | `src/data/terminal.json` | recorded terminal screens, cell by cell |
 | `src/assets/spots/`, `src/data/spots.json` | places cut out of recorded screens, `NAME-THEME-LANGUAGE` at twice their size, and the size each is shown in |
-| `src/assets/views/`, `src/assets/session/` | whole recorded screens for the page about what is new, with `-phone` or `-tablet` after the name for these devices |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `src/figures/` | who wears which look (`cast.mjs`), the figures and small animals that move, and the gems of the family tree |
@@ -34,7 +34,7 @@ the same pages without their dates and says so.
 | `tools/looks/make.py` | makes those from the pictures KT itself uses |
 | `../art/creatures/` | the drawing in the README of the repository; no page uses it |
 | `tools/snippets/` | runs that code |
-| `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them; a page without one of its own shows `home-*.png`, and `whats-new-*.png` is made together with the text of that page |
+| `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them; a page without one of its own shows `home-*.png`, and `whats-new-*.png` comes with the story |
 | `tools/history.mjs` | first step of `npm run build`: completes the history of a shallow clone, for the dates of the pages |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
@@ -67,8 +67,9 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
 - `/{lang}/download` has every file.
-- `/{lang}/whats-new/3.0` is what 3.0 adds to 2.2.7, linked at the end of every page. `NEWS` in `src/menu.mjs`
-  names the languages it is written in.
+- `/zh-TW/whats-new/3.0` is the story of 3.0 and, at `#all`, every change since 2.2.7. `NEWS` in `src/menu.mjs`
+  names the languages it is written in. The menu of the others leads to the first of these and says so, and
+  their own address redirects there.
 - `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest
   `404.html`. An address without a language gets the one of kohaku-docs, in English.
 
@@ -103,24 +104,18 @@ on every device has the switch between devices.
 `src/styles/site.css` holds the three sizes of all pages: `--site-h1`, `--site-h2`, `--site-h3`. Only
 the headline of the front page is larger.
 
-## What is new
+## The story of 3.0
 
-`src/pages/whats-new.mjs` puts everything new on one screen first, by area, each line a link to its place
-below: a big area with a recorded moment, or an entry of the short lists. In the words of an area
-`{place|words}` is such a place; `npm test` checks that the overview and the places are the same set.
-The numbers of the table were measured on one computer, which the line below it says.
+`src/story/<language>.html` and `src/story/story.css` are written by `for_site.py` from the sources of the story,
+which other places show too. Never edit them here: the next build writes them anew. Every rule of the styles stands
+below `.story`. `{{name}}` in the text is a picture of `src/assets/story/`, and `<span class="until">` holds a sentence
+that the page leaves out once 3.0 is released.
 
 ## A moment on each device
 
-On the page about what is new, `src/pages/screens/scene.mjs` shows one recorded moment on a computer, a tablet, a phone or in the
-terminal, whichever it was recorded on, with a switch when there is more than one. A visitor sees
-their own device first. A choice holds for all scenes and pages and is kept in the browser. A moment
-without the chosen device shows the visitor's own or the nearest to it
-(`src/client/screens/kinds.mjs`); one that is about a device begins with that (`first`).
-
-The frame keeps its height on a switch. On a wide page the smaller devices stand in the middle at
-their real proportion; on a narrow page a wide picture is as high as a phone's, starts at the part
-that matters (`at`) and moves sideways. Only the picture that is seen is loaded.
+On the session page `src/client/screens/` shows the question on a computer, a tablet, a phone or in the terminal.
+A choice holds for the next visit too and is kept in the browser. Without one the scene begins with the device it
+is about.
 
 ## The graph
 
@@ -145,10 +140,12 @@ view, at most three of a stage move at once, and nothing moves with reduced moti
 story or for a visitor who saves data. When a creature moves, and for how long, is the code of KT
 (`features/looks/play`).
 
-## The line above the docs
+## Before 3.0 is released
 
-`notices` in `docs.config.js` says which version the docs describe and links to the docs of the
-release in `src/data/release.json`. Take it out when the version it announces is released.
+The pages describe 3.0. As long as `src/data/release.json` holds an older release, every page begins with a line that
+says so and links to the docs of that release, and a command that works only from 3.0 on has a few words beside it
+(`mark` in `src/coming.mjs`). `npm run release` after the release of 3.0 reads it from GitHub, and all of this is gone
+with the next build.
 
 ## Pace
 
