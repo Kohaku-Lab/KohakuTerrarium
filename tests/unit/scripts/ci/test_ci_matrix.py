@@ -77,6 +77,40 @@ def test_website_job_follows_the_changed_files(event, changed, runs):
     assert ci_matrix.touches(event, changed, ci_matrix.SITE_PATHS) is runs
 
 
+@pytest.mark.parametrize(
+    ("event", "changed", "superseded", "runs"),
+    [
+        ("push", ["site/src/words/home.mjs", ""], False, "docs"),
+        ("push", ["docs/en/guides/mcp.md", "art/creatures/body.mjs"], False, "docs"),
+        ("push", ["docs/en/guides/mcp.md"], True, "nothing"),
+        ("pull_request", ["docs/en/guides/mcp.md"], False, "docs"),
+        ("push", ["docs/en/guides/mcp.md", "src/a.py"], True, "everything"),
+        ("push", ["tests/unit/docs/test_redirects.py"], False, "everything"),
+        ("push", ["README.md"], False, "everything"),
+        ("push", [""], False, "everything"),
+        ("push", None, True, "everything"),
+        ("schedule", ["docs/en/guides/mcp.md"], True, "everything"),
+        ("workflow_dispatch", None, False, "everything"),
+    ],
+)
+def test_only_a_change_beside_the_code_leaves_the_tests_out(
+    event, changed, superseded, runs
+):
+    assert ci_matrix.what_runs(event, changed, superseded) == runs
+
+
+def test_each_job_knows_what_a_run_is_for():
+    """Fault: a new job ran, or was missing, for commits that it says nothing of."""
+    text = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+    jobs = yaml.safe_load(text)["jobs"]
+    asked = {name: job.get("if", "") for name, job in jobs.items() if name != "plan"}
+    runs = "needs.plan.outputs.runs "
+    assert f"{runs}!= 'nothing'" in asked.pop("guards")
+    assert f"{runs}== 'docs'" in asked.pop("docs-check")
+    assert "needs.plan.outputs.site == 'true'" in asked.pop("site-check")
+    assert [name for name, when in asked.items() if "== 'everything'" not in when] == []
+
+
 @pytest.mark.parametrize("listed", [True, False])
 def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     changed = tmp_path / "changed.txt"
@@ -84,6 +118,7 @@ def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
         changed.write_text("src/a.py\n", encoding="utf-8")
     args = ["--event", "pull_request", "--changed-files", changed]
     told = outputs("ci_matrix", *args)
+    assert told.pop("runs") == "everything"
     values = {name: json.loads(value) for name, value in told.items()}
     first = {"os": "macos-latest", "python-version": "3.13", "part": "1-of-3"}
     assert first in values["tests"]
@@ -114,3 +149,4 @@ def test_a_run_of_macos_alone_lets_no_release_out():
     assert name == "${{ inputs.mac && 'macOS alone' || '' }}"
     reads = (folder / "auto-patch-release.yml").read_text("utf-8")
     assert '.displayTitle != \\"macOS alone\\"' in reads
+    assert 'startswith("test (")' in reads, "nor does one of the docs alone"
