@@ -30,10 +30,27 @@ Simply made smaller, the face is lost. So a small icon shows less and draws it m
 | up to 32 | the head, the line one pixel wide |
 | above 32 | the icon as it was designed |
 
-Two places take the shape alone and give it a colour of their own: the activity bar of VS Code, and
-themed icons and the status bar of Android. A tile would be a plain square there, so they get the
-mark: a jar with a sprout in it, a terrarium, with her antlers on its lid. It is not made from the
-picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it is mostly seen.
+## The mark
+
+Three places take the shape alone and give it a colour of their own: the activity bar of VS Code,
+and themed icons and notifications of Android. A tile would be a plain square there, so they get
+the mark: KT in one colour, her eyes open and drawn as lines. Such a place puts dark ink on a light
+ground or light ink on a dark one, and lines are right on both. The drawings are outlines in
+`source/mark/`:
+
+| Drawing | For |
+|---|---|
+| `mark.svg` | the themed icon |
+| `mark-small.svg` | the notification, the activity bar |
+| `mark-24.svg` | the notification on a screen where it has 24 pixels |
+| `mark-16.svg` | the compact activity bar |
+
+`kohaku-mark.svg` of VS Code holds two of them and shows one by its own size.
+
+Where KT chooses ground and ink itself, there is a pair with a filled face, written to `mark/`:
+`light.png` in dark ink for a light ground, `dark.png` in light ink for a dark one, and a simpler
+drawing of each for up to 48 pixels. On the ground of the other one the face is dark and the eyes
+are light, so they are never given to a place that changes the ink. No place uses them yet.
 
 ## Which system reads which file
 
@@ -45,6 +62,7 @@ picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it
 | `src/kohakuterrarium/app_icons/app.ico` | Windows: the program, its windows, the taskbar, notifications, shortcuts, both installers and the entry in Apps & features; also the window of `kt app` |
 | `src/kohakuterrarium/app_icons/app.png`, `app-mac.png` | the window of `kt app` on Linux, and its place in the Dock |
 | `src/kohakuterrarium/app_icons/app-*-<pixels>.png` | Briefcase's Android targets: launcher, round launcher, upper layer of the adaptive icon, splash |
+| `mark/*.png` | nothing yet: the mark for a light and for a dark ground |
 | `packaging/android/template/app/src/main/res/drawable*/kt_*` | Android: the ground of the launcher icon, its shape for themed icons, and the mark of the notification in the status bar |
 | `src/kohakuterrarium-frontend/public/favicon.ico` | the tab of the browser |
 | `.../public/favicon.png`, `favicon-512.png` | notifications of the page, and the page installed as an app of Chrome or Edge |
@@ -52,7 +70,7 @@ picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it
 | `src/kohakuterrarium-frontend/src/design/marks/kt-mark-*.webp` | the mark in the page (`BrandMark.vue`): the rail, an empty chat, the first page, Settings |
 | `docs/docs-assets/favicon.png` | the tab of the documentation |
 | the pictures of the website and of the README's title (`SITE_ASSETS` and `README_IMAGES` in `make_icons.py`) | written only where these folders are |
-| `extensions/vscode/media/kohaku-icon.png`, `kohaku-tab.png`, `kohaku-mark.png` | VS Code: the extension in its list and in the stores, the tab of the page, the activity bar |
+| `extensions/vscode/media/kohaku-icon.png`, `kohaku-tab.png`, `kohaku-mark.svg` | VS Code: the extension in its list and in the stores, the tab of the page, the activity bar |
 
 Notes on single formats:
 

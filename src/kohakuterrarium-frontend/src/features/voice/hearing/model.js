@@ -2,6 +2,7 @@
 
 import { ref } from "vue"
 
+import { useAuthStore } from "@/platform/hosts/auth"
 import { voiceAPI } from "@/platform/api/voice"
 import { openSettingsSection } from "@/state/settings/settingsNav"
 
@@ -20,10 +21,12 @@ export async function lookForModel() {
   return hearingModel.value
 }
 
-/** Whether the choice is to be opened as soon as Settings show it. */
+/** Whether the list of models is to be opened as soon as Settings show it. */
 export const choiceWanted = ref(false)
 
+/** Lead to the list of models, or who may not choose to the voice settings of their own. */
 export function chooseModel() {
+  if (!useAuthStore().mayChangeHost) return openSettingsSection("voice")
   choiceWanted.value = true
-  openSettingsSection("models", { anchor: "voice" })
+  openSettingsSection("models", { anchor: "voice-model" })
 }

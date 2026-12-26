@@ -1,6 +1,6 @@
-"""Make every icon of KohakuTerrarium from the picture in ``source/``.
+"""Make every icon of KohakuTerrarium from the pictures in ``source/``.
 
-Run it from any folder after a change of the picture, a colour or a size, and commit what it writes::
+Run it from any folder after a change of a picture, a colour or a size, and commit what it writes::
 
     python packaging/icons/make_icons.py
 
@@ -9,6 +9,7 @@ Run it from any folder after a change of the picture, a colour or a size, and co
 
 import io
 import math
+import re
 import struct
 from functools import lru_cache
 from pathlib import Path
@@ -104,29 +105,10 @@ HAIR = (243, 230, 247)
 SHADE = (238, 228, 249)
 
 
-# The mark on its grid of 24 units. A line is a start, then points and curves of three points.
-# Of the antlers and the jar this is the right half; a stroke has a width at both its ends.
-MARK_ANTLERS = (
-    (((16.8, 7.7), ((16.8, 5.4), (18.2, 4.6), (17.9, 1.9))), 2.4, 2.2),
-    (((17.3, 5.2), ((19.4, 5.4), (21.6, 4.6), (21.8, 2.6))), 1.9, 2.2),
-)
-# What fills the corners between an antler and the lid.
-MARK_ROOTS = (
-    ((14.3, 7.1), ((15.2, 7), (15.5, 6.5), (15.8, 5.6)), (17, 7.1)),
-    ((18.8, 8), ((18.8, 6.8), (19, 6.3), (20.2, 5.6)), (17, 5.4), (17, 8)),
-)
-MARK_LID = (5.2, 7, 18.8, 9)
-MARK_JAR = ((12, 10), (18.5, 10), (18.5, 10.4), ((18.6, 11.3), (21, 11.7), (21, 15)))
-MARK_JAR += ((21, 20.2), ((21, 22), (20, 23), (18.2, 23)), (12, 23))
-MARK_LEAVES = (
-    ((11.9, 17.9), ((11.9, 14.2), (13.9, 12.4), (17.5, 12.4)))
-    + (((17.5, 16.2), (15.5, 17.9), (11.9, 17.9)),),
-    ((11.9, 19.3), ((11.9, 16.6), (10.1, 15.2), (7, 15.2)))
-    + (((7, 18), (8.9, 19.3), (11.9, 19.3)),),
-)
-MARK_STEM = (11, 17, 12.8, 21.3)
 # Its size in a themed icon of Android, whose safe circle is 66 of 108 parts.
-MARK_THEMED = 52 / 108
+MARK_THEMED = 56 / 108
+# The two inks where KT chooses the colours itself: the first on a light ground, the second on a dark one.
+MARK_INKS = {"light": "#262E4F", "dark": "#F5EBF5"}
 
 
 def _source() -> Image.Image:
@@ -181,67 +163,24 @@ def calm_figure() -> Image.Image:
     return calm
 
 
-def _line(start: tuple[float, float], *parts: tuple) -> list[tuple[float, float]]:
-    """The points of a line of the mark."""
-    out = [start]
-    for part in parts:
-        if not isinstance(part[0], tuple):
-            out.append(part)
-            continue
-        a, (b, c, d) = out[-1], part
-        for step in range(1, 41):
-            t = step / 40
-            weights = ((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t**2, t**3)
-            along = (
-                sum(w * q for w, q in zip(weights, axis)) for axis in zip(a, b, c, d)
-            )
-            out.append(tuple(along))
-    return out
+def mark_path(name: str) -> str:
+    """The outlines of a drawing of ``source/mark/``, on a square of 1000 units."""
+    text = (HERE / "source" / "mark" / f"{name}.svg").read_text(encoding="utf-8")
+    return re.search(r' d="([^"]*)"', text).group(1)
 
 
 @lru_cache
-def mark(unit: int = 80) -> Image.Image:
-    """KT in one colour: a jar of glass with a sprout in it, and her antlers on its lid."""
-    top, shape = (Image.new("L", (24 * unit, 24 * unit)) for _ in range(2))
-
-    def fill(layer: Image.Image, points: list, value: int = 255) -> None:
-        edge = [(x * unit, y * unit) for x, y in points]
-        ImageDraw.Draw(layer).polygon(edge, fill=value)
-
-    def stroke(points: list, first: float, last: float) -> None:
-        pen = ImageDraw.Draw(top)
-        pairs = list(zip(points, points[1:]))
-        for at, (a, b) in enumerate(pairs):
-            steps = max(1, round(math.dist(a, b) * 24))
-            for step in range(steps + 1):
-                part = step / steps
-                x, y = (p + (q - p) * part for p, q in zip(a, b))
-                far = (first + (last - first) * (at + part) / len(pairs)) / 2
-                box = (x - far, y - far, x + far, y + far)
-                pen.ellipse(tuple(side * unit for side in box), fill=255)
-
-    def mirrored(points: list) -> list:
-        return [(24 - x, y) for x, y in points]
-
-    for turned in (list, mirrored):
-        for line, first, last in MARK_ANTLERS:
-            stroke(turned(_line(*line)), first, last)
-        for line in MARK_ROOTS:
-            fill(top, turned(_line(*line)))
-    lid = tuple(side * unit for side in MARK_LID)
-    ImageDraw.Draw(top).rounded_rectangle(lid, 0.7 * unit, fill=255)
-    # Antlers and lid are one piece: no corner stays where two of their parts meet.
-    top = top.filter(ImageFilter.GaussianBlur(0.3 * unit)).point(
-        lambda value: 255 * (value > 127)
-    )
-    jar = _line(*MARK_JAR)
-    fill(shape, jar + mirrored(jar)[::-1])
-    for line in MARK_LEAVES:
-        fill(shape, _line(*line), 0)
-    stem = tuple(side * unit for side in MARK_STEM)
-    ImageDraw.Draw(shape).rectangle(stem, fill=0)
-    out = Image.new("RGBA", shape.size, (255, 255, 255, 0))
-    out.putalpha(ImageChops.lighter(shape, top))
+def mark(name: str, ink: str = "#FFFFFF") -> Image.Image:
+    """KT in one colour."""
+    shape = Image.new("1", (2000, 2000))
+    for line in mark_path(name).replace("\n", "").strip("MZ").split("ZM"):
+        points = [tuple(2 * int(side) for side in p.split()) for p in line.split("L")]
+        layer = Image.new("1", shape.size)
+        ImageDraw.Draw(layer).polygon(points, fill=1)
+        # An outline inside another one is a hole.
+        shape = ImageChops.logical_xor(shape, layer)
+    out = Image.new("RGBA", shape.size, (*ImageColor.getrgb(ink), 0))
+    out.putalpha(shape.convert("L"))
     return out
 
 
@@ -361,12 +300,32 @@ def adaptive_icon(size: int) -> Image.Image:
     return scaled(placed(FIGURE, IN_A_CIRCLE, 1152, ADAPTIVE), size, size)
 
 
-def mark_icon(size: int, part: float = 1) -> Image.Image:
-    """The mark in the middle of an empty square, of whose side it takes ``part``."""
+def mark_icon(name: str, size: int, part: float = 1) -> Image.Image:
+    """The mark in white in the middle of an empty square, of whose side it takes ``part``."""
     side = round(size * part)
     out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
-    out.paste(scaled(mark(), side, side), ((size - side) // 2,) * 2)
+    out.paste(scaled(mark(name), side, side), ((size - side) // 2,) * 2)
     return out
+
+
+# A picture in a page knows its own size, so one file has the drawing for each of the two bars.
+MARK_SVG = """\
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="#d7dae0" fill-rule="evenodd">
+<!-- Written by packaging/icons/make_icons.py. -->
+<style>
+.compact {{ display: none }}
+@media (max-width: 20px) {{ .compact {{ display: inline }} .wide {{ display: none }} }}
+</style>
+<path class="wide" d="{wide}"/>
+<path class="compact" d="{compact}"/>
+</svg>
+"""
+
+
+def mark_svg() -> bytes:
+    """The mark for the activity bar of VS Code: 24 pixels wide, 16 in its compact form."""
+    wide, compact = mark_path("mark-small"), mark_path("mark-16")
+    return MARK_SVG.format(wide=wide, compact=compact).encode()
 
 
 ANDROID_GROUND = """\
@@ -495,7 +454,6 @@ def icon_files() -> dict[Path, bytes]:
     made[DOCS_ASSETS / "favicon.png"] = tray_icon(64)
     made[VSCODE_MEDIA / "kohaku-icon.png"] = plain_icon(256)
     made[VSCODE_MEDIA / "kohaku-tab.png"] = tray_icon(32)
-    made[VSCODE_MEDIA / "kohaku-mark.png"] = mark_icon(96)
     for size in LAUNCHER_SIZES:
         made[WHEEL_ICONS / f"app-round-{size}.png"] = rounded(size, corner=0.5)
         made[WHEEL_ICONS / f"app-square-{size}.png"] = plain_icon(size)
@@ -505,9 +463,15 @@ def icon_files() -> dict[Path, bytes]:
     for size in ADAPTIVE_SIZES:
         made[WHEEL_ICONS / f"app-adaptive-{size}.png"] = adaptive_icon(size)
     for density, size in NOTICE_SIZES.items():
-        made[ANDROID_RES / f"drawable-{density}" / "kt_notice.png"] = mark_icon(size)
-    one_colour = mark_icon(max(ADAPTIVE_SIZES), MARK_THEMED)
+        made[ANDROID_RES / f"drawable-{density}" / "kt_notice.png"] = mark_icon(
+            "mark-24" if size <= 24 else "mark-small", size
+        )
+    one_colour = mark_icon("mark", max(ADAPTIVE_SIZES), MARK_THEMED)
     made[ANDROID_RES / "drawable-xxxhdpi" / "kt_icon_mark.png"] = one_colour
+    for ground, ink in MARK_INKS.items():
+        made[HERE / "mark" / f"{ground}.png"] = scaled(mark(ground, ink), 512, 512)
+        small = scaled(mark(f"{ground}-small", ink), 48, 48)
+        made[HERE / "mark" / f"{ground}-48.png"] = small
     files = {path: png_bytes(image) for path, image in made.items()}
     marks = {
         WEB_MARKS / f"kt-mark-{size}.webp": webp_bytes(tray_icon(size))
@@ -524,6 +488,7 @@ def icon_files() -> dict[Path, bytes]:
             WEB_PUBLIC
             / "favicon.ico": ico_bytes([tray_icon(s) for s in FAVICON_SIZES]),
             ANDROID_RES / "drawable" / "kt_icon_ground.xml": android_ground(),
+            VSCODE_MEDIA / "kohaku-mark.svg": mark_svg(),
         }
     )
 

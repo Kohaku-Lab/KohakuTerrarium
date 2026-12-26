@@ -27,7 +27,7 @@ export const LABELS = {
   "models.default": "settings.changed.defaultModel",
   "picture-model.model": "pictureModel.title",
   "picture-model.last_pictures": "pictureModel.last",
-  "voice.model": "voiceModel.title",
+  "voice-model.model": "voiceModel.model",
   "voice.words": "voiceModel.words",
   "voice.read": "voiceModel.read",
   "compaction-model.model": "compactModel.title",

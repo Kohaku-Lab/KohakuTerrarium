@@ -18,7 +18,7 @@ vi.mock("@/platform/api/voice", () => ({
     },
   },
 }))
-vi.mock("@/features/voice/hearing/keep", () => ({
+vi.mock("@/platform/prefs/keptRecordings", () => ({
   keepRecording: async () => {},
   keptRecording: async () => null,
   dropRecording: async () => {},

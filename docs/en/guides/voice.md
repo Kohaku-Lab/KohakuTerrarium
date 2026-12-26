@@ -16,10 +16,10 @@ box; you read it and send it yourself. The answer to a spoken message is read al
 
 | What                                                            | In the page                                                | In ktui | As a command                                                    |
 | --------------------------------------------------------------- | ---------------------------------------------------------- | ------- | --------------------------------------------------------------- |
-| Choose the model that writes down what you say, or download one | Settings → **Models** → **Voice**                          |         | `kt config voice set <name>`, `kt config voice download <name>` |
-| Names and terms you say often                                   | Settings → **Models** → **Voice** → **Your own words**     |         | `kt config voice words <word> …`                                |
-| The language you speak                                          | Settings → **Models** → **Voice** → **You speak**          |         |                                                                 |
-| Which answers are read aloud, by which voice                    | Settings → **Models** → **Voice** → **Read answers aloud** |         |                                                                 |
+| Choose the model that writes down what you say, or download one | Settings → **Models** → **Model for voice input** | | `kt config voice set <name>`, `kt config voice download <name>` |
+| Names and terms you say often | Settings → **Voice** → **Your own words** | | `kt config voice words <word> …` |
+| The language you speak | Settings → **Voice** → **You speak** | | |
+| Which answers are read aloud, by which voice | Settings → **Voice** → **Read answers aloud** | | |
 
 A terminal has no microphone: ktui shows where to find this and no more.
 
@@ -32,7 +32,8 @@ browser or the system asks once whether KT may use the microphone.
 The text goes to where the cursor is. **Undo** takes it out again. When nothing came of it, the
 line over the box says why and the recording stays for another try, also after a reload of the
 page. It is deleted when it has been written down, when you delete it, when you begin a new one in
-that conversation, or after a week. KT itself keeps no recording.
+that conversation, when you log out of your account, or after a week. Until then it lies in
+this browser alone. KT itself keeps no recording.
 
 Browsers open the microphone only on `https` or on the computer itself. A phone that opens KT by
 an address such as `http://192.168.1.5:8001` needs the [secure address](use-from-outside.md) or the app. Inside VS Code pages get no microphone.
@@ -62,6 +63,9 @@ trouble.
 **A service.** OpenAI and OpenRouter hear with the key you have there. For Groq, which has a free
 tier, paste a key in the same place. Another provider, or a server of your own that answers at
 `/audio/transcriptions`, takes its model under **Add another model**.
+
+With [accounts](authentication.md) on, everybody uses the model the administrator chose, and only the
+administrator downloads one. The words of each account are its own.
 
 ## Names
 

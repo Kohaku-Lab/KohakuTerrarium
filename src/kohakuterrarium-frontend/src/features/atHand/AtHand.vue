@@ -3,9 +3,12 @@
 </template>
 
 <script setup>
-import ToWhom from "@/features/atHand/ToWhom.vue"
+import { defineAsyncComponent } from "vue"
+
 import { useAtHand } from "@/features/atHand/useAtHand"
 import { looking } from "@/features/atHand/wanted"
+
+const ToWhom = defineAsyncComponent(() => import("@/features/atHand/ToWhom.vue"))
 
 /** What the app of a phone and the page have with each other; it shows only the choice of a conversation. */
 useAtHand()

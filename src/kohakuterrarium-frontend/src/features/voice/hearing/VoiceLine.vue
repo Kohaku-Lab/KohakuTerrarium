@@ -62,7 +62,7 @@ const said = computed(() => {
   if (state.value === "dropped") return t("voice.dropped")
   const { code, detail, kept } = problem.value || {}
   const why = t(`voice.failed.${code}`, { detail })
-  return kept && code !== "waits" ? `${why} ${t("voice.kept")}` : why
+  return kept ? `${why} ${t("voice.kept")}` : why
 })
 const time = computed(() => {
   const whole = Math.floor(props.voice.seconds.value)

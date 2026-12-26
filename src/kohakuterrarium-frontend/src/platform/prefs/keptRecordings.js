@@ -24,10 +24,12 @@ async function within(mode, work) {
   try {
     const store = (await open()).transaction(STORE, mode).objectStore(STORE)
     const asked = work(store)
-    return await new Promise((resolve, reject) => {
-      asked.onsuccess = () => resolve(asked.result ?? null)
-      asked.onerror = () => reject(asked.error)
+    // Only then does it hold when the page goes at once.
+    await new Promise((resolve, reject) => {
+      store.transaction.oncomplete = resolve
+      store.transaction.onabort = () => reject(store.transaction.error)
     })
+    return asked.result ?? null
   } catch {
     return null
   }
@@ -49,3 +51,5 @@ export async function keepRecording(place, recording) {
 
 export const keptRecording = (place) => within("readonly", (store) => store.get(place))
 export const dropRecording = (place) => within("readwrite", (store) => store.delete(place))
+/** Delete all of them, as when somebody logs out. */
+export const dropRecordings = () => within("readwrite", (store) => store.clear())
