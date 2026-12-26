@@ -1,7 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
+import { ElInputNumber, ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 const lab = vi.hoisted(() => ({
   listBlocked: vi.fn(),
@@ -11,11 +12,13 @@ const lab = vi.hoisted(() => ({
   startsAtLogin: vi.fn(),
   setStartAtLogin: vi.fn(),
 }))
+const nodes = vi.hoisted(() => ({ labStatus: vi.fn(), list: vi.fn() }))
 const graph = vi.hoisted(() => ({ snapshot: vi.fn() }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   labAPI: lab,
   runtimeGraphAPI: graph,
+  nodesAPI: nodes,
 }))
 const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
 vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
@@ -51,12 +54,16 @@ beforeEach(() => {
   lab.listBlocked.mockResolvedValue({ blocked: [] })
   joining.read.mockResolvedValue(SWITCH)
   joining.token.mockResolvedValue("code")
+  nodes.labStatus.mockRejectedValue(new Error("no server"))
 })
 afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
-    global: { components: { ElOption, ElSelect, ElSwitch }, stubs: { ElDialog: true } },
+    global: {
+      components: { ElInputNumber, ElOption, ElSelect, ElSwitch },
+      stubs: { ElDialog: true },
+    },
   })
   await flushPromises()
   return wrapper
@@ -270,6 +277,20 @@ it("writes the command with the pass code, and forgets that when nobody may join
   joining.change.mockResolvedValue(SWITCH)
   await store.change({ on: false })
   expect(store.command()).toBe("")
+})
+
+it("is free for the next change while the machines are still asked for", async () => {
+  const wrapper = await show()
+  nodes.labStatus.mockReturnValue(new Promise(() => {}))
+  joining.token.mockReturnValue(new Promise(() => {}))
+  joining.change.mockResolvedValue({ ...SWITCH, state: "waiting", reason: "port_in_use" })
+  await wrapper.get("[data-test='join-more']").trigger("click")
+  const port = () => wrapper.findComponent(ElInputNumber)
+  void useJoiningStore().change({ on: true })
+  await nextTick()
+  expect(port().props("disabled")).toBe(true)
+  await flushPromises()
+  expect(port().props("disabled")).toBe(false)
 })
 
 it("lets an administrator have the command for the machine of somebody else", async () => {
