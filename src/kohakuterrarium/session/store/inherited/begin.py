@@ -39,6 +39,7 @@ _ITS_OWN = frozenset(
         "bud",
         _USAGE,
         "triggers",
+        "timer_ends",
         "noted_damage",
         BRANCH_VIEW_STATE_SUFFIX,
         GRANTED.strip(":"),

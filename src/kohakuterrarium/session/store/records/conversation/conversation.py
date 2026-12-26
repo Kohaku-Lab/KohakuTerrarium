@@ -156,6 +156,7 @@ class ConversationRecordsMixin:
         token_usage: dict[str, int] | None = None,
         triggers: list[dict] | None = None,
         compact_count: int | None = None,
+        timer_ends: dict[str, float] | None = None,
     ) -> None:
         """Save per-agent runtime state."""
         values = {
@@ -165,6 +166,7 @@ class ConversationRecordsMixin:
             "token_usage": token_usage,
             "triggers": triggers,
             "compact_count": compact_count,
+            "timer_ends": timer_ends,
         }
         self.state.update(
             {f"{agent}:{k}": v for k, v in values.items() if v is not None}
@@ -208,6 +210,11 @@ class ConversationRecordsMixin:
             return val if isinstance(val, list) else []
         except KeyError:
             return []
+
+    def load_timer_ends(self, agent: str) -> dict[str, float]:
+        """When the intervals of its timers end, as times of day, by trigger."""
+        value = self.state.get(f"{agent}:timer_ends")
+        return value if isinstance(value, dict) else {}
 
     def save_turn_rollup(
         self, agent: str, turn_index: int, data: dict[str, Any]
