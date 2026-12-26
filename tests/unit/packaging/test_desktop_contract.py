@@ -300,6 +300,17 @@ def test_the_installer_asks_the_app_to_end_by_the_name_the_shell_listens_to():
     assert f'"{name}$($_.ProcessId)"' in script
 
 
+@pytest.mark.parametrize(
+    "hook, ends", [("PREINSTALL", "before-install"), ("PREUNINSTALL", "before")]
+)
+def test_setup_asks_about_the_open_app_before_it_ends_anything(hook, ends):
+    """The bundler asks after the hook: a Cancel there leaves servers and workers ended."""
+    hooks = (TAURI / "nsis-hooks.nsh").read_text(encoding="utf-8")
+    ours = hooks.split(f"!macro NSIS_HOOK_{hook}\n")[1].split("!macroend")[0]
+    asks = ours.index("!insertmacro CheckIfAppIsRunning")
+    assert asks < ours.index(f'!insertmacro KT_RUN "{ends}"')
+
+
 def test_setup_knows_the_servers_it_starts_again():
     """A name of ours it does not know is no error: that server just stays away."""
     script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
