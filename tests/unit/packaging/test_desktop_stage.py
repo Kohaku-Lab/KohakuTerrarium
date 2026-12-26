@@ -69,13 +69,14 @@ def test_the_repository_can_be_staged_for_every_pinned_platform():
 def test_an_interpreter_is_kept_only_with_its_checksum(tmp_path):
     folder = tmp_path / "mirror" / PIN["tag"]
     folder.mkdir(parents=True)
-    (folder / NAME).write_bytes(_python_archive())
-    digest = hashlib.sha256(_python_archive()).hexdigest()
+    archive = _python_archive()
+    (folder / NAME).write_bytes(archive)
+    digest = hashlib.sha256(archive).hexdigest()
     # The first address has nothing; the archive comes from the second.
     sources = [(tmp_path / name).as_uri() for name in ("nothing", "mirror")]
     pin = {**PIN, "sources": sources, "sha256": {"win-x64": digest}}
     saved = stage.download_python(pin, "win-x64", tmp_path)
-    assert saved.read_bytes() == _python_archive()
+    assert saved.read_bytes() == archive
     saved.unlink()
 
     (folder / NAME).write_bytes(b"another file")

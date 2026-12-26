@@ -78,14 +78,18 @@ export function useRaised(name, { folder = name, moved, became }) {
     if (keeper.asks || trial.asks || keeper.busy || trial.busy) forward.value += 1
   }
 
-  async function onFiles() {
+  /** Read the files again; whether that is done. The `first` time the page has just read the rest. */
+  async function onFiles(first) {
     try {
       if (creature.name) differs.value = (await creature.refresh()) === "differs"
-    } catch {
-      return
+    } catch (err) {
+      return !!err?.status
     }
+    if (creature.loading || creature.saving) return false
+    if (first) return true
     void ws.refresh().catch(() => {})
     void catalog.fetchAll()
+    return true
   }
 
   let left = false
