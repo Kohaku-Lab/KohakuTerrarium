@@ -89,6 +89,10 @@ conversation, and on a phone on the sheet of the creature. You can also use
 [pictures of your own](gems.md#a-picture-of-your-own). The choice shows at once in every
 window and stays with the session.
 
+KT's own pictures are © Kohaku-Lab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Those of Kohaku are under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): not for commercial use, and what you make of them
+is shared under the same licence. The license of KT does not cover the pictures.
+
 A creature you write starts with the same look every time when you choose one on its page
 in Studio, or with [`look:`](../reference/configuration.md#top-level-fields) in its config.
 

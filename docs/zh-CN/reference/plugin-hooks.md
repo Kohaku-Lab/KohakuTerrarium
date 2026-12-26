@@ -282,7 +282,7 @@ class HouseRules(BasePlugin):
 - `presentation_contribution(context) -> str | None`：返回本插件在 `## Presenting your answer` 里的那一段，或 `None`。
 - `priority`：各插件内容之间的排序键。
 
-框架自带的部分见[内置功能里的“提示词的组成部分”](builtins.md#prompt-区段)。自定义插件和其他插件一样，写在生物配置的 `plugins` 字段里注册。
+框架自带的部分见[内置功能里的“提示词的组成部分”](builtins.md#提示词的组成部分)。自定义插件和其他插件一样，写在生物配置的 `plugins` 字段里注册。
 
 ---
 

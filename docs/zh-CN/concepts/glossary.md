@@ -47,13 +47,13 @@ LLM 能带参数调用的一项有名字的能力。shell 命令、改文件、�
 
 ## Channel / 频道
 
-有名字的广播管道。每个订阅者都收到上面发的每一条消息；在[团队](#graph--图)这一层没有排队消费这回事。频道要么在某只生物私有的对话里，要么在团队共用的 environment 里。生物之间通信，靠的就是 `send_channel` 工具加 `ChannelTrigger`。完整说明：[频道](modules/channel.md)。
+有名字的广播管道。每个订阅者都收到上面发的每一条消息；在[团队](#graph--团队)这一层没有排队消费这回事。频道要么在某只生物私有的对话里，要么在团队共用的 environment 里。生物之间通信，靠的就是 `send_channel` 工具加 `ChannelTrigger`。完整说明：[频道](modules/channel.md)。
 
 <a id="output-wiring--输出接线"></a>
 
 ## Output wiring / 输出转发
 
-框架层面的一项配置：把生物每轮结束时的输出送到别处。在生物配置里用 `output_wiring:` 声明；每轮结束时，框架往列出的每只目标生物的事件队列里发一个 `creature_output` `TriggerEvent`。不用调用 `send_channel`，也不经过频道：走的是和其他触发器一样的事件路径。固定的流水线用输出转发；有条件的、广播的、旁观类的流量留给频道。完整说明：[生态瓶使用指南的输出转发一节](../guides/terrariums.md#输出接线)。
+框架层面的一项配置：把生物每轮结束时的输出送到别处。在生物配置里用 `output_wiring:` 声明；每轮结束时，框架往列出的每只目标生物的事件队列里发一个 `creature_output` `TriggerEvent`。不用调用 `send_channel`，也不经过频道：走的是和其他触发器一样的事件路径。固定的流水线用输出转发；有条件的、广播的、旁观类的流量留给频道。完整说明：[生态瓶使用指南的输出转发一节](../guides/terrariums.md#输出转发)。
 
 <a id="creature_output-事件型别"></a>
 
@@ -110,7 +110,7 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Terrarium / 生态瓶
 
-运行时引擎，进程里所有在运行的生物都住在里面。单独一个 Agent，在引擎里是只有一只生物的[团队](#graph--图)；多生物团队是用频道连起来的连通图。引擎管生物的增删改查、频道的增删改查、输出转发、[热插拔](#hot-plug--热插拔)，还有团队变化后跟着更新的拓扑和对话记录（[自动拆分 / 自动合并](#auto-split--auto-merge--自动分裂--自动合并)）。它**不**调用 LLM，也没有自己的推理循环，这些都在生物身上。它决定的是结构：哪些生物在同一个连通分量里、哪份对话记录对应哪个团队、每轮结束的输出送到哪。生物不知道自己在生态瓶里；同一份配置照样能单独运行。完整说明：[生态瓶](multi-agent/terrarium.md)。
+运行时引擎，进程里所有在运行的生物都住在里面。单独一个 Agent，在引擎里是只有一只生物的[团队](#graph--团队)；多生物团队是用频道连起来的连通图。引擎管生物的增删改查、频道的增删改查、输出转发、[热插拔](#hot-plug--热插拔)，还有团队变化后跟着更新的拓扑和对话记录（[自动拆分 / 自动合并](#auto-split--auto-merge--自动拆分--自动合并)）。它**不**调用 LLM，也没有自己的推理循环，这些都在生物身上。它决定的是结构：哪些生物在同一个连通分量里、哪份对话记录对应哪个团队、每轮结束的输出送到哪。生物不知道自己在生态瓶里；同一份配置照样能单独运行。完整说明：[生态瓶](multi-agent/terrarium.md)。
 
 ## Recipe / 配方
 
@@ -124,27 +124,27 @@ LLM 在一轮中途可以发出的行内指示，用来和框架对话，不用�
 
 ## Root / Root 关键字
 
-生态瓶配方（`terrarium.yaml`）里的 `root:` 关键字，指定团队里哪个节点是代表用户的[特权生物](#privileged-node--特权节点)。配方加载器把它标为特权，开一条 `report_to_root` 频道并让其他每只生物都能往上面发言，让它收听其他所有频道，再把它挂成面向用户的界面（TUI / CLI / 网页）。“root”是配置上的约定，不是另一种运行时类型；运行时它就是一只按标准方式接好、面向用户的特权生物。完整说明：[特权生物](multi-agent/privileged-node.md)。
+生态瓶配方（`terrarium.yaml`）里的 `root:` 关键字，指定团队里哪个节点是代表用户的[特权生物](#privileged-node--特权生物)。配方加载器把它标为特权，开一条 `report_to_root` 频道并让其他每只生物都能往上面发言，让它收听其他所有频道，再把它挂成面向用户的界面（TUI / CLI / 网页）。“root”是配置上的约定，不是另一种运行时类型；运行时它就是一只按标准方式接好、面向用户的特权生物。完整说明：[特权生物](multi-agent/privileged-node.md)。
 
 <a id="privileged-node--特权节点"></a>
 
 ## Privileged node / 特权生物
 
-可以用[团队工具](#group-tools--组工具)改整个[团队](#graph--图)的生物：所有本身没有特权的生物，以及所有频道。普通生物只能改自己下面那支队伍，也就是它创建的帮手和帮手们再创建的。用户加进来的生物有特权；由别的生物创建的没有，而且帮手数量有上限；配方里的 [`root:`](#root--root-关键字) 节点和标了 `privileged: true` 的成员有特权。特权是运行时生物句柄的属性，不属于底层的 Agent 配置；同一份配置可以在一个生态瓶里带特权运行，在另一个里不带。完整说明：[特权生物](multi-agent/privileged-node.md)。
+可以用[团队工具](#group-tools--团队工具)改整个[团队](#graph--团队)的生物：所有本身没有特权的生物，以及所有频道。普通生物只能改自己下面那支队伍，也就是它创建的帮手和帮手们再创建的。用户加进来的生物有特权；由别的生物创建的没有，而且帮手数量有上限；配方里的 [`root:`](#root--root-关键字) 节点和标了 `privileged: true` 的成员有特权。特权是运行时生物句柄的属性，不属于底层的 Agent 配置；同一份配置可以在一个生态瓶里带特权运行，在另一个里不带。完整说明：[特权生物](multi-agent/privileged-node.md)。
 
 <a id="group-tools--组工具"></a>
 
 ## Group tools / 团队工具
 
-从[团队](#graph--图)内部查看或修改团队的内置工具：`group_status`、`group_send`、`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。每只生物都有，用在自己那支队伍上；[特权生物](#privileged-node--特权节点)用在整个团队上。帮手名额为 0 的生物没有 `group_add_node`。每次改动都发一个 `EngineEvent`，让旁观者和运行时提示词保持同步。完整说明：[内置功能](../reference/builtins.md)。
+从[团队](#graph--团队)内部查看或修改团队的内置工具：`group_status`、`group_send`、`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。每只生物都有，用在自己那支队伍上；[特权生物](#privileged-node--特权生物)用在整个团队上。帮手名额为 0 的生物没有 `group_add_node`。每次改动都发一个 `EngineEvent`，让旁观者和运行时提示词保持同步。完整说明：[内置功能](../reference/builtins.md)。
 
 ## Hot-plug / 热插拔
 
-在运行中的[生态瓶](#terrarium--生态瓶)里加减生物、频道或输出转发，**不用重启**。后续的事引擎处理：新加的东西注入触发器、挂上持久化；移除的拆掉触发器，必要时[自动拆分](#auto-split--auto-merge--自动分裂--自动合并)。可以在代码里直接调（`Terrarium.add_creature`、`connect`、`disconnect`），也可以由生物调用[团队工具](#group-tools--组工具)。
+在运行中的[生态瓶](#terrarium--生态瓶)里加减生物、频道或输出转发，**不用重启**。后续的事引擎处理：新加的东西注入触发器、挂上持久化；移除的拆掉触发器，必要时[自动拆分](#auto-split--auto-merge--自动拆分--自动合并)。可以在代码里直接调（`Terrarium.add_creature`、`connect`、`disconnect`），也可以由生物调用[团队工具](#group-tools--团队工具)。
 
 ## Bud / 芽体
 
-在同一个[团队](#graph--图)里从另一只生物分化出来的生物。它带着对方到那一刻为止的聊天记录、设置和笔记，之后自己往下走。完整说明：[一只生物分化成两只](../guides/become-two.md)。
+在同一个[团队](#graph--团队)里从另一只生物分化出来的生物。它带着对方到那一刻为止的聊天记录、设置和笔记，之后自己往下走。完整说明：[一只生物分化成两只](../guides/become-two.md)。
 
 <a id="auto-split--auto-merge--自动分裂--自动合并"></a>
 

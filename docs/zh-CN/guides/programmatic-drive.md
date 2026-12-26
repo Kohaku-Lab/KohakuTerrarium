@@ -59,7 +59,7 @@ await engine.shutdown()
 engine = await Terrarium.resume("runs/run.kohakutr", **drives)
 ```
 
-配方对象不变，配方里从来没有 Drive 字段（见[配方只描述团队结构](terrariums.md#recipe-只管图结构)）。同一份配方套到两个引擎上，Drive 能力可以不同，差别来自引擎参数，不是配方。
+配方对象不变，配方里从来没有 Drive 字段（见[配方只描述团队结构](terrariums.md#配方只描述团队结构)）。同一份配方套到两个引擎上，Drive 能力可以不同，差别来自引擎参数，不是配方。
 
 调度、重试、payload 大小这些限制都在 `DriveRuntimeConfig` 里；每个字段和默认值见[配置参考](../reference/configuration.md#runtime-字段)。
 

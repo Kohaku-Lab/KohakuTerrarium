@@ -173,7 +173,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-引擎能托管任意数量的生物（[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py) 里的[批处理写法](../guides/programmatic-usage.md#批处理的范式写法)，用信号量控制并发，每个提交文件夹跑一只生物）。离开 `async with` 块时，引擎会停掉所有生物，关掉它创建的所有记录文件。如果用 `Terrarium(session_dir="runs/")`，则每张图都会自动持久化。
+引擎能托管任意数量的生物（[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py) 里的[批处理写法](../guides/programmatic-usage.md#批处理的标准写法)，用信号量控制并发，每个提交文件夹跑一只生物）。离开 `async with` 块时，引擎会停掉所有生物，关掉它创建的所有记录文件。如果用 `Terrarium(session_dir="runs/")`，则每张图都会自动持久化。
 
 ## 第 6 步：把记录读回来
 

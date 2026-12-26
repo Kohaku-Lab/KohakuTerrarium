@@ -14,6 +14,12 @@
         <span>{{ t("gems.look.own") }}</span>
       </button>
     </div>
+    <p class="m-0 kt-text-caption text-warm-500" data-test="look-licence">
+      {{ t("looks.licence") }} {{ BY }}, <a :href="licenceOf('').link" target="_blank" rel="noopener noreferrer" class="text-inherit underline">{{ licenceOf("").name }}</a
+      ><template v-if="lookOf('kohaku')">
+        · {{ lookName(lookOf("kohaku"), locale) }}: <a :href="licenceOf('kohaku').link" target="_blank" rel="noopener noreferrer" class="text-inherit underline">{{ licenceOf("kohaku").name }}</a></template
+      >
+    </p>
     <button v-if="mine" type="button" class="self-start kt-text-caption" :class="LINK" data-test="look-choice-remove" @click="remove">{{ t("gems.look.remove", { name: mine.name }) }}</button>
     <OwnLook v-if="making" @close="making = false" @made="take" />
   </div>
@@ -27,7 +33,8 @@ import { LINK } from "@/design/settings/formText"
 import { useGemsStore } from "@/state/gems/gems"
 import { looksAPI } from "@/features/looks/own/api"
 import OwnLook from "@/features/looks/own/OwnLook.vue"
-import { allLooks, lookName } from "@/features/looks/store/catalog"
+import { allLooks, lookName, lookOf } from "@/features/looks/store/catalog"
+import { BY, licenceOf } from "@/features/looks/store/licence"
 import { loadMade, madeLimits, madeLooks } from "@/features/looks/store/madeLooks"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -27,9 +27,11 @@ _SITE = re.compile(r"docs/(?:en|zh-CN|zh-TW)/")
 
 def _problem(source: str, page: Page, link: Link) -> str | None:
     """What is wrong with ``link`` in the file ``source``, read as ``page``."""
+    site = _SITE.match(source)
     if link.target.startswith("#"):
         anchor = unquote(link.target[1:])
-        return None if anchor in page.anchors else f"no heading #{anchor}"
+        known = page.headings if site else page.anchors
+        return None if anchor in known else f"no heading #{anchor}"
     if full := _FULL.fullmatch(link.target):
         target, anchor = unquote(full[1] or "."), unquote(full[2] or "")
     elif _SCHEME.match(link.target):
@@ -42,13 +44,16 @@ def _problem(source: str, page: Page, link: Link) -> str | None:
     target = posixpath.normpath(target)
     if target not in repository():
         return "no such file"
-    site = _SITE.match(source)
     if site and not full and not link.image:
         routed = target.startswith(site[0]) and target.endswith(".md")
         if not routed or link.target.startswith("/"):
             return f"not a page of this language: write {_HERE}/blob/main/{target}"
-    if anchor and target.endswith(".md") and anchor not in page_of(target).anchors:
-        return f"{target} has no heading #{anchor}"
+    if anchor and target.endswith(".md"):
+        other = page_of(target)
+        # The site's builder counts headings only; GitHub takes an HTML id too.
+        known = other.headings if site and not full else other.anchors
+        if anchor not in known:
+            return f"{target} has no heading #{anchor}"
     return None
 
 
@@ -127,6 +132,12 @@ def test_accepts(target):
 def test_refuses(target, reason):
     (found,) = _check(f"# A heading\n\nSee [this]({target}).")
     assert reason in found
+
+
+def test_in_the_site_an_html_id_is_no_heading():
+    text = '<a id="old"></a>\n\n## New\n\n[a](#old) [b](#new)'
+    assert _check(text) == ["no heading #old"]
+    assert _check(text, "examples/plugins/README.md") == []
 
 
 def test_outside_the_site_a_relative_link_may_name_any_file():

@@ -58,7 +58,7 @@ tags:
 | `Terrarium.disconnect(a, b, ...)` | 可能拆分 | 按拆分处理 |
 | 从频道上去掉一条线：关系图页面、ktui、`group_channel` | 可能拆分：那只生物不再收听或发言，其他生物照旧 | 按拆分处理 |
 
-团队里的生物也能做这些改动，用的是[团队工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`）。它们合起来就是团队内部的**图编辑器**：生物在运行中调用工具来改造自己手下的队伍，[特权生物](privileged-node.md)能改整个团队。每次改动都发出一个 `EngineEvent`，观察者和运行时提示词因此保持同步。
+团队里的生物也能做这些改动，用的是[团队工具](../glossary.md#group-tools--团队工具)（`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`）。它们合起来就是团队内部的**图编辑器**：生物在运行中调用工具来改造自己手下的队伍，[特权生物](privileged-node.md)能改整个团队。每次改动都发出一个 `EngineEvent`，观察者和运行时提示词因此保持同步。
 
 ## 自动合并
 

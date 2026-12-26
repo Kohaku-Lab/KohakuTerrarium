@@ -31,6 +31,7 @@ export default {
     "looks.right": "Move right",
     "looks.back": "Back to its place",
     "looks.random": "At random",
+    "looks.licence": "KT's pictures",
     "looks.command": "{name} runs in the background",
   },
   "zh-TW": {
@@ -60,6 +61,7 @@ export default {
     "looks.right": "往右移",
     "looks.back": "回到原位",
     "looks.random": "隨機",
+    "looks.licence": "KT 的圖",
     "looks.command": "{name} 在背景執行",
   },
   "zh-CN": {
@@ -89,6 +91,7 @@ export default {
     "looks.right": "往右移",
     "looks.back": "回到原位",
     "looks.random": "随机",
+    "looks.licence": "KT 自带的图",
     "looks.command": "{name} 在后台运行",
   },
   ja: {
@@ -122,6 +125,7 @@ export default {
     "looks.right": "右へ動かす",
     "looks.back": "元の場所に戻す",
     "looks.random": "ランダム",
+    "looks.licence": "KT の絵",
     "looks.command": "{name} をバックグラウンドで実行中",
   },
   ko: {
@@ -155,6 +159,7 @@ export default {
     "looks.right": "오른쪽으로 옮기기",
     "looks.back": "제자리로",
     "looks.random": "무작위",
+    "looks.licence": "KT의 그림",
     "looks.command": "{name}이(가) 백그라운드에서 실행 중",
   },
   de: {
@@ -188,6 +193,7 @@ export default {
     "looks.right": "Nach rechts",
     "looks.back": "Zurück an ihren Platz",
     "looks.random": "Zufällig",
+    "looks.licence": "Bilder von KT",
     "looks.command": "{name} läuft im Hintergrund",
   },
 }

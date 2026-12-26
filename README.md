@@ -599,6 +599,10 @@ Near-term directions include more reliable terrarium flow, richer UI output / in
 - Derivative works must include `Kohaku` or `Terrarium` in their name.
 - Derivative works must provide visible attribution with a link to this project.
 
+This license does not cover the pictures of the figures: they are © Kohaku-Lab under
+[CC BY 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md), those of Kohaku under
+[CC BY-NC-SA 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md).
+
 Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 
 ## Community

@@ -32,10 +32,15 @@ class Link:
 
 @dataclass
 class Page:
-    """The links of a Markdown file and the anchors that others can name."""
+    """The links of a Markdown file and the anchors that others can name.
+
+    ``headings`` are the anchors of the headings alone; ``anchors`` holds the
+    ids written into HTML as well.
+    """
 
     links: list[Link] = field(default_factory=list)
     anchors: set[str] = field(default_factory=set)
+    headings: set[str] = field(default_factory=set)
 
 
 @lru_cache(maxsize=1)
@@ -111,6 +116,7 @@ def read(text: str) -> Page:
                 repeat += 1
                 anchor = f"{base}-{repeat}"
             page.anchors.add(anchor)
+            page.headings.add(anchor)
     return page
 
 

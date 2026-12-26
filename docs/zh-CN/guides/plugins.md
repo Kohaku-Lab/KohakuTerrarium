@@ -348,7 +348,7 @@ class TokenAccountant(BasePlugin):
 
 ## 示例：无感记忆（插件里跑一个 Agent）
 
-写一个 `pre_llm_call` 插件，检索相关的历史事件，加在最新一条消息后面：想让模型一直留着的，用 `self.ctx.add_slip(text)`；只给这次请求的，追加一条 `user` 消息。加在消息开头会让供应商对整段对话的缓存失效。你可以调一个小型嵌套 Agent 来判断哪些内容相关：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁边的代理) 建，它做过什么会记录在对话里。见 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
+写一个 `pre_llm_call` 插件，检索相关的历史事件，加在最新一条消息后面：想让模型一直留着的，用 `self.ctx.add_slip(text)`；只给这次请求的，追加一条 `user` 消息。加在消息开头会让供应商对整段对话的缓存失效。你可以调一个小型嵌套 Agent 来判断哪些内容相关：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁边的-agent) 建，它做过什么会记录在对话里。见 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
 
 ## 内置运行时插件
 
