@@ -9,9 +9,11 @@ import base64
 import json
 import os
 import plistlib
+import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -60,10 +62,14 @@ class Mac:
         self.seals: dict[Path, dict] = {}
         self.keychains = {"/login.keychain-db"}
         self.search_list = ["/login.keychain-db"]
-        self.accepted: set[Path] = set()
+        self.accepted: set[str] = set()
         self.tickets: set[Path] = set()
         self.zipped: dict[Path, Path] = {}
+        self.packed: dict[Path, dict] = {}
         self.submissions = 0
+        self.answers: dict[str, dict] = {}
+        # How often Apple is asked for an answer before it has one.
+        self.slow = 0
         self.keys_seen: list[Path] = []
         self.fail: str = ""
         self.inside: set[str] = set()
@@ -162,7 +168,28 @@ class Mac:
         return 0, "notAfter=Dec 23 00:00:00 2027 GMT\n"
 
     def ditto(self, words):
-        self.zipped[Path(words[-1])] = Path(words[-2])
+        source, target = Path(words[-2]), Path(words[-1])
+        if "-x" in words:
+            with tarfile.open(source) as packed:
+                packed.extractall(target, filter="data")
+                app = target / packed.getnames()[0]
+            # A signature lies in the files, and the seal in the bundle.
+            old = self.packed[source]
+            self.signatures |= {app / k: v for k, v in old["signatures"].items()}
+            self.seals[app] = self.state(app)
+            self.tickets |= {app} if old["ticket"] else set()
+            return 0, ""
+        with tarfile.open(target, "w") as packed:
+            packed.add(source, source.name)
+        self.packed[target] = {
+            "signatures": {
+                path.relative_to(source): one
+                for path, one in self.signatures.items()
+                if path.is_relative_to(source)
+            },
+            "ticket": source in self.tickets,
+        }
+        self.zipped[target] = source
         return 0, ""
 
     def hdiutil(self, words):
@@ -178,7 +205,15 @@ class Mac:
             key = Path(self.after(words, "--key"))
             assert key.read_text(encoding="ascii").startswith("-----BEGIN PRIVATE KEY")
             self.keys_seen.append(key)
+        if words[0] == "wait":
+            if self.slow:
+                self.slow -= 1
+                return 1, ""
+            answer = self.answers[words[1]]
+            return int(answer["status"] != "Accepted"), json.dumps(answer)
+        assert "--no-wait" in words
         self.submissions += 1
+        number = f"sub-{self.submissions}"
         upload = Path(words[1])
         app = self.zipped[upload]
         checked = self.code_in(app) + ([upload] if upload.suffix == ".dmg" else [])
@@ -192,13 +227,15 @@ class Mac:
             elif "com.apple.security.get-task-allow" in signature["entitlements"]:
                 self.objections.append(f"{path.name}: get-task-allow")
         if self.objections:
-            return 1, json.dumps({"id": "sub-1", "status": "Invalid"})
-        self.accepted |= {upload, app}
-        return 0, json.dumps({"id": "sub-1", "status": "Accepted"})
+            self.answers[number] = {"id": number, "status": "Invalid"}
+        else:
+            self.accepted |= {upload.name, app.name}
+            self.answers[number] = {"id": number, "status": "Accepted"}
+        return 0, json.dumps({"id": number, "message": "Successfully uploaded file"})
 
     def stapler(self, words):
         target = Path(words[-1])
-        if words[0] == "staple" and target in self.accepted:
+        if words[0] == "staple" and target.name in self.accepted:
             self.tickets.add(target)
         return int(target not in self.tickets), ""
 
@@ -227,13 +264,14 @@ def app(tmp_path):
     return app
 
 
-def package(monkeypatch, mac, app, env):
+def package(monkeypatch, mac, app, env, *options):
     for name in (*SECRETS, *API, *ACCOUNT):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
     dmg = app.parent / "out" / "KohakuTerrarium_3.0.0_aarch64.dmg"
-    signing.main(["package", "--app", str(app), "--dmg", str(dmg)], run=mac)
+    command = ["package", "--app", str(app), "--dmg", str(dmg)]
+    signing.main([*command, *map(str, options)], run=mac)
     return dmg
 
 
@@ -309,6 +347,61 @@ def test_an_unusable_certificate_is_explained_and_removed(monkeypatch, app, mac,
     with pytest.raises(signing.SigningError, match=names):
         package(monkeypatch, mac, app, SECRETS | API)
     assert mac.keychains == {"/login.keychain-db"}
+
+
+@pytest.mark.parametrize("late", ["app", "dmg"])
+def test_a_late_answer_of_apple_costs_no_new_submission(monkeypatch, app, late):
+    """The runner of the first attempt is gone; the next one has only the kept folder."""
+    folder = app.parent / "at-apple"
+    first = Mac()
+    ask = first.notarytool
+
+    def notarytool(words):
+        first.slow = int(words[0] == "wait" and words[1] == number)
+        return ask(words)
+
+    number = "sub-1" if late == "app" else "sub-2"
+    first.notarytool = notarytool
+    options = ("--waiting", folder, "--minutes", 0)
+    with pytest.raises(signing.SigningError, match=f"not answered.*{number}.*re-run"):
+        package(monkeypatch, first, app, SECRETS | API, *options)
+    assert json.loads((folder / "state.json").read_text()) == {
+        "file": late,
+        "submission": number,
+    }
+
+    shutil.rmtree(app)
+    shutil.rmtree(app.parent / "out", ignore_errors=True)
+    then = Mac()
+    # What Apple knows, and what lies in the files that were kept.
+    for name in ("answers", "accepted", "submissions", "packed", "zipped"):
+        setattr(then, name, getattr(first, name))
+    dmg = package(monkeypatch, then, app, SECRETS | API, *options)
+    assert then.submissions == 2, "the app once and the image once, over both attempts"
+    assert {app, dmg} <= then.tickets
+    assert then.codesign(["--verify", str(app)])[0] == 0
+    # A third attempt, after a fault further on, does not take the old files.
+    assert json.loads((folder / "state.json").read_text()) == {}
+    assert [path.name for path in folder.iterdir()] == ["state.json"]
+
+
+def test_a_lost_connection_is_no_answer(monkeypatch, app):
+    pauses = []
+    monkeypatch.setattr(signing.time, "sleep", pauses.append)
+    mac = Mac()
+    mac.slow = 3
+    package(monkeypatch, mac, app, SECRETS | API, "--minutes", 10)
+    assert len(pauses) == 3 and mac.submissions == 2
+
+
+def test_what_apple_refused_is_not_taken_up_again(monkeypatch, app):
+    folder = app.parent / "at-apple"
+    entitlements = app.parent / "debug.entitlements"
+    entitlements.write_bytes(plistlib.dumps({"com.apple.security.get-task-allow": 1}))
+    monkeypatch.setattr(signing, "APP_ENTITLEMENTS", entitlements)
+    with pytest.raises(signing.Refused, match="Invalid.*sub-1"):
+        package(monkeypatch, Mac(), app, SECRETS | API, "--waiting", folder)
+    assert json.loads((folder / "state.json").read_text()) == {}
 
 
 def test_a_certificate_without_the_one_above_it_has_a_name(monkeypatch, app):

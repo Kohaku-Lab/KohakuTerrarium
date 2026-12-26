@@ -9,6 +9,9 @@ must end at once, and say why.
 
 ``--stay`` stops in the middle of signing, with the certificate and the key on the disk,
 until somebody ends it: to try what is left after a job that was cut off.
+
+``--late <folder>`` is for a run on GitHub in two attempts: in the first Apple does not
+answer, in the second it does, and signing must go on with what the first one kept.
 """
 
 import argparse
@@ -19,6 +22,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -31,6 +35,8 @@ from report import only_on_a_runner
 REPOSITORY = Path(__file__).parents[2]
 SIGNING = REPOSITORY / "packaging" / "desktop" / "macos" / "signing.py"
 OPENSSL = "/usr/bin/openssl"
+# The kinds of files that went to the notary.
+SENT: list[str] = []
 NAME = "Developer ID Application: Trial (ABCDE12345)"
 REQUEST = """[req]
 distinguished_name = name
@@ -132,20 +138,28 @@ def tool_run(command: list[str]) -> subprocess.CompletedProcess:
         return signing.run_tool([word for word in command if word != "-v"])
     if command[:2] == ["xcrun", "stapler"]:
         return subprocess.CompletedProcess(command, 0, "", "")
-    if command[:3] == ["xcrun", "notarytool", "submit"]:
+    if command[:2] == ["xcrun", "notarytool"]:
         key = Path(command[command.index("--key") + 1])
         assert key.stat().st_mode & 0o777 == 0o600, "others can read the key"
-        if "KT_TRIAL_STAY" in os.environ:
+        answer = {"id": f"trial of {Path(command[3]).name}"}
+        if command[2] == "submit":
+            SENT.append(Path(command[3]).suffix)
+        elif "KT_TRIAL_STAY" in os.environ:
             print("in the middle of signing", flush=True)
             time.sleep(3600)
-        answer = json.dumps({"id": "trial", "status": "Accepted"})
-        return subprocess.CompletedProcess(command, 0, answer, "")
+        elif os.environ.get("KT_TRIAL_LATE", "none") in command[3]:
+            return subprocess.CompletedProcess(command, 1, "", "Timeout was reached")
+        else:
+            answer["status"] = "Accepted"
+        return subprocess.CompletedProcess(command, 0, json.dumps(answer), "")
     return signing.run_tool(command)
 
 
-def package(folder: Path) -> None:
-    app, dmg = small_app(folder), folder / "out" / "small.dmg"
-    command = ["package", "--app", str(app), "--dmg", str(dmg)]
+def package(folder: Path, *options: object, built: bool = True) -> None:
+    app, dmg = folder / "Small.app", folder / "out" / "small.dmg"
+    if built:
+        small_app(folder)
+    command = ["package", "--app", str(app), "--dmg", str(dmg), *map(str, options)]
     assert signing.main(command, run=tool_run) == 0
     for signed in (app, dmg):
         done = signing.run_tool(["codesign", "-dvv", str(signed)])
@@ -170,6 +184,38 @@ def without_the_intermediate(folder: Path) -> None:
     print("[trial] without the intermediate nothing is signed, and the reason is named")
 
 
+def late(folder: Path, kept: Path, which: str) -> None:
+    """Apple does not answer for one of the two files; what was sent is kept."""
+    os.environ["KT_TRIAL_LATE"] = which
+    try:
+        package(folder, "--waiting", kept, "--minutes", 0)
+    except signing.SigningError as error:
+        assert "not answered" in str(error) and "trial of" in str(error), error
+    else:
+        raise AssertionError("it did not wait for Apple")
+    finally:
+        del os.environ["KT_TRIAL_LATE"]
+
+
+def goes_on(folder: Path, kept: Path) -> None:
+    """The app and the image that wait are finished, without the app that was built."""
+    shutil.rmtree(folder / "Small.app", ignore_errors=True)
+    shutil.rmtree(folder / "out", ignore_errors=True)
+    package(folder, "--waiting", kept, built=False)
+    tool("codesign", "--verify", "--deep", "--strict", folder / "Small.app")
+
+
+def a_late_answer(folder: Path) -> None:
+    for which, sent in ((".zip", [".zip", ".dmg"]), (".dmg", [".zip", ".dmg"])):
+        SENT.clear()
+        kept = folder / "at-apple"
+        late(folder, kept, which)
+        goes_on(folder, kept)
+        assert SENT == sent, f"sent to Apple: {SENT}"
+        assert left() == [], left()
+    print("[trial] an answer of Apple's that came late cost no second submission")
+
+
 def cut_off() -> None:
     """A build that is killed in the middle leaves its keys, and ``clean`` takes them away."""
     command = [sys.executable, __file__, "--stay"]
@@ -180,7 +226,8 @@ def cut_off() -> None:
     build.send_signal(signal.SIGKILL)
     build.wait()
     before = left()
-    assert len(before) >= 4, f"it left too little to say anything: {before}"
+    # The keychain, its place in the list, and the key.
+    assert len(before) == 3, f"it left too little to say anything: {before}"
     signing.main(["clean"], run=tool_run)
     assert left() == [], left()
     print(f"[trial] cut off with {len(before)} things left, all of them removed")
@@ -189,6 +236,7 @@ def cut_off() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--stay", action="store_true")
+    parser.add_argument("--late", type=Path)
     args = parser.parse_args()
     only_on_a_runner()
     listed = signing.listed_keychains(tool_run)
@@ -198,10 +246,20 @@ def main() -> int:
             os.environ["KT_TRIAL_STAY"] = "1"
             package(Path(folder))
             return 1
+        if args.late and not (args.late / "app.zip").is_file():
+            late(Path(folder), args.late, ".zip")
+            print("[trial] Apple has not answered; re-run this job")
+            return 1
+        if args.late:
+            goes_on(Path(folder), args.late)
+            assert SENT == [".dmg"], f"sent to Apple: {SENT}"
+            print("[trial] the second attempt went on with the app of the first")
+            return 0
         package(Path(folder))
         assert left() == [], left()
         print("[trial] signed with a throwaway certificate, and nothing is left of it")
         without_the_intermediate(Path(folder))
+        a_late_answer(Path(folder))
     cut_off()
     assert signing.listed_keychains(tool_run) == listed, "the list of keychains changed"
     return 0

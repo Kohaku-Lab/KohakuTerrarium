@@ -19,6 +19,7 @@ Usage::
     python signing.py check
     python signing.py tree <directory>
     python signing.py package --app <app> --dmg <file to write>
+        [--waiting <directory>] [--minutes <for Apple>]
     python signing.py verify <app> [--notarized]
     python signing.py harden <app>
     python signing.py clean
@@ -69,7 +70,9 @@ API_KEY = ("APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID")
 APPLE_ACCOUNT = ("APPLE_ID", "APPLE_APP_PASSWORD", "APPLE_TEAM_ID")
 
 RENEW_WITHIN = 30 * 24 * 3600
-NOTARY_TIMEOUT = "2h"
+# For the app and the image together, and between two questions after a lost connection.
+NOTARY_MINUTES = 120
+PAUSE = 60
 BATCH = 40
 
 # The temporary folders for the certificate and its keychain, the key, and the upload.
@@ -466,46 +469,117 @@ def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
         ]
 
 
-def submit(run: Run, notary: Mapping[str, str], file: Path) -> None:
-    """Have Apple check ``file``; an error carries the list of what Apple objects to."""
-    tool = ["xcrun", "notarytool"]
-    print(f"[signing] waiting for Apple to check {file.name}")
-    with notary_login(notary) as login:
-        done = run(
-            [
-                *(*tool, "submit", str(file), *login),
-                *("--wait", "--timeout", NOTARY_TIMEOUT, "--output-format", "json"),
-            ]
-        )
+@dataclass
+class Notary:
+    """Apple's notary service: what it is asked with, and how long it may take in all."""
+
+    run: Run
+    account: Mapping[str, str]
+    minutes: float
+
+    def __post_init__(self) -> None:
+        self.until = time.monotonic() + self.minutes * 60
+
+    def ask(self, *command: str) -> tuple[dict, str]:
+        """What notarytool answers, and what it says when that is no answer."""
+        with notary_login(self.account) as login:
+            asked = ["xcrun", "notarytool", *command, *login, "--output-format", "json"]
+            done = self.run(asked)
         try:
             answer = json.loads(done.stdout or "")
         except ValueError:
             answer = {}
-        submission, status = answer.get("id", ""), answer.get("status", "")
-        if status == "Accepted":
-            print(f"[signing] Apple accepted {file.name} ({submission})")
+        return answer, (done.stderr or "").strip() or answer.get("message", "")
+
+    def submit(self, file: Path) -> str:
+        """Send ``file`` to Apple and return the number under which it is there."""
+        answer, said = self.ask("submit", str(file), "--no-wait")
+        if not answer.get("id"):
+            raise SigningError(f"Apple did not take {file.name}\n{said}")
+        return answer["id"]
+
+    def wait(self, submission: str, name: str) -> None:
+        """Until Apple has accepted it; an error carries the list of what Apple objects to."""
+        print(f"[signing] waiting for Apple to check {name} ({submission})")
+        while True:
+            left = max(1, round(self.until - time.monotonic()))
+            answer, said = self.ask("wait", submission, "--timeout", f"{left}s")
+            status = answer.get("status", "")
+            if status == "Accepted":
+                print(f"[signing] Apple accepted {name} ({submission})")
+                return
+            if status in ("Invalid", "Rejected"):
+                with notary_login(self.account) as login:
+                    log = ["xcrun", "notarytool", "log", submission, *login]
+                    said = self.run(log).stdout or said
+                raise Refused(
+                    f"Apple did not notarize {name}: {status} "
+                    f"(submission {submission})\n{said}"
+                )
+            if time.monotonic() + PAUSE >= self.until:
+                raise SigningError(
+                    f"Apple has not answered for {name} within {self.minutes:g} minutes "
+                    f"(submission {submission}). It goes on checking: re-run the failed "
+                    f"jobs of this run later, and they go on from there.\n{said}"
+                )
+            time.sleep(PAUSE)
+
+
+class Refused(SigningError):
+    """Apple's answer is no, and stays so for this file."""
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """What is at Apple, kept in a folder, so that a later run goes on instead of anew.
+
+    ``state.json`` says which file waits (``app`` or ``dmg``) and under which number.
+    """
+
+    run: Run
+    folder: Path | None
+
+    def state(self) -> dict[str, str]:
+        file = self.folder and self.folder / "state.json"
+        return json.loads(file.read_text("utf-8")) if file and file.is_file() else {}
+
+    def _write(self, state: dict[str, str]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "state.json").write_text(json.dumps(state), "utf-8")
+
+    def keep(self, file: str, submission: str, app: Path, dmg: Path) -> None:
+        if self.folder is None:
             return
-        said = (done.stderr or "").strip() or answer.get("message", "")
-        if status in ("Invalid", "Rejected"):
-            said = run([*tool, "log", submission, *login]).stdout or said
-        raise SigningError(
-            f"Apple did not notarize {file.name}: {status or 'no answer'} "
-            f"(submission {submission or 'none'})\n{said}"
-        )
+        self._write({"file": file, "submission": submission})
+        pack(self.run, app, self.folder / "app.zip")
+        if file == "dmg":
+            shutil.copy2(dmg, self.folder / "image.dmg")
+
+    def restore(self, app: Path, dmg: Path) -> None:
+        shutil.rmtree(app, ignore_errors=True)
+        app.parent.mkdir(parents=True, exist_ok=True)
+        packed = self.folder / "app.zip"
+        command = ["ditto", "-x", "-k", str(packed), str(app.parent)]
+        checked(self.run, command, "unpacking the app that waited")
+        check_seal(self.run, app)
+        if self.state()["file"] == "dmg":
+            dmg.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.folder / "image.dmg", dmg)
+
+    def forget(self) -> None:
+        """Nothing waits; an empty state also takes the place of an older one that was kept."""
+        if self.folder is not None:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            self._write({})
 
 
-def notarize(run: Run, notary: Mapping[str, str], target: Path) -> None:
-    """Notarize an app or a disk image and attach the ticket to it."""
-    with tempfile.TemporaryDirectory(prefix=UPLOAD) as folder:
-        upload = target
-        if target.is_dir():
-            upload = Path(folder) / f"{target.stem}.zip"
-            checked(
-                run,
-                ["ditto", "-c", "-k", "--keepParent", str(target), str(upload)],
-                "packing the app for Apple",
-            )
-        submit(run, notary, upload)
+def pack(run: Run, app: Path, file: Path) -> None:
+    command = ["ditto", "-c", "-k", "--keepParent", str(app), str(file)]
+    checked(run, command, "packing the app for Apple")
+
+
+def staple(run: Run, target: Path) -> None:
+    """Attach Apple's ticket, so that a Mac without a network finds it."""
     retried(run, ["xcrun", "stapler", "staple", str(target)], "attaching the ticket")
     checked(run, ["xcrun", "stapler", "validate", str(target)], "checking the ticket")
 
@@ -525,18 +599,53 @@ def build_dmg(run: Run, app: Path, dmg: Path) -> None:
     )
 
 
-def package(run: Run, account: Account | None, app: Path, dmg: Path) -> None:
-    """Sign ``app`` and write the disk image that carries it."""
+def package(
+    run: Run,
+    account: Account | None,
+    app: Path,
+    dmg: Path,
+    folder: Path | None = None,
+    minutes: float = NOTARY_MINUTES,
+) -> None:
+    """Sign ``app`` and write the disk image that carries it.
+
+    ``folder`` holds what waited for Apple when an earlier run ended, and gets what waits
+    when this one does. The app and the image have ``minutes`` together.
+    """
     if account is None:
         sign_app(Signer(run), app)
         build_dmg(run, app, dmg)
         return
+    waiting = Waiting(run, folder)
+    notary = Notary(run, account.notary, minutes)
     with developer_id(run, account) as signer:
-        sign_app(signer, app)
-        notarize(run, account.notary, app)
-        build_dmg(run, app, dmg)
-        signer.sign([dmg], identifier=f"{APP_ID}.dmg")
-        notarize(run, account.notary, dmg)
+        at_apple = waiting.state()
+        try:
+            if at_apple:
+                print(f"[signing] going on with the {at_apple['file']} that waited")
+                waiting.restore(app, dmg)
+            else:
+                sign_app(signer, app)
+            if at_apple.get("file") != "dmg":
+                number = at_apple.get("submission")
+                if not number:
+                    with tempfile.TemporaryDirectory(prefix=UPLOAD) as scratch:
+                        upload = Path(scratch) / f"{app.stem}.zip"
+                        pack(run, app, upload)
+                        number = notary.submit(upload)
+                    waiting.keep("app", number, app, dmg)
+                notary.wait(number, app.name)
+                staple(run, app)
+                build_dmg(run, app, dmg)
+                signer.sign([dmg], identifier=f"{APP_ID}.dmg")
+                at_apple = {"submission": notary.submit(dmg)}
+                waiting.keep("dmg", at_apple["submission"], app, dmg)
+            notary.wait(at_apple["submission"], dmg.name)
+            staple(run, dmg)
+        except Refused:
+            waiting.forget()
+            raise
+        waiting.forget()
 
 
 def tree(run: Run, account: Account | None, root: Path) -> None:
@@ -588,6 +697,8 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
     pack = commands.add_parser("package", help="sign the app and build its disk image")
     pack.add_argument("--app", type=Path, required=True)
     pack.add_argument("--dmg", type=Path, required=True)
+    pack.add_argument("--waiting", type=Path, help="what waits for Apple between runs")
+    pack.add_argument("--minutes", type=float, default=NOTARY_MINUTES)
     each = commands.add_parser("verify", help="check an installed app after it has run")
     each.add_argument("path", type=Path)
     each.add_argument("--notarized", action="store_true")
@@ -605,7 +716,8 @@ def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
         case "tree":
             tree(run, read_account(os.environ), args.path)
         case "package":
-            package(run, read_account(os.environ), args.app, args.dmg)
+            account = read_account(os.environ)
+            package(run, account, args.app, args.dmg, args.waiting, args.minutes)
         case "verify":
             verify(run, args.path, args.notarized)
         case "harden":
