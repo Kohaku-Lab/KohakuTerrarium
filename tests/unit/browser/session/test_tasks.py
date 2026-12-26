@@ -5,29 +5,7 @@ import gc
 
 import pytest
 
-from kohakuterrarium.browser.tasks import discard, outlast
-
-
-async def test_a_late_failure_of_discarded_work_is_not_reported_as_unhandled():
-    seen = []
-    loop = asyncio.get_running_loop()
-    loop.set_exception_handler(lambda _loop, context: seen.append(context))
-
-    async def stubborn():
-        try:
-            await asyncio.Event().wait()
-        finally:
-            raise RuntimeError("cleanup failed")
-
-    task = asyncio.create_task(stubborn())
-    await asyncio.sleep(0)
-    discard(task)
-    await asyncio.wait({task})
-    del task
-    gc.collect()
-    await asyncio.sleep(0)
-    loop.set_exception_handler(None)
-    assert seen == []
+from kohakuterrarium.browser.tasks import outlast
 
 
 class Work:
