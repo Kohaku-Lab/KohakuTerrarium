@@ -272,7 +272,7 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
 
             def process() -> int:
                 try:
-                    about = http.get("/api/server-info/diagnostics").json()
+                    about = http.get("/api/catalog/server-info/diagnostics").json()
                 except httpx.HTTPError:
                     return 0
                 return about["daemon"]["pid"]
