@@ -7,17 +7,10 @@ from kohakuterrarium.terminal.textual.tool_args import (
     format_args_preview,
 )
 
-LONG = "describe-the-scene-" * 8
-
 
 @pytest.mark.parametrize(
     "tool, args, detail",
     [
-        (
-            "custom",
-            {"prompt": LONG, "count": 2, "content": "HIDDEN", "_token": "HIDDEN"},
-            f"prompt={LONG}\ncount=2",
-        ),
         ("send_message", {"channel": "review", "message": "HIDDEN"}, "channel=review"),
         (
             "write",

@@ -17,29 +17,28 @@ def _pending(kind: str = "confirm", timeout_s=None, **payload) -> Pending:
     return Pending(event, None, SimpleNamespace(name="probe"))
 
 
-def _rows(pending: Pending, clipped: bool = False) -> list[str]:
-    return [i["value"] for i in pending.dialog(clipped).items]
+def _rows(pending: Pending) -> list[str]:
+    return [i["value"] for i in pending.dialog(False).items]
 
 
 def _options(*ids: str) -> list[dict]:
     return [{"id": i, "label": i.title()} for i in ids]
 
 
-def test_an_approval_without_a_declining_answer_opens_on_later():
-    assert _rows(_pending("card", title="Plan", actions=_options("go", "edit"))) == [
-        LATER,
-        "go",
-        "edit",
-    ]
+DOCS = {"id": "docs", "style": "link"}
 
 
-def test_a_bare_confirm_is_yes_or_no_starting_at_no():
-    assert _rows(_pending(prompt="Sure?")) == ["cancel", "confirm", LATER]
-
-
-def test_link_actions_of_a_card_are_not_answers():
-    actions = [*_options("deny"), {"id": "docs", "style": "link"}]
-    assert _rows(_pending("card", title="T", actions=actions)) == ["deny", LATER]
+@pytest.mark.parametrize(
+    "asked, rows",
+    [
+        ({"kind": "card", "actions": _options("go", "edit")}, [LATER, "go", "edit"]),
+        ({"kind": "card", "actions": [*_options("deny"), DOCS]}, ["deny", LATER]),
+        ({"prompt": "Sure?"}, ["cancel", "confirm", LATER]),
+    ],
+    ids=["no answer declines", "a link is no answer", "yes or no"],
+)
+def test_the_answers_begin_with_one_that_allows_nothing(asked, rows):
+    assert _rows(_pending(**asked)) == rows
 
 
 def test_a_card_of_a_plugin_says_its_fields_too():

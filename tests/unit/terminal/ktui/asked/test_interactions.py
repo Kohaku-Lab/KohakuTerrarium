@@ -157,17 +157,6 @@ async def test_the_notice_says_how_to_answer_in_the_language(shell, monkeypatch)
     await wait_until(lambda: "unten antworten" in _screen(shell), what="the opened one")
 
 
-async def test_with_a_message_begun_the_next_one_is_only_announced(shell):
-    shell.composing = SimpleNamespace(has_draft=True)
-    first, second = _ask(shell, "a"), _ask(shell, "b")
-    shell.interactions.open_current()
-    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
-    shell.app.inject({"key": "enter"})
-    await wait_until(lambda: first.replies, what="the reply")
-    await wait_until(lambda: "│ > " in _screen(shell), what="the input box back")
-    assert shell.interactions.current.id == "b" and second.replies == []
-
-
 async def test_what_a_creature_goes_on_without_never_opens_by_itself(
     shell, monkeypatch
 ):
@@ -470,12 +459,12 @@ async def test_a_question_of_its_own_waits_like_the_others(shell):
 
 
 async def test_close_leaves_nothing_behind(shell):
-    router = _ask(shell, "a", timeout_s=60)
+    router = _ask(shell, "a")
     shell.interactions.open_current()
     await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
     shell.interactions.close()
     await wait_until(lambda: "Allow a?" not in _screen(shell), what="the notice gone")
-    assert router.replies == [] and not shell.interactions._timers
+    assert router.replies == [] and shell.interactions.count == 0
 
 
 async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkeypatch):

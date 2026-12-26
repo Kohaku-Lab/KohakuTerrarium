@@ -1,102 +1,61 @@
-"""Regression tests for dynamic TUI topology refresh."""
+"""The side of the full-screen terminal follows the graph and says what each creature is."""
 
+import asyncio
 from types import SimpleNamespace
 
-from kohakuterrarium.terminal.launch import tabs as engine_cli_tabs
+import pytest
+
+from kohakuterrarium import Terrarium
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.terminal.launch import tabs
+from kohakuterrarium.terminal.textual.app import _safe_id
+from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.terminal.full_terminal import full_terminal, words
+from tests.helpers.waiting import wait_until
 
 
-class _Engine:
-    def __init__(self):
-        graph = SimpleNamespace(creature_ids={"focus"}, channels={})
-        self._topology = SimpleNamespace(
-            creature_to_graph={"focus": "merged"},
-            graphs={"merged": graph},
-        )
-        self._environments = {"merged": object()}
-        self.creature = SimpleNamespace(creature_id="focus")
-
-    async def subscribe(self, _filter):
-        yield object()
-
-    def get_creature(self, creature_id):
-        assert creature_id == "focus"
-        return self.creature
-
-
-class _TUI:
-    def __init__(self):
-        self.tabs = []
-        self.models = []
-        self.identities = []
-
-    def set_terrarium_tabs(self, tabs):
-        self.tabs = tabs
-
-    def update_target_model(self, *args):
-        self.models.append(args)
-
-    def update_target_identity(self, *args):
-        self.identities.append(args)
-
-
-async def test_seed_tab_models_includes_config_identity():
-    agent = SimpleNamespace(
-        llm_identifier=lambda: "provider/model",
-        compact_manager=None,
-    )
+@pytest.mark.parametrize("model", ["provider/model", ""])
+async def test_a_tab_says_the_config_of_its_creature_also_without_a_model(model):
     creature = SimpleNamespace(
         creature_id="worker",
         name="warm-ember",
         config_name="swe",
         config_ref="@kt-biome/creatures/swe",
-        agent=agent,
+        agent=SimpleNamespace(llm_identifier=lambda: model),
     )
-    tui = _TUI()
+    async with full_terminal("focus", "worker") as screen:
+        tabs._seed_tab_models(screen.session, [creature])
+        screen.app.query_one("#chat-tabs").active = f"tab-{_safe_id('worker')}"
+        panel = screen.app.query_one("#session-panel")
+        config = "config: swe (@kt-biome/creatures/swe)"
+        await wait_until(lambda: config in words(panel), timeout=10, what=config)
+        assert ("model: provider/model" in words(panel)) is bool(model)
 
-    engine_cli_tabs._seed_tab_models(tui, [creature])
 
-    assert tui.models == [("worker", "provider/model", 0, 0)]
-    assert tui.identities == [
-        (
-            "worker",
-            "",
-            "warm-ember",
-            "swe",
-            "@kt-biome/creatures/swe",
+async def test_after_a_merge_the_side_is_about_the_new_graph():
+    async with Terrarium() as engine, full_terminal("focus") as screen:
+        for name in ("other", "focus"):
+            await engine.add_creature(
+                AgentConfig(name=name),
+                creature_id=name,
+                llm=ScriptedLLM([]),
+                io="headless",
+            )
+        session, routed = screen.session, {"focus"}
+        following = asyncio.create_task(
+            tabs._refresh_tui_on_topology_change(
+                engine, session, "focus", set(), routed
+            )
         )
-    ]
-
-    creature.agent.llm_identifier = lambda: ""
-    tui.models.clear()
-    tui.identities.clear()
-    engine_cli_tabs._seed_tab_models(tui, [creature])
-    assert tui.models == []
-    assert tui.identities[0][2:] == (
-        "warm-ember",
-        "swe",
-        "@kt-biome/creatures/swe",
-    )
-
-
-async def test_refresh_follows_focus_creature_after_graph_merge(monkeypatch):
-    engine = _Engine()
-    tui = _TUI()
-    seen = []
-    monkeypatch.setattr(engine_cli_tabs, "_seed_tab_models", lambda *_args: None)
-    monkeypatch.setattr(engine_cli_tabs, "_wire_new_channels", lambda *_args: None)
-    monkeypatch.setattr(
-        engine_cli_tabs,
-        "_update_terrarium_panel",
-        lambda _tui, _creatures, env, focus: seen.append((env, focus)),
-    )
-
-    await engine_cli_tabs._refresh_tui_on_topology_change(
-        engine,
-        tui,
-        "focus",
-        set(),
-        {"focus"},
-    )
-
-    assert tui.tabs == ["focus"]
-    assert seen == [(engine._environments["merged"], "focus")]
+        await asyncio.sleep(0)
+        await engine.connect("other", "focus", channel="talk")
+        panel = screen.app.query_one("#terrarium-panel")
+        await wait_until(
+            lambda: all(name in words(panel) for name in ("other", "talk")),
+            timeout=10,
+            what="the other creature and the channel",
+        )
+        assert "focus" not in words(panel)
+        assert screen.app.query(f"#chat-{_safe_id('other')}")
+        following.cancel()
+        await following
