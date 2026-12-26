@@ -19,6 +19,16 @@ def files_of(folders: list[Path], without: list[Path]) -> list[Path]:
     return sorted(file for file in found if not left_out & {file, *file.parents})
 
 
+def reads(file: Path, folders: list[str]) -> bool:
+    """Whether a test, or a module beside it, names a file or folder of ``folders``.
+
+    One that means another folder of that name is taken too.
+    """
+    named = re.compile(rf"""["'](?:{"|".join(map(re.escape, folders))})["'/]""")
+    beside = [one for one in file.parent.glob("*.py") if one.name[:5] != "test_"]
+    return any(named.search(one.read_text("utf-8")) for one in (file, *beside))
+
+
 def weight(file: Path) -> int:
     factor = max(WEIGHTS.get(name, 1) for name in file.parts)
     return file.stat().st_size * factor
@@ -49,12 +59,20 @@ def main() -> None:
     parser.add_argument("folders", type=Path, nargs="+")
     parser.add_argument("--without", type=Path, nargs="+", default=[])
     parser.add_argument(
+        "--reading",
+        nargs="+",
+        metavar="FOLDER",
+        help="Only tests that read one of them.",
+    )
+    parser.add_argument(
         "--to", type=Path, required=True, help="The list; pytest reads it as @FILE."
     )
     args = parser.parse_args()
 
     number, count = args.part
     files = files_of(args.folders, args.without)
+    if args.reading:
+        files = [file for file in files if reads(file, args.reading)]
     mine = split(files, count)[number - 1]
     if not mine:
         parser.error(f"part {number} of {count} has none of the {len(files)} files")
