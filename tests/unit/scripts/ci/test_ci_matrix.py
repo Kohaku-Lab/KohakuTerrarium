@@ -12,24 +12,44 @@ ROOT = Path(__file__).resolve().parents[4]
 ci_matrix = load_script("scripts/ci_matrix.py")
 
 
-def _versions(event: str, system: str) -> list[str]:
-    cells = ci_matrix.python_cells(event)
-    return sorted({cell["python-version"] for cell in cells if cell["os"] == system})
+def _versions(event: str, changed: list[str] | None = None) -> dict[str, list[str]]:
+    found: dict[str, set[str]] = {}
+    for cell in ci_matrix.python_cells(event, changed):
+        found.setdefault(cell["os"], set()).add(cell["python-version"])
+    return {system: sorted(versions) for system, versions in found.items()}
+
+
+EVERY = ["3.12", "3.13", "3.14"]
+WINDOWS = ["3.12", "3.13"]
 
 
 @pytest.mark.parametrize(
-    ("event", "macos"),
+    ("event", "changed", "windows", "linux", "macos"),
     [
-        ("pull_request", ["3.13"]),
-        ("push", ["3.13"]),
-        ("schedule", ["3.12", "3.13", "3.14"]),
-        ("workflow_dispatch", ["3.12", "3.13", "3.14"]),
+        ("push", ["src/a.py", "tests/helpers/a.py", ""], ["3.13"], ["3.13"], ["3.13"]),
+        ("pull_request", ["tests/conftest.py"], ["3.13"], ["3.13"], ["3.13"]),
+        ("push", ["src/a.py", "pyproject.toml"], WINDOWS, EVERY, ["3.13"]),
+        ("push", ["scripts/ci_parts.py"], WINDOWS, EVERY, ["3.13"]),
+        ("push", [".github/workflows/ci.yml"], WINDOWS, EVERY, ["3.13"]),
+        ("push", None, WINDOWS, EVERY, ["3.13"]),
+        ("schedule", None, WINDOWS, EVERY, EVERY),
+        ("workflow_dispatch", None, WINDOWS, EVERY, EVERY),
     ],
 )
-def test_only_full_runs_take_every_macos_version(event, macos):
-    assert _versions(event, "macos-latest") == macos
-    assert _versions(event, "ubuntu-latest") == ["3.12", "3.13", "3.14"]
-    assert _versions(event, "windows-latest") == ["3.12", "3.13"]
+def test_every_system_is_there_and_every_python_in_a_full_run(
+    event, changed, windows, linux, macos
+):
+    assert _versions(event, changed) == {
+        "windows-latest": windows,
+        "ubuntu-latest": linux,
+        "macos-latest": macos,
+    }
+
+
+def test_the_first_twenty_jobs_have_every_system():
+    """GitHub gives an organisation twenty at once."""
+    first = ci_matrix.python_cells("schedule")[:20]
+    assert {cell["os"] for cell in first} == set(ci_matrix.PARTS)
 
 
 @pytest.mark.parametrize(

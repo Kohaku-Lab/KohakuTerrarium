@@ -7,10 +7,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # The full macOS matrix. Ends before the 05:00 check of auto-patch-release.yml,
-  # which reads the newest run of the commit.
+  # Every system with every Python, twice a night. GitHub starts them up to six hours
+  # late, and auto-patch-release.yml reads the newest one that is over at 05:00.
   schedule:
-    - cron: "23 1 * * *"
+    - cron: "23 17 * * *"
+    - cron: "23 21 * * *"
   workflow_dispatch:
     inputs:
       mac:
@@ -29,8 +30,8 @@ permissions:
   pull-requests: read
 
 jobs:
-  # One macOS test job on pull requests and main, all of them on the schedule. What
-  # changes only the docs, the website or the drawings runs what reads them, and
+  # One Python for each system on pull requests and main, all of them on the schedule.
+  # What changes only the docs, the website or the drawings runs what reads them, and
   # nothing of that for a push that is not the newest one; see scripts/ci_matrix.py.
   plan:
     runs-on: ubuntu-latest
@@ -203,6 +204,33 @@ jobs:
           path: test-times/
           overwrite: true
           retention-days: 30
+
+  # What a push, which has one version, cannot see; after some weeks these lists say
+  # whether that is enough.
+  versions:
+    needs: [plan, test]
+    if: ${{ !cancelled() && !inputs.mac && github.event_name == 'schedule' && needs.plan.outputs.runs == 'everything' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-times-*-latest-*
+          path: test-times
+      - name: List the tests that one Python alone failed
+        run: >-
+          python scripts/ci_versions.py test-times
+          --date "$(date -u +%F)"
+          --summary "${GITHUB_STEP_SUMMARY}"
+          --to one-python.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: one-python
+          path: one-python.jsonl
+          retention-days: 90
 
   test-browser:
     needs: [plan]

@@ -1,7 +1,8 @@
 """Choose the systems, Python versions and optional jobs of one CI run.
 
-GitHub gives an organisation few macOS runners at a time, so a pull request or
-a push to main takes one macOS test job, and the scheduled run takes them all.
+A pull request or a push to main runs every test on each system with one Python; the
+scheduled runs and those by hand take every version. GitHub gives an organisation few
+macOS runners at a time, so the other versions on macOS come with these alone.
 A pull request takes the website job only when it can change the website. What changes
 the docs, the website and the drawings alone takes only the jobs that read them.
 The choices are printed as GitHub Actions outputs.
@@ -12,7 +13,9 @@ import json
 from pathlib import Path
 
 PYTHONS = ("3.12", "3.13", "3.14")
-MACOS_DEFAULT_PYTHON = "3.13"
+MAIN_PYTHON = "3.13"
+# pythonnet (the pywebview Windows backend) has no 3.14 wheel.
+NO_WHEEL = ("windows-latest", "3.14")
 # How many jobs share the tests of one Python version, so that each ends in about
 # eight minutes; see scripts/ci_parts.py.
 PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
@@ -34,23 +37,32 @@ SITE_PATHS = (
     "src/kohakuterrarium-frontend/src/state/sessions/members/",
     *CI_PATHS,
 )
+# What a version of Python can answer otherwise than the next: how CI installs and
+# tests, and which packages.
+EVERY_PYTHON_PATHS = (*CI_PATHS, ".github/actions/", "scripts/ci_", "pyproject.toml")
 # What these hold runs nowhere in KT; the tests that read it are found by
 # scripts/ci_parts.py.
 BESIDE_THE_CODE = ("docs/", "site/", "art/")
 
 
-def python_cells(event: str) -> list[dict[str, str]]:
+def python_cells(event: str, changed: list[str] | None = None) -> list[dict[str, str]]:
     """Return the ``{os, python-version, part}`` cells of the test job.
 
-    GitHub runs 20 jobs of an organisation at once and takes the first ones first, so
-    every system comes before the other versions of Python.
+    Every system runs every test, on ``MAIN_PYTHON``. The other versions come with a full
+    run, and but for macOS with a change that can matter to them. GitHub runs 20 jobs of an
+    organisation at once and takes the first ones first, so they come last.
     """
-    cells = [("ubuntu-latest", "3.13"), ("windows-latest", "3.13")]
-    macos = PYTHONS if event in FULL_EVENTS else (MACOS_DEFAULT_PYTHON,)
-    cells += [("macos-latest", version) for version in macos]
-    # pythonnet (the pywebview Windows backend) has no 3.14 wheel.
-    cells += [("windows-latest", "3.12")]
-    cells += [("ubuntu-latest", version) for version in PYTHONS if version != "3.13"]
+    others = [version for version in PYTHONS if version != MAIN_PYTHON]
+    cells = [(system, MAIN_PYTHON) for system in PARTS]
+    if event in FULL_EVENTS:
+        cells += [("macos-latest", version) for version in others]
+    if event in FULL_EVENTS or changed is None or _names(changed, EVERY_PYTHON_PATHS):
+        cells += [
+            (system, version)
+            for system in ("windows-latest", "ubuntu-latest")
+            for version in others
+            if (system, version) != NO_WHEEL
+        ]
     return [
         {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}
         for os, version in cells
@@ -66,6 +78,10 @@ def touches(event: str, changed: list[str] | None, paths: tuple[str, ...]) -> bo
     """
     if event != "pull_request" or changed is None:
         return True
+    return _names(changed, paths)
+
+
+def _names(changed: list[str], paths: tuple[str, ...]) -> bool:
     return any(path.startswith(paths) for path in changed)
 
 
@@ -113,7 +129,7 @@ def main() -> None:
     runs = what_runs(args.event, changed, args.superseded)
     outputs = {
         "runs": runs,
-        "tests": python_cells(args.event),
+        "tests": python_cells(args.event, changed),
         "shells": shell_systems(args.event, changed),
         "site": runs != "nothing" and touches(args.event, changed, SITE_PATHS),
     }

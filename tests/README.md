@@ -137,9 +137,11 @@ and reads the full-screen TUI and the inline CLI of `kt run` and `kt resume`
 the other `kt` commands in the test process and returns what they print
 (`tests/integration/models/test_settings.py`).
 
-**CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
-run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
-3.13 for pull requests and `main`, on every version in the daily run).
+**CI policy (`.github/workflows/ci.yml`).** A push and a pull request run the whole unit
+and integration tiers on Linux, Windows and macOS, each with Python 3.13. The two nightly
+runs and a run by hand add 3.12 and 3.14 (Windows 3.12 alone), and so does, but for macOS, a
+change of `pyproject.toml` or of how CI works. What one version alone fails at night stands on
+the page of that run and in its artifact `one-python`.
 Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)`);
 `scripts/ci_parts.py` puts every test file into one part by its size, and
 `PARTS` in `scripts/ci_matrix.py` says how many there are.
