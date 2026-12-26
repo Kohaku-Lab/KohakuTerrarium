@@ -16,11 +16,14 @@ from kohakuterrarium.api.push.items import (
     GIVEN,
     NOW,
     TOLD,
+    UNEXPECTED,
     WAITS,
     Item,
 )
 from kohakuterrarium.utils.wording.plain import plain_text
 
+# How the texts begin that say what cut a turn off.
+_CUT_OFF = {CUT_OFF: "cutOff", CRASHED: "crashed", UNEXPECTED: "ended"}
 # The texts a page gives, and how long one may be.
 WORDS = (
     "waitingTitle",
@@ -31,6 +34,8 @@ WORDS = (
     "cutOffMany",
     "crashedBody",
     "crashedMany",
+    "endedBody",
+    "endedMany",
     "completedTitle",
     "completedBody",
     "completedBodySummary",
@@ -93,11 +98,8 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         word = "givenPearl" if item.how == "pearl" else "givenSession"
         # A device of before has no words for it.
         return _say(device, word, name=name) or name, copy
-    if item.how in (CUT_OFF, CRASHED):
-        one, many = ("cutOffBody", "cutOffMany")
-        if item.how == CRASHED:
-            one, many = ("crashedBody", "crashedMany")
-        word = many if item.more else one
+    if item.how in _CUT_OFF:
+        word = _CUT_OFF[item.how] + ("Many" if item.more else "Body")
         # A device of before has no words for it.
         text = _say(device, word, target=target, n=str(item.more + 1))
         text = text or _say(device, "waitingBody", target=target)

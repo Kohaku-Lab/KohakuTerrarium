@@ -351,10 +351,14 @@ class Machines:
         """Plug the cable in once the desk ended the answer."""
         wait_until_sync(lambda: _has_all(self.desk), what="all steps", timeout=60)
         if restarted:
-            self.worker.kill()
-            self.worker = self.desk.start(*self._join)
+            self.start_anew()
         self.cable.plugged = True
         wait_until_sync(self.connected, what="the desk", timeout=90)
+
+    def start_anew(self) -> None:
+        """End the process of the desk by force, and start another one."""
+        self.worker.kill()
+        self.worker = self.desk.start(*self._join)
 
     def come_back(self, *, restarted: bool = False) -> dict:
         """Have the desk back after the user resumed elsewhere; the line about it."""
@@ -475,6 +479,23 @@ def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, n
             what="the next answer",
         )
         assert chat.shown()[:-2] == (here if again else whole)
+
+
+def test_the_turn_of_a_machine_that_was_killed_waits_for_the_user(tmp_path):
+    with _in_the_middle_of_an_answer(tmp_path) as both:
+        server, chat = both.server, both.chat
+        # Its own file may lack the last rows, which only the host has then.
+        both.start_anew()
+        both.cable.plugged = True
+
+        def left_open() -> list[dict]:
+            [row] = server.get("/api/sessions/open")
+            return row["cut_off"]
+
+        wait_until_sync(left_open, what="the turn that was cut off", timeout=90)
+        [cut] = left_open()
+        assert (cut["creatures"], cut["unexpected"]) == (["bay"], True)
+        assert not cut["crashed"] and "".join(STEPS) not in chat.shown()
 
 
 def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
