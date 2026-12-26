@@ -5,6 +5,8 @@
     <string name="host_late">KohakuTerrarium을 시작하는 중… 평소보다 오래 걸립니다.</string>
     <string name="host_down">이 휴대폰의 KohakuTerrarium이 멈췄습니다. 앱을 나갔다가 다시 열어 주세요.</string>
     <string name="host_pages">이 휴대폰은 16KB 메모리 페이지를 사용하고 있어 Android 15에서는 KohakuTerrarium을 실행할 수 없습니다. 개발자 옵션에서 “16KB 페이지 크기로 부팅”을 끄거나 휴대폰을 Android 16으로 업데이트해 주세요.</string>
+    <string name="browser_old">이 휴대폰의 “%1$s”이(가) 너무 오래되어 KohakuTerrarium을 표시할 수 없습니다. 스토어에서 업데이트한 다음 KohakuTerrarium을 다시 열어 주세요.</string>
+    <string name="browser_update">%1$s 업데이트</string>
     <string name="computer_connecting">%1$s에 연결하는 중…</string>
     <string name="computer_lost">%1$s이(가) 응답하지 않습니다.</string>
     <string name="computer_open">%1$s 열기</string>
