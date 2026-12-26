@@ -4217,6 +4217,7 @@ class TestCoreIntegration:
             )
             new_dir = agent_path / "subtree"
             new_dir.mkdir()
+            store.meta["last_active"] = ""
             resolved = agent.workspace.set(new_dir)
             assert resolved == str(new_dir.resolve())
             # The switch took on the executor — every fresh ToolContext
@@ -4224,8 +4225,9 @@ class TestCoreIntegration:
             assert str(agent.executor._working_dir) == str(new_dir.resolve())
             assert agent.workspace.get() == str(new_dir.resolve())
             # The session store's meta picked up the new pwd so resume
-            # restores the latest cwd.
+            # restores the latest cwd; the session counts as used now.
             assert store.meta["pwd"] == str(new_dir.resolve())
+            assert store.meta["last_active"]
             # A non-existent path is rejected before any state changes.
             with pytest.raises(ValueError):
                 agent.workspace.set(agent_path / "does-not-exist")
