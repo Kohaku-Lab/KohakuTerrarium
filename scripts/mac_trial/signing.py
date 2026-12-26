@@ -1,8 +1,11 @@
-"""Signs a small app with a certificate made for this run, and leaves nothing of it.
+"""Signs a small app with certificates made for this run, and leaves nothing of them.
 
 It drives ``packaging/desktop/macos/signing.py`` as the release does, with the real tools of
 macOS. Two things are not real, because they need an account of Apple's: the notary, which
-is answered here, and that macOS trusts the certificate.
+is answered here, and that macOS trusts the certificate. It stands below an intermediate
+and a root, as one of Apple's does; both are given to ``signing.py`` in the place of
+Apple's intermediates, because this root is not one that macOS knows. Without them signing
+must end at once, and say why.
 
 ``--stay`` stops in the middle of signing, with the certificate and the key on the disk,
 until somebody ends it: to try what is left after a job that was cut off.
@@ -10,6 +13,7 @@ until somebody ends it: to try what is left after a job that was cut off.
 
 import argparse
 import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -28,12 +32,16 @@ REPOSITORY = Path(__file__).parents[2]
 SIGNING = REPOSITORY / "packaging" / "desktop" / "macos" / "signing.py"
 OPENSSL = "/usr/bin/openssl"
 NAME = "Developer ID Application: Trial (ABCDE12345)"
-REQUEST = f"""[req]
+REQUEST = """[req]
 distinguished_name = name
-x509_extensions = use
 prompt = no
 [name]
-CN = {NAME}
+CN = {name}
+OU = {unit}
+[above]
+basicConstraints = critical, CA:true
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
 [use]
 basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature
@@ -59,22 +67,39 @@ def tool(*command: object) -> str:
     return done.stdout
 
 
-def account() -> dict[str, str]:
-    """Secrets of the form the release has, worth nothing."""
-    with tempfile.TemporaryDirectory() as folder:
-        request, key, pem, p12 = (Path(folder) / n for n in ("r", "k", "c", "p"))
-        request.write_text(REQUEST)
-        made = ("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2")
-        tool(OPENSSL, *made, "-config", request, "-keyout", key, "-out", pem)
-        packed = ("pkcs12", "-export", "-inkey", key, "-in", pem, "-out", p12)
-        tool(OPENSSL, *packed, "-passout", "pass:trial")
-        return {
-            "APPLE_CERTIFICATE_P12": base64.b64encode(p12.read_bytes()).decode(),
-            "APPLE_CERTIFICATE_PASSWORD": "trial",
-            "APPLE_API_KEY_P8": key.read_text().strip(),
-            "APPLE_API_KEY_ID": "TRIAL",
-            "APPLE_API_ISSUER_ID": "trial",
-        }
+def issue(folder: Path, name: str, common: str, above: str, use: str) -> None:
+    """Write ``name.key`` and ``name.pem``, signed by ``above``, or by itself without one."""
+    request, key, asked = (folder / f"{name}.{end}" for end in ("cnf", "key", "csr"))
+    request.write_text(REQUEST.format(name=common, unit=name))
+    new = ("req", "-new", "-newkey", "rsa:2048", "-nodes")
+    tool(OPENSSL, *new, "-config", request, "-keyout", key, "-out", asked)
+    by = ("-signkey", key)
+    if above:
+        by = ("-CA", folder / f"{above}.pem", "-CAkey", folder / f"{above}.key")
+        by += ("-CAcreateserial",)
+    signed = ("x509", "-req", "-days", "2", "-in", asked, *by, "-extfile", request)
+    tool(OPENSSL, *signed, "-extensions", use, "-out", folder / f"{name}.pem")
+
+
+def account(folder: Path) -> dict[str, str]:
+    """Secrets of the form the release has, worth nothing; the chain stays in ``folder``."""
+    issue(folder, "root", "Trial Root", "", "above")
+    issue(folder, "intermediate", "Trial Intermediate", "root", "above")
+    issue(folder, "leaf", NAME, "intermediate", "use")
+    key, pem, p12 = (folder / name for name in ("leaf.key", "leaf.pem", "leaf.p12"))
+    packed = ("pkcs12", "-export", "-inkey", key, "-in", pem, "-out", p12)
+    tool(OPENSSL, *packed, "-passout", "pass:trial")
+    signing.INTERMEDIATES = {
+        path: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in (folder / "intermediate.pem", folder / "root.pem")
+    }
+    return {
+        "APPLE_CERTIFICATE_P12": base64.b64encode(p12.read_bytes()).decode(),
+        "APPLE_CERTIFICATE_PASSWORD": "trial",
+        "APPLE_API_KEY_P8": key.read_text().strip(),
+        "APPLE_API_KEY_ID": "TRIAL",
+        "APPLE_API_ISSUER_ID": "trial",
+    }
 
 
 def small_app(folder: Path) -> Path:
@@ -128,6 +153,23 @@ def package(folder: Path) -> None:
         assert re.search("^Timestamp=", done.stderr, re.M), done.stderr
 
 
+def without_the_intermediate(folder: Path) -> None:
+    """What a new Mac has: signing ends before the first file, and says what is missing."""
+    chain = signing.INTERMEDIATES
+    for given in ({}, dict(list(chain.items())[1:])):
+        signing.INTERMEDIATES = given
+        try:
+            package(folder)
+        except signing.SigningError as error:
+            assert "nothing was signed" in str(error), error
+            assert "Trial Intermediate" in str(error), error
+        else:
+            raise AssertionError("it signed without the certificate above its own")
+        assert left() == [], left()
+    signing.INTERMEDIATES = chain
+    print("[trial] without the intermediate nothing is signed, and the reason is named")
+
+
 def cut_off() -> None:
     """A build that is killed in the middle leaves its keys, and ``clean`` takes them away."""
     command = [sys.executable, __file__, "--stay"]
@@ -149,16 +191,19 @@ def main() -> int:
     parser.add_argument("--stay", action="store_true")
     args = parser.parse_args()
     only_on_a_runner()
-    os.environ.update(account())
+    listed = signing.listed_keychains(tool_run)
     with tempfile.TemporaryDirectory() as folder:
+        os.environ.update(account(Path(folder)))
         if args.stay:
             os.environ["KT_TRIAL_STAY"] = "1"
             package(Path(folder))
             return 1
         package(Path(folder))
-    assert left() == [], left()
-    print("[trial] signed with a throwaway certificate, and nothing is left of it")
+        assert left() == [], left()
+        print("[trial] signed with a throwaway certificate, and nothing is left of it")
+        without_the_intermediate(Path(folder))
     cut_off()
+    assert signing.listed_keychains(tool_run) == listed, "the list of keychains changed"
     return 0
 
 

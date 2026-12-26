@@ -1,2 +1,4 @@
 # Text files are stored and checked out with LF on every platform.
 * text=auto eol=lf
+# Certificates as Apple publishes them; signing.py knows their SHA-256.
+*.cer binary

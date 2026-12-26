@@ -7,9 +7,11 @@ Apple's refuses.
 
 import base64
 import json
+import os
 import plistlib
 import struct
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -64,6 +66,7 @@ class Mac:
         self.submissions = 0
         self.keys_seen: list[Path] = []
         self.fail: str = ""
+        self.inside: set[str] = set()
 
     def __call__(self, command):
         name = Path(command[0]).name
@@ -97,6 +100,11 @@ class Mac:
     # the tools
 
     def codesign(self, words):
+        if words[-1].endswith("small.txt"):
+            # The certificate of a new Mac: nothing between it and Apple's root.
+            if "DeveloperIDG2CA.cer" not in self.inside:
+                return 1, "Warning: unable to build chain to self-signed root"
+            return 0, ""
         if "--verify" in words:
             app = Path(words[-1])
             unsigned = [p for p in self.code_in(app) if p not in self.signatures]
@@ -132,6 +140,8 @@ class Mac:
         match words[0]:
             case "create-keychain":
                 self.keychains.add(words[-1])
+            case "import":
+                self.inside.add(Path(words[1]).name)
             case "delete-keychain":
                 self.keychains.discard(words[-1])
             case "list-keychains" if "-s" in words:
@@ -147,6 +157,8 @@ class Mac:
         return 0, ""
 
     def openssl(self, words):
+        if "-issuer" in words:
+            return 0, "issuer=CN=Developer ID Certification Authority, OU=G2\n"
         return 0, "notAfter=Dec 23 00:00:00 2027 GMT\n"
 
     def ditto(self, words):
@@ -297,6 +309,34 @@ def test_an_unusable_certificate_is_explained_and_removed(monkeypatch, app, mac,
     with pytest.raises(signing.SigningError, match=names):
         package(monkeypatch, mac, app, SECRETS | API)
     assert mac.keychains == {"/login.keychain-db"}
+
+
+def test_a_certificate_without_the_one_above_it_has_a_name(monkeypatch, app):
+    """A new Mac does not have Apple's, and codesign alone says errSecInternalComponent."""
+    files = dict(signing.INTERMEDIATES)
+    monkeypatch.setattr(signing, "INTERMEDIATES", {})
+    mac = Mac()
+    with pytest.raises(signing.SigningError, match="nothing was signed.*OU=G2") as said:
+        package(monkeypatch, mac, app, SECRETS | API)
+    assert "unable to build chain" in str(said.value)
+    assert not mac.signatures and mac.keychains == {"/login.keychain-db"}
+
+    other = {path: "0" * 64 for path in files}
+    monkeypatch.setattr(signing, "INTERMEDIATES", other)
+    with pytest.raises(signing.SigningError, match="is not the certificate that Apple"):
+        package(monkeypatch, Mac(), app, SECRETS | API)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="accounts of POSIX")
+@pytest.mark.parametrize("tool", ["security", "codesign"])
+def test_macos_is_asked_in_the_home_of_the_account(monkeypatch, tmp_path, tool):
+    """Its service reads the keychains of the account, whatever HOME a runner sets."""
+    (tmp_path / tool).write_text("#!/bin/sh\necho $HOME\n")
+    (tmp_path / tool).chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    monkeypatch.setenv("HOME", str(tmp_path / "of the runner"))
+    said = signing.run_tool([tool]).stdout.strip()
+    assert said == signing.pwd.getpwuid(os.getuid()).pw_dir
 
 
 def test_what_a_build_that_was_cut_off_left_is_removed(monkeypatch, tmp_path):

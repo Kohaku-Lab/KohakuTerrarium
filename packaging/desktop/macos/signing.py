@@ -27,6 +27,7 @@ Usage::
 import argparse
 import base64
 import binascii
+import hashlib
 import json
 import os
 import plistlib
@@ -43,6 +44,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+try:
+    import pwd
+except ImportError:  # Windows, where the tests drive a model of the Mac's tools
+    pwd = None
+
 HERE = Path(__file__).resolve().parent
 APP_ENTITLEMENTS = HERE / "app.entitlements"
 PYTHON_ENTITLEMENTS = HERE / "python.entitlements"
@@ -50,6 +56,14 @@ APP_ID = "com.kohaku.terrarium"
 PYTHON_BIN = Path("Contents", "Resources", "python", "bin")
 
 CERTIFICATE_KIND = "Developer ID Application"
+# Apple's certificates between a Developer ID and Apple's root, which macOS has itself, from
+# https://www.apple.com/certificateauthority/ with their SHA-256. A new Mac does not have them.
+INTERMEDIATES = {
+    HERE
+    / "apple/DeveloperIDCA.cer": "7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f",
+    HERE
+    / "apple/DeveloperIDG2CA.cer": "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a",
+}
 CERTIFICATE = ("APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD")
 API_KEY = ("APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID")
 APPLE_ACCOUNT = ("APPLE_ID", "APPLE_APP_PASSWORD", "APPLE_TEAM_ID")
@@ -69,7 +83,12 @@ class SigningError(Exception):
 
 
 def run_tool(command: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(command, capture_output=True, text=True)
+    env = dict(os.environ)
+    if command[0] in ("security", "codesign"):
+        # The service of macOS that looks for the chain of a certificate reads the list of
+        # keychains in the home of the account, also where HOME names another folder.
+        env["HOME"] = pwd.getpwuid(os.getuid()).pw_dir
+    return subprocess.run(command, capture_output=True, text=True, env=env)
 
 
 def checked(run: Run, command: list[str], doing: str) -> str:
@@ -291,6 +310,44 @@ def find_identity(run: Run, keychain: Path) -> str:
     )
 
 
+def import_intermediates(run: Run, keychain: Path) -> None:
+    """Put Apple's intermediate certificates beside ours, before a file that may hold them too."""
+    for path, digest in INTERMEDIATES.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise SigningError(
+                f"{path.name} is not the certificate that Apple published"
+            )
+        checked(
+            run,
+            ["security", "import", str(path), "-k", str(keychain)],
+            f"importing {path.name}",
+        )
+
+
+def try_to_sign(signer: Signer, scratch: Path) -> None:
+    """Sign a small file before anything else, so that what is missing has a name.
+
+    ``security`` calls a certificate valid whose chain ``codesign`` cannot build.
+    """
+    small = scratch / "small.txt"
+    small.write_text("small", encoding="ascii")
+    command = ["codesign", "--force", "--sign", signer.identity, "--timestamp=none"]
+    done = signer.run([*command, "--keychain", str(signer.keychain), str(small)])
+    said = f"{done.stdout or ''}\n{done.stderr or ''}".strip()
+    if done.returncode == 0:
+        return
+    if "unable to build chain" in said:
+        read = ["openssl", "x509", "-in", str(scratch / "certificate.pem"), "-noout"]
+        issuer = (signer.run([*read, "-issuer"]).stdout or "").strip()
+        raise SigningError(
+            "nothing was signed: macOS finds no way from the certificate to a root it knows. "
+            f"The certificate above it is missing or not found ({issuer})\n{said}"
+        )
+    raise SigningError(
+        f"nothing was signed: codesign cannot use the certificate\n{said}"
+    )
+
+
 def warn_before_expiry(run: Run, keychain: Path, scratch: Path) -> None:
     """Say so in the log when the certificate ends within ``RENEW_WITHIN``."""
     pem = scratch / "certificate.pem"
@@ -342,6 +399,7 @@ def developer_id(run: Run, account: Account) -> Iterator[Signer]:
         try:
             security("set-keychain-settings", "-u", "-t", "21600", str(keychain))
             security("unlock-keychain", "-p", lock, str(keychain))
+            import_intermediates(run, keychain)
             security(
                 *("import", str(p12), "-f", "pkcs12", "-P", account.password),
                 *("-T", "/usr/bin/codesign", "-k", str(keychain)),
@@ -354,7 +412,9 @@ def developer_id(run: Run, account: Account) -> Iterator[Signer]:
             security("list-keychains", "-d", "user", "-s", *before, str(keychain))
             identity = find_identity(run, keychain)
             warn_before_expiry(run, keychain, scratch)
-            yield Signer(run, identity, keychain, hardened=True)
+            signer = Signer(run, identity, keychain, hardened=True)
+            try_to_sign(signer, scratch)
+            yield signer
         finally:
             run(["security", "list-keychains", "-d", "user", "-s", *before])
             run(["security", "delete-keychain", str(keychain)])
