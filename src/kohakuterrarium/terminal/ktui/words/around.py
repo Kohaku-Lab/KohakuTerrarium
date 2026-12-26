@@ -1276,12 +1276,12 @@ WORDS = {
         "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
         "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     ),
-    "Computer and browser": (
-        "電腦和瀏覽器",
-        "电脑和浏览器",
-        "コンピューターとブラウザー",
-        "컴퓨터와 브라우저",
-        "Computer und Browser",
+    "Settings for computer and browser": (
+        "電腦和瀏覽器的設定",
+        "电脑和浏览器的设置",
+        "コンピューターとブラウザーの設定",
+        "컴퓨터와 브라우저 설정",
+        "Einstellungen für Computer und Browser",
     ),
     "Library": (
         "資源庫",

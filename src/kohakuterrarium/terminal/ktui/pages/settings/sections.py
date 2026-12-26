@@ -47,6 +47,7 @@ from kohakuterrarium.terminal.ktui.settings.kept import (
     SPAWNING,
     SUMMARIES,
 )
+from kohakuterrarium.terminal.ktui.settings.settings import SESSION_MODEL
 from kohakuterrarium.terminal.ktui.shell.attach import shown_folder
 from kohakuterrarium.terminal.ktui.words import say
 
@@ -120,6 +121,7 @@ class Section:
     """``listed`` is its group in the ``/config`` list (inline), empty when it has none there.
     ``words`` find it too. ``here``: it is about this computer also when the session runs in
     the KT of another.
+    ``alone``: what it is called where its group does not stand above it, when ``title`` says too little there.
     ``whose``: it belongs to one creature. ``seen`` returns what tells that it has to be read
     again though nothing on the page changed it."""
 
@@ -132,6 +134,7 @@ class Section:
     whose: bool = False
     here: bool = False
     words: str = ""
+    alone: str = ""
     seen: Callable[[Source, "Entry"], Any] = lambda source, entry: None
 
 
@@ -363,7 +366,7 @@ def _listed(items: list[dict]) -> list[Row]:
 
 def _models(source: Source, entry: "Entry") -> Reading:
     settings = source.shell.settings
-    used = [i for i in settings.items_of(MODELS) if i["value"] != "model:session"]
+    used = [i for i in settings.items_of(MODELS) if i["value"] != SESSION_MODEL]
     rows = [
         *_listed(used),
         Row(say("Your models"), head=True),
@@ -514,6 +517,7 @@ SECTIONS = (
         _models,
         listed="models",
         here=True,
+        alone="Default and added models",
     ),
     Section(
         PROVIDERS,

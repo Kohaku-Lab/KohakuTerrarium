@@ -92,6 +92,8 @@ WRITERS = {
 }
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
+# the setting that is about one creature among those of the models
+SESSION_MODEL = "model:session"
 # what else is about the whole KT: its command, its name, what it is
 AROUND = (
     ("usage", "Usage", "all sessions, and what is left of subscriptions"),
@@ -234,7 +236,7 @@ class Settings:
             {
                 "label": say("Session model"),
                 "detail": self.shell.models.called(entry.view.usage.model) or "?",
-                "value": "model:session",
+                "value": SESSION_MODEL,
                 "group": "models",
             },
             {
@@ -253,9 +255,11 @@ class Settings:
         if told := self.shell.kept.now(DRAWING):
             items.append(
                 {
-                    "label": say("Model for pictures"),
+                    "label": say("Default model for pictures"),
                     "detail": default_words(told),
                     "value": "model:pictures",
+                    # the name it has on the web page
+                    "words": say("Model for pictures"),
                     "group": "models",
                 }
             )
