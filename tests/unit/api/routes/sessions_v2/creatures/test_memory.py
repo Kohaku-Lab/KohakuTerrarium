@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.api.routes.sessions_v2.creatures.memory`."""
+"""The notes of a creature over HTTP: in the session, kept, and of its team."""
 
 import httpx
 import pytest

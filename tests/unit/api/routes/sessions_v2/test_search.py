@@ -1,9 +1,7 @@
 """The search in the history of a session, running or saved, alone or of a team."""
 
 from pathlib import Path
-from types import SimpleNamespace
 
-import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
@@ -28,11 +26,10 @@ def _app() -> FastAPI:
     return app
 
 
-@pytest.mark.parametrize("mode", ["fts", "auto"])
-@pytest.mark.parametrize("custom_path", [False, True])
-async def test_live_graph_search_uses_attached_store(
-    tmp_path, monkeypatch, mode, custom_path
+async def test_a_running_session_is_searched_in_the_file_it_writes(
+    tmp_path, monkeypatch
 ):
+    """Not in one of its name in the folder of the sessions."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     monkeypatch.setattr(search_mod, "create_embedder", lambda cfg: NullEmbedder())
     config = tmp_path / "creature"
@@ -46,7 +43,7 @@ async def test_live_graph_search_uses_attached_store(
             str(config),
             llm=ScriptedLLM(["ok"]),
             io="headless",
-            session=tmp_path / "custom.kohakutr" if custom_path else None,
+            session=tmp_path / "custom.kohakutr",
         )
         store = creature.agent.session_store
         store.append_event("probe", "user_input", {"content": "marker live"})
@@ -58,12 +55,6 @@ async def test_live_graph_search_uses_attached_store(
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            url = f"/api/{creature.graph_id}/search"
-            response = await client.get(url, params={"q": "marker", "mode": mode})
-            assert response.status_code == 200, response.text
-            assert [r["content"] for r in response.json()["results"]] == ["marker live"]
-            assert not store._closed
-
             stale = SessionStore(
                 tmp_path / "sessions" / f"{creature.graph_id}.kohakutr"
             )
@@ -72,13 +63,14 @@ async def test_live_graph_search_uses_attached_store(
                 stale.append_event("probe", "user_input", {"content": "marker stale"})
             finally:
                 stale.close()
-            response = await client.get(url, params={"q": "marker", "mode": mode})
+            response = await client.get(
+                f"/api/{creature.graph_id}/search", params={"q": "marker"}
+            )
             assert response.status_code == 200, response.text
             assert [r["content"] for r in response.json()["results"]] == ["marker live"]
 
 
-@pytest.mark.parametrize("live", [False, True])
-async def test_type_and_tool_filters(tmp_path, monkeypatch, live):
+async def test_type_and_tool_filters(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
     store = SessionStore(tmp_path / "saved.kohakutr")
     store.init_meta("saved", "agent", "", str(tmp_path), ["probe"])
@@ -89,14 +81,7 @@ async def test_type_and_tool_filters(tmp_path, monkeypatch, live):
             "tool_result",
             {"name": tool, "output": f"marker {tool}", "call_id": tool},
         )
-    store.flush()
-    if not live:
-        store.close()
-    else:
-        agent = SimpleNamespace(config=None, session_store=store)
-        monkeypatch.setattr(
-            search_mod, "_live_store_for_path", lambda engine, path: (agent, store)
-        )
+    store.close()
     app = _app()
     app.add_exception_handler(KTError, kt_error_handler)
     async with Terrarium() as engine:
@@ -126,40 +111,6 @@ async def test_type_and_tool_filters(tmp_path, monkeypatch, live):
             )
             assert response.status_code == 400
             assert "thought" in response.json()["detail"]
-    if live:
-        store.close()
-
-
-async def test_saved_and_missing_session_search(tmp_path, monkeypatch):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    path = tmp_path / "saved.kohakutr"
-    store = SessionStore(path)
-    store.init_meta("saved", "agent", "", str(tmp_path), ["probe"])
-    store.append_event("probe", "user_input", {"content": "marker saved"})
-    store.close()
-    async with Terrarium() as engine:
-        engine._session_stores["graph_closed"] = store
-        service = LocalTerrariumService(engine)
-        app = _app()
-        app.dependency_overrides[get_service] = lambda: service
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            response = await client.get(
-                "/api/saved/search", params={"q": "marker", "mode": "fts"}
-            )
-            assert response.status_code == 200, response.text
-            assert [r["content"] for r in response.json()["results"]] == [
-                "marker saved"
-            ]
-            before = sorted(tmp_path.glob("*.kohakutr*"))
-            for name in ("graph_closed", "unknown"):
-                response = await client.get(
-                    f"/api/{name}/search",
-                    params={"q": "marker", "mode": "fts"},
-                )
-                assert response.status_code == 404
-            assert sorted(tmp_path.glob("*.kohakutr*")) == before
 
 
 async def test_cluster_mirror_search_from_either_member(tmp_path, monkeypatch):

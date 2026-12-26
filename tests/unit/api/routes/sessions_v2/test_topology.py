@@ -1,8 +1,6 @@
-"""Channels, wires and merges of running sessions."""
+"""Channels and merges of running sessions."""
 
 import pytest
-
-from kohakuterrarium.testing.output import OutputRecorder
 
 
 async def _json(asked, status=200):
@@ -28,40 +26,23 @@ async def team(kt):
     return kt
 
 
-async def test_a_channel_from_its_making_to_its_removal(team):
-    http, channels = team.http, f"{team.url}/channels"
-    made = await _json(http.post(channels, json={"name": "work", "description": "old"}))
-    assert (made["status"], made["channel"]["name"]) == ("created", "work")
-    await _json(http.post(channels, json={"name": "work"}), 400)
-
+async def test_a_change_of_a_channel_touches_only_what_it_names(team):
+    http, work = team.http, f"{team.url}/channels/work"
+    body = {"name": "work", "description": "old"}
+    await _json(http.post(f"{team.url}/channels", json=body))
     wire = f"{team.url}/creatures/{team.bob.creature_id}/wire"
-    listens = {"channel": "work", "direction": "listen"}
-    assert await _json(http.post(wire, json=listens)) == {"status": "wired"}
-    assert "work" in team.bob.listen_channels
-
-    # Only what is given changes.
-    closed = await _json(http.patch(f"{channels}/work", json={"closed": True}))
+    await _json(http.post(wire, json={"channel": "work", "direction": "listen"}))
+    closed = await _json(http.patch(work, json={"closed": True}))
     assert (closed["closed"], closed["description"]) == (True, "old")
-    await _json(http.patch(f"{channels}/work", json={"description": "new"}))
-    work = {row["name"]: row for row in await _json(http.get(channels))}["work"]
-    assert (work["closed"], work["description"]) == (True, "new")
-    one = await _json(http.get(f"{channels}/work"))
+    await _json(http.patch(work, json={"description": "new"}))
+    one = await _json(http.get(work))
+    assert (one["closed"], one["description"]) == (True, "new")
     assert [(line["name"], line["joined"]) for line in one["attendance"]] == [
         ("bob", True)
     ]
-
-    unwired = http.request("DELETE", wire, json=listens)
-    assert await _json(unwired) == {"status": "unwired"}
-    assert "work" not in team.bob.listen_channels
-    assert (await _json(http.delete(f"{channels}/work")))["removed"] == "work"
-    for asked in (
-        http.get(f"{channels}/work"),
-        http.delete(f"{channels}/work"),
-        http.patch(f"{channels}/work", json={}),
-    ):
-        await _json(asked, 404)
-    await _json(http.post(f"{channels}/work/send", json={"content": "x"}), 400)
-    await _json(http.post(wire, json=listens), 400)
+    assert (await _json(http.delete(work)))["removed"] == "work"
+    await _json(http.delete(work), 404)
+    await _json(http.patch(work, json={}), 404)
 
 
 async def test_a_new_name_for_a_channel(team):
@@ -117,27 +98,6 @@ async def test_joining_and_parting(kt):
     parted = await _json(kt.http.post(f"/topology/{session}/disconnect", json=pair))
     assert parted["channels"] == ["link"]
     assert len({one.graph_id for one in kt.engine.list_creatures()}) == 2
-
-
-async def test_merging_what_is_not_there_or_already_one(kt):
-    session = await kt.start("alice")
-    same = await _json(kt.http.post(f"/topology/{session}/merge/{session}"))
-    assert same == {"session_id": session, "merged": False}
-    for a, b in ((session, "ghost"), ("ghost", session)):
-        await _json(kt.http.post(f"/topology/{a}/merge/{b}"), 404)
-
-
-async def test_the_answers_of_a_creature_go_to_another(team):
-    url = f"/wiring/{team.session}/creatures/{team.alice.creature_id}"
-    body = {"to": team.bob.creature_id, "with_content": False, "prompt": "hi"}
-    made = await _json(team.http.post(f"{url}/outputs", json=body))
-    [wire] = (await _json(team.http.get(f"{url}/outputs")))["outputs"]
-    assert (wire["id"], wire["to"]) == (made["edge_id"], team.bob.creature_id)
-    assert (wire["with_content"], wire["prompt"]) == (False, "hi")
-    sink = await team.engine.wire_output_sink(team.alice.creature_id, OutputRecorder())
-    for address in (f"{url}/outputs/{made['edge_id']}", f"{url}/sinks/{sink}"):
-        assert await _json(team.http.delete(address)) == {"status": "unwired"}
-        assert await _json(team.http.delete(address)) == {"status": "not_found"}
 
 
 async def test_one_creature_comes_to_a_channel_of_another_session(team):

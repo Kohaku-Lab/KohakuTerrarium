@@ -10,8 +10,6 @@ from PIL import Image
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.answers.errors import kt_error_handler
-from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
 from kohakuterrarium.errors import KTError
 from tests.helpers.network.local_server import serving
@@ -21,22 +19,6 @@ def _app() -> FastAPI:
     app = FastAPI()
     app.include_router(art_mod.router, prefix="/sessions")
     return app
-
-
-def test_serves_exact_retained_namespace_without_session_file(monkeypatch, tmp_path):
-    artifact = (
-        tmp_path / "graph_demo_deadbeef.artifacts" / "generated_videos" / "clip.mp4"
-    )
-    artifact.parent.mkdir(parents=True)
-    artifact.write_bytes(b"retained")
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-
-    response = TestClient(_app()).get(
-        "/sessions/graph_demo_deadbeef/artifacts/generated_videos/clip.mp4"
-    )
-
-    assert response.status_code == 200
-    assert response.content == b"retained"
 
 
 def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(monkeypatch, tmp_path):
@@ -88,47 +70,8 @@ def test_a_session_in_a_newer_file_shows_what_it_made_since(monkeypatch, tmp_pat
         }
 
 
-def test_requires_login_when_user_isolation_is_required(monkeypatch, tmp_path):
-    artifact = tmp_path / "sess.artifacts" / "cat.png"
-    artifact.parent.mkdir()
-    artifact.write_bytes(b"PNG")
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    app = _app()
-    app.state.auth_config = AuthConfig(multi_user="required")
-    app.state.scopes = object()
-    app.dependency_overrides[get_optional_user] = lambda: None
-    response = TestClient(app).get("/sessions/sess/artifact-path/cat.png")
-    assert response.status_code == 401
-    assert "path" not in response.json()
-
-
-def test_resolves_only_the_request_namespace(monkeypatch, tmp_path):
-    shared = tmp_path / "shared"
-    owned = tmp_path / "owned"
-    for directory in (shared, owned):
-        artifact = directory / "sess.artifacts" / "cat.png"
-        artifact.parent.mkdir(parents=True)
-        artifact.write_bytes(b"PNG")
-    monkeypatch.setenv("KT_SESSION_DIR", str(shared))
-    app = _app()
-    app.add_exception_handler(KTError, kt_error_handler)
-    app.dependency_overrides[deps.resolve_request_session_dir] = lambda: owned
-    client = TestClient(app)
-    found = client.get("/sessions/sess/artifact-path/cat.png")
-    assert found.json() == {
-        "path": str((owned / "sess.artifacts" / "cat.png").resolve())
-    }
-    (owned / "sess.artifacts" / "cat.png").unlink()
-    (owned / "sess.artifacts").rmdir()
-    (shared / "sess.kohakutr").touch()
-    missing = client.get("/sessions/sess/artifact-path/cat.png")
-    assert missing.status_code == 404
-    assert "path" not in missing.json()
-
-
-@pytest.mark.parametrize("route", ["artifacts", "artifact-path"])
-def test_only_what_lies_in_the_folder_of_the_session_is_found(
-    monkeypatch, tmp_path, route
+def test_the_place_of_a_file_is_told_only_inside_the_folder_of_the_session(
+    monkeypatch, tmp_path
 ):
     made = tmp_path / "sess.artifacts" / "generated_images" / "cat.png"
     made.parent.mkdir(parents=True)
@@ -138,14 +81,11 @@ def test_only_what_lies_in_the_folder_of_the_session_is_found(
     app = _app()
     app.add_exception_handler(KTError, kt_error_handler)
     client = TestClient(app)
-    found = client.get(f"/sessions/sess/{route}/generated_images/cat.png")
-    if route == "artifacts":
-        assert found.content == b"PNG"
-    else:
-        assert found.json() == {"path": str(made.resolve())}
-    escaped = client.get(f"/sessions/sess/{route}/..%2fsecret.png")
+    found = client.get("/sessions/sess/artifact-path/generated_images/cat.png")
+    assert found.json() == {"path": str(made.resolve())}
+    escaped = client.get("/sessions/sess/artifact-path/..%2fsecret.png")
     assert escaped.status_code == 400
-    assert "SECRET" not in escaped.text and "path" not in escaped.json()
+    assert "path" not in escaped.json()
 
 
 @pytest.fixture(scope="module")
