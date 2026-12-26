@@ -686,7 +686,9 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
             phone.add_init_script(f"const GIVEN = {json.dumps(keys)};{PHONE}")
             left = []
             phone.expose_function("leftOnPhone", lambda: left)
-            phone.expose_function("closeOnPhone", left.remove)
+            # As on a phone, one that is away already may be closed again.
+            close = lambda id: id in left and left.remove(id)  # noqa: E731
+            phone.expose_function("closeOnPhone", close)
             phone.add_init_script(LEFT)
             login = {"username": "bob", "password": "b"}
             assert phone.request.post(f"{server.url}/api/auth/login", data=login).ok
