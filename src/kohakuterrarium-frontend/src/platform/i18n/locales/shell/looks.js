@@ -74,7 +74,7 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.moves": "桌宠",
+    "looks.moves": "人物动画",
     "looks.movesHint":
       "“动画”会让小人物一直在动。“静止”只显示一张图，状态变了才换，比如在做事、在等你、睡着了。没选之前，跟随系统的“减少动态效果”设置。",
     "looks.moves.on": "动画",

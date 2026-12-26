@@ -172,7 +172,7 @@ WORDS = {
     ),
     "Animated figures": (
         "人物動畫",
-        "桌宠动画",
+        "人物动画",
         "キャラクターを動かす",
         "움직이는 캐릭터",
         "Animierte Figuren",

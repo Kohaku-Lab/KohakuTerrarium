@@ -51,7 +51,7 @@ export default {
   },
   "zh-CN": {
     "settings.words.appearance":
-      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 动画 不动 关掉 关闭 隐藏",
+      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 动画 静止 不动 关掉 关闭 隐藏",
     "settings.words.notifications": "声音 提醒 提示 安静 静音 太吵 吵 打扰",
     "settings.words.desktop": "托盘 开机 快捷键 终端 窗口",
     "settings.words.startup": "开机 登录 自启动 自动启动 重启 后台 服务器",
