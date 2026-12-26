@@ -15,6 +15,7 @@ from kohakuterrarium import validate
 from kohakuterrarium.cli.entry.window import installed_app, window_missing
 from kohakuterrarium.cli.install.shims import shims_summary
 from kohakuterrarium.cli.install.told import several_lines
+from kohakuterrarium.cli.doctor.left_libraries import left_lines
 from kohakuterrarium.cli.doctor.open_things import open_things_lines
 from kohakuterrarium.cli.validate import fault_line, summary
 from kohakuterrarium.cli.doctor.way_out import out_of_reach, places, way_out
@@ -305,8 +306,9 @@ def doctor_cli(
     for line in _packages_behind(ask=len(closed) < len(asked)):
         print(f" ! {line}")
 
-    if several := several_lines():
-        print("\n".join([f" ! {several[0]}", *several[1:]]))
+    for lines in (several_lines(), left_lines()):
+        if lines:
+            print("\n".join([f" ! {lines[0]}", *lines[1:]]))
 
     if found:
         print("\n".join(["", *repair_lines(found)]))
