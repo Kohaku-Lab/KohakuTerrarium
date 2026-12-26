@@ -3,7 +3,8 @@
     <span class="i-carbon-chip shrink-0" />
     <span v-if="named" class="min-w-8 shrink-[9999] max-w-[6rem] max-[379px]:hidden truncate text-warm-700 dark:text-warm-200">{{ agent }}</span>
     <span v-if="named" class="shrink-0 max-[379px]:hidden text-warm-500">·</span>
-    <ModelName class="max-[239px]:hidden font-mono" :name="agent ? bareModelName(model) || t('phone.noModel') : t('phone.pickModel')" />
+    <ModelName v-if="agent && model" class="max-[239px]:hidden" :name="bareModelName(model)" />
+    <span v-else class="min-w-0 max-[239px]:hidden truncate font-mono">{{ agent ? t("phone.noModel") : t("phone.pickModel") }}</span>
     <span class="i-carbon-chevron-down shrink-0 max-[239px]:hidden text-warm-400" />
   </button>
 </template>
