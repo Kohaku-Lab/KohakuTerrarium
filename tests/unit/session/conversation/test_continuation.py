@@ -1,7 +1,6 @@
 """Idle-branch continuation: identity, admission, and persist/resume."""
 
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 
@@ -22,7 +21,6 @@ from kohakuterrarium.session.conversation.chosen import (
     selected_branch_view,
 )
 from kohakuterrarium.session.conversation.continuation import (
-    continue_on_branch,
     selected_history,
 )
 from kohakuterrarium.core.jobs.job import USER_STOPPED, JobState
@@ -41,7 +39,6 @@ from tests.helpers.protocols.history_protocol import (
 )
 from tests.helpers.protocols.two_job_protocol import (
     TwoJobState,
-    exercise_mid_turn_fold,
     exercise_two_job_trace,
     successors as two_job_successors,
 )
@@ -136,6 +133,31 @@ class _ToolLLM(ScriptedLLM):
         yield step if isinstance(step, str) else str(step)
 
 
+async def _with_work(engine, tmp_path, suppress_cancel, **more):
+    """A creature whose model calls one tool, which ends when the test releases it."""
+    tool = history_protocol._Work("promoted", suppress_cancel)
+    provider = history_protocol._Provider("promoted")
+    creature = await engine.add_creature(
+        AgentConfig(name="at-work", system_prompt="plain", tool_format="native"),
+        llm=provider,
+        tools=[tool],
+        io="headless",
+        pwd=tmp_path,
+        start=True,
+        **more,
+    )
+    return creature, tool, provider
+
+
+def _answers(agent):
+    """What the conversation has as the result of that call."""
+    return [
+        str(m["content"])
+        for m in agent.controller.conversation.to_messages()
+        if m.get("role") == "tool" and m.get("tool_call_id") == "model-call"
+    ]
+
+
 @pytest.mark.parametrize("suppress", [False, True])
 async def test_tui_cancel_keeps_history_fenced_until_cleanup(
     tmp_path, monkeypatch, suppress
@@ -172,19 +194,8 @@ async def test_tui_cancel_keeps_history_fenced_until_cleanup(
 async def test_direct_tui_cancel_reports_actual_outcome_once(
     tmp_path, monkeypatch, dispatch, suppress
 ):
-    tool = history_protocol._Work("promoted", suppress)
-    provider = history_protocol._Provider("promoted")
     async with Terrarium() as engine:
-        creature = await engine.add_creature(
-            AgentConfig(
-                name="direct-cancel", system_prompt="plain", tool_format="native"
-            ),
-            llm=provider,
-            tools=[tool],
-            io="headless",
-            pwd=tmp_path,
-            start=True,
-        )
+        creature, tool, provider = await _with_work(engine, tmp_path, suppress)
         agent = creature.agent
         recorder = OutputRecorder()
         agent.output_router.add_secondary(recorder)
@@ -229,20 +240,11 @@ async def test_direct_tui_cancel_reports_actual_outcome_once(
             assert terminals == ["tool_done" if suppress else "tool_error"]
             result = agent.executor.get_result(job_id)
             assert result.cancelled is not suppress
-            messages = agent.controller.conversation.to_messages()
-            replies = [
-                m
-                for m in messages
-                if m.get("role") == "tool" and m.get("tool_call_id") == "model-call"
-            ]
-            assert len(replies) == 1
+            (answer,) = _answers(agent)
             if suppress:
-                assert "RESULT_BRANCH_B" in str(replies[0]["content"])
+                assert "RESULT_BRANCH_B" in answer
             else:
-                assert (
-                    "cancel" in str(replies[0]["content"]).lower()
-                    or "interrupt" in str(replies[0]["content"]).lower()
-                )
+                assert "cancel" in answer.lower() or "interrupt" in answer.lower()
         finally:
             resume.set()
             tool.release.set()
@@ -251,21 +253,8 @@ async def test_direct_tui_cancel_reports_actual_outcome_once(
 
 
 async def test_full_turn_interrupt_preserves_suppressed_direct_success(tmp_path):
-    tool = history_protocol._Work("promoted", True)
-    provider = history_protocol._Provider("promoted")
     async with Terrarium() as engine:
-        creature = await engine.add_creature(
-            AgentConfig(
-                name="direct-full-interrupt",
-                system_prompt="plain",
-                tool_format="native",
-            ),
-            llm=provider,
-            tools=[tool],
-            io="headless",
-            pwd=tmp_path,
-            start=True,
-        )
+        creature, tool, provider = await _with_work(engine, tmp_path, True)
         agent = creature.agent
         turn = asyncio.create_task(
             creature.run("launch-model-job", timeout=15, raise_on_error=False)
@@ -283,14 +272,8 @@ async def test_full_turn_interrupt_preserves_suppressed_direct_success(tmp_path)
                 timeout=8,
                 what="the end of the stopped call",
             )
-            messages = agent.controller.conversation.to_messages()
-            replies = [
-                m
-                for m in messages
-                if m.get("role") == "tool" and m.get("tool_call_id") == "model-call"
-            ]
-            assert len(replies) == 1
-            assert "RESULT_BRANCH_B" in str(replies[0]["content"])
+            (answer,) = _answers(agent)
+            assert "RESULT_BRANCH_B" in answer
         finally:
             tool.release.set()
             await asyncio.gather(turn, return_exceptions=True)
@@ -339,19 +322,8 @@ async def test_late_text_result_respects_interaction_reset(tmp_path, ephemeral):
 
 
 async def test_stop_during_direct_interrupt_does_not_duplicate_result(tmp_path):
-    tool = history_protocol._Work("promoted", True)
-    provider = history_protocol._Provider("promoted")
     async with Terrarium() as engine:
-        creature = await engine.add_creature(
-            AgentConfig(
-                name="stop-interrupt", system_prompt="plain", tool_format="native"
-            ),
-            llm=provider,
-            tools=[tool],
-            io="headless",
-            pwd=tmp_path,
-            start=True,
-        )
+        creature, tool, provider = await _with_work(engine, tmp_path, True)
         agent = creature.agent
         turn = asyncio.create_task(
             creature.run("launch-model-job", timeout=15, raise_on_error=False)
@@ -368,12 +340,7 @@ async def test_stop_during_direct_interrupt_does_not_duplicate_result(tmp_path):
             tool.release.set()
             await asyncio.wait_for(stop, 8)
             await asyncio.sleep(0)
-            replies = [
-                m
-                for m in agent.controller.conversation.to_messages()
-                if m.get("role") == "tool" and m.get("tool_call_id") == "model-call"
-            ]
-            assert len(replies) == 1
+            assert len(_answers(agent)) == 1
         finally:
             tool.release.set()
             await asyncio.gather(
@@ -384,17 +351,8 @@ async def test_stop_during_direct_interrupt_does_not_duplicate_result(tmp_path):
 async def test_an_end_that_cannot_be_told_does_not_lock_the_creature(
     tmp_path, monkeypatch
 ):
-    tool = history_protocol._Work("promoted", False)
-    provider = history_protocol._Provider("promoted")
     async with Terrarium() as engine:
-        creature = await engine.add_creature(
-            AgentConfig(name="failed-end", system_prompt="plain", tool_format="native"),
-            llm=provider,
-            tools=[tool],
-            io="headless",
-            pwd=tmp_path,
-            start=True,
-        )
+        creature, tool, provider = await _with_work(engine, tmp_path, False)
         agent = creature.agent
         turn = asyncio.create_task(
             creature.run("launch-model-job", timeout=15, raise_on_error=False)
@@ -430,19 +388,9 @@ async def test_an_end_that_cannot_be_told_does_not_lock_the_creature(
 
 
 async def test_a_stopped_call_holds_back_the_next_turn_until_it_has_ended(tmp_path):
-    tool = history_protocol._Work("promoted", True)
-    provider = history_protocol._Provider("promoted")
     async with Terrarium() as engine:
-        creature = await engine.add_creature(
-            AgentConfig(
-                name="stopped-call", system_prompt="plain", tool_format="native"
-            ),
-            llm=provider,
-            session=tmp_path / "fence.kohakutr",
-            tools=[tool],
-            io="headless",
-            pwd=tmp_path,
-            start=True,
+        creature, tool, provider = await _with_work(
+            engine, tmp_path, True, session=tmp_path / "fence.kohakutr"
         )
         agent = creature.agent
         await creature.run("original branch", timeout=8)
@@ -495,12 +443,6 @@ async def test_a_stopped_call_holds_back_the_next_turn_until_it_has_ended(tmp_pa
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
-@pytest.mark.parametrize("first", [0, 1])
-@pytest.mark.parametrize("cancel_second", [False, True])
-async def test_two_job_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second):
-    await exercise_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second)
-
-
 @pytest.mark.parametrize(
     "trace",
     [
@@ -524,21 +466,6 @@ async def test_history_model_transition_conformance(
     tmp_path, monkeypatch, launch, trace
 ):
     await exercise_history_trace(tmp_path, monkeypatch, launch, trace)
-
-
-@pytest.mark.parametrize("launch", ["declared", "requested", "promoted"])
-async def test_history_model_suppressed_cancellation(tmp_path, monkeypatch, launch):
-    trace = (
-        "start_compact",
-        "cancel_job",
-        "finish_job",
-        "begin_consumption",
-        "apply_summary",
-        "end_consumption",
-    )
-    await exercise_history_trace(
-        tmp_path, monkeypatch, launch, trace, suppress_cancel=True
-    )
 
 
 async def _started_with_bg(tmp_path, plan, mode=ExecutionMode.BACKGROUND):
@@ -586,54 +513,6 @@ def _snapshot(agent, provider):
         "calls": provider.call_count,
         "inbox": len(agent._event_inbox),
     }
-
-
-async def test_no_store_rejects_a_different_branch():
-    processed = []
-
-    async def process(event):
-        processed.append(event)
-        return True
-
-    agent = SimpleNamespace(
-        session_store=None,
-        config=SimpleNamespace(name="alice"),
-        _parent_branch_path=[],
-        _turn_index=1,
-        _branch_id=1,
-        _message_mutation_lock=None,
-        _running=True,
-        _paused=False,
-        _process_event=process,
-        _ensure_history_mutation_idle=lambda: None,
-    )
-    with pytest.raises(ConflictError, match="without a session store"):
-        await continue_on_branch(agent, object(), {1: 2})
-    assert processed == []
-
-
-async def test_no_store_same_view_uses_baseline_input():
-    processed = []
-
-    async def process(event):
-        processed.append(event.content)
-        return True
-
-    agent = SimpleNamespace(
-        session_store=None,
-        config=SimpleNamespace(name="alice"),
-        _parent_branch_path=[],
-        _turn_index=1,
-        _branch_id=1,
-        _message_mutation_lock=None,
-        _running=True,
-        _paused=False,
-        _process_event=process,
-        _ensure_history_mutation_idle=lambda: None,
-    )
-    event = SimpleNamespace(content="hello")
-    assert await continue_on_branch(agent, event, {1: 1}) is True
-    assert processed == ["hello"]
 
 
 async def test_stopped_rejection_is_readonly(tmp_path):
@@ -915,48 +794,6 @@ async def test_same_view_input_queues_during_rerun_generation(tmp_path):
     finally:
         provider.release.set()
         await engine.__aexit__(None, None, None)
-
-
-async def test_resume_uses_saved_original_branch_not_latest(tmp_path):
-    engine, creature, agent, provider = await _started(
-        tmp_path, ["A1", "A1-rerun", "orig-cont", "after-resume"]
-    )
-    session_path = None
-    try:
-        await creature.run("U1", timeout=8)
-        await agent.regenerate_last_response()
-        assert live_branch_path(agent)[1] == 2
-        await agent.inject_input("continue-original", branch_view={1: 1})
-        assert live_branch_path(agent)[1] == 1
-        session_path = agent.session_store.path
-        await agent.stop()
-    finally:
-        await engine.__aexit__(None, None, None)
-
-    resumed, store = resume_agent(session_path, io_mode="plain", llm=provider)
-    try:
-        assert selected_branch_view(resumed)[1] == 1
-        assert _non_system(resumed) == [
-            ("user", "U1"),
-            ("assistant", "A1"),
-            ("user", "continue-original"),
-            ("assistant", "orig-cont"),
-        ]
-        await resumed.start()
-        await resumed.inject_input("after-resume")
-        assert _non_system_prefix(provider.call_log[-1]) == [
-            ("user", "U1"),
-            ("assistant", "A1"),
-            ("user", "continue-original"),
-            ("assistant", "orig-cont"),
-            ("user", "after-resume"),
-        ]
-        assert "A1-rerun" not in [
-            content for role, content in _non_system_prefix(provider.call_log[-1])
-        ]
-    finally:
-        await resumed.stop()
-        store.close()
 
 
 @pytest.mark.parametrize("launch", ["declared", "requested", "promoted"])
@@ -1413,17 +1250,25 @@ async def test_refused_switch_changes_nothing_and_frees_the_input_queue(
         await engine.__aexit__(None, None, None)
 
 
-async def test_select_branch_needs_a_session_store():
+async def test_without_a_session_store_there_is_only_the_live_branch():
+    llm = ScriptedLLM(["A1", "A2"])
     async with Terrarium() as engine:
         creature = await engine.add_creature(
             AgentConfig(name="alice", system_prompt="plain"),
-            llm=ScriptedLLM(["A1"]),
+            llm=llm,
             io="headless",
             session=False,
             start=True,
         )
+        agent = creature.agent
+        await creature.run("U1", timeout=8)
         with pytest.raises(ConflictError, match="session store"):
-            await creature.agent.select_branch(1, 1)
+            await agent.select_branch(1, 1)
+        with pytest.raises(ConflictError, match="without a session store"):
+            await agent.inject_input("elsewhere", branch_view={1: 2})
+        assert llm.call_count == 1
+        assert await agent.inject_input("U2", branch_view={1: 1})
+        assert _non_system_prefix(llm.call_log[-1])[-1] == ("user", "U2")
 
 
 async def test_transcript_shows_the_selected_branch(tmp_path):

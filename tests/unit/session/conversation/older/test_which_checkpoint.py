@@ -1,7 +1,6 @@
 """Checkpoints a resume must accept instead of falling back to a full replay."""
 
 import copy
-from pathlib import Path
 
 import pytest
 
@@ -24,15 +23,6 @@ _SUMMARY = {
     "content": "[Previous context summary (compact round 1)] earlier work",
     "metadata": {"compact_summary": True},
 }
-
-
-@pytest.fixture
-def store(tmp_path: Path):
-    s = SessionStore(str(tmp_path / "s.kohakutr"))
-    try:
-        yield s
-    finally:
-        s.close()
 
 
 def _prepare(
