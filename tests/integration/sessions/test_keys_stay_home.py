@@ -253,6 +253,7 @@ async def test_a_key_goes_with_the_last_session_that_needs_it(
     assert delete_session_files(path.stem, path.parent)
     assert kept_names() == names
     assert delete_session_files(copy.stem, copy.parent)
+    assert live_sessions().get(copy) is None, "nor is it brought back"
     assert kept_names() == set() and stored_key("openai") == "Key-Of-The-User"
 
     assert await _opened(await _saved_team(tmp_path), tmp_path) == HERE
