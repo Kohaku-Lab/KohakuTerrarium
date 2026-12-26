@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :data-calls="tc.id" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div class="kt-tap relative flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 [@media(pointer:coarse)]:min-h-11 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')">
+    <div class="kt-tap relative flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 [@media(pointer:coarse)]:min-h-11 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="press">
       <RowButton :aria-expanded="expanded" :aria-label="heardAs" data-testid="tool-toggle" />
       <span :class="statusIcon.class" aria-hidden="true">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" aria-hidden="true" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
@@ -279,15 +279,26 @@ const elapsed = computed(() => {
   return ""
 })
 
-// Auto-expand running sub-agents when children FIRST appear (one-shot)
-const _didAutoExpand = ref(false)
+// A press this soon after the row opened by itself was meant to open it.
+const MEANT_MS = 1000
+let decided = false
+let openedAt = -Infinity
+
+function press() {
+  decided = true
+  const isMet = props.expanded && performance.now() - openedAt < MEANT_MS
+  openedAt = -Infinity
+  if (!isMet) emit("toggle")
+}
+
+// A running sub-agent opens once by itself, with its first call, unless the user has pressed its row.
 watch(
   () => props.tc.children?.length,
   (len) => {
-    if (len > 0 && !_didAutoExpand.value && props.tc.kind === "subagent" && props.tc.status === "running" && !props.expanded) {
-      _didAutoExpand.value = true
-      emit("toggle")
-    }
+    if (!len || decided || props.tc.kind !== "subagent" || props.tc.status !== "running" || props.expanded) return
+    decided = true
+    openedAt = performance.now()
+    emit("toggle")
   },
 )
 

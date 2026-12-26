@@ -12,7 +12,7 @@ import { otherBranch } from "@/features/chat/message/refused/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
-import { computeRenderGroups } from "@/features/chat/tools/chatToolGrouping.js"
+import { computeRenderGroups, isBatchOpen } from "@/features/chat/tools/chatToolGrouping.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import GivenFile from "@/features/chat/message/GivenFile.vue"
@@ -201,13 +201,18 @@ export default defineComponent({
         // counters, media strip, and per-tool expand state — never a second
         // native batch.
         const tools = part.tools || []
+        const toolKeys = tools.map((tool, i) => (tool.id == null ? `${key}:tool:${i}` : tool.id))
+        const isOpen = isBatchOpen(expandedTools, key, toolKeys)
         content = h(ToolCallBatch, {
           tools,
-          toolKeys: tools.map((tool, i) => (tool.id == null ? `${key}:tool:${i}` : tool.id)),
-          expanded: !!expandedTools[key],
+          toolKeys,
+          expanded: isOpen,
           toolExpanded: expandedTools,
-          onToggle: () => toggleTool(key),
-          onToolToggle: toggleTool,
+          onToggle: () => (expandedTools[key] = !isOpen),
+          onToolToggle: (one) => {
+            expandedTools[key] = true
+            toggleTool(one)
+          },
         })
       } else if (!content && part.type === "image_url" && part.image_url?.url) {
         // Media resolution is a host seam: the shared leaf consumes the injected

@@ -55,6 +55,12 @@ const isBlank = (part) => part.type === "text" && !String(part.content ?? part.t
 /** The tool of a call without the id a running one carries: `bash` for `bash[ff6427]`. */
 export const toolName = (name) => String(name || "").replace(/\[[0-9a-f]{6}\]$/i, "")
 
+/**
+ * Whether the batch `key` is open, by what the user opened in its message: until they press
+ * its head it is as soon as one of its calls, `keys`, is, which was a row of its own before.
+ */
+export const isBatchOpen = (opened, key, keys) => opened[key] ?? keys.some((one) => opened[one])
+
 /** Aggregate status and name counts for a tool-batch header. */
 export function summarizeBatch(tools) {
   const counts = { done: 0, running: 0, error: 0, interrupted: 0, other: 0 }

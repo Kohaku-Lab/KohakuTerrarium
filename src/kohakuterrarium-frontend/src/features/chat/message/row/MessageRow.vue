@@ -295,6 +295,7 @@ import { systemText } from "@/features/chat/message/folderMoved"
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
+import { isBatchOpen } from "@/features/chat/tools/chatToolGrouping"
 import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
@@ -439,12 +440,20 @@ function renderSharedAssistantPart(part) {
 function renderPart(part) {
   if (part.type === "tool") return renderSharedTool(part)
   if (part.type === "tool-batch") {
+    const isOpen = isBatchOpen(
+      expandedTools,
+      part.id,
+      part.tools.map((tool) => tool.id),
+    )
     return h(ToolCallBatch, {
       tools: part.tools,
-      expanded: !!expandedTools[part.id],
+      expanded: isOpen,
       toolExpanded: expandedTools,
-      onToggle: () => toggleTool(part.id),
-      onToolToggle: toggleTool,
+      onToggle: () => (expandedTools[part.id] = !isOpen),
+      onToolToggle: (id) => {
+        expandedTools[part.id] = true
+        toggleTool(id)
+      },
     })
   }
   return renderSharedContentPart(part)
