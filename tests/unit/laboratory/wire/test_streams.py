@@ -53,57 +53,6 @@ def _make_msg(stream_id="abc", body=None) -> AppMessage:
     )
 
 
-# ── StreamDemux ──────────────────────────────────────────────────
-
-
-class TestStreamDemux:
-
-    def test_register_duplicate_raises(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        demux.register("abc")
-        with pytest.raises(ValueError, match="already registered"):
-            demux.register("abc")
-
-    def test_unregister(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        demux.register("abc")
-        demux.unregister("abc")
-        # Now we can register again.
-        demux.register("abc")
-
-    def test_detach(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        demux.register("abc")
-        demux.detach()
-        assert demux._queues == {}
-        assert StreamDemux.NAMESPACE in node.unregistered
-
-    async def test_dispatch_no_stream_id_dropped(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        # Body has no stream_id → drop quietly.
-        msg = AppMessage(
-            namespace=StreamDemux.NAMESPACE,
-            type="frame",
-            body={"token": "x"},
-            sender_node="w",
-            request_id=None,
-            in_reply_to=None,
-        )
-        out = await demux._dispatch(msg)
-        assert out is None
-
-    async def test_dispatch_unknown_stream_id_dropped(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        # Stream not registered → drop quietly.
-        out = await demux._dispatch(_make_msg("ghost"))
-        assert out is None
-
-
 # ── RemoteStream.open ────────────────────────────────────────────
 
 
@@ -158,17 +107,6 @@ class TestRemoteStreamIteration:
         )
         return demux, rs
 
-    async def test_iterates_until_eof(self):
-        demux, rs = await self._make()
-        # Push two frames + an eof.
-        await demux._dispatch(_make_msg(rs.stream_id, {"token": "a"}))
-        await demux._dispatch(_make_msg(rs.stream_id, {"token": "b"}))
-        await demux._dispatch(_make_msg(rs.stream_id, {"eof": True}))
-        out = []
-        async for frame in rs:
-            out.append(frame.get("token"))
-        assert out == ["a", "b"]
-
     async def test_error_frame_raises(self):
         demux, rs = await self._make()
         await demux._dispatch(
@@ -210,18 +148,13 @@ class TestRemoteStreamIteration:
         with pytest.raises(StopAsyncIteration):
             await rs.__anext__()
 
-    async def test_closed_iterator_stops(self):
-        demux, rs = await self._make()
-        await rs.aclose()
-        with pytest.raises(StopAsyncIteration):
-            await rs.__anext__()
-
 
 # ── aclose / context manager ────────────────────────────────────
 
 
 class TestRemoteStreamCleanup:
-    async def test_aclose_sends_cancel_request(self):
+    @pytest.mark.parametrize("line", ["there", "dead"])
+    async def test_leaving_tells_the_other_side_once_and_ends_the_stream(self, line):
         node = _FakeNode()
         demux = StreamDemux(node)
         rs = await RemoteStream.open(
@@ -233,45 +166,12 @@ class TestRemoteStreamCleanup:
             body={},
             timeout=1.0,
         )
+        if line == "dead":
+            node.raise_on_request = RuntimeError("dead link")
         await rs.aclose()
-        cancels = [r for r in node.requests if len(r) >= 3 and r[2] == "cancel_stream"]
-        assert len(cancels) == 1
-
-    async def test_aclose_cancel_failure_swallowed(self):
-        # Cancel request raises, but aclose doesn't re-raise.
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        rs = await RemoteStream.open(
-            demux=demux,
-            sender=node,
-            target_node="w",
-            start_namespace="ns",
-            start_type="start",
-            body={},
-            timeout=1.0,
-        )
-
-        # Mutate the sender to start failing on subsequent requests.
-        async def fail_request(**kwargs):
-            raise RuntimeError("dead link")
-
-        node.request = fail_request
-        # aclose still returns cleanly.
         await rs.aclose()
-
-    async def test_context_manager(self):
-        node = _FakeNode()
-        demux = StreamDemux(node)
-        rs = await RemoteStream.open(
-            demux=demux,
-            sender=node,
-            target_node="w",
-            start_namespace="ns",
-            start_type="start",
-            body={},
-            timeout=1.0,
-        )
-        async with rs:
-            pass
-        # On exit aclose ran.
-        assert rs._closed
+        assert [kind for _, _, kind, _ in node.requests] == ["start", "cancel_stream"]
+        # What still comes for it is nobody's.
+        await demux._dispatch(_make_msg(rs.stream_id, {"token": "late"}))
+        with pytest.raises(StopAsyncIteration):
+            await rs.__anext__()

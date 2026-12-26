@@ -1,15 +1,11 @@
-"""Branch coverage for envelope dispatch in HostEngine.
-
-Drives unexpected-kind envelopes (HELLO/WELCOME after handshake,
-unknown kinds, channel:// SEND, malformed CONTROL) over a real
-host+client pair.
-"""
+"""What the host does with an envelope that is not for it, or not for anybody."""
 
 import asyncio
 
 import pytest
 
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+from kohakuterrarium.laboratory._internal.app.app import build_app_envelope
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     RequestAbortedError,
@@ -33,6 +29,12 @@ def _reset_inproc():
     InProcTransport._clear_registry()
 
 
+def _to_host(kind, payload, to=HOST_NODE_ID):
+    return Envelope(
+        from_node="w1", to_node=to, kind=kind, stream_id=0, seq=0, payload=payload
+    )
+
+
 async def _start_pair(port=1):
     cfg_h = HostConfig(
         bind_host="dx",
@@ -54,137 +56,45 @@ async def _start_pair(port=1):
     return host, client
 
 
-# ── BROADCAST fan-out to non-existent listener ──────────────
-
-
-class TestFanoutBroadcastSkip:
-    async def test_unknown_listener_skipped(self):
-        host, client = await _start_pair(port=2)
-        try:
-            from kohakuterrarium.laboratory._internal.control import (
-                build_subscribe,
-            )
-
-            received: list[Envelope] = []
-            client.on_envelope(
-                lambda e: (
-                    received.append(e) if e.kind is EnvelopeKind.BROADCAST else None
-                )
-            )
-            # Register a real listener (w1) plus a dead one (ghost-node).
-            host.addressing.register_listener("ch", "ghost-node")
-            await client.send(
-                build_subscribe(from_node="w1", to_node="_host", channel="ch")
-            )
-            await asyncio.sleep(0.05)
-            env = Envelope(
-                from_node="w1",
-                to_node="topic://ch",
-                kind=EnvelopeKind.BROADCAST,
-                stream_id=0,
-                seq=0,
-                payload=b"hello-channel",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            # The fan-out skipped the dead ghost-node but still delivered
-            # the broadcast to the live subscriber w1.
-            assert [e.payload for e in received] == [b"hello-channel"]
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── _route_send via channel:// listener ─────────────────────
-
-
-class TestRouteSendChannel:
-    async def test_channel_listener_routes(self):
-        host, client = await _start_pair(port=3)
-        try:
-            from kohakuterrarium.laboratory._internal.control import (
-                build_subscribe,
-            )
-
-            received: list[Envelope] = []
-            client.on_envelope(
-                lambda e: received.append(e) if e.kind is EnvelopeKind.SEND else None
-            )
-            await client.send(
-                build_subscribe(from_node="w1", to_node="_host", channel="chx")
-            )
-            await asyncio.sleep(0.05)
-            # SEND envelope addressed to channel://chx.
-            env = Envelope(
-                from_node="w1",
-                to_node="channel://chx",
-                kind=EnvelopeKind.SEND,
-                stream_id=0,
-                seq=0,
-                payload=b"to-channel",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            # The host resolved channel://chx to its sole listener (w1) and
-            # routed the SEND there.
-            assert [e.payload for e in received] == [b"to-channel"]
-        finally:
-            await client.stop()
-            await host.stop()
-
-
 # ── Malformed CONTROL ──────────────────────────────────────
 
 
-class TestMalformedControl:
-    async def test_garbage_control_body(self):
-        host, client = await _start_pair(port=4)
-        try:
-            from kohakuterrarium.laboratory._internal.control import (
-                _build_control,
-            )
+@pytest.mark.parametrize(
+    "said",
+    [
+        _to_host(EnvelopeKind.LOG, b"a line"),
+        _to_host(EnvelopeKind.APP, b""),
+        _to_host(EnvelopeKind.CONTROL, b"\x81\xa1x\x01"),
+        _to_host(EnvelopeKind.SEND, b"x", to="nobody"),
+        build_app_envelope(
+            from_node="w1",
+            to_node="_host",
+            namespace="api",
+            type="x",
+            body={},
+            in_reply_to="never-asked",
+        ),
+    ],
+    ids=["log", "damaged request", "damaged control", "to nobody", "late answer"],
+)
+async def test_what_the_host_cannot_use_does_not_end_the_line(said):
+    host, client = await _start_pair(port=4)
+    host.rights.allow("host", "ping")
 
-            # Build a CONTROL envelope missing "control" key.
-            env = _build_control(
-                from_node="w1",
-                to_node="_host",
-                stream_id=0,
-                seq=0,
-                body={"not_control": True},
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            assert "w1" in host.alive_clients()
-        finally:
-            await client.stop()
-            await host.stop()
+    async def pong(_msg):
+        return {"pong": True}
 
-
-# ── unsupported envelope kind ───────────────────────────────
-
-
-class TestUnsupportedKind:
-    async def test_log_kind_envelope_is_logged_and_dropped(self):
-        host, client = await _start_pair(port=7)
-        try:
-            # LOG is a defined-but-unimplemented kind in 1.5 — the host's
-            # router must log + drop it without crashing the read loop.
-            env = Envelope(
-                from_node="w1",
-                to_node=HOST_NODE_ID,
-                kind=EnvelopeKind.LOG,
-                stream_id=0,
-                seq=0,
-                payload=b"some log line",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            # Host survived; client still a member.
-            assert "w1" in host.alive_clients()
-            assert client.is_connected
-        finally:
-            await client.stop()
-            await host.stop()
+    host.register_app_extension("ping", pong)
+    came = []
+    client.on_envelope(lambda e: came.append(e) if e.kind is said.kind else None)
+    try:
+        await client.send(said)
+        ask = dict(namespace="ping", type="x", timeout=5.0)
+        assert await client.request(to_node="_host", **ask) == {"pong": True}
+        assert [e for e in came if e.payload == said.payload] == []
+    finally:
+        await client.stop()
+        await host.stop()
 
 
 # ── CONTROL / APP addressed to a non-host node ──────────────

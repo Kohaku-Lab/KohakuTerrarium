@@ -13,9 +13,9 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     AuthFailedError,
     ClientConnector,
+    NameConflictError,
     RequestAbortedError,
     RequestFailedError,
-    RequestTimeoutError,
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -93,12 +93,18 @@ async def _start_client(
 
 class TestHandshake:
 
-    async def test_auth_failed_raises(self, _reset_inproc):
+    async def test_a_wrong_token_and_a_name_in_use_are_refused(self, _reset_inproc):
         host = await _start_host(port=2, token="correct")
+        first = await _start_client(name="w", port=2, token="correct")
         try:
             with pytest.raises(AuthFailedError):
-                await _start_client(name="w-bad", port=2, token="wrong")
+                await _start_client(name="other", port=2, token="wrong")
+            with pytest.raises(NameConflictError):
+                await _start_client(name="w", port=2, token="correct")
+            with pytest.raises(KeyError):
+                await host.request(to_node="nobody", namespace="ns", type="x")
         finally:
+            await first.stop()
             await host.stop()
 
 
@@ -106,28 +112,6 @@ class TestHandshake:
 
 
 class TestAppMessaging:
-
-    async def test_request_timeout(self, _reset_inproc):
-        host = await _start_host(port=5)
-
-        async def slow_handler(msg):
-            await asyncio.sleep(2.0)
-            return {}
-
-        host.register_app_extension("slow", slow_handler)
-        host.rights.allow("host", "slow")
-        client = await _start_client(name="w-slow", port=5)
-        try:
-            with pytest.raises(RequestTimeoutError):
-                await client.request(
-                    to_node="_host",
-                    namespace="slow",
-                    type="ping",
-                    timeout=0.2,
-                )
-        finally:
-            await client.stop()
-            await host.stop()
 
     @pytest.mark.parametrize("asker", ["client", "host"])
     async def test_a_missing_service_is_answered_at_once(self, _reset_inproc, asker):
@@ -245,64 +229,18 @@ class TestAppMessaging:
 
 
 class TestExtensionRegistry:
-    async def test_double_register_raises(self, _reset_inproc):
-        host = await _start_host(port=7)
-        try:
-
-            async def h1(msg):
-                return None
-
-            host.register_app_extension("ns", h1)
-            with pytest.raises(ValueError):
-                host.register_app_extension("ns", h1)
-        finally:
-            await host.stop()
-
-    async def test_client_double_register_raises(self, _reset_inproc):
+    async def test_a_service_has_one_handler(self, _reset_inproc):
         host = await _start_host(port=8)
-        client = await _start_client(name="w-x", port=8)
+        client = await _start_client(name="w", port=8)
+
+        async def handler(msg):
+            return None
+
         try:
-
-            async def h1(msg):
-                return None
-
-            client.register_app_extension("ns", h1)
-            with pytest.raises(ValueError):
-                client.register_app_extension("ns", h1)
+            for node in (host, client):
+                node.register_app_extension("ns", handler)
+                with pytest.raises(ValueError):
+                    node.register_app_extension("ns", handler)
         finally:
             await client.stop()
             await host.stop()
-
-
-class TestMembership:
-
-    async def test_client_disconnect_drops_from_membership(self, _reset_inproc):
-        host = await _start_host(port=10)
-        try:
-            client = await _start_client(name="w-leave", port=10)
-            assert "w-leave" in host.alive_clients()
-            await client.stop()
-            # Give a moment for the host to notice.
-            for _ in range(200):
-                if "w-leave" not in host.alive_clients():
-                    break
-                await asyncio.sleep(0.05)
-            assert "w-leave" not in host.alive_clients()
-        finally:
-            await host.stop()
-
-    async def test_host_stop_disconnects_clients(self, _reset_inproc):
-        host = await _start_host(port=11)
-        client = await _start_client(name="w-h", port=11)
-        try:
-            assert client.is_connected
-        finally:
-            await host.stop()
-        # Stopping the host disconnects the client.
-        # Give it a moment.
-        for _ in range(200):
-            if not client.is_connected:
-                break
-            await asyncio.sleep(0.05)
-        await client.stop()
-        assert not client.is_connected

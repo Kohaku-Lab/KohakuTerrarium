@@ -18,43 +18,27 @@ def quick_signs(monkeypatch):
     monkeypatch.setattr(ws, "SILENCE_SECONDS", 1.2, raising=False)
 
 
-async def test_a_machine_stays_while_a_long_message_of_it_arrives():
+@pytest.mark.parametrize("way", ["of it arrives", "for it travels"])
+async def test_a_machine_stays_while_a_long_message(way):
     text = os.urandom(20_000).hex()
+    asked, answered = {}, {"text": text}
+    if way == "for it travels":
+        asked, answered = answered, {"served": True}
     async with laboratory(beat=0.3, lost_after=1.0) as (host,), Wire(host) as wire:
         lost = []
         host.on_node_disconnect(lost.append)
         wire.pace = (1_000, 0.1)
         w1 = await join(host, "w1", over=wire)
         w1.on_node_disconnect(lost.append)
-        long_word = Heard(w1, "long.word", {"text": text})
+        long_word = Heard(w1, "long.word", answered)
         try:
             began = time.monotonic()
             answer = await host.request(
-                to_node="w1", namespace="long.word", type="say", timeout=30
+                to_node="w1", namespace="long.word", type="x", body=asked, timeout=30
             )
             assert time.monotonic() - began > 1.6
-            assert answer == {"text": text}
-            assert len(long_word.messages) == 1
-            assert lost == []
-        finally:
-            await w1.stop()
-
-
-async def test_a_machine_stays_while_a_long_message_for_it_travels():
-    text = os.urandom(20_000).hex()
-    async with laboratory(beat=0.3, lost_after=1.0) as (host,), Wire(host) as wire:
-        lost = []
-        host.on_node_disconnect(lost.append)
-        wire.pace = (1_000, 0.1)
-        w1 = await join(host, "w1", over=wire)
-        w1.on_node_disconnect(lost.append)
-        long_word = Heard(w1, "long.word")
-        try:
-            body = {"text": text}
-            await host.request(
-                to_node="w1", namespace="long.word", type="hear", body=body, timeout=30
-            )
-            assert [message.body for message in long_word.messages] == [body]
+            assert answer == answered
+            assert [message.body for message in long_word.messages] == [asked]
             assert lost == []
         finally:
             await w1.stop()
