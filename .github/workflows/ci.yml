@@ -7,10 +7,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # The full macOS matrix. Ends before the 05:00 check of auto-patch-release.yml,
-  # which reads the newest run of the commit.
+  # Every system with every Python, twice a night. GitHub starts them up to six hours
+  # late, and auto-patch-release.yml reads the newest one that is over at 05:00.
   schedule:
-    - cron: "23 1 * * *"
+    - cron: "23 17 * * *"
+    - cron: "23 21 * * *"
   workflow_dispatch:
     inputs:
       mac:
@@ -29,8 +30,8 @@ permissions:
   pull-requests: read
 
 jobs:
-  # One macOS test job on pull requests and main, all of them on the schedule. What
-  # changes only the docs, the website or the drawings runs what reads them, and
+  # One Python for each system on pull requests and main, all of them on the schedule.
+  # What changes only the docs, the website or the drawings runs what reads them, and
   # nothing of that for a push that is not the newest one; see scripts/ci_matrix.py.
   plan:
     runs-on: ubuntu-latest
@@ -39,6 +40,7 @@ jobs:
       tests: ${{ steps.matrix.outputs.tests }}
       shells: ${{ steps.matrix.outputs.shells }}
       site: ${{ steps.matrix.outputs.site }}
+      browsers: ${{ steps.matrix.outputs.browsers }}
     steps:
       - uses: actions/checkout@v4
       - name: List the files a pull request changes
@@ -65,6 +67,15 @@ jobs:
           if [ -n "${newest}" ] && [ "${newest}" != "${GITHUB_SHA}" ]; then
             echo "SUPERSEDED=--superseded" >> "${GITHUB_ENV}"
           fi
+      - name: Fetch the pyproject.toml before a push or a pull request
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        # Without it the other versions of Python run too.
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/pyproject.toml?ref=${BEFORE}" \
+            -H "Accept: application/vnd.github.raw" > before.toml || rm -f before.toml
       - name: Choose the matrices
         id: matrix
         run: >-
@@ -73,6 +84,7 @@ jobs:
           ${{ inputs.mac && '--macos-only' || '' }}
           ${SUPERSEDED:-}
           --changed-files changed.txt
+          --project-before before.toml
           --github-output "${GITHUB_OUTPUT}"
 
   # Checks of the source that run nothing of KT. Each runs also after a failed one.
@@ -204,13 +216,46 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # What a push, which has one version, cannot see; after some weeks these lists say
+  # whether that is enough.
+  versions:
+    needs: [plan, test]
+    if: ${{ !cancelled() && !inputs.mac && github.event_name == 'schedule' && needs.plan.outputs.runs == 'everything' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-times-*-latest-*
+          path: test-times
+      - name: List the tests that one Python alone failed
+        run: >-
+          python scripts/ci_versions.py test-times
+          --date "$(date -u +%F)"
+          --summary "${GITHUB_STEP_SUMMARY}"
+          --to one-python.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: one-python
+          path: one-python.jsonl
+          retention-days: 90
+
   test-browser:
+    name: test-browser (${{ matrix.os }})
     needs: [plan]
     if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.browsers) }}
     env:
       KT_TEST_REQUIRE_BROWSER: "1"
     steps:
@@ -219,11 +264,35 @@ jobs:
           submodules: true
       - uses: ./.github/actions/install-kt
         with:
-          extras: dev,browser-use
+          extras: dev,ktui,browser-use
       - name: Install Chromium and its system libraries
         run: python -m playwright install --with-deps chromium
       - name: Run browser tests
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
+      # On other systems the e2e jobs do this.
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
+      - name: Go through the page on ARM
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        env:
+          KT_TEST_PICTURES: test-times/pages
+        run: |
+          (cd src/kohakuterrarium-frontend && npm ci && npm run build)
+          git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+          python -m playwright install --with-deps webkit
+          pytest tests/e2e/page --tb=short --durations=15 --junitxml=test-times/page.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && endsWith(matrix.os, '-arm') }}
+        with:
+          name: test-times-page-${{ matrix.os }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-e2e:
     needs: [plan]
@@ -306,6 +375,67 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # The package `kt` for Linux on ARM, built and installed as a release does it, and a
+  # session with it.
+  built-kt:
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 40
+    env:
+      TREE: --platform linux-arm64 --py-abi cp313
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: ./.github/actions/install-kt
+        with:
+          extras: dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/kohakuterrarium-frontend/package-lock.json
+      - name: Build the page, the starter packages and the documentation
+        run: |
+          (cd src/kohakuterrarium-frontend && npm ci && npm run build)
+          python scripts/bundle_packages.py
+          python scripts/bundle_docs.py
+          echo "VERSION=$(python scripts/set_pyproject_version.py read)" >> "$GITHUB_ENV"
+      - name: Build the release tree and the runtime
+        run: |
+          pip install zstandard
+          python scripts/build_release_tree.py --only install --version "$VERSION" $TREE --extras keychain,ktui
+          python scripts/build_release_tree.py --only pack --version "$VERSION" $TREE \
+            --build-id ci --commit-sha "${GITHUB_SHA}" --out dist/release-tree/
+          python packaging/terminal/build_runtime.py --platform linux-arm64 --out dist/terminal/
+      - name: Build and install the package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm zstd
+          python packaging/linux/build_packages.py kt --version "$VERSION" --arch arm64 \
+            --release-tree dist/release-tree --out dist/linux \
+            --runtime dist/terminal/kt-runtime-linux-arm64.tar.gz
+          sudo apt-get install -y ./dist/linux/*.deb
+      - name: A session with it
+        env:
+          KT_TEST_BUILT_KT: /usr/bin/kt
+        run: pytest tests/e2e/command/test_built_kt.py -n 0 -rs --tb=short
+      - name: Install it on Debian, and open its page there
+        if: ${{ !cancelled() }}
+        run: |
+          red=0
+          for release in 12 13; do
+            docker run -d --name "kt-$release" --network host -v "$PWD/dist/linux:/packages:ro" "debian:$release" \
+              sh -c "apt-get update -q && apt-get install -qy /packages/*.deb && kt --version && exec kt web --port 81$release"
+            curl --silent --show-error --fail --retry 60 --retry-delay 3 --retry-all-errors \
+              "http://127.0.0.1:81$release/healthz" -o "healthz-$release.json" 2> /dev/null &&
+              cat "healthz-$release.json" || { echo "::error::kt does not run on Debian $release"; red=1; }
+            docker logs "kt-$release" 2>&1 | tail -20
+            docker rm -f "kt-$release" > /dev/null
+          done
+          exit $red
+
   desktop-shell:
     needs: [plan]
     if: ${{ needs.plan.outputs.runs == 'everything' }}
@@ -385,12 +515,9 @@ jobs:
         run: >-
           npm test -- --maxWorkers=4
           src/platform/api/api.historyPage.test.js
-          src/features/chat/store/history/paging.test.js
-          src/features/chat/store/history/head.test.js
-          src/features/chat/store/historyDetail.test.js
-          src/features/chat/store/chat.historyPage
-          src/features/chat/store/chat.branch
-          src/features/chat/store/chat.editRerunGuards.test.js
+          src/features/chat/store/history
+          src/features/chat/store/testing/history
+          src/features/chat/store/testing/branches
           src/features/chat/column/conversationLoading.test.js
           src/features/chat/transcript/chatHistoryExpand.test.js
       - name: Run tool and plugin settings regression tests

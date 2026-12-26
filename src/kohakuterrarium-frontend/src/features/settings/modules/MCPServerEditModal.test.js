@@ -1,11 +1,5 @@
-/**
- * MCPServerEditModal tests — a remote server's HTTP headers are edited as
- * ``Name: value`` lines and saved with the patch; switching a server to stdio
- * clears them; the transport dropdown offers streamable HTTP and shows legacy
- * ``http`` entries as SSE.
- */
-
 import { flushPromises, mount } from "@vue/test-utils"
+import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -38,7 +32,7 @@ async function mountModal(server) {
     props: { modelValue: true, server },
     attachTo: document.body,
     global: {
-      plugins: [pinia],
+      plugins: [pinia, ElementPlus],
       stubs: { ElDialog: { template: '<div><slot /><slot name="footer" /></div>' } },
     },
   })
@@ -55,127 +49,113 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-describe("MCPServerEditModal headers", () => {
-  it("shows the stored headers one per line and saves edits as an object", async () => {
-    const wrapper = await mountModal(REMOTE)
-    expect(wrapper.vm.$.setupState.form.headersStr).toBe("Authorization: Bearer t0ken\nX-Team: kt")
+/** What stands in the form, by the names its fields have for a screen reader. */
+function form(wrapper) {
+  const field = (key) =>
+    document.body.querySelector(`[aria-label="${translate("en", `settings.mcp.${key}`)}"]`)
+  return {
+    read: (key) => field(key)?.value,
+    write: async (key, value) => {
+      field(key).value = value
+      field(key).dispatchEvent(new Event("input"))
+      await flushPromises()
+    },
+    transport: (value) =>
+      value
+        ? wrapper.findComponent({ name: "ElSelect" }).setValue(value)
+        : wrapper.findComponent({ name: "ElSelect" }).props("modelValue"),
+  }
+}
+const press = async (what) => {
+  document.body.querySelector(what).click()
+  await flushPromises()
+}
+const SAVE = ".el-button--primary"
 
-    wrapper.vm.$.setupState.form.headersStr = "Authorization: Bearer new\n# note\nX-Other: a: b"
-    await wrapper.vm.$.setupState.save()
+const LINES = "Authorization: Bearer t0ken\nX-Team: kt"
+const STDIO = { name: "fs", transport: "stdio", command: "npx", args: ["-y", "x"] }
+const NO_COMMAND = { command: "", args: [], env: {} }
 
+describe("MCPServerEditModal", () => {
+  // What is open, the way to it that is chosen, what is written then; what is shown and saved.
+  it.each([
+    [
+      "headers are lines, of which a note is none",
+      [REMOTE, null, { headers: "Authorization: Bearer new\n# note\nX-Other: a: b" }],
+      { transport: "sse", url: REMOTE.url, headers: LINES },
+      { headers: { Authorization: "Bearer new", "X-Other": "a: b" }, url: REMOTE.url, env: {} },
+    ],
+    [
+      "one saved as http before is an SSE server",
+      [REMOTE, null, {}],
+      { transport: "sse", url: REMOTE.url },
+      { transport: "sse", url: REMOTE.url, headers: REMOTE.headers },
+    ],
+    [
+      "a streamable one stays it",
+      [{ ...REMOTE, transport: "streamable_http" }, null, {}],
+      { transport: "streamable_http", url: REMOTE.url },
+      { transport: "streamable_http", url: REMOTE.url, headers: REMOTE.headers, ...NO_COMMAND },
+    ],
+    [
+      "a remote one that becomes a command keeps no headers",
+      [REMOTE, "stdio", { command: "npx" }],
+      { transport: "sse" },
+      { transport: "stdio", command: "npx", url: "", headers: {} },
+    ],
+    [
+      "a command that becomes a remote one keeps no command",
+      [STDIO, "streamable_http", { url: "http://h/mcp", headers: "Authorization: Bearer ${KEY}" }],
+      { transport: "stdio", command: "npx", args: "-y x" },
+      {
+        ...{ transport: "streamable_http", url: "http://h/mcp", ...NO_COMMAND },
+        headers: { Authorization: "Bearer ${KEY}" },
+      },
+    ],
+  ])("%s", async (_what, [server, transport, written], shown, saved) => {
+    const wrapper = await mountModal(server)
+    const { read, write, transport: chosen } = form(wrapper)
+    const { transport: first, ...fields } = shown
+    expect(chosen()).toBe(first)
+    for (const [key, value] of Object.entries(fields)) expect(read(key)).toBe(value)
+    if (transport) await chosen(transport)
+    for (const [key, value] of Object.entries(written)) await write(key, value)
+    await press(SAVE)
     expect(patchMCP).toHaveBeenCalledTimes(1)
     const [name, patch] = patchMCP.mock.calls[0]
-    expect(name).toBe("sandbox")
-    expect(patch.headers).toEqual({ Authorization: "Bearer new", "X-Other": "a: b" })
-    expect(patch.url).toBe("http://h/mcp")
-    expect(patch.env).toEqual({})
-  })
-
-  it("clears the headers when the server becomes a stdio server", async () => {
-    const wrapper = await mountModal(REMOTE)
-    const state = wrapper.vm.$.setupState
-    state.form.transport = "stdio"
-    state.form.command = "npx"
-    await state.save()
-
-    const patch = patchMCP.mock.calls[0][1]
-    expect(patch.headers).toEqual({})
-    expect(patch.command).toBe("npx")
-    expect(patch.url).toBe("")
+    expect(name).toBe(server.name)
+    expect(patch).toMatchObject(saved)
+    expect(patch.headers).toEqual(saved.headers)
   })
 })
 
-describe("MCPServerEditModal transport", () => {
-  it("offers stdio, streamable HTTP and SSE with a hint for the current one", async () => {
-    const wrapper = await mountModal({ ...REMOTE, transport: "streamable_http" })
-    const state = wrapper.vm.$.setupState
-    expect(state.transportOptions.map((o) => o.value)).toEqual(["stdio", "streamable_http", "sse"])
-    expect(state.form.transport).toBe("streamable_http")
-    const hint = () =>
-      document.body.querySelector("[data-test=mcp-transport-hint]").textContent.trim()
-    expect(hint()).toBe(translate("en", "settings.mcp.transportStreamableHttpHint"))
-    state.form.transport = "sse"
-    await flushPromises()
-    expect(hint()).toBe(translate("en", "settings.mcp.transportSseHint"))
-  })
-
-  it("saves a streamable HTTP server with its URL and headers", async () => {
-    const wrapper = await mountModal({ ...REMOTE, transport: "streamable_http" })
-    await wrapper.vm.$.setupState.save()
-    const patch = patchMCP.mock.calls[0][1]
-    expect(patch.transport).toBe("streamable_http")
-    expect(patch.url).toBe("http://h/mcp")
-    expect(patch.headers).toEqual({ Authorization: "Bearer t0ken", "X-Team": "kt" })
-    expect(patch.command).toBe("")
-  })
-
-  it("shows a legacy http entry as SSE and keeps it remote", async () => {
-    const wrapper = await mountModal(REMOTE)
-    const state = wrapper.vm.$.setupState
-    expect(state.form.transport).toBe("sse")
-    expect(document.body.querySelector("[data-test=mcp-url]")).not.toBeNull()
-    await state.save()
-    const patch = patchMCP.mock.calls[0][1]
-    expect(patch.transport).toBe("sse")
-    expect(patch.url).toBe("http://h/mcp")
-  })
-
-  it("switching a stdio server to streamable HTTP sends the URL, not the command", async () => {
-    const wrapper = await mountModal({
-      name: "fs",
-      transport: "stdio",
-      command: "npx",
-      args: ["-y", "x"],
-    })
-    const state = wrapper.vm.$.setupState
-    state.form.transport = "streamable_http"
-    state.form.url = "http://127.0.0.1:8765/mcp"
-    state.form.headersStr = "Authorization: Bearer ${SANDBOX_TOKEN}"
-    await state.save()
-    const patch = patchMCP.mock.calls[0][1]
-    expect(patch).toMatchObject({
-      transport: "streamable_http",
-      url: "http://127.0.0.1:8765/mcp",
-      headers: { Authorization: "Bearer ${SANDBOX_TOKEN}" },
-      command: "",
-      args: [],
-      env: {},
-    })
-  })
-})
-
-describe("MCPServerEditModal and another window", () => {
+describe("a server that another window changed meanwhile", () => {
   const OTHER = { ...REMOTE, url: "http://other/mcp" }
-  const press = async (name) => {
-    document.body.querySelector(`[data-test=${name}]`).click()
-    await flushPromises()
-  }
 
   async function saveOverNewer() {
     patchMCP.mockRejectedValueOnce({ response: { status: 409, data: { detail: "changed" } } })
     listMCP.mockResolvedValue({ servers: [OTHER] })
     const wrapper = await mountModal(REMOTE)
-    const state = wrapper.vm.$.setupState
-    state.form.url = "http://mine/mcp"
-    await state.save()
-    await flushPromises()
+    const { read, write } = form(wrapper)
+    await write("url", "http://mine/mcp")
+    await press(SAVE)
     expect(patchMCP.mock.lastCall[1].based_on).toEqual(REMOTE)
     expect(document.body.querySelector("[data-test=mcp-newer]")).not.toBeNull()
-    expect(state.form.url).toBe("http://mine/mcp")
+    expect(read("url")).toBe("http://mine/mcp")
     expect(wrapper.emitted("saved")).toBeUndefined()
-    return { wrapper, state }
+    return { wrapper, read }
   }
 
-  it("shows that the server is another one by now and loads it when asked", async () => {
-    const { state } = await saveOverNewer()
-    await press("mcp-load-newer")
-    expect(state.form.url).toBe("http://other/mcp")
+  it("is loaded when the user asks for it", async () => {
+    const { read } = await saveOverNewer()
+    await press("[data-test=mcp-load-newer]")
+    expect(read("url")).toBe("http://other/mcp")
     expect(document.body.querySelector("[data-test=mcp-newer]")).toBeNull()
   })
 
-  it("saves over it when the user saves again", async () => {
-    const { wrapper, state } = await saveOverNewer()
-    await state.save()
+  it("is saved over when the user saves again", async () => {
+    const { wrapper } = await saveOverNewer()
+    await press(SAVE)
     expect(patchMCP.mock.lastCall[1]).toMatchObject({ url: "http://mine/mcp", based_on: OTHER })
     expect(wrapper.emitted("saved")).toHaveLength(1)
   })

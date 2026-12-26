@@ -107,6 +107,16 @@ class TestSessionMirrorWriter:
             await mirror._dispatch(_message("event", _event("a", "x", 2)))
             events = mirror.store_for("a").get_events("x")
             assert [event["content"] for event in events] == [1, 2]
+
+            # Closed for the next one while its first event is still being written.
+            told = []
+            mirror.on_event = lambda session_id, _type: told.append(session_id)
+            sent = [mirror._dispatch(_message("event", _event(n, "x"))) for n in "defg"]
+            await asyncio.gather(*sent)
+            assert sorted(told) == [*"defg"]
+            for name in "defg":
+                assert mirror.store_for(name).meta["on_node"] == "w1"
+                assert len(mirror.store_for(name).get_events("x")) == 1
         finally:
             mirror.close()
 

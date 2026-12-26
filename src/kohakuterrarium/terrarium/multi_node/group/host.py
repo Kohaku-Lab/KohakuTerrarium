@@ -35,11 +35,16 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
 from kohakuterrarium.terrarium.multi_node.names import is_here
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, changing_teams
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    changing_teams,
+    is_being_resumed,
+)
 from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
     graph_homes,
     is_starting,
+    machines_missed,
     may_return,
     unheard_creature,
 )
@@ -160,7 +165,9 @@ class GroupHost:
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
         ``refused``: why it may not go. ``unknown``: the graph has no such creature;
-        ``may_return`` says that it may get one again.
+        ``may_return`` says that it may get one again, ``missed`` which machines of the
+        team are away, and ``coming`` that its sessions are just being resumed: so it is
+        not known yet who belongs to it.
         """
         try:
             parts, gctx = await self._joined(machine, creature_id)
@@ -178,7 +185,15 @@ class GroupHost:
             team = record.team_of(self.service, caller.graph_id)
             back = may_return(self.service, caller.graph_id)
             back = back and to not in record.removed_creatures.names(team)
-            return {"unknown": str(exc), "may_return": back}
+            coming = bool(record.gathering) or any(
+                is_being_resumed(self.service, graph_id) for graph_id in team
+            )
+            return {
+                "unknown": str(exc),
+                "may_return": back,
+                "coming": back and coming,
+                "missed": machines_missed(self.service, caller.graph_id),
+            }
         refusal = message_refusal(gctx, target)
         if refusal:
             return {"refused": refusal}

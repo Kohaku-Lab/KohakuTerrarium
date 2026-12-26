@@ -818,9 +818,11 @@ class TestGemsIntegration:
         folder, ruby = life.folder / "sessions", life.ruby
         for name in ("Carnelian", "Ruby"):
             life.host.change("ruby", {"name": name})
-            await until(lambda: ruby.session.creature.name == name)
-            session = lifecycle.get_session(life.service, ruby.session.id)
-            assert session.name == name
+            session_id = ruby.session.id
+            await until(
+                lambda: lifecycle.get_session(life.service, session_id).name == name
+            )
+            assert ruby.session.creature.name == name
             assert ruby.gem.id == "ruby"
         assert names_now(folder) == {"Carnelian": "Ruby"}
 

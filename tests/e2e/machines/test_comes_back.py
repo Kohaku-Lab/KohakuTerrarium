@@ -38,6 +38,7 @@ TOKEN = "for-this-test"
 PICTURE = b"drawn on the desk"
 STEPS = [f"step {n:02}, " for n in range(1, 31)]
 ASKED = ["Hi", "Hello.", "Do all the steps"]
+FIRED = "fired at 1250"
 KEPT = {
     "texts": {"Shopping": "flour", "Old list": "sugar"},
     "notes": {"taste": "taste of bay", "budget": "budget of bay"},
@@ -169,6 +170,11 @@ class Chat:
         answer = self.server.http.get(path)
         return answer.json() if answer.status_code == 200 else {"events": []}
 
+    def read(self) -> list[dict]:
+        """The conversation as the model reads it."""
+        path = f"/api/sessions/{self.session_id}/creatures/bay/history"
+        return self.server.get(path, stream="snapshot")["messages"]
+
     def shown(self) -> list[str]:
         page = self.page()
         view = {int(turn): one for turn, one in (page.get("branch_view") or {}).items()}
@@ -196,6 +202,16 @@ def _said_in(path) -> list[str]:
     store = SessionStore.open_readonly(path)
     try:
         return _said(store.get_events("bay"), {})
+    finally:
+        store.close(update_status=False)
+
+
+def _results_in(path) -> str:
+    """What the tools brought, by the file of the machine they ran on."""
+    store = SessionStore.open_readonly(path)
+    try:
+        events = store.get_events("bay")
+        return "\n".join(str(e) for e in events if e["type"] == "tool_result")
     finally:
         store.close(update_status=False)
 
@@ -482,8 +498,43 @@ def test_it_goes_on_with_the_whole_answer_unless_it_wrote_one(tmp_path, again, n
 
 
 def test_the_turn_of_a_machine_that_was_killed_waits_for_the_user(tmp_path):
-    with _in_the_middle_of_an_answer(tmp_path) as both:
-        server, chat = both.server, both.chat
+    """What a command brought while the creature wrote, unknown to the host, is read once."""
+    done = tmp_path / "done"
+    command = f"until [ -f '{done.as_posix()}' ]; do sleep 0.05; done; echo {FIRED}"
+    (tmp_path / "glaze.txt").write_text("celadon", encoding="utf-8")
+    calls = [
+        ["bash", {"command": command, "run_in_background": True}],
+        ["read", {"path": str(tmp_path / "glaze.txt")}],
+    ]
+    script = [
+        {"response": "I fire it.", "match": ASKED[2], "calls": calls},
+        {"response": "".join(STEPS), "delay_per_chunk": 0.25},
+        {"response": "It is fired.", "match": "And now?"},
+    ]
+    host, desk = Kt(tmp_path / "host", ["OK"]), Kt(tmp_path / "desk", script)
+    folder = desk.home / "bay"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: bay\nsystem_prompt: You help.\ntool_format: native\n"
+        "tools: [{name: bash}, {name: read}]\n",
+        encoding="utf-8",
+    )
+    with _two_machines(host, desk) as both:
+        server = both.server
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+        where = {"pwd": str(desk.work), "on_node": "desk"}
+        made = server.post(
+            "/api/sessions/active/creature", {"config_path": str(folder), **where}
+        )
+        chat = both.chat = Chat(server, made["session_id"])
+        chat.say(ASKED[2])
+        [path] = wait_until_sync(lambda: desk.sessions(".kohakutr"), what="its file")
+        wait_until_sync(lambda: "celadon" in _results_in(path), what="the glaze")
+        both.cable.pull()
+        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        done.touch()
+        wait_until_sync(lambda: FIRED in _results_in(path), what="the command")
+        assert not _has_all(desk), "the answer was over too early"
         # Its own file may lack the last rows, which only the host has then.
         both.start_anew()
         both.cable.plugged = True
@@ -496,6 +547,9 @@ def test_the_turn_of_a_machine_that_was_killed_waits_for_the_user(tmp_path):
         [cut] = left_open()
         assert (cut["creatures"], cut["unexpected"]) == (["bay"], True)
         assert not cut["crashed"] and "".join(STEPS) not in chat.shown()
+        chat.ask("And now?")
+        read = [str(one["content"]) for one in chat.read()]
+        assert "It is fired." in read[-1] and "\n".join(read).count(FIRED) == 1
 
 
 def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):

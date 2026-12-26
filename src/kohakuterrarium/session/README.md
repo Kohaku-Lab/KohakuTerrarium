@@ -74,6 +74,7 @@ can leave it in both, never in neither; the next start reads it once:
 | a message straight to a creature, here or on another machine | the unread mail of the receiver (`until_kept`) | the sender is told; what waited for the machine is taken off its shelf | as above |
 | the output of a turn for another creature | the mail of the receiver, or the shelf of messages for other machines | the `processing_end` of the sender | as above |
 | the user's answer to a question | `widget_close` | the result of the call that waits, a message or a slip (`given_answers.py`) | one of these three is in the log |
+| how a job ended, which its creature reads in a later message | the result of the job, marked `owed` | the message, with a `job_told` event that names the job | the log holds that event, or a message the name |
 | what a restart cost a creature, and its mail | the waiting slip, which names them | the marks that they were told | the log holds the id of a slip that was read |
 
 The number of an event is counted in the memory of the one who holds the writer lock, so only

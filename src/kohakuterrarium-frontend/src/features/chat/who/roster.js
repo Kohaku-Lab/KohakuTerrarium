@@ -28,6 +28,7 @@ const TAB_BUCKETS = [
   "processingByTab",
   "modelRecoveryByTab",
   "silenceByTab",
+  "outputsWaitingByTab",
   "toolArgsProgressByTab",
   "toolDraftByTab",
   "modelByTab",

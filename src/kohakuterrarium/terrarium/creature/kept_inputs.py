@@ -24,8 +24,9 @@ KEPT_FIELDS = ("content", "branch_view", "viewing", "way", "listening")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()
-# Those of each creature, by its identity.
-_running_of: dict[int, set[asyncio.Task]] = {}
+# Those of each creature, by its identity, with the id of the message each brings.
+_running_of: dict[int, dict[asyncio.Task, str]] = {}
+_LOOK_SECONDS = 0.02
 
 
 def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
@@ -36,15 +37,17 @@ def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
     return task
 
 
-def run_input(creature: Any, work: Coroutine[Any, Any, Any]) -> None:
+def run_input(
+    creature: Any, work: Coroutine[Any, Any, Any], input_id: str = ""
+) -> None:
     """Run the input ``work`` of ``creature``, which :func:`has_input` knows at once."""
     key, task = id(creature), run_detached(work)
-    _running_of.setdefault(key, set()).add(task)
+    _running_of.setdefault(key, {})[task] = input_id
 
     def over(_: asyncio.Task) -> None:
         # Holds the creature, so that its identity is no other's meanwhile.
         left = _running_of[id(creature)]
-        left.discard(task)
+        del left[task]
         if not left:
             del _running_of[id(creature)]
 
@@ -54,6 +57,21 @@ def run_input(creature: Any, work: Coroutine[Any, Any, Any]) -> None:
 def has_input(creature: Any) -> bool:
     """Whether an input of a client is on its way to ``creature`` or runs."""
     return id(creature) in _running_of
+
+
+def is_on_its_way(creature: Any, input_id: str) -> bool:
+    """Whether an input was received that neither waits for a turn nor is in one yet."""
+    if input_id not in _running_of.get(id(creature), {}).values():
+        return False
+    agent = creature.agent
+    waiting = (pending_id_of(one.event) for one in agent._event_inbox.envelopes())
+    return input_id not in (*waiting, *agent.turn_input_ids)
+
+
+async def until_arrived(creature: Any, input_id: str) -> None:
+    """Return once an input that is on its way waits for a turn, is in one or is over."""
+    while is_on_its_way(creature, input_id):
+        await asyncio.sleep(_LOOK_SECONDS)
 
 
 class NoClient:
@@ -273,12 +291,14 @@ __all__ = [
     "NoClient",
     "drop_unsent",
     "has_input",
+    "is_on_its_way",
     "give_kept",
     "inject_typed",
     "keep_inputs",
     "plain_content",
     "run_detached",
     "run_input",
+    "until_arrived",
     "run_kept",
     "send_unsent",
 ]

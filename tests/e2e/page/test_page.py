@@ -1104,8 +1104,11 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # A team has a name none of its creatures has: looked at from outside first,
         # its chat still opens with what its creatures said.
         server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
+        # The page writes its tabs down when it is left, so it is gone before they are.
+        at = page.url
+        page.goto(f"{server.url}/healthz")
         page.evaluate("() => { localStorage.clear(); sessionStorage.clear() }")
-        page.reload()
+        page.goto(at)
         page.locator("[data-test=rail-view-running]").click()
         team = page.locator("[draggable]", has_text="Front desk")
         team.get_by_role("button", name="Open inspector").click(timeout=SHOWN)

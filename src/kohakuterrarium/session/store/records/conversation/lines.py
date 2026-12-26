@@ -268,6 +268,10 @@ class Lines:
     def _rows(self, agent: str, numbers: Iterable[int]) -> list[Any]:
         return self._table.get_many([self._key(agent, one) for one in numbers], None)
 
+    def head(self, agent: str, number: int) -> dict[str, Any] | None:
+        """The row ``number`` as :meth:`heads` gives it; None when it is lost."""
+        return self._block(agent, number).get(number)
+
     def compact_at(self, agent: str, number: int = 0) -> dict[str, Any]:
         """How often the conversation of a row, or of the newest, was compacted."""
         if number := number or self.last(agent):

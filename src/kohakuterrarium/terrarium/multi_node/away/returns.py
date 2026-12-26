@@ -128,16 +128,6 @@ class Returns:
         self._tell(place[0])
         return True
 
-    def is_missed(self, target: str | tuple[str, str]) -> bool:
-        """Whether a creature, or a graph and its channel, is of a failed return."""
-        if isinstance(target, tuple):
-            return any(graph_id == target[0] for _node, graph_id in self.failed)
-        return any(
-            info.creature_id == target
-            for why in self.failed.values()
-            for info in why.creatures
-        )
-
     def graph_of(self, creature_id: str) -> str:
         """The graph that is to bring a creature back, empty when none is."""
         had = {**self.had, **{one: why.creatures for one, why in self.failed.items()}}

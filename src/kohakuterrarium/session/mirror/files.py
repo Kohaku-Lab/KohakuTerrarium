@@ -233,13 +233,18 @@ def delete_database(path: Path) -> None:
         path.with_name(path.name + ending).unlink(missing_ok=True)
 
 
-def write_waiting(store: SessionStore, waiting: deque) -> None:
-    """Write what waits, up to a limit; every waiting event has a call of its own."""
+def write_waiting(store: SessionStore, waiting: deque, sender: str = "") -> None:
+    """Write what waits, up to a limit; every waiting event has a call of its own.
+
+    The first ``sender`` that brought one is kept as the machine of the session.
+    """
     count = min(len(waiting), _WRITE_BATCH)
     if count:
         events = [waiting.popleft() for _ in range(count)]
         store.append_together(events)
         keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
+    if sender:
+        store.meta.setdefault("on_node", sender)
 
 
 def is_file_name(session_id: Any) -> bool:

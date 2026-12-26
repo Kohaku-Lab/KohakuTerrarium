@@ -1,6 +1,7 @@
 """KT comes with a newer Python: the libraries that packages brought are there again."""
 
 import asyncio
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -18,6 +19,7 @@ from kohakuterrarium.packages import manifest
 from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.libraries import restore, state
+from kohakuterrarium.packages.locations import get_package_root
 from tests.helpers.packages.wheels import write_wheel
 
 pytestmark = pytest.mark.timeout(120)
@@ -139,8 +141,14 @@ async def test_a_library_that_another_kt_installed_is_there_for_a_running_one(
 
     # Another package needs a newer version of it: this process keeps the former one.
     write_wheel(index, "demo-top", "1.1.0", {"demo_top.py": "WORD = 'hello'\n"})
+    [record] = paths.package_deps_prefix().rglob("demo_top-1.0.0.dist-info")
+    shutil.copytree(record, tmp_path / "record")
     install_package(str(package(tmp_path, "newer", "demo-top>=1.1")))
     assert old_code()["libraries"] == ["demo-top"]
+    assert not record.exists()
+    # An older KT has left the record of the former version, which was asked first.
+    shutil.copytree(tmp_path / "record", record)
+    assert restore.lacking(get_package_root("newer")) == []
 
 
 def test_what_only_the_former_python_loads_beside_it_is_replaced(

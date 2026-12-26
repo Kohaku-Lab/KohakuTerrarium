@@ -179,10 +179,8 @@ class SessionMirrorWriter(
             store = self.store_for(session_id)
             waiting = self._waiting.setdefault(store, deque())
             waiting.append((agent, event_type, payload))
-            await store.run(write_waiting, store, waiting)
-            # Stamp origin only after persistence; the first stamp wins.
-            if sender:
-                store.meta.setdefault("on_node", sender)
+            # All in one: the store may be closed for another one right after.
+            await store.run(write_waiting, store, waiting, sender)
             self.on_event(session_id, event_type)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(

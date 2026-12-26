@@ -1,6 +1,7 @@
 """A team is resumed while one of its machines is away: it is whole once that is back."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -10,11 +11,18 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.sessions_v2.creatures import waiting
+from kohakuterrarium.builtins.tools.ask.tool import AskTool
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.terrarium.tools.send import SendChannelTool
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
+from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
 from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.machines.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -63,26 +71,60 @@ async def _until_whole(one):
     return [now for now in seen if now.keys() != BOTH.keys()]
 
 
+@pytest.fixture
+def connected_again(monkeypatch):
+    """The machines are told to hear each other's channels only while this is set."""
+    allowed, tell = asyncio.Event(), SubscribesOthers.proxy_subscribe
+    allowed.set()
+
+    async def later(self, *args, **kwargs):
+        await allowed.wait()
+        return await tell(self, *args, **kwargs)
+
+    monkeypatch.setattr(SubscribesOthers, "proxy_subscribe", later)
+    return allowed
+
+
+async def _use(creature, tool, tmp_path, **args):
+    context = ToolContext(
+        agent_name=creature.name,
+        creature_id=creature.creature_id,
+        session=None,
+        working_dir=tmp_path,
+        agent=creature.agent,
+        environment=creature.agent.environment,
+    )
+    return await tool()._execute(args, context=context)
+
+
+def _comes_back_during_the_resume(one, monkeypatch):
+    expect = resume.expect_members
+
+    async def come_back_first(*args, **kwargs):
+        await one.come_back()
+        joining = one.service._record.joining
+        await wait_until(lambda: not joining, timeout=10)
+        return await expect(*args, **kwargs)
+
+    monkeypatch.setattr(resume, "expect_members", come_back_first)
+
+
 @pytest.mark.parametrize("back", ["runs on", "restarted", "during the resume"])
-async def test_who_was_missing_comes_back_with_its_machine(tmp_path, monkeypatch, back):
+async def test_who_was_missing_comes_back_with_its_machine(
+    tmp_path, monkeypatch, back, connected_again
+):
     """Fault: the first list of a machine whose program had run on, or that was back
-    before the resume ended, took its member out of the team."""
+    before the resume ended, took its member out of the team. What was said to it before
+    the channel was connected again stood aside as if it were for nobody."""
     async with _team(tmp_path, monkeypatch) as one:
         [lead] = one.node.engine.list_creatures()
         await lifecycle.stop_session(one.service, lead.graph_id)
         await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
         await one.leave()
 
+        connected_again.clear()
         if back == "during the resume":
-            expect = resume.expect_members
-
-            async def come_back_first(*args, **kwargs):
-                await one.come_back()
-                joining = one.service._record.joining
-                await wait_until(lambda: not joining, timeout=10)
-                return await expect(*args, **kwargs)
-
-            monkeypatch.setattr(resume, "expect_members", come_back_first)
+            _comes_back_during_the_resume(one, monkeypatch)
         [saved] = one.sessions.glob("*.kohakutr")
         answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
         assert answer.status_code == 200, answer.text
@@ -94,16 +136,108 @@ async def test_who_was_missing_comes_back_with_its_machine(tmp_path, monkeypatch
         assert await _until_whole(one) == []
 
         [lead], [far] = one.node.engine.list_creatures(), one.engine.list_creatures()
-        context = ToolContext(
-            agent_name="lead",
-            creature_id=lead.creature_id,
-            session=None,
-            working_dir=tmp_path,
-            environment=lead.agent.environment,
-        )
         said = {"channel": "plan", "message": "a word to you"}
-        assert not (await SendChannelTool()._execute(said, context=context)).error
+        assert not (await _use(lead, SendChannelTool, tmp_path, **said)).error
+        connected_again.set()
         await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
+
+
+@pytest.mark.parametrize("back", ["runs on", "during the resume"])
+async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
+    tmp_path, monkeypatch, back
+):
+    """Fault: a direct message or an output from before the team was whole was refused or
+    dropped, and what the user typed or answered to one that was just coming back was not
+    found."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with _team(tmp_path, monkeypatch) as one:
+        [lead], [far] = one.node.engine.list_creatures(), one.engine.list_creatures()
+        session_id, far_id = lead.graph_id, far.creature_id
+        asked = await _use(far, AskTool, tmp_path, title="Which colour?", wait=False)
+        question = asked.metadata["question"]["version"]
+        await lifecycle.stop_session(one.service, session_id)
+        await wait_until(lambda: not one.engine.list_creatures(), timeout=10)
+        await one.leave()
+        if back == "during the resume":
+            _comes_back_during_the_resume(one, monkeypatch)
+        said, answers, over, shown = {}, [], asyncio.Event(), asyncio.Event()
+
+        async def on_the_channel(text, me):
+            sent = await _use(
+                me, SendChannelTool, tmp_path, channel="plan", message=text
+            )
+            assert not sent.error and "not_delivered_to" not in sent.output
+
+        async def directly(text, me):
+            sent = await _use(me, GroupSendTool, tmp_path, to="far", message=text)
+            assert not sent.error, sent.error
+            answers.append(json.loads(sent.output))
+
+        async def by_wire(text, me):
+            wires = install_output_wiring_resolver(one.node.engine)
+            await wires.emit(
+                source=me.creature_id,
+                content=text,
+                source_event_type="user_input",
+                turn_index=1,
+                entries=[OutputWiringEntry(to="far")],
+            )
+
+        async def by_the_user(text, _me):
+            await shown.wait()
+            typed = waiting.TypedInput(content=text, event_id=text)
+            await waiting.send_input(
+                session_id, far_id, typed, one.service, CommandAuthority()
+            )
+
+        async def answered():
+            await shown.wait()
+            words = {"action_id": "submit", "values": {"text": "as blue as the sea"}}
+            answer = {"type": "ui_reply", "event_id": question, **words}
+            given = waiting.GivenAnswers(answers=[answer])
+            await waiting.send_answers(
+                session_id, far_id, given, one.service, CommandAuthority()
+            )
+
+        async def talk(way):
+            while not over.is_set():
+                me = next(iter(one.node.engine.list_creatures()), None)
+                if me is not None and me.is_running:
+                    texts = said.setdefault(way.__name__, [])
+                    texts.append(f"<{way.__name__} {len(texts)}>")
+                    await way(texts[-1], me)
+                await asyncio.sleep(0.02)
+
+        ways = on_the_channel, directly, by_wire, by_the_user
+        talks = [asyncio.create_task(talk(way)) for way in ways]
+        talks.append(asyncio.create_task(answered()))
+        [saved] = one.sessions.glob("*.kohakutr")
+        answer = await one.http.post(f"/sessions/{saved.stem}/resume", json={})
+        assert answer.status_code == 200, answer.text
+        [lead] = one.node.engine.list_creatures()
+        wrong = await _use(lead, GroupSendTool, tmp_path, to="fra", message="hello")
+        assert "no creature 'fra'" in wrong.error
+        shown.set()
+        if back == "runs on":
+            await one.come_back()
+        await _until_whole(one)
+        await asyncio.sleep(0.2)
+        over.set()
+        await asyncio.gather(*talks)
+        # The host is there and runs who asks: it is not what the message waits for.
+        assert "the host" not in {one.get("held_for") for one in answers}
+        if back == "during the resume":
+            waited = [one for one in answers if one.get("team_comes_back")]
+            assert waited and not any(one["delivered"] for one in waited)
+
+        [far] = one.engine.list_creatures()
+        last = ["as blue as the sea", *(texts[-1] for texts in said.values())]
+        await wait_until(lambda: all(text in read_by(far) for text in last), timeout=20)
+        read = read_by(far)
+        assert read.count(last[0]) == 1
+        for texts in said.values():
+            assert [read.count(text) for text in texts] == [1] * len(texts)
+            assert texts == sorted(texts, key=read.index)
 
 
 async def test_who_was_removed_there_meanwhile_does_not_come_back(

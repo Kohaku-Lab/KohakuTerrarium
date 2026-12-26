@@ -169,7 +169,10 @@ class TerrariumGroupHostAdapter:
 
 @dataclass(eq=False)
 class _Direct:
-    """A message on its way; ``machine`` is the one it waits for, once known."""
+    """A message on its way; ``machine`` is the one it waits for, once known.
+
+    ``team_comes``: it waits until the team is whole again.
+    """
 
     caller_id: str
     graph_id: str
@@ -180,6 +183,7 @@ class _Direct:
     machine: str = ""
     target_id: str = ""
     refusal: str = ""
+    team_comes: bool = False
 
 
 def _packed(_key: Any, direct: _Direct) -> dict[str, Any]:
@@ -278,7 +282,10 @@ class TerrariumGroupAdapter:
         if outcome is Delivery.LOST:
             return SentDirect(to, refusal=direct.refusal or "message not delivered")
         if outcome is Delivery.HELD:
-            return SentDirect(to, direct.message_id, held_for=self._awaited(key))
+            machine = self._awaited(key)
+            return SentDirect(
+                to, direct.message_id, held_for=machine, team_comes=not machine
+            )
         return SentDirect(direct.target_id, direct.message_id)
 
     def keep_on(self, shelf: MessageShelf) -> None:
@@ -293,15 +300,19 @@ class TerrariumGroupAdapter:
     def waiting_of(self, creature_id: str) -> list[str]:
         """Where the messages of a creature wait to go, one entry for each."""
         return [
-            f"{one.to} on {self._awaited(key)}"
+            f"{one.to} on {machine}" if machine else f"{one.to}, who is coming back"
             for key, one in self._held.everything()
             if one.caller_id == creature_id
+            for machine in (self._awaited(key),)
         ]
 
     def _awaited(self, key: Any) -> str:
-        """The machine that the messages of a queue wait for."""
-        machines = (one.machine for one in self._held.waiting(key))
-        return next(filter(None, machines), "the host")
+        """The machine that the messages of a queue wait for; empty while their team is
+        just coming back."""
+        waiting = self._held.waiting(key)
+        if waiting and waiting[0].team_comes:
+            return ""
+        return next(filter(None, (one.machine for one in waiting)), "the host")
 
     async def act(
         self, caller: Any, tool: str, args: dict[str, Any]
@@ -462,16 +473,22 @@ class TerrariumGroupAdapter:
             direct.refusal = str(exc)
             return Delivery.LOST
         except Exception:  # noqa: BLE001 - no answer: the host is away
-            direct.waited = True
+            direct.waited, direct.team_comes = True, False
             return Delivery.HELD
         if answer.get("to"):
             direct.target_id = answer["to"]
             return Delivery.ARRIVED
         if answer.get("away"):
             direct.waited, direct.machine = True, answer["away"]
+            direct.team_comes = False
             return Delivery.HELD
-        may_return = answer.get("may_return") or error_kind(answer) == _NOT_THERE
-        if may_return and direct.waited:
+        # Not all of the team is there again, or the host does not know the sender yet.
+        comes = answer.get("coming") or error_kind(answer) == _NOT_THERE
+        if comes or (answer.get("may_return") and direct.waited):
+            direct.waited = True
+            missed = ", ".join(answer.get("missed") or ())
+            direct.machine = missed or direct.machine
+            direct.team_comes = not direct.machine
             return Delivery.HELD
         error = answer.get("error") or {}
         direct.refusal = (

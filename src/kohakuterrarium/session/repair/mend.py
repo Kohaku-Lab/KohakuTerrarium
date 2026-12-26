@@ -79,7 +79,7 @@ def mend_if_broken(path: Path, *, thorough: bool = False) -> bool:
     The damaged file stays under another name. The new one has every row that can
     still be read, and what the file of an older format beside it has. ``thorough``
     has SQLite look through all of a file that is not in use here, else only its start
-    and length are looked at. Only what SQLite itself calls damaged is replaced; a
+    and length are looked at. Only what :func:`is_damaged` says is replaced; a
     file of which nothing can be read, without an older one, stays as it is, and so
     does one that a store of this process has open; none opens it meanwhile.
     """

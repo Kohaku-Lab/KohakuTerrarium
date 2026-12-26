@@ -212,6 +212,28 @@ class HostRecord:
             return False
         return bool(self.gathering) or place in self.returns.rejoining
 
+    def coming(self) -> dict[tuple[str, str], tuple["CreatureInfo", ...]]:
+        """The graphs that a machine which is there again is about to bring back or just
+        does, with the creatures of each."""
+        return {
+            place: creatures
+            for place, creatures in list(self.returns.had.items())
+            if self.is_expected(place)
+            or place[1] in self.returns.still_coming(place[0])
+        }
+
+    def is_missed(self, target: str | tuple[str, str]) -> bool:
+        """Whether a creature, or a graph and its channel, is away, on its way back or
+        failed to come back. Away is also what a machine that just joined has not listed.
+        """
+        if self.holder(target[0] if isinstance(target, tuple) else target) is not None:
+            return True
+        failed = {place: why.creatures for place, why in self.returns.failed.items()}
+        missed = {**self.coming(), **failed}
+        if isinstance(target, tuple):
+            return any(graph_id == target[0] for _node, graph_id in missed)
+        return any(one.creature_id == target for on in missed.values() for one in on)
+
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
         self.left[node_id] = time.time()
@@ -463,11 +485,15 @@ class HostRecord:
         due = held | self.returns.still_coming(node_id)
         return sorted(graph for graph in due if homes.get(graph) != node_id)
 
-    def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
-        """Whether an absent worker runs a creature called ``name`` in those graphs."""
-        return any(
-            graph in graph_ids and self.away.get(creature) == (node, graph)
-            for graph, node, creature in self.names.get(name, ())
+    def away_at(self, name: str, graph_ids: Collection[str]) -> str:
+        """The absent worker that runs a creature called ``name`` in those graphs."""
+        return next(
+            (
+                node
+                for graph, node, creature in self.names.get(name, ())
+                if graph in graph_ids and self.away.get(creature) == (node, graph)
+            ),
+            "",
         )
 
     def place_away(

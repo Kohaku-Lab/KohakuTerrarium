@@ -80,8 +80,9 @@ def is_sound(path: Path) -> bool:
 
 
 def is_damaged(path: Path) -> bool:
-    """Whether a session file has to be mended, by the word of SQLite.
+    """Whether a session file has to be mended.
 
-    A converted file is never empty, which SQLite takes for a new database.
+    SQLite takes an empty file for a new database and a last page that is cut for a
+    whole one, so the length of the file is looked at first.
     """
-    return (looks_broken(path) and not path.stat().st_size) or not is_sound(path)
+    return looks_broken(path) or not is_sound(path)

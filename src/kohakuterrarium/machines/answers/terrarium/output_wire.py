@@ -27,9 +27,11 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.machines.answers.telling import absent_sender, tell_sender
+from kohakuterrarium.modules.output.router.turn import OUTPUT_WAITS_ACTIVITY
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.session.unread_mail import left_unread, until_kept
 from kohakuterrarium.terrarium.spawn.cut_off import WAITS, go_up, leave_note
+from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
@@ -38,8 +40,11 @@ logger = get_logger(__name__)
 _NAMESPACE = "terrarium.output_wire"
 _MSG_INJECT = "inject"
 
-# The answer to an event whose target cannot be reached for now.
-_AWAY = {"delivered": False, "away": True}
+
+def _away(machine: str = "") -> dict[str, Any]:
+    """The answer to an event whose target cannot be reached for now, with the machine it
+    waits for when that is known."""
+    return {"delivered": False, "away": True, "machine": machine}
 
 
 class Names(Protocol):
@@ -50,11 +55,15 @@ class Names(Protocol):
 
 @dataclass(eq=False)
 class _Output:
-    """An output on its way to the host, which knows where its target runs."""
+    """An output on its way to the host, which knows where its target runs.
+
+    ``machine`` is the one it waits for, empty while its team is just coming back.
+    """
 
     peer: str
     body: dict[str, Any]
     waited: bool = False
+    machine: str = ""
 
 
 def _packed(_target: Any, output: _Output) -> dict[str, Any]:
@@ -81,19 +90,26 @@ class TerrariumOutputWireAdapter:
         *,
         names: Names | None = None,
         cluster_members: Callable[[str], set[str]] | None = None,
-        is_away: Callable[[str, set[str]], bool] | None = None,
+        away_at: Callable[[str, set[str]], str] | None = None,
     ) -> None:
         self._engine = engine
         self._messenger = messenger
         self._names = names if names is not None else {}
         self._cluster_members = cluster_members or (lambda graph_id: {graph_id})
-        self._is_away = is_away or (lambda _name, _graph_ids: False)
+        self._away_at = away_at or (lambda _name, _graph_ids: "")
         self._has_peers: Callable[[], bool] = lambda: True
         self._may_return: Callable[[str], bool] = lambda _graph_id: False
+        self._missed: Callable[[str], list[str]] = lambda _graph_id: []
         self._is_starting: Callable[[str], bool] = lambda _creature_id: False
         self._held = HeldMessages(
-            self._deliver, self._give_up, pack=_packed, unpack=_unpacked
+            self._deliver,
+            self._give_up,
+            pack=_packed,
+            unpack=_unpacked,
+            on_change=self._tell_what_waits,
         )
+        # Per creature, what its viewers were told last.
+        self._told: dict[str, list[dict[str, Any]]] = {}
         self._seen = SeenMessages()
         register = getattr(messenger, "register_app_extension", None)
         if register is None:
@@ -141,6 +157,10 @@ class TerrariumOutputWireAdapter:
         """``may_return(graph_id)``: whether creatures of its team may still come back."""
         self._may_return = may_return
 
+    def set_missed(self, missed: Callable[[str], list[str]]) -> None:
+        """``missed(graph_id)``: the machines of its team that are away."""
+        self._missed = missed
+
     def set_is_starting(self, is_starting: Callable[[str], bool]) -> None:
         """``is_starting(creature_id)``: whether its session is being resumed."""
         self._is_starting = is_starting
@@ -151,9 +171,9 @@ class TerrariumOutputWireAdapter:
     def set_cluster_members(self, resolver: Callable[[str], set[str]]) -> None:
         self._cluster_members = resolver
 
-    def set_is_away(self, is_away: Callable[[str, set[str]], bool]) -> None:
-        """``is_away(name, graph_ids)``: whether an absent worker runs that creature."""
-        self._is_away = is_away
+    def set_away_at(self, away_at: Callable[[str, set[str]], str]) -> None:
+        """``away_at(name, graph_ids)``: the absent worker that runs that creature."""
+        self._away_at = away_at
 
     def peer_for_target(
         self, target_name: str, *, graph_id: str | None = None
@@ -164,9 +184,17 @@ class TerrariumOutputWireAdapter:
         if graph_id is not None:
             graph_ids = self._cluster_members(graph_id)
             entries = {entry for entry in entries if entry[0] in graph_ids}
-            if not entries and self._is_away(target_name, graph_ids):
+            if not entries and (
+                self._away_at(target_name, graph_ids)
+                or (self._may_return(graph_id) and self._has_team(graph_id))
+            ):
                 return "_host"
         return "_host" if len(entries) == 1 else None
+
+    def _has_team(self, graph_id: str) -> bool:
+        """Whether the team of a graph here is on other machines too, or was when it ran
+        last."""
+        return bool(machine_links(self._engine, graph_id))
 
     def forward_event(
         self,
@@ -203,6 +231,33 @@ class TerrariumOutputWireAdapter:
         """Try again at once what waits: a machine may be back."""
         self._held.try_now()
 
+    def waiting_of(self, creature_id: str) -> list[dict[str, Any]]:
+        """The outputs of a creature that wait: of which turn, for whom, and the machine,
+        empty while their team is just coming back."""
+        found = []
+        for key, one in self._held.held():
+            context = one.body["event"].get("context", {})
+            if key[0] != creature_id or context.get(WAITS):
+                continue
+            # Only the first of those for one target is tried.
+            machine = self._held.waiting(key)[0].machine
+            turn = context.get("turn_index") or 0
+            found.append({"turn": turn, "to": key[1], "machine": machine})
+        return found
+
+    def _tell_what_waits(self) -> None:
+        """Show the viewers of each creature which of its outputs wait now."""
+        creatures = dict(getattr(self._engine, "_creatures", {}))
+        before, self._told = self._told, {
+            creature_id: self.waiting_of(creature_id) for creature_id in creatures
+        }
+        for creature_id, waiting in self._told.items():
+            agent = getattr(creatures[creature_id], "agent", None)
+            router = getattr(agent, "output_router", None)
+            if router is not None and waiting != before.get(creature_id, []):
+                told = {"outputs": waiting}
+                router.notify_activity(OUTPUT_WAITS_ACTIVITY, "", told)
+
     async def _deliver(self, _target: Any, output: _Output) -> Delivery:
         """Try once to hand an event to its target."""
         peer, body = output.peer, output.body
@@ -217,14 +272,16 @@ class TerrariumOutputWireAdapter:
         except (RequestRefusedError, RequestFailedError):
             return Delivery.LOST
         except Exception:
-            output.waited = True
+            output.waited, output.machine = True, "the host"
             return Delivery.HELD
         if result.get("delivered", False):
             return Delivery.ARRIVED
-        may_return = output.waited and result.get("may_return")
+        may_return = result.get("may_return") and (
+            output.waited or self._has_team(body["source_graph_id"])
+        )
         if not result.get("away") and not may_return:
             return Delivery.LOST
-        output.waited = True
+        output.waited, output.machine = True, result.get("machine") or ""
         return Delivery.HELD
 
     async def _give_up(self, _target: Any, output: _Output) -> bool:
@@ -301,7 +358,7 @@ class TerrariumOutputWireAdapter:
             sources = self._names.get(source_id)
             if not sources:
                 # Its worker is back and has not listed its creatures yet.
-                return _AWAY
+                return _away()
             if source_identity not in sources:
                 return {"delivered": False, "error": "forged source identity"}
             event = body.get("event", {})
@@ -318,13 +375,14 @@ class TerrariumOutputWireAdapter:
                 for entry in self._names.get(target_name) or ()
                 if entry[0] in graph_ids
             }
-            if not entries and self._is_away(target_name, graph_ids):
-                return _AWAY
+            if not entries and (at := self._away_at(target_name, graph_ids)):
+                return _away(at)
             if len(entries) != 1:
                 return {
                     "delivered": False,
                     "error": "target not found or ambiguous",
                     "may_return": not entries and self._may_return(source_graph_id),
+                    "machine": ", ".join(self._missed(source_graph_id)),
                 }
             target_graph_id, peer, target_creature_id = next(iter(entries))
             relayed = {
@@ -346,11 +404,11 @@ class TerrariumOutputWireAdapter:
             except (RequestRefusedError, RequestFailedError):
                 raise
             except Exception:
-                return _AWAY
+                return _away(peer)
             if result.get("delivered", False):
                 return {"delivered": True}
             starting = starting or self._is_starting(target_creature_id)
-            return _AWAY if starting else {"delivered": False}
+            return _away() if starting else {"delivered": False}
 
         if sender_node != "_host":
             return {"delivered": False, "error": "invalid relay peer"}

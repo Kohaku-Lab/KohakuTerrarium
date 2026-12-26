@@ -12,6 +12,7 @@ from pathlib import Path
 
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
+from kohakuterrarium.packages.libraries.replaced import drop_replaced
 
 _RELEASE = str(Path(__file__).resolve().parents[3])
 
@@ -27,17 +28,24 @@ def library_folders() -> list[Path]:
     return scheme_site_dirs(package_deps_prefix())
 
 
+def _changed_at() -> dict[str, int]:
+    found = {}
+    for folder in library_folders():
+        try:
+            found[str(folder)] = folder.stat().st_mtime_ns
+        except OSError:
+            continue
+    return found
+
+
 def see_new_libraries() -> None:
     """Make importable here what any KT put into the folder; does nothing without news."""
     with _lock:
-        now = {}
-        for folder in library_folders():
-            try:
-                now[str(folder)] = folder.stat().st_mtime_ns
-            except OSError:
-                continue
+        now = _changed_at()
         if all(_seen.get(one) == at and one in sys.path for one, at in now.items()):
             return
+        drop_replaced(map(Path, now))
+        now = _changed_at()
         activate_package_deps(_RELEASE)
         importlib.invalidate_caches()
         for name, found in _installed().items():

@@ -14,6 +14,8 @@ refusal_from = deferred("kohakuterrarium.utils.refusal:Refusal.of")
 OUTAGE_ACTIVITY = "service_outage"
 # Its ``silence`` lists the requests that a service has not begun to answer.
 SILENCE_ACTIVITY = "service_silence"
+# Its ``outputs`` lists what a creature passed on by wire and another machine has not got.
+OUTPUT_WAITS_ACTIVITY = "output_waits"
 
 
 def utc_now() -> str:

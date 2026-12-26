@@ -185,7 +185,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它開出來的生物，以及那些再開出來的。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張圖上，其他特權節點除外。完整規則見[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他電腦上的成員也適用。電腦離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條頻道上傳送，包括只有其他電腦上的生物在用的頻道。參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
-- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或特權節點，在其他電腦上也可以。那台電腦離線時訊息會等待（`held_for`）。參數：`to`（必填）、`message`（必填）。
+- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或特權節點，在其他電腦上也可以。那台電腦離線時（`held_for`），或團隊正在恢復時（`team_comes_back`），訊息會等待。參數：`to`（必填）、`message`（必填）。
 - **`group_status`**：成員（狀態、誰開的、最多能開多少）、頻道（監聽者、發送者、由誰建立、是否關閉）、輸出接線、還能開多少，以及可以開的生物。列出所有電腦上的成員，以及電腦從何時起離線。參數：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：開一隻生物當呼叫者的幫手，可附上第一件任務。呼叫者不能開任何生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台電腦時還有 `machine`：孩子在那台電腦上執行，它的資料夾會一起送去。用 `bud_of` 代替 `config_path` 時，孩子是從那隻生物[分化](../guides/become-two.md)出來的，知道它知道的一切；`pwd` 填那隻生物的資料夾，兩隻就在同一個資料夾工作。
 - **`group_remove_node`**：移除一隻生物。它開出來的生物和頻道交給開它的那隻，除非 `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`（必填）、`subtree`。

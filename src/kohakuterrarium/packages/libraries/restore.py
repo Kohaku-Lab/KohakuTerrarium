@@ -130,6 +130,7 @@ def lacking(root: Path) -> list[str]:
 
     What only pip can read, such as an address, is not among them.
     """
+    see_new_libraries()
     return missing_among(declared(root))
 
 

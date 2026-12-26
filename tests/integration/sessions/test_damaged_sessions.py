@@ -352,14 +352,20 @@ async def test_a_file_that_is_no_session_is_left_as_it_is(tmp_path):
     assert not list(tmp_path.glob("*.damaged-*"))
 
 
-async def test_a_session_used_since_its_conversion_opens_at_the_first_try(tmp_path):
+@pytest.mark.parametrize("cut", [0.62, 0.92, 0.95, 0.99])
+async def test_a_session_used_since_its_conversion_opens_at_the_first_try(
+    tmp_path, cut
+):
     """The old file beside the broken one names another state of the same session."""
     path = await _new_session(tmp_path, 3)
     new = ensure_latest_version(path)
     await _write(path, "said in the new file")
     with closing(sqlite3.connect(new)) as db:
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    new.write_bytes(new.read_bytes()[: new.stat().st_size * 95 // 100])
+        size = db.execute("PRAGMA page_size").fetchone()[0]
+    # Within a page, where SQLite reads zeros for the rest of a row.
+    pages = int(new.stat().st_size // size * cut)
+    os.truncate(new, pages * size + size * 9 // 10)
 
     had, notes = await _write(path, "the third question")
     assert had[: len(FIRST)] == FIRST

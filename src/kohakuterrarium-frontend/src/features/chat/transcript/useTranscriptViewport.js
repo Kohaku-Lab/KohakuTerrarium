@@ -319,7 +319,6 @@ export function useTranscriptViewport({
     },
     canExpand: () => shown && isHistoryMode.value && !earlierFailed.value && hasEarlier.value,
     topDistance: lookahead,
-    continuous: true,
     between: (next) =>
       requestAnimationFrame(() => (around.leaveBelow() ? requestAnimationFrame(next) : next())),
     captureAnchor: () => capturePrependAnchor(viewportEl.value),
@@ -362,7 +361,6 @@ export function useTranscriptViewport({
       return anchor || (messages.value.length === shownBefore ? EMPTY_BATCH : true)
     },
     getViewportEl: () => viewportEl.value,
-    getMessages: () => messages.value,
     getContext: () => `${scrollKey()}:${readingEpoch}`,
     autoStep: () => (isSlow() ? SCROLL_ROWS_SLOW : SCROLL_ROWS),
     manualStep: MANUAL_ROWS,

@@ -112,7 +112,11 @@ async def test_every_way_out_takes_the_proxy_and_says_what_it_lacks(
                 + (RuntimeError,)
             ) as error:
                 await ask()
-            refusal, _ = told_apart(str(error.value)) or pytest.fail(str(error.value))
+            told = told_apart(str(error.value)) or pytest.fail(
+                f"{ask.__name__}: {error.value}\nasked: {network.asked}\n"
+                f"broke off: {network.broke}"
+            )
+            refusal, _ = told
             found[ask.__name__] = refusal.kind
             assert any(host in str(error.value) for host in (network.address, *hosts))
             assert "p@ss" not in str(error.value) and "p%40ss" not in str(error.value)

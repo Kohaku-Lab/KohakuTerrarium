@@ -271,6 +271,8 @@ class MessagesToWorkers:
         if message.waited and not self._renew_rights(message):
             message.passed = True
             return Delivery.HELD
+        # Asked before, since a resume may end while the answer is on its way.
+        missed = self._is_missed(message.target)
         with typing_as(message.rights):
             trying = asyncio.ensure_future(_SENDS[message.kind](worker, message))
         message.asked_at = time.monotonic()
@@ -280,7 +282,7 @@ class MessagesToWorkers:
             message.passed = False
             return self._wait(message, ask=True)
         except (KeyError, NodeOperationError, ServiceNotAvailableError) as exc:
-            if message.waited or self._is_missed(message.target):
+            if message.waited or missed or self._is_missed(message.target):
                 message.passed = True
                 return self._wait(message)
             message.failure = exc

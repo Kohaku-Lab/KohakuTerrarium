@@ -38,6 +38,7 @@ export default {
     "machine.messageWaits": "Not on {machines} yet: the message arrives there once it is back.",
     "machine.sentWhileAway":
       "Sent while {machines} was away. It arrives there once {machines} is back.",
+    "machine.teamComes": "The team is just coming back. The message arrives with it.",
     "machine.messageLost": "Not delivered to {machines}: nobody there hears this channel any more.",
     "machine.rerunThen": "{machine} is away. This can be saved and rerun once it is back.",
     "machine.composer": "Message… {machine} gets it once it is back",
@@ -136,6 +137,7 @@ export default {
     "lab.history.status.awayHint": "執行這段對話的電腦離線中",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.sentWhileAway": "送出時 {machines} 離線中，等它回來就會送達。",
+    "machine.teamComes": "團隊還在恢復中，恢復好訊息就會送到。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.rerunThen": "{machine} 離線中，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
@@ -231,6 +233,7 @@ export default {
     "lab.history.status.awayHint": "运行这个对话的机器离线",
     "machine.messageWaits": "{machines} 还没收到，等它回来就会送达。",
     "machine.sentWhileAway": "发送时 {machines} 离线，等它回来就会送达。",
+    "machine.teamComes": "团队正在恢复，好了就会送达。",
     "machine.messageLost": "没有送达 {machines}：那里已经没有生物收听这个频道。",
     "machine.rerunThen": "{machine} 离线了，它回来后才能保存并重新运行。",
     "machine.composer": "输入消息… {machine} 回来后会收到",
@@ -334,6 +337,7 @@ export default {
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.sentWhileAway": "{machines} が離れている間に送りました。戻ったときに届きます。",
+    "machine.teamComes": "チームを再開しているところです。再開が済むと届きます。",
     "machine.messageLost":
       "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
     "machine.rerunThen": "{machine} は接続されていません。戻ると、保存して再実行できます。",
@@ -445,6 +449,7 @@ export default {
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.sentWhileAway":
       "{machines}이(가) 떨어져 있을 때 보냈습니다. 다시 연결되면 전달됩니다.",
+    "machine.teamComes": "팀을 다시 불러오는 중입니다. 끝나면 전달됩니다.",
     "machine.messageLost":
       "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
     "machine.rerunThen":
@@ -556,6 +561,7 @@ export default {
       "Noch nicht auf {machines}: Die Nachricht kommt dort an, sobald die Maschine zurück ist.",
     "machine.sentWhileAway":
       "Gesendet, während {machines} weg war. Die Nachricht kommt dort an, sobald {machines} zurück ist.",
+    "machine.teamComes": "Das Team kommt gerade zurück. Die Nachricht kommt mit ihm an.",
     "machine.messageLost":
       "Nicht bei {machines} angekommen: Dort hört niemand mehr auf diesen Kanal.",
     "machine.rerunThen":

@@ -57,7 +57,7 @@ def _engine(*listeners):
 def test_who_reads_a_message_at_once(listeners, sender, text, named, now):
     message = ChannelMessage(sender=sender or "human", content=text, sender_id=sender)
     stamp(_engine(*listeners), "g", "shop", message)
-    assert message.attention == {"named": named, "now": now}
+    assert (message.attention["named"], message.attention["now"]) == (named, now)
 
 
 def test_a_name_only_the_other_machine_knows_is_found_there():
@@ -70,6 +70,35 @@ def test_a_name_only_the_other_machine_knows_is_found_there():
     # What is settled is not looked at again.
     stamp(_engine(BOB), "g", "shop", message)
     assert message.attention["named"] == ["dora"]
+
+
+@pytest.mark.parametrize(
+    ("text", "named", "now"),
+    [("done", NOBODY, ["dora"]), ("@dora look", ["dora"], NOBODY)],
+)
+def test_who_was_just_coming_reads_at_once(text, named, now):
+    """Fault: a message sent before its machine told of the only listener stood aside."""
+    message = ChannelMessage(sender="ann", content=text, sender_id="ann")
+    stamp(_engine(), "g", "shop", message)
+    stamp(_engine(Listener("dora", "dora")), "g", "shop", message)
+    assert message.attention == {"named": named, "now": now}
+
+
+@pytest.mark.parametrize("sender", ["cem", None])
+def test_a_new_listener_is_named_before_its_machine_told_of_it(sender):
+    """Fault: ``@dora``, wired a moment ago, read nothing while ``ann`` was known."""
+    message = ChannelMessage(sender="cem", content="@dora look", sender_id=sender)
+    stamp(_engine(ANN), "g", "shop", message)
+    stamp(_engine(ANN, Listener("dora", "dora")), "g", "shop", message)
+    assert message.attention["named"] == ["dora"]
+
+
+def test_who_the_sender_knew_to_wait_still_does():
+    """The machine of ``bob`` does not know better who else reads it."""
+    message = ChannelMessage(sender="cem", content="ask @human", sender_id="cem")
+    stamp(_engine(ANN), "g", "shop", message)
+    stamp(_engine(ANN, BOB), "g", "shop", message)
+    assert (message.attention["named"], message.attention["now"]) == ([], ["ann"])
 
 
 def test_who_writes_a_name_that_reaches_nobody_is_told():

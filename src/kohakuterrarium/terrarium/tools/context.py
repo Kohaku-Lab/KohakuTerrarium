@@ -142,6 +142,11 @@ def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
     return {machine: sorted(links[machine]) for machine in sorted(links)}
 
 
+def machine_label(machine: str) -> str:
+    """What a machine is called in words."""
+    return "the host" if machine == HOST_NODE else machine
+
+
 def _saved_machines(engine: "Terrarium", graph_id: str) -> set[str]:
     """The other machines of the team that the graph's session file names."""
     store = engine._session_stores.get(graph_id)
@@ -155,12 +160,17 @@ def waiting_messages(engine: "Terrarium", creature_id: str) -> list[str]:
         getattr(engine, "_group_link", None),
         getattr(engine, "_broadcast_adapter", None),
     )
-    return [
+    places = [
         place
         for sender in senders
         if sender is not None
         for place in sender.waiting_of(creature_id)
     ]
+    wires = getattr(engine, "_output_wire_adapter", None)
+    for one in wires.waiting_of(creature_id) if wires is not None else ():
+        at = f" on {one['machine']}" if one["machine"] else ", who is coming back"
+        places.append(f"{one['to']}{at} (your output)")
+    return places
 
 
 def engine_is_in_cluster(engine: "Terrarium") -> bool:

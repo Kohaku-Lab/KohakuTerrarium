@@ -16,7 +16,11 @@ from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
+from kohakuterrarium.modules.output.router.turn import (
+    OUTAGE_ACTIVITY,
+    OUTPUT_WAITS_ACTIVITY,
+    SILENCE_ACTIVITY,
+)
 from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
@@ -25,7 +29,13 @@ from kohakuterrarium.session.conversation.chosen import (
 MAX_CLIENT_RENDERERS = 256
 # Frames that have no place in the session log.
 TRANSIENT_FRAMES = frozenset(
-    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY, SILENCE_ACTIVITY},
+    {
+        "model_recovery",
+        "tool_args_progress",
+        OUTAGE_ACTIVITY,
+        OUTPUT_WAITS_ACTIVITY,
+        SILENCE_ACTIVITY,
+    },
 )
 
 
@@ -56,6 +66,12 @@ def silence_told(agent: Any) -> list[dict]:
     return desk.told() if desk is not None else []
 
 
+def outputs_told(agent: Any) -> list[dict]:
+    """What the creature passed on by wire and another machine has not got yet."""
+    resolver = getattr(agent, "_wiring_resolver", None)
+    return resolver.waiting_of(agent._creature_id) if resolver is not None else []
+
+
 def session_info_frame(creature: Any) -> dict[str, Any]:
     """Build the per-creature ``session_info`` frame sent at attachment.
 
@@ -63,8 +79,8 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
     same canonical LLM name, raw model ID, and context limits, and carries the
     creature's running ``token_usage`` / ``context_tokens``, the queued events
     ``waiting`` for a turn, whether one is ``processing`` now and the ``outage`` of
-    the model's service it waits for and its requests in ``silence``, so a viewer starts
-    from the backend's state.
+    the model's service it waits for, its requests in ``silence`` and its ``output_waits``,
+    so a viewer starts from the backend's state.
     ``source`` is the creature display name because the
     client keys per-creature state by tab name.
     """
@@ -92,6 +108,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "model_recovery": model_recovery_snapshot(agent),
         "outage": outage_told(agent),
         "silence": silence_told(agent),
+        "output_waits": outputs_told(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "waiting": list(getattr(agent, "waiting_events", None) or []),
         "processing": bool(getattr(agent, "is_processing", False)),
@@ -400,6 +417,9 @@ class StreamOutput(OutputModule):
             return
         if activity_type == SILENCE_ACTIVITY:
             self._put({"type": SILENCE_ACTIVITY, "silence": metadata["silence"]})
+            return
+        if activity_type == OUTPUT_WAITS_ACTIVITY:
+            self._put({"type": activity_type, "outputs": metadata["outputs"]})
             return
         name, info = _parse_detail(detail)
         if activity_type.startswith("subagent_"):

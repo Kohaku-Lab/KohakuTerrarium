@@ -18,8 +18,10 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
+from kohakuterrarium.session.history.told import OWED
 from kohakuterrarium.modules.output.router.turn import (
     OUTAGE_ACTIVITY,
+    OUTPUT_WAITS_ACTIVITY,
     SILENCE_ACTIVITY,
     fails_turn,
     is_of_service,
@@ -72,6 +74,7 @@ class SessionActivityMixin:
         "event_queue": "_skip_activity",
         OUTAGE_ACTIVITY: "_skip_activity",
         SILENCE_ACTIVITY: "_skip_activity",
+        OUTPUT_WAITS_ACTIVITY: "_skip_activity",
         SAVED_AGAIN: "_skip_activity",
     }
 
@@ -148,6 +151,7 @@ class SessionActivityMixin:
                 "output": metadata.get("result", metadata.get("output", detail)),
                 "exit_code": metadata.get("exit_code", 0),
                 **_drawn_with(metadata),
+                **_owed(metadata),
             },
         )
 
@@ -164,6 +168,7 @@ class SessionActivityMixin:
                 "cancelled": bool(metadata.get("cancelled", False)),
                 "final_state": metadata.get("final_state", "error"),
                 **_drawn_with(metadata),
+                **_owed(metadata),
             },
         )
 
@@ -214,6 +219,7 @@ class SessionActivityMixin:
                 or task_record.get("llm_name", ""),
                 "model": metadata.get("model", "") or task_record.get("model", ""),
                 **_token_metadata(metadata),
+                **_owed(metadata),
             },
         )
         # Preserve history for child runs outside SubAgentManager.
@@ -257,6 +263,7 @@ class SessionActivityMixin:
                 or task_record.get("llm_name", ""),
                 "model": metadata.get("model", "") or task_record.get("model", ""),
                 **_token_metadata(metadata),
+                **_owed(metadata),
             },
         )
         self._persist_subagent_conversation(
@@ -681,6 +688,10 @@ def _change_of(metadata: dict) -> dict[str, Any]:
     """The lines a tool changed in a file, when it changed some."""
     change = metadata.get("change")
     return {"change": change} if isinstance(change, dict) else {}
+
+
+def _owed(metadata: dict) -> dict[str, bool]:
+    return {OWED: True} if metadata.get(OWED) else {}
 
 
 def _drawn_with(metadata: dict) -> dict[str, Any]:
