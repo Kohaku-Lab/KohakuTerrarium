@@ -116,6 +116,10 @@ to you: a server open to the network without a login, tools you always allow, a 
 connected without encryption. Each line says what it means, and most have a button that
 leads to the setting. It only tells you; nothing there is blocked.
 
+A settings file that KT cannot read, for example because a comma is missing, is not lost
+when you change a setting: what was in it stays beside the new file as
+`<name>.damaged-<mark>`, and this page names it.
+
 ## See also
 
 - [Back up and move](back-up-and-move.md)

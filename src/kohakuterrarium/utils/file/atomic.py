@@ -2,6 +2,7 @@
 
 import ctypes
 import errno
+import hashlib
 import json
 import os
 import stat
@@ -11,9 +12,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.found_at import refused
 
+logger = get_logger(__name__)
+
 T = TypeVar("T")
+
+# Stands in the name of a file whose content nobody could read, before its mark.
+DAMAGED = ".damaged-"
 
 # How long another program, an antivirus or one that syncs, may hold a file.
 PATIENCE_SECONDS = 2.0
@@ -69,6 +76,10 @@ def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
     With ``keep_access`` the new file has the owner and the permissions of the
     old one; otherwise only the current user may read it on POSIX.
     """
+    _write(path, data, path if keep_access else None)
+
+
+def _write(path: Path, data: bytes, access_of: Path | None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(
         dir=str(path.parent), prefix=path.name + ".", suffix=".kt-tmp"
@@ -78,10 +89,9 @@ def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        if keep_access and path.exists():
-            _replace_keeping_access(name, path)
-        else:
-            replace_file(name, path)
+        if access_of is not None and access_of.exists():
+            _copy_access(access_of, name)
+        replace_file(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
@@ -147,19 +157,19 @@ def _copy_access_list(source: Path, target: str) -> None:
         security.SetFileSecurityW(ctypes.c_wchar_p(target), _ACCESS_LIST, held)
 
 
-def _replace_keeping_access(source: str, target: Path) -> None:
+def _copy_access(source: Path, target: str) -> None:
+    """Give ``target`` the owner and the permissions of ``source``."""
     if os.name == "nt":
-        # ReplaceFileW would do both, but leaves a moment without any file.
-        _copy_access_list(target, source)
+        # ReplaceFileW keeps them too, but leaves a moment without any file.
+        _copy_access_list(source, target)
     else:
-        old, new = target.stat(), os.stat(source)
+        old, new = source.stat(), os.stat(target)
         if (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
             try:
-                os.chown(source, old.st_uid, old.st_gid)
+                os.chown(target, old.st_uid, old.st_gid)
             except PermissionError:
                 pass
-        os.chmod(source, stat.S_IMODE(old.st_mode))
-    replace_file(source, target)
+        os.chmod(target, stat.S_IMODE(old.st_mode))
 
 
 def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
@@ -210,15 +220,40 @@ def read_json(path: Path) -> Any:
 def read_json_to_change(path: Path) -> Any:
     """The JSON of ``path`` for who writes it back; ``None`` when it is missing or broken.
 
-    Raises ``OSError`` when it cannot be read, so that it is not written over then.
+    What a broken one holds is kept beside it. Raises ``OSError`` when it cannot be
+    read, so that it is not written over then.
     """
     try:
-        return json.loads(read_all(path, encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
+        data = read_all(path)
+    except FileNotFoundError:
+        return None
+    try:
+        return json.loads(data.decode("utf-8"))
+    except ValueError:
+        keep_damaged(path, data)
         return None
 
 
+def keep_damaged(path: Path, data: bytes) -> None:
+    """Keep ``data``, the content of ``path`` that nobody can read, in a file beside it.
+
+    The file is for the same people as ``path``. The same content is kept once.
+    """
+    mark = hashlib.sha256(data).hexdigest()[:8]
+    kept = path.with_name(f"{path.name}{DAMAGED}{mark}")
+    if not data.strip() or kept.exists():
+        return
+    try:
+        _write(kept, data, path)
+    except OSError as error:
+        logger.warning("A damaged file is not kept", path=str(path), error=str(error))
+    else:
+        logger.warning("A damaged file is kept", path=str(path), kept=str(kept))
+
+
 __all__ = [
+    "DAMAGED",
+    "keep_damaged",
     "move_to",
     "open_to_read",
     "patiently",
