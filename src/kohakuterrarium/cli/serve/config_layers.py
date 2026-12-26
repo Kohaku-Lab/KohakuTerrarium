@@ -54,7 +54,7 @@ _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
         "log_level": "",
     },
     "all": {
-        "http": {"host": "0.0.0.0", "port": 8001},
+        "http": {"host": "127.0.0.1", "port": 8001},
         "lab": {"bind": "0.0.0.0:8100", "token": ""},
         "client_name": "local-1",
         "home_dir": "",

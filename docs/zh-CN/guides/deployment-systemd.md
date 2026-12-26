@@ -67,6 +67,8 @@ sudo systemctl status kohakuterrarium-all.service
 curl http://localhost:8001/healthz
 ```
 
+网页只有这台电脑能打开。要让别的电脑也能连，先设置[登录](authentication.md)，再把 `KT_HTTP_HOST=0.0.0.0` 写进 `/etc/kohakuterrarium/all.env`（方式 2 是 `host.env`），然后重新启动服务。前面有同一台机器上的反向代理时，不需要这样做。worker 用的端口 `8100` 其他机器连得到，要有 Token 才能进来。
+
 <a id="模式-2host--同机-n-个-worker"></a>
 
 ### 方式 2：同一台机器上跑主机和几个 worker

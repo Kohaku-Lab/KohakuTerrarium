@@ -26,7 +26,7 @@ export default {
     "audit.fix.remove_device": "Remove",
     "audit.reach.no_login.title": "Other computers can open KohakuTerrarium without a login",
     "audit.reach.no_login.meaning":
-      "It listens on {address}. Anyone who can reach this address can run commands on this computer.",
+      "It listens on {address}. Anyone who can reach this address can run commands on this computer. If this computer has a public IP address, that is everyone on the internet: typing the address is enough.",
     "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
     "audit.reach.tunnel.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
@@ -115,7 +115,7 @@ export default {
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "沒有登入，別的電腦也能打開 KohakuTerrarium",
     "audit.reach.no_login.meaning":
-      "它在 {address} 上等連線。連得到這個網址的人，都能在這台電腦上執行指令。",
+      "它在 {address} 等候連線。連得到這個位址的人，都能在這台電腦上執行指令。如果這台電腦有公開的 IP 位址，網路上任何人都算在內：輸入位址就進得來。",
     "audit.reach.tunnel.title": "有 tunnel 開著：網際網路連得到這台電腦",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
@@ -200,7 +200,7 @@ export default {
     "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
-      "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。",
+      "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：输入地址就能进来。",
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -287,7 +287,7 @@ export default {
     "audit.reach.no_login.title":
       "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
     "audit.reach.no_login.meaning":
-      "{address} で待ち受けています。このアドレスにアクセスできる人は誰でも、このコンピューターでコマンドを実行できます。",
+      "{address} で待ち受けています。このアドレスにアクセスできる人は誰でも、このコンピューターでコマンドを実行できます。グローバル IP アドレスがある場合は、インターネット上の誰でもです。アドレスを入力するだけで入れます。",
     "audit.reach.tunnel.title":
       "トンネルが開いています：インターネットからこのコンピューターにアクセスできます",
     "audit.reach.tunnel.meaning":
@@ -382,7 +382,7 @@ export default {
     "audit.fix.remove_device": "제거",
     "audit.reach.no_login.title": "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
     "audit.reach.no_login.meaning":
-      "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
+      "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 공인 IP 주소가 있다면 인터넷의 모든 사람이 해당됩니다. 주소만 입력하면 들어올 수 있습니다.",
     "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
     "audit.reach.tunnel.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
@@ -473,7 +473,7 @@ export default {
     "audit.fix.remove_device": "Entfernen",
     "audit.reach.no_login.title": "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
     "audit.reach.no_login.meaning":
-      "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen.",
+      "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Hat dieser Computer eine öffentliche IP-Adresse, sind das alle im Internet: Es reicht, die Adresse einzugeben.",
     "audit.reach.tunnel.title":
       "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
     "audit.reach.tunnel.meaning":

@@ -206,7 +206,8 @@ def _render_host_unit(
         kt_bin=kt_bin,
         place=_render_place(home_dir, DEFAULT_HOME_HOST, kt_bin),
         home_dir=home_dir,
-        http_host=http_host,
+        # Without it the unit follows KT_HTTP_HOST in its settings file.
+        page=f"--host {http_host} " if http_host else "",
         http_port=http_port,
         lab_bind=lab_bind,
     )
@@ -349,6 +350,18 @@ def _print_restart(units: str) -> None:
         print(f"  sudo systemctl restart '{units}'")
 
 
+def _print_who_gets_in(http_host: str, env_name: str) -> None:
+    """Say how the page is opened to others, unless its address was given."""
+    if http_host:
+        return
+    line = (
+        "Only this computer can open the page. To let others in, put {line} into "
+        "{file} and restart the service."
+    )
+    file = (SYSTEMD_ENV_DIR / env_name).as_posix()
+    print(f"{say(line, line='KT_HTTP_HOST=0.0.0.0', file=file)}\n")
+
+
 def _tell_written(files: list[Path]) -> None:
     """Say which files were written without an install; how to install them follows."""
     print(say("Written, but not installed:"))
@@ -380,14 +393,13 @@ def _cmd_install(args: argparse.Namespace) -> int:
 def _install_host(args, *, out_dir: Path, install: bool) -> int:
     """Install or render the lab-host unit and environment."""
     home_dir = args.home_dir or DEFAULT_HOME_HOST
-    http_host = args.http_host or "0.0.0.0"
     http_port = args.http_port or 8001
     lab_bind = args.lab_bind or "0.0.0.0:8100"
     token = args.host_token or secrets.token_hex(24)
 
     unit = _render_host_unit(
         home_dir=home_dir,
-        http_host=http_host,
+        http_host=args.http_host,
         http_port=http_port,
         lab_bind=lab_bind,
     )
@@ -415,6 +427,7 @@ def _install_host(args, *, out_dir: Path, install: bool) -> int:
     kept = say("Token for the workers, keep it: {token}", token=token)
     print(f"\n{kept}\n")
     _print_post_install("kohakuterrarium-host.service")
+    _print_who_gets_in(args.http_host, ENV_HOST)
     return 0
 
 
@@ -471,6 +484,10 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
         env_pairs["KT_HOST_TOKEN"] = args.host_token
     if args.lab_bind:
         env_pairs["KT_LAB_BIND"] = args.lab_bind
+    if args.http_host:
+        env_pairs["KT_HTTP_HOST"] = args.http_host
+    if args.http_port:
+        env_pairs["KT_HTTP_PORT"] = str(args.http_port)
 
     written = _write_unit_and_env(
         unit_name=UNIT_ALL,
@@ -498,6 +515,7 @@ def _install_all(args, *, out_dir: Path, install: bool) -> int:
     made = "It makes a token at its first start and keeps it in {path}. To read it:"
     print(say(made, path=token))
     print(f"  sudo cat {token}\n")
+    _print_who_gets_in(args.http_host, ENV_ALL)
     return 0
 
 

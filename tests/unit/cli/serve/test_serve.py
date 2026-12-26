@@ -9,9 +9,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.parser.server import add_serve_subparser
 from kohakuterrarium.cli.serve import on_demand as serve_on_demand
 from kohakuterrarium.cli.serve import serve
+from kohakuterrarium.cli.serve.aliases import dispatch_host_alias
 from kohakuterrarium.utils.process.identity import Match, identity
 
 
@@ -88,6 +90,32 @@ class TestServeLifecycle:
         argv = ["serve", "start", "-f"] + (["--no-resume"] if flag else [])
         assert serve.serve_start_cli(parser.parse_args(argv)) == 0
         assert ran and serve.os.environ.get("KT_AUTO_RESUME") == expected
+
+    @pytest.mark.parametrize(
+        ("line", "told", "page"),
+        [
+            ("host", "", "127.0.0.1"),
+            ("host --host 0.0.0.0", "", "0.0.0.0"),
+            ("host", "0.0.0.0", "0.0.0.0"),
+            ("serve start -f", "", "127.0.0.1"),
+            ("serve start -f", "0.0.0.0", "0.0.0.0"),
+            ("serve start -f --host 127.0.0.1", "0.0.0.0", "127.0.0.1"),
+        ],
+    )
+    def test_the_page_is_open_to_others_only_when_somebody_said_so(
+        self, monkeypatch, tmp_path, line, told, page
+    ) -> None:
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("KT_HTTP_HOST", told)
+        ran = []
+        monkeypatch.setattr(serve, "run_server_internal", lambda a: ran.append(a) or 0)
+        monkeypatch.setattr(serve, "enable_stderr_logging", lambda _level: None)
+        args = build_parser().parse_args(line.split())
+        start = dispatch_host_alias if line.startswith("host") else serve.serve_cli
+        assert start(args) == 0
+        assert ran[0].host == page
+        # Workers get in with a token, so the short command for a host lets them.
+        assert line.startswith("serve") or ran[0].lab_bind == "0.0.0.0:8100"
 
     def test_home_dir_moves_the_data_and_not_the_run_files(
         self, monkeypatch, tmp_path

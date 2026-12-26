@@ -77,6 +77,12 @@ Curl the health endpoint to confirm:
 curl http://localhost:8001/healthz
 ```
 
+Only this computer can open the page. To open it to others, set a
+[login](authentication.md), then put `KT_HTTP_HOST=0.0.0.0` into
+`/etc/kohakuterrarium/all.env` (Shape 2: `host.env`) and restart the service. Behind a
+reverse proxy on the same machine you do not need it. The port for workers, `8100`, is
+open to other machines and asks for the token.
+
 ### Shape 2: host + N workers on the same box
 
 Install the host unit once, then install one client instance per

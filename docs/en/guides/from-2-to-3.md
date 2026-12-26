@@ -199,6 +199,22 @@ A program that talks to the server over HTTP finds the REST routes of 2.2, excep
 the two that listed packages to install (`registry/remote` and `catalog/registry`). Those are at
 `GET /api/catalog/marketplace/packages`.
 
+## A server that other computers open
+
+In 2.2, `kt host`, `kt-aio` and `python -m kohakuterrarium.api.main` opened their page on every
+network of the computer, whether you had said so or not. In 3.0 the page is for this computer
+only until you open it. Workers connect as before.
+
+| What starts it | After the update | To change it |
+|---|---|---|
+| `kohakuterrarium-all.service` | only this computer opens the page | open: put `KT_HTTP_HOST=0.0.0.0` into `/etc/kohakuterrarium/all.env` and restart the service |
+| your own unit or script with `kt host` or `api.main` and no `--host` | only this computer opens the page | open: add `--host 0.0.0.0` |
+| `kohakuterrarium-host.service` | open as before, because its unit file names the address | close: change `--host 0.0.0.0` to `--host 127.0.0.1` in the unit file |
+| a container with `-p 8001:8001` | open as before | close: `-p 127.0.0.1:8001:8001` |
+
+Without a login, anyone who reaches an open page can run commands on the computer. Set a
+[login](authentication.md) before you open it.
+
 ## One package for 2.2 and 3.0
 
 1. Keep the old tool names in configs and the long form of each entry.

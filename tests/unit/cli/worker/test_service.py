@@ -141,3 +141,25 @@ def test_workers_of_the_system_leave_nothing_behind(tmp_path, monkeypatch, capsy
         assert settings.exists() is stays
         assert not (state / "private" / name).exists()
     assert not state.exists() or not [*state.rglob("*")]
+
+
+@pytest.mark.parametrize("given", [None, "0.0.0.0"])
+def test_a_page_is_open_to_others_only_when_the_installer_was_told(
+    tmp_path, monkeypatch, given
+):
+    _install_kt_as(monkeypatch, "/bin/sh")
+    option = ["--http-host", given] if given else []
+    written = {}
+    for role, install in (
+        ("--host", service._install_host),
+        ("--all", service._install_all),
+    ):
+        args = build_parser().parse_args(["service", "install", role, *option])
+        assert install(args, out_dir=tmp_path, install=False) == 0
+    for file in tmp_path.iterdir():
+        written[file.name] = file.read_text(encoding="utf-8")
+    [start] = _lines(written["kohakuterrarium-host.service"])["ExecStart"]
+    assert ("--host 0.0.0.0 " in start) is bool(given)
+    assert "--lab-bind 0.0.0.0:8100 " in start
+    # The other one starts with what its settings file says.
+    assert ("KT_HTTP_HOST=0.0.0.0" in written.get("all.env", "")) is bool(given)

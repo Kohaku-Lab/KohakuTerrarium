@@ -142,10 +142,11 @@ The web UI still serves on `--host:--port` (default `127.0.0.1:8001`)
 exactly as in standalone mode; `--lab-bind` is a *second* listener for
 worker connections.
 
-`kt host` is the short form for a server that other machines reach at once: it stays in
-the foreground, with the web page at `0.0.0.0:8001` and the workers' port at
-`0.0.0.0:8100`. The flags of `kt serve start`, and port, token and config folder of
-`kt host`, can also stand in environment variables or in `host.yaml`: see
+`kt host` is the short form for a server that workers reach at once: it stays in the
+foreground, with the workers' port at `0.0.0.0:8100`. The web page is at `127.0.0.1:8001`,
+for this computer only; `--host 0.0.0.0` opens it to others. The flags of `kt serve start`,
+and address, port, token and config folder of `kt host`, can also stand in environment
+variables or in `host.yaml`: see
 [Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 ## Connect a worker
