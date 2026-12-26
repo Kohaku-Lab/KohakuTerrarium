@@ -31,7 +31,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * The conversation ends above her where she stands under it. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
  * reader is further up, a panel on the composer covers her, a greeting reaches behind her or the
- * conversation is too low for her, as above a keyboard. In a low one she is smaller, down to her size on a phone.
+ * conversation is too low for her, as above a keyboard. In a low chat she is smaller, down to her size on a phone.
  */
 const props = defineProps({
   look: { type: Object, required: true },
@@ -40,6 +40,8 @@ const props = defineProps({
   holds: { type: String, default: "" },
   helpers: { type: Object, required: true },
   size: { type: Number, required: true },
+  // How much larger the text size of the chat makes a px.
+  letters: { type: Number, default: 1 },
   // The scrolling element of the transcript.
   transcript: { type: Object, default: null },
   // What stands there instead while the conversation is empty.
@@ -61,8 +63,10 @@ const SHARE = 2 / 3
 // The air around her that lines keep free, in the same sizes.
 const AIR = 0.05
 const BESIDE = 12
-// She gets smaller in steps of this.
+// She gets smaller in steps of this, on the page as it is without the text size of the chat.
 const SMALLER = 20
+// What a message box with four lines takes of the chat's height, in the same px.
+const BOX = 220
 const ROOM = "--kt-figure-room"
 // A line behind her for longer than this was brought there by the reader.
 const STAYS_MS = 200
@@ -70,8 +74,9 @@ const STAYS_MS = 200
 const HIDDEN_MS = 8000
 
 const edge = ref(null)
-// Her size as she stands there now.
-const px = ref(props.size)
+// Her size as she stands there now, without the text size of the chat and as a px of it.
+const stands = ref(props.size * props.letters)
+const px = computed(() => stands.value / props.letters)
 const covers = ref(false)
 const squeezed = ref(false)
 const low = ref(false)
@@ -147,7 +152,7 @@ function measure() {
   const list = view?.firstElementChild
   // What is not on the page measures zero: its conversation keeps the room for when it is seen again.
   if (!edge.value?.offsetWidth) return
-  const { zoom, left, floor } = stand(list ? view.clientHeight : Infinity)
+  const { zoom, left, floor } = stand()
   under.value = props.covered && liesUnder(left, zoom)
   // The last line follows when she is let go.
   if (carried.value || (!list && !props.greeting)) return
@@ -196,7 +201,7 @@ function measureNow() {
   cancelAnimationFrame(frame)
   measure()
 }
-watch([() => props.size, () => props.greeting, () => props.reading, () => props.covered, x, animalsWide, chatPlace], measureSoon, { flush: "post" })
+watch([() => props.size, () => props.letters, () => props.greeting, () => props.reading, () => props.covered, x, animalsWide, chatPlace], measureSoon, { flush: "post" })
 
 // Holds the dock and, while one is open, the window above it.
 let stack = null
@@ -208,14 +213,15 @@ let scale = 1
 let moved = false
 /** What she is high with the air above her, in her sizes. */
 const tallest = () => Math.max(1, props.look.loops.work?.tall || 1) + AIR
-/** Her size over a conversation that is `height` high. */
+/** Her size in a chat that is `height` high with its message box: the same whatever is written there, and how large. */
 function sizeIn(height) {
-  const most = (height * SHARE) / tallest()
-  const least = Math.min(props.size, PHONE_PX)
-  return Math.max(least, props.size - Math.ceil(Math.max(0, props.size - most) / SMALLER) * SMALLER)
+  const whole = props.size * props.letters
+  const most = ((height * props.letters - BOX) * SHARE) / tallest()
+  const steps = Math.ceil(Math.max(0, Math.round(whole - most)) / SMALLER)
+  return Math.max(Math.min(whole, PHONE_PX), whole - steps * SMALLER) / props.letters
 }
-/** Finds her place and puts what she stands on there, over a conversation `height` high; returns her left end and the floor on the screen. */
-function stand(height) {
+/** Finds her place and puts what she stands on there; returns her left end and the floor on the screen. */
+function stand() {
   const composer = edge.value.parentElement
   const chat = composer.closest(".kt-v2-chatcol") || composer
   const [box, all] = [composer.getBoundingClientRect(), chat.getBoundingClientRect()]
@@ -237,9 +243,9 @@ function stand(height) {
   }
   let spot = placed(props.size)
   // Beside the composer she takes no lines from the conversation.
-  const size = spot.beside ? props.size : sizeIn(height)
+  const size = spot.beside ? props.size : sizeIn(all.height / zoom)
   if (size !== props.size) spot = placed(size)
-  px.value = size
+  stands.value = size * props.letters
   const inPx = (value) => `${Math.round(value * 10) / 10}px`
   const style = { left: inPx(spot.from - own.left), width: inPx(spot.to - spot.from), bottom: `calc(100% - ${inPx(spot.floor - own.top)})` }
   if (Object.entries(style).some(([name, value]) => ground.value[name] !== value)) ground.value = style

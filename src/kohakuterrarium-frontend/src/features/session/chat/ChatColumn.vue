@@ -288,6 +288,7 @@ const figure = computed(() => ({
   helpers: helpers.value,
   // The figure has a size of its own, whatever that of the text around it.
   size: figurePx.value / textSize(props.textPlace),
+  letters: textSize(props.textPlace),
   transcript: viewport.viewportEl.value,
   greeting: greetingEl.value,
   reading: !empty.value && !viewport.isNearBottom.value,
