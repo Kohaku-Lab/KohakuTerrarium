@@ -1,7 +1,7 @@
 # Icons
 
 Every icon of KohakuTerrarium but the mark (below) comes from one picture, `source/figure.png`: KT, as the page shows
-her on the message box. She stands on amber with a light line around her.
+her on the message box. She stands on deep blue with an amber line around her.
 
 `make_icons.py` writes all the files below. After a change of the picture, a colour or a size, run
 it and commit the result; `tests/unit/packaging/test_app_icons.py` fails when a file is not what the
@@ -11,11 +11,15 @@ script writes.
 python packaging/icons/make_icons.py
 ```
 
+These values stand in `make_icons.py` and nowhere else; the green of "KT 測試" is `GREEN` in
+`packaging/android/trial.py`.
+
 | Part | Value |
 |---|---|
 | Figure | 1.27 times as wide as the tile, in the middle, its upper end at 0.03; what is outside the tile is cut |
-| Ground | from `hsl(40 91% 43.5%)` at the top to `hsl(40 95% 27.2%)` |
-| Line | `#fff1d2`, 11 pixels for a tile of 824 |
+| Ground, `GROUND` | from `#38568a` at the top to `#1a2b4b` |
+| Ground of small icons, `GROUND_SMALL` | from `#5375b3` to `#284069`, so that the tile keeps its edge on a dark bar |
+| Line, `OUTLINE` | `#f5b63f`, 11 pixels for a tile of 824 |
 | Corners | 185 for a tile of 824 |
 
 Simply made smaller, the face is lost. So a small icon shows less and draws it more clearly:
@@ -46,6 +50,7 @@ drawn in `make_icons.py` on a grid of 24 units, the size at which it is mostly s
 | `.../public/favicon.png`, `favicon-512.png` | notifications of the page, and the page installed as an app of Chrome or Edge |
 | `.../public/favicon-tile-*.png` | the page on a home screen: 180 pixels on an iPhone or iPad, the others ("maskable" in `manifest.webmanifest`) on Android |
 | `docs/docs-assets/favicon.png` | the tab of the documentation |
+| `site/src/assets/favicon.png`, `logo.webp`, `images/readme/logo.webp` | the tab and the header of the website, the title of the README; written only where these folders are |
 | `extensions/vscode/media/kohaku-icon.png`, `kohaku-tab.png`, `kohaku-mark.png` | VS Code: the extension in its list and in the stores, the tab of the page, the activity bar |
 
 Notes on single formats:
@@ -60,4 +65,3 @@ Notes on single formats:
   margin is one sixteenth, so that the face has the pixels.
 - Android and "maskable" icons are cut by the system, often to a circle. There the figure is
   smaller, so that both antlers stay inside.
-- `packaging/android/trial.py` gives "KT 測試" a green ground.

@@ -7,7 +7,6 @@ Run it from any folder after a change of the picture, a colour or a size, and co
 ``README.md`` beside it says which system reads which file.
 """
 
-import colorsys
 import io
 import math
 import struct
@@ -15,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -23,6 +22,9 @@ WHEEL_ICONS = REPO / "src" / "kohakuterrarium" / "app_icons"
 WEB_PUBLIC = REPO / "src" / "kohakuterrarium-frontend" / "public"
 DOCS_ASSETS = REPO / "docs" / "docs-assets"
 VSCODE_MEDIA = REPO / "extensions" / "vscode" / "media"
+# The website and the pictures of the README are not on every branch.
+SITE_ASSETS = REPO / "site" / "src" / "assets"
+README_IMAGES = REPO / "images" / "readme"
 ANDROID_RES = REPO / "packaging/android/template/app/src/main/res"
 
 HICOLOR_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
@@ -52,12 +54,11 @@ ADAPTIVE_SIZES = (108, 162, 216, 324, 432)
 # The mark in the status bar of a phone, 24 dp, by the density of the screen.
 NOTICE_SIZES = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
 
-# The ground, amber from top to bottom, and the line around the figure.
-GROUND = tuple(
-    tuple(round(255 * part) for part in colorsys.hls_to_rgb(40 / 360, light, full))
-    for light, full in ((0.435, 0.91), (0.272, 0.95))
-)
-OUTLINE = (255, 241, 210)
+# The ground from top to bottom, and the line around the figure.
+GROUND = ("#38568A", "#1A2B4B")
+OUTLINE = "#F5B63F"
+# The ground of the small icons: on a dark bar the tile keeps its edge.
+GROUND_SMALL = ("#5375B3", "#284069")
 # Apple's grid: the tile is 824 of 1024 pixels, its corners 185.
 MAC_TILE = 824 / 1024
 CORNER = 185 / 824
@@ -234,10 +235,10 @@ def placed(art: Image.Image, view: View, side: int, around: float = 1) -> Image.
     width = round(side * view.width)
     art = scaled(art, width, round(width * art.height / art.width))
     x, y = room + side * view.left, room + side * view.top
-    out = Image.new("RGBA", (whole, whole), (*OUTLINE, 0))
+    out = Image.new("RGBA", (whole, whole), (*ImageColor.getrgb(OUTLINE), 0))
 
     def put(layer: Image.Image, right: float, down: float) -> None:
-        sheet = Image.new("RGBA", out.size, (*OUTLINE, 0))
+        sheet = Image.new("RGBA", out.size, (*ImageColor.getrgb(OUTLINE), 0))
         sheet.paste(layer, (round(x + right), round(y + down)))
         out.alpha_composite(sheet)
 
@@ -252,18 +253,23 @@ def placed(art: Image.Image, view: View, side: int, around: float = 1) -> Image.
     return out
 
 
-def ground_at(part: float) -> tuple[int, int, int]:
+def ground_at(part: float, colours: tuple[str, str] = GROUND) -> tuple[int, int, int]:
     """The colour of the ground at ``part`` of the height of the tile."""
-    top, low = GROUND
+    top, low = map(ImageColor.getrgb, colours)
     return tuple(round(a + (b - a) * part) for a, b in zip(top, low))
 
 
 @lru_cache
-def full_tile(view: View, calm: bool = False, side: int = 1648) -> Image.Image:
+def full_tile(
+    view: View,
+    calm: bool = False,
+    side: int = 1648,
+    colours: tuple[str, str] = GROUND,
+) -> Image.Image:
     """The icon as a full square, large, for a system or ``rounded`` to cut."""
     ground = Image.new("RGB", (1, side))
     for y in range(side):
-        ground.putpixel((0, y), ground_at((y + 0.5) / side))
+        ground.putpixel((0, y), ground_at((y + 0.5) / side, colours))
     out = ground.resize((side, side)).convert("RGBA")
     out.alpha_composite(placed(calm_figure() if calm else FIGURE, view, side))
     return out
@@ -273,7 +279,8 @@ def square(size: int, view: View | None = None) -> Image.Image:
     """The icon as a full square of ``size`` pixels, drawn so that the face can be made out."""
     if view is None and size <= HEAD_UP_TO:
         calm = size <= CALM_UP_TO
-        small = full_tile(HEAD._replace(line=1 / size), calm, size * 40)
+        view = HEAD._replace(line=1 / size)
+        small = full_tile(view, calm, size * 40, GROUND_SMALL)
         small = small.resize((size, size), Image.LANCZOS)
         return small.filter(ImageFilter.UnsharpMask(0.6, 110 if calm else 80, 0))
     if view is None:
@@ -309,7 +316,7 @@ def tray_icon(size: int) -> Image.Image:
     if size <= HEAD_UP_TO:
         tile = square(size)
     else:
-        head = full_tile(HEAD._replace(line=1 / 32))
+        head = full_tile(HEAD._replace(line=1 / 32), colours=GROUND_SMALL)
         tile = head.resize((size, size), Image.LANCZOS)
     tile.putalpha(_shape(size, CORNER))
     return tile
@@ -359,6 +366,12 @@ def android_ground() -> bytes:
 def png_bytes(image: Image.Image) -> bytes:
     data = io.BytesIO()
     image.save(data, "PNG", optimize=True)
+    return data.getvalue()
+
+
+def webp_bytes(image: Image.Image) -> bytes:
+    data = io.BytesIO()
+    image.save(data, "WEBP", quality=92, method=6, alpha_quality=100)
     return data.getvalue()
 
 
@@ -432,6 +445,17 @@ def icns_bytes() -> bytes:
     return b"icns" + struct.pack(">I", len(body) + 8) + body
 
 
+def _site_files() -> dict[Path, bytes]:
+    """The tab and the header of the website, and the title of the README, where they are."""
+    logo = webp_bytes(tray_icon(96))
+    files = {
+        SITE_ASSETS / "favicon.png": png_bytes(tray_icon(64)),
+        SITE_ASSETS / "logo.webp": logo,
+        README_IMAGES / "logo.webp": logo,
+    }
+    return {path: data for path, data in files.items() if path.parent.is_dir()}
+
+
 def icon_files() -> dict[Path, bytes]:
     """Every icon file with its content."""
     made = {
@@ -462,12 +486,19 @@ def icon_files() -> dict[Path, bytes]:
         made[ANDROID_RES / f"drawable-{density}" / "kt_notice.png"] = mark_icon(size)
     one_colour = mark_icon(max(ADAPTIVE_SIZES), MARK_THEMED)
     made[ANDROID_RES / "drawable-xxxhdpi" / "kt_icon_mark.png"] = one_colour
-    return {path: png_bytes(image) for path, image in made.items()} | {
-        HERE / "app.icns": icns_bytes(),
-        WHEEL_ICONS / "app.ico": ico_bytes([plain_icon(size) for size in ICO_SIZES]),
-        WEB_PUBLIC / "favicon.ico": ico_bytes([tray_icon(s) for s in FAVICON_SIZES]),
-        ANDROID_RES / "drawable" / "kt_icon_ground.xml": android_ground(),
-    }
+    files = {path: png_bytes(image) for path, image in made.items()}
+    return (
+        files
+        | _site_files()
+        | {
+            HERE / "app.icns": icns_bytes(),
+            WHEEL_ICONS
+            / "app.ico": ico_bytes([plain_icon(size) for size in ICO_SIZES]),
+            WEB_PUBLIC
+            / "favicon.ico": ico_bytes([tray_icon(s) for s in FAVICON_SIZES]),
+            ANDROID_RES / "drawable" / "kt_icon_ground.xml": android_ground(),
+        }
+    )
 
 
 def main() -> None:
