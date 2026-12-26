@@ -17,7 +17,8 @@ import {
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
-import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
+import { loadPart } from "@/platform/pageVersion/lazyView"
+import { downloadUrl } from "./download.js"
 
 const SANDBOX_SCHEME = /^sandbox:/i
 const SANDBOX_DATA_DIR = "/mnt/data/"
@@ -79,13 +80,13 @@ export function openExternal(url) {
  * in the in-app viewer and saves any other file; the system browser is not
  * used because it lacks the shell's session cookie. A browser opens a new tab.
  */
-export function openBackendResource(url) {
+export async function openBackendResource(url) {
   if (typeof window === "undefined") return
   if (!embedded()) {
     window.open(url, "_blank", "noopener,noreferrer")
     return
   }
-  if (isImageUrl(url)) openImageLightbox(url)
+  if (isImageUrl(url)) (await loadPart(() => import("./imageLightbox.js"))).openImageLightbox(url)
   else if (HAS_ENDING.test(url)) downloadUrl(url)
   // The server says the name that the address does not.
   else downloadUrl(url, "")

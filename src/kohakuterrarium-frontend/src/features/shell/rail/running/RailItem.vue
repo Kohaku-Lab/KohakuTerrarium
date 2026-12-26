@@ -40,8 +40,9 @@
 <script setup>
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { computed, ref } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
+import { ElMessageBox } from "@/design/dialog/questions"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"

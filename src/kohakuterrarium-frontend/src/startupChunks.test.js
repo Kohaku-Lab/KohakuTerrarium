@@ -232,6 +232,9 @@ describe("what must not load with the first screen", () => {
   const part = (name) => `C:\\app\\node_modules\\element-plus\\es\\components\\${name}\\index.mjs`
   const later = {
     "shell of one kind of device": "/app/src/features/shell/rail/RailPane.vue",
+    "words of a chat": "/app/src/features/chat/widgets/ktui/markup/index.js",
+    lessons: "/app/src/features/pointing/lessons/lessons.js",
+    "picture viewer": "/app/src/platform/links/imageLightbox.js",
     settings: "/app/src/features/settings/SettingsPage.vue",
     "setup guide": "/app/src/features/setup/screen/SetupScreen.vue",
     "host dialogs": "/app/src/features/accounts/hosts/add/AddHost.vue",
@@ -258,15 +261,31 @@ describe("what must not load with the first screen", () => {
     expect(found((ids) => [[], ids])).toEqual([])
   })
 
+  it("is found in the shell of one kind of device, whose own parts belong there", () => {
+    const DESK = "/app/src/features/shell/macro/desktopScreen.js"
+    const RAIL = later["shell of one kind of device"]
+    const leaks = startupLeaks(
+      ...described({
+        "/app/src/main.js": [[], [DESK]],
+        [DESK]: [[RAIL], []],
+        [RAIL]: [[later["words of a chat"]], []],
+        [later["words of a chat"]]: [[], []],
+      }),
+    )
+    expect(leaks).toEqual([
+      { what: "words of a chat", path: [DESK, RAIL, later["words of a chat"]] },
+    ])
+  })
+
   it("comes with the imports that bring it, and without what it imports itself", () => {
     const SHELL = "/app/src/features/shell/macro/MacroShell.vue"
     const leaks = startupLeaks(
       ...described({
-        "/app/src/main.js": [[SHELL, part("button")], []],
+        "/app/src/main.js": [[SHELL, part("message")], []],
         [SHELL]: [[later.settings], []],
         [later.settings]: [[part("table")], []],
         [part("table")]: [[], []],
-        [part("button")]: [[], []],
+        [part("message")]: [[], []],
       }),
     )
     expect(leaks).toEqual([{ what: "settings", path: ["/app/src/main.js", SHELL, later.settings] }])

@@ -18,6 +18,7 @@ from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
 from kohakuterrarium.hosting.process_metrics import get_aggregator
+from kohakuterrarium.launcher.paths import package_releases_dir
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.files.moved import follow_home
@@ -165,7 +166,8 @@ def _leave_older_releases(app: FastAPI) -> None:
     release_started()
     if managed:
         leave_older_runtimes()
-    leave_older_copies()
+    if package_releases_dir().is_dir():
+        leave_older_copies()
     if (anew := getattr(app.state, "start_anew", None)) is not None:
         anew.get_ready()
 

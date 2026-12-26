@@ -9,6 +9,7 @@ vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) })
 
 import "@/design/dialog/elementDialog"
 import { ElementDialog } from "@/design/dialog/laterDialogs"
+import "@/features/shell/macro/DeepLinkInstallWindow.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
 import { DEEP_LINK_INSTALL_EVENT } from "@/features/shell/desktop/deepLink"
 import { loadView } from "@/platform/pageVersion/lazyView"
@@ -32,6 +33,10 @@ function mountDialog() {
 const link = (spec) =>
   window.dispatchEvent(new CustomEvent(DEEP_LINK_INSTALL_EVENT, { detail: { spec } }))
 
+/** The question is loaded with the first link. */
+const shown = (wrapper) =>
+  vi.waitFor(() => expect(wrapper.find("[data-dialog]").exists()).toBe(true))
+
 beforeAll(() => loadView(ElementDialog))
 beforeEach(() => install.mockReset())
 afterEach(() => vi.restoreAllMocks())
@@ -42,7 +47,7 @@ describe("DeepLinkInstallDialog", () => {
     expect(wrapper.find("[data-dialog]").exists()).toBe(false)
 
     link("@kt-biome")
-    await flushPromises()
+    await shown(wrapper)
     expect(wrapper.get('[data-test="deep-link-spec"]').text()).toBe("@kt-biome")
     expect(install).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -52,7 +57,7 @@ describe("DeepLinkInstallDialog", () => {
     install.mockResolvedValue({})
     const wrapper = mountDialog()
     link("@kt-biome")
-    await flushPromises()
+    await shown(wrapper)
 
     await wrapper.get('[data-test="deep-link-confirm"]').trigger("click")
     await flushPromises()
@@ -66,7 +71,7 @@ describe("DeepLinkInstallDialog", () => {
     install.mockRejectedValueOnce({ response: { data: { detail: "not found" } } })
     const wrapper = mountDialog()
     link("@missing")
-    await flushPromises()
+    await shown(wrapper)
     await wrapper.get('[data-test="deep-link-confirm"]').trigger("click")
     await flushPromises()
     expect(wrapper.get('[data-test="deep-link-failed"]').text()).toBe("not found")

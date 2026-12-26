@@ -6,7 +6,8 @@ import { defineComponent, h, ref } from "vue"
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ default: api }))
 
-import { kept, showLesson } from "./lessons"
+import { kept } from "./kept"
+import { showLesson } from "./lessons"
 import LessonQuestion from "./LessonQuestion.vue"
 import { useLesson } from "./useLesson"
 import { end, step } from "@/features/pointing/pointing"

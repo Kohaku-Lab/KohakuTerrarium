@@ -1,4 +1,5 @@
 import { openLayer } from "@/platform/keyboard/focus/layers"
+import { downloadUrl, fileName } from "@/platform/links/download"
 import { wholePicture } from "@/platform/links/smallPicture"
 import { windowOpened } from "@/platform/navigation/windowBack"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -20,16 +21,6 @@ function label(key) {
 
 const isDrawing = (url) => /^data:image\/svg|\.svg$/i.test(url.split(/[?#]/)[0])
 
-function fileName(url) {
-  if (/^(?:data|blob):/i.test(url)) return "image"
-  try {
-    const path = new URL(url, window.location.href).pathname
-    return decodeURIComponent(path.split("/").pop() || "") || "image"
-  } catch {
-    return "image"
-  }
-}
-
 function button(text, style) {
   const el = document.createElement("button")
   el.type = "button"
@@ -39,18 +30,6 @@ function button(text, style) {
     "background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:var(--kt-fs-body);cursor:pointer;" +
     (style || "")
   return el
-}
-
-/** Download `url` through the page itself, with `<a download>` semantics. */
-export function downloadUrl(url, name = fileName(url)) {
-  const anchor = document.createElement("a")
-  anchor.href = wholePicture(url)
-  anchor.download = name
-  anchor.rel = "noopener"
-  anchor.style.display = "none"
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
 }
 
 /** Close the open image lightbox, if any. */

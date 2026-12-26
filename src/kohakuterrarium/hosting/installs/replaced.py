@@ -16,7 +16,7 @@ from kohakuterrarium.utils.deferred import deferred
 running_release = deferred("kohakuterrarium.launcher.keeping:running_release")
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 read_active_pointer = deferred("kohakuterrarium.launcher.pointer:read_active_pointer")
-package_version = deferred("kohakuterrarium.launcher.update_runner:package_version")
+package_version = deferred("kohakuterrarium.launcher.package_install:package_version")
 
 LOOK_SECONDS = 5.0
 # A package manager takes the old files away some time before the new ones are there.

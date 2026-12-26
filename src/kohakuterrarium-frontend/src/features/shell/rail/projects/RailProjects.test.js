@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import "@/design/dialog/elementQuestions"
 import { useProjectsStore } from "@/state/sessions/projects/projects"
 import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
 import { createPinia, setActivePinia } from "pinia"

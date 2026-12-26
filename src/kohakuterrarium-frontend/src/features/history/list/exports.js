@@ -1,7 +1,7 @@
 /** The files a saved session can be given to somebody as, by the names of the menu entries. */
 
 import { sessionAPI } from "@/platform/api/api"
-import { downloadUrl } from "@/platform/links/imageLightbox"
+import { downloadUrl } from "@/platform/links/download"
 
 export const EXPORTS = [
   { id: "export-file", icon: "i-carbon-document-export", text: "history.exportFile" },

@@ -13,7 +13,7 @@
 import { computed, watch } from "vue"
 
 import LabEmptyHero from "@/features/lab/shared/LabEmptyHero.vue"
-import { kept, loadKept } from "@/features/pointing/lessons/lessons"
+import { kept, loadKept } from "@/features/pointing/lessons/kept"
 import { lacksModel, showsSetup } from "@/features/setup/way"
 import { connectModel, loadSetup, setup, wasFine } from "@/state/setup/state"
 import { useHostsStore } from "@/platform/hosts/hosts"

@@ -12,7 +12,8 @@
 import { onMounted } from "vue"
 
 import { PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
-import { askLesson, declineLesson, loadKept, mayAsk } from "@/features/pointing/lessons/lessons"
+import { loadKept } from "@/features/pointing/lessons/kept"
+import { askLesson, declineLesson, mayAsk } from "@/features/pointing/lessons/lessons"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Asks somebody new, once, whether they want lesson `id` of this page; either answer is kept. */

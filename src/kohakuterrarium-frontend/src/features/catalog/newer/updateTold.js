@@ -3,6 +3,7 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import { saidOfUpdate } from "@/features/chat/message/refused/refusedTool.js"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inPageLanguage } from "@/platform/api/said"
 
 const box = (t, text, title) =>
@@ -25,6 +26,12 @@ export function tellUpdated(t, name, answer) {
   if (answer?.status === "skipped") return ElMessage.info(t("library.update.none", { name }))
   const done = answer?.complete === false ? "library.update.incomplete" : "library.update.done"
   return tellDone(t, t(done, { name }), answer?.notes)
+}
+
+/** Why an update did not work. */
+export function tellFailed(t, err) {
+  const message = saidOfUpdate(t, apiErrorDetail(err))
+  ElMessage.error({ message, customClass: "whitespace-pre-line" })
 }
 
 /** What became of the update of all packages, a line for each. */

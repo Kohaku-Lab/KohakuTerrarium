@@ -18,6 +18,7 @@ vi.mock("element-plus", () => ({
   ElMessageBox: { prompt: box.prompt },
 }))
 
+import "@/design/dialog/elementQuestions"
 import SessionIdentityCard from "./SessionIdentityCard.vue"
 
 const stubs = {

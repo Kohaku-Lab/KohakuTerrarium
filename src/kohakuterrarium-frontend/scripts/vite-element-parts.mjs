@@ -6,7 +6,7 @@
  * the component's own folder, and brings the component's styles along. The dev
  * server keeps the library in one piece and only gets the styles.
  *
- * A dialog or drawer also brings the module that lets Back close it.
+ * A dialog, a drawer or a question also brings the module that lets Back close it.
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
@@ -14,8 +14,11 @@ import { fileURLToPath } from "node:url"
 
 const LIBRARY = fileURLToPath(new URL("../node_modules/element-plus/es/", import.meta.url))
 const WHOLE = new Set(["element-plus", "element-plus/es"])
-const BACK = "/src/platform/navigation/dialogBack.js"
-const CLOSED_BY_BACK = new Set(["ElDialog", "ElDrawer"])
+/** What lets Back close which parts, by its path under `src`. */
+const CLOSED_BY_BACK = {
+  "platform/navigation/dialogBack": ["ElDialog", "ElDrawer"],
+  "platform/navigation/questionBack": ["ElMessageBox"],
+}
 
 const posix = (id) => id.replaceAll("\\", "/")
 const kebab = (name) => name.replace(/\B([A-Z])/g, "-$1").toLowerCase()
@@ -50,10 +53,15 @@ export function styleImports(names) {
     .join("")
 }
 
-/** The import that lets Back close the dialogs and drawers among `names`, for the file `id`. */
+/** The imports that let Back close the dialogs, drawers and questions among `names`, for the file `id`. */
 export function backImport(names, id = "") {
-  const needed = names.some((name) => CLOSED_BY_BACK.has(name)) && !posix(id).endsWith(BACK)
-  return needed ? 'import "@/platform/navigation/dialogBack";' : ""
+  return Object.entries(CLOSED_BY_BACK)
+    .filter(([path, parts]) => {
+      const used = names.some((name) => parts.includes(name))
+      return used && !posix(id).endsWith(`/src/${path}.js`)
+    })
+    .map(([path]) => `import "@/${path}";`)
+    .join("")
 }
 
 /** The names a file imports from the library, whatever it calls them. */

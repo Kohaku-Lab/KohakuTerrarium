@@ -13,6 +13,7 @@ vi.mock("@/platform/ws/serverChanges/feed", () => ({
   },
 }))
 
+import "@/features/catalog/newer/updateTold"
 import { useAuthStore } from "@/platform/hosts/auth"
 import NewerPackagesLine from "./NewerPackagesLine.vue"
 
@@ -38,6 +39,7 @@ it("names what is newer, updates all of it with one press and says what became o
   registry.updateAll.mockResolvedValue({ updated: 4, lines: [{ text: "after its next start" }] })
   registry.newer.mockResolvedValue(some())
   await press("-update")
+  await vi.waitFor(() => expect(told).toHaveBeenCalled())
   await flushPromises()
   expect(told.mock.calls[0][0]).toContain("next start")
   expect(part("").exists()).toBe(false)

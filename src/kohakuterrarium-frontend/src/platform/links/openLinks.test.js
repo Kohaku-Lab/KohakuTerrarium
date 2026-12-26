@@ -13,6 +13,14 @@ import { closeImageLightbox } from "./imageLightbox"
 // jsdom serves the app from http://localhost/ (see vitest.config.js).
 const SAME_ORIGIN = "http://localhost"
 
+/** The picture in the viewer, whose code loads with the first one. */
+const shownPicture = () =>
+  vi.waitFor(() => {
+    const picture = document.querySelector("[data-kt-image-lightbox] img")
+    expect(picture).not.toBeNull()
+    return picture
+  })
+
 describe("isExternalUrl", () => {
   it("treats other http(s) origins as external", () => {
     expect(isExternalUrl("https://github.com/Kohaku-Lab/KohakuTerrarium")).toBe(true)
@@ -270,11 +278,11 @@ describe("installExternalLinkGuard in a native shell", () => {
     expect(browserOpened).toEqual(["/sessions/abc"])
   })
 
-  it("shows an artifact image in the in-app viewer instead of navigating", () => {
+  it("shows an artifact image in the in-app viewer instead of navigating", async () => {
     const event = click('<a href="/api/sessions/s/artifacts/exports/x/pose-overview.jpg">pose</a>')
 
     expect(event.defaultPrevented).toBe(true)
-    const viewer = document.querySelector("[data-kt-image-lightbox] img")
+    const viewer = await shownPicture()
     expect(viewer.getAttribute("src")).toBe(
       "http://localhost/api/sessions/s/artifacts/exports/x/pose-overview.jpg",
     )
@@ -285,11 +293,11 @@ describe("installExternalLinkGuard in a native shell", () => {
     expect(document.querySelector("[data-kt-image-lightbox]")).toBeNull()
   })
 
-  it("claims a target=_blank artifact image too", () => {
+  it("claims a target=_blank artifact image too", async () => {
     const event = click('<a href="/api/sessions/s/artifacts/a.png" target="_blank">a</a>')
 
     expect(event.defaultPrevented).toBe(true)
-    expect(document.querySelector("[data-kt-image-lightbox]")).not.toBeNull()
+    await shownPicture()
     expect(hostOpened).toEqual([])
   })
 
@@ -314,10 +322,10 @@ describe("installExternalLinkGuard in a native shell", () => {
     expect(browserOpened).toEqual([])
   })
 
-  it("routes same-origin artifact window.open calls in-app", () => {
+  it("routes same-origin artifact window.open calls in-app", async () => {
     expect(window.open("/api/sessions/s/artifacts/a.webp")).toBeNull()
 
-    expect(document.querySelector("[data-kt-image-lightbox] img")).not.toBeNull()
+    await shownPicture()
     expect(browserOpened).toEqual([])
     expect(hostOpened).toEqual([])
   })
@@ -372,7 +380,7 @@ describe("installExternalLinkGuard in a native shell", () => {
 describe("installExternalLinkGuard in VS Code", () => {
   const SERVER = "http://127.0.0.1:8001"
 
-  it("sends the web and KT's pages to the browser, and shows KT's pictures in the page", () => {
+  it("sends the web and KT's pages to the browser, and shows KT's pictures in the page", async () => {
     const browsed = []
     window.ktEditor = { server: SERVER, tell: (_kind, { url }) => browsed.push(url) }
     const uninstall = installExternalLinkGuard()
@@ -392,10 +400,9 @@ describe("installExternalLinkGuard in VS Code", () => {
       expect(browsed).toEqual(["https://example.test/a", `${SERVER}/sessions/s`])
 
       expect(click(`${SERVER}/api/sessions/s/artifacts/pose.png`)).toBe(false)
-      expect(document.querySelector("img").getAttribute("src")).toContain(
-        "/api/sessions/s/artifacts/pose.png",
-      )
-      expect(document.querySelector("img").getAttribute("src")).not.toContain(SERVER)
+      const src = (await shownPicture()).getAttribute("src")
+      expect(src).toContain("/api/sessions/s/artifacts/pose.png")
+      expect(src).not.toContain(SERVER)
       expect(browsed).toHaveLength(2)
     } finally {
       uninstall()
@@ -406,7 +413,7 @@ describe("installExternalLinkGuard in VS Code", () => {
 })
 
 describe("installExternalLinkGuard in the KT app of a phone", () => {
-  it("shows a picture of KT in the page and opens no window, which the app does not have", () => {
+  it("shows a picture of KT in the page and opens no window, which the app does not have", async () => {
     window.KohakuBridge = { place: () => "{}" }
     const native = vi.spyOn(window, "open").mockClear().mockReturnValue(null)
     const uninstall = installExternalLinkGuard()
@@ -415,7 +422,7 @@ describe("installExternalLinkGuard in the KT app of a phone", () => {
     document.body.append(anchor)
     try {
       anchor.click()
-      expect(document.querySelector("img").getAttribute("src")).toContain("artifacts/pose.png")
+      expect((await shownPicture()).getAttribute("src")).toContain("artifacts/pose.png")
       expect(window.open("/api/sessions/s/artifacts/other.png")).toBe(null)
       expect(native).not.toHaveBeenCalled()
     } finally {
