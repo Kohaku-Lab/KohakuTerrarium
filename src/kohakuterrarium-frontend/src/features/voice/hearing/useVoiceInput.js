@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { voiceAPI } from "@/platform/api/voice"
 import { dropRecording, keepRecording, keptRecording } from "@/platform/prefs/keptRecordings"
+import { failureOf } from "@/features/voice/hearing/failure"
 import { lookForModel } from "@/features/voice/hearing/model"
+import { leaveMicrophone, takeMicrophone } from "@/features/voice/microphone/holder"
 import { microphoneProblem, openMicrophone, reasonOf } from "@/features/voice/microphone/microphone"
 import { joined, secondsOf, toWav } from "@/features/voice/microphone/sound"
 import { languageSaid } from "@/features/voice/prefs"
@@ -13,12 +15,6 @@ import { stopReading } from "@/features/voice/reading/reader"
 const SHORTEST_S = 0.4
 /** How many levels the line over the box draws. */
 const LEVELS = 28
-
-let running = null
-
-/** What the server or the way to it said, as a word of `voice.failed.*`. */
-const codeOf = (error) =>
-  error?.response?.data?.detail?.code || (error?.response ? "failed" : "unreachable")
 
 /**
  * Speaking into one message box. `place()` names the conversation the recording belongs to, ""
@@ -60,7 +56,7 @@ export function useVoiceInput({ place, names, write }) {
     if (["opening", "recording", "writing"].includes(state.value)) return
     const at = place()
     if (!at) return
-    running?.stop()
+    takeMicrophone(stop)
     stopReading()
     const here = microphoneProblem()
     if (here) return fail(here)
@@ -77,7 +73,6 @@ export function useVoiceInput({ place, names, write }) {
       if (mine !== attempt) return void opened.close()
       microphone = opened
       begin(at)
-      running = self
       state.value = "recording"
     } catch (error) {
       if (mine === attempt) fail(reasonOf(error))
@@ -95,7 +90,7 @@ export function useVoiceInput({ place, names, write }) {
   async function close() {
     const open = microphone
     microphone = null
-    if (running === self) running = null
+    leaveMicrophone(stop)
     await open?.close()
     kept.samples = joined(pieces)
     pieces = []
@@ -142,7 +137,7 @@ export function useVoiceInput({ place, names, write }) {
       state.value = "written"
     } catch (error) {
       if (mine !== attempt) return
-      const code = codeOf(error)
+      const code = failureOf(error)
       const lost = code === "silent"
       if (lost) void dropRecording(recording.place)
       if (place() !== recording.place) return rest()

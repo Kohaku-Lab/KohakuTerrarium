@@ -17,6 +17,8 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
 )
 
 READ_KEY = "kt.voice.read"
+PAUSE_KEY = "kt.voice.pause"
+_PAUSES = (0.8, 1.3, 2.5)
 
 
 def _names(given: Any) -> list[str]:
@@ -27,11 +29,19 @@ def _names(given: Any) -> list[str]:
     return [str(word) for word in given]
 
 
+def _pause(given: Any) -> float:
+    seconds = float(given)
+    if seconds not in _PAUSES:
+        raise ValueError(given)
+    return seconds
+
+
 def _save(here: Any, new: dict[str, Any]) -> None:
     if "words" in new:
         change_words(new["words"] or [], here.reach.user_id)
-    if "read" in new:
-        save_prefs({READ_KEY: new["read"]}, user_id=here.reach.user_id, everywhere=True)
+    keys = {"read": READ_KEY, "pause": PAUSE_KEY}
+    if said := {keys[name]: value for name, value in new.items() if name in keys}:
+        save_prefs(said, user_id=here.reach.user_id, everywhere=True)
 
 
 def _save_model(here: Any, new: dict[str, Any]) -> None:
@@ -70,6 +80,13 @@ VOICE = group(
             "always",
             lambda here: load_prefs(here.reach.user_id).get(READ_KEY, "spoken"),
             one_of("never", "spoken", "always"),
+        ),
+        Value(
+            "pause",
+            "while talking: after how many seconds of silence what was said is sent, "
+            "0.8, 1.3 or 2.5",
+            lambda here: float(load_prefs(here.reach.user_id).get(PAUSE_KEY) or 1.3),
+            _pause,
         ),
     ],
     _save,
