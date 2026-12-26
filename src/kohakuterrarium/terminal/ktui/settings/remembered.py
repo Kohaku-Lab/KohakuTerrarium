@@ -4,7 +4,6 @@ Every change made in the UI (``/theme``, ``/renderer``) is saved at once; comman
 override the file for one run without writing it.
 """
 
-import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -13,7 +12,7 @@ from typing import Any
 from kohakuterrarium.terminal.ktui.frame.look import AUTO, CHOICES
 from kohakuterrarium.terminal.ktui.view.calls.runs import BATCH_SIZE
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import RENDERER
@@ -65,10 +64,8 @@ class KtuiConfig:
         """The saved preferences; defaults for a missing, unreadable or invalid file."""
         target = path or cls.default_path()
         try:
-            raw = json.loads(target.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return cls()
-        except (OSError, ValueError) as exc:
+            raw = read_json_to_change(target)
+        except OSError as exc:
             logger.warning("ktui config unreadable", path=str(target), error=str(exc))
             return cls()
 

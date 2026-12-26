@@ -281,6 +281,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
         "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
     ),
+    "Settings files that KohakuTerrarium could not read": (
+        "KohakuTerrarium 讀不了的設定檔",
+        "KohakuTerrarium 读不了的设置文件",
+        "KohakuTerrarium が読めなかった設定ファイル",
+        "KohakuTerrarium이 읽지 못한 설정 파일",
+        "Einstellungsdateien, die KohakuTerrarium nicht lesen konnte",
+    ),
+    "A changed setting starts a new file. What was in the old one is kept under these names: copy back what you need, then delete the kept file and it is no longer listed here.": (
+        "改設定時會寫一份新的檔案。原本的內容還在，用下面的名稱保存著：需要的部分複製回去，再把保存的檔案刪掉，這裡就不會再列出。",
+        "更改设置时会写一份新的文件。原来的内容还在，用下面的名称保存着：把需要的部分复制回去，再删掉保存的文件，这里就不会再列出。",
+        "設定を変更すると新しいファイルになります。元の内容は次の名前で残っています。必要な部分を戻してから残っているファイルを削除すると、ここには表示されなくなります。",
+        "설정을 바꾸면 새 파일을 씁니다. 원래 내용은 아래 이름으로 남아 있습니다. 필요한 부분을 옮긴 뒤 남은 파일을 지우면 여기에 더 이상 나오지 않습니다.",
+        "Eine geänderte Einstellung beginnt eine neue Datei. Der alte Inhalt ist unter diesen Namen aufbewahrt: Übernimm daraus, was du brauchst, und lösche dann die aufbewahrte Datei, dann steht sie nicht mehr hier.",
+    ),
     "The disk is full: {count} logins are not saved": (
         "磁碟滿了：{count} 個登入沒有存下來",
         "磁盘满了：{count} 个登录没有保存",

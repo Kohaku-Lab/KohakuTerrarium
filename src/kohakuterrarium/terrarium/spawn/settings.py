@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
-from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.file.look import once, stat_of
 
 # Generations ``by_generation`` lists at most.
@@ -89,10 +89,12 @@ def _load() -> SpawnSettings:
 def save_settings(values: dict[str, Any]) -> SpawnSettings:
     """Store ``values`` over the current settings; ``None`` brings a default back.
 
-    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value.
+    Raises :class:`~kohakuterrarium.errors.ConfigError` on a bad value, and ``OSError``
+    when the file is there and cannot be opened.
     """
     global _read
-    settings = parse_settings({**asdict(load_settings()), **values})
+    before = asdict(load_settings()) if read_json_to_change(settings_path()) else {}
+    settings = parse_settings({**before, **values})
     write_json(config_dir() / "spawn.json", asdict(settings))
     _read = None
     for watcher in list(_watchers):

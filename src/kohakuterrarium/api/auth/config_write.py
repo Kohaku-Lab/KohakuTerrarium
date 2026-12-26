@@ -8,6 +8,7 @@ rather than being discarded during a rewrite.
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import keep_damaged, read_all
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.file.text.toml import tomllib
 from kohakuterrarium.utils.logging import get_logger
@@ -36,10 +37,26 @@ def read_config_toml() -> dict:
         return {}
 
 
+def _read_to_change(path: Path) -> dict:
+    """``path`` for who writes it back; what a broken one holds is kept beside it."""
+    if not path.is_file():
+        return {}
+    restrict_to_owner(path)
+    content = read_all(path)
+    try:
+        return tomllib.loads(content.decode("utf-8"))
+    except ValueError:
+        keep_damaged(path, content)
+        return {}
+
+
 def write_auth_section(updates: dict[str, object]) -> None:
-    """Merge auth updates while preserving other supported sections and values."""
+    """Merge auth updates while preserving other supported sections and values.
+
+    Raises ``OSError`` when the file is there and cannot be opened.
+    """
     path = config_toml_path()
-    data = read_config_toml()
+    data = _read_to_change(path)
     auth = dict(data.get("auth") or {})
     auth.update(updates)
     data["auth"] = auth
