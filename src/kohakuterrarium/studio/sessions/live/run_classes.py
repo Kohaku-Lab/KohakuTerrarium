@@ -157,8 +157,8 @@ def left_in_order(path: str | Path) -> bool:
     """Whether the process that ran the session of a file last was told to end, and
     closed it.
 
-    Only then does a turn it cut off go on by itself: after a crash nobody knows what
-    that turn did already. Requires blocking.
+    Only then does a turn it cut off go on by itself: whoever ended it by force may have
+    wanted to stop just that turn. Requires blocking.
     """
     meta = read_session_meta(path, keys=(run_state.LIFECYCLE_KEY,))
     return run_state.told_to_end(run_state.read_lifecycle(meta))
