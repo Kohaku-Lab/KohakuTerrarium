@@ -125,9 +125,9 @@ stores also retain the source format-version marker.
 (`event_ids.EventIdMap`), and everything that names events by id is
 translated with it: compaction ranges (`replaced_from_event_id` /
 `replaced_to_event_id`), summarised results, assistant round anchors,
-checkpoint watermarks and context cutoffs, and the metadata of saved
-messages. `record_copy.RecordCopy` then copies what a store keeps beside
-its events: agent, plugin and run state, checkpoints and conversations,
+how far each step of a conversation knows the log and its context cutoff, and the
+metadata of saved messages. `record_copy.RecordCopy` then copies what a store keeps
+beside its events: agent, plugin and run state, conversations step by step,
 channel messages, sub-agent runs, jobs, turn rollups and artifact files.
 A creature's rows come from the store it was live in; rows of a creature
 that is not live there only fill gaps. New kinds of records need no entry

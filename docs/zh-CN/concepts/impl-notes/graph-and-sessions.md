@@ -102,9 +102,9 @@ callback 在每条消息时才查所属图的 store。
 `EventCopy` 为每个 Agent 回报每个复制事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的字段都用它转换：压缩范围
 （`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的结果、
-assistant 轮次锚点、检查点水位与 context cutoff，以及已存消息的
+assistant 轮次锚点、对话每一步所知道的最后事件与 context cutoff，以及已存消息的
 metadata。接着 `record_copy.RecordCopy` 复制 store 在事件之外保存的
-内容：Agent、插件与运行状态，检查点与对话，频道消息，子代理运行，
+内容：Agent、插件与运行状态，每一步的对话，频道消息，子代理运行，
 job，轮次汇总与 artifact 文件。每只生物的数据以它当时所在的
 store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agent`
 移动运行中的 Agent：未结束的轮次、压缩、子代理运行与附加的 Agent

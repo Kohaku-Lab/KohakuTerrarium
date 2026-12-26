@@ -270,8 +270,8 @@ Sessions live in a single `.kohakutr` file backed by KohakuVault
 older format is converted into a new one beside it (`session/migrations/`) and
 stays as it was. Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, `events`
 (append-only), `channels` (message history), `subagents` (snapshots
-before destruction), `jobs` and `messages` (saved conversations in shared
-segments). The search index is a file of its own in `.kt-search`
+before destruction), `jobs` and `messages` (what the model had, one row for each
+change). The search index is a file of its own in `.kt-search`
 (`session/search/beside.py`). Binary artifacts live beside the DB in
 `<session>.artifacts/` and are managed by `llm/media/stored.py`.
 
@@ -279,12 +279,12 @@ Writes happen on:
 
 - every tool call, text chunk, trigger fire, and token-usage emission
   (event log),
-- end of each turn (conversation snapshot),
+- every change of a conversation (a row that says what stays and what is new),
 - memory change,
 - channel send.
 
-Resume (`session/resume/resume.py`): load `meta`, load the conversation
-snapshot per agent, restore memory/state, restore triggers, replay
+Resume (`session/resume/resume.py`): load `meta`, load the newest
+conversation per agent, restore memory/state, restore triggers, replay
 events to the output module (for scrollback), reattach sub-agent
 conversations. Non-resumable state (open files, LLM connections, TUI,
 asyncio tasks) is rebuilt from config.

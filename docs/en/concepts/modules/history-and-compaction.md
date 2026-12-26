@@ -64,7 +64,7 @@ in the live tail; summarisation does not pause the controller.
 - `events`: append-only event log
 - `state`: memory notes, counters, per-agent state
 - `channels`: message history
-- `messages`: latest snapshots for fast resume, in shared segments
+- `messages`: what the model had, one row for each change
 - `subagents`: conversation snapshots for sub-agents
 - `jobs`: tool/subagent execution records
 
@@ -103,7 +103,7 @@ applies. `enabled: false` turns this check off too.
 
 With an output router configured, each dispatched attempt has one terminal
 event, including cancellation before its task starts. `compact_complete`
-reports the in-memory splice; checkpoint persistence follows it and may
+reports the in-memory splice; the session records the conversation after it, which may
 still be pending. See the
 [cancellation and terminal-event contract](../impl-notes/non-blocking-compaction.md#cancellation-and-terminal-events)
 for cancellation, retry, and round-number semantics.

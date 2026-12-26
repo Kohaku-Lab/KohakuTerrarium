@@ -23,7 +23,7 @@ useful mental models in their own right.
   outputs + plugins), and why `tool_doc_mode` lets you choose "ship full
   docs" vs "load on demand."
 - [Session persistence](session-persistence.md): the dual-store model
-  (append-only event log + conversation snapshots) that lets one
+  (append-only event log + the conversation at each step) that lets one
   `.kohakutr` serve resume, human search, and agent-side RAG.
 - [Graph and sessions](graph-and-sessions.md): how the terrarium
   engine computes connected components, mutates topology under

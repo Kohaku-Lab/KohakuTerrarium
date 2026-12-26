@@ -129,16 +129,16 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 ### 2.1 Session 持久化
 
-一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。较旧格式的文件会在旁边转换成一个新文件 (`session/migrations/`)，原来的文件不变。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
+一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。较旧格式的文件会在旁边转换成一个新文件 (`session/migrations/`)，原来的文件不变。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (模型看到的内容，每次改变一行)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
 
 写入发生的时机：
 
 - 每次工具调用、文字 chunk、触发器触发、Token 用量发出 (事件日志)，
-- 每一轮结束时 (conversation 快照)，
+- 对话每次改变时 (一行，记下留下哪些、新增哪些)，
 - 记忆改变时，
 - 频道 send。
 
-Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversation 快照、还原记忆/state、还原触发器、把事件重放给输出模块 (拿来当 scrollback)、把子代理的对话再接回来。不可恢复的状态 (开着的文件、LLM 连接、TUI、asyncio task) 从 config 重建。
+Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 最新的对话、还原记忆/state、还原触发器、把事件重放给输出模块 (拿来当 scrollback)、把子代理的对话再接回来。不可恢复的状态 (开着的文件、LLM 连接、TUI、asyncio task) 从 config 重建。
 
 `session/search/index.py` + `session/search/models/embedding.py` 在事件日志上提供 FTS5 与向量搜索。Embedding 供应商：`model2vec`、`sentence-transformer`、`api`。向量跟事件块并排存，以便做混合搜索。
 

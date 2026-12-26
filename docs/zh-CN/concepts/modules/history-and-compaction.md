@@ -56,7 +56,7 @@ Agent 框架里，这等于“控制器卡住，等待 50k Token 被浓缩成 2k
 - `events`：append-only 事件日志
 - `state`：记忆的笔记、计数器、每个 Agent 的状态
 - `channels`：消息历史
-- `messages`：供快速恢复使用的最新快照，切成共用的段
+- `messages`：模型看到的内容，每次改变一行
 - `sub-agents`：子代理的对话快照
 - `jobs`：工具 / 子代理执行记录
 
