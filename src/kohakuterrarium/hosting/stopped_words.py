@@ -25,7 +25,7 @@ HANGS = (
 
 WORDS = {
     STOPPED_UNTIL: (
-        "跑生物的 process 一直掛掉，{time} 會再試一次。想現在就試，在頁面上按「重新啟動」，或重新啟動 KT。",
+        "跑生物的 process 一再意外結束，{time} 會再試一次。想現在就試，在頁面上按「重新啟動」，或重新啟動 KT。",
         "运行生物的进程总是退出，{time} 会再试一次。想现在就试，在页面上按“重新启动”，或重启 KT。",
         "クリーチャーを動かすプロセスが何度も終了しました。{time} にもう一度試します。"
         "今すぐ試すには、ページの「もう一度起動」を押すか、KT を再起動してください。",
@@ -34,14 +34,14 @@ WORDS = {
         "Der Prozess, in dem die Kreaturen laufen, endete immer wieder. Um {time} versucht er es noch einmal. Um es jetzt zu versuchen, drücke auf der Seite „Neu starten“ oder starte KT neu.",
     ),
     STANDS: (
-        "跑生物的 process 一直掛掉，現在停著等你。對話紀錄都在。",
+        "跑生物的 process 一再意外結束，現在停著等你。對話紀錄都在。",
         "运行生物的进程总是退出，现在停下来等你处理。对话都已保存。",
         "クリーチャーを動かすプロセスが何度も終了したため、いまは待機しています。セッションは保存されています。",
         "크리처를 실행하는 프로세스가 계속 종료되어 지금은 대기 중입니다. 세션은 저장되어 있습니다.",
         "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und wartet jetzt. Deine Sitzungen sind gespeichert.",
     ),
     STANDS_UNTIL: (
-        "跑生物的 process 一直掛掉，所以先停下，{time} 再試一次。對話紀錄都在。",
+        "跑生物的 process 一再意外結束，所以先停下，{time} 再試一次。對話紀錄都在。",
         "运行生物的进程总是退出，所以先停下，{time} 再试一次。对话都已保存。",
         "クリーチャーを動かすプロセスが何度も終了したため、停止しています。{time} にもう一度試します。セッションは保存されています。",
         "크리처를 실행하는 프로세스가 계속 종료되어 멈춰 있습니다. {time}에 다시 시도합니다. 세션은 저장되어 있습니다.",

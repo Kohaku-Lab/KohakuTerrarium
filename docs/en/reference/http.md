@@ -239,6 +239,8 @@ Cut the conversation off at a message without answering. Returns
 | `POST {creature}/subagents/{name}/send` | Write to a running sub-agent: `{content, job_id?}`. |
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
+| `GET /api/sessions/{id}/left-running` | What ended commands left running, such as a test server: `id`, `node`, `command`, `creature`, `since`, whether its creature is still `here` and its session `open`. Those of closed sessions are in every list. |
+| `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | End one of them. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
 | `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
 | `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
@@ -870,6 +872,11 @@ Requests about creatures wait while their process starts, and get `503` while it
 `hangs` is true for a `busy` one that has not answered for 10 seconds longer than
 `KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
+`replaced` is `null` until another KT was installed since the server started, and for who may
+not change the server. Then it is `{"version", "harmed", "restarts"}`: the installed version, `""`
+when KT was removed; whether files of the running one are gone or replaced; and whether
+`POST /api/app/restart` starts the installed one. That route ends a server started by
+`kt serve start` or at a login, and starts it again with the same options; `409` for others.
 While creatures run the former code of updated packages, `old_code` has `packages`, `losses`, for
 which their restart waits (rows as below), `at_next_start`, what needs a start of KT itself, and
 `by_hand`, true where only `POST /api/node/restart` starts them again (the app on a phone).
@@ -897,8 +904,8 @@ Have a creature go on with the turn that was cut off (its turn status has
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
-an entry of `cut_off` (`{id, creatures, at, crashed}`, `crashed` when only the process of the
-creatures ended) in `GET /api/sessions/open`. Response:
+an entry of `cut_off` (`{id, creatures, at, crashed, unexpected}`, `crashed` when only the process
+of the creatures ended, `unexpected` when all of KT ended without being told to) in `GET /api/sessions/open`. Response:
 `{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`

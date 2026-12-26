@@ -184,6 +184,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/subagents/{name}/send` | 寫訊息給執行中的 sub-agent：`{content, job_id?}`。 |
 | `GET {creature}/jobs` | 執行中的作業。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一個作業。 |
+| `GET /api/sessions/{id}/left-running` | 指令結束後還在執行的程式，例如測試用的伺服器：`id`、`node`、`command`、`creature`、`since`，生物是否還在（`here`）、對話是否開著（`open`）。對話已關閉的會出現在每一份清單。 |
+| `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | 停掉其中一個。 |
 | `POST {creature}/promote/{job_id}` | 讓執行中的呼叫改到背景繼續。 |
 | `POST {creature}/shell-lines` | 在生物的資料夾、它所在的電腦上執行使用者的一行 shell 指令：`{id, line}`，`id` 由你自己取，同一個 `id` 再來一次不會重跑。傳回 `machine` 與 `folder`。受限的帳號不能用，下面兩個也是。 |
 | `GET {creature}/shell-lines/{id}?after=` | 從第 `after` 個字元起的輸出：`{start, text, cursor, running}`，結束時還有 `code`、`stopped` 或 `error`。會等幾秒，看有沒有新的內容。十分鐘沒有人來問的指令會被結束。 |
@@ -629,7 +631,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ### `POST /api/sessions/{session_id}/go-on`
 
-讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off` 其中一筆（`{id, creatures, at, crashed}`，只有執行生物的 process 結束時 `crashed` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
+讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off` 其中一筆（`{id, creatures, at, crashed, unexpected}`，只有執行生物的 process 結束時 `crashed` 為 `true`，整個 KT 沒有收到通知就結束時 `unexpected` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

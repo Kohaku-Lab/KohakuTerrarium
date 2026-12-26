@@ -401,7 +401,8 @@ Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that di
 kt shims {install | status | uninstall}
 ```
 
-- `install`: create the commands in a folder on PATH.
+- `install`: create the commands in a folder on PATH. `--add-to-path` also puts that
+  folder on the PATH of this user when it is not there.
 - `status`: where they are, and whether that folder is on PATH.
 - `uninstall`: remove the ones it created.
 
@@ -1043,6 +1044,9 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
 
+The page of a background server has a button that does the same once another version of
+KT was installed: a bar at the top says so.
+
 This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
 address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
 `--lab-token` once more.
@@ -1169,6 +1173,9 @@ Linux with `sudo`, install and manage systemd units of the whole computer: see
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
+
+`kt service join [--name NAME]` lets a worker of this computer join again after it was
+[disconnected at its host](../guides/laboratory.md#disconnect-a-machine). It takes no role.
 
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
 in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given; for

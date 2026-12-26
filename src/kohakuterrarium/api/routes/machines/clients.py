@@ -1,12 +1,13 @@
 """Control the workers of an account, its blocked machines and worker tokens.
 
-These routes are available only while workers may connect. Blocking evicts a
-connected worker and keeps out its machine until it is unblocked. Rotating the
-token keeps out everybody who has the old one.
+These routes are available only while workers may connect. A worker that is
+disconnected stays off until the user of either computer wants it back. Blocking
+evicts a connected worker and keeps out its machine until it is unblocked, whatever
+the user there does. Rotating the token keeps out everybody who has the old one.
 """
 
 import asyncio
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -19,6 +20,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.nodes.worker_tokens import WorkerTokens
 from kohakuterrarium.api.deps import get_service_factory, has_accounts, node_of
+from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import KTError, error_text
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -80,6 +82,15 @@ def workers_host(
     return service.host
 
 
+def host_of_workers(
+    request: Request, service: Any = Depends(workers_service)
+) -> HostEngine:
+    """Dependency: like :func:`workers_host`, also while no other machine may join."""
+    if not has_workers(request.app.state, service):
+        raise HTTPException(404, "no machine was ever connected here")
+    return service.host
+
+
 class BlockReason(BaseModel):
     """Describe the operator-supplied reason for blocking a client."""
 
@@ -96,16 +107,45 @@ class RotateResult(BaseModel):
 @router.post("/clients/{node_id}/disconnect", dependencies=[Depends(require_operator)])
 async def disconnect_client(
     node_id: str, host: HostEngine = Depends(workers_host)
-) -> dict[str, Literal["ok"] | str]:
-    """Evict a connected client without preventing a later reconnect."""
-    client = host._clients.get(node_id)
-    if client is None:
+) -> dict[str, Any]:
+    """Disconnect a worker, which stays off until the user here or there wants it back.
+
+    ``stays_off`` is False for one that is too old for that and connects again by itself.
+    """
+    if node_id not in host.alive_clients():
         raise HTTPException(404, f"Unknown / disconnected node: {node_id}")
     try:
-        await host._disconnect_client(client, reason="operator-disconnect")
+        stays = await host.part_client(node_id)
     except Exception as e:  # pragma: no cover - defensive
         logger.exception("disconnect_client failed", node_id=node_id)
         raise HTTPException(500, f"disconnect failed: {e}") from e
+    return {"status": "ok", "node_id": node_id, "stays_off": stays}
+
+
+@router.post(
+    "/clients/{node_id}/connect-again", dependencies=[Depends(require_operator)]
+)
+async def connect_client_again(
+    node_id: str, host: HostEngine = Depends(workers_host)
+) -> dict[str, str]:
+    """Let a worker that was disconnected here join at its next try, within seconds
+    when it runs."""
+    if not host.take_back(node_id):
+        raise HTTPException(404, f"Not disconnected here: {node_id}")
+    return {"status": "ok", "node_id": node_id}
+
+
+@router.delete("/clients/{node_id}", dependencies=[Depends(require_operator)])
+async def take_off_the_list(
+    node_id: str, host: HostEngine = Depends(host_of_workers)
+) -> dict[str, str]:
+    """Take a machine that is away off the list of machines, until it connects again.
+
+    Its conversations stay, and what waits for it goes on waiting.
+    """
+    if node_id in host.alive_clients():
+        raise HTTPException(409, f"Machine {node_id!r} is connected; disconnect it")
+    host.unlisted.add(node_id)
     return {"status": "ok", "node_id": node_id}
 
 

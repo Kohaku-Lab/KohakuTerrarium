@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candida
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     command_env,
+    job_of,
     start_process_tree,
     terminate_process_tree,
     with_note_on_failure,
@@ -38,6 +39,7 @@ from kohakuterrarium.utils.platform.mobile_sandbox import (
     sandbox_binary,
 )
 from kohakuterrarium.utils.process.command_output import output_text
+from kohakuterrarium.utils.process.left import left_in
 from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
@@ -249,8 +251,9 @@ async def run_recorded(
     """Run a program that writes to a file, which can be read meanwhile.
 
     The file is gone when the program is stopped, unless its job knows it. ``start`` and
-    ``end`` are for what is not started as a program.
+    ``end`` are for what is not started as a program, and ends with all it started.
     """
+    may_leave = start is None
     start, end = start or start_process_tree, end or terminate_process_tree
     path, handle = await _open_output_file()
     report = getattr(context, "report_output_file", None)
@@ -270,6 +273,13 @@ async def run_recorded(
         except asyncio.TimeoutError:
             await end(process)
             late = True
+        if (
+            may_leave
+            and not late
+            and (tell_left := getattr(context, "report_left", None)) is not None
+            and (left := left_in(job_of(process), process.pid)) is not None
+        ):
+            tell_left(argv[-1], left)
         text = await asyncio.to_thread(lambda: output_text(path.read_bytes()))
         code = -1 if late else process.returncode or 0
         return Ran(text, code, late, path, getattr(process, "note", ""))

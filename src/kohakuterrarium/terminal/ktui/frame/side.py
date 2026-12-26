@@ -1,4 +1,4 @@
-"""The third column of a wide terminal: the work that runs, each with its last calls. It keeps
+"""The third column of a wide terminal: the work that runs, each with its last calls, and what commands left running. It keeps
 its width when nothing does. enter or a click shows the work on the Work page.
 """
 
@@ -8,6 +8,7 @@ from kohakutui.ui import Node, Text, Tree
 
 from kohakuterrarium.terminal.ktui.format import clock, one_line
 from kohakuterrarium.terminal.ktui.frame.areas import SIDE
+from kohakuterrarium.terminal.ktui.frame.left import title_of, whose
 from kohakuterrarium.terminal.ktui.frame.look import FRAME
 from kohakuterrarium.terminal.ktui.view.calls.trace import STATUS_ICON, Step, Trace
 from kohakuterrarium.terminal.ktui.words import say
@@ -59,7 +60,8 @@ class Side:
             for job in entry.view.jobs.values()
         ]
         found.sort(key=lambda f: f[0])
-        return [self._item(cid, entry, job) for _, cid, entry, job in found]
+        items = [self._item(cid, entry, job) for _, cid, entry, job in found]
+        return items + [_program(row) for row in self.shell.left_running.rows]
 
     def _item(self, cid: str, entry: "Entry", job: "Job") -> dict:
         trace = entry.view.traces.get(job.job_id) if job.kind == "subagent" else None
@@ -78,6 +80,19 @@ class Side:
             "open": True,
             "children": inside,
         }
+
+
+def _program(row: dict) -> dict:
+    """What an ended command left running."""
+    value = f"program:{row['id']}"
+    return {
+        "label": title_of(row),
+        "icon": "⏵",
+        "tone": "running",
+        "value": value,
+        "open": True,
+        "children": [{"label": whose(row), "value": value, "tone": "muted"}],
+    }
 
 
 def _last(trace: Trace | None) -> list[Step]:

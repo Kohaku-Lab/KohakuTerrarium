@@ -70,7 +70,9 @@ async def carry_out(service: "MultiNodeTerrariumService") -> bool:
     if not notes:
         return changed
     async with notes.lock:
-        await service.list_creatures()
+        # What was known of them last lacks the creatures to remove.
+        there = {note.machine for note in notes.everything()} & set(service._remotes)
+        await service.list_creatures(nodes=there)
         due = {
             note: found
             # What is removed must be gone from a session before it stops.

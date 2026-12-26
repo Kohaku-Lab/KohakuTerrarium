@@ -42,6 +42,7 @@ from kohakuterrarium.terminal.ktui.settings.edit import ConfigEdit
 from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
 from kohakuterrarium.terminal.ktui.settings.everywhere import Everywhere
 from kohakuterrarium.terminal.ktui.settings.forms import Forms
+from kohakuterrarium.terminal.ktui.frame.left import LeftRunning
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.format import QUOTE_WAITS, one_line
 from kohakuterrarium.terminal.ktui.guests import Guests, guest_of, unheard_words
@@ -58,7 +59,7 @@ from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
 from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
-from kohakuterrarium.terminal.ktui.updates import watch_packages
+from kohakuterrarium.terminal.ktui.updates import watch_own, watch_packages
 from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.start.sessions import Sessions
 from kohakuterrarium.terminal.ktui.setup.setup import Setup
@@ -139,6 +140,8 @@ class KtuiShell(ShellInput):
         self._away: set[str] = set()
         self.ui_host = UiHost()
         self.tool_widgets = ToolWidgets(self.app)
+        # what commands of the session left running
+        self.left_running = LeftRunning(self)
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
@@ -464,6 +467,7 @@ class KtuiShell(ShellInput):
             self.spawn(update_notice(self.app))
             self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
+            self.spawn(watch_own(self.app))
             self.spawn(self.setup.first_run())
             self.spawn(self.teaching.load())
             consumer = asyncio.create_task(self._consume())

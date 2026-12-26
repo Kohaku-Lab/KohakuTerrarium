@@ -646,6 +646,27 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             row = next(r for r in server.get("/api/sessions/open") if not lead_in(r))
             server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})
 
+        async def parts_from_it(screen: Screen) -> None:
+            """The user disconnects the other machine and takes it back."""
+
+            def is_there() -> bool:
+                return bool(server.get("/api/lab/status")["clients"])
+
+            await screen.type("/machines")
+            await screen.shows("desk: connected", "m change one")
+            screen.app.inject({"text": "m"})
+            await screen.shows("Disconnect desk", "its creatures go on there")
+            screen.app.inject({"key": "enter"})
+            await screen.shows("desk: disconnected since")
+            assert not is_there()
+            screen.app.inject({"text": "m"})
+            await screen.shows("Connect desk again", "Take desk off this list")
+            screen.app.inject({"key": "enter"})
+            await sees(is_there, "desk to be back")
+            await sees(lambda: not gone_from(screen, "m change one"), "the panel")
+            screen.app.inject({"key": "esc"})
+            await sees(lambda: not gone_from(screen, "> message bay"), "the input")
+
         def lead_in(row: dict) -> bool:
             return "lead" in [one["name"] for one in row["creatures"]]
 
@@ -662,6 +683,7 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await when_it_is_started_again(screen)
             await while_it_does_not_answer(screen)
             await answers_across_sessions(screen)
+            await parts_from_it(screen)
             screen.enter("/exit")
 
         async def loses_its_folder(screen: Screen) -> None:

@@ -397,6 +397,9 @@ async def test_what_is_typed_outlives_the_dialog(shell):
     await wait_until(lambda: "enter submit" not in _screen(shell), what="closed")
     shell.interactions.next()
     await _type_answer(shell, "a", "› eu-west-1a")
+    # The screen has it a moment before KT hears of it.
+    asked = shell.interactions.find("a")
+    await wait_until(lambda: asked.typed == "eu-west-1a", what="the typed text")
     assert shell.view.rendered == [] and router.replies == []
 
     shell.interactions.supersede("a")
@@ -409,6 +412,42 @@ async def test_what_is_typed_outlives_the_dialog(shell):
     assert [row[1] for row in shell.view.rendered][2:] == [
         "Which bucket for b? · answered elsewhere"
     ]
+
+
+@pytest.mark.parametrize(
+    "words, sent",
+    [
+        ("the shop pays", {"selected": "1", "text": "the shop pays"}),
+        ("", {"selected": "1"}),
+    ],
+)
+async def test_an_option_that_asks_for_a_remark_opens_a_line_for_it(shell, words, sent):
+    options = [
+        {"id": "1", "label": "Send it back", "remark": "say who pays"},
+        {"id": "2", "label": "Keep it"},
+    ]
+    spec = {"question_id": "q_00000a", "number": 1, "title": "And now?"}
+    event = OutputEvent(
+        type="selection",
+        interactive=True,
+        id="q_00000a-1",
+        payload={**spec, "options": options, "wait": True},
+    )
+    router = _Router()
+    shell.interactions.add(event, router, shell.view)
+    assert shell.app.sync(10)
+    shell.interactions.open_current()
+    await wait_until(lambda: "1 Send it back" in _screen(shell), what="the card")
+    shell.app.inject({"text": "1"})
+    await wait_until(lambda: "say who pays" in _screen(shell), what="the line")
+    assert router.replies == []
+    if words:
+        shell.app.inject({"text": words})
+        await wait_until(lambda: words in _screen(shell), what="the words")
+    shell.app.inject({"key": "enter"})
+    await wait_until(lambda: router.replies, what="the answer")
+    [reply] = router.replies
+    assert (reply.action_id, reply.values) == ("submit", sent)
 
 
 async def test_a_question_of_its_own_waits_like_the_others(shell):

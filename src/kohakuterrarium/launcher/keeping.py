@@ -3,7 +3,8 @@
 One rule, however a release came: once the active one has started well, those started
 last stay beside it to go back to, as many as ``update.keep-versions`` says. The active, the
 running and the pinned one never go, nor a folder the launcher did not unpack, nor one
-that a program runs from.
+that a program runs from. Of the runtimes, and of the versions of a package, only the one
+that the commands start stays.
 """
 
 import os
@@ -17,6 +18,7 @@ from pathlib import Path
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import (
     lock_path,
     terminal_dir,
@@ -24,8 +26,9 @@ from kohakuterrarium.launcher.paths import (
     versions_dir,
 )
 from kohakuterrarium.launcher.pointer import read_active_pointer
-from kohakuterrarium.launcher.runtimes import older_runtimes
+from kohakuterrarium.launcher.runtimes import older_copies, older_runtimes
 from kohakuterrarium.launcher.tree_ops import read_manifest, runs_here
+from kohakuterrarium.launcher.update_runner import package_version
 
 # A file in a release; its time is when that release last started well.
 STARTED = "started"
@@ -110,6 +113,26 @@ def tidy_runtimes() -> None:
             get_logger().info("keeping: removed %s", folder)
     for rest in terminal_dir().glob(f"*{REMOVED}"):
         shutil.rmtree(rest, ignore_errors=True)
+
+
+def tidy_copies() -> None:
+    """Delete the versions of a package that nothing runs from, once this process is of
+    the one that the package manager has put here."""
+    if not is_newest_copy():
+        return
+    for folder in older_copies():
+        if folder.name.endswith(REMOVED):
+            shutil.rmtree(folder, ignore_errors=True)
+        elif remove_folder(folder, is_newest_copy):
+            get_logger().info("keeping: removed %s", folder)
+
+
+def is_newest_copy() -> bool:
+    """Whether this process runs from the version that the package manager has put here."""
+    package = package_install()
+    if package is None or package.copy is None:
+        return False
+    return package.copy.name == package_version(package)
 
 
 def remove_folder(folder: Path, may_go: Callable[[], bool]) -> bool:
@@ -210,11 +233,13 @@ def _open_on_macos(folder: Path) -> bool:
 __all__ = [
     "Spare",
     "in_use",
+    "is_newest_copy",
     "note_start",
     "release_started",
     "remove_folder",
     "running_release",
     "spare_releases",
     "tidy",
+    "tidy_copies",
     "tidy_runtimes",
 ]

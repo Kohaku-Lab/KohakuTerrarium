@@ -11,6 +11,8 @@ tags:
 
 一共两个包。可以同时装，它们共用 `~/.kohakuterrarium` 里的对话记录和设置。
 
+这些包从 KT 3.0 起提供；winget 上的要等微软审核通过后才有。
+
 | 包 | 装到什么 |
 |---|---|
 | `kt` | `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 这些命令，外加用 `kt serve` 打开的网页 |
@@ -82,9 +84,11 @@ winget 或 Homebrew 装的桌面应用，以及 winget 装的 `kt`，和发布�
 | winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-在后台运行的 KT 服务器，重启之前一直是旧版本：`kt serve restart`。用 apt、dnf 或 Homebrew 的，更新完马上重启：正在运行的服务器的文件已经被换掉或删掉，里面有些功能可能出错。
+在后台运行的 KT 服务器，重启之前一直是旧版本。新版本装好后，它的网页会提示，并带一个重启按钮；在终端里则运行 `kt serve restart`。
 
-用 winget 则不会出错：开着的服务器或 `kt` 在结束之前，一直保留着自己那个版本的文件。桌面应用的安装程序会自己重启后台服务器，在应用的终端里开着的 KT，它也会一并关掉。
+用 winget 和 Homebrew 时，在重启之前不会出错：开着的服务器或 `kt` 在结束之前，一直保留自己那个版本的文件。apt 和 dnf 会直接替换正在运行的服务器的文件，所以重启之前有些功能可能出错。`pip`、`pipx` 和 `uv` 也一样。
+
+桌面应用的安装程序会自己重启后台服务器。在应用的终端里开着的 KT，它也会一并关掉。
 
 卸载前先运行 `kt self-uninstall`（`winget uninstall` 会自己运行它）：它去掉后台服务器、登录时启动项和 KT 下载过的东西，最后执行这张表里的命令。对话记录、设置和密钥仍留在 `~/.kohakuterrarium`；加 `--purge` 才一并删掉。[详细说明](terminal-commands.md#卸载-kt以后再回来)。
 

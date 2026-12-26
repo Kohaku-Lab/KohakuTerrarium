@@ -58,7 +58,7 @@ Studio 的對話以它所做的生物稱呼，不叫飼育員：伺服器把名�
 - **KT 重新啟動之後**，`ask` 的未回答問題會從對話裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。
 - 「**永不再問**」在一個 process 裡選了，節點 process 一秒內會跟上（`studio/node/process.py`），每台工作電腦也是（`studio/sessions/cluster/host_settings.py`）。
 
-- **被重新啟動中斷的輪次**（當掉、更新、節點 process 結束），只有 KT 不會自己接著做時才算在等。正常結束之後會自己接著做，當掉之後一律不會（`studio/sessions/live/run_classes.py` 的 `left_in_order`）。Drive 開的那一輪被打斷時，要確定 Drive 不會自己把這件工作再交給生物，才算在等。`cut_off` 每次重新啟動一筆，`{id, creatures, at, crashed}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個對話裡都一樣。`crashed` 表示只有節點 process 結束了，伺服器還在；伺服器當下就記在 live 清單裡（`studio/sessions/live/after_start.py` 的 `crashed`），每一處於是寫「執行生物的 process 結束了」，而不是「KT 重新啟動了」。通知按 id 來：一次重新啟動一則，寫明有幾個對話。`POST /api/sessions/{session_id}/go-on` 讓它們全部接著做，被生出來的先於等它的。接著做了、有了下一則訊息或生物被停止時就結束。檔案裡的執行記錄保存著它（`session/run_state.py` 的 `cut_by`），所以睡著的對話也還有；哪些算數由 `studio/persistence/listed/waiting.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的對話都沒有。
+- **被重新啟動中斷的輪次**（當掉、更新、節點 process 結束），只有 KT 不會自己接著做時才算在等。KT 收到通知才結束的，會自己接著做，當掉之後一律不會（`studio/sessions/live/run_classes.py` 的 `left_in_order`）。Drive 開的那一輪被打斷時，要確定 Drive 不會自己把這件工作再交給生物，才算在等。`cut_off` 每次重新啟動一筆，`{id, creatures, at, crashed, unexpected}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個對話裡都一樣。`crashed` 表示只有節點 process 結束了，伺服器還在；伺服器當下就記在 live 清單裡（`studio/sessions/live/after_start.py` 的 `crashed`），每一處於是寫「執行生物的 process 結束了」，而不是「KT 重新啟動了」。`unexpected` 表示整個 KT 沒有收到通知就結束了，寫的是「KT 意外結束時中斷」。通知按 id 來：一次重新啟動一則，寫明有幾個對話。`POST /api/sessions/{session_id}/go-on` 讓它們全部接著做，被生出來的先於等它的。接著做了、有了下一則訊息或生物被停止時就結束。檔案裡的執行記錄保存著它（`session/run_state.py` 的 `cut_by`），所以睡著的對話也還有；哪些算數由 `studio/persistence/listed/waiting.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的對話都沒有。
 
 ## 新的位置
 

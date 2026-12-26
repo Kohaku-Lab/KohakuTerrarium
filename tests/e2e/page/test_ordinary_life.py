@@ -84,8 +84,10 @@ def test_a_session_waits_for_its_drive(tmp_path):
         wait_until_sync(lambda: _history(server, place), what="its history")
         told = _history(server, place)
         assert "Tell me a story" in told and STORY[0] in told and STORY[3] in told
+        assert STORY[-1] not in told, "nobody asked it to go on"
         type_to(server, place, "Are you there?")
+        # The model of this server begins its answers anew, with the story.
         wait_until_sync(
-            lambda: "Noted." in _history(server, place).partition("Are you there?")[2],
+            lambda: STORY[3] in _history(server, place).partition("Are you there?")[2],
             what="an answer",
         )

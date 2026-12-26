@@ -299,8 +299,8 @@ fn tray_probe(app: &AppHandle) -> Value {
         running: 2,
         finished: 2,
     };
-    let shown = installed && attention::apply(app, &busy);
-    let cleared = installed && attention::apply(app, &Counts::default());
+    let shown = installed && attention::apply(app, &busy, None);
+    let cleared = installed && attention::apply(app, &Counts::default(), None);
     let state = app.state::<TrayState>();
     let pair = |id: &str| (id.to_string(), id.to_uppercase());
     let menu_shown = installed && tray::set_sessions(app, &state, vec![pair("a")], vec![pair("b")]);

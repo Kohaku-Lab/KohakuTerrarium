@@ -66,6 +66,8 @@ const WORDS = {
   cutOffMany: "node.cutOff.toldMany",
   crashedBody: "node.crashed.told",
   crashedMany: "node.crashed.toldMany",
+  endedBody: "node.ended.told",
+  endedMany: "node.ended.toldMany",
   completedTitle: "attention.notify.completedTitle",
   completedBody: "attention.notify.completedBody",
   completedBodySummary: "attention.notify.completedBodySummary",

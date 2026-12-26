@@ -305,7 +305,8 @@ Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、
 kt shims {install | status | uninstall}
 ```
 
-- `install`：在 PATH 上的某个文件夹里创建这些命令。
+- `install`：在 PATH 上的某个文件夹里创建这些命令。加上 `--add-to-path`，文件夹还不在 PATH 上时，
+  会一并加进当前用户的 PATH。
 - `status`：它们在哪里，那个文件夹在不在 PATH 上。
 - `uninstall`：删掉它创建的那些。
 
@@ -837,6 +838,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 
 先 `stop`，再用运行中服务器启动时的选项 `start`。接受 `stop` 的 `--timeout` 和 `start` 的所有选项；这次给的选项会替换原来的。`--no-resume` 只对这一次重启有效。
 
+装了另一个版本的 KT 之后，后台服务器的网页上也有一个按钮做同样的事：页面顶部的横条会提示。
+
 KT 2.x 的服务器也用它切换到现在安装的版本。2.x 只记录了地址、端口、`--dev` 和日志级别，所以 `--mode`、`--lab-bind`、`--lab-token` 要再给一次。
 
 ```
@@ -947,6 +950,8 @@ kt lab-client --host <ws-url> --token <token> [flags]
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
+
+`kt service join [--name NAME]` 让这台电脑上[被主机断开](../guides/laboratory.md#断开一台机器)的 worker 重新加入，不需要指定角色。
 
 必须指定一种角色：`--host`（主机）、`--client`（worker）或 `--all`（两者放在一个服务里）。`--name` 用来选 `--client` 的哪个 worker：不给时是 `worker-1`；对登录时启动的 worker 执行 `status` 和 `edit` 时，不给则指全部。`install` 另外接受：
 

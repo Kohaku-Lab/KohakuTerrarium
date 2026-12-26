@@ -1,5 +1,6 @@
 """What is wrong with the libraries of a KT, from the files pip left behind."""
 
+import importlib
 import sys
 
 import pytest
@@ -8,6 +9,7 @@ from kohakuterrarium.utils.install.health import (
     DAMAGED,
     MISSING,
     MOVED,
+    NEWER,
     UNFIT,
     faults,
 )
@@ -24,7 +26,13 @@ def _found():
         ("kt-whole>=1", set()),
         ("kt-gone>=1", {("kt-gone", MISSING)}),
         ("kt-whole>=2", {("kt-whole", UNFIT)}),
-        ("kt-whole<1", {("kt-whole", UNFIT)}),
+        # above KT's limit: no fault, unless it cannot be loaded or the line says ~=
+        ("kt-whole>=0.5,<1", {("kt-whole", NEWER)}),
+        ("kt-shared<1", {("kt-shared", NEWER)}),
+        ("kt-short<1", {("kt-short", UNFIT)}),
+        ("kt-whole>=0.5,~=0.5", {("kt-whole", UNFIT)}),
+        ("kt-whole~=1.0,<1.0", {("kt-whole", UNFIT)}),
+        ("kt-whole!=1.0", {("kt-whole", UNFIT)}),
         ("kt-short", {("kt-short", DAMAGED)}),
         ("kt-holed", {("kt-holed", DAMAGED)}),
         # what a library of KT needs is missing; how well it fits is that library's matter
@@ -42,8 +50,16 @@ def test_what_is_wrong(site_folder, needs, found):
     site_folder.lay("kt-short", code=99)
     site_folder.lay("kt-holed", code=4, other=4)
     site_folder.path("kt-holed/other.py").unlink()
+    site_folder.path("kt_whole.py").touch()
+    whole = site_folder.path("kt_whole-1.0.dist-info/RECORD")
+    whole.write_text("kt-whole/code.py,,4\nkt_whole.py,,0", encoding="utf-8")
+    site_folder.lay("kt-shared")
+    site_folder.path("kt_shared/inner/__init__.py").touch()
+    shared = site_folder.path("kt_shared-1.0.dist-info/RECORD")
+    shared.write_text("kt_shared/inner/__init__.py,,0", encoding="utf-8")
     more = "kt-gone; and kt-whole>=7; and kt-short; extra == 'more'"
     site_folder.lay("kt-parent", needs=more)
+    importlib.invalidate_caches()
     assert _found() == found
 
 
