@@ -17,24 +17,29 @@ def _gi(webkit=None):
 
 
 @pytest.mark.parametrize(
-    "importable, available",
+    "platform, importable, available",
     [
-        ({"gi": _gi("4.0")}, True),
-        ({"gi": _gi("4.1")}, True),
-        ({"gi": _gi()}, False),
-        ({"qtpy": None, "PySide6.QtWebEngineWidgets": None}, True),
-        ({"qtpy": None}, False),
-        ({"PyQt6.QtWebEngineWidgets": None}, False),
-        ({}, False),
+        # Windows and macOS always have one.
+        ("win32", {}, True),
+        ("darwin", {}, True),
+        ("linux", {"gi": _gi("4.0")}, True),
+        ("linux", {"gi": _gi("4.1")}, True),
+        ("linux", {"gi": _gi()}, False),
+        ("linux", {"qtpy": None, "PySide6.QtWebEngineWidgets": None}, True),
+        ("linux", {"qtpy": None}, False),
+        ("linux", {"PyQt6.QtWebEngineWidgets": None}, False),
+        ("linux", {}, False),
     ],
 )
-def test_a_window_needs_a_toolkit_and_its_web_view(monkeypatch, importable, available):
+def test_a_window_needs_a_toolkit_and_its_web_view(
+    monkeypatch, platform, importable, available
+):
     def import_module(name):
         if name not in importable:
             raise ImportError(name)
         return importable[name]
 
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(probe.importlib, "import_module", import_module)
     assert probe.native_window_available() is available
     # Elsewhere the names of the packages to install are told.
