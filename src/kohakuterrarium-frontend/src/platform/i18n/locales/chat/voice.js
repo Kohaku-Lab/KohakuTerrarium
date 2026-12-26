@@ -180,7 +180,7 @@ export default {
     "voice.failed.bad_key": "服务不接受这个密钥。",
     "voice.failed.too_many": ({ minutes }) =>
       minutes
-        ? `这个服务的请求次数暂时用完了，大约 ${minutes} 分钟后可以再用。`
+        ? `这个服务的请求额度暂时用完了，大约 ${minutes} 分钟后可以再用。`
         : "发给这个服务的请求太多了，稍后再试。",
     "voice.failed.too_long": "这段录音对这个模型来说太长了。",
     "voice.failed.waits": "这里有一段录音还没转成文字。",
