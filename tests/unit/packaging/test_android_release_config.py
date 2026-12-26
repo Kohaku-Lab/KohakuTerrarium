@@ -173,3 +173,17 @@ def test_the_key_of_the_release_signs_a_trial_of_our_main_alone(
     # What runs before the signing is code of others too.
     others = str({**job, "steps": [step for step in job["steps"] if step is not signs]})
     assert "ANDROID_KEY" not in re.sub(r"#.*", "", others)
+
+
+def test_each_process_for_code_is_in_the_manifest_with_a_name_of_its_own():
+    """One that is missing never starts; two with one name would share a process."""
+    host = (JAVA / "CodeHost.java").read_text("utf-8")
+    prefix = re.search(r'PROCESS = "(.+)";', host)[1]
+    manifest = APP["android"]["android_manifest_application_extra_content"]
+    named = re.findall(
+        r'CodeService\$(\w)"\s+android:exported="false"\s+android:process="(.+)"',
+        manifest,
+    )
+    assert [one for one, _ in named] == re.findall(r"CodeService\.(\w)\.class", host)
+    assert len({process for _, process in named}) == len(named) > 1
+    assert all(process.startswith(prefix) for _, process in named)

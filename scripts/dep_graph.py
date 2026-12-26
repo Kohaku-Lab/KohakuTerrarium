@@ -84,6 +84,7 @@ FROM_ELSEWHERE = {
     "cua_driver": "KT puts it into its config folder when the user asks for it",
     "duckduckgo_search": "the former name of ddgs",
     "gi": "the packages of a Linux desktop",
+    "java": "Chaquopy, the Python of the Android app",
     "onnxruntime": "on a creature's screen, for reading its text",
     "tomllib": "the standard library from Python 3.11 on",
     "watchfiles": "uvicorn[standard], but not on Android",

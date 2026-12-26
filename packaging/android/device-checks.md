@@ -64,6 +64,15 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 
 Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
+## 0b. Python of a creature
+
+| Ask the creature to run with its tool `python` | You must see |
+|---|---|
+| `import numpy, os; print(numpy.__version__, os.getpid())`, twice | The version, and another number each time |
+| The number of sensors of the phone, through the application context | A number above 0 |
+| `while True: pass`; then press Stop | The turn ends, and the phone does not get warm |
+| `import os; os.abort()` | "Python exited with code -6" in the result (before Android 11 "code -1"); KT is still there, and Android says nothing about an app that stopped |
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |

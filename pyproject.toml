@@ -391,11 +391,45 @@ android_manifest_extra_content = """
 # Fully-qualified class name required: Briefcase's generated applicationId
 # differs from our org.kohaku.terrarium namespace, so a relative `.` name
 # wouldn't resolve.
+# Each CodeService$X is a process of its own for one call of the tool `python`
+# (utils/process/in_app).
 android_manifest_application_extra_content = """
 <service
     android:name="org.kohaku.terrarium.KohakuHostService"
     android:exported="false"
     android:foregroundServiceType="dataSync" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$A"
+    android:exported="false"
+    android:process=":code_a" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$B"
+    android:exported="false"
+    android:process=":code_b" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$C"
+    android:exported="false"
+    android:process=":code_c" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$D"
+    android:exported="false"
+    android:process=":code_d" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$E"
+    android:exported="false"
+    android:process=":code_e" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$F"
+    android:exported="false"
+    android:process=":code_f" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$G"
+    android:exported="false"
+    android:process=":code_g" />
+<service
+    android:name="org.kohaku.terrarium.CodeService$H"
+    android:exported="false"
+    android:process=":code_h" />
 """
 # ktconnect:// deep-link intent filter on the main activity.
 android_manifest_activity_extra_content = """
