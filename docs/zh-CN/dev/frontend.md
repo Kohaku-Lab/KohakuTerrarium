@@ -15,6 +15,7 @@ tags:
 
 ```bash
 # Dev server (hot reload, points at the Python API via proxy)
+# 最后加上 `-- --host 0.0.0.0`，同一网络里的手机也能打开，API 也一起开放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)

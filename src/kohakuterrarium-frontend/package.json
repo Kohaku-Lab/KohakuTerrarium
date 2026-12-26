@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite",
     "build": "vite build && node scripts/fix-surrogate-escapes.mjs && node scripts/check-startup-assets.mjs && node scripts/compress-assets.mjs",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview",
     "test": "vitest run",
     "test:desktop-dev": "node --test scripts/vite-desktop.test.mjs scripts/desktop-shell.test.mjs scripts/desktop-page-drop.test.mjs",
     "test:watch": "vitest",

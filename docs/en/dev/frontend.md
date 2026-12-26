@@ -19,7 +19,8 @@ where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
 ```bash
-# Dev server (hot reload, points at the Python API via proxy)
+# Dev server (hot reload, points at the Python API via proxy; `-- --host 0.0.0.0` at the end
+# lets a phone on your network open it, and the API with it)
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
