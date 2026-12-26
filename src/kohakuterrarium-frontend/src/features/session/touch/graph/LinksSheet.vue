@@ -3,7 +3,7 @@
     <p v-if="!item" :class="NOTE">{{ t("touch.graph.gone") }}</p>
     <template v-else>
       <ReturnFailed v-if="item.notBack" touch class="kt-v2-line px-4 py-2.5 border-b" :failed="item.notBack">
-        <p class="m-0 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: item.name, machine: item.hostId }) }}</p>
+        <p class="m-0 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: item.name, machine: machineName(item.hostId, t) }) }}</p>
       </ReturnFailed>
       <h3 :class="CAP">{{ t(isCreature ? "touch.session.channels" : "touch.session.creatures") }}</h3>
       <p v-if="waits && members.length" :class="NOTE" data-test="links-wait">{{ waits }}</p>
@@ -65,6 +65,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
+import { machineName } from "@/state/machines/machineName"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { removalChoices } from "@/features/graph/details/deleteRequests"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"

@@ -5,7 +5,7 @@
   <p v-if="silent" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="machine-silent"><span class="shrink-0 i-carbon-pending" />{{ t("machine.silent", { machine }) }}</p>
   <p v-else-if="holdUp" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="node-hold-up"><span class="shrink-0" :class="holdUp === 'busy' ? 'i-carbon-time' : 'i-carbon-renew animate-spin'" />{{ t(`node.${holdUp}`) }}</p>
   <ReturnFailed v-else-if="creature?.notBack" class="kt-tap mb-1.5 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30" :failed="creature.notBack" role="status">
-    <p class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("machine.notBackOn", { name: creature.name, machine: creature.home_node }) }}</p>
+    <p class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("machine.notBackOn", { name: creature.name, machine: machineName(creature.home_node, t) }) }}</p>
   </ReturnFailed>
   <p v-else-if="keptLine" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-warm-500" role="status" data-test="kept-as-of"><span class="shrink-0 i-carbon-cloud-offline" />{{ keptLine }}</p>
   <div v-else-if="cutOff" class="kt-tap mb-1.5 flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption" role="status" data-test="turn-cut-off">
@@ -23,6 +23,7 @@ import { ASKS_SIGN } from "@/design/signs"
 import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
 import { fileNoteText } from "@/features/chat/message/refused/fileNoteText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
+import { machineName } from "@/state/machines/machineName"
 import { momentLabel } from "@/state/machines/useMachineTexts"
 import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { terrariumAPI } from "@/platform/api/api"

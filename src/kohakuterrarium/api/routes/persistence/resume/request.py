@@ -8,6 +8,10 @@ from kohakuterrarium.errors import SessionDamagedError, SessionNotResumableError
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.damage import damaged_error, is_empty_file
+from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.studio.persistence.listed.rows import saved_files
+from kohakuterrarium.studio.persistence.teams.teams import who_names
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 
 def canonical_resume_path(path: Path, session_dir: Path) -> Path:
@@ -26,6 +30,21 @@ def canonical_resume_path(path: Path, session_dir: Path) -> Path:
         raise
     except SessionNotResumableError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def path_to_open(path: Path, session_dir: Path) -> tuple[Path, bool]:
+    """The file to resume for ``path``, and whether that is another one of its team,
+    because its own cannot be read."""
+    try:
+        return canonical_resume_path(path, session_dir), False
+    except SessionDamagedError as exc:
+        if exc.damage != UNREADABLE:
+            raise
+        name = normalize_session_stem(path)
+        other = who_names(name, saved_files(session_dir))
+        if other is None:
+            raise
+        return canonical_resume_path(other, session_dir), True
 
 
 def resume_intent(body: Any) -> str:

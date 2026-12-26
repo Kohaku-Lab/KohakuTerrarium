@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from kohakuterrarium.api.deps import (
     get_service,
@@ -21,13 +21,21 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.routes.persistence import history, saved
 from kohakuterrarium.api.routes.persistence.resume import resume
-from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    bring_back,
+    missed_sessions,
+    try_now,
+)
 from kohakuterrarium.api.routes.persistence.viewer import subagents
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
     command,
     subagents as live_subagents,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
+    TypedInput,
+    send_input,
 )
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.machines.answers import _worker_session
@@ -458,10 +466,10 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
 
 
 @asynccontextmanager
-async def _one_copy_is_broken(tmp_path, monkeypatch):
+async def _one_copy_is_broken(tmp_path, monkeypatch, *, not_yet=False):
     """A team of a creature here and two of a machine that is away, and one alone there;
-    the copy of one member, the first by its id, cannot be read. The sessions by role.
-    """
+    the copy of one member, the first by its id, cannot be read, or ``not_yet``. The
+    sessions by role."""
     async with host_and_worker(tmp_path, monkeypatch) as one:
 
         async def start(name, where="w1"):
@@ -478,8 +486,9 @@ async def _one_copy_is_broken(tmp_path, monkeypatch):
         copies = [mirror.path_of(sid) for sid, _ in (broken, whole, alone)]
         await wait_until(lambda: all(copy.exists() for copy in copies), timeout=10)
         await one.leave()
-        mirror.release(broken[0])
-        copies[0].write_bytes(b"broken" * 1000)
+        if not not_yet:
+            mirror.release(broken[0])
+            copies[0].write_bytes(b"broken" * 1000)
         yield one, lead[0], alone[0], broken[0], whole[0]
 
 
@@ -504,6 +513,50 @@ async def test_a_copy_that_nobody_can_read_keeps_only_itself_away(
         assert team.keys() == {lead, broken, whole}
         assert "not a database" in team[broken]["return_failed"]["error"]
         assert "return_failed" not in team[whole]
+
+
+@pytest.mark.parametrize("broken_is", ["another", "the one asked for", "the one here"])
+async def test_a_team_opens_without_the_one_that_nobody_can_read(
+    tmp_path, monkeypatch, broken_is
+):
+    """The user opens it as the page does."""
+    monkeypatch.setenv("KT_AUTO_RESUME", "0")
+    here = broken_is == "the one here"
+    broken_copy = _one_copy_is_broken(tmp_path, monkeypatch, not_yet=here)
+    async with broken_copy as (one, _lead, _alone, broken, _whole):
+        [store] = one.node.engine._session_stores.values()
+        saved = Path(store.path)
+        await one.restart_host()
+        if here:
+            saved.write_bytes(b"broken" * 1000)
+        copy = saved if here else one.service.mirror.path_of(broken)
+        name = broken if broken_is == "the one asked for" else saved.stem
+        await one.restart_worker()
+        check = await one.http.post(f"/sessions/{name}/resume/preflight", json={})
+        assert check.status_code == 200 and check.json()["ready"], check.text
+        members = [
+            {"sid": part["sid"], "on_node": part["on_node"]}
+            for part in check.json()["members"]
+        ]
+        # The page names the machine of the one it asks for.
+        asked = {"members": members} | ({"on_node": "w1"} if name == broken else {})
+        opened = await one.http.post(f"/sessions/{name}/resume", json=asked)
+        assert opened.status_code == 200, opened.text
+        rows = (await _team_of(one, opened.json()["instance_id"])).values()
+        failed = {r["return_failed"]["path"] for r in rows if "return_failed" in r}
+        assert failed == {str(copy)}
+        [place] = missed_sessions(one.service)
+        why = await try_now(one.service, place)
+        assert why is not None and "damaged" in why.error
+        if here:
+            # A message for one of this computer is not kept: nothing brings it there.
+            words, sid = TypedInput(content="Hi", event_id="1"), opened.json()
+            with pytest.raises(HTTPException) as refused:
+                await send_input(
+                    sid["instance_id"], saved.stem, words, one.service, None
+                )
+            assert refused.value.detail == why.error
+        assert len(one.engine.list_graphs()) + len(one.node.engine.list_graphs()) == 2
 
 
 async def test_a_copy_that_nobody_can_read_does_not_part_a_team(tmp_path, monkeypatch):

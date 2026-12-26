@@ -5,7 +5,7 @@ without it, names it no more. A team is called after its smallest name, also whi
 runs.
 """
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -107,6 +107,11 @@ def _read(path: Path) -> Named:
         return {}
 
 
+def who_names(name: str, files: Iterable[Path]) -> Path | None:
+    """The first of ``files`` whose session has ``name`` in its team."""
+    return next((path for path in files if name in _read(path)), None)
+
+
 def had_team(path: Path) -> bool:
     """Whether the session at ``path`` was one of a team before, which it says."""
     return bool(read_session_meta(path, keys=(TEAM_WAS_KEY,)).get(TEAM_WAS_KEY))
@@ -178,4 +183,5 @@ __all__ = [
     "parts_of",
     "parts_then",
     "team_of",
+    "who_names",
 ]
