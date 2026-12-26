@@ -17,7 +17,7 @@ const disk = { now: null, before: null, left: null }
 const copy = (value) => JSON.parse(JSON.stringify(value))
 const read = () => copy({ name: "post", path: "/w/post", effective: {}, ...disk.now })
 
-let wrapper
+let wrapper, raised
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
@@ -58,7 +58,7 @@ afterEach(() => {
 async function open(parts, stubs = {}) {
   const creature = useStudioCreatureStore()
   await creature.load("post")
-  const raised = {
+  raised = {
     state: ref({ before: "1", keeper: { busy: false }, trial: {} }),
     save: async () => !!(await creature.save())?.ok,
     tellKeeper() {},
@@ -91,6 +91,20 @@ it("marks what the keeper changed, and takes back one piece while the user's own
   expect(disk.now.prompts[FILE]).toBe("You read.\nBriefly.")
   expect(disk.now.config.tools.map((one) => one.name || one)).toEqual(["read", "write"])
   expect([marked(who()), marked(made())]).toEqual([false, true])
+})
+
+it("shows the marks of the last look when an earlier one is answered after it", async () => {
+  const creature = await open(() => [h(WhoSection), h(MadeSection)])
+  let answer
+  raiseAPI.before.mockImplementationOnce(() => new Promise((done) => (answer = done)))
+  raised.state.value = { ...raised.state.value, before: "2" }
+  await flushPromises()
+  raised.state.value = { ...raised.state.value, before: "1" }
+  await flushPromises()
+  answer({ ...copy(disk.left), id: "2", files: {} })
+  await flushPromises()
+  expect(creature.name).toBe("post")
+  expect([marked(who()), marked(made())]).toEqual([true, true])
 })
 
 it("edits the options a plugin declares: a list by its entries, objects as JSON, and leaves out emptied ones", async () => {
