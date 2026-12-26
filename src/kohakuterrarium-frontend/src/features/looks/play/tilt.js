@@ -17,7 +17,7 @@ let users = 0
 export function leanOf({ x, y }) {
   if (Math.hypot(x, y) < FLAT) return 0
   const degrees = (Math.atan2(-x, Math.abs(y)) * 180) / Math.PI
-  return Math.round(Math.max(-MOST_DEGREES, Math.min(MOST_DEGREES, degrees * SHARE)))
+  return Math.round(Math.max(-MOST_DEGREES, Math.min(MOST_DEGREES, degrees * SHARE))) || 0
 }
 
 /** The degrees for a figure while `shows()`; 0 where nothing is felt. */

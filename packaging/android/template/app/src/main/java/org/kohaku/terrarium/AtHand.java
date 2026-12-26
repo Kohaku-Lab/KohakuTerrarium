@@ -253,6 +253,8 @@ final class AtHand {
         if (code != NOTICES_ASKED) return;
         activity.getSharedPreferences("at_hand", 0).edit().putBoolean("asked", true).apply();
         tell("allowed", with("notices", mayNotify()));
+        // That KohakuTerrarium runs here is told by a notification that was hidden until now.
+        if (!Kt.origin(activity, Kt.PHONE).isEmpty()) Kt.wakePhone(activity);
     }
 
     // ── speaking ─────────────────────────────────────────────────────

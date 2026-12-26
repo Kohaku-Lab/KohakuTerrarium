@@ -141,13 +141,9 @@ final class People {
     private static Bitmap drawn(JSONObject one) {
         Bitmap made = Bitmap.createBitmap(ICON, ICON, Bitmap.Config.ARGB_8888);
         Canvas on = new Canvas(made);
-        int ground = 0xFFD4920A;
-        try {
-            ground = Color.parseColor(one.optString("ground"));
-        } catch (IllegalArgumentException ignored) {
-            // Amber, where the page names no colour.
-        }
-        on.drawColor(ground);
+        // Amber, where the page names no colour.
+        String ground = one.optString("ground");
+        on.drawColor(ground.startsWith("#") ? Color.parseColor(ground) : Notices.AMBER);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         String face = one.optString("face");
         int comma = face.indexOf(',');

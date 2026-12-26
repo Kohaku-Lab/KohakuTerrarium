@@ -44,7 +44,7 @@ public final class Notices {
     private static final int BUTTONS = 2;
     private static final long DONE_MS = 5_000;
     private static final long WORKS_MS = 6 * 60 * 60 * 1000L;
-    private static final int AMBER = 0xFFD4920A;
+    static final int AMBER = 0xFFD4920A;
 
     private Notices() {}
 
@@ -60,8 +60,8 @@ public final class Notices {
             JSONObject message = new JSONObject(text);
             if ("close".equals(message.optString("do"))) close(context, kt, message.optString("id"));
             else show(context, kt, message);
-        } catch (JSONException e) {
-            Log.w(TAG, "a message that is none", e);
+        } catch (JSONException | RuntimeException e) {
+            Log.e(TAG, "a message was not shown", e);
         }
         // The line is there again: what could not be sent before may go now.
         Errands.hurry(context);
