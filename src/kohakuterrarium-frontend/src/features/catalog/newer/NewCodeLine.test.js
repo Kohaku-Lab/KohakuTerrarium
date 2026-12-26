@@ -43,6 +43,20 @@ it("is there while creatures run the former code, with a button only while somet
   expect(waits.find("[data-test=new-code]").exists()).toBe(false)
 })
 
+// Fault: the user waits for a program that never ends by itself.
+it("says of a program that only the user can tell when it may end", async () => {
+  expect((await show(old([loss("turn")]))).find("[data-test=new-code-program]").exists()).toBe(
+    false,
+  )
+  const waits = await show(old([loss("mcp", "fern", "counter"), loss("mcp", "bob", "counter")]))
+  expect(
+    waits
+      .find("[data-test=new-code-program]")
+      .text()
+      .match(/counter/g),
+  ).toHaveLength(1)
+})
+
 it("names what only a start of KT brings, without a button", async () => {
   const later = await show(old([], { packages: [], at_next_start: ["numpy"] }))
   expect(later.find("[data-test=new-code-later]").text()).toContain("numpy")
