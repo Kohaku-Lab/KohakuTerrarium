@@ -48,6 +48,7 @@ MARKET = "http://market.test/registry.yaml"
 PACKAGE = {
     "name": "kt-claude-code",
     "version": "1.0.0",
+    "python_dependencies": ["kt-library-of-the-app>=1,<2"],
     "llm_backends": [
         {
             "name": "claude-code",
@@ -223,7 +224,9 @@ def _publish(maker, folder: Path) -> None:
     maker.offers = [{"name": "kt-claude-code", **entry}]
 
 
-def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
+def test_a_program_from_its_download_to_its_removal(
+    phone, maker, tmp_path, monkeypatch
+):
     row = _row(phone)
     assert row["kept"]["version"] == "" and not row["elsewhere"] and not row["usable"]
 
@@ -243,7 +246,18 @@ def test_a_program_from_its_download_to_its_removal(phone, maker, tmp_path):
     row = _row(phone)
     assert row["usable"] and row["installs"] and "kt-claude-code" in row["detail"]
     assert _offered(phone) == ["kt-claude-code"]
+
+    # Nor is it whole without a library, which only the app itself can bring.
     _publish(maker, tmp_path)
+    failed = _finish(phone)["problem"]
+    assert failed["id"] == "package_install"
+    assert "kt-library-of-the-app" in failed["detail"]
+    assert _row(phone)["installs"] and _offered(phone) == ["kt-claude-code"]
+    brought = tmp_path / "newer app" / "kt_library_of_the_app-1.0.dist-info"
+    brought.mkdir(parents=True)
+    library = "Metadata-Version: 2.1\nName: kt-library-of-the-app\nVersion: 1.0\n"
+    (brought / "METADATA").write_text(library)
+    monkeypatch.syspath_prepend(str(brought.parent))
     done = _finish(phone)
     assert (done["type"], done.get("model")) == (
         "done",

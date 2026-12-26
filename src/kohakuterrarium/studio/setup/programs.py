@@ -29,8 +29,10 @@ from kohakuterrarium.studio.setup.problems import (
 )
 from kohakuterrarium.utils.deferred import deferred
 
+complete_package = deferred("kohakuterrarium.packages.install:complete_package")
 ensure = deferred("kohakuterrarium.packages.install:ensure")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
+lacking = deferred("kohakuterrarium.packages.libraries.restore:lacking")
 
 _STATUS_SECONDS = 8
 # A phone takes longer to start a program.
@@ -62,8 +64,9 @@ def signed_in(program: Program) -> bool | None:
 
 
 def installed(program: Program) -> bool:
-    """Whether the package is there already."""
-    return get_package_root(program.package) is not None
+    """Whether the package is there already, with every library it names."""
+    root = get_package_root(program.package)
+    return root is not None and not lacking(root)
 
 
 async def install(program: Program) -> None:
@@ -99,6 +102,9 @@ def not_installed(package: str, error: Exception) -> SetupProblem:
 
 
 def _install(program: Program) -> None:
+    if get_package_root(program.package) is not None:
+        complete_package(program.package)
+        return
     try:
         ensure(f"@{program.package}")
     except MarketplaceNotFoundError:

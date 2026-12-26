@@ -11,7 +11,7 @@ from kohakuterrarium.studio.identity.ui_prefs import load_prefs, save_prefs
 from kohakuterrarium.studio.setup import start
 from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
-from kohakuterrarium.studio.setup.programs import install, not_installed
+from kohakuterrarium.studio.setup.programs import install, installed, not_installed
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 
@@ -30,6 +30,8 @@ class Offer:
     @property
     def state(self) -> str:
         """``installed``, ``ready`` when it came with this KT, or ``missing``."""
+        if self.program:
+            return "installed" if installed(self.program) else "missing"
         if get_package_root(self.package) is not None:
             return "installed"
         ready = self.package == STARTER and start.ready_made_available()
