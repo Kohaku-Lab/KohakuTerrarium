@@ -34,7 +34,11 @@ def stamp(
     sender = engine._creatures.get(message.sender_id or "")
     unread = (message.attention or {}).get(UNREAD)
     if message.attention is None or message.attention.get(OPEN):
+        before = (message.attention or {}).get("now")
         message.attention = _attention(engine, graph_id, channel, message)
+        if before and before != ALL and not message.attention["named"]:
+            # Whoever sent it knows best who waits for it.
+            message.attention["now"] = before
     desk = getattr(sender.agent, "reads_later", None) if sender is not None else None
     if desk is not None:
         unread = sorted(desk.unread_from(channel))
@@ -71,15 +75,14 @@ def _attention(
     if not listeners:
         # Whoever gets it all the same was just coming.
         return {"named": [], "now": [] if others else ALL, OPEN: True}
-    if message.sender_id is None:
-        active = [one.id for one in listeners if one.active]
-        if not active and len(listeners) == 1:
-            return {"named": [], "now": _only_one(listeners)}
-        return {"named": [], "now": active or ALL}
-    return {
-        "named": [],
-        "now": _only_one(listeners) or _who_waits(engine, message, listeners),
-    }
+    if message.sender_id is not None:
+        now = _only_one(listeners) or _who_waits(engine, message, listeners)
+    elif len(listeners) == 1:
+        now = _only_one(listeners)
+    else:
+        now = [one.id for one in listeners if one.active] or ALL
+    # Another machine may have a new listener of that name.
+    return {"named": [], "now": now} | ({OPEN: True} if others else {})
 
 
 def _who_waits(
