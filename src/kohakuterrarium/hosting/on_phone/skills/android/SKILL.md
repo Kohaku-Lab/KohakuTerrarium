@@ -222,16 +222,17 @@ The clock of the phone keeps it, also when KT is closed. Android lets KT do this
 page is in front, and says nothing otherwise: ask the user whether the clock has it.
 
 ```python
-from java import jclass
+from java import jclass, jint
 app = jclass("com.chaquo.python.Python").getPlatform().getApplication()
 intent = jclass("android.content.Intent")("android.intent.action.SET_ALARM")
-intent.putExtra("android.intent.extra.alarm.HOUR", 7)
-intent.putExtra("android.intent.extra.alarm.MINUTES", 30)
+intent.putExtra("android.intent.extra.alarm.HOUR", jint(7))
+intent.putExtra("android.intent.extra.alarm.MINUTES", jint(30))
 intent.putExtra("android.intent.extra.alarm.MESSAGE", "Water the plants")
 intent.putExtra("android.intent.extra.alarm.SKIP_UI", True)
 intent.addFlags(0x10000000)
 app.startActivity(intent)
 ```
 
-A timer is `android.intent.action.SET_TIMER` with `android.intent.extra.alarm.LENGTH` in seconds.
+A timer is `android.intent.action.SET_TIMER` with `android.intent.extra.alarm.LENGTH` in
+seconds, as a `jint` too: a plain number arrives as a `long`, which the clock does not read.
 To wake yourself instead, set a time with the tools of KT.
