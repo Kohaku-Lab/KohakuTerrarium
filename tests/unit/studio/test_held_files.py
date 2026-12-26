@@ -248,10 +248,15 @@ def test_what_a_broken_file_holds_is_kept_once(tmp_path, write):
     assert [item["label"] for item in told] == [str(aside)] * in_settings
 
 
+# What is on by default counts as off with any value but true.
+OFF = {"network": "no", "project_folder": 0}
+
+
 @pytest.mark.parametrize(
     ("settings", "good", "bad", "change"),
     [
-        (computer, {"places": ["linux"]}, {"network": "no"}, {"browser": True}),
+        (computer, {"places": ["linux"]}, {"browser": "yes"}, {"network": False}),
+        (computer, {"places": ["linux"]}, OFF, {"browser": True}),
         (computer, {"network": False}, {"places": "linux"}, {"browser": True}),
         (node_settings, {"idle_minutes": 3}, {"process": "alone"}, {}),
         (spawn, {"first": 5}, {"ratio": 7}, {}),
@@ -267,7 +272,8 @@ def test_what_a_broken_file_holds_is_kept_once(tmp_path, write):
 def test_a_wrong_value_costs_only_itself(caplog, settings, good, bad, change):
     path = settings.settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(good), "utf-8")
+    off = dict.fromkeys(OFF, False) if bad is OFF else {}
+    path.write_text(json.dumps(good | off), "utf-8")
     expected = settings.load_settings()
     by_hand = json.dumps(good | bad)
     path.write_text(by_hand, "utf-8")

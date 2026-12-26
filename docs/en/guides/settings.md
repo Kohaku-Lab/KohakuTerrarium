@@ -119,7 +119,8 @@ leads to the setting. It only tells you; nothing there is blocked.
 A settings file that KT cannot read, for example because a comma is missing, is not lost
 when you change a setting: what was in it stays beside the new file as
 `<name>.damaged-<mark>`, and this page names it. A single value that KT does not know counts
-as not set; the others in the file still hold.
+as not set; the others in the file still hold. For `network` and
+`project_folder` of the computer settings, which are on by default, it counts as off.
 
 ## See also
 

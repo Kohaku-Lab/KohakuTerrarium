@@ -5,7 +5,7 @@ import errno
 import os
 import pickle
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -23,6 +23,7 @@ T = TypeVar("T")
 
 # A file changed this recently may change again within one step of its clock.
 _SETTLED_NS = 2_000_000_000
+_NOTHING: Mapping[str, Any] = {}
 # The refused values that the log has named: file, setting, value.
 _told: set[tuple[Path, str, str]] = set()
 
@@ -84,43 +85,54 @@ def _identity(path: Path, found: os.stat_result) -> tuple:
     )
 
 
-def parse_known(path: Path, found: Any, parse: Callable[[Any], T]) -> T:
+def parse_known(
+    path: Path,
+    found: Any,
+    parse: Callable[[Any], T],
+    instead: Mapping[str, Any] = _NOTHING,
+) -> T:
     """``found``, the content of ``path``, as ``parse`` gives it, without the entries
     that it refuses with a ``ValueError``; the log names each of them once.
 
-    ``parse`` takes any part of the entries and judges each one by itself.
+    ``parse`` takes any part of the entries and judges each one by itself. ``instead``
+    has what a refused entry counts as, by its key; any other counts as not set.
     """
     try:
         return parse(found)
     except ValueError as error:
         if not isinstance(found, dict):
-            _tell(path, "", found, error)
+            _tell(path, "", found, None, error)
             return parse(None)
     known = {}
     for key, value in found.items():
         try:
             parse({key: value})
         except ValueError as error:
-            _tell(path, key, value, error)
+            _tell(path, key, value, instead.get(key), error)
+            if key in instead:
+                known[key] = instead[key]
         else:
             known[key] = value
     return parse(known)
 
 
-def _tell(path: Path, key: str, value: Any, error: ValueError) -> None:
+def _tell(path: Path, key: str, value: Any, taken: Any, error: ValueError) -> None:
     this = (path, key, repr(value))
     if this not in _told:
         _told.add(this)
         logger.warning(
-            "A setting counts as not set",
+            "A setting has a value that means nothing",
             path=str(path),
             setting=key,
             value=this[-1],
+            counts_as="not set" if taken is None else taken,
             error=str(error),
         )
 
 
-def read_known_to_change(path: Path, parse: Callable[[Any], T]) -> T:
+def read_known_to_change(
+    path: Path, parse: Callable[[Any], T], instead: Mapping[str, Any] = _NOTHING
+) -> T:
     """:func:`parse_known` of the JSON in ``path`` for who writes it back.
 
     What the file held is kept beside it unless all of it was taken. Raises ``OSError``
@@ -131,7 +143,7 @@ def read_known_to_change(path: Path, parse: Callable[[Any], T]) -> T:
         return parse(found)
     except ValueError:
         keep_damaged(path, read_all(path))
-        return parse_known(path, found, parse)
+        return parse_known(path, found, parse, instead)
 
 
 __all__ = ["ParsedFile", "parse_known", "read_known_to_change"]
