@@ -126,22 +126,27 @@ function Stop-Server {
     } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }
 }
 
+# The options of `kt serve start` that STATE was started with. KT 2 wrote down only where its server listened.
+function Get-Options($State) {
+    $given = if ($State.home) { $State.given } else { $State | Select-Object host, port, log_level, dev }
+    foreach ($one in @($given.PSObject.Properties | Where-Object { $null -ne $_.Value -and $_.Value -isnot [bool] -or $_.Value })) {
+        "--$($one.Name -replace '_', '-')"
+        if ($one.Value -isnot [bool]) { "`"$("$($one.Value)".TrimEnd('\'))`"" }
+    }
+}
+
 # Starts the servers of KT_SERVERS_FILE again as they were started, and names those that do not run then.
+# The release that starts them can be another KT than the one that wrote the file, also a KT 2.
 function Start-Servers {
     if (-not (Test-Path -LiteralPath $env:KT_SERVERS_FILE)) { return }
     $kept = @{}
     Get-Content -Encoding Unicode -LiteralPath $env:KT_SERVERS_FILE | ForEach-Object { $one = $_ | ConvertFrom-Json; $kept[$one.File] = $one.State }
     foreach ($file in $kept.Keys) {
-        if ($file -in @(Get-Servers).File) { continue }
-        $text = $kept[$file]
-        $state = $text | ConvertFrom-Json
-        # KT 2 has one place for it, whichever folder its settings are in.
-        if (-not $state.home) { $file = Join-Path (Get-Settings) 'run\web.json' }
-        # `kt serve restart` reads there what the server was started with.
-        $null = New-Item -ItemType Directory -Force (Split-Path -Parent $file)
-        [IO.File]::WriteAllText($file, $text)
-        Invoke-ForServer $file $state 'serve', 'restart' | Out-Null
-        if ($file -in @(Get-Servers).File) { continue }
+        $running = @(Get-Servers)
+        if ($file -in $running.File) { continue }
+        $state = $kept[$file] | ConvertFrom-Json
+        Invoke-ForServer $file $state (@('serve', 'start') + @(Get-Options $state)) | Out-Null
+        if (Get-Servers | Where-Object { $_.Id -notin $running.Id }) { continue }
         $port = if ($state.port -and $state.port -ne 8001) { " --port $($state.port)" }
         $folder = if ($state.given.home_dir) { " --home-dir `"$($state.given.home_dir)`"" }
         "The KT server at $($state.url) did not start again. To start it: kt serve start$port$folder"

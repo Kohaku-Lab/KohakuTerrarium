@@ -831,7 +831,7 @@ class TestServingIntegration:
             assert match(second["pid"], second["process"], None).ended
             assert not answers(second["url"])
 
-            # A setup that ended the server puts its file back and restarts it.
+            # A restart asks for all that the start asked for.
             monkeypatch.setenv("KT_AUTO_RESUME", "1")
             given = {**second["given"], "no_resume": True}
             serve._save_state({**second, "given": given})
