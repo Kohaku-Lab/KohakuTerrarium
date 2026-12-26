@@ -48,14 +48,10 @@ export function groundOf({ width, height, left, right, top, size, tall, parts = 
     const ends = over.map((part) =>
       part.dock ? right - Math.ceil((right - part.left) / DOCK_STEP) * DOCK_STEP : part.left,
     )
-    const before = Math.min(...ends) - MARGIN - size
-    if (before >= left) return { ...spot, x: before }
+    // On a narrow composer she stands at its left end, as long as she is clear of them there.
+    const before = Math.max(left, Math.min(...ends) - MARGIN - size)
+    if (before + size <= Math.min(...over.map((part) => part.left))) return { ...spot, x: before }
     const behind = Math.max(...over.map((part) => part.right)) + MARGIN
-    return {
-      ...spot,
-      x: Math.max(left, before),
-      squeezed: behind + size > right,
-      ...(behind + size <= right && { x: behind }),
-    }
+    return behind + size <= right ? { ...spot, x: behind } : { ...spot, x: left, squeezed: true }
   }
 }

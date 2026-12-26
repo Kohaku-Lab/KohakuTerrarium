@@ -30,6 +30,17 @@ describe("the place of the figure", () => {
     expect([-40, 0, 200, 390].map((at) => groundOf(phone, at).x)).toEqual([0, 0, 200, 318])
   })
 
+  it.each([
+    ["where the dock may still get wider", 380, 226, 56, false],
+    ["at its left end, clear of a wider dock", 380, 130, 0, false],
+    ["nowhere where the dock leaves too little", 380, 100, 0, true],
+  ])("on a narrow composer is %s", (_, wide, dockAt, x, squeezed) => {
+    const narrow = { ...CHAT, width: wide, left: 0, right: wide }
+    const parts = [{ ...dock, left: dockAt, right: wide - 8 }]
+    const spot = groundOf({ ...narrow, parts })
+    expect([spot.x, spot.squeezed]).toEqual([x, squeezed])
+  })
+
   it("stands on the upper edge of a dock beside the composer", () => {
     expect(groundOf({ ...CHAT, parts: [aside] }, 1088).floor).toBe(740)
     expect(groundOf(CHAT, 1088).floor).toBe(800)
