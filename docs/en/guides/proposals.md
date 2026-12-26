@@ -23,6 +23,8 @@ right in your files, it just does. The card says what is new, what is uncertain 
   an answer.
   In a field for an answer, `Enter` sends and `Shift+Enter` begins a line. On a phone `Enter` begins
   a line and **Send** sends.
+- An option that asks for a remark, such as who pays, is only picked by the click: the field then says what is
+  wanted, and **Send** sends both. The field may stay empty. In ktui the line for it opens by itself.
 - A creature that cannot go on stands still until you answer. Words you type in the chat answer it too.
 - Otherwise it goes on, and you answer when you like, also after a restart. The answer reaches it as a
   message. A bare "no" starts no turn: it reads that with your next message.
