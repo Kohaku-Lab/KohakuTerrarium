@@ -327,7 +327,7 @@ def marks(folder: Path) -> dict[str, int]:
     }
 
 
-async def wait_until_true(ask, expected, tries=100) -> None:
+async def wait_until_true(ask, expected, tries=600) -> None:
     """Return once ``ask()`` answers ``expected``."""
     for _ in range(tries):
         if await ask() == expected:

@@ -629,6 +629,9 @@ class TestServingIntegration:
             assert chosen != busy_port
             assert chosen >= busy_port
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                if sys.platform != "win32":
+                    # As the server binds it: a connection that just ended may rest there.
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 probe.bind((host, chosen))  # must not raise
 
         # --- daemon state-file publish round-trip ----------------------
