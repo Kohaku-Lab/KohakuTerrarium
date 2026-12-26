@@ -80,7 +80,6 @@ tags:
 | `disable_provider_tools` | list[str] | `[]` | 否 | 去掉生物自动得到的工具：当前后端的供应商原生工具，以及 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器和继承它的子代理共用的迭代预算。 |
 | `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理和它创建的帮手用什么模型。见[为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
-| `sanitize_orphan_tool_calls` | bool | `true` | 否 | 把历史发给供应商之前，删掉落单的 tool-call／tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 访问工作目录之外的文件时怎么办：`warn`（放行；某个路径第一次用到时，结果里会说一声）、`block`（一律拒绝）或 `off`（不检查）。工作目录只是默认位置，不是沙箱；要真正限制能力，用 `sandbox` 插件。 |
 
 ### Controller 块
@@ -104,7 +103,7 @@ tags:
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等于选模型里同名的那个选项（`@reasoning=`），所以对每个提供这个选项的模型都生效。模型没有某一档时，改用它下面最接近的一档；下面也没有，就用它最低的一档。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。会发给 Codex、Anthropic 和 OpenAI 的接口。 |
 | `extra_body` | dict | `{}` | 深度合并到解析出的预设的 `extra_body` 上（那里面可能已经带着变体的补丁）。 |
-| `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 和顶层同名字段一样。 |
+| `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`pwd_guard` | | | 和顶层同名字段一样。 |
 
 模型的标准标识是 `provider/name[@group=option,...]`。运行时保存和显示的都是这个完整标识（`/model`、对话信息事件和界面上都是），所以 `/model openai/gpt-6.2-sol@reasoning=high` 这样设置后再读出来是一样的。
 

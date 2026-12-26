@@ -73,7 +73,7 @@ async def test_a_move_that_fails_leaves_everybody_where_they_were(
     async with Terrarium() as engine:
         service = LocalTerrariumService(engine)
         team = await _team(engine, old)
-        monkeypatch.setattr(team[2].agent, "_processing_task", object())
+        monkeypatch.setattr(team[2].agent, "running_turn", object())
         with pytest.raises(RuntimeError):
             await set_folder(
                 service, creature_id=team[0].creature_id, pwd=str(new), with_unused=True

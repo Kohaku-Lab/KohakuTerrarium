@@ -377,7 +377,6 @@ class AgentInitMixin:
             ephemeral=self.config.ephemeral,
             known_outputs=getattr(self, "_known_outputs", set()),
             tool_format=tool_format_name,
-            sanitize_orphan_tool_calls=self.config.sanitize_orphan_tool_calls,
         )
 
         # The primary controller also owns framework command dispatch.
@@ -389,6 +388,7 @@ class AgentInitMixin:
         self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
+        self._init_loop()
 
     def _build_prompt_sections(self) -> list[Section]:
         """The parts of the system prompt for the current registry and runtime context."""

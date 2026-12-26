@@ -39,9 +39,9 @@ class PromptMeasure(NamedTuple):
 
 
 def _head(conversation: Any) -> Any:
-    """The first message after the system prompt; every rewrite of history replaces it."""
+    """The mark of the first message after the system prompt; a new history has another."""
     messages = conversation.get_messages()
-    return messages[1] if len(messages) > 1 else None
+    return messages[1].mark if len(messages) > 1 else None
 
 
 def note_request(host: Any) -> None:
@@ -55,7 +55,7 @@ def compacted_since_sent(host: Any) -> bool:
     """Whether a summary took the place of messages that the last request had."""
     head = _head(host.conversation)
     is_new = getattr(host, "_sent_head", head) is not head
-    return is_new and is_summary_message(head)
+    return is_new and is_summary_message(host.conversation.get_messages()[1])
 
 
 def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
@@ -127,7 +127,7 @@ def counted_tokens(host: Any) -> int:
     if measured is None or _head(host.conversation) is not measured.head:
         return 0
     for index in range(len(messages) - 1, 0, -1):
-        if messages[index] is measured.reply:
+        if messages[index].is_same(measured.reply):
             newer = messages[index:]
             size = measured.prompt_tokens + estimate_messages_tokens(newer)
             return size + _unestimated(host, newer, tools=False)

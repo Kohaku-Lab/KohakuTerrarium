@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import GuardFailedError, PluginBlockError
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.packages.installed.other_version import for_other_version
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -59,7 +60,8 @@ class BrokenGuards:
 
         ``again`` is the same check once more, and raises while it fails.
         """
-        said = str(error) or type(error).__name__
+        older = for_other_version(error)
+        said = older or str(error) or type(error).__name__
         if self._outer is not None:
             outer, name = self._outer
             return outer.report(plugin, error, tool, again, name)
@@ -67,7 +69,10 @@ class BrokenGuards:
         known = self._broken.get(key)
         if known is None:
             logger.warning(
-                "Guard failed", plugin_name=plugin.name, error=said, exc_info=error
+                "Guard failed",
+                plugin_name=plugin.name,
+                error=said,
+                exc_info=None if older else error,
             )
             known = self._broken[key] = _Broken(plugin, said, within)
         if tool and not known.refused:

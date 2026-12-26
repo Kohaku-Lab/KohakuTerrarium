@@ -56,7 +56,7 @@ Mutation 是純函式：`add_creature`、`remove_creature`、`add_channel`、`re
 
 新合併 store 立即撐住存活 environment 中每一個頻道的持久化 callback：callback 在每則訊息時才查所屬圖的 store。
 
-`EventCopy` 為每個 agent 回報每個複製事件的新 id（`event_ids.EventIdMap`），凡以 id 指向事件的欄位都用它轉換：壓縮範圍（`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的結果、assistant 輪次錨點、檢查點水位與 context cutoff，以及已存訊息的 metadata。接著 `record_copy.RecordCopy` 複製 store 在事件之外保存的內容：agent、外掛與執行狀態，檢查點與對話，頻道訊息，sub-agent 執行，job，輪次彙總與 artifact 檔案。每隻生物的資料以它當時所在的 store 為準，其他 store 裡的舊副本只補空缺。`handoff.hand_off_agent` 移動執行中的 agent：未結束的輪次、壓縮、sub-agent 執行與附加的 agent 都以新 id 在新 store 繼續。
+`EventCopy` 為每個 agent 回報每個複製事件的新 id（`event_ids.EventIdMap`），凡以 id 指向事件的欄位都用它轉換：壓縮範圍（`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的結果、assistant 輪次錨點、對話每一步所知道的最後事件與 context cutoff，以及已存訊息的 metadata。接著 `record_copy.RecordCopy` 複製 store 在事件之外保存的內容：agent、外掛與執行狀態，每一步的對話，頻道訊息，sub-agent 執行，job，輪次彙總與 artifact 檔案。每隻生物的資料以它當時所在的 store 為準，其他 store 裡的舊副本只補空缺。`handoff.hand_off_agent` 移動執行中的 agent：未結束的輪次、壓縮、sub-agent 執行與附加的 agent 都以新 id 在新 store 繼續。
 
 新種類的記錄不需要在這裡登記：`state` 的每個鍵、`session/store/lifecycle/tables.TABLE_NAMES` 中其他資料表的每一列，以及 artifact 資料夾中的每個檔案都會複製。鍵的某個 `:` 分段是記錄鍵時，它屬於該生物；其他鍵或檔案路徑只補上空缺，因此必須在各對話之間唯一。只有描述對話本身的 `meta` 是按名稱複製的。
 

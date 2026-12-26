@@ -7,15 +7,16 @@ from weakref import ref
 import pytest
 
 import kohakuterrarium.core.agent.history.compact as compact_mod
+from tests.helpers.sessions.older_conversations import save_checkpoint, save_whole
+from tests.helpers.sessions.saved_lines import save_on
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
+from kohakuterrarium.session.conversation.chosen import (
+    live_branch_path,
+    persist_branch_view,
 )
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.session.resume.resume import inject_saved_state
-from kohakuterrarium.session.conversation.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -72,11 +73,11 @@ def _save_history(
                 {"role": "assistant", "content": f"answer {turn}"},
             ]
         )
-    store.save_conversation(namespace, messages)
     store.save_state(namespace, compact_count=count)
     store.state[f"{namespace}:last_compact_time"] = cooldown
     if kind == "branch":
-        store.save_branch_snapshot(
+        save_checkpoint(
+            store,
             namespace,
             messages,
             branch={
@@ -87,10 +88,12 @@ def _save_history(
             watermark=store.max_event_id(namespace),
             compact_state={"compact_count": count, "last_compact_time": cooldown},
         )
+    elif kind == "empty":
+        end = store.max_event_id(namespace)
+        save_checkpoint(store, namespace, messages, branch=None, watermark=end)
     elif kind == "legacy":
         # Saved before checkpoints were ever recorded.
-        store.conversation.delete(namespace)
-        store.conversation[namespace] = messages
+        save_whole(store, namespace, messages)
 
 
 async def _agent():
@@ -157,40 +160,6 @@ async def test_live_compaction_before_attach_keeps_new_round_and_cooldown(tmp_pa
         store.close()
 
 
-async def test_unprepared_exact_checkpoint_preserves_count_and_cooldown(tmp_path):
-    store = _CountingStore(tmp_path / "resume.kohakutr")
-    cooldown = time.time()
-    _save_history(store, cooldown=cooldown, event_type="user_input")
-    messages = build_conversation(
-        replay_with_settled_tools(
-            store.get_events("alice"), include_metadata=True, resumable=True
-        )
-    ).snapshot_messages(preserve_pending_tail=True)
-    store.save_branch_snapshot(
-        "alice",
-        messages,
-        branch={
-            "turn_index": 4,
-            "branch_id": 1,
-            "parent_branch_path": [[t, 1] for t in range(1, 4)],
-        },
-        watermark=store.max_event_id("alice"),
-        compact_state={"compact_count": 4, "last_compact_time": cooldown},
-    )
-    store.event_reads = 0
-    agent = await _agent()
-    try:
-        inject_saved_state(agent, store, "alice")
-        await agent.start()
-        agent.attach_session_store(store)
-        assert agent.compact_manager._compact_count == 4
-        assert agent.compact_manager._last_compact_time == cooldown
-        assert store.event_reads == 1
-    finally:
-        await agent.stop()
-        store.close()
-
-
 @pytest.mark.parametrize(
     "change",
     [
@@ -203,18 +172,14 @@ async def test_unprepared_exact_checkpoint_preserves_count_and_cooldown(tmp_path
         "reinject",
     ],
 )
-@pytest.mark.parametrize("started", [False, True])
-async def test_resume_handoff_does_not_outlive_its_context(tmp_path, change, started):
+async def test_resume_handoff_does_not_outlive_its_context(tmp_path, change):
     store = _CountingStore(tmp_path / "resume.kohakutr")
     _save_history(store, kind="legacy", cooldown=11.0)
     agent = await _agent()
     other_store = None
     try:
         inject_saved_state(agent, store, "alice")
-        if started:
-            await agent.start()
-        store.state["alice:compact_count"] = 8
-        store.state["alice:last_compact_time"] = 22.0
+        await agent.start()
         target = store
         match change:
             case "store":
@@ -223,8 +188,6 @@ async def test_resume_handoff_does_not_outlive_its_context(tmp_path, change, sta
                 target = other_store
             case "namespace":
                 agent.config.name = "bob"
-                store.state["bob:compact_count"] = 8
-                store.state["bob:last_compact_time"] = 22.0
             case "conversation":
                 old_conversation = ref(agent.controller.conversation)
                 agent.controller.conversation = Conversation()
@@ -236,13 +199,13 @@ async def test_resume_handoff_does_not_outlive_its_context(tmp_path, change, sta
                 persist_branch_view(store, "alice", {4: 2})
             case "manager":
                 agent._init_compact_manager()
-            case "reinject":
-                inject_saved_state(agent, store, "alice")
+        path = sorted(live_branch_path(agent).items())
+        save_on(target, agent.config.name, [], path, compact=(8, 22.0))
+        if change == "reinject":
+            inject_saved_state(agent, store, "alice")
         agent.attach_session_store(target)
-        if not started:
-            await agent.start()
-        assert agent.compact_manager._compact_count == 8
-        assert agent.compact_manager._last_compact_time == 22.0
+        manager = agent.compact_manager
+        assert (manager._compact_count, manager._last_compact_time) == (8, 22.0)
     finally:
         await agent.stop()
         if other_store is not None:
@@ -261,8 +224,8 @@ async def test_restart_loads_new_metadata_for_the_new_manager(tmp_path):
         first_manager = ref(agent.compact_manager)
         assert agent.compact_manager._compact_count == 4
         await agent.stop()
-        store.state["alice:compact_count"] = 8
-        store.state["alice:last_compact_time"] = 22.0
+        path = sorted(live_branch_path(agent).items())
+        save_on(store, "alice", [], path, compact=(8, 22.0))
         await agent.start()
         assert first_manager() is not agent.compact_manager
         agent.attach_session_store(store)
@@ -291,8 +254,9 @@ async def test_rewind_to_empty_context_restores_reset_compact_state(
             message.role == "system"
             for message in agent.controller.conversation.get_messages()
         )
-        assert store.state["alice:compact_count"] == 0
-        assert store.state["alice:last_compact_time"] == 0.0
+        await agent._session_output.drain()
+        _, row = next(store.lines.heads("alice"))
+        assert row["compact"] == {"compact_count": 0, "last_compact_time": 0.0}
         for _ in range(2):
             agent.attach_session_store(store)
             assert (manager._compact_count, manager._last_compact_time) == (0, 0.0)

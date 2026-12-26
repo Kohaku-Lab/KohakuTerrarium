@@ -7,8 +7,7 @@ from copy import deepcopy
 
 import httpx
 
-import kohakuterrarium.session.conversation.message_history as branch_history
-from kohakuterrarium.session.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.chosen import live_branch_path
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.message import ImagePart, TextPart
@@ -136,46 +135,13 @@ async def exercise_compact_media_history(tmp_path, monkeypatch):
             if e["type"] == "compact_complete"
         )
         assert record["compact_source_path"] == [[1, 1], [2, 1]]
-        checkpoint = store.load_branch_snapshot("stablemedia", original)
-        assert checkpoint["context_cutoff_event_id"] == 0
-        replayed = []
-        real_replay = branch_history.replay_with_settled_tools
-
-        def observe(events, **kwargs):
-            replayed.append([event["event_id"] for event in events])
-            return real_replay(events, **kwargs)
-
-        with monkeypatch.context() as observation:
-            observation.setattr(branch_history, "replay_with_settled_tools", observe)
-            show_branch(agent, original)
-        assert replayed
-        assert all(
-            event_id > checkpoint["watermark"]
-            for suffix in replayed
-            for event_id in suffix
-        ), (checkpoint["watermark"], replayed)
-        assert agent.controller.conversation.to_messages() == [
-            {key: value for key, value in message.items() if key != "metadata"}
-            for message in checkpoint["messages"]
-        ]
+        before = agent.controller.conversation.to_messages()
+        show_branch(agent, original)
+        assert agent.controller.conversation.to_messages() == before
         async for _ in agent.controller._chat_with_recovery(
             agent.controller.conversation.to_messages()
         ):
             pass
-        snapshot_input = deepcopy(requests[-1]["input"])
-        with monkeypatch.context() as forced_miss:
-            forced_miss.setattr(
-                branch_history, "prepare_snapshot", lambda *a, **kw: None
-            )
-            show_branch(agent, original)
-        async for _ in agent.controller._chat_with_recovery(
-            agent.controller.conversation.to_messages()
-        ):
-            pass
-        assert requests[-1]["input"] == snapshot_input, (
-            snapshot_input,
-            requests[-1]["input"],
-        )
         assert _images(requests[-1]) == [b"IMAGE_TAIL_A"]
         assert summary.call_count == 1
         ancestor.unlink()

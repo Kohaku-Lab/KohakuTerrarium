@@ -17,7 +17,6 @@ from kohakuterrarium.core.compact.from_cache import (
     cached_now,
     seconds_left,
 )
-from kohakuterrarium.core.compact.splice import detached_copies
 from kohakuterrarium.core.compact.text import (
     summary_input,
     summary_prompt,
@@ -151,8 +150,7 @@ class IdleCompaction:
         covered, staying = messages[1:cut], messages[cut:]
         asked = summary_request(covered, staying, summary)
         cached = await cached_now(host)
-        copies = await detached_copies(staying)
-        kept = history_tokens(host, shortened(host, self._agent, copies))
+        kept = history_tokens(host, shortened(host, self._agent, staying))
         left = size - int((history - kept) * scale)
         sizes = Sizes(
             whole=size,
@@ -169,8 +167,7 @@ class IdleCompaction:
         )
         worth = own_pays
         if model != "inherit":
-            copies = await detached_copies(covered)
-            text = await asyncio.to_thread(summary_input, copies)
+            text = await asyncio.to_thread(summary_input, covered)
             read = text_tokens(summary_prompt(summary)) + text_tokens(text)
             sizes = Sizes(sizes.whole, 0, 0, summary, sizes.left, read)
             worth = pays(chosen_cost(host.llm, model, sizes), whole)

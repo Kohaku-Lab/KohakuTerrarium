@@ -8,6 +8,7 @@ from typing import Any, Callable
 from kohakuterrarium.errors import GuardFailedError
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.packages.installed.other_version import for_other_version
 
 
 class ForkToolPolicy:
@@ -64,7 +65,10 @@ class ForkToolPolicy:
         """What refuses a call that ``plugin`` could not check; the user hears of it."""
         if not plugin.refuses_unchecked:
             self._parent.hook_failed(plugin, "pre_tool_execute", error)
-            return GuardFailedError(plugin.name, str(error) or type(error).__name__)
+            return GuardFailedError(
+                plugin.name,
+                for_other_version(error) or str(error) or type(error).__name__,
+            )
         check = self._hooks.get(id(plugin), (plugin, plugin.pre_tool_execute))[1]
         again = functools.partial(check, deepcopy(args), tool_name=tool_name, **kwargs)
         return self._parent.guards.report(plugin, error, tool_name, again)

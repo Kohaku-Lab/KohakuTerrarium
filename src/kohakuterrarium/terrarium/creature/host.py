@@ -719,10 +719,10 @@ class Creature:
 
     def _turn_work_pending(self) -> bool:
         """Whether a turn runs, its end included, or an input waits for one."""
-        return bool(getattr(self.agent, "is_processing", False))
+        return self.agent.is_processing
 
     def _background_work_pending(self) -> bool:
-        if getattr(self.agent, "_active_handles", None):
+        if self.agent.model_calls:
             return True
         executor = getattr(self.agent, "executor", None)
         if executor is not None and executor.get_running_jobs():
@@ -746,8 +746,7 @@ class Creature:
         - ``"not_started"``: ``start()`` has never completed.
         - ``"error"``: the input loop exited with an exception that
           was not a normal cancel. Cleared on the next ``start()``.
-        - ``"busy"``: a controller turn is in flight (the agent has a
-          live ``_processing_task``).
+        - ``"busy"``: a turn is in flight, until it begins to tell of its end.
         - ``"idle"``: the agent is alive and waiting for input / a
           trigger / a channel message.
         - ``"stopped"``: the agent is no longer running (``stop()`` was
@@ -763,10 +762,12 @@ class Creature:
             return "error"
         if not self.agent.is_running:
             return "stopped"
-        proc = getattr(self.agent, "_processing_task", None)
-        if proc is not None and not proc.done():
-            return "busy"
-        return "idle"
+        return "busy" if self._is_busy() else "idle"
+
+    def _is_busy(self) -> bool:
+        """Whether a turn runs that has more to do than to tell of its end."""
+        turn = self.agent.running_turn
+        return self.agent.in_turn and (turn is None or not turn.how)
 
     @property
     def paused(self) -> bool:
@@ -1015,7 +1016,7 @@ class Creature:
             "running_since": self.running_since,
             "paused": self.paused,
             "killed": self._killed,
-            "is_processing": bool(getattr(agent, "_processing_task", None)),
+            "is_processing": self._is_busy(),
             "helpers": _helpers_of(agent),
             "screens": screens_of(agent),
             "tools": agent.tools,

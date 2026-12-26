@@ -597,8 +597,8 @@ def _block_network(request):
 def _resume_window_shadow(protection):
     """Every digest-backed resume and compaction must agree with the whole log."""
     protection.setattr(
-        "kohakuterrarium.session.resume.resume.read_resume_window",
-        resume_shadow.shadowed_read_resume_window,
+        "kohakuterrarium.session.resume.resume.read_log_end",
+        resume_shadow.shadowed_read_log_end,
     )
     protection.setattr(
         "kohakuterrarium.core.compact.branch._indexed_compact_inputs",
@@ -612,7 +612,7 @@ def _resume_window_shadow(protection):
         "kohakuterrarium.core.agent.history.messages.prepare_beside",
         resume_shadow.shadowed_prepare_beside,
     )
-    # Small sessions must still cross a mark, or no test would resume a window.
+    # Small sessions must still cross a mark, or no test would read only an end.
     protection.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)
     resume_shadow.FAILURES.clear()
     yield

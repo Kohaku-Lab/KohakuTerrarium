@@ -134,7 +134,7 @@ states nothing). A resumed session goes on with the prompt it was saved with.
 `core/tools/schemas.py` states framework semantics once rather than per tool:
 
 - `run_in_background` appears only on tools declaring `supports_background`.
-  Mid-flight promotion (`core/jobs/backgroundify.py`) covers a direct call that turns
+  Mid-flight promotion (`core/agent/tools/dispatch.py`) covers a direct call that turns
   out to be slow, and a command that was started for the background: that one is
   promoted once it has started, so the model reads its first output.
 - Sub-agent context isolation is explained in `## Execution model`, not inside

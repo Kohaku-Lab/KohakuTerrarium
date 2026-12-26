@@ -113,8 +113,8 @@ A session that you only closed is not deleted. It is in **History**.
 | `channels` | channel message history keyed by channel name |
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
-| `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
-| `conversation` | which messages the newest saved conversation of each agent consists of |
+| `messages` | what the model of each agent had, one row for each change |
+| `conversation` | conversations of sessions in an older format |
 | `event_paths` | the branch each event is on |
 | `turn_rollup` | tokens and cost of each turn |
 
@@ -122,17 +122,17 @@ The format is append-only for event data and versioned through KohakuVault's aut
 
 ### Edit and regenerate after compaction
 
-Compaction changes the live prompt and writes a fast-resume snapshot, but it does not erase the append-only event log. Studio identifies editable user messages with the persisted `event_id`, `turn_index`, and `branch_id`. Save & Rerun and Regenerate build a new branch from the target history, reusing only summaries and snapshots whose source history remains compatible. Representations that depend on modified content are not reused. The previous branch and every later event remain available for branch navigation and resume. If the locator is missing, ambiguous, points to injected mid-turn input, or conflicts with the selected branch, the operation fails without changing history.
+Compaction changes the live prompt, but it does not erase the append-only event log. Studio identifies editable user messages with the persisted `event_id`, `turn_index`, and `branch_id`. Save & Rerun and Regenerate build a new branch from the target history, reusing only summaries whose source history remains compatible. Representations that depend on modified content are not reused. The previous branch and every later event remain available for branch navigation and resume. If the locator is missing, ambiguous, points to injected mid-turn input, or conflicts with the selected branch, the operation fails without changing history.
 
 ### Multimodal edit, regenerate, and branch
 
-When history is stable, editing and regenerating a user turn rebuild its original text, image, and file parts from the event log. Regenerating reuses those parts; an edit supplies the new part list and opens a sibling branch. Continuing an older branch uses that branch's history and compatible snapshots, including after resume. In Studio, editing only the text retains attachments; deleting or replacing one affects only the new branch.
+When history is stable, editing and regenerating a user turn rebuild its original text, image, and file parts from the event log. Regenerating reuses those parts; an edit supplies the new part list and opens a sibling branch. Continuing an older branch gives the model what it had on that branch, including after resume. In Studio, editing only the text retains attachments; deleting or replacing one affects only the new branch.
 
 Saved assistant messages and settled tool results retain their structured content and call/result pairing. A failed tool may return diagnostic media or partial files; its saved output remains structured, with error and exit status recorded separately. Replaying a settled result does not execute the tool again. Different generated image bytes use different artifact paths, so a new sibling does not overwrite the earlier generated image. A settled background result is available to compatible branches that retain its call, but not to a branch that excludes that call; saving a result does not itself continue an unselected branch.
 
 Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. The bytes of a sound or a video that a tool returns become a file beside the session instead. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
 
-Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the conversation snapshot keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
+Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the saved conversation keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
 
 New `read` image results capture the validated bytes at read time. They use
 session artifacts when storage is available and retain inline bytes otherwise.
@@ -146,50 +146,23 @@ Limits:
 - A user message with more than one text part can still be rerun, but Studio does not rewrite those texts as a single merged field.
 - Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input is queued; it is not a history switch.
 - `/branch <turn> <branch_id>` and `/branch latest` are history switches too. The selected branch is saved with the session: the next message continues it, and reopening the session shows and restores it. Context removed by `/clear` stays removed.
-- Snapshots restore stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
+- A resume restores stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
 - These guarantees cover the framework's text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
 
-### Stable multimodal history with compaction and checkpoints
+### Stable multimodal history with compaction
 
-An edit to an uncompressed tail can reuse a summary whose source inputs are unchanged. Editing a turn consumed by that summary instead rebuilds the target prefix without the dependent summary. Returning to an earlier branch or resuming its compatible checkpoint uses that branch's effective context, including retained media and call/result relationships. Restoration alone does not rerun the original tools or summarization.
+An edit to an uncompressed tail can reuse a summary whose source inputs are unchanged. Editing a turn consumed by that summary instead rebuilds the target prefix without the dependent summary. Returning to an earlier branch, also after a resume, uses that branch's effective context, including retained media and call/result relationships. Restoration alone does not rerun the original tools or summarization.
 
 Compaction sends a textual projection to the summarizer, not the original images for visual analysis. Media already replaced by the selected summary need not reappear in a later provider request, although the original events and available artifact files remain in the saved history. A later tool result that the summary did not consume is not covered merely because its call came from an ancestor turn; existing provenance and context-elision rules still apply.
 
-A checkpoint can contain already-elided tool output, while raw reconstruction may rehydrate that output before the current elision policy is reapplied. These representations need not be identical dictionaries. Compare effective context under the same summary, retained-user, and elision policy; legitimate rehydration is different from restoring media that the selected summary already consumed. Local-media availability is checked only for the final effective provider input, so excluded media do not block continuation and required missing media still fail explicitly. These rules apply to stable history, not history operations during active compaction or background work.
+Tool output that had been shortened for the model stays shortened when a session is resumed or a branch is opened again. Local-media availability is checked only for the final effective provider input, so excluded media do not block continuation and required missing media still fail explicitly. These rules apply to stable history, not history operations during active compaction or background work.
 
-### Clean text checkpoint continuation
+### What a resume reads
 
-A normally completed, cleanly closed single-creature session can resume directly
-from its current checkpoint when the restored default output is `NoneOutput`,
-no named or secondary sinks are attached, and no configured output wiring needs
-historical events. This path preserves the
-saved text conversation and settled synchronous tool output, then continues
-through the ordinary request and event-writing APIs. It does not execute saved
-tools again.
-
-Sessions with compaction or context cutoffs, pending work, multimodal messages,
-configured or default plugins, configured or resumable triggers, a startup
-trigger, MCP servers, or a terrarium, files of
-older writers, and checkpoints with unsupported or inconsistent metadata use the
-general restoration path.
-
-The writer stages a small continuation record alongside the existing checkpoint
-and publishes it only after clean event-counter persistence on close. The record
-contains no second message copy. It distinguishes the applied conversation
-watermark from the final event position: same-turn plugin-hook timing records
-may follow a checkpoint without changing its conversation. Semantic appends,
-historical snapshot replacement, and event-index invalidation prevent reuse.
-Every writable open consumes the disk record before subsequent mutations;
-read-only inspection preserves it. A writable inspection that does not produce a
-new supported checkpoint therefore makes the next resume use the general path.
-
-This optimization skips historical event **payload** reads through the first
-ordinary continuation. Store opening may still scan event keys, and the current
-inline checkpoint directory may still decode other checkpoint records. It is
-not a general constant-time resume guarantee or a history-display optimization.
-Old writers do not maintain this new continuation contract; cross-version
-writable workflows are outside the fast-path guarantee. Bulk/raw history edits
-must restore store counters and invalidate derived event indexes before reuse.
+A session that goes on reads the newest state of each conversation and the end of the log
+behind it, so a long history opens nearly as fast as a short one. The whole log is read
+when that is not enough: for a session of an older KT, a damaged row, or a turn that a
+kill cut off on another branch. Saved tools are never executed again.
 
 ### A damaged session file
 
@@ -339,7 +312,7 @@ initialization scans when persisted counters are missing.
 
 On each turn KohakuTerrarium records:
 
-- **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
+- **Conversations**: each change of what the model has, as raw message dicts via msgpack. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
 - **Sub-agent conversations**: saved while the sub-agent works and when it ends, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.
@@ -1029,7 +1002,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
-- **Sub-agent output missing from resume.** A sub-agent is saved when it starts, at most every 15 seconds while it works, and when it ends. If KT was killed meanwhile, you find what it had done until the last of these.
+- **Sub-agent output missing from resume.** Everything a sub-agent said and did is in the session as it happens. If KT was killed meanwhile, only the answer that was just being written is missing.
 
 ## See also
 

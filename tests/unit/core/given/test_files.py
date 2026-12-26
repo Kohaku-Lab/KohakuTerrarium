@@ -4,8 +4,10 @@ import pytest
 
 from kohakuterrarium.core.given.files import keep_waiting_given
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.message import ImagePart
+from tests.helpers.creatures.quiet_loop import held_loop
 
 PICTURE = "data:image/png;base64,QUJD"
 
@@ -29,6 +31,7 @@ class Folder:
 def _inbox():
     event = create_user_input_event([ImagePart(url=PICTURE)], pending_id="m1")
     inbox = EventInbox()
+    inbox.use(held_loop(Conversation()))
     inbox.put(EventEnvelope(event=event))
     return inbox
 

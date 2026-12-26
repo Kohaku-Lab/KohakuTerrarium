@@ -8,9 +8,7 @@ import pytest
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.session.resume.resume import (
-    _load_conversation_with_replay_fallback,
-)
+from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
@@ -54,7 +52,7 @@ async def test_graph_checkpoint_preserves_input_recorded_before_plugin_returns(
             publish_successors(engine, creature.graph_id)
             store = SessionStore.open_readonly(creature.agent.session_store.path)
             try:
-                restored = _load_conversation_with_replay_fallback(store, "alice")
+                restored = SavedConversation(store, "alice").final_messages()
                 assert [
                     message["content"]
                     for message in restored

@@ -73,8 +73,8 @@ async def test_interrupt_timeout_preserves_cleanup_and_accepts_retry(running_age
     with pytest.raises(ConflictError, match="still finishing"):
         await agent.interrupt_and_wait(timeout=0.01)
     assert llm.cancelling.is_set()
-    completion = agent._turn_completion
-    assert completion is not None and not completion.done()
+    completion = agent.running_turn.over
+    assert not completion.done()
     assert agent.is_processing
     retry = asyncio.create_task(agent.interrupt_and_wait())
     await asyncio.sleep(0)
@@ -85,7 +85,6 @@ async def test_interrupt_timeout_preserves_cleanup_and_accepts_retry(running_age
     assert (await asyncio.wait_for(turn, 10)).status == "interrupted"
     assert not agent.is_processing
     assert (await agent.run("follow up", timeout=2)).text == "OK"
-    assert not agent._interrupt_requested
 
 
 async def test_active_generation_still_rejects_history_edits(running_agent):

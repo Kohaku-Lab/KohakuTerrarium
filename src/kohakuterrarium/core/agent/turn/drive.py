@@ -4,7 +4,11 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.input import drive_input
-from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.events import (
+    EventType,
+    TriggerEvent,
+    create_user_input_event,
+)
 from kohakuterrarium.core.incoming.pending import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.core.incoming.listening import LISTENING
 from kohakuterrarium.core.incoming.viewing import VIEWING
@@ -16,9 +20,9 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
+from kohakuterrarium.session.conversation.chosen import normalize_branch_view
 from kohakuterrarium.session.conversation.continuation import (
     continue_on_branch,
-    normalize_branch_view,
     selected_history,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -97,6 +101,70 @@ class AgentDriveMixin:
                     exc_info=True,
                 )
             raise
+
+    async def _restore_triggers(self, saved_triggers: list[dict]) -> None:
+        """Re-create resumable triggers from saved state.
+
+        One of the config that was taken away in this session stays away.
+        """
+        for saved in saved_triggers:
+            if saved.get("dropped"):
+                await self.trigger_manager.remove(saved["trigger_id"])
+        for saved in saved_triggers:
+            trigger_id = saved.get("trigger_id", "")
+            type_name = saved.get("type", "")
+            module_path = saved.get("module", "")
+            data = saved.get("data", {})
+
+            if not type_name or not module_path:
+                continue
+
+            # Skip triggers that already exist (e.g. config-defined ones)
+            if trigger_id and trigger_id in self.trigger_manager._triggers:
+                continue
+
+            try:
+                cls = self._loader.load_class(module_path, type_name, "package")
+                trigger = cls.from_resume_dict(data)
+
+                # Wire registry/session for ChannelTrigger
+                if hasattr(trigger, "_registry") and trigger._registry is None:
+                    if self.environment is not None:
+                        trigger._registry = self.environment.shared_channels
+                    elif self.session is not None:
+                        trigger._registry = self.session.channels
+
+                await self.trigger_manager.add(trigger, trigger_id=trigger_id)
+                logger.info(
+                    "Trigger restored",
+                    trigger_id=trigger_id,
+                    trigger_type=type_name,
+                )
+            except Exception as e:
+                logger.warning(
+                    "Failed to restore trigger",
+                    trigger_id=trigger_id,
+                    trigger_type=type_name,
+                    error=str(e),
+                )
+
+    async def _fire_startup_trigger(self) -> None:
+        """Fire startup trigger if configured."""
+        startup_trigger = self.config.startup_trigger
+        if not startup_trigger:
+            return
+        if not isinstance(startup_trigger, dict):
+            startup_trigger = {"prompt": str(startup_trigger)}
+
+        logger.info("Firing startup trigger")
+        event = TriggerEvent(
+            type=EventType.STARTUP,
+            content=startup_trigger.get("prompt", "Agent starting up."),
+            context={"trigger": "startup"},
+            prompt_override=startup_trigger.get("prompt"),
+            stackable=False,
+        )
+        await self._process_event(event)
 
     @property
     def is_running(self) -> bool:
@@ -193,7 +261,7 @@ class AgentDriveMixin:
                 processed = await self._process_event(event)
             else:
                 # A chat does not stay open for the length of a pause.
-                waits = self._paused and not self._processing_lock.locked()
+                waits = self._paused and self.running_turn is None
                 processed = await self._process_event(
                     event, capture=None if waits else capture
                 )

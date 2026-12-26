@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
+from kohakuterrarium.core.agent.turn.steps.running import TurnEnding
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.external.hearing import Hearing

@@ -5,19 +5,16 @@ from collections.abc import Mapping
 from contextlib import nullcontext
 from functools import cached_property, partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 from kohakuterrarium.builtins.inputs import create_builtin_input
 from kohakuterrarium.builtins.outputs import create_builtin_output
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.core.agent.history.compact import stage_resume_compact_state
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
-)
 from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.config.settings import OPTION_ROWS
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.core.config.foreign.parts import (
     option_parts,
     search_part,
@@ -47,15 +44,12 @@ from kohakuterrarium.session.own.resuming import (
 from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
-    index_parent_paths,
     normalize_resumable_events,
-    resolve_selected_branches,
 )
 from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.pearls.read import session_agents
 from kohakuterrarium.session.pearls.untold import leave_untold
 from kohakuterrarium.session.resume.count import (
-    PREPARED,
     READ,
     REBUILT,
     RestoreCount,
@@ -67,36 +61,35 @@ from kohakuterrarium.session.resume.open import (
     open_store_with_migration as _open_store_with_migration,  # noqa: F401
     preflight_legacy_workspace as preflight_legacy_workspace,  # noqa: F401
 )
-from kohakuterrarium.session.resume.branch import (
-    backfill_turn_metadata,
-    prepare_saved_snapshot,
-    replayed_messages_for,
-    snapshot_has_turn_metadata,
-    snapshot_mismatches_branch,
-    snapshot_mismatches_path,
-    snapshot_needs_settled_tool_replay,
-)
 from kohakuterrarium.session.conversation.build import (
-    build_conversation as _build_conversation,
+    build_conversation,
 )
-from kohakuterrarium.session.output.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.conversation.build import goes_on_from
+from kohakuterrarium.session.conversation.line import (
+    LogEnd,
+    SavedLines,
+    read_log_end,
+)
 from kohakuterrarium.session.resume.prompt import (
     rebuild_system_prompt,
     with_system_prompt,
 )
 from kohakuterrarium.session.resume.skills import restore_skill_toggles
-from kohakuterrarium.session.resume.window import ResumeWindow, read_resume_window
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    holds_checkpoints,
-    load_records,
-    saved_through,
-)
+from kohakuterrarium.session.store.records.conversation.lines import LineLostError
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
 logger = get_logger(__name__)
+
+line_before_rows = deferred(
+    "kohakuterrarium.session.conversation.older.rows:line_before_rows"
+)
+runs_before_rows = deferred(
+    "kohakuterrarium.session.conversation.older.runs:runs_before_rows"
+)
 
 IO_MODES = ("cli", "plain", "tui")
 
@@ -137,162 +130,11 @@ def _create_io_modules(
             )
 
 
-_UNPREPARED = object()
-
-
-class _LoadedConversation(NamedTuple):
-    """Conversation messages and the source of a complete branch replay."""
-
-    messages: list[dict] | None
-    full_replay: bool = False
-    branch_view: dict[int, int] | None = None
-
-
-def _unread_events(
-    store: SessionStore, agent_name: str, log: list[dict] | None = None
-) -> int:
-    """How many rows of the log are damaged; ``log`` is what was read of it."""
-    if log is None:
-        log = store.get_events(agent_name)
-    end = store.event_sequence(agent_name)
-    return len(store.event_seqs(agent_name, 0, end)) - len(log)
-
-
-def _load_conversation_with_replay_fallback(
-    store: SessionStore,
-    agent_name: str,
-    events: list[dict] | None = None,
-    prepared: dict | None | object = _UNPREPARED,
-) -> list[dict] | None:
-    """Load a snapshot, append its tail, or fully replay a changed branch.
-
-    Supplied ``events`` reuse the caller's raw read; omitted events are read here.
-    """
-    return _load_conversation_result(store, agent_name, events, prepared).messages
-
-
-def _load_conversation_result(
-    store: SessionStore,
-    agent_name: str,
-    events: list[dict] | None = None,
-    prepared: dict | None | object = _UNPREPARED,
-) -> _LoadedConversation:
-    """Load messages with full-replay provenance for this restoration."""
-    snapshot = store.load_conversation(agent_name)
-    if events is None:
-        events = store.get_events(agent_name)
-    if prepared is _UNPREPARED:
-        prepared = prepare_saved_snapshot(store, agent_name, events)
-    if prepared:
-        return _LoadedConversation(prepared["messages"])
-    try:
-        if holds_checkpoints(store, agent_name):
-            branch_view = (
-                load_persisted_branch_view(store, agent_name) if events else None
-            )
-            replayed = replayed_messages_for(
-                store, agent_name, events, branch_view=branch_view
-            )
-            # A conversation that was emptied stays empty; one whose events are
-            # damaged is what was saved of it.
-            if replayed or snapshot is None or not _unread_events(store, agent_name):
-                return _LoadedConversation(replayed, bool(replayed), branch_view)
-    except (KeyError, TypeError, AttributeError):
-        pass
-    if not events:
-        return _LoadedConversation(snapshot)
-    last_event_id = 0
-    for evt in events:
-        eid = evt.get("event_id")
-        if isinstance(eid, int) and eid > last_event_id:
-            last_event_id = eid
-    try:
-        cached_up_to = saved_through(store, agent_name)
-    except (KeyError, TypeError):
-        cached_up_to = None
-    if snapshot is not None and isinstance(cached_up_to, int):
-        if cached_up_to >= last_event_id:
-            if snapshot_has_turn_metadata(snapshot):
-                return _LoadedConversation(snapshot)
-            logger.info(
-                "Legacy snapshot lacks turn metadata — backfill", agent=agent_name
-            )
-            return _LoadedConversation(backfill_turn_metadata(snapshot, events))
-        # Compaction exists only in the snapshot, so replay just its normalized tail.
-        tail = [
-            evt
-            for evt in events
-            if isinstance(evt.get("event_id"), int) and evt["event_id"] > cached_up_to
-        ]
-        # New post-snapshot forks require full replay rather than tail appending.
-        pre_pairs = {
-            (evt.get("turn_index"), evt.get("branch_id"))
-            for evt in events
-            if isinstance(evt.get("event_id"), int) and evt["event_id"] <= cached_up_to
-        }
-        tail_has_forks = any(
-            isinstance(evt.get("branch_id"), int)
-            and evt["branch_id"] > 1
-            and (evt.get("turn_index"), evt["branch_id"]) not in pre_pairs
-            for evt in tail
-        )
-        if not tail_has_forks:
-            appended = replay_with_settled_tools(
-                tail,
-                branch_view=load_persisted_branch_view(store, agent_name),
-                include_metadata=True,
-                resumable=True,
-            )
-            # Backfill legacy snapshot metadata from pre-watermark events only.
-            base = snapshot
-            if not snapshot_has_turn_metadata(snapshot):
-                pre_events = [
-                    evt
-                    for evt in events
-                    if isinstance(evt.get("event_id"), int)
-                    and evt["event_id"] <= cached_up_to
-                ]
-                base = backfill_turn_metadata(snapshot, pre_events)
-            logger.info(
-                "Resume appended post-snapshot tail",
-                agent=agent_name,
-                snapshot_event_id=cached_up_to,
-                last_event_id=last_event_id,
-                appended=len(appended),
-            )
-            return _LoadedConversation(list(base) + appended)
-        logger.info(
-            "Post-snapshot tail contains branch forks — full replay",
-            agent=agent_name,
-            snapshot_event_id=cached_up_to,
-        )
-    if snapshot is not None and cached_up_to is None:
-        if snapshot_has_turn_metadata(snapshot):
-            return _LoadedConversation(snapshot)
-        logger.info("Legacy snapshot lacks turn metadata — backfill", agent=agent_name)
-        return _LoadedConversation(backfill_turn_metadata(snapshot, events))
-    branch_view = load_persisted_branch_view(store, agent_name)
-    replayed = replay_with_settled_tools(
-        events, branch_view=branch_view, include_metadata=True, resumable=True
-    )
-    if replayed:
-        logger.info(
-            "Resume rebuilt conversation via replay",
-            agent=agent_name,
-            snapshot_event_id=cached_up_to,
-            last_event_id=last_event_id,
-            messages=len(replayed),
-        )
-        return _LoadedConversation(replayed, True, branch_view)
-    return _LoadedConversation(snapshot)
-
-
 class SavedConversation:
-    """One creature's saved conversation, read and prepared once for a resume.
+    """One creature's saved conversation, read once for a resume.
 
     Each part is worked out when first asked for and kept, so that checking a
-    session and restoring it share one read of its event log. ``count`` hears
-    how far that is.
+    session and restoring it share one read. ``count`` hears how far that is.
     """
 
     def __init__(
@@ -328,19 +170,13 @@ class SavedConversation:
         return self._read_at == self._position()
 
     @cached_property
-    def _records(self) -> list[dict]:
-        return load_records(self._store, self._namespace)
-
-    @cached_property
-    def window(self) -> ResumeWindow | None:
-        """The part of a compacted log a resume depends on, if that is enough."""
-        return read_resume_window(
-            self._store,
-            self._namespace,
-            replay=replay_with_settled_tools,
-            needs_replay=snapshot_needs_settled_tool_replay,
-            records=self._records,
-        )
+    def end(self) -> LogEnd | None:
+        """The part of the log that the last row of the conversation needs, if it is
+        enough."""
+        try:
+            return read_log_end(self._store, self._namespace, self._read_at[1])
+        except LineLostError:
+            return None
 
     @cached_property
     def log(self) -> list[dict]:
@@ -351,131 +187,46 @@ class SavedConversation:
     @property
     def unread_events(self) -> int:
         """How many rows of the whole log are damaged; 0 when only a part was read."""
-        if self.window is not None:
+        if self.end is not None:
             return 0
-        return _unread_events(self._store, self._namespace, self.log)
+        store, name = self._store, self._namespace
+        there = store.event_seqs(name, 0, store.event_sequence(name))
+        return len(there) - len(self.log)
 
     @property
     def events(self) -> list[dict]:
-        """The events the restored conversation is built from."""
-        return self.log if self.window is None else self.window.events
+        """The events that were read."""
+        return self.log if self.end is None else self.end.events
 
     @cached_property
-    def _parent_paths(self) -> dict[int, tuple[tuple[int, int], ...]]:
-        return index_parent_paths(self.events)
+    def line(self) -> dict | None:
+        """The conversation the creature goes on with; None when nothing was said."""
+        line = self._saved_line()
+        if not self._store.read_only:
+            runs_before_rows(self._store)
+        return line
 
-    @cached_property
+    def _saved_line(self) -> dict | None:
+        store, name, chosen = self._store, self._namespace, self._read_at[1]
+        if self.end is not None:
+            found = SavedLines(store, name, self.end.events, self.end.pairs)
+            if (line := found.newest(chosen)) is not None:
+                return line
+        if line := SavedLines(store, name, self.log).newest(chosen):
+            return line
+        with self._step(READ, REBUILT):
+            return line_before_rows(store, name, self.log)
+
+    @property
     def selected(self) -> dict[int, int]:
-        """The branch of every turn on the saved branch view."""
-        if self.window is not None:
-            return self.window.selected
-        view = load_persisted_branch_view(self._store, self._namespace)
-        return resolve_selected_branches(self.events, self._parent_paths, view)
-
-    @cached_property
-    def prepared(self) -> dict | None:
-        """The checkpoint of the selected branch, brought up to date."""
-        if self.window is not None:
-            return self.window.prepared
-        events = self.events
-        with self._step(READ, PREPARED):
-            return prepare_saved_snapshot(
-                self._store,
-                self._namespace,
-                events,
-                parent_paths=self._parent_paths,
-                selected=self.selected,
-                records=self._records,
-            )
-
-    @cached_property
-    def loaded(self) -> _LoadedConversation:
-        """The messages of the checkpoint, or of what stands in for one."""
-        if self.prepared is not None:
-            return _LoadedConversation(self.prepared["messages"])
-        with self._step(PREPARED, REBUILT):
-            return _load_conversation_result(
-                self._store, self._namespace, self.events, None
-            )
+        """The branch of every turn of the conversation."""
+        return self.line["selected"] if self.line is not None else {}
 
     def final_messages(self) -> list[dict]:
         """The messages a resume ends up with."""
-        messages = final_resume_history(
-            self._store,
-            self._namespace,
-            self.events,
-            self.prepared,
-            self.selected,
-            loaded=self.loaded,
-        )
+        messages = self.line["messages"] if self.line is not None else []
         self._reached(REBUILT)
-        return messages or []
-
-
-def final_resume_history(
-    store: SessionStore,
-    namespace: str,
-    events: list[dict],
-    prepared: dict | None,
-    selected: dict[int, int],
-    *,
-    loaded: _LoadedConversation | None = None,
-) -> list[dict] | None:
-    """Load the selected branch, including any replay needed after the snapshot."""
-    if loaded is None:
-        loaded = _load_conversation_result(store, namespace, events, prepared)
-    if prepared is not None:
-        return loaded.messages
-    persisted = load_persisted_branch_view(store, namespace)
-    replay_view = persisted if events else None
-    if loaded.full_replay and loaded.branch_view == replay_view:
-        return loaded.messages
-    if not (
-        snapshot_mismatches_path(store, namespace, sorted(selected.items()))
-        or snapshot_needs_settled_tool_replay(
-            events, persisted, snapshot=loaded.messages
-        )
-    ):
-        return loaded.messages
-    return (
-        replayed_messages_for(store, namespace, events, branch_view=replay_view)
-        or loaded.messages
-    )
-
-
-def _restore_turn_branch_state(
-    agent,
-    store: SessionStore,
-    agent_name: str,
-    events: list[dict] | None = None,
-) -> None:
-    """Set turn / branch / parent-path state on the agent from saved events.
-
-    Picks the latest live subtree on resume (parent path = the latest
-    branch of every prior turn). This matches ``replay_conversation``
-    default selection so the in-memory conversation, the saved
-    snapshot, and the agent's branch counters all agree. ``events`` is
-    the caller's shared raw read; omit it to read the store here.
-    """
-    if events is None:
-        try:
-            events = store.get_events(agent_name)
-        except Exception as e:
-            logger.warning(
-                "Failed to read events for turn/branch restore",
-                error=str(e),
-                exc_info=True,
-            )
-            return
-    # Use replay's path-aware selector so restored branch ancestry actually existed.
-    events_list = list(events)
-    parent_paths = index_parent_paths(events_list)
-    persisted = load_persisted_branch_view(store, agent_name)
-    _apply_selected_branches(
-        agent,
-        agent_name,
-        resolve_selected_branches(events_list, parent_paths, persisted),
-    )
+        return messages
 
 
 def _apply_selected_branches(agent, agent_name: str, selected: dict[int, int]) -> None:
@@ -571,84 +322,32 @@ def inject_saved_state(
     """
     built_prompt = agent.controller.conversation.get_system_message()
     align_agent_name(agent, agent_name)
-    prepared = prepare_clean_checkpoint(agent, store, agent_name)
-    clean_checkpoint = prepared is not None
-    window = None
-    events: list[dict] = []
-    if not clean_checkpoint:
-        if saved is None or not saved.is_current():
-            saved = SavedConversation(store, agent_name)
-        window, events, prepared = saved.window, saved.events, saved.prepared
-    if window is not None:
+    if saved is None or not saved.is_current():
+        saved = SavedConversation(store, agent_name)
+    line, end = saved.line, saved.end
+    if end is not None:
         logger.info(
-            "Resume read the post-cutoff window",
+            "Resume read the end of the log",
             agent=agent_name,
-            events=len(events),
-            skipped=window.skipped,
+            events=len(end.events),
+            skipped=end.skipped,
         )
-    agent._context_cutoff_event_id = (
-        prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0
-    )
-    loaded = (
-        _LoadedConversation(prepared["messages"]) if clean_checkpoint else saved.loaded
-    )
-    saved_messages = loaded.messages
-    installed = None
-    if saved_messages is not None:
-        installed = _build_conversation(
-            with_system_prompt(saved_messages, built_prompt)
-        )
+    agent._context_cutoff_event_id = line["context_cutoff_event_id"] if line else 0
+    if line is not None:
+        messages = line["messages"]
+        installed = build_conversation(with_system_prompt(messages, built_prompt))
+        goes_on_from(installed, line)
+        _apply_selected_branches(agent, agent_name, line["selected"])
         agent.controller.conversation = installed
         _apply_restore_elision(agent)
-        logger.info(
-            "Conversation restored", agent=agent_name, messages=len(saved_messages)
-        )
-
-    if clean_checkpoint:
-        selected = prepared["selected"]
-        agent._turn_index = max(selected)
-        agent._branch_id = selected[agent._turn_index]
-        agent._parent_branch_path = [
-            (t, selected[t]) for t in sorted(selected) if t < agent._turn_index
-        ]
-    elif prepared is not None:
-        _apply_selected_branches(agent, agent_name, saved.selected)
-    else:
-        _restore_turn_branch_state(agent, store, agent_name, events)
-
-    persisted = load_persisted_branch_view(store, agent_name)
-    replay_view = persisted if events else None
-    already_installed = (
-        loaded.full_replay
-        and agent.controller.conversation is installed
-        and loaded.branch_view == replay_view
-    )
-    if (
-        prepared is None
-        and not already_installed
-        and (
-            snapshot_mismatches_branch(store, agent, agent_name)
-            or snapshot_needs_settled_tool_replay(
-                events, persisted, snapshot=saved_messages
-            )
-        )
-    ):
-        logger.info("Replaying target branch for resume", agent=agent_name)
-        replayed = replayed_messages_for(
-            store, agent_name, events, branch_view=replay_view
-        )
-        if replayed:
-            agent.controller.conversation = _build_conversation(
-                with_system_prompt(replayed, built_prompt)
-            )
-            _apply_restore_elision(agent)
+        logger.info("Conversation restored", agent=agent_name, messages=len(messages))
 
     pad = agent.session.scratchpad
     pad_data = store.load_scratchpad(agent_name)
     legacy_native_options = pad_data.get("__native_tool_options__")
     if legacy_native_options:
         pad.set("__native_tool_options__", legacy_native_options)
-    count = restore_scratchpad(store, agent_name, pad, settled=clean_checkpoint)
+    count = restore_scratchpad(store, agent_name, pad, settled=False)
     if count or pad_data:
         logger.info("Notes restored", agent=agent_name, notes=count)
     restore_skill_toggles(agent, pad_data)
@@ -658,15 +357,15 @@ def inject_saved_state(
 
     # Match SessionStore.get_resumable_events using the shared raw read.
     defer = getattr(agent, "_defer_resume_events", None)
-    if window is not None and defer is not None:
+    if end is not None and defer is not None:
         defer(partial(store.get_resumable_events, agent_name))
         resume_events = []
-    elif window is not None:
+    elif end is not None:
         resume_events = store.get_resumable_events(agent_name)
     else:
         resume_events = normalize_resumable_events(
             dedupe_adjacent_duplicate_events(
-                [event for event in events if not is_over(event, None)]
+                [event for event in saved.events if not is_over(event, None)]
             )
         )
     if resume_events:
@@ -693,13 +392,12 @@ def inject_saved_state(
     rebuild_system_prompt(agent, store)
     agent.workspace.tell_after_resume()
 
-    stage_resume_compact_state(agent, store, agent_name, prepared)
-    unread = 0 if clean_checkpoint else saved.unread_events
+    stage_resume_compact_state(agent, store, agent_name, line)
+    unread = saved.unread_events
     note = note_unreadable(store, agent_name, entries=unread)
-    if note is not None and window is None:
+    if note is not None and end is None:
         agent._pending_resume_events = [*resume_events, note]
-    if saved is not None:
-        saved.installed()
+    saved.installed()
 
 
 def _vouch_rows(agent: Any, store: SessionStore, agent_name: str) -> None:

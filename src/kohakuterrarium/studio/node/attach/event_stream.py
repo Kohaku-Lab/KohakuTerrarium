@@ -17,7 +17,7 @@ from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
 )

@@ -54,14 +54,6 @@ class TestContext:
             with pytest.raises(RuntimeError):
                 await unattached.emit_and_wait(object())
 
-    def test_an_event_goes_to_the_queue_of_the_agent_before_its_controller(self):
-        posted, pushed = [], []
-        controller = _host(push_event_sync=pushed.append)
-        _context(_host(controller=controller, post_event=posted.append)).inject_event(1)
-        assert (posted, pushed) == ([1], [])
-        _context(_host(controller=controller)).inject_event(2)
-        assert (posted, pushed) == ([1], [2])
-
     def test_a_pinned_message_is_in_the_context_and_in_the_session(self):
         store = _host(state={})
         controller = _host(pinned=PinnedContext())

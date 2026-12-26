@@ -166,7 +166,7 @@ async def test_images_come_from_the_folder_of_the_agents_session(
         context = _context(tmp_path, [seen], session_store=store, llm=service.llm)
         executor._agent = context.agent
         args = {"prompt": "blue", "num_last_images_to_include": 1}
-        job = await executor.submit("image_gen", args, is_direct=True)
+        job = await executor.submit("image_gen", args)
         return await executor.wait_for(job)
 
     assert (await edit("s")).error is None
@@ -232,9 +232,7 @@ async def test_a_picture_is_kept_and_its_edit_is_the_next_version(tmp_path, serv
         executor.register_tool(ImageGenTool())
 
         async def call(**args):
-            job = await executor.submit(
-                "image_gen", {"prompt": "a fox", **args}, is_direct=True
-            )
+            job = await executor.submit("image_gen", {"prompt": "a fox", **args})
             result = await executor.wait_for(job)
             assert result.error is None
             assert not [key for key in result.metadata if key.startswith("_made")]

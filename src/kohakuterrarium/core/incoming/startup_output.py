@@ -78,7 +78,7 @@ def output_turn(agent: Any, kind: str = "", job_id: str = "") -> tuple[Any, Any,
     if (
         isinstance(startup, StartupOutput)
         and not _rewrites_history(kind)
-        and startup.owns(job_id, getattr(agent, "_job_spawn_turn", None) or ())
+        and startup.owns(job_id, getattr(agent, "model_calls", None) or ())
     ):
         return 0, 0, []
     return (

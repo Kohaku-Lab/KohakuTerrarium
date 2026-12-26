@@ -15,23 +15,6 @@ from tests.unit.terrarium.tools.team import family, link
 # ── build_runtime_graph_section ───────────────────────────────
 
 
-def _msg(content):
-    return SimpleNamespace(content=content)
-
-
-class _MockConversation:
-    def __init__(self, content):
-        self._msg = _msg(content)
-
-    def get_system_message(self):
-        return self._msg
-
-
-class _MockController:
-    def __init__(self, content):
-        self.conversation = _MockConversation(content)
-
-
 class TestStripExistingBlock:
 
     def test_strips_block(self):
@@ -46,25 +29,6 @@ class TestStripExistingBlock:
         text = f"You are X.{rp._BEGIN} hanging"
         out = rp.strip_group_section(text)
         assert out == text
-
-
-class TestApplyManagedSection:
-
-    def test_replaces_existing_block(self):
-        original = "You are X.\n\n" f"{rp._BEGIN}\nOLD\n{rp._END}"
-        agent = SimpleNamespace(controller=_MockController(original))
-        rp.apply_managed_section(agent, "NEW")
-        msg = agent.controller.conversation.get_system_message()
-        assert "OLD" not in msg.content
-        assert "NEW" in msg.content
-
-    def test_empty_block_strips_existing(self):
-        original = "You are X.\n\n" f"{rp._BEGIN}\nOLD\n{rp._END}"
-        agent = SimpleNamespace(controller=_MockController(original))
-        rp.apply_managed_section(agent, "")
-        msg = agent.controller.conversation.get_system_message()
-        assert rp._BEGIN not in msg.content
-        assert "OLD" not in msg.content
 
 
 # ── build_runtime_graph_section ───────────────────────────────

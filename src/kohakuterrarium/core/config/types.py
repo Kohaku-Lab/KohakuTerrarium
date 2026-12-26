@@ -188,9 +188,6 @@ class AgentConfig:
         False  # Clear conversation after each interaction (for group chat)
     )
 
-    # Drop orphan tool_call / tool-result pairs left by compaction.
-    sanitize_orphan_tool_calls: bool = True
-
     # Treatment of file access outside the working directory: warn | block | off.
     pwd_guard: str = "warn"
 

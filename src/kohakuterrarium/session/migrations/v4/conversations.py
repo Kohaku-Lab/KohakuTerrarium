@@ -1,72 +1,78 @@
-"""Store the saved conversations of a session as shared segments."""
+"""Give the conversations of a session their rows."""
 
-from typing import Any
+from collections.abc import Callable
+from functools import partial
 
+from kohakuterrarium.session.conversation.older.rows import line_before_rows
+from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.conversation.segments import Segments
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    SavedConversations,
-    is_records_key,
+    forget_whole,
     saved_agents,
     unreadable_rows,
 )
-from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.session.vault.library import KohakuVaultError
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import report_progress
+from kohakuterrarium.utils.progress import counted_work, report_progress
 
 logger = get_logger(__name__)
 
 
-def _alike(one: Any, other: Any) -> bool:
-    """Whether two stored values mean the same: the packing may turn a tuple into a list."""
-    if isinstance(one, (list, tuple)) and isinstance(other, (list, tuple)):
-        return len(one) == len(other) and all(map(_alike, one, other))
-    if isinstance(one, dict) and isinstance(other, dict):
-        return one.keys() == other.keys() and all(
-            _alike(value, other[key]) for key, value in one.items()
-        )
-    # A number that is no number differs from itself.
-    return one == other or (one != one and other != other)
+def _teller(creatures: int) -> Callable[[int, float], None]:
+    """Tells of each hundredth of the work on all ``creatures`` that is over.
 
-
-def _cut(segments: Segments, agent: str, saved: SavedConversations) -> bool:
-    """Write ``saved`` as segments; whether it reads back as the same."""
-    try:
-        saved.write_segments(segments, agent)
-        return _alike(segments.records(agent), saved.records) and _alike(
-            segments.latest(agent), saved.latest
-        )
-    except Exception as error:
-        if isinstance(error, (OSError, KohakuVaultError)) and not is_damage(error):
-            # A full disk or a busy file says nothing about the conversation.
-            raise
-        logger.warning("Conversation not converted", agent=agent, error=str(error))
-        # Without a saved conversation it is put together from the events.
-        segments.forget()
-        lost = SavedConversations([], None, saved.recorded, True)
-        lost.write_segments(segments, agent)
-        return False
-
-
-def cut_conversations(store: SessionStore) -> list[str]:
-    """Replace every whole conversation in ``store`` by segments.
-
-    Returns the creatures whose conversation could not be read in full or reads
-    back differently. ``store`` itself still reads the old form.
+    It is told how many of them are done, and the share of the next one.
     """
-    segments = Segments(store.messages)
-    agents = saved_agents(store)
+    told = 0
+
+    def tell(done: int, share: float) -> None:
+        nonlocal told
+        if (now := int(100 * (done + share) / creatures)) > told:
+            told = now
+            report_progress("migrating", told, 100)
+
+    return tell
+
+
+def give_rows(store: SessionStore) -> list[str]:
+    """Replace every conversation that ``store`` has in one piece by its rows, those of
+    sub-agents too.
+
+    Returns the creatures whose conversation could not be read in full.
+    """
+    saved = saved_agents(store)
     changed = []
-    for agent in agents:
-        report_progress("migrating")
-        saved = SavedConversations.of(store, agent)
-        if not _cut(segments, agent, saved) or unreadable_rows(store, agent):
+    agents = list(dict.fromkeys([*saved, *(store.meta.get("agents") or ())]))
+    tell = _teller(len(agents))
+    for done, agent in enumerate(agents):
+        tell(done, 0)
+        if store.lines.last(agent):
+            continue
+        try:
+            with counted_work(partial(tell, done)):
+                line_before_rows(store, agent, store.get_events(agent))
+        except Exception as error:
+            if isinstance(error, (OSError, KohakuVaultError)) and not is_damage(error):
+                # A full disk or a busy file says nothing about the conversation.
+                raise
+            logger.warning(
+                "Conversation not converted",
+                agent=agent,
+                error=str(error),
+                exc_info=True,
+            )
+            store.lines.remove(agent)
             changed.append(agent)
-    for key in map(key_text, scan_keys(store.state)):
-        if is_records_key(key):
-            store.state.delete(key)
-    for agent in agents:
-        store.conversation.delete(agent)
+            continue
+        if unreadable_rows(store, agent):
+            changed.append(agent)
+    if agents:
+        tell(len(agents), 0)
+    runs_before_rows(store)
+    for agent in saved:
+        forget_whole(store.state, store.conversation, agent)
     return changed
+
+
+__all__ = ["give_rows"]

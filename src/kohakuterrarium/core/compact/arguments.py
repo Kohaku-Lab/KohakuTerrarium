@@ -6,15 +6,16 @@ tool-feedback round are left alone, like stale tool-result elision.
 """
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import (
     _is_tool_feedback,
     elide_after_compact,
-    elide_stale_tool_results,
     may_elide,
+    stale_results,
 )
+from kohakuterrarium.llm.message import Message, changed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,52 +45,61 @@ def _latest_round_call_ids(messages: list[Any]) -> set[str]:
     return ids
 
 
+def shorter_calls(messages: Sequence[Message], registry: Any) -> dict[int, Message]:
+    """The answers whose old calls keep less of their arguments, by their places."""
+    keep = _latest_round_call_ids(messages)
+    others: dict[int, Message] = {}
+    for at, msg in enumerate(messages):
+        calls = [
+            call if call.get("id") in keep else _shorter_call(call, registry)
+            for call in msg.tool_calls or ()
+        ]
+        if any(new is not old for new, old in zip(calls, msg.tool_calls or ())):
+            others[at] = changed(msg, tool_calls=calls)
+    return others
+
+
+def _shorter_call(call: dict[str, Any], registry: Any) -> dict[str, Any]:
+    fn = call.get("function") or {}
+    raw = fn.get("arguments")
+    tool, args = registry.get_tool(fn.get("name") or ""), _parse_arguments(raw)
+    if tool is None or args is None:
+        return call
+    try:
+        shorter = tool.compact_arguments(args)
+    except Exception as e:
+        logger.warning(
+            "compact_arguments failed", tool_name=fn.get("name"), error=str(e)
+        )
+        return call
+    if shorter is None or shorter == args:
+        return call
+    if not isinstance(raw, dict):
+        shorter = json.dumps(shorter, ensure_ascii=False)
+    return {**call, "function": {**fn, "arguments": shorter}}
+
+
 def compact_tool_arguments(conversation: Any, registry: Any) -> int:
-    """Replace old tool-call arguments with what each tool keeps; return the count."""
+    """Replace old tool-call arguments with what each tool keeps; return in how many
+    answers."""
     if conversation is None or registry is None:
         return 0
-    messages = conversation.get_messages()
-    keep = _latest_round_call_ids(messages)
-    changed = 0
-    for msg in messages:
-        for call in getattr(msg, "tool_calls", None) or []:
-            if call.get("id") in keep:
-                continue
-            fn = call.get("function") or {}
-            tool = registry.get_tool(fn.get("name") or "")
-            args = _parse_arguments(fn.get("arguments"))
-            if tool is None or args is None:
-                continue
-            try:
-                shorter = tool.compact_arguments(args)
-            except Exception as e:
-                logger.warning(
-                    "compact_arguments failed", tool_name=fn.get("name"), error=str(e)
-                )
-                continue
-            if shorter is None or shorter == args:
-                continue
-            raw = fn.get("arguments")
-            fn["arguments"] = (
-                shorter
-                if isinstance(raw, dict)
-                else json.dumps(shorter, ensure_ascii=False)
-            )
-            changed += 1
-    if changed:
-        conversation._metadata.total_chars = conversation.get_context_length()
-        logger.debug("Old tool-call arguments compacted", count=changed)
-    return changed
+    others = shorter_calls(conversation.get_messages(), registry)
+    conversation.replace(others)
+    if others:
+        logger.debug("Old tool-call arguments compacted", answers=len(others))
+    return len(others)
 
 
-def shortened(controller: Any, agent: Any, copies: list[Any]) -> list[Any]:
-    """``copies`` themselves, changed as :func:`after_compact` changes what stays."""
-    piece = Conversation()
-    piece._messages = copies
+def shortened(controller: Any, agent: Any, messages: list[Message]) -> list[Message]:
+    """``messages`` as :func:`after_compact` leaves those that stay."""
     if may_elide(controller):
-        elide_stale_tool_results(piece)
-    compact_tool_arguments(piece, getattr(agent, "registry", None))
-    return copies
+        stubs = stale_results(messages)
+        messages = [stubs.get(at, one) for at, one in enumerate(messages)]
+    if (registry := getattr(agent, "registry", None)) is not None:
+        others = shorter_calls(messages, registry)
+        messages = [others.get(at, one) for at, one in enumerate(messages)]
+    return messages
 
 
 def after_compact(controller: Any, agent: Any) -> None:

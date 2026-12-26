@@ -171,9 +171,14 @@ class AgentSlipsMixin:
             plugin = self.plugins and self.plugins.get_plugin(source)
             if plugin:
                 self.plugins.repeats_itself(plugin)
+        newest = messages[-1]
+        metadata = dict(newest.metadata)
         for slip in placed:
-            put_slip(messages[-1].role, messages[-1].metadata, slip)
+            put_slip(newest.role, metadata, slip)
             self._record_slip(slip)
+        if placed:
+            newest = newest.with_metadata(**metadata)
+            self.controller.conversation.replace({len(messages) - 1: newest})
         self._save_waiting_slips()
         return placed
 

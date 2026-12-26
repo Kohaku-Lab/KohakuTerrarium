@@ -6,14 +6,18 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.core.agent.turn.later as later
+from kohakuterrarium.core.agent.turn.choosing import joining, opening
 from kohakuterrarium.core.agent.turn.later import Pace, ReadsLater
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import LATER, TriggerEvent
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
+from tests.helpers.creatures.quiet_loop import held_loop
 
 
 class _Desk:
     def __init__(self, clock, paces):
         self.clock, self.inbox = clock, EventInbox()
+        self.inbox.use(held_loop(Conversation()))
         self.desk = ReadsLater(self.inbox, lambda: True)
         self.desk.pace_of = lambda channel: paces[channel]
         self.inbox.on_change = self.desk.look
@@ -32,7 +36,9 @@ class _Desk:
         if not self.inbox:
             return []
         self.desk.turn_began()
-        return [env.event.content for env in self.inbox.claim_run()]
+        run = opening(self.inbox.envelopes())
+        self.inbox.take_out(run)
+        return [env.event.content for env in run]
 
 
 @pytest.fixture
@@ -87,7 +93,7 @@ async def test_what_waits_for_a_name_opens_no_turn_but_joins_one(clock):
         one.come(text)
     assert one.opened(9999) == [] and not one.desk.will_read
     # A turn that would end takes nothing for it alone.
-    assert one.inbox.drain_foldable(aside_alone=False) == []
+    assert joining(one.inbox.envelopes(), aside_alone=False) == []
     one.inbox.put(EventEnvelope(TriggerEvent(type="user_input", content="hello")))
     assert one.opened(9999) == ["a", "b", "c", "hello"]
 

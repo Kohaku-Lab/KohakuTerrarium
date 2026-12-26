@@ -549,7 +549,8 @@ class TestMaterializeImagePartImmutable:
             expected["image_url"]["url"] = result.url
             assert result.to_dict() == expected
             assert result.revised_prompt == "revised"
-            result._persisted_fields["meta"]["vendor"]["id"] = "mutated"
+            result.to_dict()["meta"]["vendor"]["id"] = "mutated"
+            assert result.to_dict() == expected
             assert part.to_dict() == original
             assert raw == original
         finally:

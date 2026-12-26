@@ -1,53 +1,35 @@
 """Where a conversation is cut, and how the summary takes the place of what is before."""
 
-import asyncio
 from collections.abc import Sequence
-from copy import deepcopy
-from datetime import datetime
 from itertools import zip_longest
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
-from kohakuterrarium.llm.message import create_message
+from kohakuterrarium.llm.message import Message, create_message
 
 # Whether a summary is followed by a user message it already tells of.
 REATTACHED = "compact_reattached"
 
-_COPY_SLICE = 256  # messages copied before the event loop gets its turn
-
-
-async def detached_copies(messages: list) -> list:
-    """Copy ``messages`` while the event loop goes on.
-
-    A message edited meanwhile is copied before or after its edit;
-    :func:`same_content` tells afterwards whether the copies are still true.
-    """
-    copies: list = []
-    for start in range(0, len(messages), _COPY_SLICE):
-        copies += deepcopy(messages[start : start + _COPY_SLICE])
-        await asyncio.sleep(0)
-    return copies
-
 
 def same_content(messages: list, captured: list) -> bool:
-    """Whether ``messages`` still say what their detached copies ``captured`` say.
+    """Whether ``messages`` still say what they did when they were ``captured``.
 
-    Covers every field a provider sees, so an edit in place counts; metadata,
-    which a turn keeps updating, does not.
+    Covers every field a provider sees; metadata, which a turn keeps updating, does
+    not count.
     """
     return len(messages) == len(captured) and all(
         map(_says_the_same, messages, captured)
     )
 
 
-def _says_the_same(live: Any, copy: Any) -> bool:
-    fields, copied = vars(live), vars(copy)
-    # Equal fields make an equal request; only a difference needs the wire form.
-    return all(
-        name == "metadata" or value == copied.get(name)
-        for name, value in fields.items()
-    ) or (live.to_dict() == copy.to_dict())
+def _says_the_same(now: Message, then: Message) -> bool:
+    return now is then or (
+        now.is_same(then)
+        and now.content is then.content
+        and now.tool_calls is then.tool_calls
+        and now.extra_fields is then.extra_fields
+    )
 
 
 def splice_conversation(
@@ -64,7 +46,7 @@ def splice_conversation(
     """Atomic splice: replace compact zone with summary message.
 
     Returns ``False`` (conversation untouched) when the list no
-    longer matches what was summarized — the summary LLM call runs
+    longer matches what was summarized: the summary LLM call runs
     for a while and a rewind / edit / emergency drop may land in
     the gap. Raises ``ConversationSealedError`` (conversation
     untouched) when a shutdown sealed the conversation.
@@ -78,22 +60,17 @@ def splice_conversation(
         messages[1:boundary], expected_content
     ):
         return False
-    # The boundary must already be tool-safe (computed BEFORE the
-    # summarizer ran — moving it here would keep already-summarized
-    # content raw, duplicating it). A tool-result head means the
-    # conversation changed shape: reject.
-    if boundary < len(messages) and getattr(messages[boundary], "role", None) == "tool":
+    # A cut between calls and their answers means the conversation changed shape.
+    if boundary < len(messages) and messages[boundary].role == "tool":
         return False
 
-    system_msg = messages[0]  # The system prompt survives every compaction round.
-    live_zone = messages[boundary:]  # Messages after the boundary remain verbatim.
     retained_user = None
     if retain_latest_user:
         retained_user = next(
             (
-                msg
-                for msg in reversed(messages[1:boundary])
-                if is_real_user_message(msg)
+                at
+                for at in range(boundary - 1, 0, -1)
+                if is_real_user_message(messages[at])
             ),
             None,
         )
@@ -101,32 +78,23 @@ def splice_conversation(
     summary_msg = create_message(
         "assistant",
         f"[Previous context summary (compact round {compact_round})]\n\n{summary}",
+        # The marker tells a later compaction that this text stands for
+        # history, and the recorded inputs are the only proof of what it was
+        # written from. ``None`` stays explicit for a summary without that proof.
+        metadata={
+            "compact_summary": True,
+            "compact_source_path": (
+                sorted([t, b] for t, b in source_path) if source_path else None
+            ),
+            "compact_result_event_ids": sorted(result_event_ids or ()),
+            NOTES_CHARS: notes_chars,
+            REATTACHED: retained_user is not None,
+        },
     )
-    # The marker tells a later compaction that this text stands for
-    # history, and the recorded inputs are the only proof of what it was
-    # written from. ``None`` stays explicit: an unproven summary is not
-    # silently reinterpreted as provenance-free legacy data.
-    summary_msg.metadata["compact_summary"] = True
-    summary_msg.metadata["compact_source_path"] = (
-        sorted([t, b] for t, b in source_path) if source_path else None
-    )
-    summary_msg.metadata["compact_result_event_ids"] = sorted(result_event_ids or ())
-    summary_msg.metadata[NOTES_CHARS] = notes_chars
-    summary_msg.metadata[REATTACHED] = retained_user is not None
     retained = [retained_user] if retained_user is not None else []
-    conversation._messages = [system_msg, summary_msg, *retained, *live_zone]
-
-    # Contain any residual mis-cut once, in memory only. The splice
-    # runs MID-TURN: the live tail's final announcement may have
-    # results still executing — preserve it or the arriving results
-    # become orphans.
-    if hasattr(conversation, "prune_orphan_tool_pairs"):
-        conversation.prune_orphan_tool_pairs(preserve_pending_tail=True)
-
-    # Update metadata
-    conversation._metadata.message_count = len(conversation._messages)
-    conversation._metadata.total_chars = conversation.get_context_length()
-    conversation._metadata.updated_at = datetime.now()
+    # The system prompt survives every compaction, and so does what stands behind.
+    live_zone = range(boundary, len(messages))
+    conversation.rebuild([0, summary_msg, *retained, *live_zone])
     return True
 
 

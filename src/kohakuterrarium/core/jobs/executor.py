@@ -16,9 +16,7 @@ from kohakuterrarium.core.tools.execution_context import (
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.given.own import names_a_copy, on_own_copies
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
-from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.durable import commit_records
-from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.job import (
     USER_STOPPED,
     JobResult,
@@ -72,18 +70,15 @@ class Executor(ExecutorContextMixin):
     def __init__(
         self,
         job_store: JobStore | None = None,
-        on_complete: Callable[[TriggerEvent], Any] | None = None,
         *,
         binding: ExecutionBinding | None = None,
     ):
-        """``on_complete`` hears of each job that ends and that nobody awaits."""
         self.binding = binding
         self.limits = current_limits()
         self.job_store = job_store or JobStore()
         self._init_parts_state()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
-        self._on_complete = on_complete
 
         # Tools that change shared state run in the order of the answer; the others
         # remain parallel.
@@ -138,15 +133,14 @@ class Executor(ExecutorContextMixin):
         tool_name: str,
         args: dict[str, Any],
         job_id: str | None = None,
-        is_direct: bool = False,
         asker: str = "",
         beside: bool = False,
         by_user: bool = False,
     ) -> str:
         """Submit a tool for execution and return its job id.
 
-        ``is_direct`` skips the completion callback, for tools
-        the processing loop awaits itself. ``asker`` tells several clients apart:
+        Its end is in the job store, and :meth:`get_task` gives the task that a turn
+        waits for. ``asker`` tells several clients apart:
         their calls have no order among each other. ``beside`` moves a direct call to
         the background once it has started. ``by_user`` calls a tool whose documentation
         the model has not read. Raises ValueError for an unknown tool.
@@ -180,17 +174,13 @@ class Executor(ExecutorContextMixin):
         if ordered and not says_yes(args.get("allow_concurrent")):
             call = OrderedCall(job_id, tool_name, call_subject(args), asker)
             self._order.enter(call)
-            if not is_direct:
-                self.let_go(job_id)
 
         task = asyncio.create_task(
-            self._run_tool(job_id, tool, args, is_direct, call, asker, beside, by_user)
+            self._run_tool(job_id, tool, args, call, asker, beside, by_user)
         )
         self._tasks[job_id] = task
         task.add_done_callback(
-            lambda completed, jid=job_id, direct=is_direct: self._finalize_task(
-                jid, completed, direct
-            )
+            lambda completed, jid=job_id: self._finalize_task(jid, completed)
         )
 
         logger.info("Running tool: %s", tool_name)
@@ -200,14 +190,11 @@ class Executor(ExecutorContextMixin):
     async def submit_from_event(
         self,
         event: ToolCallEvent,
-        is_direct: bool = False,
         asker: str = "",
         beside: bool = False,
     ) -> str:
         """Submit a parsed tool-call event and return its job id."""
-        return await self.submit(
-            event.name, event.args, is_direct=is_direct, asker=asker, beside=beside
-        )
+        return await self.submit(event.name, event.args, asker=asker, beside=beside)
 
     def begin_answer(self) -> None:
         """The calls submitted from now on do not wait for those before."""
@@ -333,7 +320,6 @@ class Executor(ExecutorContextMixin):
         job_id: str,
         tool: Tool,
         args: dict[str, Any],
-        is_direct: bool = False,
         call: OrderedCall | None = None,
         asker: str = "",
         beside: bool = False,
@@ -347,7 +333,7 @@ class Executor(ExecutorContextMixin):
         used = 0.0
         try:
             ended = await self._run_in_room(
-                job_id, tool, args, is_direct, call, asker, beside, by_user
+                job_id, tool, args, call, asker, beside, by_user
             )
             if room.round is not None:
                 used = closer_tokens(render_content_text(ended.output))
@@ -364,7 +350,6 @@ class Executor(ExecutorContextMixin):
         job_id: str,
         tool: Tool,
         args: dict[str, Any],
-        is_direct: bool,
         call: OrderedCall | None,
         asker: str,
         beside: bool,
@@ -376,7 +361,7 @@ class Executor(ExecutorContextMixin):
             off = next((name for name in names if self._tool_turned_off(name)), None)
             if off is not None:
                 message = tool_turned_off_message(off)
-                return self._refuse(job_id, message, message, is_direct)
+                return self._refuse(job_id, message, message)
 
             if (
                 not by_user
@@ -391,7 +376,7 @@ class Executor(ExecutorContextMixin):
                     f"This is NOT about reading a file. Use the 'info' tool to "
                     f"load the tool's usage manual, then retry your call."
                 )
-                return self._refuse(job_id, error_msg, output_msg, is_direct)
+                return self._refuse(job_id, error_msg, output_msg)
 
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context(asker)
@@ -496,7 +481,6 @@ class Executor(ExecutorContextMixin):
             logger.debug("Tool job completed", job_id=job_id, success=result.success)
             return self._end(
                 job_result,
-                is_direct,
                 output_lines=normalized.stats.lines,
                 output_bytes=normalized.stats.bytes,
                 preview=normalized.stats.preview,
@@ -507,21 +491,19 @@ class Executor(ExecutorContextMixin):
             if isinstance(cancelled, NobodyAnsweredError):
                 error_msg = f"This call was stopped: {cancelled}"
             logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
-            return self._end(
-                JobResult(job_id, error=error_msg, cancelled=True), is_direct
-            )
+            return self._end(JobResult(job_id, error=error_msg, cancelled=True))
 
         except PluginBlockError as block:
             logger.info("Tool blocked by plugin", job_id=job_id, error=str(block))
-            return self._refuse(job_id, str(block), "", is_direct)
+            return self._refuse(job_id, str(block), "")
 
         except (Exception, SystemExit) as e:
             error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
-            return self._end(JobResult(job_id, error=error), is_direct)
+            return self._end(JobResult(job_id, error=error))
 
-    def _end(self, result: JobResult, is_direct: bool, **stats: Any) -> JobResult:
-        """Keep how a job ended, and tell of one that no turn waits for."""
+    def _end(self, result: JobResult, **stats: Any) -> JobResult:
+        """Keep how a job ended."""
         state = JobState.DONE if result.success else JobState.ERROR
         if result.cancelled:
             state = JobState.CANCELLED
@@ -534,13 +516,9 @@ class Executor(ExecutorContextMixin):
         path = change.get("path") if isinstance(change, dict) else None
         if isinstance(path, str) and notes is not None:
             notes.file_changed(path)
-        if not is_direct and self._on_complete:
-            self._on_complete(ending_of(result.job_id, result).event())
         return result
 
-    def _refuse(
-        self, job_id: str, error: str, output: str, is_direct: bool
-    ) -> JobResult:
+    def _refuse(self, job_id: str, error: str, output: str) -> JobResult:
         """End a job whose tool was not run and deliver the reason."""
         result = JobResult(
             job_id=job_id,
@@ -549,13 +527,12 @@ class Executor(ExecutorContextMixin):
             error=error,
             metadata={"refused": True},
         )
-        return self._end(result, is_direct)
+        return self._end(result)
 
     def _finalize_task(
         self,
         job_id: str,
         task: asyncio.Task[JobResult],
-        is_direct: bool,
     ) -> None:
         """Release completed tasks and record cancellation before coroutine entry."""
         self.let_go(job_id)
@@ -567,7 +544,7 @@ class Executor(ExecutorContextMixin):
             return
 
         error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
-        self._end(JobResult(job_id, error=error_msg, cancelled=True), is_direct)
+        self._end(JobResult(job_id, error=error_msg, cancelled=True))
 
     def _retained_results(self) -> dict[str, JobResult]:
         """Return the bounded completed-result history owned by the JobStore."""
@@ -620,6 +597,10 @@ class Executor(ExecutorContextMixin):
             self._stop_reasons.setdefault(job_id, reason)
 
     async def cancel(self, job_id: str) -> bool:
+        """:meth:`request_cancel`, for callers that await it."""
+        return self.request_cancel(job_id)
+
+    def request_cancel(self, job_id: str) -> bool:
         """Request cancellation without waiting for execution or result delivery.
 
         Status stays RUNNING until execution settles. A tool that suppresses

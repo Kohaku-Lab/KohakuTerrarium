@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
+from kohakuterrarium.session.store.records.conversation.runs import RunLines
 from kohakuterrarium.session.store.records.conversation.storage import ConversationTable
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
@@ -112,6 +113,8 @@ def open_store_tables(
     store.conversation = ConversationTable(
         LenientTable(store.conversation), store.messages, store.meta
     )
+    store.lines = store.conversation.lines
+    store.run_lines = RunLines(store.messages, store.lines)
 
 
 def clean_settings(store: Any) -> None:

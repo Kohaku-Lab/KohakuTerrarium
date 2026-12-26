@@ -6,13 +6,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
-from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
 )
-from kohakuterrarium.core.incoming.inbox import EventInbox
-from kohakuterrarium.core.events import EventType, TriggerEvent
-from kohakuterrarium.core.jobs.job import JobStore
+from kohakuterrarium.core.jobs.ending import ending_of
+from kohakuterrarium.core.jobs.job import JobResult, JobStore
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
@@ -55,15 +53,14 @@ class _Mgr:
         return f"agent_{name}_failed"
 
 
-def _make_mixin(*, running=True, notify_meta=None):
-    class _Agent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
+def _make_mixin(*, running=True):
+    class _Agent(AgentToolsMixin, AgentCallEndsMixin):
         pass
 
     a = _Agent()
     a._init_call_ends_state()
-    a._direct_job_meta = dict(notify_meta or {})
-    a._bg_controller_notify = {}
-    a._active_handles = {}
+    a._init_calls_state()
+    a._termination_checker = None
     a.output_router = _Router()
     a.subagent_manager = _Mgr()
     a.executor = types.SimpleNamespace(
@@ -77,7 +74,6 @@ def _make_mixin(*, running=True, notify_meta=None):
         "total_tokens": 0,
     }
     a._running = running
-    a._event_inbox = EventInbox()
     return a
 
 
@@ -182,10 +178,10 @@ class TestEmitTokenUsage:
         assert frame["totals"]["total"] == 1011
 
 
-# ── _on_bg_complete ──────────────────────────────────────────────
+# ── the end of a job ─────────────────────────────────────────────
 
 
-class TestOnBgComplete:
+class TestTheEndOfAJob:
 
     @pytest.mark.parametrize("error", [None, "diagnostic failure"])
     async def test_completed_tool_retains_structured_output_and_separate_status(
@@ -207,23 +203,17 @@ class TestOnBgComplete:
             "bytes": 123,
             "truncated": False,
         }
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="grok_image_gen_abc",
-            content=event_parts,
-            context={
-                "error": error,
-                "exit_code": 2 if error else 0,
-                "result_metadata": {
-                    "canvas_preview": canvas_preview,
-                    "session_metadata": {
-                        "artifacts": [{"kind": "image", "url": artifact_url}]
-                    },
-                },
-            },
+        artifacts = {"artifacts": [{"kind": "image", "url": artifact_url}]}
+        ended = JobResult(
+            "grok_image_gen_abc",
+            event_parts,
+            2 if error else 0,
+            error,
+            {"canvas_preview": canvas_preview, "session_metadata": artifacts},
         )
+        ending = ending_of(ended.job_id, ended)
 
-        a._on_bg_complete(evt)
+        a._tell_job_ended(ending, "tool", "grok_image_gen")
 
         kind, _detail, metadata = a.output_router.activity_calls[0]
         assert kind == ("tool_error" if error else "tool_done")
@@ -256,25 +246,19 @@ class TestOnBgComplete:
                 assert result["interrupted"] is False
                 assert result["cancelled"] is False
                 assert result["final_state"] == "error"
-            assert evt.content == event_parts
+            assert ending.event().content == event_parts
         finally:
             store.close()
 
     @pytest.mark.parametrize("failure", [{"error": "failed"}, {"exit_code": 2}])
     async def test_failed_tool_does_not_publish_canvas_preview(self, failure):
         a = _make_mixin()
-        a._bg_controller_notify["canvas_image_abc"] = False
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="canvas_image_abc",
-            content="partial output",
-            context={
-                "result_metadata": {"canvas_preview": {"kind": "image"}},
-                **failure,
-            },
+        preview = {"canvas_preview": {"kind": "image"}}
+        ended = JobResult(
+            "canvas_image_abc", "partial output", metadata=preview, **failure
         )
 
-        a._on_bg_complete(evt)
+        a._tell_job_ended(ending_of(ended.job_id, ended), "tool", "canvas_image")
 
         kind, _detail, metadata = a.output_router.activity_calls[0]
         assert kind == "tool_error"

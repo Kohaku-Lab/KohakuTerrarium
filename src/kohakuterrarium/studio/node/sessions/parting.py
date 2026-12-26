@@ -8,7 +8,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     persist_branch_view,
 )

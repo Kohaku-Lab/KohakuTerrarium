@@ -456,7 +456,7 @@ class TestComputerIntegration:
         desktop.user_in = "Heart - Krita"
         working = asyncio.create_task(turn("computer_do", steps=click))
         job = (await heard())[1]["job_id"]
-        assert agent._interrupt_direct_job(job)
+        assert agent.stop_awaited_call(job)
         await working
         assert (await heard())[1]["waiting_for"] == ""
         desktop.user_in = ""

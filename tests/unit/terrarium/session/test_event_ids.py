@@ -2,10 +2,9 @@
 
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
-    remap_checkpoint,
     remap_messages,
     remap_references,
-    remap_state,
+    remap_row,
 )
 
 
@@ -72,27 +71,16 @@ class TestRemapReferences:
         assert remap_messages(None, _ids()) is None
 
 
-class TestRemapState:
-    def test_watermarks_and_cutoffs_follow_the_log(self):
-        ids = _ids((2, 10), (4, 11))
-        assert remap_state("snapshot_event_id", 3, ids) == 10
-        assert remap_state("snapshot_branch", {"context_cutoff_event_id": 4}, ids) == {
-            "context_cutoff_event_id": 11
-        }
-        record = {
-            "watermark": 9,
-            "context_cutoff_event_id": 0,
-            "messages": [
-                {"role": "user", "metadata": {"compact_result_event_ids": [4]}}
-            ],
-        }
-        assert remap_checkpoint(record, ids) == {
-            "watermark": 11,
-            "context_cutoff_event_id": 0,
-            "messages": [
-                {"role": "user", "metadata": {"compact_result_event_ids": [11]}}
-            ],
-        }
-
-    def test_other_state_is_unchanged(self):
-        assert remap_state("turn_count", 4, _ids((4, 11))) == 4
+def test_a_step_of_a_conversation_follows_the_log():
+    summary = {"role": "user", "metadata": {"compact_result_event_ids": [4]}}
+    row = {"of": 3, "pieces": [[0, 2], summary], "after": 9, "upto": 9, "cutoff": 3}
+    assert remap_row(row, _ids((2, 10), (4, 11))) == {
+        "of": 3,
+        "pieces": [
+            [0, 2],
+            {"role": "user", "metadata": {"compact_result_event_ids": [11]}},
+        ],
+        "after": 11,
+        "upto": 11,
+        "cutoff": 10,
+    }

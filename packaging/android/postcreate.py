@@ -436,6 +436,14 @@ _ANDROID_URL_REFS: dict[str, dict[str, object]] = {
         ),
         "filename": ("kohakuvault-{version}-cp313-cp313-android_24_{abi_tag}.whl"),
     },
+    "karyo": {
+        # One wheel per ABI for every Python from 3.10 on, at the release of Karyo itself.
+        "wheel_basename": "karyo",
+        "release_base": (
+            "https://github.com/Kohaku-Lab/Karyo/releases/download/v{version}"
+        ),
+        "filename": ("karyo-{version}-cp310-abi3-android_24_{abi_tag}.whl"),
+    },
     "pydantic-core": {
         # PyPI dep name: ``pydantic-core``.  Wheel filename uses
         # the underscore form ``pydantic_core``.  Briefcase passes
@@ -695,17 +703,16 @@ def _build_url_ref_plan() -> dict[str, dict[str, str]]:
     """Resolve concrete arm64 + x86_64 URLs for each URL-ref
     package in ``_ANDROID_URL_REFS``.
 
-    For kohakuvault, the version is read from pyproject.toml
-    (matches the dep floor).  For pydantic-core, the version is
+    For kohakuvault and karyo, the version is read from pyproject.toml
+    (matches the dep floor).  For the others, the version is
     pinned in the table (it tracks the
     ``dep/android-dep-collection`` manifest, not our pyproject).
     """
     plan: dict[str, dict[str, str]] = {}
     for pkg_name, entry in _ANDROID_URL_REFS.items():
-        if pkg_name == "kohakuvault":
-            version = _kohakuvault_version_from_pyproject()
-        else:
-            version = str(entry.get("pinned_version") or "")
+        version = str(entry.get("pinned_version") or "") or _floor_in_pyproject(
+            pkg_name
+        )
         if not version:
             print(
                 f"warning: could not infer {pkg_name} version; "
@@ -775,11 +782,11 @@ def _strip_extras(req_line: str, pkg_name: str) -> str:
     return text[:bracket_start] + text[bracket_end + 1 :]
 
 
-def _kohakuvault_version_from_pyproject() -> str | None:
-    """Read the kohakuvault dep spec from ``pyproject.toml`` and
+def _floor_in_pyproject(pkg_name: str) -> str | None:
+    """Read the dep spec of ``pkg_name`` from ``pyproject.toml`` and
     extract a concrete version string for the URL build.
 
-    The spec is ``kohakuvault>=X.Y.Z`` with optional further clauses
+    The spec is ``name>=X.Y.Z`` with optional further clauses
     (``,<2``) — we use ``X.Y.Z`` as the
     version-to-fetch.  Avoids pinning the URL version in two
     places (pyproject + postcreate); operator bumps the floor and
@@ -793,7 +800,7 @@ def _kohakuvault_version_from_pyproject() -> str | None:
     # by indentation + followed by a comma).  Regex avoids needing
     # a full TOML parser since we only want one value.
     m = re.search(
-        r'"kohakuvault>=([0-9]+\.[0-9]+\.[0-9]+)(?:,[^"]*)?"',
+        rf'"{re.escape(pkg_name)}>=([0-9]+\.[0-9]+\.[0-9]+)(?:,[^"]*)?"',
         text,
     )
     return m.group(1) if m else None

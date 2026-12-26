@@ -1,26 +1,30 @@
 """Saved conversations as they go into a copy of the session, and who follows them.
 
-``c:<name>`` is a segment as it stands in the ``messages`` table. ``r:<agent>`` is all else
-that is saved of an agent's conversation, which is only true together: its rows there and
-the marks in the ``state`` table that say how far they go. In the order of their names,
-what is referred to comes first.
+``l:<agent>:<number>`` is a step of a conversation and ``c:<name>`` a segment, as they
+stand in the ``messages`` table. ``r:<agent>`` is what an earlier KT saved of an agent's
+conversation in one piece, which is only true together: its rows there and the marks in
+the ``state`` table that say how far they go. In the order of their names, what is
+referred to comes first.
 """
 
 from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
+from kohakuterrarium.session.store.records.conversation.lines import (
+    EMPTIED as _EMPTIED,
+    PREFIX as LINE,
+)
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
 _SEGMENT, _CONVERSATION = "c:", "r:"
+_ALONE = (LINE, _SEGMENT)
 _MARKS = ("snapshot_event_id", "snapshot_branch")
-# What stands in a row that is no longer needed.
-_EMPTIED = b""
 
 
 def is_conversation_row(name: str) -> bool:
-    """Whether ``name`` is a segment or the conversation of an agent."""
-    return name.startswith((_SEGMENT, _CONVERSATION))
+    """Whether ``name`` is a step, a segment or the conversation of an agent."""
+    return name.startswith((*_ALONE, _CONVERSATION))
 
 
 def _name_of_row(key: str) -> str:
@@ -47,12 +51,11 @@ def read_conversation_rows(
 
     Without names, all that are there (requires blocking).
     """
-    with store.checkpoints_at_rest():
-        names = _all_names(store) if named is None else sorted(named)
-        found = _read_segments(store, [n for n in names if n.startswith(_SEGMENT)])
-        for name in names:
-            if name not in found:
-                found[name] = _read_conversation(store, name)
+    names = _all_names(store) if named is None else sorted(named)
+    found = _read_alone(store, [n for n in names if n.startswith(_ALONE)])
+    for name in names:
+        if name not in found:
+            found[name] = _read_conversation(store, name)
     there = {name: is_there for name, (is_there, _) in found.items()}
     if named is None:
         there = {name: True for name, is_there in there.items() if is_there}
@@ -64,7 +67,7 @@ def read_conversation_rows(
     return there, rows
 
 
-def _read_segments(store: Any, names: list[str]) -> dict[str, tuple[bool, Any]]:
+def _read_alone(store: Any, names: list[str]) -> dict[str, tuple[bool, Any]]:
     values = dict(zip(names, store.messages.get_many(names, _EMPTIED)))
     unread = store.messages.damaged & values.keys()
     there = {n: (value != _EMPTIED, value) for n, value in values.items()}
@@ -98,12 +101,13 @@ def _all_names(store: Any) -> list[str]:
 
 
 def write_conversation_row(store: Any, name: str, value: Any) -> None:
-    """Write a segment, or the conversation of an agent as one (requires blocking)."""
-    if name.startswith(_SEGMENT):
+    """Write a step or a segment, or the conversation of an agent as one (requires
+    blocking)."""
+    if name.startswith(_ALONE):
         store.messages[name] = value
     else:
         _write_conversation(store, name, value["rows"], value["marks"])
-    store.checkpoints_replaced()
+    store.lines.forget()
 
 
 def _write_conversation(
@@ -137,14 +141,16 @@ def segments_of(value: Any) -> set[str]:
 def delete_conversation_rows(store: Any, names: Iterable[str]) -> None:
     """Delete conversations and segments, but no segment that a conversation left here is
     made of (requires blocking)."""
+    names = set(names)
     segments = {name for name in names if name.startswith(_SEGMENT)}
-    for name in set(names) - segments:
+    steps = {name for name in names if name.startswith(LINE)}
+    for name in names - segments - steps:
         _write_conversation(store, name, {}, {})
     keys = [key_text(key) for key in scan_keys(store.messages, _CONVERSATION)]
     used = segments_of({"rows": dict(enumerate(store.messages.get_many(keys, None)))})
-    if gone := segments - used:
+    if gone := steps | segments - used:
         store.messages.put_many([(name, _EMPTIED) for name in gone])
-    store.checkpoints_replaced()
+    store.lines.forget()
 
 
 class ConversationRowsMixin:

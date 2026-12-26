@@ -16,6 +16,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.creatures.at_work import at_work
 
 
 class _ShowApp(BaseTool):
@@ -137,25 +138,21 @@ class TestRendererChanges:
 
     async def test_change_during_a_turn_waits_for_the_next_request(self, tmp_path):
         agent, feed = await _agent(tmp_path)
-        await agent._processing_lock.acquire()
-        try:
+        async with agent, at_work(agent):
             feed.set({"kt.app": 1})
             assert "canvas" not in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is True
             assert "`canvas`" in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is False
-        finally:
-            agent._processing_lock.release()
 
     async def test_controller_applies_the_deferred_refresh_before_its_call(
         self, tmp_path
     ):
         agent, feed = await _agent(tmp_path, responses=("hello",))
-        await agent._processing_lock.acquire()
-        feed.set({"kt.app": 1})
-        agent._processing_lock.release()
         await agent.start()
         try:
+            async with at_work(agent):
+                feed.set({"kt.app": 1})
             assert "canvas" not in agent.get_system_prompt()
             await agent.run("hi")
         finally:

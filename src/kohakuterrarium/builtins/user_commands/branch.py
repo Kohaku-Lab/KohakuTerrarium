@@ -8,7 +8,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
-from kohakuterrarium.session.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.chosen import selected_branch_view
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     collect_user_groups,

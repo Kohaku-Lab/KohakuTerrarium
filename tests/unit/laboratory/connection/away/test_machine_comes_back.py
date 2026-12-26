@@ -5,7 +5,6 @@ shown, and a line where they part leads to what the machine did.
 """
 
 import asyncio
-import json
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -43,7 +42,7 @@ from kohakuterrarium.machines.answers import (
     TerrariumSessionAdapter,
     _worker_session,
 )
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -93,7 +92,7 @@ def _lines(events):
 
 def _work(store, job):
     """Have a sub-agent of the creature end its work ``job``."""
-    talk = json.dumps({"messages": [{"role": "assistant", "content": f"did {job}"}]})
+    talk = [{"role": "assistant", "content": f"did {job}"}]
     number = store.next_subagent_run("bay", "explore")
     store.save_subagent("bay", "explore", number, {"job_id": job}, talk)
 
@@ -174,12 +173,11 @@ class _Journey:
             == list(texts),
             timeout=10,
         )
+        [creature] = self.one.engine.list_creatures()
+        there = creature.agent.session_store.load_conversation("bay")
+        assert texts[-1] in [message["content"] for message in there]
         await wait_until(
-            lambda: texts[-1]
-            in [
-                m["content"]
-                for m in store(self.session_id).load_conversation("bay") or ()
-            ],
+            lambda: store(self.session_id).load_conversation("bay") == there,
             timeout=10,
             what="the conversation in the copy",
         )

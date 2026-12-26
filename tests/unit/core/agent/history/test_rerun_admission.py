@@ -253,7 +253,7 @@ async def _admitted(probe, calls_before: int) -> None:
     agent = probe.agent
     await wait_until(
         lambda: len(agent._event_inbox)
-        or agent._active_event_run
+        or agent.in_turn
         or probe.llm.call_count > calls_before,
         timeout=WAIT,
         what="the competing event",
@@ -348,7 +348,7 @@ class TestRerunRunsFirst:
         check = agent._ensure_rerun_available
         if coalesce_hops is not None:
             monkeypatch.setattr(
-                "kohakuterrarium.core.agent.turn.event_loop._COALESCE_HOPS",
+                "kohakuterrarium.core.agent.turn.intake._COALESCE_HOPS",
                 coalesce_hops,
             )
 
@@ -709,7 +709,6 @@ class TestRefusals:
             await OPERATIONS[operation](probe)
         assert refused.value.code == code
         assert probe.history() == before
-        assert probe.agent._consumer_hold is None
 
     @pytest.mark.parametrize("operation", sorted(AGENT_OPERATIONS))
     async def test_stopped_agent_refuses_without_touching_history(
@@ -721,7 +720,6 @@ class TestRefusals:
             await AGENT_OPERATIONS[operation](probe)
         assert refused.value.code == "not_running"
         assert probe.history() == before
-        assert probe.agent._consumer_hold is None
         assert not probe.agent.is_running
 
     async def test_active_turn_refuses_and_still_finishes(self, probe):

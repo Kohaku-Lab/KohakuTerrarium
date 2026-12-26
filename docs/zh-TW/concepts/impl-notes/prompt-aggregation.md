@@ -94,7 +94,7 @@ tools:
 
 `core/tools/schemas.py` 只陳述一次框架語意，而不是每個工具各說一次：
 
-- `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理；為背景啟動的指令也走這條路，啟動後才轉，所以模型讀得到它最初的輸出。
+- `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/agent/tools/dispatch.py`）處理；為背景啟動的指令也走這條路，啟動後才轉，所以模型讀得到它最初的輸出。
 - sub-agent 的 context 隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
 - 工具的 `description` 上限是 160 個字元；有容易混淆的相近工具時，帶有「Not for …」一句。它是永遠載入的一層，也是模型據以選擇的欄位。
 

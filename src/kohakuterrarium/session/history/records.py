@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.errors import ConflictError, NotFoundError
-from kohakuterrarium.session.conversation.continuation import view_after_read
+from kohakuterrarium.session.conversation.chosen import view_after_read
 from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,

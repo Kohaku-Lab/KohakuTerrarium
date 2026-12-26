@@ -641,10 +641,6 @@ def _construct_agent_config(
         max_messages=0 if max_messages is None else max_messages,
         ephemeral=controller_data.get("ephemeral", config_data.get("ephemeral", False)),
         pwd_guard=resolve_pwd_guard(controller_data, config_data),
-        sanitize_orphan_tool_calls=controller_data.get(
-            "sanitize_orphan_tool_calls",
-            config_data.get("sanitize_orphan_tool_calls", True),
-        ),
         tool_format=controller_data.get(
             "tool_format", config_data.get("tool_format", "native")
         ),

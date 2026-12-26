@@ -160,12 +160,8 @@ class AgentWaitingMixin:
         # What the session file holds as unread: its id, and the channel in which it is
         # read later.
         self._mail_kept: dict[str, str | None] = {}
-        self._event_inbox.on_change = self._inbox_changed
+        self._event_inbox.on_change = self.queue_changed
         self.reads_later.on_activity = self._keep_activity
-
-    def _inbox_changed(self) -> None:
-        self._schedule_waiting()
-        self.reads_later.look()
 
     def _keep_activity(self) -> None:
         if self._session_output is not None:
@@ -212,17 +208,13 @@ class AgentWaitingMixin:
     @property
     def unrecorded_contents(self) -> list[Any]:
         """What the events hold that wait or belong to the running turn."""
-        running = getattr(self, "_active_event_run", None) or ()
+        running = self.running_turn.run if self.running_turn is not None else ()
         return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
 
     def _held_events(self) -> list[EventEnvelope]:
         """Queued events no turn has taken yet; while nothing holds them, what is set aside."""
-        workspace = getattr(self, "workspace", None)
-        held = (
-            not self._consumer_resume.is_set()
-            or getattr(workspace, "move_boundary", None) is not None
-        )
-        if not held and getattr(self, "_active_event_run", None) is None:
+        held = self.loop.is_held or self._move_boundary() is not None
+        if not held and self.running_turn is None:
             return list(self._event_inbox.aside)
         return [
             env
@@ -241,7 +233,7 @@ class AgentWaitingMixin:
         """Have the session file hold what others sent and no turn has recorded."""
         if self._session_output is None:
             return
-        running = getattr(self, "_active_event_run", None) or ()
+        running = self.running_turn.run if self.running_turn is not None else ()
         mail = {
             stamp_pending_id(env.event): env.event
             for env in (*running, *self._event_inbox.envelopes())

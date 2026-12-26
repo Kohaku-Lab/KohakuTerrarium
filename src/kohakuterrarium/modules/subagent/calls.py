@@ -2,13 +2,13 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.loop.calls import ModelCall
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.dispatch import (
     ToolDispatchBlocked,
@@ -17,7 +17,7 @@ from kohakuterrarium.core.tools.dispatch import (
     start_tool_task,
 )
 from kohakuterrarium.core.tools.gate import is_tool_visible, tool_unavailable_message
-from kohakuterrarium.core.tools.results import call_end, put_results
+from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.parsing import ToolCallEvent
@@ -25,19 +25,10 @@ from kohakuterrarium.parsing import ToolCallEvent
 _PREVIEW_CHARS = 100
 
 
-@dataclass(frozen=True)
-class _Call:
-    event: ToolCallEvent
-    # What the provider calls it; empty for one written in the text.
-    call_id: str
-    task: asyncio.Task
-
-
 class ChildCalls:
-    """Starts the calls of each answer at once and answers them together.
+    """Starts and stops the calls of a sub-agent, and tells how they end.
 
     ``tell`` hears how each one starts and ends, as ``(kind, tool, detail, extra)``.
-    A call that has started always gets a result in the conversation.
     """
 
     def __init__(
@@ -53,32 +44,28 @@ class ChildCalls:
         self._plugins = plugins
         self._context = context
         self._tell = tell
-        self._open: dict[str, _Call] = {}
         self._ended: list[CallEnd] = []
         # The tool of every call so far, in order.
         self.used: list[str] = []
 
-    def __bool__(self) -> bool:
-        """Whether a call waits for its result to be read."""
-        return bool(self._open)
-
-    async def start(self, event: ToolCallEvent) -> None:
+    async def start(self, event: ToolCallEvent) -> ModelCall:
         """Start one call; one that may not run is a job that has failed."""
         call_id = event.args.pop("_tool_call_id", "")
         event.args.pop("run_in_background", None)
         event, refused = await self._allowed(event)
-        job_id, task, _ = (
+        job_id, task = (
             failed_tool_task(event.name, refused)
             if refused
-            else await start_tool_task(self._executor, event, foreground=True)
+            else await start_tool_task(self._executor, event)
         )
-        self._open[job_id] = _Call(event, call_id, task)
         self.used.append(event.name)
         if (notes := notes_of(self._executor._agent)) is not None:
             notes.tool_used(event.name)
         about = " ".join(f"{k}={str(v)[:80]}" for k, v in _given(event).items())
         self._tell("tool_start", event.name, about[:120], {"call": job_id})
-        task.add_done_callback(partial(self._has_ended, job_id, event))
+        call = ModelCall(job_id, "tool", event.name, task, call_id, dict(event.args))
+        task.add_done_callback(partial(self._has_ended, call))
+        return call
 
     async def _allowed(self, event: ToolCallEvent) -> tuple[ToolCallEvent, str]:
         """The call as the plugins leave it, and why it may not run."""
@@ -96,17 +83,17 @@ class ChildCalls:
         )
         return event, tool_unavailable_message(event.name) if hidden else ""
 
-    def _has_ended(self, job_id: str, event: ToolCallEvent, task: asyncio.Task) -> None:
-        """Tell how a call ended, also one that nobody waits for any more."""
-        ending = self._ending(job_id, task)
+    def _has_ended(self, call: ModelCall, task: asyncio.Task) -> None:
+        """Tell how a call ended, at once and also when nobody waits for it any more."""
+        ending = call.ending = self._ending(call.job_id, task)
         kind, detail = "tool_done", ending.text
         if not ending.ok:
             kind, detail = "tool_error", ending.error
-        extra = {"call": job_id}
+        extra = {"call": call.job_id}
         if change := ending.metadata.get("change"):
             extra["change"] = change
-        self._tell(kind, event.name, detail.strip()[:_PREVIEW_CHARS], extra)
-        if (ended := call_end("tool", event.name, event.args, ending)) is not None:
+        self._tell(kind, call.name, detail.strip()[:_PREVIEW_CHARS], extra)
+        if (ended := call_end("tool", call.name, call.args, ending)) is not None:
             self._ended.append(ended)
 
     def _ending(self, job_id: str, task: asyncio.Task) -> Ending:
@@ -115,36 +102,14 @@ class ChildCalls:
         result = self._executor.get_result(job_id) if kept else task.result()
         return ending_of(job_id, result)
 
-    async def collect(self) -> None:
-        """Wait for the open calls and put their results into the conversation."""
-        await asyncio.wait([call.task for call in self._open.values()])
-        self._answer()
+    def stop(self, call: ModelCall, reason: str) -> None:
+        """Have one call end; its result says ``reason``, or that the user stopped it.
 
-    async def stop(self, reason: str) -> None:
-        """Stop the open calls, wait until each has ended and keep their results.
-
-        ``reason`` is what the results say, empty when the user stopped them. A tool
-        that does not listen is waited for: it may still change something.
+        A tool that does not listen is waited for: it may still change something.
         """
-        for job_id in self._open:
-            if reason:
-                self._executor.stopped_because(job_id, reason)
-            await self._executor.cancel(job_id)
-        while running := [c.task for c in self._open.values() if not c.task.done()]:
-            try:
-                await asyncio.wait(running)
-            except asyncio.CancelledError:
-                continue
-        self._answer()
-
-    def _answer(self) -> None:
-        ended, self._open = self._open, {}
-        put_results(
-            self._controller.conversation,
-            [self._ending(job_id, call.task) for job_id, call in ended.items()],
-            {job_id: call.call_id for job_id, call in ended.items()},
-            native=any(call.call_id for call in ended.values()),
-        )
+        if reason:
+            self._executor.stopped_because(call.job_id, reason)
+        self._executor.request_cancel(call.job_id)
 
     async def stopped_by_plugin(self) -> StopTurn | None:
         """Report the calls that ended; a plugin may end the run."""

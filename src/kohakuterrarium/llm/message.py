@@ -3,8 +3,8 @@ Define typed text, file, image, and conversation message structures.
 """
 
 from copy import copy, deepcopy
-from dataclasses import dataclass, field
-from typing import Any, Literal
+from dataclasses import FrozenInstanceError, dataclass, field
+from typing import Any, Literal, TypeVar
 
 from kohakuterrarium.utils.wording.answered import answered_in, answered_line
 from kohakuterrarium.utils.wording.carried import clean_text
@@ -16,6 +16,40 @@ Role = Literal["system", "user", "assistant", "tool"]
 ADDED_TOOLS_KEY = "_kt_added_tools"
 # Field of an assistant message: its content blocks as Anthropic sent them.
 KT_CONTENT_KEY = "_kt_anthropic_content"
+
+
+_T = TypeVar("_T")
+
+# The dictionaries of a message.
+_FIXED = ("metadata", "extra_fields")
+
+
+class FixedDict(dict[str, Any]):
+    """A ``dict`` that never changes; ``{**one, ...}`` and ``copy()`` give one to change."""
+
+    __slots__ = ()
+
+    def _refuse(self, *_args: Any, **_fields: Any) -> Any:
+        raise TypeError("This dictionary never changes; make another one from it")
+
+    __setitem__ = __delitem__ = __ior__ = _refuse
+    clear = pop = popitem = setdefault = update = _refuse
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> dict[str, Any]:
+        return {key: deepcopy(value, memo) for key, value in self.items()}
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return FixedDict, (dict(self),)
+
+
+def changed(one: _T, **fields: Any) -> _T:
+    """A message or part like ``one``, but with these ``fields``."""
+    other = copy(one)
+    for name, value in fields.items():
+        if name in _FIXED and isinstance(one, Message):
+            value = FixedDict(value or {})
+        object.__setattr__(other, name, value)
+    return other
 
 
 def _ordered_like(fields: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
@@ -177,9 +211,9 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
         )
     else:
         return None
-    part._initial_fields = part.to_dict()
-    part._persisted_fields = deepcopy(data)
-    return part
+    return changed(
+        part, _initial_fields=part.to_dict(), _persisted_fields=deepcopy(data)
+    )
 
 
 def clean_content(content: Any) -> Any:
@@ -201,9 +235,7 @@ def _clean_part(part: Any) -> Any:
         return part
     if is_raw:
         return {**part, "text": cleaned}
-    part = copy(part)
-    part.text = cleaned
-    return part
+    return changed(part, text=cleaned)
 
 
 def says_nothing(message: dict[str, Any]) -> bool:
@@ -298,27 +330,6 @@ ASSISTANT_STATE_KEYS = (
 )
 
 
-_IMMUTABLE = frozenset({str, int, float, bool, type(None)})
-
-
-def _detached(value: Any, memo: dict[int, Any]) -> Any:
-    """A deep copy of ``value``; plain JSON-shaped data needs no generic walk."""
-    kind = type(value)
-    if kind in _IMMUTABLE:
-        return value
-    if kind is not dict and kind is not list:
-        return deepcopy(value, memo)
-    copied = memo.get(id(value))
-    if copied is None:
-        copied = memo[id(value)] = kind()
-        if kind is dict:
-            for key, item in value.items():
-                copied[key] = _detached(item, memo)
-        else:
-            copied.extend([_detached(item, memo) for item in value])
-    return copied
-
-
 @dataclass(frozen=True)
 class FittedText:
     """Texts that stand for longer ones, by their place in the content of a message.
@@ -330,9 +341,27 @@ class FittedText:
     texts: dict[int, str]
 
 
-@dataclass
+def _says_how(cls: type) -> type:
+    """Have whoever sets a field of a message read how one is changed."""
+
+    def refuse(self: Any, name: str, value: Any) -> None:
+        raise FrozenInstanceError(
+            f"A message never changes, so its {name!r} cannot be set; "
+            f"conversation.change(message, {name}=...) puts another one in its place"
+        )
+
+    cls.__setattr__ = refuse
+    return cls
+
+
+@_says_how
+@dataclass(frozen=True)
 class Message:
-    """Conversation message with multimodal content and provider-owned extra fields."""
+    """Conversation message with multimodal content and provider-owned extra fields.
+
+    It never changes, and has parts of its own: :func:`changed` gives another one that
+    counts as the same message.
+    """
 
     role: Role
     content: str | list[ContentPart]
@@ -343,15 +372,28 @@ class Message:
     extra_fields: dict[str, Any] = field(default_factory=dict)
     # What the model gets of texts that its context has no room for; never saved.
     fitted: FittedText | None = field(default=None, repr=False, compare=False)
+    # What a message has in common with the ones it was changed into.
+    mark: object = field(default_factory=object, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        for name in _FIXED:
+            object.__setattr__(self, name, FixedDict(getattr(self, name) or {}))
+        if isinstance(self.content, list):
+            object.__setattr__(self, "content", [copy(part) for part in self.content])
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "Message":
-        """A copy that shares no mutable value with this message."""
-        result = object.__new__(type(self))
-        memo[id(self)] = result
-        result.__dict__.update(
-            (name, _detached(value, memo)) for name, value in self.__dict__.items()
-        )
-        return result
+        return self
+
+    def with_metadata(self, **known: Any) -> "Message":
+        """This message with these entries of its metadata; None takes one out."""
+        gone = {name for name, value in known.items() if value is None}
+        both = {**self.metadata, **known}
+        kept = {name: value for name, value in both.items() if name not in gone}
+        return changed(self, metadata=kept)
+
+    def is_same(self, other: "Message | None") -> bool:
+        """Whether both are one message, whatever was changed on it since."""
+        return other is not None and self.mark is other.mark
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to OpenAI API format dict."""
@@ -378,6 +420,11 @@ class Message:
             result[k] = v
         return result
 
+    def __content__(self) -> dict[str, Any]:
+        """This message as :func:`saved_message` reads it."""
+        row = self.to_dict()
+        return {**row, "metadata": dict(self.metadata)} if self.metadata else row
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Message":
         """Deserialize a wire message while retaining provider-specific fields."""
@@ -403,16 +450,15 @@ class Message:
         """This message as the model gets it, with its overlong texts cut."""
         if self.fitted is None:
             return self
-        sent, texts = copy(self), self.fitted.texts
-        sent.fitted = None
+        texts = self.fitted.texts
         if isinstance(self.content, str):
-            sent.content = texts.get(0, self.content)
+            content = texts.get(0, self.content)
         else:
-            sent.content = [
+            content = [
                 TextPart(text=texts[at]) if at in texts else part
                 for at, part in enumerate(self.content)
             ]
-        return sent
+        return changed(self, content=content, fitted=None)
 
     def get_text_content(self) -> str:
         """Extract text, joining text parts from multimodal content."""
@@ -442,7 +488,8 @@ class Message:
         return isinstance(self.content, list)
 
 
-@dataclass
+@_says_how
+@dataclass(frozen=True)
 class SystemMessage(Message):
     """System message that sets up the conversation context."""
 
@@ -452,7 +499,8 @@ class SystemMessage(Message):
         super().__init__(role="system", content=content, **kwargs)
 
 
-@dataclass
+@_says_how
+@dataclass(frozen=True)
 class UserMessage(Message):
     """User message supporting text and multimodal content."""
 
@@ -467,7 +515,8 @@ class UserMessage(Message):
         super().__init__(role="user", content=content, name=name, **kwargs)
 
 
-@dataclass
+@_says_how
+@dataclass(frozen=True)
 class AssistantMessage(Message):
     """Assistant message in the conversation."""
 
@@ -477,7 +526,8 @@ class AssistantMessage(Message):
         super().__init__(role="assistant", content=content, name=name, **kwargs)
 
 
-@dataclass
+@_says_how
+@dataclass(frozen=True)
 class ToolMessage(Message):
     """Tool result message supporting multimodal outputs."""
 
@@ -543,6 +593,23 @@ def create_message(
             return ToolMessage(content, **kwargs)
         case _:
             return Message(role=role, content=content, **kwargs)
+
+
+def saved_message(row: dict[str, Any]) -> Message:
+    """The message of a saved ``row``: its wire form, with its metadata beside it."""
+    return create_message(
+        row.get("role", "user"),
+        normalize_content_parts(deepcopy(row.get("content", ""))),
+        name=row.get("name") or None,
+        tool_call_id=row.get("tool_call_id") or None,
+        tool_calls=deepcopy(row.get("tool_calls")) or None,
+        metadata=deepcopy(row.get("metadata")) or {},
+        extra_fields={
+            key: deepcopy(value)
+            for key, value in row.items()
+            if key not in _STANDARD_MESSAGE_KEYS and key != "metadata"
+        },
+    )
 
 
 def make_multimodal_content(

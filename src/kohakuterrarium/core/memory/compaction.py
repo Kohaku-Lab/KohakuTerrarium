@@ -1,7 +1,6 @@
 """Put the notes behind a compaction summary, and take them out again."""
 
 from collections.abc import Iterable, Mapping
-from copy import copy
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +14,7 @@ from kohakuterrarium.core.memory.render import (
 )
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.memory.where import shared_places
+from kohakuterrarium.llm.message import changed
 
 # Metadata of a summary message, and field of its event: characters added here.
 NOTES_CHARS = "notes_chars"
@@ -114,6 +114,4 @@ def _without(message: Any) -> Any:
     summary = without_block(content, added)
     if summary == content:
         return message
-    shorter = copy(message)
-    shorter.content = summary
-    return shorter
+    return changed(message, content=summary)

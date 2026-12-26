@@ -3,9 +3,9 @@
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import suppress
-from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
+from types import MappingProxyType
 from typing import Any
 from uuid import uuid4
 
@@ -29,8 +29,8 @@ from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.state import retarget_trigger
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    SavedConversations,
-    is_records_key,
+    forget_conversation,
+    is_checkpoint_key,
     saved_agents,
 )
 from kohakuterrarium.session.store.records.plugin_state import (
@@ -58,15 +58,17 @@ from kohakuterrarium.session.vault.io import (
 )
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
-    remap_checkpoint,
-    remap_messages,
-    remap_state,
+    remap_row,
 )
+from kohakuterrarium.session.store.records.run_facts import line_of, with_line
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.renames import renamed
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
 logger = get_logger(__name__)
+
+lines_of = deferred("kohakuterrarium.session.conversation.older.rows:lines_of")
 
 RENAMES_KEY = "channel_renames"
 # Tables with a copy rule of their own; every other one is copied key by key.
@@ -154,7 +156,7 @@ class RecordCopy:
         where = (src, dst, self._renames)
         parts: tuple[tuple[str, Callable[[], Any]], ...] = (
             ("plugin state", lambda: _copy_plugin_state(*where, names)),
-            ("agent state", lambda: _copy_state(*where, names, event_ids, duplicate)),
+            ("agent state", lambda: _copy_state(*where, names, duplicate)),
             ("conversations", lambda: _copy_conversations(*where, names, event_ids)),
             ("channel messages", self._channels.finish),
             ("sub-agent runs", lambda: _copy_subagents(*where, names)),
@@ -162,7 +164,6 @@ class RecordCopy:
             ("other tables", lambda: _copy_tables(*where, names)),
             ("artifacts", self._artifacts.finish),
         )
-        dst.checkpoints_replaced()
         failed = []
         for what, copy in parts:
             try:
@@ -214,7 +215,7 @@ def _agents(store: SessionStore, names: Iterable[str]) -> list[str]:
     found = [
         *names,
         *store.event_namespaces(),
-        *map(key_text, scan_keys(store.conversation)),
+        *saved_agents(store),
     ]
     return sorted(dict.fromkeys(found), key=len, reverse=True)
 
@@ -248,7 +249,7 @@ def _state_rows(
         key: None if key.startswith(_UNOWNED_PREFIXES) else _owner(key, agents)
         for key in map(key_text, scan_keys(store.state))
         if not key.startswith(PLUGIN_STATE_PREFIX)
-        and not is_records_key(key)
+        and not is_checkpoint_key(key)
         and not is_of_one_file(key)
     }
     return {
@@ -263,7 +264,6 @@ def _copy_state(
     dst: SessionStore,
     renames: Mapping[str, str],
     names: list[str],
-    event_ids: dict[str, EventIdMap],
     duplicate: bool,
 ) -> None:
     incoming = _state_rows(src, names)
@@ -294,9 +294,6 @@ def _copy_state(
             name, before, after = owner
             target = renamed(name, renames)
             key = f"{before}{target}{after}"
-            if not before:
-                ids = event_ids.get(name) or EventIdMap()
-                value = remap_state(after[1:], value, ids)
             if target != name and after == ":triggers" and isinstance(value, list):
                 value = [retarget_trigger(item, name, target) for item in value]
         elif key.startswith(STEP_PREFIX):
@@ -321,7 +318,7 @@ def _copy_conversations(
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
-    """Copy every checkpoint and the latest conversation; ``dst`` keeps its form."""
+    """Copy the rows of every conversation under their numbers."""
     present = set(saved_agents(dst))
     hidden = src.joined.hidden_names()
     for agent in saved_agents(src):
@@ -329,12 +326,10 @@ def _copy_conversations(
         if agent in hidden or (agent not in names and target in present):
             continue
         ids = event_ids.get(agent) or EventIdMap()
-        saved = SavedConversations.of(src, agent)
-        replace(
-            saved,
-            records=[remap_checkpoint(record, ids) for record in saved.records],
-            latest=remap_messages(saved.latest, ids),
-        ).write(dst, target)
+        forget_conversation(dst, target)
+        for number, row in reversed(list(lines_of(src, agent).heads(agent))):
+            if isinstance(row, dict):
+                dst.lines.copy(target, number, remap_row(row, ids))
 
 
 def _message_identity(row: Any) -> str:
@@ -420,8 +415,10 @@ def _warm_subagents(
     taken = {(r["parent"], r["name"], r["run"]) for r in dst.list_subagent_runs()}
     for row in src.list_subagent_runs():
         parent, run = renamed(row["parent"], renames), f"{row['name']}:{row['run']}"
-        if (parent, row["name"], row["run"]) not in taken:
-            _copy_run(src, f"{row['parent']}:{run}", dst, f"{parent}:{run}")
+        is_taken = (parent, row["name"], row["run"]) in taken
+        # One with a beginning of its creature waits for the rows of that.
+        if not is_taken and not src.run_lines.is_forked(line_of(row["meta"])):
+            _copy_run(src, f"{row['parent']}:{run}", dst, f"{parent}:{run}", renames)
             yield
 
 
@@ -439,8 +436,6 @@ def _copy_subagents(
         source = f"{row['parent']}:{name}:{run}"
         parent = renamed(row["parent"], renames)
         held = present.get((parent, name, run))
-        if held == row["meta"]:
-            continue
         if held is not None and not _same_run(held, row["meta"]):
             following = dst.next_subagent_run(parent, name)
             if live:
@@ -452,7 +447,7 @@ def _copy_subagents(
                 run = following
         elif held is not None and not live:
             continue
-        _copy_run(src, source, dst, f"{parent}:{name}:{run}")
+        _copy_run(src, source, dst, f"{parent}:{name}:{run}", renames)
     _copy_inherited_runs(src, dst, renames)
 
 
@@ -468,7 +463,7 @@ def _copy_inherited_runs(
             for run in range(end):
                 if dst.load_subagent_meta(target, role, run) is None:
                     where = f"{role}:{run}"
-                    _copy_run(src, f"{bud}:{where}", dst, f"{target}:{where}")
+                    _copy_run(src, f"{bud}:{where}", dst, f"{target}:{where}", renames)
 
 
 def _same_run(held: Any, incoming: Any) -> bool:
@@ -480,14 +475,34 @@ def _same_run(held: Any, incoming: Any) -> bool:
 
 
 def _copy_run(
-    src: SessionStore, source: str, dst: SessionStore, destination: str
+    src: SessionStore,
+    source: str,
+    dst: SessionStore,
+    destination: str,
+    renames: Mapping[str, str] = MappingProxyType({}),
 ) -> None:
-    rows = [
-        (f"{destination}:{part}", value)
+    """Copy what is known of a run, and what was said in it when that is another file."""
+    rows = {
+        f"{destination}:{part}": value
         for part in ("meta", "conversation")
         if (value := src.subagents.get(f"{source}:{part}")) is not None
-    ]
-    write_rows(dst.subagents, rows, what="sub-agent run")
+    }
+    meta, held = (
+        src.subagents.get(f"{source}:meta"),
+        dst.subagents.get(f"{destination}:meta"),
+    )
+    if src is not dst and (line := line_of(meta)):
+        known = line_of(held) if held and _same_run(held, meta) else ""
+        lines = dst.run_lines
+        into = lines.carry(
+            src.run_lines,
+            line,
+            known or lines.a_name_like(line),
+            lambda name: renamed(name, renames),
+        )
+        rows[f"{destination}:meta"] = with_line(meta, into)
+    if held is None or held != rows.get(f"{destination}:meta"):
+        write_rows(dst.subagents, rows.items(), what="sub-agent run")
 
 
 def _copy_jobs(src: SessionStore, dst: SessionStore) -> None:

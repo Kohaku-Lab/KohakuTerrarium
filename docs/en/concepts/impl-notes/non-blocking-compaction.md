@@ -70,9 +70,9 @@ Flow:
    the new summary in front of the current live zone. It does not wait for
    the current controller turn to end. A changed prefix aborts the attempt
    instead of overwriting newer history.
-6. The manager emits `compact_complete` and persists the compacted
-   checkpoint behind all session events that were queued before. Completion reports the in-memory
-   result, not a guarantee that persistence has finished.
+6. The manager emits `compact_complete`. The session records it behind all events that
+   were queued before, and then the conversation as it is now. Completion reports the
+   in-memory result, not a guarantee that persistence has finished.
 
 ### Asked from the cache, or from the text
 
@@ -147,8 +147,8 @@ is chronological: every summary in front of the message must match one
 older than the message. The messages up to the edited one are then taken from
 the conversation as it is.
 
-In every other case the framework rebuilds the messages from the last fitting
-checkpoint or from the event log: the message itself went into a summary, the
+In every other case the framework takes the messages from the session, as they stood
+when the message was first sent: the message itself went into a summary, the
 record is missing or not unique, or the message is on another branch. A summary
 that contains the edited message is never kept.
 
@@ -163,7 +163,7 @@ skipped. The task remains active through its post-completion work.
 
 `CompactManager.cancel()` cancels and waits for the task it observed. Its
 cleanup leaves a successor alone. It does not roll back an
-already-applied summary or promise to finish an interrupted checkpoint.
+already-applied summary.
 
 The `round` field is a successful-compaction ordinal, not a unique attempt
 ID: skipped attempts do not increment the counter, so a retry can use the

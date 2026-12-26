@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     encode_branch_view,
     selected_branch_view,
 )

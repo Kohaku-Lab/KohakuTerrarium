@@ -1,7 +1,5 @@
 """What a routed activity leaves in the log, and in the token counts beside it."""
 
-import json
-
 import pytest
 
 from kohakuterrarium.llm.cost import no_cost
@@ -441,7 +439,7 @@ class TestSubAgentRuns:
         log.tell(ended, "[explore] ended", job_id="agent_explore_1", result="found")
         for row in await log.rows("subagent_call", "subagent_result"):
             assert (row["llm_name"], row["model"]) == ("openai/worker", "gpt-worker")
-        said = json.loads(log.store.load_subagent_conversation("alice", "explore", 0))
+        said = log.store.load_subagent_conversation("alice", "explore", 0)
         assert [(m["role"], m["content"]) for m in said] == [
             ("user", "find x"),
             ("assistant", "found"),
@@ -452,9 +450,9 @@ class TestSubAgentRuns:
 
     async def test_a_run_its_manager_kept_is_left_alone(self, record):
         log = record()
-        whole = '{"messages":[{"role":"assistant","content":"full"}]}'
+        whole = [{"role": "assistant", "content": "full"}]
         meta = {"job_id": "agent_explore_1", "task": "find x", "success": True}
-        log.store.save_subagent("alice", "explore", 0, meta, conv_json=whole)
+        log.store.save_subagent("alice", "explore", 0, meta, messages=whole)
         log.tell("subagent_start", **self.STARTED)
         log.tell("subagent_done", **self.STARTED, result="found")
         await log.out.drain()

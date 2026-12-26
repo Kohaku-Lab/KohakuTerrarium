@@ -66,9 +66,8 @@ def _model_identifier(agent: Any) -> str:
 
 
 def _is_processing(agent: Any) -> bool:
-    """``True`` if the controller turn is in flight."""
-    task = getattr(agent, "_processing_task", None)
-    return task is not None and not task.done()
+    """``True`` if a turn is in flight."""
+    return bool(getattr(agent, "in_turn", False))
 
 
 def _pending_question(agent: Any) -> dict[str, Any] | None:

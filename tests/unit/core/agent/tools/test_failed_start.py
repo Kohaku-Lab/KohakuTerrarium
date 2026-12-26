@@ -155,7 +155,7 @@ async def test_a_turn_goes_on_with_the_reason_of_a_veto(
             turn = await agent.run("call", timeout=20)
             assert turn.ok and turn.text.strip().endswith("done")
             assert len(llm.call_log) == 2
-            assert not agent.controller.has_pending_events()
+            assert not agent.is_processing
             assert str(llm.call_log[1]).count(reason) == 1
             if native:
                 assert reason in _results(llm)["c1"]

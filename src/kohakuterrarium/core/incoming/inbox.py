@@ -1,21 +1,20 @@
-"""Unbounded single-consumer ingress queue for agent events.
-
-Queue claims are synchronous and therefore atomic on the event-loop thread.
-Enqueueing also wakes the parked consumer, while a pre-park recheck prevents
-lost wakeups. Awaited envelopes resolve when their consuming turn ends.
-"""
+"""What waits for an agent, and who waits for each event."""
 
 import asyncio
 import itertools
 import time
-from collections import deque
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+import karyo.creature.core as core
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.incoming.pending import pending_id_of
 from kohakuterrarium.llm.message import clean_content
+
+if TYPE_CHECKING:
+    from kohakuterrarium.core.loop.host import Loop
 
 
 @dataclass
@@ -31,21 +30,44 @@ class TurnOutcome:
     stopped: str = ""
 
 
-@dataclass
+@dataclass(eq=False)
 class EventEnvelope:
-    """Pair a queued event with optional completion and output capture state."""
+    """An event with who waits for the turn that takes it, and who listens to that.
+
+    ``number`` is its place among all others: the smaller one came first.
+    """
 
     event: TriggerEvent
     future: "asyncio.Future | None" = None
     capture: Any = None
+    # Nobody waits for it any more.
     withdrawn: bool = False
     # Opens the next turn by itself, before everything else that waits.
     alone: bool = False
-    number: int = field(default_factory=itertools.count(1).__next__)
+    # Joins a turn without opening one.
+    aside: bool = False
+    # The user stopped its turn before that could begin.
+    stopped: bool = False
+    # A turn has put it into the conversation.
+    told: bool = False
+    # A turn has it already, although it stands in the queue still.
+    taken: bool = False
+    # The creature tells itself something; nobody is shown that it waits.
+    internal: bool = False
+    number: float = field(default_factory=itertools.count(1).__next__)
     queued_at: float = field(default_factory=time.monotonic)
 
     def __post_init__(self) -> None:
         self.event.content = clean_content(self.event.content)
+
+    @property
+    def sender(self) -> tuple[str, str]:
+        return sender_key(self.event)
+
+    @property
+    def goes_first(self) -> bool:
+        """Whether the last answer is made anew by it, before all that waits."""
+        return bool((self.event.context or {}).get("rerun"))
 
     def resolve(
         self,
@@ -67,15 +89,6 @@ def keeps_own_turn(event: TriggerEvent) -> bool:
     return not event.stackable or bool((event.context or {}).get("await_turn"))
 
 
-def _by_age(envelopes: list[EventEnvelope]) -> deque[EventEnvelope]:
-    return deque(sorted(envelopes, key=lambda env: env.number))
-
-
-def _release(waiter: "asyncio.Future | None") -> None:
-    if waiter is not None and not waiter.done():
-        waiter.set_result(None)
-
-
 def sender_key(event: TriggerEvent) -> tuple[str, str]:
     """Identify who sent an event; events of one sender are taken in order."""
     ctx = event.context or {}
@@ -90,259 +103,129 @@ def sender_key(event: TriggerEvent) -> tuple[str, str]:
     return (event.type, str(ctx.get("trigger_id") or ctx.get("trigger") or ""))
 
 
+def _kind(event: TriggerEvent) -> str:
+    """What the loop does with an event of this kind when nobody says otherwise."""
+    if event.type == EventType.USER_INPUT:
+        return "person"
+    if event.type == EventType.STARTUP:
+        return "startup"
+    return "drive" if event.type.startswith("drive_") else "other"
+
+
 class EventInbox:
-    """The single infinite queue drained by the agent's one consumer."""
+    """What waits for the turns of one agent, in the queue of its :class:`Loop`."""
 
     def __init__(self) -> None:
-        self._dq: deque[EventEnvelope] = deque()
-        # What waits for the next turn without opening one.
-        self._aside: deque[EventEnvelope] = deque()
-        self._waiter: asyncio.Future | None = None
-        self._put_waiter: asyncio.Future | None = None
-        # Called after every change of what is queued.
-        self.on_change: Callable[[], None] | None = None
+        self._loop: "Loop | None" = None
+        # Hears when what an event says or who sent it is another now.
+        self.on_change: Callable[[], None] = lambda: None
+
+    def use(self, loop: "Loop") -> None:
+        """Wait in the queue of ``loop`` from now on."""
+        self._loop = loop
 
     def __bool__(self) -> bool:
         """Whether something waits that opens a turn."""
-        return bool(self._dq)
+        return len(self) > 0
 
     def __len__(self) -> int:
-        return len(self._dq)
-
-    def empty(self) -> bool:
-        return not self._dq
+        return sum(not env.aside for env in self.envelopes())
 
     def envelopes(self) -> tuple[EventEnvelope, ...]:
         """Every queued envelope, oldest first."""
-        found: list[EventEnvelope] = []
-        aside = deque(self._aside)
-        for env in self._dq:
-            while aside and aside[0].number < env.number:
-                found.append(aside.popleft())
-            found.append(env)
-        return (*found, *aside)
+        waiting = self._loop.waiting if self._loop is not None else ()
+        waiting = [env for env in waiting if not (env.taken or env.internal)]
+        return tuple(sorted(waiting, key=lambda env: env.number))
 
     @property
     def aside(self) -> tuple[EventEnvelope, ...]:
         """What waits until something else opens a turn."""
-        return tuple(self._aside)
+        return tuple(env for env in self.envelopes() if env.aside)
+
+    def put(self, env: EventEnvelope) -> None:
+        """Queue ``env``, which opens a turn unless it is set aside."""
+        event = env.event
+        self._loop.step(
+            core.Event(
+                event,
+                env.sender[1] or env.sender[0],
+                tag=env,
+                kind="other" if env.goes_first else _kind(event),
+                own_turn=keeps_own_turn(event),
+                wakes=not env.aside,
+            )
+        )
+
+    def put_in_front(self, env: EventEnvelope) -> None:
+        """Queue ``env`` as if it had come before all that waits."""
+        first = min((one.number for one in self.envelopes()), default=env.number)
+        env.number = min(env.number, first - 0.5)
+        self.put(env)
 
     def set_aside(self, pred: Callable[[TriggerEvent], bool]) -> None:
         """Have the queued events matching ``pred`` open no turn, but join the next one.
 
         An event that keeps its own turn stays as it is.
         """
-        aside = [
-            env for env in self._dq if pred(env.event) and not keeps_own_turn(env.event)
+        found = [
+            env
+            for env in self.envelopes()
+            if not env.aside and pred(env.event) and not keeps_own_turn(env.event)
         ]
-        if aside:
-            self._aside = _by_age([*self._aside, *aside])
-            self._leave_out(aside, only_ahead=True)
-
-    def put_aside(self, env: EventEnvelope) -> None:
-        """Queue what opens no turn; a turn that runs may take it at once."""
-        self._aside.append(env)
-        self._changed()
-        _release(self._put_waiter)
+        for env in found:
+            env.aside = True
+        self._loop.step(core.DontWakeFor(found))
 
     def bring_back(self, pred: Callable[[TriggerEvent], bool]) -> int:
         """Have what was set aside and matches ``pred`` open a turn; how many it is."""
-        found = [env for env in self._aside if pred(env.event)]
-        if not found:
-            return 0
-        ids = {id(env) for env in found}
-        self._aside = deque(env for env in self._aside if id(env) not in ids)
-        first = [self._dq.popleft()] if self.opens_own_turn() else []
-        self._dq = deque([*first, *_by_age([*self._dq, *found])])
-        self._changed()
-        self.wake()
+        found = [env for env in self.aside if pred(env.event)]
+        for env in found:
+            env.aside = False
+        if found:
+            self._loop.step(core.WakeFor(found))
         return len(found)
 
-    def take_aside(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
-        """Claim what was set aside and matches ``pred``, oldest first."""
-        taken = [env for env in self._aside if pred(env.event)]
-        if taken:
-            self._leave_out(taken)
-        return taken
-
-    def _leave_out(
-        self, gone: list[EventEnvelope], *, only_ahead: bool = False
-    ) -> None:
-        """Take the envelopes ``gone`` out of what is queued."""
-        ids = {id(env) for env in gone}
-        self._dq = deque(env for env in self._dq if id(env) not in ids)
-        if not only_ahead:
-            self._aside = deque(env for env in self._aside if id(env) not in ids)
-        self._changed()
-
-    def note_change(self) -> None:
-        """What is queued says something else now."""
-        self._changed()
-
-    def _changed(self) -> None:
-        if self.on_change is not None:
-            self.on_change()
-
-    def put(self, env: EventEnvelope) -> None:
-        """Append (never blocks) and wake a parked consumer."""
-        self._dq.append(env)
-        self._changed()
-        self.wake()
-
-    def put_front(self, envs: list[EventEnvelope]) -> None:
-        """Return claimed envelopes to the front without changing their order."""
-        for env in reversed(envs):
-            self._dq.appendleft(env)
-        self._changed()
-        self.wake()
-
-    def wake(self) -> None:
-        """Resolve the consumer's wake latch if it is parked."""
-        _release(self._waiter)
-        _release(self._put_waiter)
-
-    def drain_all(self) -> list[EventEnvelope]:
-        """Atomically claim every envelope that opens a turn; what is aside stays."""
-        items = list(self._dq)
-        self._dq.clear()
-        self._changed()
-        return items
-
-    def opens_own_turn(self) -> bool:
-        """Whether the oldest event keeps the next turn for itself."""
-        if not self._dq:
-            return False
-        return self._dq[0].alone or keeps_own_turn(self._dq[0].event)
-
-    def send_first(self, pending_id: str) -> bool:
-        """Have a waiting message open the next turn alone; the rest keeps its order.
-
-        False when it does not wait, or a rerun does, which goes before it.
-        """
-        if self.has_event(lambda event: bool((event.context or {}).get("rerun"))):
-            return False
-        for index, env in enumerate(self._dq):
-            if pending_id_of(env.event) == pending_id:
-                del self._dq[index]
-                env.alone = True
-                self._dq.appendleft(env)
-                self._changed()
-                return True
-        return False
-
-    @property
-    def goes_alone(self) -> str:
-        """The pending id of the message that opens the next turn alone, or ""."""
-        if not self._dq or not self._dq[0].alone:
-            return ""
-        return pending_id_of(self._dq[0].event) or ""
-
-    def claim_run(self) -> list[EventEnvelope]:
-        """Claim what the next turn opens with; the rest stays queued.
-
-        That is the oldest envelope alone when it keeps its own turn, otherwise
-        everything that can share a turn, with what was set aside.
-        """
-        if not self._dq:
-            return []
-        if self.opens_own_turn():
-            run = [self._dq.popleft()]
-            self._changed()
-            return run
-        return self.drain_foldable()
-
-    def drain_foldable(
-        self,
-        *,
-        queued_before: float | None = None,
-        after: int = 0,
-        aside_alone: bool = True,
-    ) -> list[EventEnvelope]:
-        """Claim every envelope that may join a turn, oldest first.
-
-        An event that keeps its own turn stays, and so does everything its
-        sender queued after it. A rerun stays with everything behind it, and
-        ``queued_before`` leaves what arrived later than that moment, ``after``
-        what was made before the envelope of that number. Without ``aside_alone``
-        nothing is taken when all of it was set aside.
-        """
-        taken: list[EventEnvelope] = []
-        held: set[tuple[str, str]] = set()
-        closed = False
-        for env in self.envelopes():
-            event = env.event
-            closed = closed or bool((event.context or {}).get("rerun"))
-            if queued_before is not None and env.queued_at > queued_before:
-                closed = True
-            sender = sender_key(event)
-            if keeps_own_turn(event) or env.number < after:
-                held.add(sender)
-            if not closed and sender not in held:
-                taken.append(env)
-        if not aside_alone and {id(e) for e in taken} <= {id(e) for e in self._aside}:
-            return []
-        if taken:
-            self._leave_out(taken)
-        return taken
-
-    async def wait_nonempty(self) -> None:
-        """Park until enqueueing wakes the consumer.
-
-        Rechecking before latch creation closes the race between the caller's
-        emptiness check and parking.
-        """
-        if self._dq:
-            return
-        loop = asyncio.get_running_loop()
-        self._waiter = loop.create_future()
-        try:
-            await self._waiter
-        finally:
-            self._waiter = None
-
     def has_event(self, pred: Callable[[TriggerEvent], bool]) -> bool:
-        """Return whether any queued event matches ``pred``."""
-        return any(pred(env.event) for env in self._dq)
+        """Whether an event waits that opens a turn and matches ``pred``."""
+        return any(not env.aside and pred(env.event) for env in self.envelopes())
 
-    def wait_put(self) -> Coroutine[Any, Any, None]:
-        """Return a wait for the NEXT enqueue; queued residents do not satisfy it.
-
-        ``wait_nonempty`` observes residency (the consumer's idle park);
-        this observes arrival — a mid-turn waiter can react to new events
-        without spinning on ones already queued behind the active turn.
-        Every enqueue after this call counts, also one before the first await.
-        """
-        waiter = asyncio.get_running_loop().create_future()
-        self._put_waiter = waiter
-        return self._until_put(waiter)
-
-    async def _until_put(self, waiter: asyncio.Future) -> None:
-        try:
-            await waiter
-        finally:
-            if self._put_waiter is waiter:
-                self._put_waiter = None
+    def find(self, pending_id: str) -> EventEnvelope | None:
+        """The queued message with this id."""
+        found = (e for e in self.envelopes() if pending_id_of(e.event) == pending_id)
+        return next(found, None)
 
     def edit(self, pending_id: str, content: Any) -> bool:
-        """Rewrite a still-unclaimed event's content by pending id."""
-        for env in self.envelopes():
-            if pending_id_of(env.event) == pending_id:
-                env.event.content = clean_content(content)
-                self._changed()
-                return True
-        return False
+        """Rewrite a queued event's content by its pending id."""
+        env = self.find(pending_id)
+        if env is not None:
+            env.event.content = clean_content(content)
+            self.on_change()
+        return env is not None
 
-    def withdraw(self, target: EventEnvelope) -> None:
-        """Remove this envelope by identity if it is still queued."""
-        if any(env is target for env in self.envelopes()):
-            self._leave_out([target])
+    def remove_where(
+        self, pred: Callable[[TriggerEvent], bool], status: str = "rejected"
+    ) -> list[EventEnvelope]:
+        """Drop the envelopes whose events match ``pred``, and tell who waits for them
+        ``status``."""
+        found = [env for env in self.envelopes() if pred(env.event)]
+        self.drop(found, status)
+        return found
 
-    def remove_where(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
-        """Remove and return envelopes whose events match ``pred``.
+    def drop(self, envelopes: Iterable[EventEnvelope], status: str) -> None:
+        for env in envelopes:
+            env.resolve(status)
+            self._loop.step(core.DropEvent(env))
 
-        The caller resolves them, for it knows what their removal means.
-        """
-        removed = [env for env in self.envelopes() if pred(env.event)]
-        if removed:
-            self._leave_out(removed)
-        return removed
+    def take_out(self, envelopes: Iterable[EventEnvelope]) -> None:
+        """Queue these no longer: a turn has them, and tells who waits for them."""
+        for env in envelopes:
+            self._loop.step(core.DropEvent(env))
+
+    def close(self) -> None:
+        """Turn away what waits; what was set aside is read after the next start."""
+        for env in self.aside:
+            env.resolve("rejected")
+        self.drop([env for env in self.envelopes() if not env.aside], "rejected")
+
+
+__all__ = ["EventEnvelope", "EventInbox", "TurnOutcome", "keeps_own_turn", "sender_key"]

@@ -6,8 +6,6 @@ import types
 import pytest
 
 from kohakuterrarium.core.compact import manager as compact_manager
-from kohakuterrarium.core.compact import round as compact_round
-from kohakuterrarium.core.compact import splice as compact_splice
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.compact.window import (
     answer_room,
@@ -44,7 +42,10 @@ def _host(turns=6, chars=3500):
     for index in range(turns):
         conv.append("user", f"u{index} " + "x" * chars)
         conv.append("assistant", f"a{index}")
-    host = types.SimpleNamespace(conversation=conv, registry=Registry())
+    host = types.SimpleNamespace(
+        conversation=conv, registry=Registry(), answer_stands=asyncio.Event()
+    )
+    host.answer_stands.set()
 
     async def request_messages():
         messages = conv.to_messages(slips=True)
@@ -215,7 +216,7 @@ class TestEnsureFits:
     async def test_usage_of_a_replaced_history_does_not_disable_the_target(self):
         host = _host()
         _measure(host, 1_000_000)
-        host.conversation._messages.pop(1)
+        host.conversation.rebuild([0, *range(2, len(host.conversation))])
         await _manager(host, _Summarizer(), keep_recent_turns=5).ensure_fits()
         assert request_tokens(host) <= 4000
 
@@ -278,7 +279,6 @@ class _Steps:
         self._ticking = asyncio.create_task(self._tick())
         for name in ("request_tokens", "select_compact_boundary"):
             self._watch(monkeypatch, compact_manager, name)
-        self._watch(monkeypatch, compact_round, "detached_copies")
 
     async def _tick(self):
         while True:
@@ -306,7 +306,6 @@ class TestFitLeavesTheLoopRoom:
         assert names == [
             "request_tokens",
             "select_compact_boundary",
-            "detached_copies",
             "request_tokens",
         ]
         runs = [timer_runs for _, timer_runs in steps.taken]
@@ -322,49 +321,3 @@ class TestFitLeavesTheLoopRoom:
         await fit
         assert llm.calls == 1
         assert request_tokens(host) <= 4000
-
-
-class TestCopyInSlices:
-    """What a compaction covers is copied a slice at a time, the loop running between."""
-
-    @pytest.fixture
-    def on_slice(self, monkeypatch):
-        """Call the returned list's functions, one after each copied slice."""
-        monkeypatch.setattr(compact_splice, "_COPY_SLICE", 2)
-        copy, actions, sizes = compact_splice.deepcopy, [], []
-
-        def copied(messages):
-            result = copy(messages)
-            sizes.append(len(messages))
-            if actions:
-                asyncio.get_running_loop().call_soon(actions.pop(0))
-            return result
-
-        monkeypatch.setattr(compact_splice, "deepcopy", copied)
-        return actions, sizes
-
-    async def test_the_loop_runs_after_every_slice(self, on_slice):
-        actions, sizes = on_slice
-        ran = []
-        actions += [lambda: ran.append(len(sizes))] * 3
-        messages = _host(turns=2).conversation.get_messages()
-        copies = await compact_splice.detached_copies(messages)
-        assert (sizes, ran) == ([2, 2, 1], [1, 2, 3])
-        assert copies == messages
-        assert all(copy is not live for copy, live in zip(copies, messages))
-
-    @pytest.mark.parametrize(("edited", "applied"), [(1, False), (6, True)])
-    async def test_an_edit_while_copying_never_disagrees_with_the_summary(
-        self, on_slice, edited, applied
-    ):
-        actions, _ = on_slice
-        host, llm = _host(), _Summarizer()
-        message = host.conversation.get_messages()[edited]
-        actions.append(lambda: setattr(message, "content", "EDITED"))
-        manager = _manager(host, llm)
-        assert manager.trigger_compact()
-        await manager.wait_for_current()
-        assert llm.calls == 1
-        messages = host.conversation.get_messages()
-        assert ("compact_summary" in messages[1].metadata) is applied
-        assert (message in messages) is not applied

@@ -16,7 +16,10 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, OtherVersionError
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils import former
 
 HERE = Path(__file__).parent
@@ -148,3 +151,60 @@ def test_what_does_not_load_names_the_place_of_today(line, tmp_path):
     (tmp_path / "part.py").write_text(f"{line}\nclass Part: ...\n", encoding="utf-8")
     with pytest.raises(OtherVersionError, match=f"which is {re.escape(GONE[line])} in"):
         ModuleLoader(tmp_path).load_class("part.py", "Part")
+
+
+def _metadata(event):
+    return getattr(event, "metadata", None) or {}
+
+
+HOOK = """
+from kohakuterrarium.modules.plugin.base import BasePlugin
+
+class Mine(BasePlugin):
+    name = "mine"
+    async def pre_llm_call(self, messages, **kwargs):
+        from kohakuterrarium.{} import {}
+"""
+
+
+@pytest.mark.parametrize(
+    ("module", "name", "tells"),
+    [
+        (
+            "core.conversation.sanitize",
+            "prune_orphan_tool_pairs",
+            "core.conversation.sanitize, which this KohakuTerrarium does not have",
+        ),
+        (
+            "utils.async_utils",
+            "to_thread",
+            "utils.async_utils.to_thread, which is asyncio.to_thread in this "
+            "KohakuTerrarium",
+        ),
+    ],
+)
+async def test_a_hook_that_imports_what_is_gone_is_told_in_a_sentence(
+    module, name, tells, tmp_path, caplog
+):
+    (tmp_path / "mine.py").write_text(HOOK.format(module, name), encoding="utf-8")
+    plugin = ModuleLoader(tmp_path).load_class("mine.py", "Mine")()
+    agent = await Agent.build(
+        AgentConfig(name="a"),
+        llm=ScriptedLLM(["an answer"]),
+        io="headless",
+        plugins=[plugin],
+        pwd=str(tmp_path),
+    )
+    await agent.start()
+    try:
+        events = [event async for event in agent.run_stream("hello")]
+    finally:
+        await agent.stop()
+    assert events[-1].result.text == "an answer"
+    shown = [e.metadata["note"] for e in events if "note" in _metadata(e)]
+    said = f"mine.py is written for an older KohakuTerrarium: it uses kohakuterrarium.{tells}"
+    [told] = {note["error"]: note for note in shown if "error" in note}.values()
+    assert told["error"] == said
+    assert set(told["said"]) >= {"zh-TW", "zh-CN", "ja", "ko", "de"}
+    logged = [one for one in caplog.records if one.message == "Plugin hook failed"]
+    assert logged and not any(one.exc_info for one in logged)

@@ -1,6 +1,5 @@
 """Session-summary titles for persisted user-audience side conversations."""
 
-import json
 from collections.abc import Callable
 from typing import Any
 
@@ -12,11 +11,10 @@ from kohakuterrarium.studio.sessions.summary.writer import TURN, compose, is_due
 _PRIVATE_INSTRUCTIONS = "[Private context fork instructions]"
 
 
-def side_messages(raw: str, inherited: Any) -> list[dict]:
+def side_messages(messages: list[dict], inherited: Any) -> list[dict]:
     """Only side-thread messages, excluding inherited context and fork instructions."""
     if isinstance(inherited, bool) or not isinstance(inherited, int) or inherited < 0:
         return []
-    messages = json.loads(raw).get("messages", [])
     return [
         message
         for message in messages[inherited:]
@@ -37,7 +35,8 @@ def _current(meta: dict) -> dict:
     }
 
 
-def _load(store: Any, parent: str, event: dict) -> tuple[dict, str] | None:
+def _load(store: Any, parent: str, event: dict) -> tuple[dict, list] | None:
+    """What is known of a side conversation that is over, and what was said in it."""
     meta = store.load_subagent_meta(parent, event["name"], event["run"])
     if (
         not meta
@@ -47,15 +46,16 @@ def _load(store: Any, parent: str, event: dict) -> tuple[dict, str] | None:
         or meta.get("status") == "running"
     ):
         return None
-    raw = store.load_subagent_conversation(parent, event["name"], event["run"])
-    return (meta, raw) if raw else None
+    known, said = store.load_subagent_run(parent, event["name"], event["run"])
+    own = side_messages(said or [], known.get("inherited_message_count"))
+    return (meta, own) if said else None
 
 
 def _write(
     store: Any,
     parent: str,
     event: dict,
-    snapshot: tuple[dict, str],
+    snapshot: tuple[dict, list],
     text: str,
     source: str,
     configured: str,
@@ -64,10 +64,10 @@ def _write(
     latest = _load(store, parent, event)
     if latest is None:
         return None
-    meta, raw = latest
-    previous, previous_raw = snapshot
+    meta, said = latest
+    previous, previously_said = snapshot
     if (
-        raw != previous_raw
+        said != previously_said
         or meta.get("inherited_message_count")
         != previous.get("inherited_message_count")
         or (text and not should_replace(_current(meta), source, configured))
@@ -95,13 +95,12 @@ async def summarize_side(
     snapshot = await store.run(_load, store, parent, event)
     if snapshot is None:
         return None
-    meta, raw = snapshot
+    meta, messages = snapshot
     current = _current(meta)
     if meta.get("title_source") == USER or not is_due(
         current, event.get("side_turn", 1), settings.every_n_turns, TURN
     ):
         return None
-    messages = side_messages(raw, meta.get("inherited_message_count"))
     if not messages:
         return None
     text, source = await compose(

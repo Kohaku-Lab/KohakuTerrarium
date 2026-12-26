@@ -2,14 +2,11 @@
 
 from collections.abc import Iterable
 from pathlib import Path
-from tempfile import SpooledTemporaryFile
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.subagents import RunKey
-
-# A larger conversation goes by way of a file on the disk.
-_IN_MEMORY = 1024 * 1024
+from kohakuterrarium.session.store.records.run_facts import RunKey, line_of, with_line
 
 
 class RunsHeld:
@@ -20,8 +17,8 @@ class RunsHeld:
         self._times: set[tuple[str, str, Any]] = set()
         for key, meta in metas:
             meta = meta if isinstance(meta, dict) else {}
-            if job := meta.get("job_id"):
-                self._jobs.add(str(job))
+            if job := line_of(meta):
+                self._jobs.add(job)
             self._times.add((key.parent, key.name, meta.get("ts")))
 
     @classmethod
@@ -47,9 +44,12 @@ def bring_runs(store: SessionStore, path: str | Path) -> bool:
         held, added = RunsHeld.of(store), False
         for key, meta in source.subagent_metas(source.subagent_keys()).items():
             if isinstance(meta, dict) and not held.has(
-                key, meta.get("job_id"), meta.get("ts")
+                key, line_of(meta), meta.get("ts")
             ):
-                _copy(source, key, meta, store, store.free_subagent_run(*key[:2]))
+                with store.as_one():
+                    line = _bring_said(source, key, meta, store)
+                    to = store.free_subagent_run(*key[:2])
+                    store.keep_subagent(to, with_line(meta, line) if line else meta)
                 added = True
         return added
     finally:
@@ -62,24 +62,20 @@ def make_room(store: SessionStore, key: RunKey, meta: dict[str, Any]) -> None:
     if not isinstance(held, dict):
         return
     if held.get("job_id") and meta.get("job_id") not in (None, held["job_id"]):
-        _copy(store, key, held, store, store.free_subagent_run(*key[:2]))
+        store.keep_subagent(store.free_subagent_run(*key[:2]), held)
 
 
-def _copy(
-    source: SessionStore,
-    key: RunKey,
-    meta: dict[str, Any],
-    into: SessionStore,
-    to: RunKey,
-) -> None:
-    said = f"{key.prefix}:conversation"
-    with SpooledTemporaryFile(max_size=_IN_MEMORY) as talk:
-        if not source.subagents.exists(said):
-            into.keep_subagent(to, meta)
-            return
-        source.subagents.get_to_file(said, talk)
-        talk.seek(0)
-        into.keep_subagent(to, meta, talk)
+def _bring_said(
+    source: SessionStore, key: RunKey, meta: dict[str, Any], store: SessionStore
+) -> str:
+    """Take over what was said in a run; the name of its rows here, if there are any."""
+    lines, line = store.run_lines, line_of(meta) or f"{key.name}_{uuid4().hex}"
+    line = lines.carry(source.run_lines, line, lines.a_name_like(line))
+    if not lines.last(line):
+        if not (said := source.load_subagent_conversation(*key)):
+            return ""
+        lines.follow(line, said)
+    return line
 
 
 __all__ = ["RunsHeld", "bring_runs", "make_room"]

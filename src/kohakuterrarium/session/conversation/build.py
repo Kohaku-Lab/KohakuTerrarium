@@ -5,7 +5,8 @@ facade stays under the source-file size guard.
 """
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.sanitize import normalize_tool_names
+from kohakuterrarium.core.conversation.mend import normalize_tool_names
+from kohakuterrarium.llm.message import Message, saved_message
 
 
 def build_conversation(messages: list[dict]) -> Conversation:
@@ -15,36 +16,22 @@ def build_conversation(messages: list[dict]) -> Conversation:
     (reasoning_content / reasoning_details / _kt_anthropic_content) are
     retained when present.
     """
-    conv = Conversation()
     # Skip malformed persisted entries before repairing legacy tool labels.
-    for msg in normalize_tool_names([m for m in messages if isinstance(m, dict)]):
-        role = msg.get("role", "user")
-        content = msg.get("content", "")
-        kwargs = {}
-        if msg.get("tool_calls"):
-            kwargs["tool_calls"] = msg["tool_calls"]
-        if msg.get("tool_call_id"):
-            kwargs["tool_call_id"] = msg["tool_call_id"]
-        if msg.get("name"):
-            kwargs["name"] = msg["name"]
-        if msg.get("metadata"):
-            kwargs["metadata"] = msg["metadata"]
-        extra_fields = {
-            key: value
-            for key, value in msg.items()
-            if key
-            not in {
-                "role",
-                "content",
-                "tool_calls",
-                "tool_call_id",
-                "name",
-                "metadata",
-            }
-        }
-        if extra_fields:
-            kwargs["extra_fields"] = extra_fields
-        conv.append(role, content, **kwargs)
-    # Preserve a trailing in-flight call while removing stale orphaned fragments.
-    conv.prune_orphan_tool_pairs(preserve_pending_tail=True)
-    return conv
+    rows = normalize_tool_names([m for m in messages if isinstance(m, dict)])
+    return Conversation.of([saved_message(row) for row in rows])
+
+
+def goes_on_from(conversation: Conversation, line: dict) -> None:
+    """Note which of the messages of ``conversation`` the session has.
+
+    It was built of the messages of ``line``, as :class:`SavedLines` gives it.
+    """
+    number, count = line["origin"]
+    messages = conversation.get_messages()
+    if len(messages) == len(line["messages"]):
+        others = {at: Message("user", "") for at in line.get("changed", ())}
+        known = [others.get(at, one) for at, one in enumerate(messages[:count])]
+        conversation.origin = known, number
+
+
+__all__ = ["build_conversation", "goes_on_from"]

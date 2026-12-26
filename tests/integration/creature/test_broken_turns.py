@@ -17,6 +17,7 @@ import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.agent.tools import dispatch
+from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import FilePart, TextPart
@@ -301,6 +302,117 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     calls = str([message.get("tool_calls") for message in sent])
     assert told.count("echo:A") == 1 and told.count("CHILD SAID") == 1, sent
     assert "look around" in (calls if tool_format == "native" else told + calls)
+
+
+async def test_a_message_that_cannot_be_written_ends_its_turn_and_is_kept(
+    tmp_path, monkeypatch
+):
+    """Whatever breaks there, the turn does not stand still for ever."""
+    llm = ScriptedLLM(["One.", "Three."])
+    write, broken = Controller.messages_of, ["two"]
+
+    def breaks_once(self, events, *args, **kwargs):
+        if broken and [event.content for event in events] == broken:
+            broken.clear()
+            raise RuntimeError("cannot be written")
+        return write(self, events, *args, **kwargs)
+
+    monkeypatch.setattr(Controller, "messages_of", breaks_once)
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            _write_config(tmp_path), pwd=str(tmp_path), llm=llm
+        )
+        await creature.agent.run("one", timeout=20)
+        ended = await creature.agent.run("two", timeout=20, raise_on_error=False)
+        assert "cannot be written" in ended.error
+        assert (await creature.agent.run("three", timeout=20)).text == "Three."
+    said = [m["content"] for m in llm.call_log[-1] if m["role"] == "user"]
+    assert said == ["one", "two", "three"]
+
+
+class _Forking(ScriptedLLM):
+    """A model whose side conversations answer from a script of their own."""
+
+    def __init__(self, script, side):
+        super().__init__(script)
+        self.side = ScriptedLLM(side)
+
+    def fork(self):
+        return self.side
+
+
+async def test_after_a_kill_what_the_user_said_to_a_sub_agent_and_beside_is_there(
+    tmp_path, monkeypatch
+):
+    """The process is killed as soon as the words are taken, in a tool of the sub-agent
+    and before the side conversation answers."""
+    monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 60)
+    asked = asyncio.Event()
+
+    @kt_tool
+    async def dig() -> str:
+        """Dig."""
+        asked.set()
+        await asyncio.sleep(60)
+        return "never"
+
+    config = _write_config(tmp_path, tool_format="native")
+    script = [
+        "It is about bees.",
+        ScriptEntry(
+            "", calls=[("helper", {"task": "look", "run_in_background": True})]
+        ),
+        "Meanwhile.",
+    ]
+    digs = ScriptEntry("", calls=[("dig", {})], match="look")
+    slow = ScriptEntry("x" * 4000, delay_per_chunk=0.05)
+    llm = _Forking(script, [digs, "Wax, mostly.", slow])
+    copy = tmp_path / "copy"
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        agent, runs = creature.agent, creature.agent.subagent_manager
+        agent.add_tool(dig)
+        agent.add_subagent(
+            SubAgentConfig(
+                name="helper",
+                description="Helps.",
+                system_prompt="Help.",
+                tools=["dig"],
+            )
+        )
+        await agent.run("what is this", timeout=60)
+        side = await runs.start_side("made of what?")
+        await runs.wait_for(side)
+        turn = asyncio.create_task(agent.run("go", timeout=60))
+        await asyncio.wait_for(asked.wait(), 30)
+        [job] = [one for one in runs.get_running_jobs() if one.job_id != side]
+        assert await runs.send_to_subagent("dig deeper", job_id=job.job_id)
+        await runs.continue_side(side, "who says so?")
+        copy_of_live(tmp_path / "sessions", copy)
+        agent.interrupt()
+        await runs.cancel_all()
+        await turn
+
+    [saved] = copy.glob("*.kohakutr")
+    again = _Forking(["unused"], ["The bees."])
+    async with await Terrarium.resume(
+        str(saved), pwd=str(tmp_path), llm=again
+    ) as engine:
+        service = LocalTerrariumService(engine)
+        [creature] = engine.list_creatures()
+        dug = await service.read_subagent_conversation(
+            creature.creature_id, job_id=job.job_id
+        )
+        _check_strictly(dug["messages"])
+        assert dug["messages"][-1]["content"] == "dig deeper"
+        assert "never" not in str(dug["messages"])
+        runs = creature.agent.subagent_manager
+        await runs.continue_side(side, "and now?")
+        await runs.wait_for(side)
+    sent = [message["content"] for message in again.side.call_log[-1]]
+    at = sent.index("made of what?")
+    assert sent[1:3] == ["what is this", "It is about bees."]
+    assert sent[at:] == ["made of what?", "Wax, mostly.", "who says so?", "and now?"]
 
 
 class _StopsAtOpening(BasePlugin):
@@ -671,7 +783,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await stopped_in_a_deaf_tool("tenth")
         held = send(agent.run("held up", raise_on_error=False))
         await asyncio.sleep(0)
-        await wait_until(agent._event_inbox.empty, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
         agent.interrupt()
         assert (await asyncio.wait_for(held, 10)).status == "interrupted"
 
@@ -680,7 +792,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         output.breaks_at = "start"
         tick = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tick")))
         await asyncio.sleep(0)
-        await wait_until(agent._event_inbox.empty, timeout=10)
+        await wait_until(lambda: agent.has_pending_mid_turn_inputs, timeout=10)
         tock = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tock")))
         await asyncio.wait_for(asyncio.gather(tick, tock), 10)
         release.set()

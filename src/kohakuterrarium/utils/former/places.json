@@ -99,7 +99,7 @@
     "core.agent.turn.budget_recovery": "core.recovery.budget",
     "core.conversation.continuation": "session.conversation.continuation",
     "core.conversation.media": "session.conversation.media",
-    "core.conversation.snapshot": "session.conversation.snapshot",
+    "core.conversation.snapshot": "session.conversation.older.checkpoint",
     "core.conversation.source": "session.conversation.source",
     "core.event_inbox": "core.incoming.inbox",
     "core.mcp_registry": "core.config.mcp_servers",
@@ -127,8 +127,8 @@
     "session.memory.navigation": "session.search.navigation",
     "session.memory.rebuild": "session.search.rebuild",
     "session.memory.resources": "session.search.resources",
+    "session.resume.branch": "session.conversation.older.tagging",
     "session.resume.build": "session.conversation.build",
-    "session.resume.checkpoint": "session.output.checkpoint",
     "session.resume.target": "session.readonly.target",
     "session.store.records.artifacts": "llm.media.stored",
     "session.store.records.snapshot": "session.store.records.conversation.snapshot",
@@ -384,6 +384,11 @@
     "cli.version": {
       "format_version_report": "cli.install.told"
     },
+    "core.agent.history.message_history": {
+      "include_settled_tool_results": "session.history.settled",
+      "replay_with_settled_tools": "session.history.settled",
+      "snapshot_needs_settled_tool_replay": "session.history.settled"
+    },
     "core.agent.tools.enablement": {
       "FRAMEWORK_TOOL_EFFECTS": "core.tools.switch"
     },
@@ -391,8 +396,16 @@
       "DEFAULT_MAX_TOKENS": "core.compact.config",
       "MAX_SUMMARY_SPLITS": "core.compact.writing"
     },
+    "core.conversation.continuation": {
+      "branch_view_state_key": "session.conversation.chosen",
+      "encode_branch_view": "session.conversation.chosen",
+      "normalize_branch_view": "session.conversation.chosen"
+    },
     "core.conversation.settled_refresh": {
       "prepare_mutation_prefix": "session.conversation.settled_refresh"
+    },
+    "core.conversation.snapshot": {
+      "replayed_compact_state": "session.conversation.replayed"
     },
     "llm.anthropic.format": {
       "CLAUDE_MODEL_RE": "llm.anthropic.models",

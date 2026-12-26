@@ -31,7 +31,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from kohakuvault import KVault
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
@@ -52,7 +51,6 @@ from kohakuterrarium.session.errors import (
     ForkNotStableError,
     NotAttachedError,
 )
-from kohakuterrarium.session.history import replay as _history_mod
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
@@ -67,7 +65,6 @@ from kohakuterrarium.session.pearls.read import (
     version_content,
 )
 from kohakuterrarium.session.pearls.record import new_version, publish_version
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
 from kohakuterrarium.session.session import Session
 from kohakuterrarium.session.store import SessionStore
@@ -76,8 +73,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.builtins.outputs.none import NoneOutput
-from kohakuterrarium.session.conversation import message_history as _message_history_mod
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     persist_branch_view,
     selected_branch_view,
 )
@@ -111,7 +107,6 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
-from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_frame
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -123,10 +118,8 @@ from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     detect_format_version,
 )
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    SavedConversations,
-)
+from tests.helpers.sessions.older_conversations import save_checkpoint, save_whole
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -342,9 +335,23 @@ async def _answer_a_tool_turn_again(path, tool_format):
         if change is not None:
             store = SessionStore(path)
             try:
-                conversations = SavedConversations.of(store, "plain")
-                change(conversations.records[-1])
-                conversations.write(store, "plain")
+                _, row = next(store.lines.heads("plain"))
+                messages = store.load_conversation("plain")
+                record = {**row, "messages": messages}
+                change(record)
+                *parents, (turn, branch) = record["path"]
+                store.lines.remove("plain")
+                save_checkpoint(
+                    store,
+                    "plain",
+                    record["messages"],
+                    branch={
+                        "turn_index": turn,
+                        "branch_id": branch,
+                        "parent_branch_path": parents,
+                    },
+                    watermark=store.max_event_id("plain"),
+                )
             finally:
                 store.close(update_status=False)
         agent, store = await reopen()
@@ -749,7 +756,7 @@ class TestSessionIntegration:
             name="research",
             run=run,
             meta={"task": "dig into auth", "success": True, "turns": 2},
-            conv_json='[{"role": "user", "content": "dig"}]',
+            messages=[{"role": "user", "content": "dig"}],
         )
         assert store.next_subagent_run("scribe", "research") == 2
 
@@ -1082,7 +1089,7 @@ class TestSessionIntegration:
             sa_meta = reopened.load_subagent_meta("scribe", "research", 1)
             assert sa_meta["success"] is True
             sa_conv = reopened.load_subagent_conversation("scribe", "research", 1)
-            assert "dig" in sa_conv
+            assert sa_conv == [{"role": "user", "content": "dig"}]
             assert reopened.load_subagent_meta("scribe", "research", 9) is None
         finally:
             reopened.close()
@@ -1228,8 +1235,8 @@ class TestSessionIntegration:
                 }
             )
             # Saved before checkpoints were ever recorded.
-            legacy.conversation.delete("scribe")
-            legacy.conversation["scribe"] = legacy_messages
+            legacy.lines.remove("scribe")
+            save_whole(legacy, "scribe", legacy_messages)
             legacy.state["scribe:snapshot_event_id"] = legacy.max_event_id("scribe")
             legacy.append_event(
                 "scribe",
@@ -1354,8 +1361,10 @@ class TestSessionIntegration:
                 parent_branch_path=[(1, 1), (2, 1)],
             )
             snapshot = fallback.load_conversation("scribe")
-            fallback.save_conversation("scribe", snapshot)
-            fallback.save_branch_snapshot(
+            # As an earlier KT saved it, and on a branch that there is not.
+            fallback.lines.remove("scribe")
+            save_checkpoint(
+                fallback,
                 "scribe",
                 snapshot,
                 branch={
@@ -1368,22 +1377,6 @@ class TestSessionIntegration:
             expected_pending = fallback.get_resumable_events("scribe")
         finally:
             fallback.close(update_status=False)
-        replay_counts = []
-        replay_indexes = []
-        replaying = False
-        replay = _resume_branch_mod.replay_with_settled_tools
-
-        def observe_replay(events, **kwargs):
-            nonlocal replaying
-            replay_counts.append(len(events))
-            replaying = True
-            try:
-                return replay(events, **kwargs)
-            finally:
-                replaying = False
-
-        log_indexes = []
-        index = _history_mod.index_parent_paths
         log_reads = []
         get_events = SessionStore.get_events
 
@@ -1392,27 +1385,12 @@ class TestSessionIntegration:
                 log_reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
-        def observe_index(events):
-            if replaying:
-                replay_indexes.append(tuple(map(id, events)))
-            else:
-                log_indexes.append([event.get("event_id") for event in events])
-            return index(events)
-
         with monkeypatch.context() as tracing:
-            tracing.setattr(
-                _resume_branch_mod, "replay_with_settled_tools", observe_replay
-            )
-            tracing.setattr(_resume_mod, "index_parent_paths", observe_index)
-            tracing.setattr(_resume_branch_mod, "index_parent_paths", observe_index)
-            tracing.setattr(_history_mod, "index_parent_paths", observe_index)
-            tracing.setattr(_message_history_mod, "index_parent_paths", observe_index)
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
             # The image check and the restore share one read of the log.
             assert log_reads == ["scribe"]
-            raw = fallback_store.get_events("scribe")
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1438,11 +1416,6 @@ class TestSessionIntegration:
                 t["trigger_id"] for t in fallback_agent._pending_resume_triggers
             ] == [t2_id]
             assert fallback_agent._pending_resume_events == expected_pending
-            assert replay_counts == [len(raw)]
-            assert len(replay_indexes) == 2
-            assert replay_indexes[0] != replay_indexes[1]
-            assert log_indexes[0] == [event["event_id"] for event in raw]
-            assert len(log_indexes) == 2
             continuation_llm = ScriptedLLM(["continued after recovery"])
             fallback_agent.llm = fallback_agent.controller.llm = continuation_llm
             result = await fallback_agent.run("continue recovered history")
@@ -1640,109 +1613,45 @@ class TestSessionIntegration:
                 assert native_pair[1]["tool_call_id"] == "echo-1"
                 assert "echoed: retained result" in native_pair[1]["content"]
             expected_context = initial_context
-            # Opening a file reads the last event, for its id.
-            historical_keys = {
-                f"plain:e{index:06d}"
-                for index in range(clean_store._event_seq["plain"] - 1)
-            }
-            full_reads = []
-            get_events = SessionStore.get_events
-            read_branches = _branch_index_mod.read_prefix
-
-            def observe_full_read(store, *args, **kwargs):
-                full_reads.append("get_events")
-                return get_events(store, *args, **kwargs)
-
-            def observe_branch_read(*args, **kwargs):
-                full_reads.append("branch_index")
-                return read_branches(*args, **kwargs)
-
-            for next_turn in (2, 3, 4, 5):
-                if next_turn >= 4:
-                    editor = SessionStore(clean_path)
-                    try:
-                        point = editor._resume_point
-                        assert point is not None
-                        if next_turn == 4:
-                            point["version"] = 99
-                        else:
-                            editor.state["plain:branch_view"] = {"1": 1}
-                        editor.state[POINT_KEY] = point
-                    finally:
-                        editor.close(update_status=False)
-                full_reads.clear()
+            for next_turn in (2, 3, 4):
                 next_llm = ScriptedLLM([f"continued {next_turn}"])
-                with monkeypatch.context() as checkpoint_reads:
-                    for method in ("get", "__getitem__", "get_many"):
-                        original_read = getattr(KVault, method)
-
-                        def observe_payload(
-                            self, key, *args, _read=original_read, **kwargs
-                        ):
-                            requested = key if isinstance(key, (list, tuple)) else [key]
-                            if any(
-                                (k.decode() if isinstance(k, bytes) else k)
-                                in historical_keys
-                                for k in requested
-                            ):
-                                full_reads.append("historical_payload")
-                            return _read(self, key, *args, **kwargs)
-
-                        checkpoint_reads.setattr(KVault, method, observe_payload)
-                    checkpoint_reads.setattr(
-                        SessionStore, "get_events", observe_full_read
+                continued, continuation_store = await resume_agent_async(
+                    clean_path,
+                    llm=next_llm,
+                    input_module=NoneInput(),
+                    output_module=NoneOutput(),
+                )
+                try:
+                    assert (
+                        continued.controller.conversation.snapshot_messages(
+                            preserve_pending_tail=True
+                        )
+                        == expected_context
                     )
-                    checkpoint_reads.setattr(
-                        _branch_index_mod, "read_prefix", observe_branch_read
+                    continued.add_tool(_EchoTool())
+                    await continued.start()
+                    assert (
+                        await continued.run(f"continue {next_turn}")
+                    ).text == f"continued {next_turn}"
+                    assert (continued._turn_index, continued._branch_id) == (
+                        next_turn,
+                        1,
                     )
-                    continued, continuation_store = await resume_agent_async(
-                        clean_path,
-                        llm=next_llm,
-                        input_module=NoneInput(),
-                        output_module=NoneOutput(),
+                    assert next_llm.call_count == 1
+                    assert "echoed: retained result" in str(next_llm.last_messages)
+                    if tool_format == "native":
+                        for saved in native_pair:
+                            assert {
+                                k: v for k, v in saved.items() if k != "metadata"
+                            } in next_llm.last_messages
+                    expected_context = (
+                        continued.controller.conversation.snapshot_messages(
+                            preserve_pending_tail=True
+                        )
                     )
-                    try:
-                        assert (
-                            continued.controller.conversation.snapshot_messages(
-                                preserve_pending_tail=True
-                            )
-                            == expected_context
-                        )
-                        continued.add_tool(_EchoTool())
-                        await continued.start()
-                        assert (
-                            await continued.run(f"continue {next_turn}")
-                        ).text == f"continued {next_turn}"
-                        assert (continued._turn_index, continued._branch_id) == (
-                            next_turn,
-                            1,
-                        )
-                        assert next_llm.call_count == 1
-                        assert "echoed: retained result" in str(next_llm.last_messages)
-                        if tool_format == "native":
-                            for saved in native_pair:
-                                assert {
-                                    k: v for k, v in saved.items() if k != "metadata"
-                                } in next_llm.last_messages
-                        expected_context = (
-                            continued.controller.conversation.snapshot_messages(
-                                preserve_pending_tail=True
-                            )
-                        )
-                    finally:
-                        await continued.stop()
-                        historical_keys.update(
-                            f"plain:e{index:06d}"
-                            for index in range(
-                                continuation_store._event_seq["plain"] - 1
-                            )
-                        )
-                        continuation_store.close(update_status=False)
-                if next_turn < 4:
-                    assert full_reads == []
-                else:
-                    assert "get_events" in full_reads
-                    assert "historical_payload" in full_reads
+                finally:
+                    await continued.stop()
+                    continuation_store.close(update_status=False)
             verified = SessionStore(clean_path)
             try:
                 continued_events = verified.get_events("plain")
@@ -1757,7 +1666,6 @@ class TestSessionIntegration:
                     (2, 1),
                     (3, 1),
                     (4, 1),
-                    (5, 1),
                 ]
                 assert len({e["event_id"] for e in continued_events}) == len(
                     continued_events
@@ -1780,29 +1688,21 @@ class TestSessionIntegration:
         )
         background_agent.attach_session_store(background_store)
         await background_agent.start()
-        completed = asyncio.Event()
-        on_complete = background_agent.executor._on_complete
         finalize = background_agent._finalize_processing
-
-        def record_completion(event):
-            on_complete(event)
-            completed.set()
 
         async def finish_with_undelivered_result(*args, **kwargs):
             background.release.set()
-            await asyncio.wait_for(completed.wait(), 5)
+            await wait_until(
+                lambda: background_agent.has_pending_mid_turn_inputs, timeout=5
+            )
             assert not background_agent.executor.job_store.get_running_jobs()
             assert not background_agent.executor.job_store.get_pending_jobs()
-            assert background_agent.has_pending_mid_turn_inputs
             await finalize(*args, **kwargs)
             background_agent.pause()
 
         try:
             await background_agent.run("start background echo")
             with monkeypatch.context() as late_result:
-                late_result.setattr(
-                    background_agent.executor, "_on_complete", record_completion
-                )
                 late_result.setattr(
                     background_agent,
                     "_finalize_processing",
@@ -1826,7 +1726,6 @@ class TestSessionIntegration:
         try:
             restored = resumed.controller.conversation.snapshot_messages()
             assert "echoed: late-checkpoint-result" in str(restored)
-            assert reopened._resume_point is None
             resumed.add_tool(_EchoTool())
             await resumed.start()
             await resumed.run("continue after late completion")
@@ -1946,7 +1845,8 @@ class TestSessionIntegration:
                 branch_id=1,
                 parent_branch_path=[],
             )
-            peer_store.save_branch_snapshot(
+            save_checkpoint(
+                peer_store,
                 "scribe",
                 peer_messages,
                 branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
@@ -2382,7 +2282,7 @@ class TestSessionIntegration:
             name="helper",
             run=run,
             meta={"task": "assist", "success": True},
-            conv_json='[{"role": "user", "content": "assist"}]',
+            messages=[{"role": "user", "content": "assist"}],
         )
         store.flush()
         all_events = store.get_events("brancher")
@@ -2892,7 +2792,7 @@ class TestSessionIntegration:
             name="oldhelper",
             run=v1.next_subagent_run("legacy", "oldhelper"),
             meta={"task": "legacy assist", "success": True},
-            conv_json='[{"role": "user", "content": "legacy"}]',
+            messages=[{"role": "user", "content": "legacy"}],
         )
         v1.flush()
         v1.close()

@@ -8,9 +8,9 @@ Membership in ``_turn_dispatched_bg``, rather than current job status, closes a
 race where a completed job's queued follow-up still owns the emission.
 """
 
-from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.steps.running import TurnEnding
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
@@ -19,20 +19,6 @@ from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass(slots=True)
-class TurnEnding:
-    """How a turn ended.
-
-    ``said`` is all its text, ``failure`` why it failed, and ``stopped`` that it was
-    cut short, by whomever. Without ``publish_content`` its text is not handed on.
-    """
-
-    said: str = ""
-    publish_content: bool = True
-    failure: str = ""
-    stopped: bool = False
 
 
 class AgentOutputWiringMixin:
@@ -50,7 +36,7 @@ class AgentOutputWiringMixin:
 
     def _is_running_command(self, job_id: str) -> bool:
         """Whether this job is a command that has not reported back yet."""
-        kind, name, _ = self._open_calls.get(job_id, ("", "", {}))
+        kind, name = self.running_call(job_id)
         tool = self.executor.get_tool(name) if kind == "tool" else None
         return isinstance(tool, BaseTool) and tool.moves_to_background
 

@@ -344,7 +344,7 @@ class TestChatHistoryFor:
 
         monkeypatch.setattr(LiveReadView, "get_resumable_events", observed_read)
         monkeypatch.setattr(co, "project_branch_metadata", observed_project)
-        agent = SimpleNamespace(session_store=None, _direct_job_meta={})
+        agent = SimpleNamespace(session_store=None, model_calls={})
         eng = _Engine(creatures={"c1": _Creature(agent)})
         eng._session_stores["g1"] = store
         try:

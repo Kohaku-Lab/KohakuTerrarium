@@ -12,7 +12,7 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.errors import AgentNotRunningError, HistoryMutationConflictError
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
     persist_branch_view,
@@ -148,7 +148,7 @@ async def test_an_agent_that_became_busy_refuses_and_stays(
             await _send(agent, "ON", {1: 1})
     agent.resume()
     assert _state(agent) == before
-    assert agent._consumer_hold is None
+    assert not agent.loop.is_held
     await _send(agent, "NEXT")
     assert _said(agent) == [
         ("user", "FIRST"),

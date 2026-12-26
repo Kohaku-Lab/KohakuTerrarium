@@ -100,8 +100,8 @@ def test_the_reserve_never_passes_the_budget():
 
 def test_the_notes_are_cut_from_a_copy_of_an_earlier_summary():
     noted = with_notes(_agent(_change("plan", "one", 1)), "S", None, WINDOW)
-    summary = create_message("assistant", noted.text)
-    summary.metadata = {NOTES_CHARS: noted.added}
+    told = {NOTES_CHARS: noted.added}
+    summary = create_message("assistant", noted.text, metadata=told)
     plain = create_message("user", "hello")
     cut = without_notes([summary, plain])
     assert [m.content for m in cut] == ["S", "hello"]
@@ -109,8 +109,8 @@ def test_the_notes_are_cut_from_a_copy_of_an_earlier_summary():
 
 
 def test_a_length_that_no_longer_fits_the_text_cuts_nothing():
-    message = create_message("assistant", "a summary somebody rewrote")
-    message.metadata = {NOTES_CHARS: 5}
+    said = "a summary somebody rewrote"
+    message = create_message("assistant", said, metadata={NOTES_CHARS: 5})
     assert without_notes([message]) == [message]
 
 
@@ -139,6 +139,6 @@ def test_the_age_counts_the_summarized_turns_of_the_branch():
 
 def test_a_block_with_the_former_words_is_cut_too():
     block = "\n\n[Your memory at this point, word for word. x]\n\n[End of memory]"
-    message = create_message("assistant", "S" + block)
-    message.metadata = {NOTES_CHARS: len(block)}
+    written = {NOTES_CHARS: len(block)}
+    message = create_message("assistant", "S" + block, metadata=written)
     assert without_notes([message])[0].content == "S"

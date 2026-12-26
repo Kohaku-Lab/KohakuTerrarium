@@ -104,11 +104,7 @@ async def _hops(count=30):
 
 async def _idle(agent):
     async with asyncio.timeout(10):
-        while (
-            agent._processing_lock.locked()
-            or agent._event_inbox
-            or agent._active_event_run
-        ):
+        while agent.is_processing:
             await asyncio.sleep(0.005)
 
 
@@ -223,7 +219,10 @@ class TestRoundBoundary:
             if text == "one":
                 await _started(agent)
         await _hops()
-        assert [env.event.content for env in agent._event_inbox._dq] == ["two", "three"]
+        assert [env.event.content for env in agent._event_inbox.envelopes()] == [
+            "two",
+            "three",
+        ]
         agent.slow.release.set()
         await _idle(agent)
         assert agent.llm.call_count == 2
@@ -298,10 +297,10 @@ class TestRoundBoundary:
             for text in ("one", "two")
         ]
         await _started(agent)
-        assert [env.event.content for env in agent._event_inbox._dq] == ["two"]
+        assert [env.event.content for env in agent._event_inbox.envelopes()] == ["two"]
         agent.slow.release.set()
         await asyncio.wait_for(asyncio.gather(*turns), 10)
-        assert agent._event_inbox.empty()
+        assert not agent._event_inbox
 
     async def test_an_event_that_arrives_while_the_turn_opens_is_in_its_first_call(
         self, busy
@@ -343,6 +342,22 @@ class TestRoundBoundary:
         await _idle(agent)
         assert "after the move" in _asked(agent, 2)
 
+    async def test_a_message_sent_now_waits_for_a_pending_move(self, busy):
+        agent = await busy("in the new folder")
+        turn = asyncio.create_task(agent.inject_input("start", source="web"))
+        await _started(agent)
+        moved = asyncio.Event()
+        agent.workspace.request_move(moved.wait)
+        await agent.inject_input("now", source="web", pending_id="now")
+        assert agent.interrupt(send_now="now")
+        await turn
+        await _hops()
+        assert agent.llm.call_count == 1
+        agent.workspace.release_move()
+        moved.set()
+        await _idle(agent)
+        assert "now" in _asked(agent, 1)
+
 
 class TestProducers:
     async def test_a_direct_message_is_queued_when_the_call_returns(self, busy):
@@ -380,7 +395,7 @@ class TestProducers:
         await agent.trigger_manager.add(clock, "clock")
         await _started(agent)
         await _hops()
-        assert clock.fired == 1 and agent._event_inbox.empty()
+        assert clock.fired == 1 and not agent._event_inbox
         agent.slow.release.set()
         await _idle(agent)
 
@@ -517,9 +532,8 @@ class TestShownWhereTaken:
         agent = await busy()
         turn = asyncio.create_task(agent.inject_input("start", source="web"))
         await _started(agent)
-        # A typed message moves the tool to the background, so hold the round
-        # with a pause of the boundary instead: two inputs in one tick.
-        agent._active_turn_open = False
+        # A typed message would move the tool to the background at once.
+        agent.loop.keep_way_clear(True)
         a = asyncio.create_task(agent.inject_input("a", source="web", pending_id="p1"))
         b = asyncio.create_task(agent.inject_input("b", source="web", pending_id="p2"))
         await _hops(4)
@@ -530,6 +544,7 @@ class TestShownWhereTaken:
         assert [(w["id"], w["preview"], w["editable"]) for w in waiting] == [
             ("p1", "a2", True)
         ]
+        agent.loop.keep_way_clear(False)
         agent.slow.release.set()
         await asyncio.wait_for(asyncio.gather(turn, a, b), 10)
 

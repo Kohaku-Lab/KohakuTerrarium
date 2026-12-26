@@ -12,12 +12,15 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.conversation.continuation import live_branch_path
+from kohakuterrarium.session.conversation.chosen import live_branch_path
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
 from tests.helpers.protocols.resumed_context import assert_same_history
+from tests.helpers.waiting import wait_until
 
+# Why no turn opens until the trace lets one.
+HELD = "held by the trace"
 # The answer to a call that the user stopped.
 STOPPED_ANSWER = f"Cancelled: {USER_STOPPED}"
 
@@ -171,8 +174,6 @@ class _Runtime:
         self.tools = [_Work(0), _Work(1)]
         self.provider = _Provider()
         self.jobs = []
-        self.consumer_entered = asyncio.Queue()
-        self.consumer_releases = asyncio.Queue()
         self.tasks = []
         self.agent = None
 
@@ -187,17 +188,6 @@ class _Runtime:
             start=False,
         )
         self.agent = agent = creature.agent
-        original_wait = agent._event_inbox.wait_nonempty
-
-        async def wait_nonempty():
-            await original_wait()
-            if self.provider.recording:
-                gate = asyncio.Event()
-                await self.consumer_releases.put(gate)
-                await self.consumer_entered.put(True)
-                await gate.wait()
-
-        patch.setattr(agent._event_inbox, "wait_nonempty", wait_nonempty)
         await creature.start()
         agent.compact_manager.config.enabled = False
         agent.controller.config.include_job_status = False
@@ -218,6 +208,7 @@ class _Runtime:
         assert len(set(self.jobs)) == 2
         assert live_branch_path(agent)[1] == 2
         self.provider.recording = True
+        agent.loop.hold(HELD)
         await agent._session_output.drain()
 
     async def act(self, action, state):
@@ -229,22 +220,23 @@ class _Runtime:
             index = int(action[-1])
             self.tools[index].release.set()
             await _wait(asyncio.shield(self.tasks[index]))
-            if not state.queue:
-                await _wait(self.consumer_entered.get())
+            await wait_until(lambda: self.is_queued(index), timeout=8)
         elif action == "begin":
-            gate = await _wait(self.consumer_releases.get())
-            gate.set()
+            self.agent.loop.let_go(HELD)
             await _wait(self.provider.entered.get())
+            self.agent.loop.hold(HELD)
         elif action == "end":
-            completion = self.agent._turn_completion
-            assert completion is not None
+            turn = self.agent.running_turn
             gate = await _wait(self.provider.releases.get())
             gate.set()
-            await _wait(asyncio.shield(completion))
-            if state.queue:
-                await _wait(self.consumer_entered.get())
+            await _wait(asyncio.shield(turn.over))
         else:
             raise AssertionError(action)
+
+    def is_queued(self, index):
+        """Whether the end of this job waits for a turn."""
+        job = self.jobs[index]
+        return self.agent._event_inbox.has_event(lambda event: event.job_id == job)
 
     def snapshot(self):
         return deepcopy(
@@ -302,7 +294,7 @@ class _Runtime:
             self.jobs[index] for index in state.delivered
         ], "delivery event order"
         assert len(self.agent._event_inbox) == len(state.queue), "ordered inbox length"
-        assert self.agent._processing_lock.locked() == bool(state.consuming)
+        assert self.agent.in_turn == bool(state.consuming)
         feedback = [
             m
             for m in self.agent.controller.conversation.get_messages()
@@ -348,16 +340,16 @@ class _Runtime:
 
     async def release(self):
         self.provider.recording = False
+        if self.agent is not None:
+            self.agent.loop.let_go(HELD)
         for tool in self.tools:
             tool.release.set()
-        for queue in (self.consumer_releases, self.provider.releases):
-            while not queue.empty():
-                queue.get_nowait().set()
+        while not self.provider.releases.empty():
+            self.provider.releases.get_nowait().set()
         if self.tasks:
             await _wait(asyncio.gather(*self.tasks, return_exceptions=True))
-        for queue in (self.consumer_releases, self.provider.releases):
-            while not queue.empty():
-                queue.get_nowait().set()
+        while not self.provider.releases.empty():
+            self.provider.releases.get_nowait().set()
 
 
 async def exercise_mid_turn_fold(
@@ -383,9 +375,7 @@ async def exercise_mid_turn_fold(
                     await runtime.observe(state)
                 runtime.tools[second].release.set()
                 await _wait(asyncio.shield(runtime.tasks[second]))
-                assert runtime.agent._event_inbox.has_event(
-                    lambda event: event.job_id == runtime.jobs[second]
-                )
+                await wait_until(lambda: runtime.is_queued(second), timeout=8)
                 await runtime.agent._session_output.drain()
                 before = runtime.snapshot()
                 with pytest.raises(ConflictError):
@@ -396,13 +386,12 @@ async def exercise_mid_turn_fold(
                 assert (
                     after == before
                 ), f"snapshot differences: {[(i, left, right) for i, (left, right) in enumerate(zip(before, after)) if left != right]}"
-                completion = runtime.agent._turn_completion
-                assert completion is not None
+                turn = runtime.agent.running_turn
                 gate = await _wait(runtime.provider.releases.get())
                 gate.set()
                 await _wait(runtime.provider.entered.get())
                 assert (
-                    runtime.agent._turn_completion is completion
+                    runtime.agent.running_turn is turn
                 ), "fold must remain in active turn"
                 assert len(runtime.agent._event_inbox) == 0
                 request = runtime.provider.requests[-1]
@@ -434,7 +423,7 @@ async def exercise_mid_turn_fold(
                 ), f"snapshot differences: {[(i, left, right) for i, (left, right) in enumerate(zip(before, after)) if left != right]}"
                 gate = await _wait(runtime.provider.releases.get())
                 gate.set()
-                await _wait(asyncio.shield(completion))
+                await _wait(asyncio.shield(turn.over))
                 await runtime.agent._session_output.drain()
                 events = runtime.agent.session_store.get_events("two-model")
                 results = [
@@ -450,6 +439,7 @@ async def exercise_mid_turn_fold(
                 assert bool(results[1].get("cancelled")) == cancel_second
                 view_b = dict(live_branch_path(runtime.agent))
                 runtime.provider.recording = False
+                runtime.agent.loop.let_go(HELD)
                 await _wait(
                     runtime.agent.inject_input("allowed switch", branch_view={1: 1})
                 )
@@ -524,6 +514,7 @@ async def exercise_two_job_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 if state.may_switch:
                     view_b = dict(live_branch_path(runtime.agent))
                     runtime.provider.recording = False
+                    runtime.agent.loop.let_go(HELD)
                     await runtime.agent.inject_input(
                         "allowed switch", branch_view={1: 1}
                     )

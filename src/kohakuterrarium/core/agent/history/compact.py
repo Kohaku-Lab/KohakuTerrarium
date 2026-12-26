@@ -9,11 +9,7 @@ from typing import Any
 from weakref import ReferenceType, ref
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name, stated_knobs
-from kohakuterrarium.session.conversation.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
-from kohakuterrarium.session.conversation.continuation import (
+from kohakuterrarium.session.conversation.chosen import (
     live_branch_path,
     load_persisted_branch_view,
 )
@@ -22,19 +18,14 @@ from kohakuterrarium.core.conversation.elide import (
     elide_after_compact,
     shorten_messages,
 )
-from kohakuterrarium.session.conversation.snapshot import (
-    prepare_snapshot,
-    replayed_compact_state,
-)
 from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.llm.base import fork_llm
-from kohakuterrarium.session.store.records.conversation.snapshot import (
-    load_branch_snapshot,
-    records_checkpoints,
-)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+_NOTHING_COMPACTED = {"compact_count": 0, "last_compact_time": 0.0}
 
 
 @dataclass
@@ -52,17 +43,6 @@ class _ResumeCompactState:
     manager: ReferenceType | None = None
 
 
-def _matching_compact_snapshot(agent: Any, store: Any, namespace: str) -> dict | None:
-    """Return the current checkpoint when its messages match the live prefix."""
-    record = load_branch_snapshot(store, namespace, live_branch_path(agent))
-    if record is None or record["watermark"] > store.max_event_id(namespace):
-        return None
-    messages = agent.controller.conversation.snapshot_messages(
-        preserve_pending_tail=True
-    )
-    return record if record["messages"] == messages[: len(record["messages"])] else None
-
-
 def stage_resume_compact_state(
     agent: Any, store: Any, namespace: str, prepared: dict | None
 ) -> None:
@@ -70,27 +50,7 @@ def stage_resume_compact_state(
     agent._resume_compact_state = None
     conversation = agent.controller.conversation
     try:
-        if prepared is not None:
-            compact = prepared["compact_state"]
-        elif records_checkpoints(store, namespace):
-            matched = _matching_compact_snapshot(agent, store, namespace)
-            compact = (
-                matched["compact_state"]
-                if matched is not None
-                else replayed_compact_state(
-                    [
-                        {"role": message.role, "content": message.content}
-                        for message in conversation.get_messages()
-                    ]
-                )
-            )
-        else:
-            compact = {
-                "compact_count": store.state.get(f"{namespace}:compact_count", 0),
-                "last_compact_time": store.state.get(
-                    f"{namespace}:last_compact_time", 0.0
-                ),
-            }
+        compact = prepared["compact_state"] if prepared else _NOTHING_COMPACTED
         agent._resume_compact_state = _ResumeCompactState(
             ref(store),
             namespace,
@@ -173,6 +133,15 @@ class AgentCompactMixin:
         manager = getattr(self, "compact_manager", None)
         return int(getattr(manager, "_compact_count", 0) or 0)
 
+    def context_emptied(self) -> None:
+        """Say that nothing said so far is in the conversation, nor in a summary of it.
+
+        For within a change that takes everything out of it; what was said must be
+        recorded.
+        """
+        if (store := getattr(self, "session_store", None)) is not None:
+            self._context_cutoff_event_id = store.max_event_id(self.config.name)
+
     def keep_conversation_to(self, tokens: int | None) -> None:
         """Compact at ``tokens`` already, and tell every display when that is new.
 
@@ -250,43 +219,11 @@ def restore_compact_state_from_session(
     """
     if restore_resume_compact_state(manager, session_store, agent_name):
         return
-    state = getattr(session_store, "state", None)
-    if state is None:
+    lines = getattr(session_store, "lines", None)
+    row = next(lines.heads(agent_name), (0, None))[1] if lines is not None else None
+    if not isinstance(row, dict):
         return
-    try:
-        if records_checkpoints(session_store, agent_name):
-            agent = manager._agent
-            record = _matching_compact_snapshot(agent, session_store, agent_name)
-            if record is None:
-                record = prepare_snapshot(
-                    session_store,
-                    agent_name,
-                    session_store.get_events(agent_name),
-                    live_branch_path(agent),
-                    replay=replay_with_settled_tools,
-                    needs_replay=snapshot_needs_settled_tool_replay,
-                )
-            compact = (
-                record["compact_state"]
-                if record is not None
-                else replayed_compact_state(
-                    agent.controller.conversation.snapshot_messages(
-                        preserve_pending_tail=True
-                    )
-                )
-            )
-            manager._compact_count = compact["compact_count"]
-            manager._last_compact_time = compact["last_compact_time"]
-            return
-        saved_count = state.get(f"{agent_name}:compact_count")
-        if saved_count is not None:
-            manager._compact_count = int(saved_count)
-            logger.info(
-                "Compact count restored",
-                compact_count=manager._compact_count,
-            )
-        saved_ts = state.get(f"{agent_name}:last_compact_time")
-        if saved_ts is not None:
-            manager._last_compact_time = float(saved_ts)
-    except (KeyError, TypeError, ValueError):
-        pass
+    path = {turn: branch for turn, branch in row["path"]}
+    if path == live_branch_path(manager._agent):
+        manager._compact_count = row["compact"]["compact_count"]
+        manager._last_compact_time = row["compact"]["last_compact_time"]

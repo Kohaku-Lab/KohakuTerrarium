@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.session.run_state import RunTracker
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.sessions.saved_lines import save_on
 from tests.helpers.system.other_process import run_elsewhere
 
 FOUND = """
@@ -19,7 +20,7 @@ print(json.dumps({
     "mark": store.state.get("a:mark"),
     "seen": store.meta.get("seen"),
     "said": [m["content"] for m in store.load_conversation("a") or []],
-    "covers": store.state.get("a:snapshot_event_id"),
+    "covers": (next(store.lines.heads("a"), (0, None))[1] or {}).get("after"),
 }))
 store.close()
 """
@@ -46,10 +47,6 @@ def store(tmp_path):
     store.init_meta("sid", "agent", "/cfg", "/work", ["a"])
     yield store
     store.close()
-
-
-def _branch(turn):
-    return {"turn_index": turn, "branch_id": 1, "parent_branch_path": []}
 
 
 # A kill between two of these steps must lose nothing that was to be there at once, and
@@ -93,26 +90,29 @@ def test_a_stop_and_a_start_by_the_user_do_not_wait(store):
 def test_what_is_written_as_one_is_there_at_the_end(store):
     said = [{"role": "user", "content": "hi"}]
     with store.as_one():
-        store.save_branch_snapshot("a", said, branch=_branch(1), watermark=7)
+        store.append_event("a", "text_chunk", {"content": "x"})
+        save_on(store, "a", said, [(1, 1)])
         del store.meta["status"]
         store.flush_or_hold()
         assert _found(store)["said"] == []
     found = _found(store)
-    assert (found["said"], found["covers"]) == (["hi"], 7)
+    assert (found["said"], found["covers"]) == (["hi"], 1)
     assert "status" not in store.meta
 
 
-# With the marks of a conversation that is not in the file, the next start would go on
-# with an older conversation and leave out the turns between the two.
-def test_the_marks_of_a_conversation_never_come_before_it(store):
+# With events of a conversation that is not in the file, the next start would tell the
+# model of them by the log, though it had heard them otherwise.
+def test_a_conversation_that_could_not_be_written_comes_later(store):
     first, second = ([{"role": "user", "content": text}] for text in ("one", "two"))
-    store.save_branch_snapshot("a", first, branch=_branch(1), watermark=1)
+    store.append_event("a", "user_message", {"content": "one"})
+    save_on(store, "a", first, [(1, 1)])
+    store.flush()
     run_elsewhere(EXECUTE, store.path, REFUSE)
     store.append_event("a", "user_message", {"content": "two"})
-    store.save_branch_snapshot("a", second, branch=_branch(2), watermark=2)
+    save_on(store, "a", second, [(1, 1), (2, 1)])
     assert store.load_conversation("a") == second
     found = _found(store)
-    assert found["events"] == ["user_message"]
+    assert found["events"] == ["user_message", "user_message"]
     assert (found["said"], found["covers"]) == (["one"], 1)
     run_elsewhere(EXECUTE, store.path, "DROP TRIGGER refused")
     store.flush()

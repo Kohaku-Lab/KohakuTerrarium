@@ -13,9 +13,12 @@ BIG = "R" * 2000
 
 
 def _feedback(conv: Conversation, text: str):
-    msg = conv.append("user", text)
-    msg.metadata["kind"] = TOOL_FEEDBACK_KIND
-    return msg
+    return conv.append("user", text, metadata={"kind": TOOL_FEEDBACK_KIND})
+
+
+def _now(conv: Conversation, message):
+    """What became of ``message`` in the conversation."""
+    return next(one for one in conv.get_messages() if one.is_same(message))
 
 
 class TestElideStaleToolResults:
@@ -32,15 +35,14 @@ class TestElideStaleToolResults:
         assert elide_stale_tool_results(conv) == 1
         after = conv.get_context_length()
 
-        assert ELISION_MARKER in first.content
-        assert first.content.startswith("[tool result] round1")
-        assert "search_history" in first.content
-        assert first.metadata["tool_results_elided"] is True
-        assert second.content.endswith(BIG)
+        assert ELISION_MARKER in _now(conv, first).content
+        assert _now(conv, first).content.startswith("[tool result] round1")
+        assert "search_history" in _now(conv, first).content
+        assert _now(conv, first).metadata["tool_results_elided"] is True
+        assert _now(conv, second).content.endswith(BIG)
         # A genuine user message is never elided, whatever its size.
         assert conv.get_messages()[1].content.endswith("q" * 400)
         assert after < before
-        assert conv._metadata.total_chars == after
 
     def test_a_result_the_model_has_not_answered_stays_whole(self):
         conv = Conversation()
@@ -51,7 +53,7 @@ class TestElideStaleToolResults:
         assert elide_stale_tool_results(conv) == 0
         conv.append("assistant", "answer")
         assert elide_stale_tool_results(conv) == 1
-        assert ELISION_MARKER in result.content
+        assert ELISION_MARKER in _now(conv, result).content
 
     def test_all_results_stale_once_the_turn_ended(self):
         conv = Conversation()
@@ -59,7 +61,7 @@ class TestElideStaleToolResults:
         last = _feedback(conv, "final round " + BIG)
         conv.append("assistant", "answer")
         assert elide_stale_tool_results(conv) == 1
-        assert ELISION_MARKER in last.content
+        assert ELISION_MARKER in _now(conv, last).content
 
     def test_native_tool_messages_preserve_tool_call_id(self):
         conv = Conversation()
@@ -81,10 +83,10 @@ class TestElideStaleToolResults:
         latest = conv.append("tool", "new native " + BIG, tool_call_id="call_2")
 
         assert elide_stale_tool_results(conv) == 1
-        assert ELISION_MARKER in old.content
-        assert old.tool_call_id == "call_1"
-        assert old.role == "tool"
-        assert latest.content.endswith(BIG)
+        assert ELISION_MARKER in _now(conv, old).content
+        assert _now(conv, old).tool_call_id == "call_1"
+        assert _now(conv, old).role == "tool"
+        assert _now(conv, latest).content.endswith(BIG)
 
     def test_a_result_that_a_stub_would_hardly_shorten_stays(self):
         # A long command in the stub takes the room that the output leaves.
@@ -98,7 +100,7 @@ class TestElideStaleToolResults:
         result = conv.append("tool", "R" * 420, tool_call_id="call_1")
         conv.append("assistant", "answer")
         assert elide_stale_tool_results(conv) == 0
-        assert result.content == "R" * 420
+        assert _now(conv, result).content == "R" * 420
 
     def test_results_of_the_named_tools_stay_whole(self):
         conv = Conversation()
@@ -111,9 +113,11 @@ class TestElideStaleToolResults:
         other = _feedback(conv, f"## grep_0123abcd - OK\nabout ask\n{BIG}")
         conv.append("assistant", "answer")
         assert elide_stale_tool_results(conv, {"ask"}) == 2
-        assert native["ask"].content == BIG and own.content.endswith(BIG)
+        assert _now(conv, native["ask"]).content == BIG and _now(
+            conv, own
+        ).content.endswith(BIG)
         for shortened in (native["grep"], other):
-            assert ELISION_MARKER in shortened.content
+            assert ELISION_MARKER in _now(conv, shortened).content
 
     def test_small_results_and_repeat_calls_are_noops(self):
         conv = Conversation()
@@ -123,11 +127,11 @@ class TestElideStaleToolResults:
         conv.append("assistant", "answer")
 
         assert elide_stale_tool_results(conv) == 1
-        stubbed = big.content
-        assert small.content == "tiny result"
+        stubbed = _now(conv, big).content
+        assert _now(conv, small).content == "tiny result"
         # Second pass finds nothing new and rewrites nothing.
         assert elide_stale_tool_results(conv) == 0
-        assert big.content == stubbed
+        assert _now(conv, big).content == stubbed
 
     def test_stub_names_the_originating_tool_call(self):
         conv = Conversation()
@@ -145,8 +149,8 @@ class TestElideStaleToolResults:
         latest = conv.append("tool", "new content " + BIG, tool_call_id="call_2")
 
         assert elide_stale_tool_results(conv) == 1
-        assert 'read({"path": "big.py"})' in old.content
-        assert latest.content.endswith(BIG)
+        assert 'read({"path": "big.py"})' in _now(conv, old).content
+        assert _now(conv, latest).content.endswith(BIG)
 
     def test_stub_without_call_id_falls_back_to_generic(self):
         conv = Conversation()
@@ -156,7 +160,7 @@ class TestElideStaleToolResults:
         _feedback(conv, "[tool result] round2 " + BIG)
 
         assert elide_stale_tool_results(conv) == 1
-        assert "characters of a tool" in first.content
+        assert "characters of a tool" in _now(conv, first).content
 
 
 class TestEstimateTokens:

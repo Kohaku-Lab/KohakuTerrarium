@@ -3,7 +3,6 @@
 import asyncio
 import base64
 import hashlib
-import json
 import os
 import pickle
 from contextlib import closing
@@ -26,10 +25,10 @@ from tests.unit.laboratory.connection.test_artifacts import running
 pytestmark = pytest.mark.timeout(60)
 
 
-def talk(size: int, said: str = "é") -> str:
+def talk(size: int, said: str = "é") -> list[dict]:
     """What a sub-agent said, in the form a session keeps; no line makes it shorter."""
     content = said + base64.b64encode(os.urandom(size)).decode()
-    return json.dumps([{"role": "assistant", "content": content}])
+    return [{"role": "assistant", "content": content}]
 
 
 def run(number: int, **meta) -> dict:
@@ -57,8 +56,8 @@ def runs_of(store: SessionStore) -> dict[int, tuple]:
     """Per number, the metadata without the time and the conversation of each run."""
     found = {}
     for row in store.list_subagent_runs():
-        text = store.load_subagent_conversation("alice", "explore", row["run"])
-        found[row["run"]] = ({**row["meta"], "ts": None}, text)
+        said = store.load_subagent_conversation("alice", "explore", row["run"])
+        found[row["run"]] = ({**row["meta"], "ts": None, "line": None}, said)
     return found
 
 
@@ -66,10 +65,10 @@ async def test_a_run_is_kept_once_it_ended_and_again_when_it_changed(tmp_path, a
     async with laboratory("w1") as (host, worker):
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
         async with running(tmp_path, worker) as (store, _):
-            store.save_subagent(**run(0, status="running"), conv_json=talk(1))
-            store.save_subagent(**run(1, job_id="j1"), conv_json=talk(1_000_000))
+            store.save_subagent(**run(0, status="running"), messages=talk(1))
+            store.save_subagent(**run(1, job_id="j1"), messages=talk(1_000_000))
             await wait_until(lambda: at_host(runs_of) == {1: runs_of(store)[1]})
-            store.save_subagent(**run(0, status="done"), conv_json=talk(2))
+            store.save_subagent(**run(0, status="done"), messages=talk(2))
             await wait_until(lambda: at_host(runs_of) == runs_of(store))
             titled = store.load_subagent_meta("alice", "explore", 0) | {"title": "Two"}
             store.save_subagent("alice", "explore", 0, titled)
@@ -83,21 +82,22 @@ async def test_a_run_goes_on_where_the_line_broke_and_lets_a_message_pass(
     tmp_path, at_host
 ):
     text = talk(2_000_000)
+    size = len(text[0]["content"])
     async with laboratory() as (host,), Wire(host) as wire:
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
         wire.pace = (65536, 0.02)
         worker = await join(host, "w1", over=wire)
         async with running(tmp_path, worker) as (store, _):
-            store.save_subagent(**run(0), conv_json=text)
-            await wait_until(lambda: wire.carried > len(text) / 2, timeout=20)
+            store.save_subagent(**run(0), messages=text)
+            await wait_until(lambda: wire.carried > size / 2, timeout=20)
             store.append_event("alice", "user_message", {"content": "meanwhile"})
             await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
-            assert at_host(runs_of) == {} and wire.carried < len(text)
+            assert at_host(runs_of) == {} and wire.carried < size
             wire.cut()
             wire.repair()
             await wait_until(lambda: at_host(runs_of) == runs_of(store), timeout=30)
             # From the start again would be another half of it.
-            assert wire.carried < len(text) * 1.4
+            assert wire.carried < size * 1.4
         await worker.stop()
         mirror.close()
 
@@ -118,7 +118,7 @@ async def test_the_records_of_every_session_go_before_the_runs_of_any(
                 await wait_until(copy.exists)
             wire.go_dead()
             for store in (one, two):
-                store.save_subagent(**run(0), conv_json=talk(1_500_000))
+                store.save_subagent(**run(0), messages=talk(1_500_000))
                 store.append_event("alice", "user_message", {"content": "last"})
             await attacher.finish(0.2)
             two.close()
@@ -157,7 +157,7 @@ async def test_runs_from_before_the_update_follow_from_every_file_of_a_session(
         with closing(SessionStore(path)) as store:
             store.init_meta("s1", "agent", "/c", "/w", ["alice"])
             for number, text in enumerate(texts):
-                store.save_subagent(**run(number), conv_json=text)
+                store.save_subagent(**run(number), messages=text)
     mirrored = tmp_path / "mirror" / "s1.kohakutr"
     mirrored.parent.mkdir()
     with closing(SessionStore(mirrored)) as store:
@@ -190,7 +190,7 @@ async def test_older_runs_stay_when_their_session_is_deleted_meanwhile(
                 if folder == "mirror":
                     store.meta["on_node"] = "w1"
                 else:
-                    store.save_subagent(**run(0), conv_json=talk(size))
+                    store.save_subagent(**run(0), messages=talk(size))
     os.utime(tmp_path / "w1" / "s2.kohakutr", (1, 1))
     async with laboratory() as (host,), Wire(host) as wire:
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
@@ -217,7 +217,7 @@ async def test_what_is_added_to_an_ended_session_waits_for_no_run(tmp_path, at_h
         async with running(tmp_path, worker, name="w1") as (store, attacher):
             await wait_until((tmp_path / "mirror" / "s1.kohakutr").exists)
             wire.pace = (65536, 0.02)
-            store.save_subagent(**run(0), conv_json=talk(2_000_000))
+            store.save_subagent(**run(0), messages=talk(2_000_000))
             attacher.end_graph("s1")
             del attacher._engine._session_stores["s1"]
             store.close()
@@ -237,13 +237,26 @@ async def test_what_is_added_to_an_ended_session_waits_for_no_run(tmp_path, at_h
     ("sender", "text", "changed"),
     [
         ("w2", b"[]", {}),
+        ("w1", b"[]", {}),
+        ("w1", b'{"line": "j", "rows": [["1", {}]]}', {}),
+        ("w1", b'{"line": "j", "rows": [[1, "x"]]}', {}),
         ("w1", pickle.dumps("x"), {}),
         ("w1", b"\x89K\x01\x06\x00\x00\x00\x00VKx", {}),
         ("w1", b"[]", {"sha256": "0" * 64}),
         ("w1", b"[]", {"sha256": "../../out"}),
         ("w1", b"[]", {"run": ["alice", "explore", "0:meta"]}),
     ],
-    ids=["another worker", "pickled", "packed", "other content", "a path", "a key"],
+    ids=[
+        "another worker",
+        "no rows",
+        "no number",
+        "no row",
+        "pickled",
+        "packed",
+        "other content",
+        "a path",
+        "a key",
+    ],
 )
 async def test_nothing_but_the_talk_of_its_own_session_is_kept(
     tmp_path, at_host, sender, text, changed
@@ -284,12 +297,12 @@ async def test_half_a_run_is_no_file_of_the_session_and_goes_with_it(tmp_path, a
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
         worker = await join(host, "w1", over=wire)
         async with running(tmp_path, worker) as (store, _):
-            store.save_subagent(**run(0), conv_json=talk(10))
+            store.save_subagent(**run(0), messages=talk(10))
             await wait_until(lambda: at_host(runs_of) == runs_of(store))
             store.append_event("alice", "user_message", {"content": "hi"})
             await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
             wire.pace = (65536, 0.02)
-            store.save_subagent(**run(1), conv_json=talk(2_000_000))
+            store.save_subagent(**run(1), messages=talk(2_000_000))
             half = tmp_path / "mirror"
             await wait_until(lambda: list(half.rglob("*incoming*/*")), timeout=20)
             wire.go_dead()
@@ -315,7 +328,7 @@ async def test_half_a_run_is_no_file_of_the_session_and_goes_with_it(tmp_path, a
             wire.pace = (65536, 0.0)
             wire.repair()
             await wait_until(lambda: worker.link > before)
-            store.save_subagent(**run(2), conv_json=talk(10))
+            store.save_subagent(**run(2), messages=talk(10))
         await worker.stop()
         assert not [path for path in half.rglob("s1*/**/*") if path.is_file()]
         assert not (half / "s1.kohakutr").exists()

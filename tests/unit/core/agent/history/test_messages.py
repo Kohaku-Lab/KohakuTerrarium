@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.history.messages`."""
 
-import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -10,18 +9,26 @@ import kohakuterrarium.core.agent.history.messages as agent_messages_module
 
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
-from kohakuterrarium.session.conversation.message_history import (
+from kohakuterrarium.session.conversation.build import build_conversation
+from kohakuterrarium.session.history.settled import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.compact.splice import splice_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.incoming.inbox import EventInbox, TurnOutcome
+from kohakuterrarium.core.incoming.inbox import EventInbox
+from kohakuterrarium.core.loop.host import Loop
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.creatures.quiet_loop import QuietTurns
 from tests.helpers.sessions.shown_branch import show_branch
+
+
+def _number(conv, at):
+    """Say that the message at ``at`` belongs to the second turn."""
+    conv.replace({at: conv.get_messages()[at].with_metadata(turn_index=2, branch_id=1)})
+
 
 # ── fake agent harness (mirrors production surface) ──────────────
 
@@ -35,7 +42,7 @@ class _FakeConfig:
     name = "alice"
 
 
-class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin):
+class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin, QuietTurns):
     def __init__(self, store):
         self.config = _FakeConfig()
         self.session_store = store
@@ -44,22 +51,19 @@ class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin):
         self._branch_id = 0
         self._parent_branch_path: list[tuple[int, int]] = []
         self._event_inbox = EventInbox()
-        self._consumer_hold: asyncio.Event | None = None
         self._rerun_calls: list = []
+        self.model_calls: dict = {}
+        self.in_turn = False
+        self.running_turn = None
+        self.loop = Loop(self, self.controller.conversation, choose=True)
+        self._event_inbox.use(self.loop)
 
-    async def _await_staged_rerun(self, fut) -> None:
-        # Stands in for the event consumer.
-        for env in self._event_inbox.drain_all():
-            await self._process_event(env.event)
-            env.future.set_result(TurnOutcome())
-        await fut
-
-    async def _process_event(self, event) -> None:
-        # Capture rather than route — keeps tests deterministic.
-        self._rerun_calls.append(event)
+    def choose_events(self, at, offered) -> list:
+        self._rerun_calls += [env.event for env in offered]
+        return offered
 
     def _apply_user_input(self, content: str) -> None:
-        """Fresh user input — mirrors _process_event non-rerun path."""
+        """Record new user input, as a turn that opens with it does."""
         if self._turn_index > 0 and self._branch_id > 0:
             self._parent_branch_path.append((self._turn_index, self._branch_id))
         self._turn_index += 1
@@ -190,7 +194,7 @@ class TestRegenerateLastResponse:
         agent._apply_user_input("u2")
         agent._emit_assistant("OLD_STALE_RESPONSE")
         if source != "unknown":
-            conv.get_messages()[3].metadata.update(turn_index=2, branch_id=1)
+            _number(conv, 3)
         assert splice_conversation(
             conv,
             3 if source == "safe" else 5,
@@ -241,7 +245,8 @@ class TestRegenerateLastResponse:
         original = deepcopy(agent.session_store.get_events("alice"))
         user = agent.controller.conversation.get_messages()[0]
         if existing_identity:
-            user.metadata["event_id"] = original[1]["event_id"]
+            known = user.with_metadata(event_id=original[1]["event_id"]).metadata
+            agent.controller.conversation.change(user, metadata=known)
         previous_id = original[1]["event_id"]
         for branch in (2, 3):
             previous_user = agent.controller.conversation.get_messages()[0]
@@ -363,7 +368,7 @@ class TestEditAndRerun:
             parent_branch_path=[],
         )
         agent._apply_user_input("target")
-        conv.get_messages()[-1].metadata.update(turn_index=2, branch_id=1)
+        _number(conv, len(conv) - 1)
         agent.session_store.append_event(
             "alice",
             "tool_result",
@@ -427,47 +432,6 @@ class TestEditAndRerun:
         ok = await agent.edit_and_rerun(message_idx=1, new_content="edit")
         assert ok is False
 
-    async def test_concurrent_canonical_edits_are_serialized(self, agent):
-        agent._apply_user_input("u1")
-        agent._emit_assistant("a1")
-        target_event = next(
-            event
-            for event in agent.session_store.get_events(agent.config.name)
-            if event.get("type") == "user_message"
-        )
-        target = UserMessageSelector(
-            event_id=target_event["event_id"],
-            turn_index=target_event["turn_index"],
-            branch_id=target_event["branch_id"],
-        )
-        first_started = asyncio.Event()
-        release_first = asyncio.Event()
-        entered: list[str] = []
-
-        async def blocking_process(event):
-            entered.append(event.content)
-            if len(entered) == 1:
-                first_started.set()
-                await release_first.wait()
-
-        agent._process_event = blocking_process
-        first = asyncio.create_task(
-            agent.edit_and_rerun(-1, "first edit", target=target)
-        )
-        await first_started.wait()
-        second = asyncio.create_task(
-            agent.edit_and_rerun(-1, "second edit", target=target)
-        )
-        await asyncio.sleep(0)
-        try:
-            assert entered == ["first edit"]
-        finally:
-            release_first.set()
-            results = await asyncio.gather(first, second)
-
-        assert results == [True, True]
-        assert entered == ["first edit", "second edit"]
-
 
 class TestReloadConversationUnderBranchView:
 
@@ -515,14 +479,13 @@ class TestReloadConversationUnderBranchView:
         assert announced_ids == {"branch_1_call"}
         assert result_ids == {"branch_1_call"}
 
-    async def test_does_not_mark_unfinished_tool_interrupted_during_live_replay(
-        self, agent
-    ):
+    async def test_a_call_that_a_kill_cut_off_has_an_answer(self, agent):
+        """No branch is opened while a job runs, and a model wants every call answered."""
         agent._apply_user_input("keep running")
         agent.session_store.append_event(
             "alice",
             "tool_call",
-            {"name": "bash", "call_id": "still_running", "args": {}},
+            {"name": "bash", "call_id": "cut_off", "args": {}},
             turn_index=1,
             branch_id=1,
         )
@@ -536,8 +499,14 @@ class TestReloadConversationUnderBranchView:
             if message.role == "assistant"
             for call in message.tool_calls
         }
-        assert announced_ids == {"still_running"}
-        assert all(message.role != "tool" for message in messages)
+        assert announced_ids == {"cut_off"}
+        [answer] = [message for message in messages if message.role == "tool"]
+        assert answer.tool_call_id == "cut_off" and "Interrupted" in answer.content
+
+
+def _sent(messages):
+    """What a request has of replayed ``messages``."""
+    return build_conversation(messages).to_messages()
 
 
 def _shape(messages):
@@ -671,9 +640,7 @@ class TestSettledToolReplay:
             _evt(7, "text_chunk", 1, 1, content="done", chunk_seq=0),
         ]
         original = deepcopy(events)
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1}))
         assert _shape(messages) == [
             ("user", "do two"),
             ("assistant-calls", ["c1", "c2"], ""),
@@ -716,9 +683,7 @@ class TestSettledToolReplay:
             _evt(7, "user_message", 2, 2, content="second"),
             _evt(8, "text_chunk", 2, 2, content="t2-sibling", chunk_seq=0),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view=view)
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view=view))
         shape = _shape(messages)
         assert ("assistant-calls", ["b1"], "") in shape
         assert ("tool", "b1", "RESULT_reviewbg") in shape
@@ -759,9 +724,7 @@ class TestSettledToolReplay:
                 output="drop",
             ),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1}))
         shape = _shape(messages)
         assert ("tool", "k1", "keep") in shape
         assert ("tool", "d1", "drop") not in shape
@@ -810,7 +773,7 @@ class TestSettledToolReplay:
                 ),
             ]
         original = deepcopy(events)
-        messages = Conversation.sanitize_orphan_tool_pairs(
+        messages = _sent(
             replay_with_settled_tools(
                 events, branch_view={1: 1, 2: 1}, resumable=compacted
             )
@@ -857,9 +820,7 @@ class TestSettledToolReplay:
             _evt(3, "user_message", 2, 1, content="later"),
             _evt(4, "tool_result", 2, 1, **payload),
         ]
-        messages = Conversation.sanitize_orphan_tool_pairs(
-            replay_with_settled_tools(events, branch_view={1: 1, 2: 1})
-        )
+        messages = _sent(replay_with_settled_tools(events, branch_view={1: 1, 2: 1}))
         assert ("assistant-calls", ["b1"], "") in _shape(messages)
         assert ("tool", "b1", expected) in _shape(messages)
 

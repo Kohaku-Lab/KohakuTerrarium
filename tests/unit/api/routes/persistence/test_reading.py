@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
+from kohakuterrarium.core.loop.calls import ModelCall
 from tests.helpers.machines.node_link import node_under_test
 
 JOB = "agent_explore_11111111"
@@ -89,9 +90,10 @@ async def team(folder):
 
 def _run(store, parent: str, run: int, said: str, job: str | None = JOB) -> None:
     """Save what a sub-agent said; without ``job`` as an old KT did."""
-    said = json.dumps({"messages": [{"role": "assistant", "content": said}]})
     meta = {"task": "t", "success": True} | ({"job_id": job} if job else {})
-    store.save_subagent(parent, "explore", run, meta, conv_json=said)
+    store.save_subagent(
+        parent, "explore", run, meta, [{"role": "assistant", "content": said}]
+    )
 
 
 def _asked(client, session: str):
@@ -147,7 +149,7 @@ def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
                 "explore",
                 0,
                 {"job_id": "agent_explore_11111111"},
-                conv_json='{"messages":[{"role":"assistant","content":"done"}]}',
+                messages=[{"role": "assistant", "content": "done"}],
             )
         store.close()
 
@@ -508,7 +510,9 @@ async def test_a_page_of_a_running_session_knows_its_running_jobs(
     """A sub-agent still at work is not shown as interrupted."""
     engine = await TestTerrariumBuilder().with_creature("root").build()
     root = engine.get_creature("root")
-    root.agent._direct_job_meta = {"job_abc": {}}
+    root.agent.model_calls["job_abc"] = ModelCall(
+        "job_abc", "subagent", "explore", None
+    )
     store = _store(tmp_path / "live.kohakutr")
     engine._session_stores = {root.graph_id: store}
     captured = {}

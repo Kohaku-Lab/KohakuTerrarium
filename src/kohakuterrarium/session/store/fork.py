@@ -1,5 +1,6 @@
 """Create independent session forks with event-range and lineage controls."""
 
+import math
 import uuid
 from collections.abc import Callable, Collection, Mapping
 from contextlib import ExitStack
@@ -24,7 +25,6 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
 from kohakuterrarium.llm.media.stored import is_incoming
-from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.harness import mark_copied
@@ -33,11 +33,11 @@ from kohakuterrarium.session.store.records.questions import (
     STOPPED_DRIVES,
 )
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    clear_checkpoints,
     is_checkpoint_key,
     saved_agents,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
+from kohakuterrarium.session.store.records.run_facts import line_of
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
@@ -70,9 +70,13 @@ from kohakuterrarium.session.vault.io import (
     write_rows,
 )
 from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# It builds on the store that this module belongs to.
+carry_rows = deferred("kohakuterrarium.session.conversation.older.rows:carry_rows")
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
 # manager of the whole KT started it, whether its clock rests, who gave it, its team on other
@@ -198,6 +202,18 @@ def _copy_table(src: KVault, dst: KVault, keys: list[str] | None = None) -> int:
     ``keys=None`` copies the complete table.
     """
     return copy_rows(src, dst, keys, what="fork table row")
+
+
+def _copy_runs(source: SessionStoreLike, dest: SessionStoreLike, moment: float) -> None:
+    """Copy the runs of sub-agents that had begun at ``moment``."""
+    keys = set(_iter_keys(source.subagents))
+    for key, meta in source.subagent_metas(source.subagent_keys()).items():
+        began = meta.get("started_at") if isinstance(meta, dict) else None
+        if isinstance(began, (int, float)) and began > moment:
+            keys = {one for one in keys if not one.startswith(f"{key.prefix}:")}
+        elif line := line_of(meta):
+            dest.run_lines.carry(source.run_lines, line, line)
+    _copy_table(source.subagents, dest.subagents, keys=sorted(keys))
 
 
 def _copy_branch_views(source: SessionStoreLike, dest: SessionStoreLike) -> None:
@@ -522,18 +538,17 @@ def _fill_child(
             continue
         if notes := source.load_note_entries(agent):
             dest.save_state(agent, notes=entries_until(notes, moment))
-        clear_checkpoints(dest, agent)
         end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.
         through = end if mutate is None else min(end, at_event_id - 1)
-        carry_checkpoints(source, dest, agent, through)
+        carry_rows(source, dest, agent, through)
         # Its requests begin like those of the parent, and find them cached.
         key = f"{agent}:{CACHE_KEY}"
         dest.state[key] = source.state.get(key) or parent_session_id
     cut.say_usage(dest)
     cut.begin_count(dest)
     cut.copy_channels(dest)
-    _copy_table(source.subagents, dest.subagents)
+    _copy_runs(source, dest, moment if cut.behind else math.inf)
     _copy_table(source.jobs, dest.jobs)
     cut.copy_turn_rollups(dest)
     if source.joined and JOINED_KEY not in dest.meta:

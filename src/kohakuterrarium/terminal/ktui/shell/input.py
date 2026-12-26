@@ -47,10 +47,9 @@ class ShellInput:
 
     def is_busy(self, entry: "Entry") -> bool:
         """Working, or a message from here has not finished its turn yet."""
-        task = getattr(entry.agent, "_processing_task", None)
         if entry.view.processing or self._sending.get(entry.creature.creature_id):
             return True
-        return bool(task is not None and not task.done())
+        return bool(getattr(entry.agent, "in_turn", False))
 
     def last_command(self, entry: "Entry") -> UserCommand | None:
         """The ``!`` command of ``entry`` that runs last: no turn began after it."""

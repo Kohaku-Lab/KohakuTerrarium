@@ -1,10 +1,10 @@
-"""Unit tests for small lifecycle / compat helper modules:
-:mod:`agent_lifecycle`, :mod:`agent_budget_recovery`, :mod:`agent_compact`.
-"""
+"""The end of an agent, how it is held, and what an emergency drop leaves."""
 
 import asyncio
+import contextlib
 import types
-from unittest.mock import AsyncMock, MagicMock
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -17,251 +17,79 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     ShutdownIncompleteError,
 )
-from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
-from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin
-from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
-from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig
 from kohakuterrarium.core.jobs.ending import goes_on
-from kohakuterrarium.core.jobs.job import (
-    AGENT_STOPPED,
-    JobState,
-    JobStatus,
-    JobStore,
-    JobType,
-)
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED
 from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
 )
-from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.creatures.queued_turns import CALL_GATE, queued_turns
 from tests.helpers.waiting import wait_until
 
-# ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
+# ── a stop and the calls it finds ────────────────────────────────
 
 
-def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None):
-    """Build a duck-typed agent that satisfies the lifecycle mixin's surface."""
-
-    class _Agent(AgentLifecycleMixin, AgentToolsMixin, AgentCallEndsMixin):
-        pass
-
-    a = _Agent()
-    a._init_call_ends_state()
-    a.plugins = AsyncMock()
-    a.plugins.notify = AsyncMock()
-    a.plugins.unload_all = AsyncMock()
-    a.compact_manager = (
-        types.SimpleNamespace(
-            cancel=AsyncMock(),
-            _llm=compact_llm,
-        )
-        if has_compact
-        else None
-    )
-    a.llm = AsyncMock()
-    a.llm.close = AsyncMock()
-    a.output_router = types.SimpleNamespace(stop=AsyncMock())
-    jobs = JobStore()
-    lookups = {"get_status": jobs.get_status, "get_result": jobs.get_result}
-    a.subagent_manager = types.SimpleNamespace(cancel_all=AsyncMock(), **lookups)
-    a.trigger_manager = types.SimpleNamespace(stop_all=AsyncMock())
-    a.input = types.SimpleNamespace(stop=AsyncMock())
-    a.config = types.SimpleNamespace(name="alice")
-    a._running = True
-    a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(
-        _tasks={}, waits_for_user=lambda job_id: False, job_store=jobs, **lookups
-    )
-    if has_mcp:
-        a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
-    return a
-
-
-class TestAgentLifecycle:
-    @pytest.mark.parametrize("legacy", [False, True])
-    async def test_stop_joins_processing_cleanup_after_interrupt(self, legacy):
-        agent = _build_lifecycle_agent()
-        agent.controller = types.SimpleNamespace(_interrupted=False)
-        agent._active_handles = {}
-        agent._interrupt_requested = False
-        agent._interrupt_fence_wakeup = asyncio.Event()
-        started, cleaning, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
-        outcomes = []
-
-        class CountingTask(asyncio.Task):
-            cancelling = None if legacy else getattr(asyncio.Task, "cancelling", None)
-            requests = 0
-
-            def cancel(self, *args, **kwargs):
-                self.requests += 1
-                return super().cancel(*args, **kwargs)
-
-        async def processing():
-            started.set()
-            try:
-                await asyncio.Future()
-            except asyncio.CancelledError:
-                cleaning.set()
-                await release.wait()
-                outcomes.append("settled")
-
-        task = CountingTask(processing())
-        agent._processing_task = task
-        stop = None
-        try:
-            await started.wait()
-            AgentInterruptMixin._interrupt_active_turn(agent)
-            await cleaning.wait()
-            AgentInterruptMixin._interrupt_active_turn(agent)
-            stop = asyncio.create_task(agent.stop())
-            await agent._shutdown_event.wait()
-            assert task.requests == 1
-            assert not stop.done()
-            release.set()
-            await asyncio.wait_for(stop, 10)
-            assert outcomes == ["settled"]
-            assert task.requests == 1
-        finally:
-            release.set()
-            await asyncio.gather(
-                task, *([stop] if stop else []), return_exceptions=True
-            )
-
-    async def test_stop_does_not_cancel_existing_direct_finalizer_twice(self):
-        a = _build_lifecycle_agent()
-        gate = asyncio.Event()
-
-        async def finalizer():
-            await gate.wait()
-
-        task = asyncio.create_task(finalizer())
-        a._interrupt_finalizers = {task}
-        a._direct_job_meta = {"job": {}}
-        await a._cancel_executor_tasks()
-        assert not task.cancelled()
-        gate.set()
-        await task
-
-    @pytest.mark.parametrize("first", ["collector", "stop"])
-    @pytest.mark.parametrize(
-        "slot", ["unannounced", "open", "pending", "final", "closed", "stale_owner"]
-    )
-    def test_promotion_and_stop_share_current_response_slot(self, first, slot):
-        a = _build_lifecycle_agent()
-        a.plugins = None
-        a.output_router.notify_activity = MagicMock()
-        store = a.executor.job_store = a.subagent_manager.job_store = JobStore()
-        a.executor.background_note = lambda job_id: ""
-        status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
-        store.register(status)
-        a.executor.get_running_jobs = lambda: [status] if status.is_running else []
-        a._active_handles = {"job": types.SimpleNamespace(promoted=True)}
-        a._direct_job_meta = {}
-        a._should_notify_controller_on_background_complete = lambda job_id: False
-        conv = Conversation()
-        a.controller = types.SimpleNamespace(conversation=conv)
-        calls = [
-            {
-                "id": "id",
-                "type": "function",
-                "function": {"name": "work", "arguments": "{}"},
-            }
+@pytest.mark.parametrize("moved_on", [False, True])
+async def test_a_stop_answers_only_the_call_that_has_no_answer(tmp_path, moved_on):
+    call = ScriptEntry(match="go", calls=[("gate", {})])
+    async with queued_turns(
+        tmp_path, ScriptedLLM([call, ScriptEntry("Later.")]), tool_format="native"
+    ) as turns:
+        agent = turns.agent
+        await turns.start("go")
+        [job] = agent.model_calls
+        if moved_on:
+            assert agent._promote_handle(job)
+            await turns.settle()
+        await agent.stop()
+        answers = [
+            one.content
+            for one in agent.controller.conversation.get_messages()
+            if one.role == "tool"
         ]
-        conv.append("assistant", "", tool_calls=calls)
-        if slot == "stale_owner":
-            AgentToolsMixin._register_direct_job(
-                a, "job", kind="tool", name="work", tool_call_id="id"
-            )
-        conv.append("tool", "previous occurrence", tool_call_id="id")
-        conv.append("user", "next")
-        if slot != "unannounced":
-            conv.append("assistant", "", tool_calls=calls)
-        if slot != "stale_owner":
-            AgentToolsMixin._register_direct_job(
-                a, "job", kind="tool", name="work", tool_call_id="id"
-            )
-        if slot in ("pending", "final"):
-            conv.append("tool", slot, tool_call_id="id")
-        if slot == "closed":
-            conv.append("assistant", "new round")
-
-        def collect():
-            AgentToolsMixin._handle_promotion(a, "job")
-
-        if first == "collector":
-            collect()
-            a._finalize_inflight_jobs_for_stop()
-        else:
-            a._finalize_inflight_jobs_for_stop()
-            collect()
-        replies = [m.content for m in conv.get_messages() if m.role == "tool"]
-        expected = ["previous occurrence"]
-        if slot in ("pending", "final"):
-            expected.append(slot)
-        # Whoever comes first answers a call whose slot is open. The stop leaves one
-        # alone that an earlier call of the same id answered.
-        if slot == "stale_owner" or (first, slot) == ("collector", "open"):
-            expected.append(goes_on("work", "job"))
-        elif slot == "open":
-            expected.append(f"Interrupted: {AGENT_STOPPED}")
-        assert replies == expected
+    told = goes_on("gate", job) if moved_on else f"Interrupted: {AGENT_STOPPED}"
+    assert answers == [told]
 
 
-# ── agent_lifecycle warm pause/resume ────────────────────────────
+# ── held and paused ──────────────────────────────────────────────
 
 
-class TestPauseResumeMixin:
-    def _agent(self):
-        class _Agent(AgentLifecycleMixin):
-            pass
-
-        a = _Agent()
-        a.config = types.SimpleNamespace(name="alice")
-        a._paused = False
-        a._running = True
-        a._session_output = None
-        a._restore_hold = None
-        a._session_output = None
-        a._suspended = []
-        a._resumed = []
-        a._gate_calls = []
-        a._woke = []
-        a.trigger_manager = types.SimpleNamespace(
-            suspend_all=lambda: a._suspended.append(True),
-            resume_all=lambda: a._resumed.append(True),
-        )
-        a._consumer_resume = types.SimpleNamespace(
-            clear=lambda: a._gate_calls.append("clear"),
-            set=lambda: a._gate_calls.append("set"),
-        )
-        a._event_inbox = types.SimpleNamespace(wake=lambda: a._woke.append(True))
-        a._schedule_waiting = lambda: None
-        return a
-
-    def test_a_held_agent_stays_gated_through_pause_and_resume(self):
-        a = self._agent()
+async def test_a_held_agent_opens_no_turn_until_it_is_let_go(tmp_path):
+    async with queued_turns(tmp_path, ["fine"]) as turns:
+        agent = turns.agent
         store = types.SimpleNamespace(state={"saved": 1})
-        a.hold_turns(store)
-        a.pause()
-        a.resume()
-        assert a._gate_calls == ["clear", "clear"]
-        a._restore_hold["new"] = 2
-        assert (a._restore_hold.get("saved"), store.state) == (1, {"saved": 1})
-        a.release_turns()
-        assert a._gate_calls[-1] == "set"
+        agent.hold_turns(store)
+        turns.send("hello")
+        agent.pause()
+        agent.resume()
+        await asyncio.sleep(0.05)
+        assert agent.llm.call_count == 0 and agent.has_pending_mid_turn_inputs
+        # What is written meanwhile reaches the session once it is let go.
+        agent._restore_hold["new"] = 2
+        assert (agent._restore_hold.get("saved"), store.state) == (1, {"saved": 1})
+        agent.release_turns()
         assert store.state == {"saved": 1, "new": 2}
+        await turns.settle()
+        assert agent.llm.call_count == 1
 
-    def test_releasing_a_paused_agent_keeps_it_paused(self):
-        a = self._agent()
-        a.hold_turns(types.SimpleNamespace(state={}))
-        a.pause()
-        a.release_turns()
-        assert "set" not in a._gate_calls
-        a.resume()
-        assert a._gate_calls[-1] == "set"
+
+async def test_a_paused_agent_that_is_let_go_stays_paused(tmp_path):
+    async with queued_turns(tmp_path, ["fine"]) as turns:
+        agent = turns.agent
+        agent.hold_turns(types.SimpleNamespace(state={}))
+        agent.pause()
+        agent.release_turns()
+        turns.send("hello")
+        await asyncio.sleep(0.05)
+        assert agent.llm.call_count == 0
+        agent.resume()
+        await turns.settle()
+        assert agent.llm.call_count == 1
 
 
 # ── agent_budget_recovery ────────────────────────────────────────
@@ -270,11 +98,7 @@ class TestPauseResumeMixin:
 class TestSyncEmergencyDropConversation:
 
     def test_replaces_messages_in_place_and_keeps_the_agents_settings(self):
-        original = Conversation(
-            ConversationConfig(
-                max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
-            )
-        )
+        original = Conversation(ConversationConfig(max_messages=7, keep_system=False))
         original.append("user", "first")
         agent = types.SimpleNamespace(
             controller=types.SimpleNamespace(conversation=original)
@@ -289,46 +113,39 @@ class TestSyncEmergencyDropConversation:
         msgs = original.get_messages()
         assert [m.role for m in msgs] == ["user", "assistant"]
         assert msgs[0].content == "fresh"
-        assert original.config == ConversationConfig(
-            max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
-        )
-        assert original._metadata.message_count == 2
+        assert original.config == ConversationConfig(max_messages=7, keep_system=False)
 
 
 # ── bounded shutdown (issue #587) ────────────────────────────────
 
 
-class _CountingTask(asyncio.Task):
-    """Task that counts every ``cancel()`` it receives."""
-
-    requests = 0
-
-    def cancel(self, *args, **kwargs):
-        self.requests += 1
-        return super().cancel(*args, **kwargs)
-
-
-class _Stubborn:
-    """Work that suppresses cancellation until released.
+class _Stubborn(ScriptedLLM):
+    """A model whose answer is awaited until its release, whoever cancels it.
 
     With ``yield_after`` it ends at that many cancels. ``asked`` is set by the first.
     """
 
     def __init__(self, *, yield_after: int | None = None) -> None:
-        self.release, self.asked = asyncio.Event(), asyncio.Event()
+        super().__init__(["released"])
+        self.begun, self.release, self.asked = (asyncio.Event() for _ in range(3))
+        self.cancels = self.closed = 0
         self._yield_after = yield_after
 
-    async def work(self):
-        seen = 0
-        while True:
+    async def chat(self, messages, **kwargs):
+        self.begun.set()
+        while not self.release.is_set():
             try:
                 await self.release.wait()
-                return "released"
             except asyncio.CancelledError:
-                seen += 1
+                self.cancels += 1
                 self.asked.set()
-                if self._yield_after is not None and seen >= self._yield_after:
+                if self.cancels == self._yield_after:
                     raise
+        async for piece in super().chat(messages, **kwargs):
+            yield piece
+
+    async def close(self) -> None:
+        self.closed += 1
 
 
 async def _out_of_time(agent, reached: asyncio.Event, **request):
@@ -343,228 +160,186 @@ async def _out_of_time(agent, reached: asyncio.Event, **request):
     return info.value
 
 
-def _shutdown_agent():
-    """A lifecycle agent with a real conversation and output router."""
-    agent = _build_lifecycle_agent()
-    agent.controller = types.SimpleNamespace(
-        _interrupted=False, conversation=Conversation()
+@asynccontextmanager
+async def _agent(tmp_path, llm=None, *, asks: bool = True):
+    """A started agent, which waits for the answer of ``llm`` when it ``asks``."""
+    llm = llm or ScriptedLLM(["fine"])
+    config = AgentConfig(name="alice", input=InputConfig(type="none"))
+    agent = await Agent.build(
+        config, llm=llm, pwd=tmp_path, io="headless", output_module=OutputRecorder()
     )
-    agent.output = OutputRecorder()
-    agent.output_router = OutputRouter(agent.output)
-    agent._active_handles = {}
-    agent._interrupt_requested = False
-    agent._interrupt_fence_wakeup = asyncio.Event()
-    return agent
+    await agent.start()
+    turn = None
+    if asks:
+        turn = asyncio.create_task(agent.run("go", raise_on_error=False))
+        await asyncio.wait_for(llm.begun.wait(), 10)
+    try:
+        yield agent
+    finally:
+        if asks:
+            llm.release.set()
+            await asyncio.wait_for(asyncio.gather(turn, return_exceptions=True), 10)
+        with contextlib.suppress(ShutdownIncompleteError):
+            await agent.stop()
 
 
 class TestBoundedShutdown:
 
-    async def test_unbounded_stop_cancels_turn_before_it_can_progress(self):
-        agent = _shutdown_agent()
-        gate = asyncio.Event()
-        steps = []
+    async def test_a_stop_leaves_the_answer_no_moment_to_go_on(self, tmp_path):
+        llm = _Stubborn(yield_after=1)
+        async with _agent(tmp_path, llm) as agent:
+            llm.release.set()
+            report = await agent.stop()
+            assert report.settled
+            assert llm.cancels == 1 and llm.call_count == 0
 
-        async def turn():
-            await gate.wait()
-            steps.append("progressed")
+    async def test_joiner_timeout_revokes_sinks_of_a_stuck_unbounded_stop(
+        self, tmp_path
+    ):
+        async with _agent(tmp_path, asks=False) as agent:
+            release, reached = asyncio.Event(), asyncio.Event()
 
-        task = asyncio.create_task(turn())
-        await asyncio.sleep(0)
-        agent._processing_task = task
-        gate.set()
-        report = await agent.stop()
-        assert report.settled
-        assert steps == [] and task.cancelled()
+            async def stuck_stop_all():
+                reached.set()
+                await release.wait()
 
-    async def test_joiner_timeout_revokes_sinks_of_a_stuck_unbounded_stop(self):
-        agent = _shutdown_agent()
-        release, reached = asyncio.Event(), asyncio.Event()
+            agent.trigger_manager.stop_all = stuck_stop_all
+            owner = asyncio.create_task(agent.stop())
+            await reached.wait()
+            try:
+                with pytest.raises(ShutdownIncompleteError) as info:
+                    await asyncio.wait_for(agent.stop(grace=0), 30)
+                assert info.value.report.timed_out
+                assert agent.output_router.revoked
+                assert agent.controller.conversation.sealed
+            finally:
+                release.set()
+                await asyncio.gather(owner, return_exceptions=True)
 
-        async def stuck_stop_all():
-            reached.set()
-            await release.wait()
+    async def test_invalid_requests_are_rejected(self, tmp_path):
+        async with _agent(tmp_path, asks=False) as agent:
+            with pytest.raises(InvalidRequestError):
+                await agent.stop(grace=-1)
+            with pytest.raises(InvalidRequestError):
+                await agent.stop(force=True)
+            assert agent.is_running is True
 
-        agent.trigger_manager.stop_all = stuck_stop_all
-        owner = asyncio.create_task(agent.stop())
-        await reached.wait()
-        try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await asyncio.wait_for(agent.stop(grace=0), 30)
-            assert info.value.report.timed_out
-            assert agent.output_router.revoked
-            assert agent.controller.conversation.sealed
-        finally:
-            release.set()
-            await asyncio.gather(owner, return_exceptions=True)
+    @pytest.mark.parametrize("grace", [None, 3600])
+    async def test_a_stop_behind_interrupts_waits_for_the_clearing_up(
+        self, tmp_path, grace
+    ):
+        llm = _Stubborn()
+        async with _agent(tmp_path, llm) as agent:
+            agent.interrupt()
+            await llm.asked.wait()
+            agent.interrupt()
+            stop = asyncio.create_task(agent.stop(grace=grace))
+            await wait_until(lambda: not agent.is_running)
+            assert not stop.done()
+            llm.release.set()
+            report = await asyncio.wait_for(stop, 30)
+            assert report.settled and not report.timed_out
+            assert llm.cancels == 1
+            assert not agent.output_router.revoked
 
-    async def test_invalid_requests_are_rejected(self):
-        agent = _shutdown_agent()
-        with pytest.raises(InvalidRequestError):
-            await agent.stop(grace=-1)
-        with pytest.raises(InvalidRequestError):
-            await agent.stop(force=True)
-        assert agent._running is True
-
-    async def test_interrupt_then_bounded_stop_settles_cleanup_in_time(self):
-        agent = _shutdown_agent()
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        AgentInterruptMixin._interrupt_active_turn(agent)
-        AgentInterruptMixin._interrupt_active_turn(agent)
-        stop = asyncio.create_task(agent.stop(grace=3600))
-        await agent._shutdown_event.wait()
-        stubborn.release.set()
-        report = await asyncio.wait_for(stop, 30)
-        assert report.settled and not report.timed_out
-        assert task.requests == 1
-        assert task.result() == "released"
-        assert not agent.output_router.revoked
-
-    async def test_never_ending_cleanup_returns_bounded_and_honest(self):
-        agent = _shutdown_agent()
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            error = await _out_of_time(agent, stubborn.asked)
+    async def test_never_ending_cleanup_returns_bounded_and_honest(self, tmp_path):
+        llm = _Stubborn()
+        async with _agent(tmp_path, llm) as agent:
+            error = await _out_of_time(agent, llm.asked)
             report = error.report
             assert isinstance(error, TimeoutError)
             assert not report.settled and not report.terminated
             assert report.timed_out and not report.forced
             assert report.expired_stage == "processing"
-            assert "processing" in report.abandoned
-            assert task.requests == 1 and not task.done()
+            # What was given up is named once.
+            assert report.abandoned.count("processing") == 1
+            assert "turn_finalization" not in report.abandoned
+            assert llm.cancels == 1
             assert agent.output_router.revoked
             assert agent.controller.conversation.sealed
+            shown = list(agent.output_router.default_output.activities)
             agent.output_router.notify_activity("tool_done", "late")
-            assert agent.output.activities == []
+            assert agent.output_router.default_output.activities == shown
             with pytest.raises(ConversationSealedError):
                 agent.controller.conversation.append("tool", "late", tool_call_id="c")
-            assert "stage:provider_close" in report.abandoned
-            await wait_until(lambda: agent.llm.close.await_count == 1)
+            await wait_until(lambda: llm.closed == 1)
             with pytest.raises(ShutdownIncompleteError):
                 await agent.stop()
             with pytest.raises(ShutdownIncompleteError):
                 await agent.stop(grace=0)
-            assert task.requests == 1
+            assert llm.cancels == 1
             with pytest.raises(ConflictError):
-                agent._prepare_restart()
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
-        agent._prepare_restart()
-        assert not agent.output_router.revoked
-        assert not agent.controller.conversation.sealed
+                await agent.start()
+            llm.release.set()
+            await wait_until(lambda: llm.call_count == 1)
+            await asyncio.sleep(0.05)
+            await agent.start()
+            assert not agent.output_router.revoked
+            assert not agent.controller.conversation.sealed
+            assert (await agent.run("again", timeout=10)).text == "released"
 
-    async def test_force_escalates_once_and_reports_incomplete_settlement(self):
-        agent = _shutdown_agent()
-        stubborn = _Stubborn(yield_after=2)
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            error = await _out_of_time(agent, stubborn.asked, force=True)
-            report = error.report
+    async def test_force_escalates_once_and_reports_incomplete_settlement(
+        self, tmp_path
+    ):
+        llm = _Stubborn(yield_after=2)
+        async with _agent(tmp_path, llm) as agent:
+            report = (await _out_of_time(agent, llm.asked, force=True)).report
             assert report.forced and report.terminated and not report.settled
-            assert task.requests == 2 and task.cancelled()
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
+            assert llm.cancels == 2
 
-    async def test_force_after_incomplete_stop_escalates_abandoned_work(self):
-        agent = _shutdown_agent()
-        stubborn = _Stubborn(yield_after=2)
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            await _out_of_time(agent, stubborn.asked)
-            assert task.requests == 1
+    async def test_force_after_incomplete_stop_escalates_abandoned_work(self, tmp_path):
+        llm = _Stubborn(yield_after=2)
+        async with _agent(tmp_path, llm) as agent:
+            await _out_of_time(agent, llm.asked)
+            assert llm.cancels == 1
             with pytest.raises(ShutdownIncompleteError) as info:
                 await agent.stop(force=True)
             assert info.value.report.forced
             assert info.value.report.terminated
-            assert task.requests == 2
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
+            assert llm.cancels == 2
 
-    async def test_second_caller_tightens_an_unbounded_stop(self):
-        agent = _shutdown_agent()
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
+    async def test_second_caller_tightens_an_unbounded_stop(self, tmp_path):
+        llm = _Stubborn()
+        async with _agent(tmp_path, llm) as agent:
             first = asyncio.create_task(agent.stop())
-            await stubborn.asked.wait()
+            await llm.asked.wait()
             assert not first.done()
             with pytest.raises(ShutdownIncompleteError):
                 await asyncio.wait_for(agent.stop(grace=0), 30)
             with pytest.raises(ShutdownIncompleteError):
                 await asyncio.wait_for(first, 30)
-            assert task.requests == 1
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
+            assert llm.cancels == 1
 
-    async def test_hanging_cleanup_stage_is_abandoned_uncancelled(self):
-        agent = _shutdown_agent()
-        release, reached = asyncio.Event(), asyncio.Event()
-        cancelled = []
+    async def test_hanging_cleanup_stage_is_abandoned_uncancelled(self, tmp_path):
+        async with _agent(tmp_path, asks=False) as agent:
+            release, reached = asyncio.Event(), asyncio.Event()
+            cancelled = []
 
-        async def slow_stop_all():
-            reached.set()
+            async def slow_stop_all():
+                reached.set()
+                try:
+                    await release.wait()
+                except asyncio.CancelledError:
+                    cancelled.append(True)
+                    raise
+
+            agent.trigger_manager.stop_all = slow_stop_all
             try:
-                await release.wait()
-            except asyncio.CancelledError:
-                cancelled.append(True)
-                raise
+                report = (await _out_of_time(agent, reached)).report
+                assert "stage:triggers" in report.abandoned
+                assert report.expired_stage == "triggers"
+                assert not cancelled
+            finally:
+                release.set()
+                await asyncio.sleep(0.01)
 
-        agent.trigger_manager.stop_all = slow_stop_all
-        try:
-            report = (await _out_of_time(agent, reached)).report
-            assert "stage:triggers" in report.abandoned
-            assert report.expired_stage == "triggers"
-            assert not cancelled
-        finally:
-            release.set()
-            await asyncio.sleep(0.01)
-
-    async def test_failed_provider_close_allows_retry(self):
-        agent = _shutdown_agent()
-        agent.llm.close = AsyncMock(side_effect=[OSError("close"), None])
-        with pytest.raises(OSError):
-            await agent.stop()
-        assert agent._retired_llms == [agent.llm]
-        report = await agent.stop()
-        assert report.settled
-        assert agent._retired_llms == []
-
-    async def test_lock_holding_abandoned_turn_is_reported_once(self):
-        agent = _shutdown_agent()
-        agent._processing_lock = asyncio.Lock()
-        stubborn = _Stubborn()
-
-        async def turn():
-            async with agent._processing_lock:
-                agent._turn_lock_holder = asyncio.current_task()
-                return await stubborn.work()
-
-        task = _CountingTask(turn())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            report = (await _out_of_time(agent, stubborn.asked)).report
-            assert report.abandoned.count("processing") == 1
-            assert "turn_finalization" not in report.abandoned
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
-        assert not agent._processing_lock.locked()
+    async def test_failed_provider_close_allows_retry(self, tmp_path):
+        async with _agent(tmp_path, asks=False) as agent:
+            closes = agent.llm.close = AsyncMock(side_effect=[OSError("close"), None])
+            with pytest.raises(OSError):
+                await agent.stop()
+            report = await agent.stop()
+            assert report.settled and closes.await_count == 2
 
 
 async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(tmp_path):

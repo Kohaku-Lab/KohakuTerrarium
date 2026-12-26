@@ -135,8 +135,9 @@ class WaitGroup:
                 self.leave(member)
 
 
-class _Scope:
-    """One target in a task's context; inert once its block has ended."""
+class Scope:
+    """One piece of work that pauses ``target`` while something in it waits for a person,
+    until it is closed. The work may be many blocks, one after the other."""
 
     def __init__(self, target: Pausable) -> None:
         self._target = target
@@ -154,13 +155,23 @@ class _Scope:
             self._pauses -= 1
             self._target.resume()
 
+    @contextmanager
+    def inside(self) -> Iterator[None]:
+        """What is started in the block belongs to this work."""
+        token = _SCOPES.set((*_SCOPES.get(), self))
+        try:
+            yield
+        finally:
+            _SCOPES.reset(token)
+
     def close(self) -> None:
+        """The work is over: what goes on of it no longer affects the target."""
         self._open = False
         while self._pauses:
             self.resume()
 
 
-_SCOPES: contextvars.ContextVar[tuple[_Scope, ...]] = contextvars.ContextVar(
+_SCOPES: contextvars.ContextVar[tuple[Scope, ...]] = contextvars.ContextVar(
     "kt_work_clock_scopes", default=()
 )
 
@@ -171,12 +182,11 @@ def counting(target: Pausable) -> Iterator[None]:
 
     Work that outlives the block no longer affects ``target``.
     """
-    scope = _Scope(target)
-    token = _SCOPES.set((*_SCOPES.get(), scope))
+    scope = Scope(target)
     try:
-        yield
+        with scope.inside():
+            yield
     finally:
-        _SCOPES.reset(token)
         scope.close()
 
 
@@ -198,7 +208,7 @@ def waiting_for_service() -> AbstractContextManager[None]:
 
 
 @contextmanager
-def _standing_still(scopes: Sequence["_Scope"]) -> Iterator[None]:
+def _standing_still(scopes: Sequence[Scope]) -> Iterator[None]:
     for scope in scopes:
         scope.pause()
     try:

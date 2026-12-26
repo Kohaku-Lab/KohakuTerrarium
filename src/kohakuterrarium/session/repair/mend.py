@@ -51,7 +51,7 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 from kohakuterrarium.session.store.records.conversation.snapshot import (
-    forget_checkpoints,
+    forget_conversation,
 )
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
@@ -224,7 +224,7 @@ def _leave_out_later(copy: Path, taken: Mapping[str, int] | None) -> None:
                 if (event_seq(key, name) or 0) >= first:
                     store.events.delete(key)
             # Made again from the events that stay.
-            forget_checkpoints(store.state, store.conversation, name)
+            forget_conversation(store, name)
     finally:
         store.close(update_status=False)
 

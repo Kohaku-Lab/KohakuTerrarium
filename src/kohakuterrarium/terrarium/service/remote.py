@@ -31,7 +31,7 @@ from collections.abc import AsyncIterator, Collection
 from dataclasses import asdict, replace
 from typing import Any
 
-from kohakuterrarium.session.conversation.continuation import encode_branch_view
+from kohakuterrarium.session.conversation.chosen import encode_branch_view
 from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,

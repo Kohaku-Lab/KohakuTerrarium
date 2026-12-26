@@ -9,7 +9,6 @@ import pytest
 
 from kohakuterrarium.core.compact import manager as manager_module
 from kohakuterrarium.core.compact import round as round_module
-from kohakuterrarium.core.compact import splice as splice_module
 from kohakuterrarium.core.compact.carry import CARRIED
 from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
@@ -19,6 +18,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.token_ledger import ledger_for
+from kohakuterrarium.llm.message import changed
 from kohakuterrarium.session.store import SessionStore
 
 from tests.helpers.protocols.compact_protocol import (
@@ -103,7 +103,9 @@ def _call(name):
 
 def _manager(conv, llm=None, *, store=None, plugins=None, agent=None, **config):
     manager = CompactManager(CompactConfig(**config))
-    manager._controller = types.SimpleNamespace(conversation=conv)
+    stands = asyncio.Event()
+    stands.set()
+    manager._controller = types.SimpleNamespace(conversation=conv, answer_stands=stands)
     manager._llm = llm or _Writer()
     manager._output_router = _Router()
     manager._session_store = store
@@ -342,11 +344,7 @@ def _swap(manager, conv):
 
 
 def _edit(manager, conv):
-    conv.get_messages()[1].content = "EDITED"
-
-
-def _rename_call(manager, conv):
-    conv.get_messages()[3].tool_call_id = "another"
+    conv.change(conv.get_messages()[1], content="EDITED")
 
 
 def _rewind(manager, conv):
@@ -366,7 +364,6 @@ class TestEnds:
             (_break, {}, "summary_failed"),
             (_swap, {}, "conversation_changed"),
             (_edit, {}, "conversation_changed"),
-            (_rename_call, {}, "conversation_changed"),
             (_rewind, {}, "conversation_changed"),
         ],
     )
@@ -383,7 +380,8 @@ class TestEnds:
         left = conv.get_messages()
         router = await _compact(manager)
         assert router.ends == [("compact_skipped", reason)]
-        assert conv.get_messages() == left[: len(conv.get_messages())]
+        now = conv.get_messages()
+        assert all(one in left or one.content == "EDITED" for one in now)
         assert store.load_conversation("alice") is None
         assert manager._compact_count == plugins.ended == 0
         assert not manager.is_compacting
@@ -402,9 +400,10 @@ class TestEnds:
 
     async def test_metadata_that_a_turn_updates_is_no_change(self):
         conv = _conversation()
-        writer = _Writer(
-            meanwhile=lambda: conv.get_messages()[1].metadata.update(event_id=7)
-        )
+        first = conv.get_messages()[1]
+        numbered = first.with_metadata(event_id=7).metadata
+        others = {1: changed(first, metadata=numbered)}
+        writer = _Writer(meanwhile=lambda: conv.replace(others))
         assert (await _compact(_manager(conv, writer))).ends == _DONE
 
     async def test_an_edit_while_the_input_is_built_is_not_summarized(
@@ -433,10 +432,8 @@ class TestEnds:
 
 
 class TestStored:
-    @pytest.mark.parametrize("begins", ["before", "while copying", "after"])
-    async def test_a_turn_begun_meanwhile_is_not_covered(
-        self, monkeypatch, store, begins
-    ):
+    @pytest.mark.parametrize("begins", ["before", "after"])
+    async def test_a_turn_begun_meanwhile_is_not_covered(self, store, begins):
         """A turn is in the log before its message is in the conversation."""
         conv, agent, begun = _conversation(), _agent(), []
 
@@ -447,17 +444,10 @@ class TestStored:
                 agent._parent_branch_path.append((10, 1))
                 agent._turn_index = 11
 
-        copy = splice_module.deepcopy
-
-        def copying(messages):
-            begin_turn("while copying")
-            return copy(messages)
-
         def writing():
             begin_turn("after")
             _more(conv, [10])
 
-        monkeypatch.setattr(splice_module, "deepcopy", copying)
         writer = _Writer(meanwhile=writing)
         manager = _manager(conv, writer, store=store, agent=agent, keep_recent_turns=2)
         begin_turn("before")
@@ -479,25 +469,18 @@ class TestStored:
         assert router.told[-1][1]["replaced_to_event_id"] == 18
         assert "u9" in manager._llm.asked[0]
 
-    @pytest.mark.parametrize("moves", ["while copying", "while reading", "and breaks"])
+    @pytest.mark.parametrize("moves", ["while reading", "and breaks"])
     async def test_a_store_replaced_meanwhile_is_read_with_its_own_numbers(
         self, monkeypatch, tmp_path, store, moves
     ):
         conv, read = _conversation(), []
         new = SessionStore(tmp_path / "new.kohakutr")
         manager = _manager(conv, store=store, agent=_agent())
-        capture, copy = round_module.capture_compact_metadata, splice_module.deepcopy
+        capture = round_module.capture_compact_metadata
 
         def number(name):
-            for message in conv.get_messages():
-                message.metadata["event_id"] = name
-
-        def copying(messages):
-            copies = copy(messages)
-            if moves == "while copying":
-                number("new")
-                manager._session_store = new
-            return copies
+            messages = enumerate(conv.get_messages())
+            conv.replace({at: m.with_metadata(event_id=name) for at, m in messages})
 
         async def reading(store, name, agent, messages, *rest):
             read.append((store, {m.metadata["event_id"] for m in messages}))
@@ -509,54 +492,12 @@ class TestStored:
             return await capture(store, name, agent, messages, *rest)
 
         number("old")
-        monkeypatch.setattr(splice_module, "_COPY_SLICE", 2)
-        monkeypatch.setattr(splice_module, "deepcopy", copying)
         monkeypatch.setattr(round_module, "capture_compact_metadata", reading)
         try:
             assert (await _compact(manager)).ends == _DONE
         finally:
             new.close()
         assert read[-1] == (new, {"new"})
-
-    async def test_a_call_that_still_runs_is_in_the_checkpoint(self, store):
-        conv = _conversation()
-        conv.append("assistant", "", tool_calls=[_call("running")])
-        await _compact(_manager(conv, store=store, agent=_agent()))
-        saved = store.load_conversation("alice")
-        assert saved[-1]["tool_calls"][0]["id"] == "running"
-
-    @pytest.mark.parametrize("then", ["cancelled", "failed", "sealed", "saved"])
-    async def test_it_is_told_complete_before_its_checkpoint_is_written(
-        self, monkeypatch, store, then
-    ):
-        conv, plugins = _conversation(), _Plugins()
-        manager = _manager(conv, store=store, agent=_agent(), plugins=plugins)
-        writing, release, run = asyncio.Event(), asyncio.Event(), store.run
-
-        async def held(function, *args, **kwargs):
-            if "compact_complete" in manager._output_router.kinds:
-                writing.set()
-                await release.wait()
-                if then == "failed":
-                    raise OSError("disk full")
-            return await run(function, *args, **kwargs)
-
-        monkeypatch.setattr(store, "run", held)
-        assert manager.trigger_compact()
-        await asyncio.wait_for(writing.wait(), 3)
-        assert manager._output_router.ends == _DONE and manager.is_compacting
-        # Its change is made: an edit waits for it, only a stop breaks it off.
-        assert await manager.cancel_compaction() is False
-        if then == "cancelled":
-            await manager.cancel()
-        if then == "sealed":
-            conv.seal()
-        release.set()
-        await manager.wait_for_current()
-        assert manager._output_router.ends == _DONE
-        assert "SUMMARY" in conv.get_messages()[1].content
-        assert (store.load_conversation("alice") is not None) is (then == "saved")
-        assert not manager.is_compacting
 
 
 async def test_a_summary_that_outlives_the_shutdown_changes_nothing(store):
@@ -582,14 +523,12 @@ async def test_a_summary_that_outlives_the_shutdown_changes_nothing(store):
     release.set()
     await asyncio.wait_for(stopping, 3)
     assert conv.snapshot_messages() == before
-    assert store.load_conversation("alice") is None
     assert manager._output_router.ends == [("compact_skipped", "sealed")]
 
     conv.unseal()
     manager._llm = _Writer("FRESH")
     await _compact(manager)
     assert "FRESH" in conv.get_messages()[1].content
-    assert store.load_conversation("alice") is not None
 
 
 async def test_who_waits_for_one_is_stopped_alone_and_let_go_at_its_end():

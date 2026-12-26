@@ -19,7 +19,7 @@ def was_used(store: Any) -> bool:
     meta = store.load_meta()
     if meta.get("name") or meta.get("parent_session_ids"):
         return True
-    if store.conversation.has_rows():
+    if next(iter(store.conversation.keys()), None) is not None:
         return True
     records = (
         store.channels,

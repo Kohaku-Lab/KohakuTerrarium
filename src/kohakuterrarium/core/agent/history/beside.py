@@ -7,7 +7,6 @@ from typing import Any, TypeVar
 from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.readonly.live import read_beside
-from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 
 _T = TypeVar("_T")
 
@@ -25,23 +24,20 @@ async def prepare_beside(
     window: Callable[[], list[dict] | None] | None = None,
     **kwargs: Any,
 ) -> _T:
-    """Run ``prepare(agent, *args, events=, records=, **kwargs)`` on a worker.
+    """Run ``prepare(agent, *args, events=, **kwargs)`` on a worker.
 
-    ``events`` and ``records`` are the agent's log and checkpoints. ``window``
-    reads the part of the log that is tried before all of it. ``captured`` is
-    the state the operation started from: :class:`HistoryMovedError` says that
-    it, or the log, is no longer what ``prepare`` worked with.
+    ``events`` is the agent's log. ``window`` reads the part of the log that is tried
+    before all of it. ``captured`` is the state the operation started from:
+    :class:`HistoryMovedError` says that it, or the log, is no longer what ``prepare``
+    worked with.
     """
     store, name = agent.session_store, agent.config.name
     if store is None:
         return prepare(agent, *args, **kwargs)
     sequence = await store.run(store.event_sequence, name)
-    records = await store.run(load_records, store, name)
 
     async def prepared_from(events: list[dict]) -> _T:
-        return await asyncio.to_thread(
-            prepare, agent, *args, events=events, records=records, **kwargs
-        )
+        return await asyncio.to_thread(prepare, agent, *args, events=events, **kwargs)
 
     part = None if window is None else await store.run(window)
     try:

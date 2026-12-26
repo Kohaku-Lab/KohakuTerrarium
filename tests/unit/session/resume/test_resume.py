@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.session.resume.open as open_mod
+from tests.helpers.sessions.older_conversations import save_checkpoint
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
@@ -101,7 +102,8 @@ def test_only_a_crowded_context_loses_its_older_tool_results(
                 branch_id=1,
                 parent_branch_path=above,
             )
-        store.save_branch_snapshot(
+        save_checkpoint(
+            store,
             "alice",
             messages,
             branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
@@ -354,8 +356,7 @@ class TestResumedMessageSlips:
         path, _ = await self._record(tmp_path)
         store = SessionStore(path)
         try:
-            del store.conversation["queued"]
-            store.state.pop("queued:snapshot_event_id", None)
+            store.lines.remove("queued")
         finally:
             store.close()
         after = user_contents(await self._next_request(path))

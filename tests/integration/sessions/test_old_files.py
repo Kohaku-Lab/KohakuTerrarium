@@ -41,7 +41,10 @@ def save(path: Path, *pictures: str, name: str | None = None) -> Path:
     store = SessionStore(str(path))
     store.init_meta(path.name.split(".")[0], "agent", "/p", "/w", ["alice"])
     store.meta["name"] = f"About {path.name.split('.')[0]}" if name is None else name
-    store.append_event("alice", "user_input", {"content": "hello"})
+    for kind in ("user_input", "user_message"):
+        store.append_event(
+            "alice", kind, {"content": "hello"}, turn_index=1, branch_id=1
+        )
     for number in range(200):
         store.append_event("alice", "text", {"content": f"{number} " * 200})
     for picture in pictures:

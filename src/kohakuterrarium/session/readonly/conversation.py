@@ -1,6 +1,6 @@
 """What was said with a creature, as its session file tells it."""
 
-from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.chosen import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.holder import recorded_by_workers, workers_of
 from kohakuterrarium.session.store import SessionStore

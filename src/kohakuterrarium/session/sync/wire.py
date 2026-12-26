@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from kohakuterrarium.core.config.settings import saved_settings
-from kohakuterrarium.session.conversation.continuation import saved_branch_views
+from kohakuterrarium.session.conversation.chosen import saved_branch_views
 from kohakuterrarium.session.own.copies import known_to_tell
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.guests import GUESTS

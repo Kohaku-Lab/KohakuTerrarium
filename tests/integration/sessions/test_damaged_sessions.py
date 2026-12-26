@@ -45,6 +45,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import send_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file import atomic
+from tests.helpers.sessions.session_formats import store_whole
 from tests.helpers.waiting import wait_until
 
 FIRST = ["the first question", "the second question"]
@@ -73,8 +74,6 @@ async def _new_session(folder, version):
     path = folder / "s.kohakutr"
     store = SessionStore(path)
     store.init_meta("s", "agent", _config(folder / "alice"), str(folder), ["alice"])
-    store.meta["format_version"] = 3
-    store.flush()
     async with Terrarium() as engine:
         creature = await engine.add_creature(
             str(folder / "alice"), llm=ScriptedLLM(["one", "two"]), session=store
@@ -82,6 +81,7 @@ async def _new_session(folder, version):
         for question in FIRST:
             async for _ in creature.chat(question):
                 pass
+    store_whole(path, version=3)
     return path if version == 3 else ensure_latest_version(path)
 
 
@@ -118,8 +118,7 @@ def _damage(path, table, key):
         (3, "state", "alice:branch_snapshots"),
         (3, "event_paths", "*"),
         (3, "meta", "agents"),
-        (4, "messages", "r:alice:*"),
-        (4, "messages", "c:*"),
+        (4, "messages", "l:alice:*"),
         (4, "event_paths", "*"),
         (4, "meta", "agents"),
         (4, "meta", "format_version"),
@@ -129,11 +128,6 @@ async def test_one_damaged_row_costs_nothing_that_is_elsewhere(
     tmp_path, version, table, key
 ):
     path = await _new_session(tmp_path, version)
-    if table == "messages" and key == "c:*":
-        # Only a conversation of 32 messages has a segment of its own.
-        with _store(path) as store:
-            long = [{"role": "user", "content": f"{i}"} for i in range(70)]
-            store.save_conversation("bob", long)
     _damage(path, table, key)
 
     had, _ = await _write(path, "the third question")

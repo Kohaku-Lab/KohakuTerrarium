@@ -655,6 +655,10 @@ def replay_conversation(
         elif etype == REWOUND_EVENT:
             _rewind(messages, turn_starts, evt)
             injected_at = -1
+        elif etype == "context_cleared" and as_told:
+            messages.clear()
+            turn_starts.clear()
+            injected_at, begun = -1, 0
         elif etype in ("user_input_injected", "inbound_message"):
             inbound = etype == "inbound_message"
             content, start = evt.get("content", ""), 0

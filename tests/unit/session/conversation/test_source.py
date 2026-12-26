@@ -36,13 +36,13 @@ def make_agent(*, elide=False):
     )
 
 
-def test_capture_and_adoption_detach_nested_contents():
+def test_a_captured_source_keeps_its_history():
     agent = make_agent()
     original = agent.controller.conversation
     source = PreparedHistorySource.capture(agent)
     frozen = deepcopy(source.conversation.to_messages(include_metadata=True))
-    original.get_messages()[0].metadata["nested"][0][1] = 9
-    original.get_messages()[1].metadata["nested"]["ids"].append(9)
+    original.change(original.get_messages()[1], content="changed")
+    original.append("user", "more")
     agent._parent_branch_path.append((2, 7))
     agent._context_cutoff_event_id = 99
     agent.compact_manager._compact_count = 99
@@ -61,23 +61,8 @@ def test_capture_and_adoption_detach_nested_contents():
         4,
     )
     assert agent.compact_manager._compact_count == 2
-    destination.get_messages()[0].metadata["nested"][0][1] = 8
     destination.truncate_from(1)
     assert source.conversation.to_messages(include_metadata=True) == frozen
-
-
-def test_a_source_that_is_given_up_hands_over_its_messages():
-    agent = make_agent()
-    live = agent.controller.conversation
-    before = live.get_messages()
-    source = PreparedHistorySource.capture(agent)
-    expected = source.conversation.to_messages(include_metadata=True)
-    own = source.conversation.get_messages()
-    assert source.adopt(agent, copy=False) is live
-    assert live.to_messages(include_metadata=True) == expected
-    assert live.get_messages()[0] is own[0]
-    assert live.get_messages()[0] is not before[0]
-    assert agent._parent_branch_path == [(1, 1)]
 
 
 @pytest.mark.parametrize("elide", [False, True])

@@ -143,8 +143,7 @@ class TestChatHistoryForBranches:
             conversation_history=["msg"],
             session_store=_Store(),
             is_processing=False,
-            _processing_task=None,
-            _direct_job_meta={},
+            model_calls={},
         )
         eng = _Engine(creatures={"c1": _Creature(agent)})
         out = co.chat_history_for(eng, "c1")
@@ -163,8 +162,7 @@ class TestChatHistoryForBranches:
             conversation_history=[],
             session_store=None,
             is_processing=False,
-            _processing_task=None,
-            _direct_job_meta={},
+            model_calls={},
         )
         eng = _Engine(creatures={"c1": _Creature(agent)})
         eng._session_stores["g1"] = _EngineStore()

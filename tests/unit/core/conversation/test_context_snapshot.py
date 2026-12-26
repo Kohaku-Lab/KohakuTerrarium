@@ -15,12 +15,13 @@ def test_snapshot_is_detached_and_roundtrips_provider_fields():
     conversation = Conversation()
     conversation.append("system", "instructions")
     message = conversation.append(
-        "assistant", "answer", extra_fields={"reasoning_content": "trace"}
+        "assistant",
+        "answer",
+        extra_fields={"reasoning_content": "trace"},
+        metadata={"branch_id": 2, "nested": [1]},
     )
-    message.metadata = {"branch_id": 2, "nested": [1]}
     snapshot = capture_context(conversation, provenance={"branch_path": [[1, 2]]})
-    message.content = "changed"
-    message.metadata["nested"].append(2)
+    conversation.change(message, content="changed")
     exported = snapshot.messages
     exported[1]["content"] = "also changed"
     child = snapshot.conversation()
@@ -41,15 +42,14 @@ def test_a_call_that_runs_in_the_background_is_answered_and_an_open_one_is_not()
     conversation = Conversation()
     conversation.append("system", "system")
     conversation.append("user", "question")
+    pending = {"tool_result_phase": "pending"}
     _calls(conversation, "both", "slow", "quick")
-    running = conversation.append("tool", "runs", tool_call_id="slow")
-    running.metadata = {"tool_result_phase": "pending"}
+    conversation.append("tool", "runs", tool_call_id="slow", metadata=pending)
     conversation.append("tool", "result", tool_call_id="quick")
     conversation.append("user", "later")
     before = len(conversation.get_messages())
     _calls(conversation, "now", "running", "fork-call")
-    running = conversation.append("tool", "runs too", tool_call_id="running")
-    running.metadata = {"tool_result_phase": "pending"}
+    conversation.append("tool", "runs too", tool_call_id="running", metadata=pending)
     captured = capture_context(conversation).conversation()
     assert captured.to_messages() == conversation.to_messages()[:before]
     assert len(conversation.get_messages()) == before + 2

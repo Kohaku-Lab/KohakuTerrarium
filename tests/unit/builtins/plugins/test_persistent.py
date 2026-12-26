@@ -48,14 +48,6 @@ class _Clock:
         return self.now
 
 
-class _Lock:
-    def __init__(self) -> None:
-        self.held = False
-
-    def locked(self) -> bool:
-        return self.held
-
-
 class _Jobs:
     def __init__(self) -> None:
         self.running: list = []
@@ -65,11 +57,11 @@ class _Jobs:
 
 
 class _Agent:
-    """The slice of an agent the plugin reaches: turn lock, jobs, event ingress."""
+    """The slice of an agent the plugin reaches: whether it works, jobs, events."""
 
     def __init__(self) -> None:
         self._running = True
-        self._processing_lock = _Lock()
+        self.in_turn = False
         self.executor = _Jobs()
         self.subagent_manager = _Jobs()
         self.session_store = SimpleNamespace(state={})
@@ -238,7 +230,7 @@ async def test_a_due_wake_is_given_and_the_others_stay(at_work):
     await _quiet(agent)
     clock.now += 660
     # A running turn takes a wake too.
-    agent._processing_lock.held = True
+    agent.in_turn = True
     plugin.schedule_wake(7200, "third")
     event = await _next_wake(agent)
     assert (event.type, event.context[WAKE_CONTEXT_KEY]) == (EventType.TIMER, WAKE)
@@ -251,10 +243,10 @@ async def test_a_due_wake_is_given_and_the_others_stay(at_work):
 async def test_who_worked_is_asked_and_who_only_answered_is_left_alone(at_work):
     agent, _clock, plugin = at_work
     # Asked when idle, not while a turn runs.
-    agent._processing_lock.held = True
+    agent.in_turn = True
     await _turn(plugin, create_user_input_event("do the task"), tools=2)
     await _quiet(agent)
-    agent._processing_lock.held = False
+    agent.in_turn = False
     confirm = await _next_wake(agent)
     assert confirm.context[WAKE_CONTEXT_KEY] == CONFIRM
     await _turn(plugin, confirm, tools=1)
@@ -298,10 +290,10 @@ async def test_a_stop_holds_every_wake_until_the_user_writes(at_work, stopped):
         turn.context["turn_stopped"] = "the same call was refused 10 times"
     if stopped == "while idle":
         # During a turn the end of the turn decides.
-        agent._processing_lock.held = True
+        agent.in_turn = True
         await plugin.on_interrupt()
         assert not plugin.state.paused
-        agent._processing_lock.held = False
+        agent.in_turn = False
     await plugin.on_turn_end(turn, stopped == "in a turn")
     if stopped == "while idle":
         await plugin.on_interrupt()

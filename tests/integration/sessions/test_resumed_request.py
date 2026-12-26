@@ -212,7 +212,7 @@ async def test_a_resumed_session_sends_the_same_beginning(
     if source == "events":
         # As in the copy a host keeps of a worker's session.
         store = SessionStore(saved)
-        del store.conversation["watcher"]
+        store.lines.remove("watcher")
         store.close(update_status=False)
     later = Wire(WRITERS[name], {"text": "Bye."})
     engine = await Terrarium.resume(str(saved), llm=await _provider(name, later))

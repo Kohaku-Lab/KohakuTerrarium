@@ -126,10 +126,27 @@ Some helpers that the documentation never showed are gone:
 | `utils.logging`: `suppress_logging`, `restore_logging`, `disable_colors` | the standard `logging` module |
 | `modules.subagent`: `InteractiveSubAgent`, `InteractiveOutput`, `ContextUpdate` | nothing: sub-agents answer their parent |
 | `llm.codex.auth.oauth_login` | nothing; in a test that replaces it, pass `raising=False` to `monkeypatch.setattr` |
+| `core.conversation.sanitize` | nothing: every tool call in a request has its answer by itself |
+| `push_event` and `push_event_sync` of the controller | `context.inject_event(event)` in a plugin, for 2.2 and 3.0; `agent.post_event(event)` elsewhere |
 
 A tool, plugin, trigger or sub-agent whose code imports something that is gone is left out,
 and the creature starts without it. A message says what the code uses and, where there is
 one, its name in 3.0. `kt validate` reports it as a fault.
+
+A message that stands in a conversation never changes. Setting its `content` or another
+field raises an error that names the way to do it. `change` returns the new message:
+
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
+```python
+# before
+message.content = "shorter"
+controller.push_event_sync(event)
+# after
+conversation.change(message, content="shorter")
+agent.post_event(event)  # in a plugin: context.inject_event(event)
+```
+
+The hooks get the messages as dictionaries of their own, as in 2.2, and nothing changes there.
 
 Two things act differently without an error:
 

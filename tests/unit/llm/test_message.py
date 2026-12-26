@@ -1,6 +1,6 @@
 """Messages and their parts: what is written of them and read again."""
 
-from copy import deepcopy
+import json
 
 import pytest
 
@@ -23,6 +23,8 @@ from kohakuterrarium.llm.message import (
     make_multimodal_content,
     messages_to_dicts,
     normalize_content_parts,
+    changed,
+    saved_message,
 )
 
 IMAGE = ImagePart(url="u")
@@ -201,47 +203,35 @@ def test_the_line_shown_for_a_content(content, shown):
         assert content_display_text(content_parts_to_dicts(content)) == shown
 
 
-class TestDeepCopy:
-    def test_nothing_of_it_is_shared(self):
-        shared = {"ids": [1]}
+class TestAMessageNeverChanges:
+    def test_another_one_is_made_from_it(self):
+        message = Message("user", "hi", metadata={"kind": "x", "turn_index": 1})
+        other = changed(message, content="ho")
+        other = other.with_metadata(kind=None, branch_id=2)
+        assert (other.content, other.metadata) == (
+            "ho",
+            {"turn_index": 1, "branch_id": 2},
+        )
+        assert (message.content, message.metadata["kind"]) == ("hi", "x")
+        assert other.is_same(message) and not other.is_same(Message("user", "hi"))
+
+    def test_a_saved_one_comes_back_with_all_it_had(self):
+        call = {"id": "c1", "function": {"name": "echo", "arguments": "{}"}}
         message = Message(
             role="assistant",
-            content=[TextPart(text="hi")],
-            tool_calls=[{"id": "c1", "function": {"arguments": "{}"}}],
-            metadata={"a": shared, "b": shared},
+            content=[
+                {
+                    "type": "image_url",
+                    "image_url": {"url": "x", "detail": "low"},
+                    "vendor": {"id": 7},
+                }
+            ],
+            tool_calls=[call],
+            metadata={"kind": "x"},
             extra_fields={"signature": ["x"]},
         )
-        message.unlisted = [1]
-        copied = deepcopy(message)
-        assert copied == message
-        assert copied.unlisted == [1]
-        copied.content[0].text = "changed"
-        copied.tool_calls[0]["function"]["arguments"] = "changed"
-        copied.metadata["a"]["ids"].append(2)
-        copied.extra_fields["signature"].append("y")
-        copied.unlisted.append(2)
-        assert message.content[0].text == "hi"
-        assert message.tool_calls[0]["function"]["arguments"] == "{}"
-        assert shared == {"ids": [1]}
-        assert message.extra_fields == {"signature": ["x"]}
-        assert message.unlisted == [1]
-        assert copied.metadata["a"] is copied.metadata["b"]
-
-    def test_other_values_in_it(self):
-        class Tagged(dict):
-            pass
-
-        kept = {"tagged": Tagged(ids=[1]), "pair": ([1], "x"), "items": []}
-        kept["items"].append(kept)
-        copied = deepcopy(Message(role="user", content="hi", metadata=kept)).metadata
-        assert copied is not kept and copied["items"][0] is copied
-        assert type(copied["tagged"]) is Tagged
-        copied["tagged"]["ids"].append(2)
-        copied["pair"][0].append(2)
-        assert (kept["tagged"], kept["pair"]) == ({"ids": [1]}, ([1], "x"))
-
-    def test_one_listed_twice_is_copied_once(self):
-        message = UserMessage(content="hi")
-        first, second = deepcopy([message, message])
-        assert first is second and first is not message
-        assert type(first) is UserMessage
+        saved = json.loads(json.dumps(message.__content__()))
+        again = saved_message(saved)
+        assert again.__content__() == saved
+        assert again.metadata == {"kind": "x"}
+        assert again.extra_fields == {"signature": ["x"]}

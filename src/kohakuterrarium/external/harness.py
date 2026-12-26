@@ -194,7 +194,7 @@ class ExternalHarnessMixin:
     async def _go_apart(self, record: dict) -> None:
         """Leave the conversation of ``record`` to the session that this one is a copy of."""
         done = [*self._parent_branch_path, (self._turn_index, self._branch_id)]
-        if self._processing_task is not None:
+        if self.running_turn is not None:
             # The turn that runs is the first one the original does not have.
             done.pop()
         here = [f"{turn}:{branch}" for turn, branch in done]
@@ -219,7 +219,7 @@ class ExternalHarnessMixin:
     def _begin_with_text(self) -> None:
         """Begin a new conversation of the harness with what was said in this one."""
         messages = self.controller.conversation.get_messages()
-        if self._processing_task is not None:
+        if self.running_turn is not None:
             # The newest one is what the harness is asked now.
             messages = messages[:-1]
         said, cut = said_before(messages)

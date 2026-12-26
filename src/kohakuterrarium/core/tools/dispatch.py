@@ -1,9 +1,9 @@
-"""Common pre-dispatch policy, task start and promotion for tool callers."""
+"""What every caller of tools does before a call and to start it."""
 
 import asyncio
+from typing import Any
 
-from kohakuterrarium.core.jobs.backgroundify import backgroundify
-from kohakuterrarium.core.jobs.job import USER_STOPPED, JobResult, generate_job_id
+from kohakuterrarium.core.jobs.job import JobResult, generate_job_id
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode
 from kohakuterrarium.utils.logging import get_logger
@@ -74,67 +74,27 @@ def starts_beside(tool: object) -> bool:
 
 
 async def start_tool_task(
-    executor, tool_call, foreground=False, asker="", beside=False
-):
-    """Start exactly one Executor job using the tool's declared mode.
+    executor: Any, tool_call: Any, *, asker: str = "", beside: bool = False
+) -> "tuple[str, asyncio.Task[JobResult]]":
+    """Start a call as a job of ``executor``; its id and its task.
 
-    ``foreground`` runs it directly whatever the tool declares; ``asker`` is the
-    client whose call it is, where there are several; ``beside`` moves a direct one
-    to the background once it has started.
+    Its end is for whoever waits for the task. ``asker`` is the client whose call it is,
+    where there are several; ``beside`` asks to go on in the background once it has
+    started. A call that cannot start is a job that has failed.
     """
     try:
-        logger.info("Running tool: %s", tool_call.name)
-        tool = executor.get_tool(tool_call.name)
-        is_direct = True
-        if not foreground and isinstance(tool, BaseTool):
-            is_direct = tool.execution_mode == ExecutionMode.DIRECT
-
-        job_id = await executor.submit_from_event(
-            tool_call, is_direct=is_direct, asker=asker, beside=beside
-        )
-        task = executor.get_task(job_id)
-        if task is None:
-
-            async def _get_result():
-                return executor.get_result(job_id)
-
-            task = asyncio.create_task(_get_result())
-
-        return job_id, task, is_direct
+        job_id = await executor.submit_from_event(tool_call, asker=asker, beside=beside)
+        return job_id, executor.get_task(job_id)
     except Exception as e:
         logger.error("Failed to start tool", tool_name=tool_call.name, error=str(e))
         return failed_tool_task(tool_call.name, str(e))
 
 
-def failed_tool_task(name, error):
-    """A direct job that has already failed, for a call that never ran."""
+def failed_tool_task(name: str, error: str) -> "tuple[str, asyncio.Task[JobResult]]":
+    """A job that has already failed, for a call that never ran."""
     job_id = generate_job_id(name)
 
-    async def _error_result():
+    async def _error_result() -> JobResult:
         return JobResult(job_id=job_id, error=error, metadata={"refused": True})
 
-    return job_id, asyncio.create_task(_error_result()), True
-
-
-def tool_background_handle(
-    task, job_id, executor_direct, run_background, on_complete=None
-):
-    """Deliver promoted tool outcomes through one completion owner."""
-
-    async def deliver_result(completed_id, result):
-        if isinstance(result, asyncio.CancelledError):
-            result = JobResult(
-                job_id=completed_id,
-                error=USER_STOPPED,
-                cancelled=True,
-            )
-        await on_complete(completed_id, result)
-
-    return backgroundify(
-        task,
-        job_id,
-        on_bg_complete=(
-            deliver_result if executor_direct and on_complete is not None else None
-        ),
-        background_init=not executor_direct or bool(run_background),
-    )
+    return job_id, asyncio.create_task(_error_result())

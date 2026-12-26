@@ -43,18 +43,17 @@ registry 初始化分三步：接上生物声明的工具；去掉当前供应�
 
 所有东西都以 `TriggerEvent`（`core/events.py`）的形式流动。字段：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。类型有 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-事件的生产者都把事件交给 `agent.post_event(event)`，它在返回之前就把事件放进这个 Agent 的 `EventInbox`（`core/incoming/inbox.py`）。每个 Agent 只有一个消费者（`core/agent/turn/event_loop.py`），用最先到的事件开一轮；`core/agent/turn/mid_turn.py` 在每个 round 边界把排队的事件并进正在跑的这一轮。可堆叠（stackable）的事件合并成一条 user message。不可堆叠的事件和被 await 的 `run()` 各占一轮，而且只挡住同一个发送者在它之后发来的事件。如果正等着切换工作目录，在切换请求之后到达的事件会留到新目录里处理。
+事件的生产者都把事件交给 `agent.post_event(event)`，它在返回之前就把事件放进这个 Agent 的 `EventInbox`（`core/incoming/inbox.py`）。一个 Agent 的循环（`core/loop/host.py`）用最先到的事件开一轮；一轮取哪些事件由 `core/agent/turn/choosing.py` 决定，`core/agent/turn/mid_turn.py` 在两次请求之间写下加入这一轮的消息。可堆叠（stackable）的事件合并成一条 user message。不可堆叠的事件和被 await 的 `run()` 各占一轮，而且只挡住同一个发送者在它之后发来的事件。如果正等着切换工作目录，在切换请求之后到达的事件会留到新目录里处理。
 
 客户端要为一个事件显示什么，就挂在事件的 `event.notice`（`EventNotice`）上，某一轮取走这个事件时才发出。在那之前，事件属于 `agent.waiting_events`，列表每次变化都以 `event_queue` activity 发布。每条不是来自用户的消息，在对话日志里有一行 `inbound_message`：模型读到的原文，加上这条 notice。`session/history/inbound.py:as_shown` 把它转成客户端要画的那一行。等待列表不写进日志，所以重放出来的顺序就是当时实际看到的顺序。
 
-每一轮在 `core/agent/turn/handlers.py:_run_controller_loop` 里这样走：
+一轮里下一步做什么，由库 `karyo` 的核心决定，它没有时钟也没有 task。`Loop`（`core/loop/host.py`）站在它外面，让生物做每一步；子代理也用同一个循环（见 `core/loop/README.md`）。每一轮：
 
-1. 把事件收进这一轮的上下文。
-2. 组 messages，从 LLM 流式读取。
-3. 流里一出现工具、子代理、命令事件就解析。
-4. 每个都用 `asyncio.create_task` 派发出去（工具在流式输出**过程中**就启动，不等输出结束）。
-5. 流结束后，用 `asyncio.gather` 等 direct 模式的任务完成。
-6. 把合并好的反馈事件推回去，决定要不要再转一圈。
+1. 选出事件、记录并显示，写成消息（`core/agent/turn/steps/opening.py`）。
+2. 问模型（`core/agent/turn/steps/rounds.py`），流进来的同时就解析工具 / 子代理 / command 区块。
+3. 每个调用立刻作为 `asyncio` task 启动：工具在**流式输出过程中**就启动，不等 LLM 说完。
+4. 回答完整、direct 调用都结束后，按调用的顺序写下结果，以及队列里等着的事件。
+5. 还有东西要读就再问一次，否则结束这一轮（`core/agent/turn/steps/closing.py`）。
 
 见 [concepts/modules/controller.md](../concepts/modules/controller.md) 和[流解析器的实现笔记](../concepts/impl-notes/stream-parser.md)。
 
@@ -72,10 +71,10 @@ registry 初始化分三步：接上生物声明的工具；去掉当前供应�
 - **Background**：调用里写 `run_in_background=true`。task 继续跑，完成时再发一个 `tool_complete` 事件。命令（`moves_to_background`）会先在当前轮里停 `Executor.start_seconds`，让模型读到它启动得怎么样。
 - **Stateful**：跨好几轮一直开着的工具。它结束时不会自己开启新的一轮。
 
-不变量（由 `core/agent/turn/handlers.py` 和 `core/jobs/executor.py` 保证）：
+不变量（由 `core/agent/tools/dispatch.py` 和 `core/jobs/executor.py` 保证）：
 
 - 工具块一解析出来，工具就启动，不会排队等 LLM 说完。
-- 同一轮里的多个工具并行跑（`asyncio.gather`）。
+- 同一轮里的多个工具并行跑。
 - 标了 `is_concurrency_safe = False` 的工具，direct 调用按它们在同一个回答里的顺序执行（`core/jobs/call_order.py`），安全的工具照常并行。后台调用会等写在它前面的那些，但不挡任何调用。
 - provider-native 工具只是告诉供应商有这个工具，永远不经工具运行器执行。
 - LLM 的流式输出从不因为工具在执行而被阻塞。
@@ -148,16 +147,16 @@ LLM 之后是一条改写链：插件可以改写最终的 assistant 文本，�
 
 ### 2.1 对话记录的持久化
 
-一份对话记录就是一个 `.kohakutr` 文件，底层是 KohakuVault（SQLite），格式版本 4（`session/store/lifecycle/version.py`）。旧格式的文件会在旁边转换出一个新文件（`session/migrations/`），原文件保持不变。表（`session/store/lifecycle/tables.py`）有：`meta`、`state`、`events`（只追加）、`channels`（消息历史）、`subagents`（子代理销毁前的快照）、`jobs`、`messages`（保存下来的上下文，按段存放，段可以共用）。搜索索引单独放在 `.kt-search` 里的一个文件（`session/search/beside.py`）。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
+一份对话记录就是一个 `.kohakutr` 文件，底层是 KohakuVault（SQLite），格式版本 4（`session/store/lifecycle/version.py`）。旧格式的文件会在旁边转换出一个新文件（`session/migrations/`），原文件保持不变。表（`session/store/lifecycle/tables.py`）有：`meta`、`state`、`events`（只追加）、`channels`（消息历史）、`subagents`（子代理销毁前的快照）、`jobs`、`messages`（模型看到的内容，每次改变一行）。搜索索引单独放在 `.kt-search` 里的一个文件（`session/search/beside.py`）。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
 
 这些时候会写盘：
 
 - 每次工具调用、文本 chunk、触发器触发、Token 用量上报（事件日志）；
-- 每一轮结束时（上下文快照）；
+- 聊天记录每次改变时（一行，记下留下哪些、新增哪些）；
 - 记忆变化时；
 - 频道发言时。
 
-继续对话（`session/resume/resume.py`）的步骤：加载 `meta`，逐个 Agent 加载上下文快照，恢复记忆和状态，恢复触发器，把事件重放给输出模块（用来往回翻看），重新接上子代理的对话。没法恢复的状态（打开的文件、LLM 连接、TUI、asyncio task）按配置重建。
+继续对话（`session/resume/resume.py`）的步骤：加载 `meta`，逐个 Agent 加载最新的聊天记录，恢复记忆和状态，恢复触发器，把事件重放给输出模块（用来往回翻看），重新接上子代理的对话。没法恢复的状态（打开的文件、LLM 连接、TUI、asyncio task）按配置重建。
 
 `session/search/index.py` 加 `session/search/models/embedding.py` 在事件日志上提供 FTS5 和向量搜索。embedding 供应商有 `model2vec`、`sentence-transformer`、`api`。向量和事件块存在一起，用于混合搜索。
 
@@ -300,7 +299,7 @@ HTTP 路由这一侧走 `api/deps.py:get_service()`，以及 Studio 的路由和
 
 下面这些规则对上面所有流程都成立。违反任何一条都会出问题。
 
-- **每个 Agent 一把 `_processing_lock`。** 同一时间只跑一轮 LLM，由 `core/agent/turn/event_loop.py` 保证。
+- **每个 Agent 一次一轮。** 同一时间只跑一轮 LLM，由循环（`core/loop/host.py`）保证。
 - **工具并行派发。** 一轮里识别出的工具一起启动。串行派发就是 bug。
 - **不安全工具的顺序。** 标记为不能并发的工具，direct 调用保持回答里的顺序；否则一次编辑会和写在它后面的测试运行抢跑。
 - **绕开 provider-native 工具。** provider-native 工具绝不能进执行器执行。

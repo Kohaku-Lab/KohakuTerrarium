@@ -1,8 +1,6 @@
 """Which recorded events and turns a summary stands for, and its checkpoint."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from concurrent.futures import Future
-from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -11,9 +9,7 @@ from kohakuterrarium.core.compact.splice import (
 )
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
-from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.session.store.events.digest import job_of
-from kohakuterrarium.session.store.records.conversation.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -427,47 +423,6 @@ def current_path(agent: Any) -> set[tuple[int, int]]:
     if isinstance(ti, int) and isinstance(bi, int) and ti > 0 and bi > 0:
         path.add((ti, bi))
     return path
-
-
-async def persist_compacted(
-    store: Any,
-    agent_name: str,
-    agent: Any,
-    conversation: Any,
-    compact_count: int,
-    last_compact_time: float,
-) -> None:
-    """Store a compacted conversation as the checkpoint of its branch.
-
-    Its watermark covers every event queued before this call, written or not.
-    Raises ``ConversationSealedError`` without writing when the conversation
-    is sealed now or by the time the queued write runs.
-    """
-    conversation.check_writable()
-    messages = deepcopy(conversation.snapshot_messages(preserve_pending_tail=True))
-    branch = snapshot_tag(agent)
-
-    def save(watermark: Future) -> None:
-        conversation.check_writable()
-        store.save_branch_snapshot(
-            agent_name,
-            messages,
-            branch=branch,
-            watermark=watermark.result(),
-            compact_state={
-                "compact_count": compact_count,
-                "last_compact_time": last_compact_time,
-            },
-        )
-
-    try:
-        await store.run(save, store.submit(store.agent_max_event_id, agent_name))
-    except ConversationSealedError:
-        raise
-    except Exception as e:
-        logger.warning(
-            "Failed to save compacted conversation", error=str(e), exc_info=True
-        )
 
 
 def compute_replaced_range(

@@ -25,7 +25,7 @@ from kohakuterrarium.core.slips.saved import drop_slips, saved_rows
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.session.artifact_sync import receive
-from kohakuterrarium.session.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.chosen import persist_branch_view
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.pearls.told import NOTED_BY

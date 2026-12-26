@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from kohakuterrarium.api import at_work
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.core.loop.calls import ModelCall
 from tests.helpers.managers.gem_life import CREATURE
 
 
@@ -33,7 +34,7 @@ async def test_a_turn_and_a_job_count_as_work_and_waiting_does_not(
             while await works():
                 await asyncio.sleep(0.01)
         # A job goes on after the turn that began it.
-        creature.agent._direct_job_meta["bash_1"] = {}
+        creature.agent.model_calls["bash_1"] = ModelCall("bash_1", "tool", "bash", None)
         assert await works()
         services.clear()
         assert not await works()

@@ -46,7 +46,7 @@ context 視窗雖然越來越大，但永遠追不上需求。沒有壓縮的話
 - `events`：append-only 事件 log
 - `state`：記憶的筆記、計數器、每個 agent 的狀態
 - `channels`：訊息歷史
-- `messages`：供快速恢復使用的最新快照，切成共用的段
+- `messages`：模型看到的內容，每次改變一列
 - `subagents`：sub-agent 的對話快照
 - `jobs`：工具 / sub-agent 執行紀錄
 

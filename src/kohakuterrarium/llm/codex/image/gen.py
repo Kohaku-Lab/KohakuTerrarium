@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.message import ImagePart, changed
 
 # Unknown output formats use PNG so the resulting data URL remains valid.
 _MIME_BY_EXT: dict[str, str] = {
@@ -29,5 +29,5 @@ def build_image_part(item: Any, output_format: str = "png") -> ImagePart | None:
     revised = getattr(item, "revised_prompt", None)
     if revised:
         # Revised prompts are image-generation metadata, not a field shared by all images.
-        setattr(part, "revised_prompt", revised)
+        return changed(part, revised_prompt=revised)
     return part

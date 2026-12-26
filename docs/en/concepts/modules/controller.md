@@ -49,7 +49,7 @@ loop:
 
 Some design choices worth naming:
 
-- **Single event lock.** Only one LLM turn runs at a time per creature.
+- **One turn at a time.** Only one LLM turn runs per creature.
   Triggers fire freely, but they enqueue rather than interrupt.
 - **Stackable batching.** Bursts of similar events (for example two
   tools completing in the same tick) merge into one turn.
@@ -79,10 +79,12 @@ Some design choices worth naming:
 
 ## How we implement it
 
-The main class is `Controller` (`core/controller/controller.py`). It owns an
-`asyncio.Queue` for events, a parser state machine for the LLM's
-output stream, and a reference to the creature's `Registry` (tools),
-`SubAgentManager`, `Executor`, and `OutputRouter`.
+Two parts share the work. `Loop` (`core/loop/host.py`) holds the queue, the
+turn and the calls, and says what comes next. `Controller`
+(`core/controller/controller.py`) does one request: it sends the conversation,
+parses the LLM's output stream, and makes the message of the answer. It knows
+the creature's `Registry` (tools), `SubAgentManager`, `Executor`, and
+`OutputRouter`.
 
 The controller also has a command registry. Built-ins (`info`, `jobs`,
 `read_job`, `wait`) are always present; packages and plugins can add more,
@@ -91,8 +93,7 @@ in automatically.
 
 Key invariants:
 
-- The `_processing_lock` is held for the entire "collect → stream →
-  dispatch → await → loop" sequence.
+- One turn runs from "collect" to "break" before the next one opens.
 - Non-stackable events (errors, priority signals) break the current
   batch and get their own turn.
 - The controller never calls tools directly; it hands them to the
