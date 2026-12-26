@@ -146,7 +146,7 @@ src/kohakuterrarium-frontend/src/
 ## 使用者放大的頁面
 
 整頁的大小是 `<html>` 上的 `zoom`（`platform/device/pageZoom.js`）。瀏覽器仍然用螢幕去量 `vh`、`vw`、安全區域和
-`@media`，量完才放大，所以 1.5 倍時 `100dvh` 會超出螢幕下緣半個螢幕。因此所有樣式都照沒有縮放的樣子寫，由建置改成用頁面去量
+`@media`，量完才放大，所以 1.5 倍時 `100dvh` 會超出螢幕下緣半個螢幕。所以寫樣式時當作沒有放大，建置時再改成照頁面來量
 （`scripts/postcss-page-screen.mjs`，Element Plus 和 class 也包含在內）：
 
 | 寫的 | 建出來的 |
@@ -158,8 +158,8 @@ src/kohakuterrarium-frontend/src/
 - 寫在程式裡或對話框 `width` 裡的大小，建置看不到：那裡用 `%`、`ownScreen()`，或 `/ var(--kt-zoom, 1)`。漏掉的由
   `pageScreen.test.js` 找出來。
 - `innerWidth`、`clientX`、`getBoundingClientRect()` 是螢幕的像素，樣式是頁面的像素：用 `ownPx()` 和 `ownRect()` 換算。
-- `useShellKind` 依頁面實際有的空間決定版面。手機和桌面各有一個大小，用哪一個（`phoneSized`）只看螢幕，否則這個選擇會改變它自己。
-- 手機放到 2 倍時只剩大約 190 px。列在那裡會換行，底部那一列則拿掉名稱，讓所有按鈕都看得到（`useWordsFit`）。
+- `useShellKind` 依頁面實際有的空間決定版面。手機和電腦各存一個頁面大小；用哪一個（`phoneSized`）只看螢幕本身，否則套用大小之後，又會反過來改變該用哪一個。
+- 手機放大到 2 倍時，頁面只剩大約 190 px 寬。這時排成一列的東西會換行，底部那排按鈕不顯示名稱，才能全部看得到（`useWordsFit`）。
 
 ## 頁面的對齊線
 
