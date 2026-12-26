@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 import { MCP_TRANSPORT_OPTIONS, transportChoice } from "./mcpTransports"
 import { translate } from "@/platform/i18n/i18n"
+import { LANGUAGES } from "@/platform/i18n/languages"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(LANGUAGES.map(loadLocale)))
 
 describe("MCP transport options", () => {
   it("maps stored transports onto a dropdown value", () => {

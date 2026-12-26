@@ -20,7 +20,7 @@ vi.mock("virtual:kt-texts/later", async (original) => {
   return { default: Object.fromEntries(Object.keys(whole).map((one) => [one, rest(one)])) }
 })
 
-// Fresh modules: the test setup loads every language into the shared ones.
+// Fresh modules: the test setup loads all of English into the shared ones.
 let locales, store, translate, v2
 beforeEach(async () => {
   vi.resetModules()

@@ -1,10 +1,13 @@
 import { createPinia, setActivePinia } from "pinia"
 import { mount } from "@vue/test-utils"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 import SlashCommandMenu from "./SlashCommandMenu.vue"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-CN"))
 
 describe("SlashCommandMenu", () => {
   beforeEach(() => setActivePinia(createPinia()))

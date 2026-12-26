@@ -1,7 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
 import { SUPPORTED_LOCALES, useLocaleStore } from "./locale.js"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 beforeEach(() => {
   // jsdom localStorage is cleared between tests via vi.stubGlobal so

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { groupBackdrops, sizeOf } from "@/features/graph/model/layout/place/elk"

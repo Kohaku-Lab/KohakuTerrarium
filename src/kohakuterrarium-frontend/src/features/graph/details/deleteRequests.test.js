@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest"
 
 import { buildGraphModel, channelNodeId, indexModel } from "@/features/graph/model/data/model"

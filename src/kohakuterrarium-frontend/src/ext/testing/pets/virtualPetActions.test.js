@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { PetPlayer, cellFor } from "../../../../../../examples/packages/virtual_pet/ui/player.js"

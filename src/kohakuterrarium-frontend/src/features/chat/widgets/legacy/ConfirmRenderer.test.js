@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import AskTextRenderer from "./AskTextRenderer.vue"
 import CardRenderer from "./CardRenderer.vue"
@@ -9,6 +9,9 @@ import SelectionRenderer from "./SelectionRenderer.vue"
 import { widgetFromLegacyMessage } from "@/state/message/widgetModel"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("zh-TW"))
 
 const OPTIONS = [
   { id: "allow_once", label: "Allow once" },
