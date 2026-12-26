@@ -9,6 +9,7 @@ from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
+from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import (
@@ -488,6 +489,8 @@ _STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool
 _INPUT_EVENTS = frozenset(
     {"assistant_round_start", "user_input_injected", "inbound_message"}
 )
+# Events of a message that somebody sent; ``user_input`` is told by its ``user_message``.
+_MESSAGE_EVENTS = frozenset({"user_message", "user_input_injected", "inbound_message"})
 _REWRITE_EVENTS = frozenset(
     {"compact_complete", "compact_replace", "context_cleared", REWOUND_EVENT}
 )
@@ -518,11 +521,35 @@ def _missing_inbound(record: dict, events: list[dict]) -> int | None:
     if last is None or last["type"] != "inbound_message":
         return None
     text = last.get("content")
-    held = next((m for m in reversed(record["messages"]) if m["role"] == "user"), {})
-    content = held.get("content")
-    if isinstance(text, str) and isinstance(content, str):
-        return None if text in content else last["event_id"]
-    return None
+    read = [
+        render_content_text(message.get("content"))
+        for message in record["messages"][_last_reply(record["messages"]) :]
+        if message["role"] == "user"
+    ]
+    if not isinstance(text, str):
+        return None
+    came = _inputs_since_reply(record, events)
+    held = sum(one.count(text) for one in read)
+    return None if held >= sum(one.count(text) for one in came) else last["event_id"]
+
+
+def _inputs_since_reply(record: dict, events: list[dict]) -> list[str]:
+    """What the log has from others since the last answer the record covers."""
+    path = {tuple(pair) for pair in record["path"]}
+    after_cut = record.get("context_cutoff_event_id", 0)
+    texts: list[str] = []
+    for event in reversed(events):
+        if (
+            not after_cut < event.get("event_id", 0) <= record["watermark"]
+            or (event.get("turn_index"), event.get("branch_id")) not in path
+        ):
+            continue
+        kind = event.get("type")
+        if kind in _CONTENT_EVENTS and kind != "user_message":
+            break
+        if kind in _MESSAGE_EVENTS:
+            texts.append(render_content_text(event.get("content")))
+    return texts
 
 
 def _before_missing_input(record: dict, events: list[dict]) -> int:
