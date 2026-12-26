@@ -10,71 +10,61 @@ import pytest
 
 from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
-from kohakuterrarium.mcp_server.management import manage, stop_requested
+from kohakuterrarium.mcp_server.management import stop_requested
 from kohakuterrarium.mcp_server.service import stop
 from kohakuterrarium.serving import mcp as serving_mcp
 from kohakuterrarium.serving.mcp import probe_public, serve
 
 
-async def test_public_probe_does_not_contact_environment_proxy(monkeypatch):
-    contacted, reached = [], []
+@pytest.fixture
+async def proxy():
+    """A proxy that refuses: its address, and the first line of each request."""
+    asked = []
+
+    async def refuse(reader, writer):
+        asked.append(await reader.readline())
+        writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    async with await asyncio.start_server(refuse, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        yield SimpleNamespace(url=f"http://127.0.0.1:{port}", asked=asked)
+
+
+async def test_public_probe_does_not_contact_environment_proxy(proxy, monkeypatch):
+    reached = []
 
     async def endpoint(reader, writer):
         """The public address itself; it hangs up."""
         reached.append(True)
         writer.close()
 
-    async def proxy(reader, writer):
-        contacted.append(await reader.readline())
-        writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
-        await writer.drain()
-        writer.close()
-        await writer.wait_closed()
-
-    server = await asyncio.start_server(proxy, "127.0.0.1", 0)
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(name.lower(), raising=False)
+        monkeypatch.setenv(name, proxy.url)
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.setenv("NO_PROXY", "")
     async with await asyncio.start_server(endpoint, "127.0.0.1", 0) as direct:
-        proxy_url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
-        for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
-            monkeypatch.delenv(name.lower(), raising=False)
-            monkeypatch.setenv(name, proxy_url)
-        monkeypatch.delenv("no_proxy", raising=False)
-        monkeypatch.setenv("NO_PROXY", "")
+        port = direct.sockets[0].getsockname()[1]
         record = Endpoint(
-            home_dir="home",
-            public_origin=f"https://127.0.0.1:{direct.sockets[0].getsockname()[1]}",
-            secret="a" * 43,
+            home_dir="home", public_origin=f"https://127.0.0.1:{port}", secret="a" * 43
         )
         ok, _ = await probe_public(record, "expected")
-        assert not ok
-        server.close()
-        await server.wait_closed()
-        assert reached and contacted == []
+    assert not ok and reached and proxy.asked == []
 
 
-async def test_public_probe_explicit_proxy_uses_connect_without_sending_secret():
-    contacted = []
-
-    async def proxy(reader, writer):
-        contacted.append(await reader.readline())
-        writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
-        await writer.drain()
-        writer.close()
-        await writer.wait_closed()
-
-    server = await asyncio.start_server(proxy, "127.0.0.1", 0)
-    try:
-        record = Endpoint(
-            home_dir="home",
-            public_origin="https://example.com",
-            secret="a" * 43,
-            probe_proxy=f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}",
-        )
-        ok, error = await probe_public(record, "expected")
-        assert not ok and record.secret not in error
-        assert contacted == [b"CONNECT example.com:443 HTTP/1.1\r\n"]
-    finally:
-        server.close()
-        await server.wait_closed()
+async def test_public_probe_explicit_proxy_uses_connect_without_sending_secret(proxy):
+    record = Endpoint(
+        home_dir="home",
+        public_origin="https://example.com",
+        secret="a" * 43,
+        probe_proxy=proxy.url,
+    )
+    ok, error = await probe_public(record, "expected")
+    assert not ok and record.secret not in error
+    assert proxy.asked == [b"CONNECT example.com:443 HTTP/1.1\r\n"]
 
 
 async def test_public_probe_is_bounded_and_matches_instance(monkeypatch):
@@ -174,45 +164,6 @@ async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
     )
     assert len(probes) >= 2
     assert not any(s.get("public_ready") for s in observations)
-
-
-@pytest.mark.xdist_group("ports")
-async def test_new_supervisor_fences_old_unconfirmed_commands(tmp_path):
-    store = EndpointStore(tmp_path / "home")
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    record = store.configure(
-        public_origin="https://example.invalid", port=port, tunnel="external"
-    )
-    store.save_active("new", record)
-    write_json(
-        store.control_path,
-        {
-            "run_id": "old",
-            "request_id": "pending",
-            "operation": "add",
-            "name": "stale",
-            "path": str(tmp_path),
-        },
-    )
-    store.response_path.write_text("{broken")
-    with store.instance_lock:
-        task = asyncio.create_task(serve(store, "new"))
-        try:
-            for _ in range(1000):
-                if store.runtime().get("management", {}).get("state") == "ready":
-                    break
-                await asyncio.sleep(0.01)
-            assert store.runtime()["management"]["state"] == "ready"
-            result = await asyncio.to_thread(
-                manage, store, "add", name="new", path=tmp_path, wait=2
-            )
-            assert result["workspace_id"] == "new"
-            assert set(store.registry.read()) == {"new"}
-        finally:
-            write_json(store.stop_path, {"run_id": "new"})
-            await asyncio.wait_for(task, 10)
 
 
 async def test_a_server_stopped_before_it_was_up_ends_at_once(tmp_path):

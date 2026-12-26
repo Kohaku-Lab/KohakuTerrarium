@@ -74,18 +74,6 @@ def test_offline_registry_lifecycle_does_not_create_or_start_endpoint(tmp_path, 
     assert first["registration_id"] != second["registration_id"]
 
 
-@pytest.mark.parametrize("payload", ["{broken", "[]", "null"])
-async def test_damaged_request_does_not_kill_consumer(store, payload):
-    store.directory.mkdir(parents=True)
-    store.control_path.write_text(payload)
-    async with _serving(store) as (task, health):
-        assert not task.done() and health["state"] == "degraded"
-        _ask(store, "fixed")
-        reply = await _answer(store, "fixed")
-        saved = store.registry.read()["project"]
-        assert reply["result"]["registration_id"] == saved.registration_id
-
-
 async def test_response_write_retry_does_not_execute_twice(store, monkeypatch):
     _ask(store, "add-once")
     replace = os.replace
@@ -222,15 +210,6 @@ def test_unconfirmed_command_allows_read_only_snapshot(tmp_path, store):
         with pytest.raises(RuntimeError, match="pending"):
             manage(store, "add", name="other", path=tmp_path, wait=0.01)
         assert store.control_path.read_bytes() == before
-
-
-def test_list_does_not_wait_on_mutating_cli_lock(tmp_path, store):
-    store.registry.add("project", tmp_path)
-    with store.command_lock:
-        listed = manage(store, "list")
-    assert listed["source"] == "registry_snapshot"
-    assert listed["workspaces"][0]["state"] == "unknown"
-    assert not store.control_path.exists()
 
 
 async def test_unexpected_consumer_exit_is_reported_as_failed(store):

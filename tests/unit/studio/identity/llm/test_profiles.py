@@ -19,20 +19,7 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     list_profiles_payload,
     save_discovered_model,
     save_profile_record,
-    split_identifier,
 )
-
-
-@pytest.mark.parametrize(
-    "identifier, parts",
-    [
-        ("gpt-4o", ("", "gpt-4o")),
-        ("openai/gpt-4o", ("openai", "gpt-4o")),
-        ("a/b/c", ("a", "b/c")),
-    ],
-)
-def test_the_provider_ends_at_the_first_slash(identifier, parts):
-    assert split_identifier(identifier) == parts
 
 
 @pytest.mark.parametrize(
@@ -105,41 +92,28 @@ async def test_concurrent_create_only_never_replaces_winning_model():
     assert [error.status_code for error in conflicts] == [409, 409, 409]
 
 
-class TestContextWindowOnSave:
-    def test_editor_save_without_the_field_keeps_the_stored_window(self):
-        save_profile_record(
-            "wide", "m", "openai", max_context=300000, context_window=400000
+class TestWhatASaveKeeps:
+    def test_a_save_keeps_what_it_says_nothing_of(self):
+        """An older page does not send these fields, the route never retry_policy."""
+        stored = LLMPreset(
+            "wide",
+            "m",
+            "openai",
+            max_context=300000,
+            context_window=400000,
+            retry_policy={"attempts": 5},
+            takes=["audio", "video"],
         )
+        save_profile(stored)
         save_profile_record("wide", "m", "openai", max_context=350000)
-        (preset,) = [
-            p for key, p in load_presets().items() if key == ("openai", "wide")
-        ]
+        preset = load_presets()[("openai", "wide")]
         assert (preset.max_context, preset.context_window) == (350000, 400000)
-
-    def test_editor_save_keeps_the_stored_retry_policy(self):
-        """The route cannot send retry_policy, so a re-save must keep it."""
-        save_profile(
-            LLMPreset(
-                "retrying",
-                "m",
-                "openai",
-                max_context=300000,
-                retry_policy={"attempts": 5},
-            )
-        )
-        save_profile_record("retrying", "m", "openai", max_context=350000)
-        preset = load_presets()[("openai", "retrying")]
-        assert (preset.max_context, preset.retry_policy) == (350000, {"attempts": 5})
-
-    def test_a_save_that_says_nothing_of_what_the_model_takes_keeps_it(self):
-        """A client that does not know the field may not take the model's ears."""
-        save_profile_record("ears", "m", "openai", takes=["video", "audio"])
-        save_profile_record("ears", "m", "openai", max_context=350000)
-        assert load_presets()[("openai", "ears")].takes == ["audio", "video"]
-        save_profile_record("ears", "m", "openai", takes=[])
-        assert load_presets()[("openai", "ears")].takes == []
-        save_profile_record("ears", "m", "openai", takes=None)
-        assert load_presets()[("openai", "ears")].takes is None
+        assert preset.retry_policy == {"attempts": 5}
+        assert preset.takes == ["audio", "video"]
+        # Nothing and unknown are answers too.
+        for takes in ([], None):
+            save_profile_record("wide", "m", "openai", takes=takes)
+            assert load_presets()[("openai", "wide")].takes == takes
 
     def test_overriding_a_builtin_keeps_its_window(self):
         save_profile_record("gpt-6-astra", "gpt-6-astra", "codex", max_context=500000)

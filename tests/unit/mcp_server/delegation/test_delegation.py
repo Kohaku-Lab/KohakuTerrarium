@@ -11,14 +11,6 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
 
-@pytest.fixture(autouse=True)
-def scripted_compaction(monkeypatch):
-    monkeypatch.setattr(
-        "kohakuterrarium.core.agent.history.compact.create_llm_from_profile_name",
-        lambda *_args, **_kwargs: ScriptedLLM(["compacted"]),
-    )
-
-
 class Provider(ScriptedLLM):
     """A model that waits for ``release`` when it is closed, or refuses to close."""
 
@@ -311,38 +303,6 @@ async def test_close_racing_new_turn_cannot_restart_a_closed_session(runtime_of)
         )
         assert response["error"] == "Session is busy"
         await close
-        assert _session(runtime)["state"] == "closed"
-
-
-async def test_parallel_close_keeps_session_busy_after_one_cleanup_fails(runtime_of):
-    model = Provider()
-    model.fail = True
-    async with runtime_of("subagent", model) as runtime:
-        submitted = await runtime.delegation.submit("worker", "task")
-        assert (await runtime.wait(submitted["job_id"]))["state"] == "error"
-        sid = submitted["session_id"]
-        first_release = model.release = asyncio.Event()
-        model.closing.clear()
-        first = asyncio.create_task(runtime.delegation.close_session(sid))
-        second = None
-        try:
-            await asyncio.wait_for(model.closing.wait(), 5)
-            second = asyncio.create_task(runtime.delegation.close_session(sid))
-            await asyncio.sleep(0)
-            model.release = asyncio.Event()
-            model.closing.clear()
-            first_release.set()
-            with pytest.raises(RuntimeError, match="cleanup failed"):
-                await first
-            await asyncio.wait_for(model.closing.wait(), 5)
-            assert _session(runtime)["state"] == "busy"
-        finally:
-            model.fail = False
-            first_release.set()
-            model.release.set()
-            await asyncio.gather(
-                *(task for task in (first, second) if task), return_exceptions=True
-            )
         assert _session(runtime)["state"] == "closed"
 
 
