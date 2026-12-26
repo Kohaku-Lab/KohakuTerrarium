@@ -40,10 +40,15 @@ let sizes = null
 onMounted(() => {
   if (typeof ResizeObserver !== "undefined") sizes = new ResizeObserver(fit)
   sizes?.observe(box.value)
+  // Letters of a font that has just come are of another width.
+  document.fonts?.addEventListener?.("loadingdone", fit)
   fit()
 })
 watch(() => props.name, fit, { flush: "post" })
-onBeforeUnmount(() => sizes?.disconnect())
+onBeforeUnmount(() => {
+  sizes?.disconnect()
+  document.fonts?.removeEventListener?.("loadingdone", fit)
+})
 </script>
 
 <style scoped>

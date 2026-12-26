@@ -37,6 +37,12 @@ TO_WIDTH = "(e, width) => Object.assign(e.style, {flex: 'none', width})"
 # What the button shows of the model's name.
 NAME_SHOWN = """(pill) => { const name = pill.querySelector('[data-test=model-pill-name]');
     return name.dataset.short || name.textContent }"""
+# How many pixels wider than its box the short name on a phone is, once the page's own font is there.
+NAME_OVER = """() => { const name = document.querySelector('[data-test=model-name]');
+    const wide = (e) => e.getBoundingClientRect().width;
+    const letter = wide(name.querySelector('.kt-model-whole')) / name.textContent.length;
+    const come = [...document.fonts].some((f) => f.family.includes('Mono') && f.status === 'loaded');
+    return come ? letter * name.dataset.short.length - wide(name) : 999 }"""
 
 
 def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, browser):
@@ -139,6 +145,22 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             shown = pill.evaluate(NAME_SHOWN)
             told = r"thi\w*[-…]5\.6" if width >= 320 else r"5\.6"
             assert re.search(told, shown), (width, shown)
+        # On a phone whose fonts come late it is measured again with them.
+        running = server.get("/api/sessions/active")[0]["session_id"]
+        small = {"width": 320, "height": 640}
+        phone = browser.new_page(viewport=small, has_touch=True, is_mobile=True)
+        fonts = []
+        phone.route("**/*.woff2", fonts.append)
+        phone.goto(f"{server.url}/?open=session/{running}", wait_until="commit")
+        phone.locator("[data-test=model-name][data-short]").wait_for(timeout=SHOWN)
+        assert fonts
+        for font in list(fonts):
+            font.continue_()
+        phone.unroute("**/*.woff2")
+        wait_until_sync(
+            lambda: phone.evaluate(NAME_OVER) < 0.5, what="a name that has room"
+        )
+        phone.close()
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
         expect(for_new).not_to_be_checked()
