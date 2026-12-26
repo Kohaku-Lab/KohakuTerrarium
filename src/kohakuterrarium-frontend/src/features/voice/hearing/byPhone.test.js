@@ -79,6 +79,17 @@ it("opens the screen of the phone without a model, and keeps its words when the 
   expect(text.value).toBe("Hello")
 })
 
+it("writes down what was heard until the app was left", async () => {
+  server.models = [{ selector: "a/w", name: "Whisper", provider_title: "A" }]
+  const { text, voice } = box()
+  await voice.start()
+  tell("mic", { pcm: btoa("\0".repeat(32000)) })
+  tell("mic", { state: "off" })
+  await vi.waitFor(() => expect(voice.state.value).toBe("written"))
+  expect(text.value).toBe("Hello from the model")
+  expect(asked).not.toContain("mic-stop")
+})
+
 it("records by itself where a model hears", async () => {
   server.models = [{ selector: "a/w", name: "Whisper", provider_title: "A" }]
   const { text, voice } = box()
