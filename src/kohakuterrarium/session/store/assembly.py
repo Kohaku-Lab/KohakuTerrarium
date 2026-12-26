@@ -81,6 +81,7 @@ class SessionStore(
         flush_every_n_events: int | None = None,
         flush_every_n_seconds: float | None = None,
         writer_lock: bool = False,
+        brief: bool = False,
         read_only: bool = False,
         snapshot: bool = False,
     ) -> None:
@@ -90,6 +91,7 @@ class SessionStore(
             read_only=read_only,
             snapshot=snapshot,
             writer_lock=writer_lock,
+            brief=brief,
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()

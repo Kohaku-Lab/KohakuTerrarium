@@ -64,7 +64,7 @@ def _look_at(session: Path, old: Path) -> Path | None:
     if mark is None or mark == record.get("mark") or _nothing_new.get(str(old)) == mark:
         return None
     try:
-        store = SessionStore(session, writer_lock=True)
+        store = SessionStore(session, writer_lock=True, brief=True)
     except SessionLockedError:
         return None
     try:

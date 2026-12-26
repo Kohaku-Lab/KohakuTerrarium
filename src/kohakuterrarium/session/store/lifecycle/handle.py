@@ -62,6 +62,7 @@ class StoreHandleMixin:
         read_only: bool,
         snapshot: bool,
         writer_lock: bool,
+        brief: bool,
     ) -> None:
         self._path = str(coerce_fs_path(path))
         # Read-only stores open existing files and never write to them.
@@ -85,7 +86,7 @@ class StoreHandleMixin:
         self._work_enders: list[Callable[[], Awaitable[None]]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
-        self._enroll_resources(writer_lock=writer_lock and not read_only)
+        self._enroll_resources(writer_lock=writer_lock and not read_only, brief=brief)
         self._opening = OpenedAnew(self)
         self._writes = HeldWrites(self._saving_changed, file=self._opening)
 

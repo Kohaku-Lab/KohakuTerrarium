@@ -79,7 +79,9 @@ The number of an event is counted in the memory of the one who holds the writer 
 that one appends. A program without the lock, such as a search that tells what it cost, leaves
 its event as a row `left_event:...` in `state` (`store/events/left.py`); the holder makes an
 event of it when it opens the session or ends its work, in one commit with the end of that row.
-Of a session that a machine has, the host's copy leaves it too. Rows with a name of their own,
+Of a session that a machine has, the host's copy leaves it too. Who needs the lock of a saved
+session only for some rows takes it with `opened_briefly` (`store/lifecycle/brief.py`): whoever
+opens the session meanwhile waits for the end of that instead of being told that it is open. Rows with a name of their own,
 such as the mark that a conversation has ended, may be written without the lock.
 
 The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook

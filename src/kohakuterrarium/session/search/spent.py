@@ -47,7 +47,7 @@ def record_tokens_in(path: str | Path, agent: str, embedder: Any) -> None:
         return
     try:
         try:
-            store = SessionStore(path, writer_lock=True)
+            store = SessionStore(path, writer_lock=True, brief=True)
         except SessionLockedError:
             store = SessionStore(path)
         try:

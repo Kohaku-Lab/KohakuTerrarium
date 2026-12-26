@@ -9,7 +9,7 @@ from kohakuterrarium.core.trigger_manager import CLOCK_RESTS
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import current_file
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import (
     STARTED_BY,
@@ -335,11 +335,8 @@ def _said(file: Path, key: str) -> Any:
 
 
 def _write(file: Path, key: str, value: Any) -> None:
-    store = SessionStore(file, writer_lock=True)
-    try:
+    with opened_briefly(file) as store:
         store.meta[key] = value
-    finally:
-        store.close(update_status=False)
 
 
 __all__ = ["Loading"]

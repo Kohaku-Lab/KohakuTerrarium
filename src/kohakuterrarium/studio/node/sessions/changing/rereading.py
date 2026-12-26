@@ -14,7 +14,7 @@ from kohakuterrarium.core.config.settings import SETTINGS
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.session.own.parts import vouch
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.session.store.team.steps import note_step
 from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
@@ -125,11 +125,8 @@ async def reread_saved(
     not loaded; the records of those whose prompt is to be renewed."""
 
     def rewrite() -> frozenset[str]:
-        store = SessionStore(path, writer_lock=True)
-        try:
+        with opened_briefly(path) as store:
             saved, meta = load_manifest(store), store.load_meta()
-        finally:
-            store.close(update_status=False)
         now = as_written(saved, meta, folder, changed=changed, renamed=renamed)
         write_into(path, now, choices=False, from_files=True)
         return now.reread
@@ -216,8 +213,7 @@ def write_into(
     parts may be used, and without ``choices`` nothing that was picked for those that
     were read anew stays. Requires blocking.
     """
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         before, manifest = load_manifest(store), now.manifest
         had = {item.creature_id: item.config_snapshot for item in before.creatures}
         if from_files:
@@ -242,8 +238,6 @@ def write_into(
             else:
                 store.meta[key] = value
         return Described(before, said)
-    finally:
-        store.close(update_status=False)
 
 
 def _unchosen(

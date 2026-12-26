@@ -12,7 +12,7 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
@@ -55,11 +55,8 @@ def note_ready(path: Path, key: str) -> None:
     finds the same.
     """
     try:
-        store = SessionStore(path, writer_lock=True)
-        try:
+        with opened_briefly(path) as store:
             store.meta[key] = {**store.meta[key], "state": READY}
-        finally:
-            store.close(update_status=False)
     except Exception as exc:  # noqa: BLE001 - the session goes on without it
         logger.warning("Successor not noted", path=str(path), error=str(exc))
 
@@ -71,7 +68,7 @@ def _is_open(file: Path) -> bool:
     if not file.is_file():
         return False
     try:
-        release_writer_lock(acquire_writer_lock(str(file)))
+        release_writer_lock(acquire_writer_lock(str(file), brief=True))
     except SessionLockedError:
         return True
     return False

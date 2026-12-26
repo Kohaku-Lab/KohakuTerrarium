@@ -6,6 +6,8 @@ import os
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import closing
 from pathlib import Path
 
@@ -16,6 +18,7 @@ import kohakuterrarium.session.store.events.append as append_module
 import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
 from tests.helpers.system.other_process import run_elsewhere
 
@@ -500,6 +503,28 @@ def test_one_writer_at_a_time(open_store, tmp_path):
     assert refused.value.holder_pid == os.getpid()
     writer.close()
     open_store(writer_lock=True)
+
+
+def test_opening_waits_for_one_who_writes_for_a_moment(open_store, tmp_path):
+    path = tmp_path / "s.kohakutr"
+    begun, may_end = threading.Event(), threading.Event()
+
+    def write():
+        with opened_briefly(path) as store:
+            begun.set()
+            may_end.wait(10)
+            store.meta["name"] = "Fern"
+
+    with ThreadPoolExecutor(2) as pool:
+        writing = pool.submit(write)
+        assert begun.wait(10)
+        opening = pool.submit(open_store, writer_lock=True)
+        # A refusal would come at once.
+        with pytest.raises(FutureTimeout):
+            opening.result(timeout=0.2)
+        may_end.set()
+        assert opening.result().meta["name"] == "Fern"
+        writing.result()
 
 
 def _fail_in_the_last_table(monkeypatch):

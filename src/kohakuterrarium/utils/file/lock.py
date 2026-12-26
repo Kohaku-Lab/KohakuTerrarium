@@ -35,6 +35,8 @@ from kohakuterrarium.utils.process.name import process_name
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
 # (Windows-mandatory) lock never overlaps the pid payload.
 _PID_OFFSET = 1
+# The last line of the record of one who holds it for a moment.
+_BRIEF = "brief"
 # How often, and how far apart, a lock is tried again that others only look at.
 _LOOKS, _LOOK_SECONDS = 100, 0.002
 
@@ -56,16 +58,23 @@ class FileLock:
     With ``keep_open`` the file stays open between uses, for a lock taken
     many times a second; :meth:`close` then ends its use. Without
     ``note_holder`` the content of the file is left alone, for a lock file
-    that belongs to another program.
+    that belongs to another program. A ``brief`` one is noted as held for a
+    moment only, so that whoever finds it taken may wait.
     """
 
     def __init__(
-        self, path: str | Path, *, keep_open: bool = False, note_holder: bool = True
+        self,
+        path: str | Path,
+        *,
+        keep_open: bool = False,
+        note_holder: bool = True,
+        brief: bool = False,
     ) -> None:
         self.path = Path(path)
         self._fh: IO[bytes] | None = None
         self._keep_open = keep_open
         self._note_holder = note_holder
+        self._brief = brief
         # The open file of an unheld ``keep_open`` lock.
         self._idle: IO[bytes] | None = None
 
@@ -92,6 +101,13 @@ class FileLock:
             return self._read_record()[2]
         except (OSError, IndexError):
             return ""
+
+    def is_held_briefly(self) -> bool:
+        """Best-effort: whether the holder has said that it holds it for a moment only."""
+        try:
+            return self._read_record()[3] == _BRIEF
+        except (OSError, IndexError):
+            return False
 
     def is_taken(self) -> bool:
         """Whether anybody holds it, found out without taking it."""
@@ -130,8 +146,7 @@ class FileLock:
             self._write_holder(fh)
         self._fh = fh
 
-    @staticmethod
-    def _write_holder(fh: IO[bytes]) -> None:
+    def _write_holder(self, fh: IO[bytes]) -> None:
         # Record holder pid, acquisition time and name for diagnostics. Byte 0 is
         # a one-byte anchor (the locked byte); the pid line starts at
         # byte ``_PID_OFFSET`` so it stays readable while the lock is held.
@@ -139,6 +154,7 @@ class FileLock:
             fh.seek(0)
             fh.truncate()
             holder = f"{os.getpid()}\n{time.time()}\n{process_name()}\n"
+            holder += f"{_BRIEF}\n" if self._brief else ""
             # Past the buffer, which a full disk would leave for ``close`` to fail with.
             os.write(fh.fileno(), b"\n" + holder.encode())
         except OSError:
