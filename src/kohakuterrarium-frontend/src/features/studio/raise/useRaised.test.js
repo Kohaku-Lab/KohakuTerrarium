@@ -50,12 +50,13 @@ async function look(raised) {
 beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(disk, { description: "Brews.", files: "1", moved: "", trial: {}, keeper: {} })
+  disk.prompts = {}
   vi.spyOn(raiseAPI, "look").mockImplementation(asked)
   vi.spyOn(creatureAPI, "load").mockImplementation(async () => ({
     name: "tea",
     path: "C:\\work\\creatures\\tea",
     config: { name: "tea", description: disk.description },
-    prompts: {},
+    prompts: { ...disk.prompts },
   }))
   vi.spyOn(useStudioWorkspaceStore(), "refresh").mockResolvedValue()
   vi.spyOn(useStudioCatalogStore(), "fetchAll").mockResolvedValue()
@@ -190,6 +191,19 @@ describe("a save that is not answered", () => {
     expect(raised.differs.value).toBe(false)
     expect([creature.config.description, disk.description]).toEqual([kept, kept])
     expect([creature.dirty, creature.refusal]).toEqual([false, null])
+  })
+
+  it("is begun anew when the keeper wrote while the page was saving", async () => {
+    const changed = Object.assign(new Error(), { status: 409, code: "changed_meanwhile" })
+    const { raised, creature } = await saving({ fails: changed, written: false })
+    vi.spyOn(validateAPI, "creature").mockImplementationOnce(async () => {
+      disk.prompts = { "prompts/system.md": "Theirs." }
+      return { ok: true }
+    })
+    creature.patch("description", "Mine.")
+    await vi.advanceTimersByTimeAsync(750)
+    expect([disk.description, creature.prompts]).toEqual(["Mine.", disk.prompts])
+    expect([raised.differs.value, creature.dirty, creature.refusal]).toEqual([false, false, null])
   })
 
   it("still asks when others changed the same thing after it", async () => {
