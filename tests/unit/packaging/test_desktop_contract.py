@@ -4,6 +4,7 @@ Each case reads both sides, so a name changed on one of them fails here instead
 of in an installed app.
 """
 
+import argparse
 import json
 import re
 
@@ -11,6 +12,7 @@ import pytest
 
 from kohakuterrarium.cli import open_in_app
 from kohakuterrarium.cli.commands import COMMANDS
+from kohakuterrarium.cli.parser.server import add_run_server
 from kohakuterrarium.hosting import desktop_launch
 from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
@@ -282,6 +284,22 @@ def test_setup_ends_the_server_that_runs_from_the_app():
     ends = script.split("function Stop-Server")[1]
     name = re.search(r"CommandLine -match '([^']+)'", ends)[1]
     assert COMMANDS[name].runs == "serve.serve:run_server_internal"
+
+
+def test_setup_knows_the_servers_it_starts_again():
+    """A name of ours it does not know is no error: that server just stays away."""
+    script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
+    hooks = (TAURI / "nsis-hooks.nsh").read_text(encoding="utf-8")
+    asked = set(re.findall(r'!insertmacro KT_(?:RUN|ASK) "([a-z-]+)"', hooks))
+    known = set(re.findall(r"^    '([a-z-]+)' \{", script, re.M))
+    assert asked <= known, asked - known
+    assert "__serve-at-login" in script and "__serve-at-login" in COMMANDS
+    parser = argparse.ArgumentParser()
+    add_run_server(parser.add_subparsers())
+    line = "__run-server --state-path web.json --idle-exit 5"
+    args = parser.parse_args(line.split())
+    assert (args.state_path, args.idle_exit) == ("web.json", 5)
+    assert "--state-path " in script and " --idle-exit " in script
 
 
 def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():

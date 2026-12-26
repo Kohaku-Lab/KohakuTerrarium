@@ -11,6 +11,13 @@
 Var KtReplaced
 ; What the uninstaller found as the start of the app at login.
 Var KtAppStart
+; Names the KT that is open while files are copied.
+Var KtOpen
+; What the last window of setup says.
+Var KtFinish
+!define MUI_FINISHPAGE_TEXT "$KtFinish"
+; The words of NSIS when a file is in use, with the KT that is open.
+FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nClick Abort to stop the installation,$\r$\nRetry to try again, or$\r$\nIgnore to skip this file."
 
 ; The uninstaller also gets the file for what it ends that has to start again.
 !macro KT_REPLACE
@@ -28,6 +35,7 @@ Var KtAppStart
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_NOTE_FILE", t "$PLUGINSDIR\kt-note.txt")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_INSTALLER", t "$PLUGINSDIR\kt-installer.ps1")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_APP_PYTHON", t "$INSTDIR\python\")'
+  System::Call 'kernel32::SetEnvironmentVariable(t "KT_SERVERS_FILE", t "$PLUGINSDIR\kt-servers.txt")'
   ReadEnvStr $R8 KT_WORKERS_FILE
   ${If} $R8 == ""
     System::Call 'kernel32::SetEnvironmentVariable(t "KT_WORKERS_FILE", t "$PLUGINSDIR\kt-workers.txt")'
@@ -57,6 +65,16 @@ Var KtAppStart
   ${EndIf}
 !macroend
 
+; Without a last window, what was noted goes where Windows keeps it.
+!macro KT_LOG
+  ${If} $R7 != ""
+    ${If} ${Silent}
+    ${OrIf} $PassiveMode = 1
+      !insertmacro KT_RUN "log"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; Installs into a folder of the app's name inside a folder that holds something else,
 ; as the Browse button does; a path that was typed or given with /D comes without it.
 !macro KT_OWN_FOLDER
@@ -76,6 +94,7 @@ Var KtAppStart
 !macro KT_REMOVE_MSI
   Call FindWixInstall
   ${If} $R6 != ""
+    !insertmacro KT_RUN "save-servers"
     !insertmacro KT_REPLACE
     ${GetFileName} "$R6" $R7
     StrCpy $R6 "/passive" ; Windows asks for the rights of an administrator
@@ -100,6 +119,7 @@ Var KtAppStart
     ${If} $R6 != ""
     ${OrIf} $R7 != "${VERSION}"
       !insertmacro KT_REPLACE
+      !insertmacro KT_RUN "save-servers"
     ${EndIf}
   FunctionEnd
 !macroend
@@ -112,6 +132,16 @@ Var KtAppStart
   File "/oname=$PLUGINSDIR\python-runtime.json" "${KT_HOOKS}\..\python-runtime.json"
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_NEW_PYTHON", t "$PLUGINSDIR\python-runtime.json")'
   !insertmacro KT_RUN "before-install"
+  StrCpy $KtOpen ""
+  ${If} ${Silent}
+    !insertmacro KT_ASK "close-open"
+    !insertmacro KT_LOG
+  ${Else}
+    !insertmacro KT_ASK "open"
+    ${If} $R7 != ""
+      StrCpy $KtOpen "$\r$\n${PRODUCTNAME} is still open:$\r$\n$\r$\n$R7$\r$\n$\r$\nClose it and choose Retry.$\r$\n"
+    ${EndIf}
+  ${EndIf}
   ; The archive of the version before has another name.
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst"
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
@@ -138,6 +168,16 @@ Var KtAppStart
       ${EndIf}
     ${Loop}
     FileClose $R8
+  ${EndIf}
+  StrCpy $KtFinish "$(MUI_TEXT_FINISH_INFO_TEXT)"
+  ${If} ${FileExists} "$PLUGINSDIR\kt-servers.txt"
+    DetailPrint "Starting the KT server again..."
+    !insertmacro KT_ASK "start-servers"
+    ${If} $R7 != ""
+      DetailPrint "$R7"
+      StrCpy $KtFinish "${PRODUCTNAME} is installed.$\r$\n$\r$\n$R7"
+    ${EndIf}
+    !insertmacro KT_LOG
   ${EndIf}
 !macroend
 
