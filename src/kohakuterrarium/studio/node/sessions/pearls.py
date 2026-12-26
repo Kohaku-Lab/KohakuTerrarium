@@ -13,6 +13,7 @@ from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, noted_file
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import once_closed
 from kohakuterrarium.studio.node.sessions.deleting import files_of
 from kohakuterrarium.studio.node.sessions.open_store import (
     SessionNotLiveError,
@@ -129,7 +130,7 @@ async def change_pearl_in_file(
     if not files:
         return None
     path, session_id = next(iter(files.items()))
-    found = await asyncio.to_thread(_change_file, path, creature, pearl_id, do, what)
+    found = await once_closed(_change_file, path, creature, pearl_id, do, what)
     engine._send_added(session_id, path)
     return found
 
@@ -212,7 +213,7 @@ async def _delete_in_copy(
             return
         except SessionNotLiveError:
             logger.info("Session stopped while its pearl was deleted", session=running)
-    await asyncio.to_thread(_delete_in_file, path, **what)
+    await once_closed(_delete_in_file, path, **what)
     engine._send_added(session_id, path)
 
 
