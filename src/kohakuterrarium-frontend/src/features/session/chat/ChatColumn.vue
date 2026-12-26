@@ -21,7 +21,7 @@
       <div :class="$slots.above ? 'px-4 max-[239px]:px-2 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <ConversationError :conversation="conversation" class="mb-1.5" />
-          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" :unsaved="unsaved" :machine="chat.machineOfTab?.(tabKey) || ''" :silent="!!silentMachine && !streaming && !chat.machineMissing" />
+          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" :unsaved="unsaved" :machine="chat.machineOfTab?.(tabKey) || ''" :silent="!!silentMachine && !streaming && !chat.machineMissing" @show-break="room.showBreak" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" @carried="viewport.notReading()" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />

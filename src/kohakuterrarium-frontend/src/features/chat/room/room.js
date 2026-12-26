@@ -26,6 +26,7 @@ import {
   reaches,
   saidAt,
 } from "@/features/chat/room/rows"
+import { startsTurn } from "@/features/chat/message/answers"
 import { GO_TO_ANSWERED } from "@/features/chat/message/messageActions"
 import { answeredRow, isOtherVersion } from "@/features/chat/room/answered"
 import { useRoomMembers } from "@/features/chat/room/useRoomMembers"
@@ -148,6 +149,20 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     const from = rowsHere().find((row) => row.id === pill.value?.from)
     pill.value = null
     if (from) void goTo(from)
+  }
+
+  /** Show where the last turn of a creature's chat broke off: the line that says so, else what came last. */
+  async function showBreak() {
+    trip += 1
+    pill.value = null
+    const said = rowsHere()
+    const turn = said.slice(said.findLastIndex(startsTurn) + 1)
+    const row = turn.findLast((one) => one.note?.kind === "cut_off") || said.at(-1)
+    if (!row) return
+    if (row !== said.at(-1)) return goTo(row)
+    // At the end the view follows again.
+    viewport.value.followAfterSend()
+    light(row)
   }
 
   /** Open channel `name` at message `id`. */
@@ -338,6 +353,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     jumpTo,
     goToAnswered,
     goBack,
+    showBreak,
     firstUnread,
     menu,
     openMenu: (row, anchor = null) => (menu.value = { row, anchor }),
