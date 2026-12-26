@@ -8,11 +8,13 @@ import argparse
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from kohakuterrarium.cli import open_in_app
 from kohakuterrarium.cli.commands import COMMANDS
@@ -23,7 +25,7 @@ from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import LoginStart
 from kohakuterrarium.hosting.installs.shims import SHIM_SUBCOMMANDS
-from kohakuterrarium.launcher import leave_app, package_install
+from kohakuterrarium.launcher import leave_app, listing, package_install
 from kohakuterrarium.session.files import name_with_version
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from tests.helpers.scripts import ROOT
@@ -473,6 +475,34 @@ def test_the_hooks_of_setup_fit_the_template_of_the_bundler_in_use():
         r"^Function FindWixInstall$(.*?)^FunctionEnd", template, re.M | re.S
     )
     assert re.findall(r"StrCpy (\S+) \"SOFTWARE", find[1]) == ["$R6"]
+
+
+def test_winget_finds_what_the_setup_programs_put_into_the_list_of_apps(tmp_path):
+    """With another code winget takes an installed KT for a program it does not know."""
+    build = runpy.run_path(str(ROOT / "packaging/terminal/build_setup.py"))
+    setup = build["file_name"]("3.0.0")
+    for name in (setup, "KohakuTerrarium_3.0.0_x64-setup.exe"):
+        (tmp_path / name).write_bytes(name.encode())
+    script = ROOT / "packaging/winget/write_manifests.py"
+    words = ["--version", "3.0.0", "--assets", str(tmp_path), "--base-url", "https://x"]
+    subprocess.run(
+        [sys.executable, str(script), *words, "--out", str(tmp_path / "out")],
+        check=True,
+    )
+    said = {
+        path.parent.parent.name: yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in tmp_path.glob("out/*/*/*.installer.yaml")
+    }
+    codes = {name: one["ProductCode"] for name, one in said.items()}
+    assert codes == {
+        "KohakuLab.kt": listing.KEY.rpartition("\\")[2],
+        "KohakuLab.KohakuTerrarium": _json("tauri.conf.json")["productName"],
+    }
+    kt = said["KohakuLab.kt"]
+    assert kt["Installers"][0]["InstallerUrl"] == f"https://x/{setup}"
+    assert kt["Commands"] == list(SHIM_SUBCOMMANDS)
+    nsi = (ROOT / "packaging/terminal/setup.nsi").read_text(encoding="utf-8")
+    assert listing.KEY in nsi and f"$Terminal\\{listing.UNINSTALLER}" in nsi
 
 
 def test_every_package_names_a_manager_the_launcher_knows():
