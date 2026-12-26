@@ -7,7 +7,6 @@ leaves this computer and no name is looked up.
 import base64
 import ssl
 import threading
-from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -45,7 +44,8 @@ class CompanyNetwork:
 
     ``login`` is ``name:password`` when it wants one, ``closed`` are the hosts it lets
     nobody to, ``shown`` are the pages that it shows with a 403 in place of a host, and
-    ``asked`` lists the hosts that a connection was asked for.
+    ``asked`` lists the hosts that a connection was asked for, and ``broke`` how those
+    ended that broke off.
     """
 
     def __init__(self, folder: Path, sites: dict[str, bytes], login: str = "") -> None:
@@ -53,6 +53,7 @@ class CompanyNetwork:
         self.closed: set[str] = set()
         self.shown: dict[str, bytes] = {}
         self.asked: list[str] = []
+        self.broke: list[str] = []
         self.authority = folder / "company.crt"
         self._context = self._certified(folder)
         self._server = LocalHTTPServer(("127.0.0.1", 0), self._handler())
@@ -106,12 +107,14 @@ class CompanyNetwork:
                     return self._no(403)
                 self.send_response(200)
                 self.end_headers()
-                with suppress(OSError):
+                try:
                     self.connection = network._context.wrap_socket(
                         self.connection, server_side=True
                     )
                     self.setup_again()
                     self.handle_one_request()
+                except OSError as error:
+                    network.broke.append(f"{self.host}: {error!r}")
                 self.close_connection = True
 
             def setup_again(self):

@@ -574,7 +574,8 @@ class ChatConnection:
             if data.get("listening") is True:
                 kept.entry["listening"] = True
         self._taking = run_detached(kept.take())
-        run_input(target, self._run_input(kept, self._taking, shown, content, run))
+        work = self._run_input(kept, self._taking, shown, content, run)
+        run_input(target, work, pending_id)
 
     async def _run_input(
         self,

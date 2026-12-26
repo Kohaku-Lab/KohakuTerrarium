@@ -78,8 +78,16 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
             {"type": "input_edit", "event_id": "p3", "content": "changed"}
         )
         connection.handle({"type": "input_cancel", "event_id": "p4"})
+        # Changed and taken back while they are still being written down.
+        for number, change in (
+            (5, {"type": "input_edit"}),
+            (6, {"type": "input_cancel"}),
+        ):
+            sent = {"content": "typed", "event_id": f"p{number}", "by": "page"}
+            connection.handle({"type": "input", **sent})
+            connection.handle({**sent, "content": "changed at once", **change})
         await asyncio.sleep(0.2)
-        assert await store.run(waiting) == ["first", "changed"]
+        assert await store.run(waiting) == ["first", "changed", "changed at once"]
         left = await store.run(left_waiting, store, "a")
 
         # That is what the next process gives to the creature, in its order.
@@ -93,7 +101,7 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         # Its record says from where it was sent, the first one says nothing of it.
         rows = await store.run(store.get_events, "a")
         ways = [r.get("way") for r in rows if r["type"].startswith("user_input")]
-        assert ways == [None, "phone", "phone"]
+        assert ways == [None, "phone", "phone", "page"]
     finally:
         await engine.shutdown()
 

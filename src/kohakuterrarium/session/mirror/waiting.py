@@ -34,9 +34,10 @@ class WaitingEvents:
     def add(self, event: Event) -> None:
         self._events.append(event)
 
-    def write(self) -> None:
+    def write(self, sender: str) -> None:
         """Write what waits (requires blocking).
 
+        The first ``sender`` that brought something is kept as the machine of the session.
         Raises :class:`SessionLockedError` when somebody else has the file open to write,
         or wrote there since this store counts its events.
         """
@@ -45,14 +46,14 @@ class WaitingEvents:
         if not self._events:
             return
         try:
-            write_alone(self._store, self._write)
+            write_alone(self._store, self._write, sender)
         except SessionLockedError:
             self._refused = True
             raise
 
-    def _write(self) -> None:
+    def _write(self, sender: str) -> None:
         events = [self._events[at] for at in range(min(len(self), _WRITE_BATCH))]
-        write_events(self._store, events)
+        write_events(self._store, events, sender)
         for _ in events:
             self._events.popleft()
 
@@ -63,13 +64,19 @@ class WaitingEvents:
         return left
 
 
-def write_events(store: SessionStore, events: Iterable[Event]) -> None:
-    """Append events, unless somebody else has written behind those that ``store`` knows."""
+def write_events(store: SessionStore, events: Iterable[Event], sender: str) -> None:
+    """Append events of ``sender``, for a caller that is the only writer of the file.
+
+    Raises :class:`SessionLockedError` when the file has events that ``store`` does not
+    count: a number is used once.
+    """
     events = list(events)
     if any(map(store.is_behind, {agent for agent, *_ in events})):
         raise SessionLockedError(f"Somebody else has written to {store.path}")
     store.append_together(events)
     keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
+    if sender:
+        store.meta.setdefault("on_node", sender)
 
 
 __all__ = ["Event", "WaitingEvents", "write_events"]

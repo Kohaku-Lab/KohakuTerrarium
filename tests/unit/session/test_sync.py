@@ -107,6 +107,16 @@ class TestSessionMirrorWriter:
             await mirror._dispatch(_message("event", _event("a", "x", 2)))
             events = mirror.store_for("a").get_events("x")
             assert [event["content"] for event in events] == [1, 2]
+
+            # Closed for the next one while its first event is still being written.
+            told = []
+            mirror.on_event = lambda session_id, _type: told.append(session_id)
+            sent = [mirror._dispatch(_message("event", _event(n, "x"))) for n in "defg"]
+            await asyncio.gather(*sent)
+            assert sorted(told) == [*"defg"]
+            for name in "defg":
+                assert mirror.store_for(name).meta["on_node"] == "w1"
+                assert len(mirror.store_for(name).get_events("x")) == 1
         finally:
             mirror.close()
 
@@ -490,14 +500,20 @@ class TestWithdraw:
 
     async def test_only_a_mirror_of_the_named_creatures_goes(self, mirror, tmp_path):
         folder = tmp_path / "mirror"
+
+        def left():
+            return {one.name for one in folder.glob("s.kohakutr*")} - {
+                "s.kohakutr.lock"
+            }
+
         await self._ask(mirror, ["a"])
-        assert not list(folder.glob("s.kohakutr*"))
+        assert not left()
         for name in ("a", "guest"):
             await mirror._dispatch(_message("event", _event("s", name)))
         await self._ask(mirror, ["a"])
         assert mirror.store_for("s").get_events("guest")
         await self._ask(mirror, ["a", "guest"])
-        assert not list(folder.glob("s.kohakutr*"))
+        assert not left()
 
     @pytest.mark.parametrize("empty", [True, False])
     async def test_only_the_worker_it_came_from_can_withdraw_it(

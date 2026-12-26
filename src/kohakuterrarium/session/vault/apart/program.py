@@ -5,13 +5,14 @@ It needs the standard library alone, for it also runs as a program of its own: s
 """
 
 import filecmp
+import os
 import pickle
 import re
 import shutil
 import sqlite3
 import sys
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -179,7 +180,8 @@ class Work:
         """Copy every readable row of ``source`` into the new file ``target``; how many."""
         count = 0
         with (
-            closing(self._reader(source)) as old,
+            _in_whole_pages(source, f"{target}-pages") as whole,
+            closing(self._reader(whole)) as old,
             closing(sqlite3.connect(target)) as new,
         ):
             new.execute(f"PRAGMA page_size = {page_size}")
@@ -198,6 +200,31 @@ class Work:
                     count += len(rows)
             new.commit()
         return count
+
+
+@contextmanager
+def _in_whole_pages(source: str, copy: str) -> Iterator[str]:
+    """``source``, or while this lasts a ``copy`` without the page it is cut within.
+
+    SQLite reads zeros for the rest of such a page, and a row in it would look whole.
+    """
+    with open(source, "rb") as file:
+        page = int.from_bytes(file.read(18)[16:], "big")
+    size = Path(source).stat().st_size
+    # 1 stands for 65536; without a header SQLite says what is wrong.
+    page = 0x10000 if page == 1 else page
+    if not page or not size % page:
+        yield source
+        return
+    try:
+        shutil.copyfile(source, copy)
+        os.truncate(copy, size - size % page)
+        if Path(f"{source}-wal").exists():
+            shutil.copyfile(f"{source}-wal", f"{copy}-wal")
+        yield copy
+    finally:
+        for name in (copy, f"{copy}-wal", f"{copy}-shm"):
+            Path(name).unlink(missing_ok=True)
 
 
 def _tables_left(db: sqlite3.Connection) -> set[str]:

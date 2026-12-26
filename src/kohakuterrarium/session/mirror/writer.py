@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.media.stored import artifacts_folder
@@ -86,6 +87,15 @@ class SessionMirrorWriter(
         self._close_files()
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
+        try:
+            return await self._answer(msg)
+        except SessionLockedError as exc:
+            if msg.type not in (*RunReceiver.TYPES, *StateReceiver.TYPES):
+                raise
+            # The worker asks again.
+            return {"error": {"kind": "unsettled", "message": str(exc)}}
+
+    async def _answer(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
         runs = msg.type in RunReceiver.TYPES
@@ -174,9 +184,8 @@ class SessionMirrorWriter(
             event = agent, event_type, payload
             if not self._opens(session_id):
                 self._late.keep(session_id, "event", (event, sender))
-            elif await self._write_event(session_id, event, sender) and sender:
-                # Stamp origin only after persistence; the first stamp wins.
-                self.store_for(session_id).meta.setdefault("on_node", sender)
+            else:
+                await self._write_event(session_id, event, sender)
             self.on_event(session_id, event_type)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
@@ -206,9 +215,15 @@ class SessionMirrorWriter(
     ) -> None:
         if not self._is_from(session_id, sender):
             return
+        late = session_id, "channel", (body, sender)
+        if session_id in self._late:
+            self._late.keep(*late)
+            return
         try:
             store = self.store_for(session_id)
             await store.run(write_alone, store, keep_channel_message, store, body)
+        except SessionLockedError:
+            self._late.keep(*late)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
                 "session-sync mirror: channel message failed for %s", session_id

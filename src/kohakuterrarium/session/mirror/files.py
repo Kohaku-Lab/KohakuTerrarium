@@ -1,6 +1,7 @@
 """The files of the mirrors a host keeps, and which of them are open."""
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
@@ -9,6 +10,7 @@ from weakref import WeakKeyDictionary
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.machines.parts import PARTS_FOLDER, is_part
+from kohakuterrarium.session.mirror.channel_sync import keep_channel_message
 from kohakuterrarium.session.mirror.late import LateMessages
 from kohakuterrarium.session.mirror.left_open import Unused
 from kohakuterrarium.session.mirror.waiting import WaitingEvents, write_events
@@ -144,14 +146,14 @@ class MirrorFilesMixin:
         """Whether somebody else has the file open to write, as ``kt resume --here``."""
         return is_open_to_write(self.path_of(session_id))
 
-    async def _write_event(self, session_id: str, event: Any, sender: str) -> bool:
-        """Write an event of ``sender`` with what waits before it; False when it is late."""
+    async def _write_event(self, session_id: str, event: Any, sender: str) -> None:
+        """Write an event of ``sender`` with what waits before it, or have it wait."""
         store = self.store_for(session_id)
         waiting = self._waiting.setdefault(store, WaitingEvents(store))
         waiting.add(event)
         try:
-            await store.run(waiting.write)
-            return True
+            await store.run(waiting.write, sender)
+            return
         except SessionLockedError as error:
             logger.info(
                 "session-sync: somebody else writes the copy of %r, what comes for it waits",
@@ -163,7 +165,6 @@ class MirrorFilesMixin:
         if self._stores.get(session_id) is store:
             # The next one counts the events of the file anew.
             self.release(session_id)
-        return False
 
     def _bring_late(self, session_id: str) -> None:
         """Write what is late for a session; raises while that cannot be written."""
@@ -182,23 +183,31 @@ class MirrorFilesMixin:
         late = self._late.take(session_id)
         if not late:
             return
+        left = deque(late)
         try:
             with alone_in(store.path):
-                for kind, (item, sender) in late:
+                while left:
+                    kind, (item, sender) = left[0]
                     if self._may_write(session_id, sender):
                         self._write_one(session_id, store, kind, item, sender)
+                    left.popleft()
                 store.flush_or_hold()
         except SessionLockedError:
-            self._late.give_back(session_id, late)
+            self._late.give_back(session_id, list(left))
 
     def _write_one(
         self, session_id: str, store: SessionStore, kind: str, item: Any, sender: str
     ) -> None:
+        """Write a late message; raises :class:`SessionLockedError` for one that waits on."""
         try:
             if kind == "meta":
                 self._apply_meta(session_id, item, sender)
+            elif kind == "channel":
+                keep_channel_message(store, item)
             else:
-                write_events(store, [item])
+                write_events(store, [item], sender)
+        except SessionLockedError:
+            raise
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync: late %s failed for %s", kind, session_id)
 

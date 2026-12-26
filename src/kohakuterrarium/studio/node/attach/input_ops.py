@@ -14,8 +14,10 @@ from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     give_kept,
+    is_on_its_way,
     keep_inputs,
     run_detached,
+    until_arrived,
 )
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -125,7 +127,8 @@ def _handle_pending_op(
     """Apply ``input_edit`` or ``input_cancel`` to a queued message.
 
     The operation succeeds only while ``event_id`` remains in the pending buffer;
-    otherwise the acknowledgement reports ``status="already_sent"``. Echoing the
+    otherwise the acknowledgement reports ``status="already_sent"``. One for a message
+    that is still on its way into the buffer waits for that. Echoing the
     event ID lets the client reconcile the corresponding queued-message indicator.
     A cancellation with ``give_back`` is answered with what the message said. What was
     changed is on disk before the answer.
@@ -144,6 +147,14 @@ def _handle_pending_op(
                 "ts": time.time(),
             }
         )
+        return
+    if is_on_its_way(target, event_id):
+
+        async def once_there() -> None:
+            await until_arrived(target, event_id)
+            _handle_pending_op(data, msg_type, engine, creature, session_id, queue)
+
+        run_detached(once_there())
         return
     if msg_type == "input_edit":
         content = _normalize_input_content(data)

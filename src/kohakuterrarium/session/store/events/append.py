@@ -87,6 +87,8 @@ class EventAppendMixin:
         self._event_keys = EventKeyIndex()
         self._branch_maxima = BranchIndex()
         self._event_seq: dict[str, int] = {}
+        # What each namespace had when the file was opened.
+        self.opened_ends: dict[str, int] = {}
         # Per namespace, the sequence after its last event other than hook timing.
         # Per namespace, the branch path given last and its copy that events carry.
         self._given_paths: dict[str, tuple[list[tuple], list[list[int]]]] = {}
@@ -108,6 +110,7 @@ class EventAppendMixin:
         counters = restore_event_counters(
             self.events, self._event_seq, state=self.state
         )
+        self.opened_ends = dict(self._event_seq)
         self._id_floor = counters.floor
         self._reserved_event_id = 0
         self._global_event_id = counters.exact
