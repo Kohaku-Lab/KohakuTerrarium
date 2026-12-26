@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { createApp, h } from "vue"
 
 import { DEFAULT_RAIL_WIDTH, useRailWidth } from "./useRailWidth"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 function mountRail() {
   let api
@@ -17,7 +18,10 @@ function mountRail() {
 }
 
 describe("useRailWidth collapse", () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    _resetUIPrefsForTests()
+  })
 
   it("starts expanded, persists a toggle, and restores it on the next mount", () => {
     const first = mountRail()

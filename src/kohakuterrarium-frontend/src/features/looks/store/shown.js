@@ -2,13 +2,7 @@
 
 import { computed, ref } from "vue"
 
-import {
-  getHybridPrefSync,
-  onPrefsReplaced,
-  readLocalJsonPref,
-  setHybridPref,
-  writeLocalJsonPref,
-} from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 const SHOWN = "kt.looks"
 const FACES = "kt.looks.faces"
@@ -31,7 +25,6 @@ const read = () => {
   }
 }
 const chosen = ref(read())
-onPrefsReplaced(() => (chosen.value = read()))
 
 const reduced = ref(false)
 const asked =
@@ -76,10 +69,14 @@ export const chatSize = computed({
   },
 })
 const readPlace = () => {
-  const kept = readLocalJsonPref(PLACE, null)
+  const kept = getHybridPrefSync(PLACE, null, { json: true })
   return Number.isFinite(kept) ? Math.max(0, Math.min(1, kept)) : null
 }
 const place = ref(readPlace())
+onPrefsReplaced(() => {
+  chosen.value = read()
+  place.value = readPlace()
+})
 if (typeof window !== "undefined")
   window.addEventListener("storage", ({ key }) => {
     if (key === PLACE || key === null) place.value = readPlace()
@@ -89,7 +86,7 @@ export const chatPlace = computed({
   get: () => place.value,
   set(at) {
     place.value = at
-    writeLocalJsonPref(PLACE, at)
+    setHybridPref(PLACE, at, { json: true })
   },
 })
 /** Its size on a wide page in px, 0 for none on any page. */

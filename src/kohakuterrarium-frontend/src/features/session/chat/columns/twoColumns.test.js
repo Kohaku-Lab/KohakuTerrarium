@@ -13,6 +13,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useChatStore } from "@/features/chat/store/chat"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 const INSTANCE = {
   id: "g1",
@@ -88,6 +89,7 @@ async function show(width = 1280) {
 
 beforeEach(() => {
   localStorage.clear()
+  _resetUIPrefsForTests()
   observers = []
   vi.stubGlobal("WebSocket", FakeSocket)
   vi.stubGlobal(

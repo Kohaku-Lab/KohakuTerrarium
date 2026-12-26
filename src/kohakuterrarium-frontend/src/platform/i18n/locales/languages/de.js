@@ -1040,6 +1040,8 @@ export default {
   "settings.section.runtime": "Verhalten",
   "settings.section.software": "Version und Updates",
   "settings.section.storage": "Dateien",
+  "settings.thisDevice":
+    "Was du hier wählst, gilt für dieses Gerät. Für alle deine Geräte auf einmal: Sag es einem Gems.",
   "settings.desc.appearance": "Design, Sprache, Schriftgröße und Zoom.",
   "settings.desc.notifications":
     "Wie die App sich meldet, wenn eine Sitzung dich braucht oder fertig ist.",

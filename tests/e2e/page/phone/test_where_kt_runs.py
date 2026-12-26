@@ -17,6 +17,7 @@ pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
 OUTSIDE = "/api/remote-access"
+SIZES = "/?open=settings/appearance/display"
 JAVA = """
 const place = %s
 window.KohakuBridge = {
@@ -92,6 +93,32 @@ class App:
         return asked.netloc, {name: value[0] for name, value in values.items()}
 
 
+def look_of(page) -> tuple[bool, str]:
+    """Whether the page is dark, and how large its text is, once it is there."""
+    page.locator("html[data-reading-size]").wait_for(state="attached", timeout=SHOWN)
+    page.wait_for_load_state("networkidle")
+    return tuple(
+        page.evaluate(
+            "[document.documentElement.classList.contains('dark'),"
+            " document.documentElement.dataset.readingSize]"
+        )
+    )
+
+
+def choose_text(page, size: str) -> None:
+    """Choose the size on the page of settings, and wait until the server has it."""
+    chosen = page.locator("[data-place=display]").get_by_text(size, exact=True)
+    chosen.click(timeout=SHOWN)
+    page.wait_for_function(
+        """async (size) => {
+          const answer = await fetch("/api/settings/ui-prefs")
+          return (await answer.json()).values["kt-reading-size"] === size
+        }""",
+        arg=size.lower(),
+        polling=300,
+    )
+
+
 def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
     phone = Kt(tmp_path / "phone", None)
     phone.env["KT_PROFILE"] = "mobile"
@@ -105,6 +132,12 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
             )
 
         there.post("/api/setup/approvals", {"choice": "free"})
+        # What is chosen at the computer is not the look of the phone that comes later.
+        monitor = browser.new_context(color_scheme="dark", locale="en-US")
+        at_desk = monitor.new_page()
+        at_desk.goto(there.url + SIZES)
+        choose_text(at_desk, "Larger")
+        there.post("/api/settings/ui-prefs", {"values": {"kt.looks.size": "large"}})
         there.post(f"{OUTSIDE}/open", {"way": "home"})
         code = outside("code")
         computer = code["link"].partition("/#")[0]
@@ -132,6 +165,13 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.name = app.heard("name")
         assert app.name and app.name in app.part("place-line").inner_text()
         assert app.part("setup-place").count() == 0
+        assert look_of(app.page) == (False, "default")
+        app.show(computer + SIZES)
+        choose_text(app.page, "Smaller")
+        app.show(f"{computer}/?open=lab")
+        at_desk.reload()
+        assert look_of(app.page) == (False, "smaller")
+        assert look_of(at_desk) == (True, "larger")
         app.places()
         app.part("host-this-phone").locator("[data-test=host-use]").tap()
         assert app.goes() == ("phone", {"show": "chosen"})
@@ -157,3 +197,25 @@ def test_the_app_leads_to_the_computer_and_back(tmp_path, browser):
         app.part("host-remove").tap()
         app.part("host-remove-yes").tap()
         assert app.heard("forget") == computer
+
+    # The computer starts again: each has its own, also where the browser lost it.
+    with desk.serve() as there:
+        there.post(f"{OUTSIDE}/open", {"way": "home"})
+        code = wait_until_sync(
+            lambda: there.get(OUTSIDE)["code"], what="the address", timeout=30
+        )
+        assert code["link"].startswith(computer)
+        app.show(computer)
+        assert look_of(app.page) == (False, "smaller")
+        app.page.evaluate("localStorage.clear()")
+        app.show(computer)
+        assert look_of(app.page) == (False, "smaller")
+        for cookies in (monitor.cookies(), []):
+            cleared = browser.new_context(color_scheme="dark", locale="en-US")
+            cleared.add_cookies(cookies)
+            again = cleared.new_page()
+            again.goto(there.url)
+            assert look_of(again) == (True, "larger")
+            cleared.close()
+        app.page.context.close()
+        monitor.close()

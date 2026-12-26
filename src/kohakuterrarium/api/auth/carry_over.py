@@ -13,7 +13,12 @@ from typing import Any, TypeVar
 from kohakuterrarium.api.auth.accounts.first_admin import first_admin
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.namespace import shared_session_dir, user_session_dir
-from kohakuterrarium.studio.identity.ui_prefs import DEFAULTS, load_prefs, save_prefs
+from kohakuterrarium.studio.identity.ui_prefs import (
+    DEFAULTS,
+    load_prefs,
+    merge_devices,
+    save_prefs,
+)
 from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY
 from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
@@ -131,6 +136,7 @@ def _prefs(
     prefs = joined(ours, theirs, gone, newer=newer)
     dropped = dict.fromkeys(ours.keys() - prefs.keys())
     save_prefs({**prefs, **dropped}, user_id=target)
+    merge_devices(source, target)
     return list(prefs)
 
 

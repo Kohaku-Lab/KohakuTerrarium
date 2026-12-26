@@ -1,4 +1,8 @@
-"""UI preferences — KV store for theme, zoom and other choices."""
+"""The preferences of a user as names and values, and which were set for every device.
+
+What belongs to a device stands here only when it was set for all of them, or from the
+time when they had one look in common.
+"""
 
 import json
 import time
@@ -16,7 +20,7 @@ from kohakuterrarium.utils.wording.language import system_language
 # Retain the legacy display constants; live reads and writes resolve through
 # :func:`ui_prefs_path` so configuration-directory changes remain visible.
 
-# When each value was last set for every browser, by key. A browser that has not taken
+# When each value was last set for every device, by key. A browser that has not taken
 # such a value yet takes it over its own.
 EVERYWHERE = "kt.everywhere"
 
@@ -95,14 +99,14 @@ def save_prefs(
     merged view.
     """
     path = ui_prefs_path(user_id)
-    with _alone(path):
+    with alone(path):
         return _change(path, values or {}, everywhere)
 
 
 def keep_first(key: str, value: Any, *, user_id: int | None = None) -> bool:
     """Keep ``value`` for ``key`` unless there is one; whether it is the one kept now."""
     path = ui_prefs_path(user_id)
-    with _alone(path):
+    with alone(path):
         if key in _to_change(path):
             return False
         _change(path, {key: value})
@@ -126,7 +130,7 @@ def _change(
 
 
 @contextmanager
-def _alone(path: Path) -> Iterator[None]:
+def alone(path: Path) -> Iterator[None]:
     """Let no other thread or process write ``path`` meanwhile; blocks for a moment."""
     lock = FileLock(path.with_suffix(".lock"))
     until = time.monotonic() + _WAITS_S

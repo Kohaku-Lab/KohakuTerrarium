@@ -280,6 +280,10 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 目前只有一个这样的视图：轨迹分页（`features/history/viewer/trace/traceView.js`）。id 是 `session.trace:<owner>`，状态 `{errors_only, agent}`，target 是它的选择器当前显示的 Agent，action 是 `set_errors_only`。轨迹的任何筛选条件变化（包括选择器）或重新绑定，revision 都会前进。选择器的取值是 session namespace，和用作聊天分页名的生物名字相同；attach 上来的 Agent 的 namespace 永远对不上任何分页，所以从不提供。新视图照同样的形状做：setup 里注册，卸载时注销，通过视图自己的状态来应用修改，让用户和生物走同一条改法。
 
+## 用户的选择
+
+`getHybridPrefSync` 和 `setHybridPref`（`platform/prefs/uiPrefs.js`）把选择存在浏览器里，服务器上也留一份。这份归设备还是跟着用户走，都写在一张表 `studio/identity/ui_prefs/belongs.py` 里，每项附理由；表里没写的，会跟着用户带到新设备。所以新增一个关于大小、位置或外观的选择时，要在表里加一行。`writeLocalPref` 用于丢了也没关系的内容，比如草稿、哪一行是打开的。
+
 ## 主题
 
 深色和浅色模式由 `platform/prefs/theme.js` 管。组件响应式地读 `useThemeStore().dark`。CSS 用 `html.dark` class 做深色覆盖。UnoCSS 的 `dark:` 前缀处处可用。

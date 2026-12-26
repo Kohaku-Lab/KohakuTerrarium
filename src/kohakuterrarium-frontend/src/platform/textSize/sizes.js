@@ -2,7 +2,7 @@
 
 import { reactive } from "vue"
 
-import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
 import { TEXT_PLACES } from "@/platform/textSize/places"
 
 const KEY = "kt.textSizes"
@@ -18,13 +18,14 @@ function within(place, value) {
 }
 
 function readAgain() {
-  const kept = readLocalJsonPref(KEY, null) || {}
+  const kept = getHybridPrefSync(KEY, null, { json: true }) || {}
   for (const place of Object.keys(TEXT_PLACES)) {
     if (Number.isFinite(kept[place])) chosen[place] = within(place, kept[place])
     else delete chosen[place]
   }
 }
 readAgain()
+onPrefsReplaced(readAgain)
 
 if (typeof window !== "undefined") {
   // Another window of this browser changed a size, or cleared everything.
@@ -58,5 +59,5 @@ export function resetTextSize(place) {
 }
 
 function keep() {
-  writeLocalJsonPref(KEY, Object.keys(chosen).length ? { ...chosen } : null)
+  setHybridPref(KEY, Object.keys(chosen).length ? { ...chosen } : null, { json: true })
 }

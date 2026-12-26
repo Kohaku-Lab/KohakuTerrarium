@@ -1,12 +1,12 @@
 /**
  * useSendKey: which key sends, in every box where one writes to a creature.
  *
- * The user may choose what Enter alone does, for this browser only (`kt.enter`).
+ * The user may choose what Enter alone does, for this device only (`kt.enter`).
  */
 
 import { computed, ref } from "vue"
 
-import { readLocalPref, writeLocalPref } from "../../prefs/uiPrefs.js"
+import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "../../prefs/uiPrefs.js"
 import { isRealKey } from "./realKeyboard.js"
 import { ENTER_CHOICES, sendsByKey } from "./rule.js"
 
@@ -18,7 +18,7 @@ const screenKey = computed(() => (choice.value === "send" ? "send" : undefined))
 let initialized = false
 
 function read() {
-  const kept = readLocalPref(KEPT)
+  const kept = getHybridPrefSync(KEPT)
   choice.value = ENTER_CHOICES.includes(kept) ? kept : "auto"
 }
 
@@ -26,6 +26,7 @@ function initialize() {
   if (initialized || typeof window === "undefined") return
   initialized = true
   read()
+  onPrefsReplaced(read)
   window.addEventListener("storage", (event) => event.key === KEPT && read())
 }
 
@@ -33,7 +34,7 @@ function setChoice(value) {
   if (!ENTER_CHOICES.includes(value)) return
   initialize()
   choice.value = value
-  writeLocalPref(KEPT, value === "auto" ? null : value)
+  setHybridPref(KEPT, value === "auto" ? null : value)
 }
 
 /** Whether this key press sends; `enter` instead of what was chosen on this device. */

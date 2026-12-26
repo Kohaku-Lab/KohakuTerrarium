@@ -262,6 +262,10 @@ agent 工作資料夾下的 PTY shell。訊息：
 
 目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定對話時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 
+## 使用者的選擇
+
+`getHybridPrefSync` 和 `setHybridPref`（`platform/prefs/uiPrefs.js`）把選擇存在瀏覽器裡，伺服器上也留一份。這份是屬於裝置，還是跟著使用者走，都寫在同一張表 `studio/identity/ui_prefs/belongs.py`，每項附理由；表裡沒寫的，會跟著使用者帶到新裝置。所以新增關於大小、位置或外觀的選擇時，要在表裡加一行。`writeLocalPref` 用在掉了也沒關係的東西，例如草稿、哪一列是打開的。
+
 ## 主題
 
 `platform/prefs/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。

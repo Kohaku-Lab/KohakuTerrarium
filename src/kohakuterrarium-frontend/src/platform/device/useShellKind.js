@@ -3,7 +3,7 @@
  *
  * A finger needs the touch shell whatever the screen's width; a mouse gets the
  * desktop unless the window is narrow. The user may choose instead, for this
- * browser only (`kt.density.override`): `auto`, `compact` (the phone layout: one column
+ * device only (`kt.density.override`): `auto`, `compact` (the phone layout: one column
  * everywhere), `tablet` (the touch shell in two columns wherever they have room, with a mouse
  * too), `desktop`, or a desktop density (`regular`, `expansive`).
  *
@@ -15,7 +15,7 @@ import { computed, ref } from "vue"
 
 import { ownPx } from "@/platform/device/pageZoom"
 import { CHOSEN_LAYOUT, SHELL_OF, isTouchScreen } from "@/platform/device/shellRule"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 const TWO_COLUMNS_MIN = 700
 // The list and what is open beside it, each as wide as a small phone.
@@ -46,7 +46,7 @@ function measure() {
 }
 
 function readOverride() {
-  const stored = readLocalPref(CHOSEN_LAYOUT)
+  const stored = getHybridPrefSync(CHOSEN_LAYOUT)
   override.value = SHELL_OVERRIDES.includes(stored) ? stored : "auto"
 }
 
@@ -60,6 +60,7 @@ function initialize() {
   readPointer()
   pointer?.addEventListener?.("change", readPointer)
   readOverride()
+  onPrefsReplaced(readOverride)
   window.addEventListener("resize", measure)
   window.addEventListener("storage", (e) => e.key === CHOSEN_LAYOUT && readOverride())
 }
@@ -92,7 +93,7 @@ function setOverride(value) {
   if (!SHELL_OVERRIDES.includes(value)) return
   initialize()
   override.value = value
-  writeLocalPref(CHOSEN_LAYOUT, value === "auto" ? null : value)
+  setHybridPref(CHOSEN_LAYOUT, value === "auto" ? null : value)
 }
 
 export function useShellKind() {

@@ -1,5 +1,5 @@
 <template>
-  <SectionShell :title="t('settings.section.notifications')" :hint="t('settings.desc.notifications')" bare>
+  <SectionShell :title="t('settings.section.notifications')" :hint="`${t('settings.desc.notifications')} ${t('settings.thisDevice')}`" bare>
     <div class="flex flex-col gap-6" data-test="settings-notifications">
       <SettingsGroup data-place="notifications" data-attention-group="notifications" :data-desktop-surface="desktopSurface">
         <SettingsRow v-if="!appTells" :title="t('settings.prefs.systemNotifications')" :hint="permissionHint" :status="permissionStatus" :tone="permissionTone" :inline="permissionMode === 'switch'">

@@ -1090,12 +1090,12 @@ KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外面的 agent 為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}, "is_new", "of_the_device"}`，內容照發出請求的那台裝置給：配對過的裝置、靠 cookie `kt_browser` 認出的瀏覽器，或這台電腦。屬於裝置的設定（主題、大小、版面、面板…）每台各存一份；`of_the_device` 列出它們的名稱，結尾帶點的名稱代表前綴。`is_new` 表示這台裝置還沒有存任何東西。帶 `known=true` 時，在每台裝置有自己的樣子之前就開過 KT 的瀏覽器，會從共用的那份開始。`kt.everywhere` 存的是 Gems 或外部 agent 替使用者所有裝置設過的值：key，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
 - Body：`UIPrefsUpdateRequest` (`values`)。
-- Response：`{"values": <合併後>}`。
+- Response：`{"values": <合併後>}`。屬於裝置的設定，存給發出請求的那台裝置。`null` 會刪掉一項選擇。
 
 ### MCP
 

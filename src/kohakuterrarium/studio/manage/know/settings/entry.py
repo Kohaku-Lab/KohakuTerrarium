@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from kohakuterrarium.studio.identity.ui_prefs import load_prefs
+from kohakuterrarium.studio.identity.ui_prefs import here as prefs_here
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.know.settings.write.kinds import Writer
 from kohakuterrarium.utils.logging import get_logger
@@ -40,8 +40,8 @@ class Here:
 
     @cached_property
     def prefs(self) -> dict[str, Any]:
-        """What the user chose for the look and the sounds of the page."""
-        return load_prefs(self.reach.user_id)
+        """What the user chose for the page: on this computer, where devices differ."""
+        return prefs_here(self.reach.user_id)
 
     @property
     def runs_host(self) -> bool:

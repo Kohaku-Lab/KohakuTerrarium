@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { _resetSoftKeyboardForTests } from "@/platform/device/useSoftKeyboard"
 import { watchKeys } from "@/platform/keyboard/send/realKeyboard"
 import { _resetSendKeyForTests, isSendKey, useSendKey } from "@/platform/keyboard/send/useSendKey"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 const LINUX_PHONE = "Mozilla/5.0 (Linux; Android 15) Chrome/124 Mobile"
 const IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15"
@@ -40,6 +41,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   localStorage.clear()
+  _resetUIPrefsForTests()
   _resetSendKeyForTests()
   _resetSoftKeyboardForTests()
   delete navigator.maxTouchPoints

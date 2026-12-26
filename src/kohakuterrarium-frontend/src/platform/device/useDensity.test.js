@@ -56,13 +56,13 @@ describe("useDensity", () => {
     expect(density.value).toBe("compact")
   })
 
-  it("remembers a pin in this browser and tells the server nothing", () => {
+  it("remembers a pin, also in the copy that the server keeps for the device", () => {
     setViewportWidth(500)
     useDensity().setOverride("regular")
     _resetDensityForTests()
     expect(useDensity().density.value).toBe("regular")
     vi.advanceTimersByTime(60000)
-    expect(settingsAPI.updateUIPrefs).not.toHaveBeenCalled()
+    expect(settingsAPI.updateUIPrefs.mock.calls).toEqual([[{ "kt.density.override": "regular" }]])
   })
 
   it("does not take over a pin another device stored on the server", async () => {

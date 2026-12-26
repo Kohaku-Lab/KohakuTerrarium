@@ -283,10 +283,12 @@ Each user gets their own slice of disk:
 └── users/
     ├── 1/                  # operator
     │   ├── ui_prefs.json
+    │   ├── ui_prefs_devices.json
     │   └── sessions/
     │       └── *.kohakutr  # operator's chats
     └── 2/                  # alice
         ├── ui_prefs.json
+        ├── ui_prefs_devices.json
         └── sessions/
             └── *.kohakutr  # alice's chats; operator can't see them
 ```

@@ -37,7 +37,7 @@ import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { dockPanelList } from "@/ext/kinds/panels/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The dock: one small pill for everything optional in a session. Items
@@ -58,7 +58,7 @@ const hasWindow = computed(() => !!activeContext.value?.maxContext)
 const { totalTokens } = useUsage(ctx, () => !hasWindow.value)
 const rootEl = ref(null)
 
-const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
+const expanded = ref(getHybridPrefSync(EXPANDED_KEY) !== "0")
 const moreOpen = ref(false)
 const moreEl = ref(null)
 const menuEl = ref(null)
@@ -105,7 +105,7 @@ function pick(item) {
 
 function setExpanded(value) {
   expanded.value = value
-  writeLocalPref(EXPANDED_KEY, value ? "1" : "0")
+  setHybridPref(EXPANDED_KEY, value ? "1" : "0")
   if (!value) {
     moreOpen.value = false
     ctx.closeWidget()

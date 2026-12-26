@@ -2,11 +2,15 @@
 //
 // localStorage is ALWAYS the primary store: reads are synchronous and
 // writes land locally first, so no user-visible path ever waits on the
-// network. The backend copy (`/settings/ui-prefs`) exists only so real
-// UI *settings* (theme, zoom, layout, locale…) survive a fresh browser
-// profile. It is written fire-and-forget, coalesced, and debounced.
+// network. The backend copy (`/settings/ui-prefs`) gives a browser back what it lost:
+// its storage was cleared, or the address of the page changed. It is written
+// fire-and-forget, coalesced, and debounced.
 //
-// A value that was set for every browser of the user (`kt.everywhere` holds when, by key)
+// The server keeps what belongs to a device (theme, sizes, layout, panels…) for each device
+// and gives it to that one only; language, recent models and the like go with the user to
+// every device. Which is which: `studio/identity/ui_prefs/belongs.py`.
+//
+// A value that was set for every device of the user (`kt.everywhere` holds when, by key)
 // replaces the browser's own once; what is chosen here afterwards stays here.
 //
 // High-frequency ephemeral state (chat input drafts, per-instance tab
@@ -45,6 +49,10 @@ const FLUSH_MAX_RETRIES = 5
 
 const EVERYWHERE = "kt.everywhere"
 const TAKEN = "kt.everywhere.taken"
+// Every page that showed KT before devices had a look of their own has kept this size.
+const KEPT_BEFORE = "kt-desktop-zoom"
+// The names of what belongs to this device, once the server keeps it.
+const OWN = "kt.look.own"
 const listeners = new Set()
 // What this page has taken itself: the pages of one browser share its storage, and one of
 // them puts the new values there for all.
@@ -195,17 +203,58 @@ function takeEverywhere(values) {
   }
   for (const key of newer(taken)) {
     const value = values[key]
-    writeLocalPref(key, value == null || typeof value === "string" ? value : JSON.stringify(value))
+    writeLocalPref(key, value == null ? null : asStored(value))
   }
   shown = { ...shown, ...stamps }
   writeLocalJsonPref(TAKEN, { ...taken, ...stamps })
   for (const listener of [...listeners]) listener(replaced)
 }
 
+const asStored = (value) => (typeof value === "string" ? value : JSON.stringify(value))
+const asTold = (text) => (/^(?:true|false|\{.*\}|\[.*\])$/s.test(text) ? JSON.parse(text) : text)
+
+const among = (names) => (key) =>
+  names.some((name) => key === name || (name.endsWith(".") && key.startsWith(name)))
+
+/**
+ * Tell the server, which knows nothing of this device yet, all that the browser keeps of
+ * `names`; one with a dot at its end is a beginning. It keeps what comes with `values` too.
+ */
+function tellAll(names, values) {
+  if (!hasLocalStorage()) return
+  for (const key of Object.keys(values).filter(among(names)))
+    if (values[key] != null && readLocalPref(key) == null)
+      writeLocalPref(key, asStored(values[key]))
+  for (const key of Object.keys(localStorage).filter(among(names))) {
+    if (pending.has(key)) continue
+    try {
+      const value = asTold(readLocalPref(key))
+      backendCache.set(key, value)
+      pending.set(key, value)
+    } catch {
+      /* What cannot be read is lost to the page as well. */
+    }
+  }
+  scheduleBackendFlush()
+}
+
+/**
+ * Forget the look that somebody chose here whose server keeps it: the next one to sign in
+ * has their own.
+ */
+export function forgetLook() {
+  if (!hasLocalStorage()) return
+  const isOne = among(readLocalJsonPref(OWN, null) || [])
+  const taken = takenHere()
+  for (const key of Object.keys(localStorage).filter(isOne)) writeLocalPref(key, null)
+  for (const key of Object.keys(taken).filter(isOne)) delete taken[key]
+  writeLocalJsonPref(TAKEN, taken)
+}
+
 /** When the value of `key` was last set for every browser, as far as this page knows; 0 for never. */
 export const setEverywhereAt = (key) => shown?.[key] || 0
 
-/** Call `listener(keys)` when values of this browser were replaced; returns what ends that. */
+/** Call `listener(keys)` when values of this browser were replaced or came back; returns what ends that. */
 export function onPrefsReplaced(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -226,15 +275,22 @@ export async function ensureUIPrefsLoaded(opts = {}) {
   shown ??= takenHere()
   if (!server) return {}
   if (!loadPromise) {
+    const known = readLocalPref(KEPT_BEFORE) != null && readLocalPref(OWN) == null
     loadPromise = server
-      .getUIPrefs()
+      .getUIPrefs({ known })
       .then((data) => {
         const values = data?.values || {}
         for (const [key, value] of Object.entries(values)) {
           backendCache.set(key, value)
         }
         loadSettled = true
+        const names = data?.of_the_device || []
+        writeLocalJsonPref(OWN, names)
         takeEverywhere(values)
+        // Who has read already did so without them.
+        const back = Object.keys(values).filter((key) => readLocalPref(key) == null)
+        if (data?.is_new) tellAll(names, values)
+        if (back.length) for (const listener of [...listeners]) listener(back)
         return values
       })
       .catch(() => {

@@ -14,7 +14,7 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
-import { dropUnsentPrefs } from "@/platform/prefs/uiPrefs"
+import { dropUnsentPrefs, forgetLook } from "@/platform/prefs/uiPrefs"
 import { forgetUnsentWork, forgottenElsewhere } from "@/platform/prefs/unsentWork"
 
 /**
@@ -45,7 +45,7 @@ watch(
   },
 )
 
-/** Who used this server here last; somebody else does not find that one's tabs and drafts. */
+/** Who used this server here last; somebody else does not find that one's tabs, drafts and look. */
 let account = null
 watch(
   () => auth.currentUser?.id,
@@ -57,6 +57,7 @@ watch(
     keepLastAccount(hosts.activeHostId, now)
     if (!before || before === now) return
     dropUnsentPrefs()
+    forgetLook()
     forgetTabs()
     forgetUnsentWork(hosts.activeHostId)
     reloadPage()

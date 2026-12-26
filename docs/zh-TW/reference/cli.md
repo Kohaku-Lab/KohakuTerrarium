@@ -1129,6 +1129,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/api_keys.yaml` | 儲存的 API key。 |
 | `~/.kohakuterrarium/mcp_servers.yaml` | 全域 MCP server 目錄。 |
 | `~/.kohakuterrarium/ui_prefs.json` | UI 偏好設定。 |
+| `~/.kohakuterrarium/ui_prefs_devices.json` | 每台裝置自己的樣子：主題、大小、版面、各欄的寬度。 |
 | `~/.kohakuterrarium/codex-auth.json` | Codex OAuth token。 |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 存起來的對話 (舊的 `*.kt` 也接受)。 |
 | `~/.kohakuterrarium/packages/` | 已安裝套件 (複製或 `.link` 指標)。 |
