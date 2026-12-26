@@ -171,6 +171,10 @@ it before it reads its counters; a server does so for every session when it star
 stay aside when another event took the place of one of them. Only a process that is
 killed, or a computer where no folder takes a file, loses them.
 
+Whoever closes the store of a session that ran awaits `store.end_work()` first: what
+works beside the session (`register_work_ender`), such as a summary that a model writes,
+is given up and still writes down what it used. A closed store takes no row any more.
+
 A file that is not there (its drive was pulled out, its folder renamed) is held in the
 same way, and reads of what is not in memory fail at once with the sentence of
 `utils/file/computer.py`. Open handles on a drive that went away stay dead when it is

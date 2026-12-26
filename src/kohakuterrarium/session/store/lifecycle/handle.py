@@ -1,6 +1,7 @@
 """Open, path, artifact, flush and close surface of ``SessionStore``."""
 
-from collections.abc import Callable
+import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,8 @@ class StoreHandleMixin:
         self._choice_subscribers: list[Callable[[], None]] = []
         # Companion resources close in LIFO order before the store lock is released.
         self._companion_closers: list[Callable[[], None]] = []
+        # Awaited while the store still takes rows.
+        self._work_enders: list[Callable[[], Awaitable[None]]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
@@ -191,6 +194,19 @@ class StoreHandleMixin:
         closers = self._in_file_closers if in_file else self._companion_closers
         if closer not in closers:
             closers.append(closer)
+
+    def register_work_ender(self, ender: Callable[[], Awaitable[None]]) -> None:
+        """Have ``ender`` awaited by :meth:`end_work`, to write what is left to write."""
+        self._work_enders.append(ender)
+
+    async def end_work(self) -> None:
+        """End the work beside the session; for whoever is about to close the store."""
+        enders, self._work_enders = self._work_enders, []
+        for error in await asyncio.gather(
+            *(ender() for ender in enders), return_exceptions=True
+        ):
+            if isinstance(error, Exception):
+                logger.warning("Work beside a session not ended", error=str(error))
 
     def soon(self) -> AbstractContextManager[None]:
         """What this thread writes inside may wait 0.1 seconds for rows that follow."""

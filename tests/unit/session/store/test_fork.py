@@ -525,8 +525,13 @@ def test_a_fork_says_who_an_older_session_does_not_know(open_store, tmp_path):
         source.close()
 
 
-def test_a_fork_of_a_merged_session_is_apart_again(open_store, tmp_path):
+@pytest.mark.parametrize("clock", ["runs", "stands"])
+def test_a_fork_of_a_merged_session_is_apart_again(
+    open_store, tmp_path, monkeypatch, clock
+):
     """The creatures of the other session would sit in a team they were not in then."""
+    if clock == "stands":
+        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     source = open_store("team.kohakutr")
     one, two = _graph(_member("ann"), graph_id="a"), _graph(
         _member("bob"), graph_id="b"
@@ -537,12 +542,16 @@ def test_a_fork_of_a_merged_session_is_apart_again(open_store, tmp_path):
         source.meta["merged_at"] = time.time()
         source.state[BEFORE_KEY] = {"graphs": [two, one], "since": 0.0}
         _become(source, _graph(_member("ann"), _member("bob"), graph_id="a"))
-        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
-        try:
-            graph = child.meta["live_graph_manifest"]
-            assert [one["name"] for one in graph["creatures"]] == ["ann"]
-            assert child.get_events("bob") == []
-        finally:
-            child.close()
+        last = source.append_event("ann", "text", {"content": "c"}, turn_index=2)[1]
+        for at, team in ((cut, ["ann"]), (last, ["ann", "bob"])):
+            child = perform_fork(
+                source, str(tmp_path / f"{at}.kohakutr"), at_event_id=at
+            )
+            try:
+                graph = child.meta["live_graph_manifest"]
+                assert [one["name"] for one in graph["creatures"]] == team
+                assert bool(child.get_events("bob")) == ("bob" in team)
+            finally:
+                child.close()
     finally:
         source.close()

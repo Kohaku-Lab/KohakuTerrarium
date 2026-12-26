@@ -86,9 +86,12 @@ def attach(engine: Any, store: Any) -> SummaryHook | None:
         return None
 
     providers: dict[tuple, Any] = {}
+    # Whose summary was asked for last, by name: its session may be another one, or
+    # itself stopped, when the answer is there.
+    asked: dict[str, Any] = {}
 
     def llm_for(name: str, settings: SummarySettings) -> Any:
-        agent = creature_agent(engine, store, name)
+        agent = asked[name] = creature_agent(engine, store, name)
         key = (name, settings.model, id(getattr(agent, "llm", None)))
         if key not in providers:
             providers.clear()
@@ -98,9 +101,8 @@ def attach(engine: Any, store: Any) -> SummaryHook | None:
         return providers[key]
 
     def count(name: str, llm: Any) -> None:
-        agent = creature_agent(engine, store, name)
         for row in last_rows(ROLE, llm):
-            record_row(agent, row)
+            record_row(asked.get(name), row)
 
     def written() -> None:
         for graph_id, held in list(engine._session_stores.items()):

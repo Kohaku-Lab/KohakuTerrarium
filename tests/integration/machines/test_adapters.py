@@ -33,6 +33,7 @@ import os
 import shutil
 import time
 from contextlib import asynccontextmanager, nullcontext
+from contextvars import ContextVar
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -1368,16 +1369,18 @@ class TestWorkerSessionResume:
                 for row in (await http.get("/active")).json()
             }
 
-        # A creature here asks no worker anything.
+        # A creature here asks no worker anything. The host does so by itself, when a
+        # worker joins and about its settings: that is no work of what is begun here.
         asked, request = [], cluster.host.request
+        of_ann = ContextVar("of_ann", default=False)
 
         async def note(**message):
-            asked.append((message["to_node"], message["type"]))
+            if of_ann.get():
+                asked.append((message["to_node"], message["type"]))
             return await request(**message)
 
-        # What is asked when a worker joins is answered first.
-        await asyncio.sleep(0.2)
         cluster.host.request = note
+        of_ann.set(True)
         here = await lifecycle.start_creature(service, config=AgentConfig(name="ann"))
         ids = {"ann": here.creatures[0]["creature_id"]}
         await service.inject_input(ids["ann"], "alone")
