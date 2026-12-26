@@ -1,7 +1,9 @@
 const FORK_INSTRUCTIONS = "[Private context fork instructions]"
 
 function text({ content }) {
-  return typeof content === "string" ? content : (content || []).map((part) => part?.text || "").join("\n")
+  return typeof content === "string"
+    ? content
+    : (content || []).map((part) => part?.text || "").join("\n")
 }
 
 /**
@@ -12,8 +14,10 @@ function text({ content }) {
  */
 export function runWriters(messages, meta) {
   const isUser = (message) => message?.role === "user"
-  if (messages.some((message) => isUser(message) && message.by)) return (message) => message.by || ""
+  if (messages.some((message) => isUser(message) && message.by))
+    return (message) => message.by || ""
   const own = messages.slice(meta?.inherited_message_count || 0).filter(isUser)
   const task = own[own.findIndex((message) => text(message).startsWith(FORK_INSTRUCTIONS)) + 1]
-  return (message) => (task && message === task ? (meta?.audience === "user" ? "user" : "creature") : "")
+  return (message) =>
+    task && message === task ? (meta?.audience === "user" ? "user" : "creature") : ""
 }
