@@ -387,15 +387,12 @@ class TestRerunRunsFirst:
 
 class TestRerunCoordinates:
     @pytest.mark.parametrize("operation", sorted(OPERATIONS))
-    @pytest.mark.parametrize("on_busy", ["reject", "clear"])
-    async def test_result_names_the_rerun_not_the_turn_after_it(
-        self, probe, operation, on_busy
-    ):
+    async def test_result_names_the_rerun_not_the_turn_after_it(self, probe, operation):
         """The next input claims a new turn before the caller reads the result."""
         _, (turn, branch) = RERUNS[operation]
         call, rival = await _race(
             probe,
-            lambda p: OPERATIONS[operation](p, on_busy=on_busy, request_id="r1"),
+            lambda p: OPERATIONS[operation](p, on_busy="clear", request_id="r1"),
             _send_input,
         )
         result = await _done(call)

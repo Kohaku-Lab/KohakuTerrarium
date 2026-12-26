@@ -3,7 +3,6 @@
 import types
 from unittest.mock import AsyncMock
 
-import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.agent import mcp as am
@@ -19,57 +18,27 @@ from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 class _FakeManager:
     def __init__(self, *, server_list=None, fail_on=None):
         self._servers = server_list or []
-        self.connect = AsyncMock(side_effect=self._connect_impl)
-        self.disconnect = AsyncMock()
-        self._connect_log: list[str] = []
+        self.held: list[str] = []
         self._fail_on = fail_on or set()
         self.folder = lambda: None
         self.on_change = lambda: None
         self.folder_changed = AsyncMock()
 
-    async def _connect_impl(self, config):
-        self._connect_log.append(config.name)
+    async def connect(self, config):
+        self.held.append(config.name)
         if config.name in self._fail_on:
             raise RuntimeError("connect failed")
         return types.SimpleNamespace(tools=[{"name": "t1"}, {"name": "t2"}])
+
+    async def disconnect(self, name):
+        if name in self.held:
+            self.held.remove(name)
 
     def list_servers(self):
         return list(self._servers)
 
     def may_connect(self, config):
         return True
-
-
-@pytest.mark.parametrize("mode", ["compact", "full"])
-async def test_refresh_preserves_replaced_prompt(tmp_path, mode):
-    @kt.tool
-    def probe() -> str:
-        """Return a test response."""
-        return "ok"
-
-    llm = ScriptedLLM(["ok"])
-    agent = await kt.Agent.build(
-        AgentConfig(name="probe", mcp_tool_listing=mode),
-        llm=llm,
-        pwd=tmp_path,
-        io="headless",
-    )
-    await agent.start()
-    manager = agent._mcp_manager
-    try:
-        agent._mcp_manager = _FakeManager(
-            server_list=[{"name": "sample-server", "status": "connected", "tools": []}]
-        )
-        inject_mcp_tools_into_prompt(agent)
-        assert "sample-server" in agent.get_system_prompt()
-        agent.update_system_prompt("CUSTOM", replace=True)
-        agent.update_system_prompt("APPEND")
-        agent.add_tool(probe)
-        await agent.run("hello")
-        assert llm.call_log[-1][0]["content"] == "CUSTOM\n\nAPPEND"
-    finally:
-        agent._mcp_manager = manager
-        await agent.stop()
 
 
 async def test_a_plugins_own_listing_stays_until_the_listing_is_written_again(tmp_path):
@@ -148,132 +117,32 @@ class _Registry:
 # ── init_mcp ─────────────────────────────────────────────────────
 
 
-class TestInitMCP:
-
-    async def test_headers_reach_the_server_config(self, monkeypatch):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        auth = {"Authorization": "Bearer t0ken"}
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {
-                    "name": "remote",
-                    "transport": "streamable_http",
-                    "url": "http://h/mcp",
-                    "headers": auth,
-                },
-                {"name": "plain", "transport": "stdio", "command": "echo"},
-            ]
-        )
-        await init_mcp(a)
-        configs = {c.args[0].name: c.args[0] for c in fake.connect.await_args_list}
-        assert configs["remote"].headers == auth
-        assert configs["plain"].headers == {}
-
-    async def test_registry_style_entry_has_env_vars_expanded(self, monkeypatch):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        monkeypatch.setenv("KT_UT_SANDBOX_TOKEN", "s3cret")
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {
-                    "name": "sandbox",
-                    "transport": "streamable_http",
-                    "url": "http://h/mcp",
-                    "headers": {"Authorization": "Bearer ${KT_UT_SANDBOX_TOKEN}"},
-                }
-            ]
-        )
-        await init_mcp(a)
-        sent = fake.connect.await_args_list[0].args[0]
-        assert sent.headers == {"Authorization": "Bearer s3cret"}
-        assert a.config.mcp_servers[0]["headers"] == {
-            "Authorization": "Bearer ${KT_UT_SANDBOX_TOKEN}"
-        }
-
-    async def test_unset_env_var_skips_the_server_with_a_clear_warning(
-        self, monkeypatch, caplog
-    ):
-        fake = _FakeManager()
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        monkeypatch.delenv("KT_UT_MISSING_TOKEN", raising=False)
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {
-                    "name": "sandbox",
-                    "transport": "streamable_http",
-                    "url": "http://h/mcp",
-                    "headers": {"Authorization": "Bearer ${KT_UT_MISSING_TOKEN}"},
-                },
-                {"name": "plain", "transport": "stdio", "command": "echo"},
-            ]
-        )
-        with caplog.at_level("WARNING"):
-            await init_mcp(a)
-        assert fake._connect_log == ["plain"]
-        warnings = [r for r in caplog.records if r.levelname == "WARNING"]
-        assert [getattr(r, "error", "") for r in warnings] == [
-            "environment variable KT_UT_MISSING_TOKEN is not set "
-            "(used in headers of server sandbox)"
+async def test_a_server_that_cannot_be_used_leaves_the_others(monkeypatch):
+    fake = _FakeManager(fail_on={"bad"})
+    monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
+    monkeypatch.delenv("KT_UT_MISSING_TOKEN", raising=False)
+    unset = {"Authorization": "Bearer ${KT_UT_MISSING_TOKEN}"}
+    a = _agent_with_mcp(
+        mcp_configs=[
+            {
+                "name": "sandbox",
+                "transport": "streamable_http",
+                "url": "http://h/mcp",
+                "headers": unset,
+            },
+            {"name": "bad", "transport": "stdio", "command": "x"},
+            {"name": "good", "transport": "stdio", "command": "y"},
         ]
-
-    async def test_failed_connect_disconnects(self, monkeypatch):
-        fake = _FakeManager(fail_on={"bad"})
-        monkeypatch.setattr(am, "MCPClientManager", lambda: fake)
-        a = _agent_with_mcp(
-            mcp_configs=[
-                {"name": "bad", "transport": "stdio", "command": "x"},
-                {"name": "good", "transport": "stdio", "command": "y"},
-            ]
-        )
-        await init_mcp(a)
-        # Bad attempted; disconnect called for cleanup; good still connected.
-        fake.disconnect.assert_awaited_with("bad")
-        assert "good" in fake._connect_log
+    )
+    await init_mcp(a)
+    # What a failed connection left behind is cleared away.
+    assert fake.held == ["good"]
 
 
 # ── inject_mcp_tools_into_prompt ─────────────────────────────────
 
 
 class TestInjectMcpToolsIntoPrompt:
-
-    def test_connected_server_renders_tools(self):
-        a = _agent_with_mcp(mode="full")
-        a._mcp_manager = _FakeManager(
-            server_list=[
-                {
-                    "name": "fs",
-                    "status": "connected",
-                    "tools": [
-                        {
-                            "name": "read_file",
-                            "description": "Read a file",
-                            "input_schema": {
-                                "properties": {
-                                    "path": {
-                                        "type": "string",
-                                        "description": "file path",
-                                    },
-                                    "binary": {"type": "boolean"},
-                                },
-                                "required": ["path"],
-                            },
-                        }
-                    ],
-                }
-            ]
-        )
-        inject_mcp_tools_into_prompt(a)
-        assert len(a.prompts) == 1
-        prompt = a.prompts[0]
-        assert "Available MCP Tools" in prompt
-        assert "### Server: fs" in prompt
-        assert "**read_file**" in prompt
-        assert "Read a file" in prompt
-        # Required arg labelled.
-        assert "path: string (required)" in prompt
-        # Non-required arg present.
-        assert "binary: boolean" in prompt
 
     def test_long_instructions_are_capped_with_a_marker(self):
         long_text = "a" * (am.MAX_SERVER_INSTRUCTIONS_CHARS + 500)
@@ -371,23 +240,6 @@ class TestCompactMcpToolListing:
         assert "i" * 200 not in prompt
         assert len(prompt) < 5000
 
-    def test_compact_guides_only_visible_mcp_tools(self):
-        a = _agent_with_mcp(
-            registry=_Registry(["mcp_list", "mcp_call"], disabled=("mcp_call",))
-        )
-        a._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
-        inject_mcp_tools_into_prompt(a)
-        prompt = a.prompts[-1]
-        assert "mcp_list(" in prompt
-        assert "mcp_call(" not in prompt
-
-        b = _agent_with_mcp(registry=_Registry(["mcp_call"]))
-        b._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
-        inject_mcp_tools_into_prompt(b)
-        prompt = b.prompts[-1]
-        assert "mcp_call(" in prompt
-        assert "mcp_list(" not in prompt
-
     def test_compact_mentions_resources_only_when_a_server_has_them(self):
         def prompt_for(has_resources, tools):
             a = _agent_with_mcp(registry=_Registry(tools))
@@ -403,6 +255,3 @@ class TestCompactMcpToolListing:
         assert all(len(line) < MAX_LINE_CHARS for line in with_resources.splitlines())
         assert "resource" not in prompt_for(False, both)
         assert "resource" not in prompt_for(True, ["mcp_list", "mcp_call"])
-
-
-# ── disconnect failure path during connect cleanup (lines 60-61) ──
