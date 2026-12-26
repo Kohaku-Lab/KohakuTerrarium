@@ -631,7 +631,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ### `POST /api/sessions/{session_id}/go-on`
 
-讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off` 其中一筆（`{id, creatures, at, crashed}`，只有執行生物的 process 結束時 `crashed` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
+讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off` 其中一筆（`{id, creatures, at, crashed, unexpected}`，只有執行生物的 process 結束時 `crashed` 為 `true`，整個 KT 沒有接到通知就結束時 `unexpected` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

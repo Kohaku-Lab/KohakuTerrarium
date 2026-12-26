@@ -635,7 +635,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `POST /api/sessions/{session_id}/go-on`
 
-让对话里被某一次 KT 重启中断的所有生物接着做。请求体 `{"id"}`：`GET /api/sessions/open` 里 `cut_off` 某一项的 id（`{id, creatures, at, crashed}`，只有运行生物的进程退出时 `crashed` 为真）。响应：`{"going": [names]}`，已经没有等着的时为空。
+让对话里被某一次 KT 重启中断的所有生物接着做。请求体 `{"id"}`：`GET /api/sessions/open` 里 `cut_off` 某一项的 id（`{id, creatures, at, crashed, unexpected}`，只有运行生物的进程退出时 `crashed` 为真，整个 KT 没有被通知就结束时 `unexpected` 为真）。响应：`{"going": [names]}`，已经没有等着的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
