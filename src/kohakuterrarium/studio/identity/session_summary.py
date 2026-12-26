@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
+from kohakuterrarium.utils.file.atomic import write_json
+from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
 
@@ -59,10 +60,12 @@ def parse_settings(raw: Any) -> SummarySettings:
 def load_settings(*, apply_env: bool = True) -> SummarySettings:
     """Stored settings, with the env override unless ``apply_env`` is off.
 
-    A missing or bad file reads as defaults.
+    What is missing or bad has its default.
     """
     try:
-        settings = parse_settings(json.loads(settings_path().read_text("utf-8")))
+        path = settings_path()
+        found = json.loads(path.read_text("utf-8"))
+        settings = parse_known(path, found, parse_settings)
     except (OSError, ValueError):
         settings = SummarySettings()
     return _overridden(settings) if apply_env else settings
@@ -100,8 +103,7 @@ def save_settings(values: dict[str, Any]) -> SummarySettings:
     Raises ``OSError`` when the file is there and cannot be opened.
     """
     path = settings_path()
-    stored = read_json_to_change(path)
-    stored = stored if isinstance(stored, dict) else {}
-    settings = parse_settings({**asdict(SummarySettings()), **stored, **values})
+    stored = read_known_to_change(path, parse_settings)
+    settings = parse_settings({**asdict(stored), **values})
     write_json(path, asdict(settings))
     return settings

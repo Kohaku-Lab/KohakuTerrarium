@@ -8,18 +8,14 @@ account needs it again; 0 lets it run.
 
 import math
 import sys
-from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
-from kohakuterrarium.utils.file.atomic import (
-    read_json,
-    read_json_to_change,
-    write_json,
-)
+from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.parsed import parse_known, read_known_to_change
 from kohakuterrarium.utils.switches import NODE_PROCESS
 
 CHOICES = (SAME, SEPARATE) = NODE_PROCESS.choices
@@ -52,21 +48,18 @@ def _parse(raw: Any) -> NodeSettings:
     return NodeSettings(process, minutes)
 
 
-def _chosen(read: Callable[[Path], Any] = read_json) -> dict[str, Any]:
-    """What the file says, without what is left to the defaults; empty when it is bad."""
-    raw = read(settings_path())
-    try:
-        _parse(raw)
-    except ValueError:
-        return {}
+def _chosen(raw: Any) -> dict[str, Any]:
+    """What ``raw`` says, without what is left to the defaults; raises ``ConfigError``."""
+    _parse(raw)
     known = asdict(NodeSettings())
     given = raw if isinstance(raw, dict) else {}
     return {k: v for k, v in given.items() if k in known and v is not None}
 
 
 def load_settings() -> NodeSettings:
-    """The stored settings; a missing or bad file reads as the defaults."""
-    return _parse(_chosen())
+    """The stored settings; what is missing or bad has its default."""
+    path = settings_path()
+    return _parse(parse_known(path, read_json(path), _chosen))
 
 
 def save_settings(values: dict[str, Any]) -> NodeSettings:
@@ -74,7 +67,7 @@ def save_settings(values: dict[str, Any]) -> NodeSettings:
 
     Raises ``OSError`` when the file is there and cannot be opened.
     """
-    merged = {**_chosen(read_json_to_change), **values}
+    merged = {**read_known_to_change(settings_path(), _chosen), **values}
     settings = _parse(merged)
     stored = {key: value for key, value in merged.items() if value is not None}
     write_json(config_dir() / "node.json", stored)

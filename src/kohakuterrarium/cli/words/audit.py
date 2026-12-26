@@ -281,12 +281,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
         "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
     ),
-    "Settings files that KohakuTerrarium could not read": (
-        "KohakuTerrarium 讀不了的設定檔",
-        "KohakuTerrarium 读不了的设置文件",
-        "KohakuTerrarium が読めなかった設定ファイル",
-        "KohakuTerrarium이 읽지 못한 설정 파일",
-        "Einstellungsdateien, die KohakuTerrarium nicht lesen konnte",
+    "Settings files that KohakuTerrarium could not fully read": (
+        "KohakuTerrarium 沒能完整讀懂的設定檔",
+        "KohakuTerrarium 没能完整读懂的设置文件",
+        "KohakuTerrarium が完全には読めなかった設定ファイル",
+        "KohakuTerrarium이 다 읽지 못한 설정 파일",
+        "Einstellungsdateien, die KohakuTerrarium nicht ganz lesen konnte",
     ),
     "A changed setting starts a new file. What was in the old one is kept under these names: copy back what you need, then delete the kept file and it is no longer listed here.": (
         "改設定時會寫一份新的檔案。原本的內容還在，用下面的名稱保存著：需要的部分複製回去，再把保存的檔案刪掉，這裡就不會再列出。",

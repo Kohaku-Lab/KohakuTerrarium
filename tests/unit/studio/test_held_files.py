@@ -2,7 +2,9 @@
 then is not written over, and what a broken one holds is kept."""
 
 import asyncio
+import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ import pytest
 from kohakuterrarium.api.auth.config_write import config_toml_path, write_auth_section
 from kohakuterrarium.api.routes.catalog import packages
 from kohakuterrarium.computer.desks import note_used
+from kohakuterrarium.computer import settings as computer
 from kohakuterrarium.computer.settings import save_settings, settings_path
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.audit.machine import machine_findings
@@ -20,7 +23,7 @@ from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
 from kohakuterrarium.studio.editors.yaml.manifest import save_manifest
 from kohakuterrarium.studio.gems.record.results import Results
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.identity import session_summary
+from kohakuterrarium.studio.identity import node_settings, session_summary
 from kohakuterrarium.studio.identity.drive_settings import settings as drives
 from kohakuterrarium.studio.identity.ui_extensions import (
     set_enabled,
@@ -243,3 +246,42 @@ def test_what_a_broken_file_holds_is_kept_once(tmp_path, write):
     told = {f.id: f.items for f in machine_findings()}.get("settings.damaged", ())
     in_settings = config_path() in path.parents
     assert [item["label"] for item in told] == [str(aside)] * in_settings
+
+
+# What is on by default counts as off with any value but true.
+OFF = {"network": "no", "project_folder": 0}
+
+
+@pytest.mark.parametrize(
+    ("settings", "good", "bad", "change"),
+    [
+        (computer, {"places": ["linux"]}, {"browser": "yes"}, {"network": False}),
+        (computer, {"places": ["linux"]}, OFF, {"browser": True}),
+        (computer, {"network": False}, {"places": "linux"}, {"browser": True}),
+        (node_settings, {"idle_minutes": 3}, {"process": "alone"}, {}),
+        (spawn, {"first": 5}, {"ratio": 7}, {}),
+        (attention, {"messages": 4}, {"mode": "never", "typo": 1}, {}),
+        (
+            session_summary,
+            {"source": "heuristic"},
+            {"every_n_turns": 0},
+            {"model": "a"},
+        ),
+    ],
+)
+def test_a_wrong_value_costs_only_itself(caplog, settings, good, bad, change):
+    path = settings.settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    off = dict.fromkeys(OFF, False) if bad is OFF else {}
+    path.write_text(json.dumps(good | off), "utf-8")
+    expected = settings.load_settings()
+    by_hand = json.dumps(good | bad)
+    path.write_text(by_hand, "utf-8")
+    assert settings.load_settings() == expected
+    told = [(one.setting, one.value) for one in caplog.records]
+    assert told == [(key, repr(value)) for key, value in bad.items()]
+
+    saved = settings.save_settings(change)
+    assert saved == replace(expected, **change) == settings.load_settings()
+    [aside] = path.parent.glob(f"{path.name}.*")
+    assert aside.read_text("utf-8") == by_hand
