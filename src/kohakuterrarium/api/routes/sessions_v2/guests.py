@@ -20,6 +20,8 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
 
+_NOT_RUNNING = {"code": "not_running", "message": "This session is not running."}
+
 
 class InvitationPayload(BaseModel):
     """What the invited agent is in the session, and where it reaches this server.
@@ -47,7 +49,7 @@ async def _open(service: TerrariumService, session_id: str) -> OpenSession:
         lambda sessions: next((s for s in sessions if s.graph_id in scope), None),
     )
     if session is None:
-        raise HTTPException(404, f"session {session_id!r} is not open")
+        raise HTTPException(404, _NOT_RUNNING)
     return session
 
 

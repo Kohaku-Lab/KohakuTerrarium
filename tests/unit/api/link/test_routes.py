@@ -111,7 +111,12 @@ class TestInvitation:
         client, engine, _run, session = server
         session("ada")
         nowhere = "/api/sessions/nowhere/guests/invitations"
-        assert client.post(nowhere, json={}).status_code == 404
+        closed = client.post(nowhere, json={})
+        assert (closed.status_code, closed.json()["detail"]["code"]) == (
+            404,
+            "not_running",
+        )
+        assert "nowhere" not in closed.text
         assert join(client, "aaaa-bbbb-cccc-dddd").status_code == 403
         assert call(client, "nonsense", "who").status_code == 403
         assert call(client, "", "who").status_code == 403
