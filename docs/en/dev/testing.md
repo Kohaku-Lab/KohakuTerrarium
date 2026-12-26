@@ -310,6 +310,8 @@ journey. Examples:
 - `tests/e2e/python/test_studio.py`, `tests/e2e/python/test_terrarium.py`: programmatic
   journeys exercising the Studio + Terrarium APIs directly.
 - `tests/e2e/page/test_page.py`: the real page in Chromium on a real server.
+- `tests/e2e/page/looks/test_figure_room.py`: what the page lays out at the end of a
+  conversation, in Chromium and in WebKit (`playwright install webkit`).
 - `tests/e2e/command/test_kt_command.py`: the `kt` command, from the marketplace to an answer.
 - `tests/e2e/machines/test_host_killed.py`: real host and worker processes, with the
   host killed.

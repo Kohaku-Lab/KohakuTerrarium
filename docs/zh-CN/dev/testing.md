@@ -250,6 +250,7 @@ er.assert_before("tool_complete", "channel_message")
 - `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} × multi-node`，驱动两个真的 lab worker（用 `RealLabWorker` 跑在同一进程里）走遍网页界面的全部接口：创建生物、聊天、跨节点连接、热插拔、关闭、列出已保存的记录、继续、集群继续。
 - `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接调用 Studio 和生态瓶 API 的程序化 journey。
 - `tests/e2e/page/test_page.py`：真实服务器上、Chromium 里的真实页面。
+- `tests/e2e/page/looks/test_figure_room.py`：对话末尾的排版，在 Chromium 和 WebKit 里各跑一次（`playwright install webkit`）。
 - `tests/e2e/command/test_kt_command.py`：`kt` 命令，从市场一直到拿到回答。
 - `tests/e2e/machines/test_host_killed.py`：真的主机和 worker 进程，中途杀掉主机。
 - `tests/e2e/server/test_creature.py`：网页界面针对单只生物的 HTTP+WS 接口。

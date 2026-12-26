@@ -19,6 +19,7 @@ REQUIRE_BROWSER_ENV = "KT_TEST_REQUIRE_BROWSER"
 PAGE_NOT_BUILT = "the page is not built"
 BROWSER_SKIP_REASONS = (
     "no Chromium for Playwright",
+    "no WebKit for Playwright",
     "could not import 'playwright",
     PAGE_NOT_BUILT,
 )
@@ -152,10 +153,10 @@ def browsers_env() -> dict[str, str]:
 
 
 def enforce_browser(report, environ=os.environ) -> None:
-    """Make ``report`` a failure when it skipped for want of Playwright or Chromium.
+    """Make ``report`` a failure when it skipped for want of Playwright or a browser.
 
-    Only while ``KT_TEST_REQUIRE_BROWSER=1``, as in the CI job that installs
-    Chromium; every other report is left as it is.
+    Only while ``KT_TEST_REQUIRE_BROWSER=1``, as in the CI jobs that install
+    one; every other report is left as it is.
     """
     if environ.get(REQUIRE_BROWSER_ENV) != "1" or not report.skipped:
         return

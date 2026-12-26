@@ -126,7 +126,9 @@ They read Playwright's browser cache from the operator's real home
 `PLAYWRIGHT_BROWSERS_PATH` is set. CI's `test` matrix installs no Playwright,
 so there they skip; the `test-browser` job (Ubuntu, Python 3.13) installs
 Chromium with its system libraries and runs `tests/unit/browser/` and
-`tests/integration/screen/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
+`tests/integration/screen/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. The page journeys in `tests/e2e/page/` run in Chromium; one with the fixture
+`each_browser` runs in WebKit too, the engine of the desktop app on macOS and Linux
+(`playwright install webkit`): use it for what the page lays out. Every other browser test drives the session through the scripted
 driver in `tests/helpers/browser/driver.py` and needs no browser.
 
 The terminal is driven without a terminal: `tests/helpers/terminal/screens.py` types into
@@ -142,7 +144,7 @@ Several jobs share the files of both tiers (`test (windows-latest, 3.13, 2-of-5)
 `scripts/ci_parts.py` puts every test file into one part by its size, and
 `PARTS` in `scripts/ci_matrix.py` says how many there are.
 The e2e tier runs in three Linux jobs (`test-e2e`, Python 3.13): two for `one
-machine` with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and
+machine` with the built frontend, Chromium, WebKit and `KT_TEST_REQUIRE_BROWSER=1`, and
 `several machines` for `tests/e2e/machines/`.
 Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
