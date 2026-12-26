@@ -209,6 +209,7 @@ def test_index_closed_before_snapshot_finishes_does_not_block_detach(idx, tmp_pa
         idx.close()
         release.set()
         hook.detach()
+        assert push_index_update(store, idx) is None, "a new name is kept without it"
         assert store.get_events("alice")[0]["content"] == "retained event"
     finally:
         release.set()

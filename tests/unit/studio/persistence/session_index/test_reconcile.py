@@ -191,6 +191,17 @@ class TestReconcile:
         assert {*idx.all_filenames()} == {new.name, "bob.kohakutr"}
         assert reconcile(idx, session_dir, running=running).deleted == 0
 
+    def test_a_file_that_somebody_is_just_making_is_not_called_damaged(
+        self, idx, session_dir
+    ):
+        path = session_dir / "new.kohakutr"
+        path.touch()
+        assert reconcile(idx, session_dir).in_the_making == [path]
+        assert idx.names() == set()
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+        reconcile(idx, session_dir)
+        assert idx.get(path.name)["damage"] == "unreadable"
+
     def test_what_an_open_session_wrote_is_read_from_beside_its_file(
         self, idx, session_dir
     ):

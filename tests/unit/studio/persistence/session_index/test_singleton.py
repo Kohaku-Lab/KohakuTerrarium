@@ -15,6 +15,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     ReconcileReport,
     close_session_index,
     get_session_index_default,
+    open_session_index,
 )
 
 
@@ -45,10 +46,22 @@ def test_a_session_that_is_just_being_opened_is_listed(tmp_path, monkeypatch):
 
     monkeypatch.setattr(reconcile_mod, "SessionReadView", view)
     listed = get_session_index_default(tmp_path).matching()
-    assert sorted(row["filename"] for row in listed) == [
-        "alice.kohakutr",
-        "bob.kohakutr",
+    assert sorted((row["filename"], row["damage"]) for row in listed) == [
+        ("alice.kohakutr", ""),
+        ("bob.kohakutr", ""),
     ]
+
+
+def test_all_who_come_at_the_same_time_get_the_same_one(tmp_path):
+    """A second one would never be closed, and both would write the same rows."""
+    together = threading.Barrier(8)
+
+    def opened(_number):
+        together.wait(5)
+        return open_session_index(tmp_path)
+
+    with ThreadPoolExecutor(8) as pool:
+        assert len({id(index) for index in pool.map(opened, range(8))}) == 1
 
 
 @pytest.mark.parametrize("fault", ["raises", "aborted"])
