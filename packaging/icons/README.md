@@ -1,6 +1,6 @@
 # Icons
 
-Every icon of KohakuTerrarium comes from one picture, `source/figure.png`: KT, as the page shows
+Every icon of KohakuTerrarium but the mark (below) comes from one picture, `source/figure.png`: KT, as the page shows
 her on the message box. She stands on amber with a light line around her.
 
 `make_icons.py` writes all the files below. After a change of the picture, a colour or a size, run
@@ -28,7 +28,8 @@ Simply made smaller, the face is lost. So a small icon shows less and draws it m
 
 Two places take the shape alone and give it a colour of their own: the activity bar of VS Code, and
 themed icons and the status bar of Android. A tile would be a plain square there, so they get the
-mark: the figure in white with the eyes, the hairband and the pullover cut out.
+mark: antlers, a head with a hairband and two eyes, two tails. It is not made from the picture but
+drawn in `make_icons.py` on a grid of 24 units, the size at which it is mostly seen.
 
 ## Which system reads which file
 
