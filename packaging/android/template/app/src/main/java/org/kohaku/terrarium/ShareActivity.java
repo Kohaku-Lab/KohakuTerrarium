@@ -50,7 +50,13 @@ public class ShareActivity extends Activity {
             on.setClipData(clip);
             on.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }
-        startActivity(on);
+        try {
+            startActivity(on);
+        } catch (SecurityException e) {
+            // The other app gave no right to one of them; the page says how many are missing.
+            on.setFlags(on.getFlags() & ~Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(on);
+        }
     }
 
     private static String textOf(Intent shared) {
