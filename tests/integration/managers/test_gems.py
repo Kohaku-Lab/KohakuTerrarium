@@ -963,7 +963,7 @@ class TestGemsIntegration:
             chat.write("#work", "ann", "", at=clock.now(), to_bot=True, files=files)
             await until(lambda: door.record.heard)
             await life.pass_time(10)
-            await until(lambda: not door.record.heard)
+            await until(lambda: "voice.wav" in minds.read[-1])
             assert "written down by KT:] water the fern" in minds.read[-1]
             change_model("")
 

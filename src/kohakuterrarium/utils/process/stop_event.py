@@ -4,7 +4,9 @@ A process without a console gets no Ctrl+C there, and ``taskkill`` lets it save 
 """
 
 import ctypes
+import threading
 import uuid
+from collections.abc import Callable
 from ctypes import wintypes
 
 _MAY_SET = 0x0002
@@ -41,6 +43,15 @@ class StopEvent:
     def wait(self) -> None:
         """Return once somebody asks (requires blocking)."""
         _kernel().WaitForSingleObject(self._handle, _FOREVER)
+
+    def tell(self, asked: Callable[[], None]) -> None:
+        """Call ``asked`` in a thread of its own once somebody asks."""
+
+        def wait() -> None:
+            self.wait()
+            asked()
+
+        threading.Thread(target=wait, daemon=True, name="kt-stop").start()
 
 
 def ask_to_stop(name: str) -> bool:

@@ -5,6 +5,7 @@ box and take one that is never given at random; a second window shows it too. Th
 a picture of their own from the menu of the list, and on the phone both get another one. All
 of it is there after a reload, after a restart of the server and in a copy of the session. A picture
 that is deleted leaves no empty place, and with pictures off nothing offers the choice.
+Somebody who wants no animation keeps the figure still, and still sees that she works.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -22,10 +23,17 @@ pytestmark = pytest.mark.timeout(240)
 SHOWN = 30_000
 WIDE = {"viewport": {"width": 1280, "height": 860}, "locale": "en-US"}
 PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
+SLOW = {"match": "Friday", "response": "..", "chunk_size": 1, "delay_per_chunk": 4}
+# How much of the picture of the figure is drawn.
+DRAWN = """sheet => {
+  const { width, height } = sheet
+  const { data } = sheet.getContext("2d").getImageData(0, 0, width, height)
+  return data.filter((value, at) => at % 4 === 3 && value).length / (width * height)
+}"""
 
 
 def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
-    kt = Kt(tmp_path / "home", ["Good morning."] * 5)
+    kt = Kt(tmp_path / "home", [SLOW, *["Good morning."] * 5])
     for name, look in (("writer", "Jade"), ("critic", "")):
         (kt.home / name).mkdir()
         (kt.home / name / "config.yaml").write_text(
@@ -145,6 +153,16 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
             shows(page, look)
         assert looks(server, session) == {"writer": "kohaku", "critic": "own-pip"}
 
+        in_chat = "[data-test=edge-figure]"
+        page.mouse.click(*middle(page), button="right")
+        page.get_by_role("menuitem", name="Keep it still").click()
+        page.locator(f"{in_chat} [data-playing='']").wait_for()
+        server.post(f"{said}/input", {"content": "Friday?", "event_id": "friday"})
+        sheet = page.locator(f"{in_chat} [data-playing=work] canvas")
+        sheet.wait_for()
+        assert sheet.evaluate(DRAWN) > 0.1
+        page.locator(f"{in_chat} [data-playing=idle]").wait_for()
+
         phone = open_page(server, session, **PHONE, is_mobile=True, locale="en-US")
         phone.locator("[data-test=strip-jar]").tap()
         phone.locator("[data-test=inside-sheet]").wait_for()
@@ -184,7 +202,6 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         shows(page, "kt")
 
         # From the same menu the figure alone is hidden, on this device; Settings has it back.
-        in_chat = "[data-test=edge-figure]"
         phone.reload()
         held(phone, "Hide it here")
         lands(phone, "[role=menuitem]:has-text('Hide it here')", ".el-message")

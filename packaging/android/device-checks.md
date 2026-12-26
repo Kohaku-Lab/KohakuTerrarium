@@ -82,6 +82,22 @@ Only for a phone with the developer option "Boot with 16 KB page size"; to switc
 | Open KT on Android 16 or later | It starts as on other phones, and a creature answers |
 | Open KT on Android 15 | One sentence that names the option and Android 16; the app stays open |
 
+## 0d. A phone whose browser part is old
+
+The page is shown by "Android System WebView", on Android 9 and before by Chrome.  A phone that was never
+updated has an old one: the emulator images of Android 9 (69) and 12 (91), without a store.
+
+| Do | You must see |
+|---|---|
+| Open KT where it is older than 97 | One sentence that names the part to update, and a button |
+| Press the button | The page of that part in the store, without a store in the browser |
+| Open KT where it is 97 or newer | It starts as on other phones |
+
+`OLDEST` in `BrowserPart.java` is the oldest Chromium in which a conversation opens and is answered.  To find it
+again: open the built page in old builds of Chromium (`chromium-browser-snapshots`), start with `--headless`, and
+open a conversation, not only the first screen, which already shows from 92 on.  Below 105 the Library and some
+settings are cramped, because their layout uses container queries.
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |

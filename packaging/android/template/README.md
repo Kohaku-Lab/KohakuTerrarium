@@ -32,6 +32,10 @@ Briefcase-generated tree between ``briefcase create android`` and
   itself have the ground of the page, which the page tells
   (``platform/device/phoneApp.js``).
 
+- ``BrowserPart.java`` — whether "Android System WebView" or Chrome is
+  new enough for the page; if not, the activity says so and opens
+  its page in the store.
+
 - ``PageBridge.java`` — only the page itself may call the app; a
   frame in it, such as that of a Pearl, saves what it made and no
   more.
