@@ -17,7 +17,8 @@ secret and no model is used.
 - `signing.py` signs a small app as the release does, with the real tools of macOS and a
   certificate made for the run, and looks that nothing of it stays: after signing, and after
   a build that was killed in the middle. The part `signing cut off` waits in the middle, for
-  somebody who cancels the run.
+  somebody who cancels the run. In `signing late` Apple does not answer, and "Re-run failed
+  jobs" goes on with what the first attempt kept.
 - `browsers_end.py` ends a creature's browser in every way it can end (closed, hanging,
   killed from outside, KT itself killed) and looks for processes that still run. It
   changes nothing on the computer and runs on any system.

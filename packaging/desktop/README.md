@@ -253,6 +253,18 @@ and not of `HOME`, because the service that builds the chain reads only that one
 first file a small one is signed, and an error there says what is missing.
 `security verify-cert` cannot take its place: it accepts a chain that `codesign` cannot build.
 
+### When Apple takes long
+
+The app and then the disk image go to Apple's notary service, one after the other: the app gets
+its ticket before the image is built around it, so that a Mac without a network finds one after
+the image is ejected. An answer can take minutes or hours. The two have five hours together on
+GitHub's Macs and 125 minutes on a Mac of our own. The rest of a release does not wait for them.
+
+After that the job fails and names Apple's number of the submission. Apple goes on checking, and
+the signed files are kept in the artifact `macos-at-apple`: "Re-run failed jobs" of the same run
+asks for the answer to that number, attaches the ticket and goes on. Nothing is submitted a second
+time. Only a file that Apple refused is not taken up again.
+
 ### What is signed
 
 The Tauri bundler signs neither the interpreter nor its libraries, because they are resources.

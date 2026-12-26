@@ -1312,7 +1312,16 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python packaging/desktop/macos/signing.py check
 
+      # Apple can take hours. What it had not answered when an earlier attempt of this run
+      # ended is kept, and "Re-run failed jobs" goes on with the same files.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-at-apple
+          path: at-apple
+          merge-multiple: true
+
       - name: Build the app bundle
+        if: hashFiles('at-apple/app.zip') == ''
         working-directory: packaging/desktop/src-tauri
         shell: bash
         run: tauri build --bundles app
@@ -1332,6 +1341,7 @@ jobs:
           bundle=packaging/desktop/src-tauri/target/release/bundle
           version=$(python -c "import json;print(json.load(open('packaging/desktop/src-tauri/tauri.conf.json'))['version'])")
           python packaging/desktop/macos/signing.py package \
+            --waiting at-apple --minutes "${{ inputs.mac_sign && 125 || 300 }}" \
             --app "${bundle}/macos/KohakuTerrarium.app" \
             --dmg "${bundle}/dmg/KohakuTerrarium_${version}_aarch64.dmg"
 
@@ -1340,6 +1350,14 @@ jobs:
         if: always()
         shell: bash
         run: python packaging/desktop/macos/signing.py clean
+
+      - name: Keep what is at Apple
+        uses: actions/upload-artifact@v4
+        if: always() && hashFiles('at-apple/state.json') != ''
+        with:
+          name: macos-at-apple
+          path: at-apple/
+          overwrite: true
 
       # The updater installs from an archive of the signed app; sign-macos-updater signs it.
       - name: Build the updater archive
