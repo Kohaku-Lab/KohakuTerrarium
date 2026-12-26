@@ -53,6 +53,7 @@ KT 有 71 张手绘贴纸，画的是琥珀、KT、蜜蜡和宝石们。它们�
 | `find` | 搜索时能命中它的词，最贴切的放前面。某个词如果是 `words` 里的键，就代表那一组全部词语。 |
 | `names` | `who` 里的 id 叫什么，写法同 `says`：`{"cat": {"en": "The cat"}}`。KT 自己的角色已经有名字。 |
 | `title`、`by`、`license`、`link` | 显示在贴纸下方。 |
+| `licenses` | 某个角色的贴纸许可不同时才需要写：`{"cat": {"license": "CC0", "link": "https://..."}}`，用 `who` 里的 id。 |
 
 把文件夹放进 `~/.kohakuterrarium/stickers/`。[包](packages.md)也可以这样带上贴纸：
 
@@ -72,7 +73,7 @@ stickers:
 
 ## 许可
 
-KT 的贴纸按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。
+KT 的贴纸 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。有琥珀的 21 张按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授权：不得用于商业用途，用它们做出的作品须以相同方式共享。这仅限于单独取出使用；作为 KT 的一部分，任何人都可以使用，公司也可以。
 
 <a id="另见"></a>
 

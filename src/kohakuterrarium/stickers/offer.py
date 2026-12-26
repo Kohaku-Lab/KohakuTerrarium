@@ -14,13 +14,13 @@ from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.utils.file.atomic import move_to
 
 OWN = "kohaku"
-VERSION = 2
-BYTES = 3079466
+VERSION = 3
+BYTES = 3080851
 ADDRESS = (
     "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/"
-    "stickers-2/kohaku-stickers-2.zip"
+    "stickers-3/kohaku-stickers-3.zip"
 )
-SHA256 = "af811ed38b92bea2e1ce5d2536f63b4bca6b7d40ac620fc15d9cdcc20bfc6436"
+SHA256 = "c2c650a3c907cb376d9e2233c5b889dab217b57b1621f1eafd8a34e54e7a11cc"
 # Another place of the file; ``#sha256=...`` behind it names another content.
 ELSEWHERE = "KT_STICKERS_URL"
 

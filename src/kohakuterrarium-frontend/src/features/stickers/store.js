@@ -77,6 +77,25 @@ export function mixFigures(stickers) {
   return out
 }
 
+/**
+ * The licences of `stickers`, as `{pack, who, license, link, first}`: for each pack its own one, then
+ * those of the figures `who` it names one for. `first` is set on the one a pack begins with.
+ */
+export function licencesOf(packs, stickers) {
+  return packs.flatMap((pack) => {
+    const own = stickers.filter(({ key }) => key.slice(0, key.lastIndexOf("/")) === pack.id)
+    const whose = own.map(({ who }) => who.find((id) => pack.licenses?.[id]) || "")
+    // The one of the pack stands before those of its figures.
+    const found = [...new Set(whose)].sort((a, b) => !!a - !!b)
+    return found.map((who, at) => ({
+      pack,
+      who,
+      ...(who ? pack.licenses[who] : { license: pack.license, link: pack.link }),
+      first: !at,
+    }))
+  })
+}
+
 /** The words of a sticker in `locale`. */
 export const wordsOf = ({ says }, locale) => says[locale] || says.en || Object.values(says)[0]
 export const tokenOf = (sticker, locale) => stickerToken(wordsOf(sticker, locale))

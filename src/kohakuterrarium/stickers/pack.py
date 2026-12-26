@@ -4,13 +4,15 @@
 
     "words": {"happy": ["glad", "smile"]},
     "names": {"cat": {"en": "The cat"}},
+    "licenses": {"cat": {"license": "CC0", "link": "https://..."}},
     "stickers": [{"file": "a/cat.webp", "who": ["cat"],
                   "says": {"en": "The cat is happy"}, "find": ["happy", "purr"]}]
 
 ``says`` is a text, or one for each language; it stands in a message for the picture.
 ``find`` are the words it is found by, the best first; one that is in ``words`` stands
 for all of those. ``names`` says who is meant by an id in ``who``; KT's figures have
-their names already.
+their names already. ``licenses`` are those of the stickers that show somebody, where it
+is another one than that of the pack.
 """
 
 import re
@@ -66,6 +68,8 @@ class Pack:
     link: str = ""
     version: int = 1
     names: dict[str, dict[str, str]] = field(default_factory=dict)
+    # By who is on a sticker, as ``{license, link}``.
+    licenses: dict[str, dict[str, str]] = field(default_factory=dict)
     stickers: list[Sticker] = field(default_factory=list)
 
 
@@ -104,6 +108,7 @@ def read_pack(folder: Path, name: str) -> Pack | None:
         link=_web_address(said.get("link")),
         version=version if isinstance(version, int) else 1,
         names=_names(said.get("names")),
+        licenses=_licenses(said.get("licenses")),
         stickers=list(found.values()),
     )
 
@@ -133,6 +138,15 @@ def _sticker(
 def _names(said: Any) -> dict[str, dict[str, str]]:
     rows = said.items() if isinstance(said, dict) else ()
     return {who: name for who, text in rows if (name := _by_language(text))}
+
+
+def _licenses(said: Any) -> dict[str, dict[str, str]]:
+    rows = said.items() if isinstance(said, dict) else ()
+    return {
+        who: {"license": name, "link": _web_address(one.get("link"))}
+        for who, one in rows
+        if isinstance(one, dict) and (name := str(one.get("license") or ""))
+    }
 
 
 def _by_language(said: Any) -> dict[str, str]:

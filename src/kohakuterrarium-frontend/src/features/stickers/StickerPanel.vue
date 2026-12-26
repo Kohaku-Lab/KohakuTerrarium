@@ -5,7 +5,7 @@
       <span class="i-carbon-face-satisfied kt-text-h1 text-warm-400" />
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-300">{{ t("stickers.about") }}</p>
       <OfferButton :offer="shelf.offer" />
-      <p class="m-0 kt-text-caption text-warm-500">CC BY 4.0</p>
+      <p class="m-0 kt-text-caption text-warm-500">{{ licenceOf("").name }}{{ lookOf("kohaku") ? ` · ${nameOf("kohaku")}: ${licenceOf("kohaku").name}` : "" }}</p>
     </div>
     <template v-else>
       <input ref="searchEl" v-model="word" type="search" class="sticker-search kt-v2-b shrink-0 w-full px-3 rounded-lg border bg-transparent text-warm-800 dark:text-warm-100" :class="touch ? 'h-11 kt-text-emphasis' : 'h-8 kt-text-body'" :placeholder="t('stickers.search')" :aria-label="t('stickers.search')" data-test="sticker-search" />
@@ -26,11 +26,11 @@
         <OfferButton v-if="shelf.offer?.wanted" class="mx-auto my-3" :offer="shelf.offer" />
       </div>
       <p class="kt-v2-line m-0 -mx-3 px-3 py-1.5 shrink-0 border-t kt-text-caption text-warm-500" data-test="sticker-licence">
-        <template v-for="(pack, i) in shelf.packs" :key="pack.id"
-          ><template v-if="i"> · </template>{{ [pack.title, pack.by].filter(Boolean).join(", ")
-          }}<template v-if="pack.license"
-            >, <a v-if="pack.link" :href="pack.link" target="_blank" rel="noopener noreferrer" class="text-inherit underline">{{ pack.license }}</a
-            ><template v-else>{{ pack.license }}</template></template
+        <template v-for="(row, i) in licences" :key="row.id"
+          ><template v-if="i"> · </template>{{ row.of
+          }}<template v-if="row.license"
+            >{{ row.between }}<a v-if="row.link" :href="row.link" target="_blank" rel="noopener noreferrer" class="text-inherit underline">{{ row.license }}</a
+            ><template v-else>{{ row.license }}</template></template
           ></template
         >
       </p>
@@ -43,9 +43,10 @@ import { computed, nextTick, onMounted, ref } from "vue"
 
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import { lookName, lookOf } from "@/features/looks/store/catalog"
+import { licenceOf } from "@/features/looks/store/licence"
 import OfferButton from "@/features/stickers/OfferButton.vue"
 import StickerPicture from "@/features/stickers/StickerPicture.vue"
-import { loadStickers, mixFigures, recentStickers, stickersHere, wordsOf } from "@/features/stickers/store"
+import { licencesOf, loadStickers, mixFigures, recentStickers, stickersHere, wordsOf } from "@/features/stickers/store"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Every sticker to choose from: those used last, by word and by who is on it. Emits `pick` with one. */
@@ -91,6 +92,16 @@ const parts = computed(() => {
     { title: t("stickers.recent"), stickers: recent.value },
     { title: t("stickers.all"), stickers: found.value },
   ]
+})
+const licences = computed(() => {
+  const seen = parts.value.flatMap(({ stickers }) => stickers)
+  return licencesOf(shelf.value.packs, seen.length ? seen : shelf.value.stickers).map(({ pack, who: id, license, link, first }) => ({
+    id: `${pack.id}/${id}`,
+    of: first ? [pack.title, pack.by].filter(Boolean).join(", ") : nameOf(id),
+    between: first ? ", " : ": ",
+    license,
+    link,
+  }))
 })
 </script>
 
