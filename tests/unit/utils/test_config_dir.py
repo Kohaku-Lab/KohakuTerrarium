@@ -1,9 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.utils.config_dir`.
-
-The whole module is two functions; both must hit 100% with real
-filesystem effects observed (directory creation is the only side
-effect, so the test asserts the directory exists after each call).
-"""
+"""Where KT keeps its files, and how a message names that folder."""
 
 import pytest
 
@@ -21,8 +16,6 @@ from kohakuterrarium.utils.config_dir import (
 
 @pytest.fixture(autouse=True)
 def _isolate_env(monkeypatch, tmp_path):
-    # Re-home both the env var and the literal ``~`` so neither path
-    # touches the real user home.
     monkeypatch.delenv("KT_CONFIG_DIR", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
