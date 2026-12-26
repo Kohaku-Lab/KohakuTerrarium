@@ -31,6 +31,8 @@ npm run test   --prefix src/kohakuterrarium-frontend
 
 分发 KT 时，先跑 `npm run build` 把 `web_dist/` 生成出来，再 `pip install -e .` 或打包。Python 这一侧把构建好的 bundle 当作安装包的一部分发出去。
 
+关系图页面和 Mermaid 的图都用 ELK 排版。构建时两边用的是同一份（`platform/elk/inWorker.js`），在 worker 里运行，所以它的文件只有一个。
+
 ## 技术栈
 
 - **Vue 3.5+**，用 `<script setup>` 的 Composition API

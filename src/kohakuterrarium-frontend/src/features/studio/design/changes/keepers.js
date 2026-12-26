@@ -16,6 +16,15 @@ const linesOf = (text) => (text || "").split("\n")
 
 const cameWith = (before, its, now) => its.some((one) => !before.includes(one) && now.includes(one))
 
+const hasWords = (line) => /[\p{L}\p{N}]/u.test(line)
+
+/** As `cameWith` for the lines of a text: an empty one or a bracket is nobody's while others came. */
+function linesCame(before, its, now) {
+  const came = its.filter((one) => !before.includes(one))
+  const telling = came.filter(hasWords)
+  return (telling.length ? telling : came).some((one) => now.includes(one))
+}
+
 /** Whether one of the list `now` came with `its`, or `its` has fewer and one is still gone. */
 const holds = (before, its, now) =>
   cameWith(before, its, now) ||
@@ -24,7 +33,7 @@ const holds = (before, its, now) =>
 /** As `holds` for a text; what the user made of a line of the keeper's is still the keeper's. */
 function textHolds(...texts) {
   const [before, its, now] = texts.map(linesOf)
-  if (cameWith(before, its, now)) return true
+  if (linesCame(before, its, now)) return true
   const since = hunks(texts[0], texts[2])
   return hunks(texts[0], texts[1]).some(({ from, gone, came }) => {
     if (!gone.some((line) => !its.includes(line) && !now.includes(line))) return false

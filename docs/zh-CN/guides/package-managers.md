@@ -11,6 +11,8 @@ tags:
 
 一共两个包。可以同时装，它们共用 `~/.kohakuterrarium` 里的对话记录和设置。
 
+这些包从 KT 3.0 起提供；winget 上的要等微软审核通过后才有。
+
 | 包 | 装到什么 |
 |---|---|
 | `kt` | `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 这些命令，外加用 `kt serve` 打开的网页 |

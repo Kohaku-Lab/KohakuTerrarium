@@ -119,6 +119,8 @@ class AgentIntakeMixin:
             env.future = asyncio.get_running_loop().create_future()
         if not ctx.get(LATER):
             self._await_turn(capture)
+            if joins and isinstance(capture, ReplyCapture):
+                self._hear(turn, capture)
         self._put_in_inbox(env)
         return env.future
 

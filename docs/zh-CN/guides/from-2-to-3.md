@@ -172,6 +172,24 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 通过 HTTP 访问服务器的程序，2.2 的 REST 路由都还在，只有两个列出可安装包的接口例外（`registry/remote` 和 `catalog/registry`）。它们现在是 `GET /api/catalog/marketplace/packages`。
 
+## 用 pip 更新之后
+
+KT 3.0 用的是 `pymupdf` 1.x。2.2 没有限制 `pymupdf` 的版本，而 `pymupdf` 2.x 会多带大约 60 MB 的库，KT 用不到。更新时 `pymupdf` 会退回 1.x，那些库则留在原地，所以 pip 会说：
+
+```text
+pymupdf4llm 2.3 requires pymupdf==2.3, but you have pymupdf 1.28.2 which is incompatible.
+```
+
+这对 KT 没有影响：读 PDF、画 SVG、浏览器里的 PDF 页面，都和全新安装一样。`kt doctor` 会列出留下了什么，并给出移除它们的命令。
+
+| 安装方式 | 留下什么 |
+|---|---|
+| `pip`、`uv pip`、`pipx` | 大约 60 MB，运行 `kt doctor` 给出的命令就会清掉 |
+| `uv tool` | 没有 |
+| 桌面应用、一行命令安装 | 没有，每个版本都有自己的文件夹 |
+
+如果同一个环境里有你自己的程序在用 `pymupdf4llm`，请安装与 `pymupdf` 1.x 配套的版本：`pip install "pymupdf4llm<2"`。需要 `pymupdf` 2.x 的程序，请放在另外的环境里。
+
 ## 给别的电脑连的服务器
 
 在 2.2，`kt host`、`kt-aio` 和 `python -m kohakuterrarium.api.main` 会把网页开在这台电脑的所有网络上，不管你有没有要求。在 3.0，你自己开放之前，网页只有这台电脑能打开。worker 照旧连得上。

@@ -397,6 +397,9 @@ async def test_what_is_typed_outlives_the_dialog(shell):
     await wait_until(lambda: "enter submit" not in _screen(shell), what="closed")
     shell.interactions.next()
     await _type_answer(shell, "a", "› eu-west-1a")
+    # The screen has it a moment before KT hears of it.
+    asked = shell.interactions.find("a")
+    await wait_until(lambda: asked.typed == "eu-west-1a", what="the typed text")
     assert shell.view.rendered == [] and router.replies == []
 
     shell.interactions.supersede("a")

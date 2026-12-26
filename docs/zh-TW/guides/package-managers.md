@@ -11,6 +11,8 @@ tags:
 
 有兩個套件，可以一起裝，共用 `~/.kohakuterrarium` 裡的對話紀錄和設定。
 
+這些套件從 KT 3.0 開始提供；winget 要等微軟審核通過才有。
+
 | 套件 | 內容 |
 |---|---|
 | `kt` | `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 指令，以及用 `kt serve` 打開的網頁 |

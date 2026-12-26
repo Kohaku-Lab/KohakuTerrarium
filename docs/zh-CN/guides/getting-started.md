@@ -37,7 +37,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 ### 用包管理器安装
 
-apt、dnf、winget 和 Homebrew 也可以：见[包管理器](package-managers.md)。要走网络代理，或在公司内网：见[公司与学校网络](company-networks.md)。
+从 KT 3.0 起，也可以用 apt、dnf、Homebrew 或 winget 安装（winget 要等微软审核通过）：见[包管理器](package-managers.md)。要走网络代理，或在公司内网：见[公司与学校网络](company-networks.md)。
 
 ### 用 pip 安装（在自己的 Python 代码里用 KT）
 

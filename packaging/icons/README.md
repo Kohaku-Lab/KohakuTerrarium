@@ -49,6 +49,7 @@ picture but drawn in `make_icons.py` on a grid of 24 units, the size at which it
 | `src/kohakuterrarium-frontend/public/favicon.ico` | the tab of the browser |
 | `.../public/favicon.png`, `favicon-512.png` | notifications of the page, and the page installed as an app of Chrome or Edge |
 | `.../public/favicon-tile-*.png` | the page on a home screen: 180 pixels on an iPhone or iPad, the others ("maskable" in `manifest.webmanifest`) on Android |
+| `src/kohakuterrarium-frontend/src/design/marks/kt-mark-*.webp` | the mark in the page (`BrandMark.vue`): the rail, an empty chat, the first page, Settings |
 | `docs/docs-assets/favicon.png` | the tab of the documentation |
 | the pictures of the website and of the README's title (`SITE_ASSETS` and `README_IMAGES` in `make_icons.py`) | written only where these folders are |
 | `extensions/vscode/media/kohaku-icon.png`, `kohaku-tab.png`, `kohaku-mark.png` | VS Code: the extension in its list and in the stores, the tab of the page, the activity bar |

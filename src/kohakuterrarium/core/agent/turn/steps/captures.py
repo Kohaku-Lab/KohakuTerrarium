@@ -35,8 +35,8 @@ class AgentCapturesMixin:
             self._track_reply_capture(capture)
             capture.mark_queued()
 
-    def _attach_capture(self, turn: RunningTurn, capture: Any) -> None:
-        """Have ``capture`` hear ``turn``, which has taken its event."""
+    def _hear(self, turn: RunningTurn, capture: Any) -> None:
+        """Have ``capture`` hear what ``turn`` says from now on."""
         if capture is None:
             return
         self._track_reply_capture(capture)
@@ -45,6 +45,10 @@ class AgentCapturesMixin:
                 capture.attach_turn()
             turn.captures.append(capture)
             self.output_router.add_secondary(capture)
+
+    def _attach_capture(self, turn: RunningTurn, capture: Any) -> None:
+        """Have ``capture`` hear ``turn``, which has taken its event."""
+        self._hear(turn, capture)
         if isinstance(capture, ReplyCapture):
             capture.mark_queued(False)
 

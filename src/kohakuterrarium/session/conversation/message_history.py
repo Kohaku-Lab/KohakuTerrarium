@@ -15,7 +15,6 @@ from kohakuterrarium.core.conversation.locator import (
     user_message_indices_for_turn,
 )
 from kohakuterrarium.core.known_files.record import read_known_files
-from kohakuterrarium.session.conversation.older.rows import lines_from_log
 from kohakuterrarium.session.conversation.replayed import replayed_compact_state
 from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
@@ -23,8 +22,13 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.conversation.line import SavedLines
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
 logger = get_logger(__name__)
+
+lines_from_log = deferred(
+    "kohakuterrarium.session.conversation.older.rows:lines_from_log"
+)
 
 _T = TypeVar("_T")
 

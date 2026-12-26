@@ -50,8 +50,8 @@ def _own_range(need, found: importlib.metadata.Distribution | None) -> str:
     shipped = found is not None and Path(found.locate_file("")).resolve() == _RELEASE
     if shipped and brings_python():
         return f"=={found.version}"
-    own = _own_needs().get(packaging_names.canonicalize_name(need.name))
-    if own is None or _meet(need.specifier, own.specifier):
+    own = own_needs().get(packaging_names.canonicalize_name(need.name))
+    if own is None or meet(need.specifier, own.specifier):
         return ""
     return str(own.specifier)
 
@@ -59,7 +59,7 @@ def _own_range(need, found: importlib.metadata.Distribution | None) -> str:
 def kept_ranges(needs: Iterable[str]) -> list[str]:
     """What KT needs itself of the libraries that pip will change for ``needs``, to be
     asked for together with them."""
-    own = _own_needs()
+    own = own_needs()
     return [
         f"{one.name}{one.specifier}"
         for need in wanted(needs)
@@ -69,7 +69,7 @@ def kept_ranges(needs: Iterable[str]) -> list[str]:
     ]
 
 
-def _own_needs() -> dict:
+def own_needs() -> dict:
     """The libraries KT needs by name; empty where it is not installed."""
     try:
         lines = importlib.metadata.requires("kohakuterrarium") or []
@@ -78,7 +78,7 @@ def _own_needs() -> dict:
     return {packaging_names.canonicalize_name(one.name): one for one in wanted(lines)}
 
 
-def _meet(one, other) -> bool:
+def meet(one, other) -> bool:
     """Whether a version can be in both ranges: at an end of one, or right above it."""
     both = specifiers.SpecifierSet(f"{one},{other}".strip(","))
     ends = [spec.version.removesuffix(".*") for spec in both]
@@ -86,4 +86,4 @@ def _meet(one, other) -> bool:
     return any(both.contains(version, prereleases=True) for version in tried)
 
 
-__all__ = ["check_fitting", "kept_ranges"]
+__all__ = ["check_fitting", "kept_ranges", "meet", "own_needs"]

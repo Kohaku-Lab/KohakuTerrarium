@@ -504,30 +504,31 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
 
   /**
    * Write what is here. `changed` in the answer: others wrote into the files since they were
-   * read here, and nothing was saved.
+   * read here, and nothing was saved. With `leaving` it is written also when another creature
+   * opens meanwhile.
    */
-  async function save() {
+  async function save({ leaving = false } = {}) {
     if (!draft.value || !name.value) return { ok: false, errors: [] }
     saving.value = true
     validationErrors.value = []
     validationWarnings.value = []
     const [of, folder] = [name.value, saved.value?.path]
     const elsewhere = () => name.value !== of || saved.value?.path !== folder
+    const seen = saved.value?.state
     const sent = cloneJSON(contentOf(draft.value))
     const removed = removedFrom(saved.value?.config, sent.config)
     const gone = Object.keys(saved.value?.prompts || {}).filter((file) => !(file in sent.prompts))
     const prompts = { ...sent.prompts, ...Object.fromEntries(gone.map((file) => [file, null])) }
     try {
       const res = await validateAPI.creature(sent.config)
-      if (elsewhere()) return { ok: false, errors: [] }
-      validationWarnings.value = res?.warnings || []
+      if (elsewhere() && (!leaving || !res?.ok)) return { ok: false, errors: [] }
+      if (!elsewhere()) validationWarnings.value = res?.warnings || []
       if (!res?.ok) {
         failure.value = null
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
-      unanswered.push(sent)
-      const seen = saved.value?.state
+      if (!elsewhere()) unanswered.push(sent)
       const body = { ...sent, prompts, removed, seen }
       const fresh = withNamedEntries(await creatureAPI.save(of, body))
       if (elsewhere()) return { ok: true }

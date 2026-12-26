@@ -85,6 +85,12 @@ class LineOutputMixin:
         is_same = pieces == ([(0, known)] if known else [])
         if is_same and not comes_back:
             return
+        starts = self._line_row is None and all(
+            one.role == "system" for one in messages
+        )
+        if starts:
+            # A prompt that nothing follows is told with the first message.
+            return
         # What the model has said so far of an open answer is not in the conversation.
         opened = getattr(self, "_assistant_round_anchor", None)
         last = pieces[-1] if pieces else None

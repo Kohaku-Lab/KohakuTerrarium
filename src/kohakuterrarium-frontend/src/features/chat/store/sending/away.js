@@ -285,7 +285,9 @@ export const awayActions = {
         !this.machineAwayAt(tab) && rows.some((row) => row.waitsFor && !row.undelivered),
     )
     const due = [...(this._answers?.values() || [])].some(
-      ({ tab, held, answer }) => !answer.ended && !!held !== !!this.machineAwayAt(tab),
+      ({ tab, held, answer }) =>
+        !answer.ended &&
+        (!!held !== !!this.machineAwayAt(tab) || (!held && this._isOffSocket(tab))),
     )
     if (!rests && !due) return
     this._reviewTimer = setTimeout(() => void this._reviewWaiting(), ASK_AGAIN_MS)

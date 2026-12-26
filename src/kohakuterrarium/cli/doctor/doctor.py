@@ -15,6 +15,7 @@ from kohakuterrarium import validate
 from kohakuterrarium.cli.entry.window import installed_app, window_missing
 from kohakuterrarium.cli.install.shims import shims_summary
 from kohakuterrarium.cli.install.told import several_lines
+from kohakuterrarium.cli.doctor.left_libraries import left_lines
 from kohakuterrarium.cli.doctor.open_things import open_things_lines
 from kohakuterrarium.cli.validate import fault_line, summary
 from kohakuterrarium.cli.doctor.way_out import out_of_reach, places, way_out
@@ -47,9 +48,13 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.file.computer import cannot_lock
 from kohakuterrarium.utils.file.share import on_share
-from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.health import NEWER, faults
 from kohakuterrarium.utils.install.words import say as say_install
-from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
+from kohakuterrarium.utils.install.trouble import (
+    fault_lines,
+    newer_lines,
+    repair_lines,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -204,7 +209,9 @@ def doctor_cli(
 
     run(say("libraries of packages"), _package_libraries)
 
-    found = faults()
+    every = faults()
+    newer = [fault for fault in every if fault.kind == NEWER]
+    found = [fault for fault in every if fault.kind != NEWER]
     own = say("libraries of KT")
     results.append((own, not found, "; ".join(fault_lines(found))))
 
@@ -293,6 +300,8 @@ def doctor_cli(
             line += f"  {detail}"
         print(line)
         all_ok = all_ok and ok
+    for line in newer_lines(newer):
+        print(f" ! {line}")
     for warning in warnings:
         print(f" ! {told(warning, WORDS, say)}")
     for line in in_package:
@@ -305,8 +314,9 @@ def doctor_cli(
     for line in _packages_behind(ask=len(closed) < len(asked)):
         print(f" ! {line}")
 
-    if several := several_lines():
-        print("\n".join([f" ! {several[0]}", *several[1:]]))
+    for lines in (several_lines(), left_lines()):
+        if lines:
+            print("\n".join([f" ! {lines[0]}", *lines[1:]]))
 
     if found:
         print("\n".join(["", *repair_lines(found)]))

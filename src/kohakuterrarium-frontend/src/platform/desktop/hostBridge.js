@@ -199,13 +199,14 @@ export function setSummonShortcut(shortcut) {
   return callBoolean("set_summon_shortcut", shortcut ?? null)
 }
 
-/** Show how much is `waiting` for the user (`held`: somebody stands still for it) and how many turns `failed`, are `running` and `finished` on the tray icon and taskbar entry. */
+/** Show how much is `waiting` for the user (`held`: somebody stands still for it) and how many turns `failed`, are `running` and `finished` on the tray icon and taskbar entry; `tip` says it in the language of the page. */
 export function setAttentionState({
   waiting = 0,
   held = waiting > 0,
   failed = 0,
   running = 0,
   finished = 0,
+  tip = "",
 } = {}) {
   const count = (value) => Math.max(0, value | 0)
   return callBoolean("set_attention_state", {
@@ -214,6 +215,7 @@ export function setAttentionState({
     failed: count(failed),
     running: count(running),
     finished: count(finished),
+    ...(tip && { tip: String(tip) }),
   })
 }
 

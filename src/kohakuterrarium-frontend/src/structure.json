@@ -50,6 +50,7 @@
   ],
   "large": {},
   "alone": {
+    "platform/elk": "what the build puts in the place of a library",
     "public/chat": "the parts of the chat for other apps"
   }
 }
