@@ -602,7 +602,7 @@ export default {
   "app.hostRemove": "移除",
   "app.dismiss": "关闭",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 个后台任务）",
-  "chat.row.serverRestarted": "服务器重启了，生物会接着做下去。",
+  "chat.row.serverRestarted": "服务器重启了，生物从中断的地方接着做。",
   "chat.answerEnded": "问题已经结束，没有发出去",
   "chat.answerEndedHint": "你的回答没发出去：连不上 KT 的时候，这个问题就结束了。",
   "question.yourAnswer": "你的回答",

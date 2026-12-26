@@ -101,7 +101,7 @@ export default {
     "node.crashed.line": "运行生物的进程退出时中断",
     "node.crashed.told": "{target}：运行生物的进程退出时中断了，要继续吗？",
     "node.crashed.toldMany": "运行生物的进程退出时有 {n} 个对话中断了，要继续吗？",
-    "chat.row.processEnded": "运行生物的进程退出了，生物会接着做下去。",
+    "chat.row.processEnded": "运行生物的进程中途退出了。你按了“继续”，生物从中断的地方接着做。",
     "settings.node.title": "生物在哪里运行",
     "settings.node.hint":
       "放在自己的进程里时，生物崩溃或卡住不会影响这个页面：它们会自己回来，中断的那一轮会等你决定。",
