@@ -66,6 +66,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
       stubs: {
         ChatTranscript: false,
         ChatTranscriptSection: false,
+        SteadyText: false,
         JumpToLatest: false,
         Teleport: false,
         Transition: true,

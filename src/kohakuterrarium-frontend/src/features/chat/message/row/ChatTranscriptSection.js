@@ -1,6 +1,7 @@
 import { Fragment, cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
+import { SteadyText } from "@/design/dom/SteadyText"
 import { ASKS_SIGN } from "@/design/signs.js"
 import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideDecisions } from "@/features/chat/tools/decisions.js"
@@ -8,7 +9,6 @@ import { keptRows } from "./keptRows"
 import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import { rowFacts } from "./rowFacts"
-import { SteadyText } from "./SteadyText"
 import { inboundGrouper, inboundRuns } from "@/features/chat/store/inbound/inboundGroups.js"
 
 const objectKeys = new WeakMap()
