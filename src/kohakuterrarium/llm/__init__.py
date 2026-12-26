@@ -1,6 +1,6 @@
 """LLM provider, message, and tool-call public facade."""
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {
     "ANTHROPIC_BASE_URL": "kohakuterrarium.llm.anthropic.provider",
@@ -34,14 +34,14 @@ def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         try:
-            return importlib.import_module(f"kohakuterrarium.llm.{name}")
+            return import_module(f"kohakuterrarium.llm.{name}")
         except ModuleNotFoundError as exc:
             if exc.name != f"kohakuterrarium.llm.{name}":
                 raise
             raise AttributeError(
                 f"module {__name__!r} has no attribute {name!r}"
             ) from None
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value
     return value
 

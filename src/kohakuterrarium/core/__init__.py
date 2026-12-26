@@ -1,6 +1,6 @@
 """Core agent abstractions and runtime components public facade."""
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {
     "Agent": "kohakuterrarium.core.agent",
@@ -42,7 +42,7 @@ def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value
     return value
 

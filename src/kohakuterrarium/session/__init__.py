@@ -1,6 +1,6 @@
 """Session persistence public facade."""
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 __all__ = ["SessionStore"]
 
@@ -8,7 +8,7 @@ __all__ = ["SessionStore"]
 def __getattr__(name: str):
     if name != "SessionStore":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module("kohakuterrarium.session.store"), name)
+    value = getattr(import_module("kohakuterrarium.session.store"), name)
     globals()[name] = value
     return value
 
