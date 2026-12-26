@@ -88,7 +88,7 @@ const permissionHint = computed(() => {
 /** What stands in the way; where nothing does, the switch says it all. */
 const permissionStatus = computed(() => (permissionMode.value === "none" && !desktopSurface.value ? t(`settings.prefs.notificationPermission.${notificationPermission.value}`) : ""))
 
-const permissionTone = computed(() => ({ denied: "error", unsupported: "error", homescreen: "warn" })[notificationPermission.value] || "muted")
+const permissionTone = computed(() => ({ denied: "error", unsupported: "error", homescreen: "warn", app: "warn" })[notificationPermission.value] || "muted")
 
 function setAttentionPreference(key, value) {
   attentionPrefs.set(key, value)

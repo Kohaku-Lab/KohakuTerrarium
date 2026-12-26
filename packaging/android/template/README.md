@@ -48,8 +48,8 @@ Briefcase-generated tree between ``briefcase create android`` and
   file Briefcase generates permits only the phone itself.
 
 - ``app/src/main/res/values*/kohaku_words.xml`` — what the activity
-  says while it has no page to show, and of files it saves, in the
-  languages of the page.
+  says while it has no page to show, of files it saves, and in the
+  notification of the service, in the languages of the page.
 
 - ``app/src/main/java/org/kohaku/terrarium/KohakuHostService.java`` —
   foreground service that owns Python's lifecycle.  Copies
