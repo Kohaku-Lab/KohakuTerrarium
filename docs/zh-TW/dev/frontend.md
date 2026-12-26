@@ -160,7 +160,7 @@ src/kohakuterrarium-frontend/src/
 - `innerWidth`、`clientX`、`getBoundingClientRect()` 是螢幕的像素，樣式是頁面的像素：用 `ownPx()` 和 `ownRect()` 換算。
 - Vue Flow 把螢幕的一個像素當成畫布的一個像素，所以它的元素不跟著頁面放大，改由它自己的縮放一起處理。`useOwnFlow`（`design/dom/ownFlow.js`）給的是頁面的像素：要讀取或設定畫布的位置時用它，不要用 `useVueFlow`。
 - `useShellKind` 依頁面實際有的空間決定版面。手機和電腦各存一個頁面大小；用哪一個（`phoneSized`）只看螢幕本身，否則套用大小之後，又會反過來改變該用哪一個。
-- 觸控版面不代表是用手指。使用者在哪裡都可以選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。空間看 `columns`，螢幕上的鍵盤看 `byFinger`，可以按的東西要多大看 `pointer: coarse`。手指長按或往下拉能做的事，滑鼠也要做得到：右鍵，或一個按鈕。
+- 用觸控版面不代表在用手指。使用者在任何裝置上都能選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。版面空間看 `columns`，有沒有螢幕鍵盤看 `byFinger`，可點的東西要多大看 `pointer: coarse`。手指長按或下拉能做的事，滑鼠也要能做到：按右鍵，或給一個按鈕。
 - 手機放大到 2 倍時，頁面只剩大約 190 px 寬。這時排成一列的東西會換行，底部那排按鈕不顯示名稱，才能全部看得到（`useWordsFit`）。
 - 輸入框下面那一排，模型名稱最後才截斷：放不下時依序拿掉模型的選項、其他按鈕的文字、供應商（`useGiveWay`）。
 
