@@ -648,6 +648,69 @@ class MyChat(ChatApp):
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
 
+## Voice services
+
+A service that writes down what the user says, that reads aloud, or both. KT has the microphone,
+the choice in Settings, the names, the cutting of long recordings and the queue of what is read;
+your class only asks its service. How it looks for the user: [Voice](voice.md).
+
+```yaml
+# kohaku.yaml
+voice_services:
+  - name: my-voice
+    title: My Voice
+    module: my_pack.voice
+    class: MyVoice
+```
+
+```python
+# my_pack/voice.py
+import httpx
+
+from kohakuterrarium.llm.voice.service import VoiceError, VoiceModel, VoiceService
+
+
+class MyVoice(VoiceService):
+    longest_s = 60.0
+
+    def models(self, caller):
+        return [VoiceModel("fast", "My fast model", ready=bool(my_key()), note="needs a key")]
+
+    async def hear(self, heard):
+        async with httpx.AsyncClient(timeout=60) as client:
+            answer = await client.post(
+                "https://voice.example.com/hear",
+                headers={"Authorization": f"Bearer {my_key()}"},
+                params={"model": heard.model, "language": heard.language},
+                files={"file": heard.sound.data},
+                data={"words": "\n".join(heard.words)},
+            )
+        if answer.status_code == 401:
+            raise VoiceError("My Voice does not accept the key.", "bad_key")
+        return answer.json()["text"]
+
+    def voices(self, caller):
+        return [VoiceModel("calm", "Calm", language="en")]
+
+    async def say(self, text, voice, language, caller):
+        ...  # the bytes of a WAV, MP3, Ogg or FLAC file
+```
+
+| Of `heard` | What it is |
+|---|---|
+| `sound.data` | The recording as a WAV file: 16 kHz, one channel, 16 bit. `sound.samples` are its numbers, `sound.seconds` its length. |
+| `model` | The `id` of the model that was chosen. |
+| `words` | Names that may be said, the likeliest first, at most 200. Give them to the service in whatever way it takes them: they decide whether a name is written right. |
+| `language` | The spoken one, such as `zh-TW`; empty when the service has to find out. English words may stand in every language. |
+| `caller` | Whose KT it is, for a service with a key of each account: `caller.user_id`. |
+
+- A recording longer than `longest_s` comes in parts, cut where nobody speaks.
+- Raise `VoiceError(text, code)` for what the user can repair: `no_key`, `bad_key`, `too_many`,
+  `too_long`, `unreachable`. The recording stays, and the user can try again.
+- Give the text as the service wrote it: KT sets the gaps between Chinese and Latin letters and
+  turns simplified into traditional characters, or the other way, as the page is.
+- `models` and `voices` run in a thread and may read files. Make no request there.
+
 ## Sub-agents
 
 Sub-agents are defined by `SubAgentConfig` (a config dataclass); you rarely subclass `SubAgent` directly. The usual pattern is to ship a Python module exporting a config object:

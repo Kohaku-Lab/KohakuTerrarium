@@ -1,6 +1,6 @@
 /** Whether this device reads a QR code, and what does it: its browser and a reader that comes with the page. */
 
-import { hand, handAndHear } from "@/platform/device/phoneApp"
+import { hand, handAndHear } from "@/platform/device/phoneHands"
 
 /** Whether the phone has a screen that scans, which leaves the camera to nobody else. */
 export const phoneScans = () => hand("can").scan === true

@@ -588,6 +588,18 @@ kt config pictures add <供應商> <模型> [--format openai|gemini]
 kt config pictures delete <供應商> <模型>
 ```
 
+### `kt config voice`
+
+顯示或選擇在網頁和 App 的輸入框[用講的時候](../guides/voice.md)由哪個模型轉成文字，以及你常講的名字。`list` 列出你能用的模型（`✓`）、你自己加的，和選中的那個（`*`）；`--all` 列出全部。`words` 把詞加進清單，加上 `--remove` 則是拿掉。`download` 下載這台電腦用的模型，用 `Ctrl+C` 停下來，下次會繼續。
+
+```
+kt config voice list [--all]
+kt config voice {show | set <供應商/模型|default>}
+kt config voice add <供應商> <模型>
+kt config voice words [--remove] [<詞> …]
+kt config voice {download | delete} <名稱>
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[log](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
@@ -833,6 +845,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 #### `kt serve restart`
 
 先 `stop`，再用執行中的 server 啟動時的選項 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有選項；這次給的選項會取代之前的。`--no-resume` 只對這次重新啟動有效。
+
+裝好另一個版本的 KT 之後，背景伺服器的頁面上方會出現橫幅告訴你，上面的按鈕做的是同一件事。
 
 KT 2.x 的 server 也這樣換到已安裝的版本。2.x 只記錄了位址、連接埠、`--dev` 和 log 等級：`--mode`、`--lab-bind`、`--lab-token` 要再給一次。
 
@@ -1149,6 +1163,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOG_STDERR` | `1` 讓任何 KT 程式也把 log 寫到 stderr。 |
 | `KT_KTUI_RENDERER` | ktui 的版面：`inline`、`hybrid` 或 `fullscreen`。選項優先於它，它優先於上次記住的版面。 |
 | `KT_SESSION_SUMMARY_SOURCE` | 對話的一行摘要從哪裡來：`llm`、`compaction`、`heuristic` 或 `off`。優先於設定裡的選擇。 |
+| `KT_VOICE_BACKEND` | `cpu`：[在這台電腦上聽寫的模型](../guides/voice.md#模型)不使用顯示卡。 |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允許放寬已鎖定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器 process：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的來源（以逗號分隔），以及清單保留幾秒（預設 `3600`）。見[套件](../guides/packages.md)。 |

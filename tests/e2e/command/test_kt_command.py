@@ -267,6 +267,22 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
     try:
         assert late and not kept.exists()
         assert answers_saved() == [*before, late]
+        # The button of the page that starts it anew, as after an update.
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as http:
+
+            def process() -> int:
+                try:
+                    about = http.get("/api/catalog/server-info/diagnostics").json()
+                except httpx.HTTPError:
+                    return 0
+                return about["daemon"]["pid"]
+
+            first = process()
+            assert http.post("/api/app/restart").json() == {"ok": True}
+            wait_until_sync(
+                lambda: process() not in (0, first), what="the new server", timeout=90
+            )
+        assert str(port) in said("serve", "status")
     finally:
         assert str(saved) not in said("serve", "stop")
     with pytest.raises(httpx.ConnectError):

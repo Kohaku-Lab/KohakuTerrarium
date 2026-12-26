@@ -590,6 +590,18 @@ kt config pictures add <provider> <model> [--format openai|gemini]
 kt config pictures delete <provider> <model>
 ```
 
+### `kt config voice`
+
+显示或选择在网页和 App 的输入框[用说的时候](../guides/voice.md)由哪个模型转成文字，以及你常说的名字。`list` 列出你能用的模型（`✓`）、你自己添加的，和选中的那个（`*`）；`--all` 列出全部。`words` 把词加进列表，加上 `--remove` 则是拿掉。`download` 下载这台电脑用的模型，用 `Ctrl+C` 停下来，下次会继续。
+
+```
+kt config voice list [--all]
+kt config voice {show | set <provider/model|default>}
+kt config voice add <provider> <model>
+kt config voice words [--remove] [<word> …]
+kt config voice {download | delete} <name>
+```
+
 ### `kt config logs`
 
 查看或设置 KT 几天后删除自己的日志文件（[日志文件](configuration.md#日志文件-logsjson)）；`0` 表示全部保留。
@@ -837,6 +849,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 #### `kt serve restart`
 
 先 `stop`，再用运行中服务器启动时的选项 `start`。接受 `stop` 的 `--timeout` 和 `start` 的所有选项；这次给的选项会替换原来的。`--no-resume` 只对这一次重启有效。
+
+装了另一个版本的 KT 之后，后台服务器的网页上也有一个按钮做同样的事：页面顶部的横条会提示。
 
 KT 2.x 的服务器也用它切换到现在安装的版本。2.x 只记录了地址、端口、`--dev` 和日志级别，所以 `--mode`、`--lab-bind`、`--lab-token` 要再给一次。
 
@@ -1153,6 +1167,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOG_STDERR` | 设为 `1`，任何 KT 程序的日志都同时写到 stderr。 |
 | `KT_KTUI_RENDERER` | ktui 的布局：`inline`、`hybrid` 或 `fullscreen`。命令行选项优先于它，它优先于记住的布局。 |
 | `KT_SESSION_SUMMARY_SOURCE` | 对话的一行摘要从哪里来：`llm`、`compaction`、`heuristic` 或 `off`。优先于设置里的选择。 |
+| `KT_VOICE_BACKEND` | `cpu`：[在这台电脑上听写的模型](../guides/voice.md#模型)不使用显卡。 |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允许放宽已锁定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 服务器进程：另外到哪些文件夹里找生物和配方，用逗号分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | 市场的来源（逗号分隔），以及来源的列表缓存多少秒（默认 `3600`）。见[包](../guides/packages.md)。 |

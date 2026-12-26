@@ -41,7 +41,7 @@ src/
 │   ├── catalog/ studio/                                         # packages, creature and module editing
 │   ├── gems/ symbionts/                                         # who looks after the whole KT
 │   ├── connect/                                                 # Claude Code, Codex, agy … in a team, a session, or managing KT
-│   ├── markdown/ pageFrame/ pictures/ stickers/ looks/          # text, pages and pictures in a message
+│   ├── markdown/ pageFrame/ pictures/ stickers/ looks/ voice/   # text, pages and pictures in a message
 │   ├── triggers/ room/                                          # when a creature wakes; when it reads a channel
 │   └── phone/ questions/ attention/ pointing/ terminal/         # parts that many of the others show
 ├── ext/                             # the host of UI extensions, their kinds, overlays, the SDK

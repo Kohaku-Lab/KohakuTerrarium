@@ -4,8 +4,9 @@
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
+      <VoiceLine class="mb-1.5" :voice="voice" />
       <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
-        <template #toolbar><span class="flex-1" /></template>
+        <template #toolbar><VoiceButton :voice="voice" class="w-11 h-11 flex items-center justify-center rounded-md text-warm-500" :disabled="starting" /><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
         <template #attachments-note><GivenNotes :attachments="attachments" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
@@ -56,6 +57,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import VoiceButton from "@/features/voice/hearing/VoiceButton.vue"
+import VoiceLine from "@/features/voice/hearing/VoiceLine.vue"
+import { useVoiceBox } from "@/features/voice/hearing/useVoiceBox"
+import { baseName } from "@/design/format/paths"
 
 /**
  * A new session on a phone starts with what it should do. Whom to ask and in
@@ -82,6 +87,7 @@ const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath
 
 const page = ref("")
 const text = ref([props.given?.text, readLocalPref(DRAFT_KEY)].filter(Boolean).join("\n\n"))
+const wasSpoken = ref(false)
 const attachments = ref([...(props.given?.attachments || [])])
 const naming = ref(false)
 const composerEl = ref(null)
@@ -91,6 +97,10 @@ const starts = computed(() => quickStarts(recent.value, 4, onNode.value))
 const catalog = ref([])
 const loading = ref(true)
 const preset = ref("")
+
+const voice = useVoiceBox({ text, box: () => composerEl.value?.textarea, place: DRAFT_KEY, names: () => ({ names: [name.value, baseName(pwd.value || "")], folder: pwd.value || "" }) })
+watch(voice.done, (done) => done && (wasSpoken.value = true))
+watch(text, (now) => now.trim() || (wasSpoken.value = false))
 
 const labels = computed(() => ({
   attach: t("touch.attach.title"),
@@ -162,7 +172,7 @@ async function start() {
   if (!configPath.value) return open("who")
   if (!pwd.value.trim()) return open("folder")
   if (!canSubmit.value) error.value = t("touch.new.pickSite")
-  const message = { text: text.value, attachments: attachments.value, onTaken: forgetDraft }
+  const message = { text: text.value, spoken: wasSpoken.value, attachments: attachments.value, onTaken: forgetDraft }
   const id = await session.start("chat")
   if (id == null) return
   leaveFirstMessage(id, message)

@@ -23,6 +23,7 @@ from kohakuterrarium.cli.words import (
     session,
     settings,
     uninstall,
+    voice,
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
@@ -80,6 +81,7 @@ WORDS: Table = (
     | outlets.WORDS
     | packages.WORDS
     | pictures.WORDS
+    | voice.WORDS
     | reasons.WORDS
     | run.WORDS
     | serve.WORDS
@@ -100,6 +102,7 @@ _REASONS: Table = (
     | mcp_serve.WORDS
     | packages.WORDS
     | pictures.WORDS
+    | voice.WORDS
     | reasons.WORDS
     | run.WORDS
     | session.WORDS

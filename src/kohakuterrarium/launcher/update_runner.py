@@ -33,11 +33,11 @@ from kohakuterrarium.launcher.paths import (
     lock_path,
     package_releases_dir,
     runtime_dir,
-    site_packages_dir,
     version_dir,
     versions_dir,
 )
 from kohakuterrarium.launcher.pointer import left_version
+from kohakuterrarium.launcher.runtimes import bring_python, is_whole_copy
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
@@ -108,6 +108,9 @@ DOWNLOAD_FROM = 5.0
 DOWNLOADED = 60.0
 
 MEGABYTE = 1_000_000
+
+# How long a start waits for another one that unpacks the same package.
+UNPACKED_WITHIN_SECONDS = 180.0
 
 
 def _unpacking(
@@ -433,45 +436,59 @@ def package_release(
     *,
     fresh: bool = False,
 ) -> Path:
-    """The release tree ``package`` runs: its own, or its archive unpacked once.
+    """The release tree ``package`` runs: its own, or its archive unpacked once with a
+    copy of its Python; of a KT that runs from such a copy, that one.
 
     ``fresh`` unpacks the archive again. Raises :class:`TreeOpError`.
     """
     if package.in_place:
         return package.release
+    if package.copy is not None and not fresh:
+        return package.copy
     tarball = _pick_bundled_tarball(package.packed)
     if tarball is None:
         raise TreeOpError(f"the package {package.package} brings no release")
     final = package_releases_dir() / _bundled_version_from_filename(tarball)
-    if site_packages_dir(final).is_dir() and runs_here(final) and not fresh:
+    if _is_ready(final) and not fresh:
         return final
     try:
-        with UpdateLock(lock_path()):
-            _unpack_package_release(tarball, final, progress or _noop_progress)
+        with UpdateLock(lock_path(), wait=UNPACKED_WITHIN_SECONDS):
+            if fresh or not _is_ready(final):
+                _unpack_package_release(
+                    package, tarball, final, progress or _noop_progress
+                )
     except (DownloadError, LockBusy, OSError) as e:
         raise TreeOpError(f"could not unpack the release: {e}") from e
     return final
 
 
+def _is_ready(tree: Path) -> bool:
+    return is_whole_copy(tree) and runs_here(tree)
+
+
 def _unpack_package_release(
-    tarball: Path, final: Path, progress: ProgressCallback
+    package: PackageInstall, tarball: Path, final: Path, progress: ProgressCallback
 ) -> None:
-    """Put ``tarball`` in place as ``final``; only the version before it stays too."""
+    """Put ``tarball`` in place as ``final``, with the Python of ``package``. Versions
+    before it stay until nothing runs from them (``keeping.py``)."""
     partial = final.with_name(f"{final.name}.partial")
     shutil.rmtree(partial, ignore_errors=True)
     _unpack(tarball, partial, final.name, progress)
     smoke_test_tree(partial)
-    before = sorted(
-        (tree for tree in final.parent.iterdir() if tree not in (final, partial)),
-        key=lambda tree: tree.stat().st_mtime,
-        reverse=True,
-    )
-    for tree in [final, *before[1:]]:
-        shutil.rmtree(tree, ignore_errors=True)
+    bring_python(package, partial)
+    shutil.rmtree(final, ignore_errors=True)
     partial.replace(final)
     _safe_progress(
         progress, "done", 100.0, words.say(words.INSTALLED, version=final.name)
     )
+
+
+def package_version(package: PackageInstall) -> str:
+    """The version that the package manager has put here; empty when the package is gone."""
+    if package.in_place:
+        return str(read_manifest(package.release).get("version") or "")
+    tarball = _pick_bundled_tarball(package.packed)
+    return _bundled_version_from_filename(tarball) if tarball is not None else ""
 
 
 def package_channel(cfg: _settings.AppSettings, tree: Path) -> _settings.AppSettings:
@@ -640,6 +657,7 @@ __all__ = [
     "comes_unasked",
     "package_channel",
     "package_release",
+    "package_version",
     "first_install",
     "run_update",
     "maybe_update",

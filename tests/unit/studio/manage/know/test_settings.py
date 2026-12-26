@@ -116,6 +116,7 @@ ROUTES = {
     "/api/settings/media": "computer-places",
     "/api/settings/module-defaults": "modules",
     "/api/settings/pictures": "picture-model",
+    "/api/settings/voice": "voice",
     "/api/settings/node": "node",
     "/api/settings/profiles": "models",
     "/api/settings/session-summary": "session-summary",
@@ -551,6 +552,10 @@ CHANGES = {
     "picture-model": (
         {"model": "gemini/gemini-nano-banana-3", "last_pictures": 3},
         {"last_pictures": 40},
+    ),
+    "voice": (
+        {"model": "openai/gpt-transcribe", "words": ["Karyo"], "read": "never"},
+        {"read": "sometimes"},
     ),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),

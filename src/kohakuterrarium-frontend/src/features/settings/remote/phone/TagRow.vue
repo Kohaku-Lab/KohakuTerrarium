@@ -19,7 +19,7 @@ import KButton from "@/design/ActionButton.vue"
 import KInput from "@/design/form/KInput.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { peopleNow } from "@/features/atHand/people"
-import { hand, onHand } from "@/platform/device/phoneApp"
+import { hand, onHand } from "@/platform/device/phoneHands"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Write a name on an NFC tag; what a touch wakes is chosen where the times of a creature are. */

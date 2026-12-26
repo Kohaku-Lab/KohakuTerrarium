@@ -25,6 +25,7 @@ from kohakuterrarium.machines.node.apart.process import start_early
 from kohakuterrarium.api.started import config_dirs as _resolve_config_dirs
 from kohakuterrarium.api.started import probe_url as _probe_url
 from kohakuterrarium.api.started import server_address_lines
+from kohakuterrarium.hosting.again import StartAnew
 from kohakuterrarium.hosting.ending import REQUESTS_SECONDS, end_process_soon
 from kohakuterrarium.hosting.interpreter import (
     begin_loading,
@@ -516,6 +517,14 @@ def run_web_server(
             if terminal is not None:
                 get_logger(name.partition(".")[0])
         stop_event = _ends_when_asked(server) if state_path else None
+        if state_path and not in_terminal:
+
+            def end_kept() -> None:
+                _update_state(state_path, anew=True)
+                server.should_exit = True
+
+            log = Path(state_path).with_suffix(".log")
+            app.state.start_anew = StartAnew(log, end_kept)
         if idle_exit:
             threading.Thread(
                 target=_exit_when_idle,

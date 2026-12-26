@@ -25,6 +25,7 @@ tags:
 | 选默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **默认模型** | `kt model default <name>` |
 | 给运行中的生物换模型 | 点聊天里的模型名 | `/model` | |
 | 选[画图用的模型](#画图用的模型) | 设置 → **模型** → **画图用的模型**；只改某个对话时，在它的模型菜单里选 **图片** | `ctrl+k` → **画图用的默认模型** | `kt config pictures set model <name>`；`kt run` 里用 `/model pictures` |
+| 选[语音输入](voice.md)用的模型 | 设置 → **模型** → **语音** | | `kt config voice set <name>` |
 | 只这一次换个模型启动 | | | `kt ui`、`kt run` 或 `kt resume` 后面加 `--llm <name>` |
 | 检查能不能用 | | | `kt doctor`；`kt doctor --ping` 会真的发一次请求 |
 

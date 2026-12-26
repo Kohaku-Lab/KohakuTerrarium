@@ -17,9 +17,13 @@ from kohakuterrarium.llm.profiles.compaction.idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
+from kohakuterrarium.llm.voice.choice import get_voice_model
+from kohakuterrarium.llm.voice.choice import list_models as list_voice_models
+from kohakuterrarium.llm.voice.choice import usual as usual_voice
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.identity.llm.voice import local_models, words_of
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -32,6 +36,7 @@ from kohakuterrarium.studio.manage.know.settings.write import (
     brought,
     outage,
     running,
+    voice,
 )
 from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
@@ -133,6 +138,32 @@ def _picture_models(here: Here) -> list[str]:
         + ", ".join(names)
         for provider, names in groups.items()
     ]
+
+
+def _voice(here: Here) -> str:
+    chosen, usual_one = get_voice_model(), usual_voice()
+    if chosen:
+        said = f"{chosen} writes down what the user says"
+    elif usual_one:
+        said = f"none chosen, so {usual_one} writes down what the user says"
+    else:
+        said = "no model for speech yet"
+    words = len(words_of(here.reach.user_id))
+    read = here.prefs.get(voice.READ_KEY) or "spoken"
+    return f"{said}; words of the user: {words}; answers read aloud: {read}"
+
+
+def _voice_models(here: Here) -> list[str]:
+    """Every model for speech, with whether it can be used."""
+    sizes = {one["selector"]: one for one in local_models()}
+    lines = []
+    for one in list_voice_models():
+        file = sizes.get(one.selector)
+        why = "" if one.model.ready else " (no key)"
+        if file and not one.model.ready:
+            why = f" (to download, {file['size'] // 1024**2} MB)"
+        lines.append(f"{one.selector}{why}")
+    return lines
 
 
 def _compaction_model() -> str:
@@ -301,6 +332,21 @@ ENTRIES = (
         words=("image", "image_gen", "draw", "nano banana", "gpt-image", "reference"),
         matters_in=("cost", "creatures"),
         write=running.PICTURES,
+    ),
+    setting(
+        "models",
+        "voice",
+        "The model that writes down what the user says with the microphone of the message "
+        "box, names they say often, and whether answers are read aloud.",
+        _voice,
+        "voice",
+        more=_voice_models,
+        words=(
+            *("speech", "microphone", "dictate", "dictation", "speak", "whisper"),
+            *("read aloud", "listen", "transcribe", "spoken"),
+        ),
+        matters_in=("cost",),
+        write=voice.VOICE,
     ),
     setting(
         "mcp",

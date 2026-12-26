@@ -8,7 +8,7 @@ import { fitPicture, isPictureOver } from "@/features/chat/message/pictureFit"
 import { openPlace, placeOf } from "@/features/places/places"
 import { openTalk } from "@/features/places/talk"
 import { leaveFirstMessage } from "@/state/newSession/firstMessage"
-import { hand, onHand } from "@/platform/device/phoneApp"
+import { hand, onHand } from "@/platform/device/phoneHands"
 import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 

@@ -4,6 +4,10 @@ Such an install is updated and removed by that package manager alone: the launch
 the release the package brought and never the ones in the home folder. The package says
 who installed it in ``installed-by.json`` beside its ``python/`` folder. The desktop app
 from winget or a Homebrew cask says nothing: it is the app of the download and updates itself.
+
+A package that brings its release packed is only the start of KT: what runs is a copy of
+its Python beside the unpacked release (``runtimes.py``), so that an update takes nothing
+away from a KT that is open. The ``installed-by.json`` of a copy names the package's folder.
 """
 
 import json
@@ -15,6 +19,7 @@ from pathlib import Path
 from kohakuterrarium.launcher.paths import manifest_path, site_packages_dir
 
 MARK = "installed-by.json"
+HOME = "home"
 SITE = "https://terrarium.kohaku-lab.org"
 
 # where the lists of package sources lie, for the managers that need ours
@@ -58,6 +63,13 @@ class PackageInstall:
     manager: str
     package: str
     root: Path
+    # The folder this KT runs from, when that is a copy and not the package itself.
+    copy: Path | None = None
+
+    @property
+    def python(self) -> Path:
+        """The interpreter that the commands of the package start."""
+        return self.root / "python" / "bin" / "python3"
 
     @property
     def release(self) -> Path:
@@ -132,7 +144,18 @@ def _marked(root: Path) -> PackageInstall | None:
         manager = "zypper"
     if manager not in UPDATE or not isinstance(package, str):
         return None
+    if isinstance(home := said.get(HOME), str):
+        return PackageInstall(manager, package, Path(home), copy=root)
     return PackageInstall(manager, package, root)
 
 
-__all__ = ["MARK", "SOURCE_FILES", "PackageInstall", "package_install"]
+def mark_copy(package: PackageInstall, copy: Path) -> None:
+    """Say in ``copy`` that it belongs to ``package`` and where that lies: by the path that
+    stays the same when the package is updated, where this process was started by it."""
+    above = Path(sys.executable).parents
+    home = next((one for one in above if one.resolve() == package.root), package.root)
+    said = {"manager": package.manager, "package": package.package, HOME: str(home)}
+    (copy / MARK).write_text(json.dumps(said) + "\n", encoding="utf-8")
+
+
+__all__ = ["MARK", "SOURCE_FILES", "PackageInstall", "mark_copy", "package_install"]

@@ -65,7 +65,7 @@ const groups = computed(() => [
   },
   {
     label: t("shortcuts.chat"),
-    rows: [...(choice.value === "line" ? [] : [{ desc: t("shortcuts.send"), keys: ["Enter"] }]), { desc: t("shortcuts.sendAlways"), keys: [mod, "Enter"] }, ...(choice.value === "line" ? [{ desc: t("shortcuts.newline"), keys: ["Enter"] }] : []), { desc: t("shortcuts.newline"), keys: ["Shift", "Enter"] }, { desc: t("shortcuts.interrupt"), keys: ["Esc"] }],
+    rows: [...(choice.value === "line" ? [] : [{ desc: t("shortcuts.send"), keys: ["Enter"] }]), { desc: t("shortcuts.sendAlways"), keys: [mod, "Enter"] }, ...(choice.value === "line" ? [{ desc: t("shortcuts.newline"), keys: ["Enter"] }] : []), { desc: t("shortcuts.newline"), keys: ["Shift", "Enter"] }, { desc: t("shortcuts.interrupt"), keys: ["Esc"] }, { desc: t("voice.shortcut"), keys: ["Ctrl", "Shift", "Space"] }],
   },
 ])
 

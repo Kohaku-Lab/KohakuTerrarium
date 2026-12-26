@@ -13,7 +13,6 @@
 import { readPearlTab } from "@/state/tabs/pearlTab"
 import { useGemsStore } from "@/state/gems/gems"
 import { takeGuide } from "@/features/places/wanted"
-import { openTalk } from "@/features/places/talk"
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { openSettingsPage, openSettingsSection } from "@/state/settings/settingsNav"
 import { setAppMode } from "@/state/tabs/useAppMode"
@@ -85,7 +84,10 @@ const PLACES = {
     if (open.length) tabs.activateTab(open.at(-1).id)
   },
   /** The conversation of a saved session, which goes on if it slept. */
-  talk: (tabs, name) => openTalk(name, (id) => PLACES.session(tabs, id)),
+  talk: (tabs, name) =>
+    import("@/features/places/talk").then(({ openTalk }) =>
+      openTalk(name, (id) => PLACES.session(tabs, id)),
+    ),
   history: (tabs, name) =>
     name
       ? openSaved({ key: name, label: name })

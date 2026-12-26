@@ -11,8 +11,7 @@ tags:
 
 伺服器會回應的每個位址。怎麼用、回什麼、聊天協定和慣例看 [HTTP API](http.md)。
 
-這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，
-不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
+這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要改請改 route 的 docstring，不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）和 JSON 內容的欄位；`*` 表示必填。跑著的伺服器在 `/docs` 顯示型別。
 
 ## 執行中的對話
 
@@ -317,6 +316,14 @@ tags:
 | `POST /api/stickers/match` | The key of the sticker for each mark of a Gems with the figure `look`. | `{look, words*}` |
 | `GET /api/stickers/{pack}/{sticker}` |  |  |
 
+## 語音
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `POST /api/voice/hear` | Write a recording down: `text`, and the `model` that heard it. |  |
+| `POST /api/voice/say` | A text as a sound file, in the voice of a package. | `{text*, voice*, language}` |
+| `GET /api/voice/voices` | The voices that packages bring, beside those of the browser. |  |
+
 ## 共生者
 
 | Route | Purpose | Takes |
@@ -378,7 +385,7 @@ tags:
 | `GET /api/catalog/creatures-scan/before-start` | The description of a creature or recipe, and when it would first wake by itself. | `?path*` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
-| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/catalog/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
@@ -541,6 +548,15 @@ tags:
 | `PUT /api/settings/spawn` | Store `first` and/or `ratio`; null brings a default back. |  |
 | `GET /api/settings/ui-prefs` | Return preferences from the current user or shared store. |  |
 | `POST /api/settings/ui-prefs` | Persist preferences to the current user or shared store. | `{values}` |
+| `GET /api/settings/voice` | The chosen model, empty while the `usual` one hears, every model there is, those for this computer with their downloads, and the user's own `words`. |  |
+| `PUT /api/settings/voice` | Choose the model; null for the usual one. | `{model}` |
+| `GET /api/settings/voice/local` | The models for this computer, and how far a download is. |  |
+| `DELETE /api/settings/voice/local/{name}` | Delete a model, or with `stop` only break off its download. | `?stop` |
+| `POST /api/settings/voice/local/{name}` | Begin to download a model; the list tells how far it is and how it ended. |  |
+| `DELETE /api/settings/voice/models` | Take a model that the user added out of the list. | `?provider*, model*` |
+| `POST /api/settings/voice/models` | Add a model to a provider. | `{provider*, model*}` |
+| `POST /api/settings/voice/services` | Keep the key of a service that KT offers for speech. | `{service*, key*}` |
+| `PUT /api/settings/voice/words` | Keep the names the user says, for this account. | `{words*}` |
 
 ## 首次設定
 
@@ -672,7 +688,7 @@ tags:
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
-| `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
+| `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped, and whether another KT was installed since this one started. |  |
 | `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
 | `POST /api/node/start` | Start a stopped process now, before its next try. |  |
@@ -691,6 +707,7 @@ tags:
 | `GET /api/app/old-copies` | Older releases of KT and libraries for another Python that this KT can do without. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
+| `POST /api/app/restart` | End this background server and start the KT that is installed now, with the same options; sessions are saved, and come back as after any restart. |  |
 | `POST /api/app/rollback` | Roll a launcher-managed installation back to its previous pointer. |  |
 | `GET /api/app/runtime` | Return the active release, the installed ones and the shipped one. |  |
 | `GET /api/app/secret-store` | Report the chosen key store and whether a system keychain can be used. |  |
@@ -814,7 +831,7 @@ tags:
 | `POST /api/studio/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
 | `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
 | `GET /api/studio/creatures/{name}` |  |  |
-| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed}` |
+| `PUT /api/studio/creatures/{name}` |  | `{config, prompts, removed, seen}` |
 | `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |

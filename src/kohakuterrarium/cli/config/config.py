@@ -27,6 +27,7 @@ _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
 _compaction_set_cli = deferred("kohakuterrarium.cli.identity.compaction:set_cli")
 _compaction_show_cli = deferred("kohakuterrarium.cli.identity.compaction:show_cli")
+_voice_cli = deferred("kohakuterrarium.cli.identity.voice:voice_cli")
 _pictures_add_cli = deferred("kohakuterrarium.cli.identity.pictures:add_cli")
 _pictures_delete_cli = deferred("kohakuterrarium.cli.identity.pictures:delete_cli")
 _pictures_list_cli = deferred("kohakuterrarium.cli.identity.pictures:list_cli")
@@ -200,6 +201,8 @@ def config_cli(args):
             return _compaction_set_cli(args.field, args.value)
         case "compaction":
             return _compaction_show_cli()
+        case "voice":
+            return _voice_cli(args)
         case "pictures":
             return _dispatch_pictures(args)
         case "node" if getattr(args, "config_node_command", None) == "set":

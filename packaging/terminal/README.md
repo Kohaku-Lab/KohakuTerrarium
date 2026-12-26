@@ -8,7 +8,7 @@ The one-line installers and what they download.
 | `install.ps1` | Windows: `irm .../manifests-stable/install.ps1 \| iex` |
 | `build_runtime.py` | Builds `kt-runtime-<platform>.tar.gz` (`.zip` on Windows) + `.sha256`: the pinned Python (`../desktop/python-runtime.json`) and the launcher package, staged with the desktop app's helpers (`../desktop/stage_runtime.py`) |
 | `build_setup.py`, `setup.nsi` | Builds `kt-<version>-win-x64-setup.exe`: that runtime with one packed release in a setup program, for winget |
-| `build_portable.py` | Builds `kt-<version>-macos-arm64.tar.gz`: that runtime with one packed release, for Homebrew |
+| `build_portable.py` | Builds `kt-<version>-macos-arm64.tar.gz`: that runtime with one packed release, for Homebrew. KT runs from a copy of both in the home folder, so that an upgrade leaves an open KT its files |
 
 ## How an install goes
 

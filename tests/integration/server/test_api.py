@@ -59,6 +59,7 @@ from kohakuterrarium import tool
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
+from kohakuterrarium.core.incoming import listening
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.session.store import SessionStore
@@ -1390,7 +1391,7 @@ class TestApiIntegration:
         ):
             viewing = {"path": "cart.py", "lines": [2, 2], "text": "total = 0"}
             said = {"content": "from the first client", "viewing": viewing}
-            sender.send_json({"type": "input", **said})
+            sender.send_json({"type": "input", "listening": True, **said})
             sent_frames, seen_frames = [], []
             for ws_end, frames, last in (
                 (sender, sent_frames, "idle"),
@@ -1410,6 +1411,8 @@ class TestApiIntegration:
             read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
             assert "has cart.py open and has marked line 2" in read[-2]
             assert "total = 0" in read[-2] and "cart.py" not in read[-1]
+            # So is that the user hears the answer to what they spoke, and to that alone.
+            assert listening.TEXT in read[-2] and listening.TEXT not in read[-1]
             assert "cart.py" not in str(sent_frames)
             # A picture is a file of the session for everyone who sees the message.
             shot = "data:image/png;base64,c2hvdA=="

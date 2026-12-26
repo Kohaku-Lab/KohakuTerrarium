@@ -38,6 +38,7 @@ tags:
 | `kt config logs show/set` | 设置 → **文件** → 日志文件 | ✅ |
 | `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
 | `kt config pictures show/list/set/add/delete` | 设置 → **模型** → 画图用的模型 | ✅ |
+| `kt config voice show/list/set/add/words/download/delete` | 设置 → **模型** → 语音 | 只说在哪里用 |
 | `kt config moved` | **资源库** → **已安装**会标出文件夹找不到了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **文件** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 文件 → 文件行上的**编辑** | ✅ |

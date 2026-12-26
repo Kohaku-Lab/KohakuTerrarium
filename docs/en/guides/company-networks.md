@@ -92,6 +92,7 @@ Where only addresses inside the network can be reached, KT takes everything from
 | Packages of KT | `KT_MARKETPLACE_SOURCES`: see [Packages](packages.md); git's `insteadOf` sends the addresses of GitHub to your own server |
 | Chromium for the browser | `PLAYWRIGHT_DOWNLOAD_HOST` |
 | [Stickers](stickers.md) | `KT_STICKERS_URL` |
+| Models that [hear on this computer](voice.md) | `HF_ENDPOINT` for the models; the program that runs them comes from where Python packages do |
 | Programs installed with npm | npm's own `registry` setting |
 | A model inside the network | A provider with its own address: see [Models and keys](models-and-keys.md). `NO_PROXY` has to name its host when a proxy is set |
 

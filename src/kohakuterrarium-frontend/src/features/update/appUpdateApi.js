@@ -81,6 +81,11 @@ export const appUpdateAPI = {
     const { data } = await api.post("/rollback")
     return data
   },
+  /** End this background server and start the KT that is installed now. */
+  async restart() {
+    const { data } = await api.post("/restart")
+    return data
+  },
   /**
    * Open the update-progress WebSocket. ``onFrame`` receives
    * ``{phase, percent, message, status?, version?, build_id?, restart-required?}``

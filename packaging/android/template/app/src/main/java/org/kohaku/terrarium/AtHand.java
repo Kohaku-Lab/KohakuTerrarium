@@ -49,6 +49,8 @@ final class AtHand {
     private final Page page;
     private final Tilt tilt;
     private final Tags tags;
+    private final Microphone microphone;
+    private final Voice voice;
     // Whose page is shown; empty while one comes.
     private volatile String shown = "";
     private JSONObject wanted;
@@ -59,6 +61,8 @@ final class AtHand {
         this.page = page;
         tilt = new Tilt(activity, (x, y) -> tell("tilt", with("x", x, "y", y)));
         tags = new Tags(activity, (became) -> tell("tag", with("became", became)));
+        microphone = new Microphone(activity, (heard) -> tell("mic", heard));
+        voice = new Voice(activity.getApplicationContext(), this::tell);
     }
 
     // ── from outside ─────────────────────────────────────────────────
@@ -100,6 +104,9 @@ final class AtHand {
 
     /** The page of ``kt`` is shown now; empty while another one comes. */
     void arrived(String kt) {
+        // The page before is gone, and what it had asked for.
+        microphone.stop();
+        voice.stop();
         shown = kt;
     }
 
@@ -112,8 +119,15 @@ final class AtHand {
             tags.listen();
             if (!shown.isEmpty()) Notices.leftBehind(activity, shown);
         } else {
+            microphone.leave();
             Glance.renew(activity);
         }
+    }
+
+    /** The app shows no page any more. */
+    void end() {
+        microphone.stop();
+        voice.end();
     }
 
     // ── what the page asks ───────────────────────────────────────────
@@ -137,6 +151,8 @@ final class AtHand {
                 return new JSONObject()
                     .put("scan", canScan())
                     .put("speak", speech().resolveActivity(activity.getPackageManager()) != null)
+                    .put("mic", Microphone.can(activity))
+                    .put("voice", Voice.can(activity))
                     .put("tile", Build.VERSION.SDK_INT >= 33)
                     .put("nfc", Tags.can(activity))
                     .put("member", true)
@@ -183,6 +199,20 @@ final class AtHand {
                 break;
             case "speak":
                 activity.runOnUiThread(() -> speak(given.optString("language")));
+                break;
+            case "mic-start":
+                microphone.start();
+                break;
+            case "mic-stop":
+                microphone.stop();
+                break;
+            case "voices":
+                return new JSONObject().put("voices", voice.voices());
+            case "say":
+                voice.say(given);
+                break;
+            case "say-stop":
+                voice.stop();
                 break;
             case "scan":
                 activity.runOnUiThread(this::scan);

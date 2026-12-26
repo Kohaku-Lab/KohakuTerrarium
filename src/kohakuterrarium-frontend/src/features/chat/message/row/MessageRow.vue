@@ -216,6 +216,7 @@
       <button v-if="hasAnswerText" class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyResponse')" data-test="copy-response" @click="copyAssistantText">
         <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="kt-text-body" />
       </button>
+      <ReadButton v-if="hasAnswerText && message.role === 'assistant'" :id="`${chat.$id}/${message.id}`" :text="wholeAnswer" />
       <button v-if="canAnswer && message.role === 'assistant'" class="msg-action-btn" :title="v2t('room.reply')" :aria-label="v2t('room.reply')" data-test="reply-message" @mousedown.prevent @click="answer">
         <span class="i-carbon-reply kt-text-body" />
       </button>
@@ -320,6 +321,7 @@ import { isSticker, useStickers } from "@/features/markdown/stickers"
 import { BECOME_TWO, CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, rowPlace, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
 import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
+import ReadButton from "@/features/voice/reading/ReadButton.vue"
 import MessageDecorators from "@/ext/kinds/chat/MessageDecorators.vue"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"

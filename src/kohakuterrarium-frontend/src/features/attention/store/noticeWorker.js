@@ -5,7 +5,7 @@
  * shows its own.
  */
 
-import { appHands, hand } from "@/platform/device/phoneApp"
+import { appHands } from "@/platform/device/phoneApp"
 
 const FILE = `${import.meta.env.BASE_URL}notices-sw.js`
 // Where a browser may still hold another worker of KT for notifications.
@@ -62,6 +62,7 @@ export async function showNotice(title, body, event) {
 
 async function closeThose(isMeant) {
   if (appHands()) {
+    const { hand } = await import("@/platform/device/phoneHands")
     const ids = (hand("shown").notices || []).filter(isMeant).map(({ id }) => id)
     if (ids.length) hand("clear", { ids })
     return

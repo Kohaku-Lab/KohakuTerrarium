@@ -25,7 +25,8 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { peopleNow, pictured } from "@/features/atHand/people"
 import TagRow from "@/features/settings/remote/phone/TagRow.vue"
-import { appHands, hand } from "@/platform/device/phoneApp"
+import { appHands } from "@/platform/device/phoneApp"
+import { hand } from "@/platform/device/phoneHands"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** In the app of a phone: KT on the home screen and among the quick settings. Android asks before each. */

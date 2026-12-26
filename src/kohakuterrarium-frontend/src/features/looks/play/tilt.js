@@ -3,7 +3,8 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import { looksMove } from "@/features/looks/store/shown"
-import { appHands, hand, onHand } from "@/platform/device/phoneApp"
+import { appHands } from "@/platform/device/phoneApp"
+import { hand, onHand } from "@/platform/device/phoneHands"
 
 // She leans half as far as the phone, and never lies down.
 const SHARE = 0.5

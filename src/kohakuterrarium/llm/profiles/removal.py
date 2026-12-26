@@ -33,6 +33,7 @@ SUBAGENT = "subagent"
 CHILD = "child"
 COMPACT = "compact"
 PICTURES = "pictures"
+VOICE = "voice"
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,11 @@ def delete_backend(
         if pictures["picture_model"].startswith(f"{name}/"):
             lost += (ModelUse(PICTURES, "", pictures["picture_model"]),)
             pictures["picture_model"] = ""
+        voice = settings["voice"] = {**settings["voice"]}
+        voice["voice_models"].pop(name, None)
+        if voice["voice_model"].startswith(f"{name}/"):
+            lost += (ModelUse(VOICE, "", voice["voice_model"]),)
+            voice["voice_model"] = ""
     store = serialize_user_data(saved, backends, **settings)
     write_yaml_locked(without_outage(store, name))
     save_api_key(name, "")

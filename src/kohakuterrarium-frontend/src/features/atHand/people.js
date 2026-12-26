@@ -7,7 +7,7 @@ import { looksShown } from "@/features/looks/store/shown"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useSessionNames } from "@/state/sessions/names/useSessionNames"
-import { hand } from "@/platform/device/phoneApp"
+import { hand } from "@/platform/device/phoneHands"
 
 // More than the app shows, since a notification can be of any of them.
 const MOST = 12

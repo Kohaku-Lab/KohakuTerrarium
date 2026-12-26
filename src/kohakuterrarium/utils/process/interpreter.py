@@ -15,6 +15,7 @@ from pathlib import Path
 
 from kohakuterrarium.launcher.interpreter_mode import FLAG as STUB_FLAG
 from kohakuterrarium.launcher.interpreter_mode import STUB_ENV
+from kohakuterrarium.launcher.runtimes import next_runtime
 
 PYTHON_ENV = "KT_PYTHON"
 
@@ -53,10 +54,11 @@ def python_command() -> list[str]:
 
 
 def bundled_runtime() -> tuple[str, str] | None:
-    """The interpreter and launcher directory a native shell ships, if any."""
+    """The interpreter and launcher directory that came with this KT, if any, for what
+    starts it anew: those of the version that an update put here meanwhile."""
     python = os.environ.get(PYTHON_ENV)
     bootstrap = os.environ.get("KT_BOOTSTRAP_DIR")
-    return (python, bootstrap) if python and bootstrap else None
+    return next_runtime(python, bootstrap) if python and bootstrap else None
 
 
 def drop_verbatim_prefix(path: str) -> str:

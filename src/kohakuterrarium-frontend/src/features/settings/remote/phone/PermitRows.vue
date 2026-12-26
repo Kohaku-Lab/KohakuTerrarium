@@ -20,7 +20,8 @@ import { onBeforeUnmount, onMounted, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { hand, onThisPhone } from "@/platform/device/phoneApp"
+import { onThisPhone } from "@/platform/device/phoneApp"
+import { hand } from "@/platform/device/phoneHands"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** On the page of the KT on this phone: what Android lets the app use, and so the code of its creatures. */

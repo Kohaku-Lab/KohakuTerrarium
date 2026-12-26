@@ -872,6 +872,11 @@ Requests about creatures wait while their process starts, and get `503` while it
 `hangs` is true for a `busy` one that has not answered for 10 seconds longer than
 `KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
+`replaced` is `null` until another KT was installed since the server started, and for who may
+not change the server. Then it is `{"version", "harmed", "restarts"}`: the installed version, `""`
+when KT was removed; whether files of the running one are gone or replaced; and whether
+`POST /api/app/restart` starts the installed one. That route ends a server started by
+`kt serve start` or at a login, and starts it again with the same options; `409` for others.
 While creatures run the former code of updated packages, `old_code` has `packages`, `losses`, for
 which their restart waits (rows as below), `at_next_start`, what needs a start of KT itself, and
 `by_hand`, true where only `POST /api/node/restart` starts them again (the app on a phone).
@@ -1417,6 +1422,34 @@ decides. `models` lists every one with `available`, `format` and what it can do.
 #### `DELETE /api/settings/pictures/models`
 
 Removes a model that was added: `?provider=&model=`.
+
+#### `GET /api/settings/voice`
+
+`{"model", "usual", "words", "models", "local", "offered", "providers"}`. `model` writes down what the user says,
+`provider/model`, empty while `usual` does. `words` are those of the account. `local` are the models for this
+computer, with `status` (`absent`, `fetching`, `ready`), `done` of `size` bytes, `licence` and `fault`; empty where
+none runs. `offered` are services that need only a key.
+
+#### `PUT /api/settings/voice`
+
+- Body: `{"model"}`; `null` for the usual one. 400 for a provider that does not exist.
+- `PUT /api/settings/voice/words` keeps `{"words"}` for the account.
+- `POST | DELETE /api/settings/voice/models` add or remove a model of your own: `{"provider", "model"}`.
+- `POST /api/settings/voice/services` keeps the key of an offered service: `{"service", "key"}`.
+- `POST /api/settings/voice/local/{name}` begins a download, `DELETE` deletes the model, with `?stop=true` it only
+  ends the download. `GET /api/settings/voice/local` tells how far it is.
+
+#### `POST /api/voice/hear`
+
+Writes a recording down. The body is one line of JSON, `{"names", "folder", "language"}`, all optional, and behind it
+a WAV file: 16 kHz, one channel, 16 bit. The recording is not kept.
+
+- Response: `{"text", "model", "name"}`.
+- A failure has `detail: {"code", "message"}`: 409 `no_model`, `no_key`, `bad_key`, `failed`; 413 `too_long`; 422
+  `silent`; 429 `too_many`; 502 `unreachable`.
+
+`GET /api/voice/voices` lists the voices of packages, and `POST /api/voice/say` answers with a sound file for
+`{"text", "voice", "language"}`.
 
 #### `GET /api/settings/models`
 
