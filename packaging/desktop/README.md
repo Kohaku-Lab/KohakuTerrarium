@@ -78,7 +78,7 @@ restart behavior and validation boundaries.
 ```
 python packaging/desktop/stage_runtime.py --platform win-x64 --release-dir <dir with kohakuterrarium-*.tar.zst>
 cd packaging/desktop/src-tauri
-cargo tauri build        # or: cargo build  (development)
+node ../../../src/kohakuterrarium-frontend/node_modules/@tauri-apps/cli/tauri.js build   # after npm ci there; or: cargo build  (development)
 ```
 
 `--stamp-version` writes the project's numeric core version into `tauri.conf.json`.
@@ -131,6 +131,13 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### The template of setup.exe
+
+`nsis-hooks.nsh` and `nsis-english.nsh` are parts of the template in `@tauri-apps/cli`, whose version
+`package.json` of the page names; build with that one, not with the newest. Another version can have other hooks,
+functions and variables. `tests/unit/packaging/nsis/` holds the template in use, and a test compares the
+names. For a new version put its `installer.nsi` there and try both installers over each other again.
+
 ### Where Windows installs to
 
 `setup.exe` installs into the user's `AppData\Local`, the `.msi` into Program Files. Both keep
@@ -145,11 +152,13 @@ windows on Tauri's page about an installed app, without them in `KT_REMOVE_MSI`,
 rights of an administrator unless setup has them.
 
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
-and `bootstrap/` with the libraries of packages in them. An update does neither, and an uninstaller that
+and `bootstrap/` with the libraries of packages in them. An update does neither: before it copies files, setup
+ends the server of `kt serve start` and the workers, which run from `python/` and hold its files
+(`before-install` in `installer.ps1`), and starts again what a login starts. An uninstaller that
 another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
 are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
-`setup.exe` holds (`KT_REPLACING`). Commands and starts that name the folder of the old KT follow the app at its
-next start (`refresh_installed_shims`, `hosting/at_login/moved.py`).
+`setup.exe` holds (`KT_REPLACING`) from its first window on (`KtGuiInit`). Commands and starts that name the
+folder of the old KT follow the app at its next start (`refresh_installed_shims`, `hosting/at_login/moved.py`).
 
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
