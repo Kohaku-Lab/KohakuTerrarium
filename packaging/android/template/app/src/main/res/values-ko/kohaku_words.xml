@@ -10,4 +10,8 @@
     <string name="file_saving">%1$s 저장 중…</string>
     <string name="file_saved">다운로드에 저장했습니다: %1$s</string>
     <string name="file_not_saved">%1$s을(를) 저장하지 못했습니다.</string>
+    <string name="note_kind">이 휴대폰에서 KohakuTerrarium 실행 중</string>
+    <string name="note_kind_about">백그라운드에서 작업하는 동안 표시됩니다.</string>
+    <string name="note_running">이 휴대폰에서 실행 중입니다. 탭하면 열립니다.</string>
+    <string name="note_saving">세션을 저장하는 중입니다. 끝나면 저절로 종료됩니다.</string>
 </resources>

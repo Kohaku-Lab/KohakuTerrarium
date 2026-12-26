@@ -193,6 +193,7 @@ export default {
   "settings.prefs.notificationPermission.denied": "Blockiert",
   "settings.prefs.notificationPermission.unsupported": "Nicht verfügbar",
   "settings.prefs.notificationPermission.homescreen": "Home-Bildschirm nötig",
+  "settings.prefs.notificationPermission.app": "In der App noch nicht",
   "settings.prefs.notificationPermissionHint.default":
     "Der Browser benötigt deine ausdrückliche Erlaubnis für Systembenachrichtigungen.",
   "settings.prefs.notificationPermissionHint.denied":
@@ -201,6 +202,8 @@ export default {
     "Systembenachrichtigungen sind in dieser Umgebung nicht verfügbar.",
   "settings.prefs.notificationPermissionHint.homescreen":
     "Safari auf iPhone und iPad zeigt Benachrichtigungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
+  "settings.prefs.notificationPermissionHint.app":
+    "Die Android-App zeigt noch keine Benachrichtigungen. Läuft KT auf deinem Computer und hat eine https-Adresse, öffne diese in Chrome auf diesem Handy und schalte sie dort ein.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Benachrichtigungen des Browsers gibt es in kt app nicht. Nutze unten „Desktop-Fenster hervorheben“.",
   "settings.prefs.dynamicTitle": "Zahlen im Fenstertitel",

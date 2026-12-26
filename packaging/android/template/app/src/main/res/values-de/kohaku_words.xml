@@ -10,4 +10,8 @@
     <string name="file_saving">%1$s wird gespeichert…</string>
     <string name="file_saved">In Downloads gespeichert: %1$s</string>
     <string name="file_not_saved">%1$s konnte nicht gespeichert werden.</string>
+    <string name="note_kind">KohakuTerrarium läuft auf diesem Handy</string>
+    <string name="note_kind_about">Sichtbar, solange es im Hintergrund arbeitet.</string>
+    <string name="note_running">Läuft auf diesem Handy. Tippen zum Öffnen.</string>
+    <string name="note_saving">Speichert die Sitzungen und beendet sich dann selbst.</string>
 </resources>

@@ -10,4 +10,8 @@
     <string name="file_saving">正在儲存 %1$s…</string>
     <string name="file_saved">已存到「下載」：%1$s</string>
     <string name="file_not_saved">無法儲存 %1$s。</string>
+    <string name="note_kind">KohakuTerrarium 在這支手機上執行中</string>
+    <string name="note_kind_about">在背景工作時會一直顯示。</string>
+    <string name="note_running">在這支手機上執行中，點一下打開。</string>
+    <string name="note_saving">正在存檔，存好會自己停止。</string>
 </resources>
