@@ -174,6 +174,19 @@ async def test_what_waited_goes_out_together(dm, chat):
     assert await dm.door.outcome(place) == ""
 
 
+async def test_the_next_word_of_anybody_there_lets_out_what_waited(dm, chat):
+    """Also of one who is not heard: the app counts everybody."""
+    dm.write("#work", "ann", "hi", to_bot=True)
+    await until(lambda: len(dm.door.record.places) == 2)
+    dm.finish()
+    chat.troubles = [NotNow()]
+    work = dm.door.find("#work")
+    dm.door.say("late answer", source="1", to=[work.key])
+    assert "waits in KT" in await dm.door.outcome(work)
+    dm.write("#work", "eve", "somebody who is not heard")
+    await until(lambda: "Ruby: late answer" in chat.texts("#work"))
+
+
 async def test_what_waited_outlives_kt_and_says_when_it_was_written(dm, chat):
     chat.troubles = [NotNow()]
     dm.door.say("old news", source="1")
