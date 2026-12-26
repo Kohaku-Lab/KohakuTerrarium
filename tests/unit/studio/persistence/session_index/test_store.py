@@ -1,7 +1,9 @@
 """The index beside the sessions: found, sorted, rebuilt, and never behind."""
 
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,10 @@ from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
 )
-from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.studio.persistence.session_index.store import (
+    SEARCH_COLUMNS,
+    SessionIndex,
+)
 
 
 def _entry(
@@ -178,6 +183,22 @@ def test_only_what_it_says_now_is_found(idx):
     assert idx.list(search="former").total == 0
 
 
+def test_a_row_whose_words_are_lost_can_be_written_and_deleted(idx):
+    """Else each look at the folder ends there, and a deleted session stays listed."""
+    for name in ("a.kohakutr", "b.kohakutr"):
+        idx.upsert(_entry(filename=name, preview="former words"))
+    words = TextVault(idx.path, table="search", columns=list(SEARCH_COLUMNS))
+    words.clear()
+    dispose(words)
+    idx.upsert(_entry(filename="a.kohakutr", preview="newer words"))
+    assert [row["name"] for row in idx.list(search="newer").rows] == ["a"]
+    assert idx.delete("b.kohakutr") and idx.names() == {"a"}
+    with closing(sqlite3.connect(idx.path)) as file:
+        file.execute("DROP TABLE search")
+        file.commit()
+    assert idx.delete("a.kohakutr") and idx.names() == set()
+
+
 def test_an_entry_is_stored_whole_or_not_at_all(idx, monkeypatch):
     """Else words would be found that belong to no session, for ever."""
     idx.upsert(_entry(filename="a.kohakutr", preview="former words"))
@@ -252,13 +273,16 @@ def _ended(live, boot_id="now", stop_reason=None, at=0.0):
             [_ended(False, stop_reason="crash", at=2), _ended(False, "", "user", 3)],
             "user",
         ),
+        # Its first part is on a machine that is away, which alone knows.
+        ([_ended(True, "earlier", at=1), _ended(False, "", "user", 2)], "away"),
     ],
 )
 def test_why_a_session_is_not_running(idx, monkeypatch, parts, shown):
     monkeypatch.setattr(run_state, "BOOT_ID", "now")
-    team = {name: name for name, _ in zip("ab", parts)} if len(parts) > 1 else {}
+    team = {"a": "desk", "b": "_host"} if len(parts) > 1 else {}
     for name, lifecycle in zip("ab", parts):
-        entry = _entry(filename=f"{name}.kohakutr", node_id=team.get(name, ""))
+        node = "desk" if team and name == "a" else ""
+        entry = _entry(filename=f"{name}.kohakutr", node_id=node)
         entry.lifecycle, entry.team = lifecycle, team
         idx.upsert(entry)
     (row,) = idx.list().rows

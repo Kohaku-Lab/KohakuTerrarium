@@ -4,11 +4,16 @@ import os
 
 import pytest
 
-from kohakuterrarium.errors import InvalidRequestError, ProjectsFileError
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    NotFoundError,
+    ProjectsFileError,
+)
 from kohakuterrarium.studio.persistence.projects import paths as paths_mod
 from kohakuterrarium.studio.persistence.projects.ops import (
     add_project,
     annotate_teams,
+    forget_project,
     last_folder,
     list_projects,
     session_scope,
@@ -89,6 +94,20 @@ def repo(tmp_path):
     return folder
 
 
+def test_forgetting_takes_one_record_of_its_user_and_no_session(config, index, repo):
+    gone = add_project(index, str(repo), name="Gone", user_id=1)["id"]
+    add_project(index, "/srv", node="w1", name="Kept", user_id=1)
+    _session(index, "s", str(repo))
+    with pytest.raises(NotFoundError):
+        forget_project(gone, user_id=2)
+    forget_project(gone, user_id=1)
+    left = {
+        (row["name"], row["saved"], row["session_count"])
+        for row in list_projects(index, user_id=1)["projects"]
+    }
+    assert left == {("Kept", True, 0), ("repo-x", False, 1)}
+
+
 def test_the_order_of_the_first_list_stays(config, index, repo, tmp_path):
     """A project does not jump up because somebody works in it."""
     beta = tmp_path / "demo-beta"
@@ -103,10 +122,11 @@ def test_the_order_of_the_first_list_stays(config, index, repo, tmp_path):
 
 def test_adding_again_returns_the_same_project(config, index, repo):
     first = add_project(index, str(repo), name="One")
-    update_project(index, first["id"], {"hidden": True})
+    for change in ({"pinned": True}, {"hidden": True}):
+        update_project(index, first["id"], change)
     again = add_project(index, str(repo))
     assert again["id"] == first["id"]
-    assert (again["name"], again["hidden"]) == ("One", False)
+    assert (again["name"], again["pinned"], again["hidden"]) == ("One", True, False)
     assert add_project(index, str(repo), name="Two")["name"] == "Two"
     assert len(list_projects(index)["projects"]) == 1
 

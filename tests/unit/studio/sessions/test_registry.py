@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.registry import (
     meta_for,
@@ -44,11 +45,15 @@ async def test_sessions_are_known_by_engine_and_not_by_process():
 
 
 async def test_a_store_that_no_engine_has_lets_go_of_its_file(tmp_path):
+    """Also when it is asked for by the name the file had in an older format."""
     path = tmp_path / "s.kohakutr"
+    saved = f"{path}-v{FORMAT_VERSION}"
     async with Terrarium() as engine:
-        stores_for(engine)["sid"] = SessionStore(str(path), writer_lock=True)
+        stores_for(engine)["sid"] = SessionStore(saved, writer_lock=True)
+        release_stale_store(engine, tmp_path / "other.kohakutr")
+        assert "sid" in stores_for(engine) and FileLock(f"{saved}.lock").is_taken()
         release_stale_store(engine, path)
         assert "sid" not in stores_for(engine)
-        lock = FileLock(f"{path}.lock")
+        lock = FileLock(f"{saved}.lock")
         lock.acquire()
         lock.release()

@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pytest
 
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.summary import build_summary_payload
 
@@ -95,3 +96,8 @@ def test_what_the_sub_agents_used_is_told_apart(store):
     # The last report of job1, and the one without a job.
     assert children["tokens"] == {"prompt": 11, "completion": 4, "cached": 0}
     assert (children["cost_usd"], children["unpriced_tokens"]) == (0.2, 3)
+
+
+def test_the_sums_of_nobody_are_not_those_of_a_creature_without_work(store):
+    with pytest.raises(NotFoundError):
+        build_summary_payload(store, "sample", "nobody")
