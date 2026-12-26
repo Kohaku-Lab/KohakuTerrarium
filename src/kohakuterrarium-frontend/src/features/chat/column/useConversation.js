@@ -56,8 +56,11 @@ export function useConversation({
   })
   const earlierStatus = computed(() => {
     const state = earlierState.value
-    if (state === "away")
-      return it("machine.keptThere", { machine: chat.machineAwayAt(tabKey.value) })
+    if (state === "away") {
+      const machine = chat.machineAwayAt(tabKey.value)
+      if (chat.isUnreadAt?.(tabKey.value)) return it("machine.keptUnread", { name: machine })
+      return it("machine.keptThere", { machine })
+    }
     const first = !page.value?.initialized
     if (state === "loading") return t(first ? "transcript.loading" : "transcript.earlierLoading")
     const reason = first && page.value?.loadError

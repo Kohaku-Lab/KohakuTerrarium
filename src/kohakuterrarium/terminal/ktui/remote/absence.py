@@ -39,11 +39,17 @@ class Absence:
     @property
     def why(self) -> str:
         """What there is to say when something is asked of it."""
-        if self.failed and self.machine == HOST_NODE:
+        if self.is_unread:
             return say("did not come back")
         if self.failed:
             return say("did not come back on {machine}", machine=self.machine)
         return say("{machine} is away", machine=self.machine)
+
+    @property
+    def is_unread(self) -> bool:
+        """Whether it is one of the server's own computer whose file cannot be read:
+        nothing keeps a message for it."""
+        return bool(self.failed) and self.machine == HOST_NODE
 
     @property
     def stop_waits(self) -> bool:
@@ -73,6 +79,12 @@ class Absence:
                 "as of {left}; {machine} is away", left=left, machine=self.machine
             )
         return self.why
+
+    def input_hint(self, name: str) -> str:
+        """What the empty input box says of a message to it."""
+        if self.is_unread:
+            return say("not reachable: its file cannot be read")
+        return say("message {name} · {kept}", name=name, kept=self.kept)
 
     def _left(self) -> str:
         return left_at(self.since)

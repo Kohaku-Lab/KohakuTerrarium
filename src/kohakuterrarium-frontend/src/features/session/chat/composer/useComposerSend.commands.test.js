@@ -92,6 +92,19 @@ describe("commands typed in the v2 composer", () => {
     expect(send).toHaveBeenCalledOnce()
   })
 
+  it("promises nothing for a creature of this computer whose file cannot be read", () => {
+    const missed = (home_node) => ({
+      creatures: [{ name: "root", status: "away", home_node, notBack: { error: "damaged" } }],
+    })
+    const waits = "root gets it once it is back"
+    chat._noteAway(missed("desk"))
+    expect(composer.placeholder.value).toContain(waits)
+    chat._noteAway(missed("_host"))
+    expect(composer.placeholder.value).toContain("Not reachable")
+    chat._noteAway(missed("desk"))
+    expect(composer.placeholder.value).toContain(waits)
+  })
+
   it("sends the next message while a command still runs its turn", async () => {
     let finish
     command.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))

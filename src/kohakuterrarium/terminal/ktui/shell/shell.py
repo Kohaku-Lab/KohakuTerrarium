@@ -694,7 +694,7 @@ class KtuiShell(ShellInput):
             return say("say something on #{name}", name=channel.name)
         name = self.focused.view.name
         if (away := absence_of(self.focused.creature)) is not None:
-            return say("message {name} · {kept}", name=name, kept=away.kept)
+            return away.input_hint(name)
         return say("message {name}", name=name)
 
     async def command(self, text: str) -> None:
