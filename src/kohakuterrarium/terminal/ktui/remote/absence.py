@@ -39,6 +39,8 @@ class Absence:
     @property
     def why(self) -> str:
         """What there is to say when something is asked of it."""
+        if self.failed and self.machine == HOST_NODE:
+            return say("did not come back")
         if self.failed:
             return say("did not come back on {machine}", machine=self.machine)
         return say("{machine} is away", machine=self.machine)
