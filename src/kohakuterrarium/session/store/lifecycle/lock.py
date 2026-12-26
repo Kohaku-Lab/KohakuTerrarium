@@ -94,7 +94,7 @@ def is_open_elsewhere(path: str | Path) -> bool:
     """Whether another process has the session at ``path`` open (requires blocking)."""
     lock = FileLock(f"{path}.lock")
     try:
-        return lock.is_taken() and lock.read_holder_pid() != os.getpid()
+        return lock.is_kept() and lock.read_holder_pid() != os.getpid()
     except OSError:
         refused(lock.path)
         return False

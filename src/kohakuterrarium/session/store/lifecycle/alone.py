@@ -92,8 +92,7 @@ def write_alone(store: Any, work: Callable[..., T], *args: Any) -> T:
 
 def is_open_to_write(path: str | Path) -> bool:
     """Whether somebody has the session at ``path`` open for longer than a moment."""
-    lock = FileLock(f"{path}.lock")
-    return _key(path) not in _kept and lock.is_taken() and not lock.is_held_briefly()
+    return _key(path) not in _kept and FileLock(f"{path}.lock").is_kept()
 
 
 __all__ = ["alone_in", "is_open_to_write", "kept_for_copy", "write_alone"]
