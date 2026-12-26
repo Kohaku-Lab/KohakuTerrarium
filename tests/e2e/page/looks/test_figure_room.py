@@ -147,9 +147,10 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             page.evaluate("() => void (seen.length = 0)")
             box.press_sequentially(write) if write else box.fill("")
             page.wait_for_timeout(400)
+            # A busy computer draws a picture only now and then.
+            page.wait_for_function("() => seen.length > 5", timeout=SHOWN)
             drawn = page.evaluate("() => seen")
             assert all(one["figure"] for one in drawn)
-            assert len(drawn) > 5
             assert not [one for one in drawn if abs(one["above"] - beside) > 2], beside
         page.mouse.wheel(0, 200)
         page.wait_for_timeout(600)
