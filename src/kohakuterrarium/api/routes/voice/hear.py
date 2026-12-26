@@ -51,7 +51,7 @@ def _kind(sound: bytes) -> str:
 
 
 def _refusal(exc: VoiceError) -> HTTPException:
-    detail = {"code": exc.code, "message": str(exc)}
+    detail = {"code": exc.code, "message": str(exc), "wait": exc.wait}
     return HTTPException(_STATUS.get(exc.code, 409), detail)
 
 

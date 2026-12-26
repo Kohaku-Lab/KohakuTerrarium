@@ -131,6 +131,12 @@ def test_a_user_finds_a_model_and_speaks(
         services.refusal = (status, {"error": {"message": "no, gsk_1"}})
         refused = _say(client, speech(), answered)
         assert refused["code"] == code
+    # The limit of a minute is waited for; that of a day is told with its end.
+    services.texts = ["收到了"]
+    services.refusal = (429, {}, {"retry-after": "0.05"})
+    assert _say(client, speech())["text"] == "收到了"
+    services.refusal = (429, {}, {"retry-after": "864"})
+    assert _say(client, speech(), 429)["wait"] == 864
     assert _say(client, b"no sound", 400).startswith("The recording")
     # A model that only repeats the names it was told has heard nothing.
     services.texts = [prompt]
