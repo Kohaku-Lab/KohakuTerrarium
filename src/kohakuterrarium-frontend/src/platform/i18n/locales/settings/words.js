@@ -2,7 +2,7 @@
 export default {
   en: {
     "settings.words.appearance":
-      "theme dark light language zoom font text too small size colour color layout phone picture desk pet figure character face avatar hide off overlay",
+      "theme dark light language zoom font text too small size colour color layout phone picture desk pet figure character face avatar animation motion still hide off overlay",
     "settings.words.notifications": "sound badge alert attention quiet silent mute noise loud",
     "settings.words.desktop": "tray startup shortcut terminal keychain",
     "settings.words.startup": "autostart boot login restart computer background server",
@@ -28,7 +28,7 @@ export default {
   },
   "zh-TW": {
     "settings.words.appearance":
-      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物 人物 臉 關掉 關閉 隱藏",
+      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物 人物 臉 動畫 不動 關掉 關閉 隱藏",
     "settings.words.notifications": "聲音 提醒 提示 安靜 靜音 太吵 吵 打擾",
     "settings.words.desktop": "系統匣 開機 快速鍵 終端機 視窗",
     "settings.words.startup": "開機 登入 自動啟動 重新開機 背景 伺服器",
@@ -51,7 +51,7 @@ export default {
   },
   "zh-CN": {
     "settings.words.appearance":
-      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 关掉 关闭 隐藏",
+      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 动画 不动 关掉 关闭 隐藏",
     "settings.words.notifications": "声音 提醒 提示 安静 静音 太吵 吵 打扰",
     "settings.words.desktop": "托盘 开机 快捷键 终端 窗口",
     "settings.words.startup": "开机 登录 自启动 自动启动 重启 后台 服务器",

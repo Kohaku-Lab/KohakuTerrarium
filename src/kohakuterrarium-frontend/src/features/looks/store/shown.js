@@ -13,6 +13,7 @@ import {
 const SHOWN = "kt.looks"
 const FACES = "kt.looks.faces"
 const SIZE = "kt.looks.size"
+const MOVES = "kt.looks.moves"
 const PLACE = "kt.looks.place"
 /** The size of the figure on the composer of a phone, in px. */
 export const PHONE_PX = 120
@@ -25,6 +26,8 @@ const read = () => {
     shown: getHybridPrefSync(SHOWN, "1") !== "0",
     faces: getHybridPrefSync(FACES, "1") !== "0",
     size: CHAT_SIZES.includes(size) ? size : "small",
+    // Null as long as nothing was chosen.
+    moves: { 1: true, 0: false }[getHybridPrefSync(MOVES, null)] ?? null,
   }
 }
 const chosen = ref(read())
@@ -54,7 +57,15 @@ export const facesShown = computed({
     setHybridPref(FACES, on ? "1" : "0")
   },
 })
-export const looksMove = computed(() => chosen.value.shown && !reduced.value)
+/** Whether they are animated, else each shows a still picture of what happens; as the system asks until the user has chosen. */
+export const looksAnimated = computed({
+  get: () => chosen.value.moves ?? !reduced.value,
+  set(on) {
+    chosen.value = { ...chosen.value, moves: on }
+    setHybridPref(MOVES, on ? "1" : "0")
+  },
+})
+export const looksMove = computed(() => chosen.value.shown && looksAnimated.value)
 
 /** The figure on the message box: one of `CHAT_SIZES`, `none` for no figure there. */
 export const chatSize = computed({

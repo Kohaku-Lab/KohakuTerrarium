@@ -40,6 +40,7 @@ LABELS = {
     "open-file.tell": "Tell creatures which file is open",
     "pictures.shown": "Pictures of creatures and Gems",
     "pictures.size": "Size in the chat",
+    "pictures.moves": "Animated figures",
     "node.process": "Where creatures run",
     "updates.at_start": "Automatic updates",
     "updates.channel": "Which versions",
