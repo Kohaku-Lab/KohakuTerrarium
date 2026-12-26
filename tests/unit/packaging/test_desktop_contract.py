@@ -318,7 +318,10 @@ def test_setup_knows_the_servers_it_starts_again():
     """A name of ours it does not know is no error: that server just stays away."""
     script = (TAURI / "installer.ps1").read_text(encoding="utf-8")
     hooks = (TAURI / "nsis-hooks.nsh").read_text(encoding="utf-8")
+    wix = (TAURI / "msi-hooks.wxs").read_text(encoding="utf-8")
     asked = set(re.findall(r'!insertmacro KT_(?:RUN|ASK) "([a-z-]+)"', hooks))
+    assert (of_msi := set(re.findall(r"\$a = '([a-z-]+)'", wix)))
+    asked |= of_msi
     known = set(re.findall(r"^    '([a-z-]+)' \{", script, re.M))
     assert asked <= known, asked - known
     assert "__serve-at-login" in script and "__serve-at-login" in COMMANDS
@@ -422,6 +425,18 @@ def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
     )
     assert f'Key="{listed}" Name="UninstallString"' in names
     assert f"'{place}'" in (TAURI / "installer.ps1").read_text(encoding="utf-8")
+
+
+def test_the_msi_brings_the_script_as_windows_can_read_it():
+    """Read as text of one byte each; another character would break the script."""
+    wix = (TAURI / "msi-hooks.wxs").read_text(encoding="utf-8")
+    parts = re.findall(
+        r'Binary Id="\w+" SourceFile="\$\(sys.SOURCEFILEDIR\)([^"]+)"', wix
+    )
+    assert len(parts) == 2
+    for part in parts:
+        script = TAURI / part.replace("\\", "/")
+        assert script.read_bytes().isascii(), script.name
 
 
 def test_an_uninstaller_is_told_that_the_other_installer_takes_its_place():

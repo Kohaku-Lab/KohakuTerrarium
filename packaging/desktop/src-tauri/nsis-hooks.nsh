@@ -65,6 +65,11 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${EndIf}
 !macroend
 
+; The bundler's code that comes next has Windows close the app, which saves its sessions first.
+!macro KT_SAY_WAIT
+  DetailPrint "If ${PRODUCTNAME} is open, it saves its sessions and closes now. This can take half a minute."
+!macroend
+
 ; Without a last window, what was noted goes where Windows keeps it.
 !macro KT_LOG
   ${If} $R7 != ""
@@ -145,6 +150,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ; The archive of the version before has another name.
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst"
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
+  !insertmacro KT_SAY_WAIT
 !macroend
 
 ; Names the publisher in the list of apps, and starts those again that ran before the files
@@ -222,6 +228,7 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
   ${ElseIf} $UpdateMode <> 1
     !insertmacro KT_RUN "leave"
   ${EndIf}
+  !insertmacro KT_SAY_WAIT
 !macroend
 
 ; Removes what the app wrote outside its install folder when the user switched it on.

@@ -158,7 +158,10 @@ and `bootstrap/` with the libraries of packages in them. An update does neither:
 ends the server of `kt serve start` and the workers, which run from `python/` and hold its files
 (`before-install` in `installer.ps1`), and starts them again afterwards: the workers and the server of a login by
 their own start, one of `kt serve start` with the options in the server's own file
-(`save-servers`, `start-servers`). A server that does not run then is named in the last window. An uninstaller that
+(`save-servers`, `start-servers`). A server that does not run then is named in the last window. The `.msi` does the
+same with the same script (`KtPause`, `KtGoOn`), and names such a server in the Application log. An app that is open is
+closed by the Restart Manager of Windows in both: it is told to end and saves its sessions, so that its creatures go on
+at the next start. Windows ends it by force after 30 seconds. An uninstaller that
 another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
 are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
 `setup.exe` holds (`KT_REPLACING`) from its first window on (`KtGuiInit`). Commands and starts that name the
