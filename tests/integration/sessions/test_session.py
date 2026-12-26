@@ -27,6 +27,7 @@ import subprocess
 import sys
 from contextlib import closing
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -1932,9 +1933,15 @@ class TestSessionIntegration:
                 await long_agent.compact_manager.wait_for_current()
                 await long_agent._session_output.drain()
                 assert long_agent.compact_manager._compact_count == 1
-                live = long_agent.controller.conversation.to_messages(
-                    preserve_pending_tail=True
+                now = partial(
+                    long_agent.controller.conversation.to_messages,
+                    preserve_pending_tail=True,
                 )
+                # The tool begins before the answer that calls it is written.
+                await wait_until(
+                    lambda: now()[-1].get("tool_calls"), what="the call in the answer"
+                )
+                live = now()
                 await long_store.run(long_store._flush_events_cache)
                 with (
                     closing(sqlite3.connect(live_path)) as source,
