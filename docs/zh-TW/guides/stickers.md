@@ -71,7 +71,7 @@ stickers:
 
 ## 授權
 
-KT 的貼圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。有琥珀的 21 張採用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：不能商用，改作後要用同樣的授權分享。這只限單獨拿出來用；作為 KT 的一部分，誰都可以使用，公司也可以。
+KT 的貼圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。有琥珀的 21 張採用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：不能商用，改作後要用同樣的授權分享。上面的限制只適用於把這些貼圖單獨拿出來用；作為 KT 的一部分，誰都可以使用，公司也可以。
 
 ## 延伸閱讀
 

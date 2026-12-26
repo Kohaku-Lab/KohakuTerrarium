@@ -59,7 +59,7 @@ KT 用小龍娘代表每隻生物，演出它正在做什麼：工作、等你�
 
 每隻生物隨機分到一個形象，之後不會自己換。想換的話，在輸入框上的人物按右鍵或長按，選**換形象**。清單和關係圖卡片的選單裡也有，按對話上方的臉也行；手機上在這隻生物的面板裡。也可以用[自己的圖](gems.md#用自己的圖)。換完每個視窗立刻更新，也會跟著對話紀錄存下來。
 
-KT 內建的人物圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。琥珀的圖採用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：不能商用，改作後要用同樣的授權分享。這只限單獨拿出來用；作為 KT 的一部分，誰都可以使用，公司也可以。KT 本身的授權不包含這些圖。
+KT 內建的人物圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。琥珀的圖採用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：不能商用，改作後要用同樣的授權分享。上面的限制只適用於把琥珀的圖單獨拿出來用；作為 KT 的一部分，誰都可以使用，公司也可以。KT 本身的授權不包含這些圖。
 
 想讓自己寫的生物每次都用同一個形象，可以在 Studio 裡它的頁面上選，或在設定檔寫 [`look:`](../reference/configuration.md#頂層欄位)。
 

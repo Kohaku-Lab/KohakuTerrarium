@@ -73,7 +73,7 @@ stickers:
 
 ## 许可
 
-KT 的贴纸 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。有琥珀的 21 张按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授权：不得用于商业用途，用它们做出的作品须以相同方式共享。这仅限于单独取出使用；作为 KT 的一部分，任何人都可以使用，公司也可以。
+KT 的贴纸 © Kohaku-Lab，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。其中带琥珀的 21 张按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授权：不得用于商业用途，用它们做出的作品须以相同方式共享。以上限制只针对把贴纸从 KT 里单独拿出来用的情况；作为 KT 的一部分，任何人都可以使用，公司也可以。
 
 <a id="另见"></a>
 
