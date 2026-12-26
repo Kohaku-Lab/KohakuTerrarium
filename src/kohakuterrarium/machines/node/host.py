@@ -27,6 +27,7 @@ from kohakuterrarium.machines.answers import (
     TerrariumGroupHostAdapter,
     TerrariumOutputWireAdapter,
 )
+from kohakuterrarium.machines.node.old_code import OldCode
 from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
@@ -124,6 +125,8 @@ class HostNode:
         self._while_there = while_there
         self._membership: asyncio.Task | None = None
         self._stopped = False
+        # What of updated packages its creatures do not use yet.
+        self.old_code = OldCode()
 
     def _output_wires(self) -> TerrariumOutputWireAdapter:
         wires = TerrariumOutputWireAdapter(self.engine, self.laboratory)

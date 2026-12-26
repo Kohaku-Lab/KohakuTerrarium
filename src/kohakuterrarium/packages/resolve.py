@@ -17,6 +17,7 @@ from kohakuterrarium.errors import (
     PackagePathNotFoundError,
     PackageRefError,
 )
+from kohakuterrarium.packages.in_use import note_loading
 from kohakuterrarium.packages.installed.needed import named_in
 from kohakuterrarium.packages.locations import (
     get_package_root,
@@ -178,6 +179,7 @@ def ensure_package_importable(package_name: str) -> bool:
     if pkg_root is None:
         return False
     see_new_libraries()
+    note_loading(pkg_root)
     root_str = str(pkg_root)
     if root_str not in sys.path:
         sys.path.insert(0, root_str)

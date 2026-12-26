@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
+from kohakuterrarium.packages.in_use import note_loading
 from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
 from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.locations import get_package_root
@@ -445,6 +446,7 @@ class ModuleLoader:
             return self._loaded_modules[cache_key]
 
         see_new_libraries()
+        note_loading(full_path)
         # File-backed modules need unique names so identical stems do not collide.
         self._module_counter += 1
         module_name = f"kohaku_custom_{self._module_counter}_{full_path.stem}"

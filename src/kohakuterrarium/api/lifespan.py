@@ -142,6 +142,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for keeper in keepers.values():
         keeper.start(after=restore_task)
     await app.state.push.start()
+    parts.ends("new code", asyncio.create_task(app.state.new_code.follow()))
     # The server does not wait for the deletion of older releases, not at its end either.
     threading.Thread(
         target=release_started, name="kt-old-releases", daemon=True

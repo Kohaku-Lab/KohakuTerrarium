@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.errors import PackageLibrariesError
+from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.installed.needed import notes_on_use
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import get_package_root, installed_name
@@ -102,18 +103,25 @@ class Installed:
     complete: bool = True
     new_code: bool = False
 
-    def told(self, *, running: bool) -> list[dict]:
+    def told(self) -> list[dict]:
         """The notes for a page, each ``text`` and ``said``, as :func:`in_all_languages`
-        gives it; ``running`` adds what only a server has to tell."""
-        notes = [*self.notes]
-        if running and self.new_code:
-            notes.append(new_code_note(self.name))
-        return [{"text": note, "said": in_all_languages(note)} for note in notes]
+        gives it."""
+        return [{"text": note, "said": in_all_languages(note)} for note in self.notes]
 
 
-def new_code_note(names: str) -> str:
-    """What a running KohakuTerrarium says after it got other code of ``names``."""
-    return f"KT uses the new Python code of {names} after its next start"
+# What a command says after it changed the code of a package.
+NEW_CODE = (
+    "What starts from now on uses the new version. A server or app that is running takes "
+    "it in by itself once its creatures have finished; open a KT in a terminal again."
+)
+
+
+def note_old_code(done: Installed) -> None:
+    """Add to the notes when this process still runs the former code (blocking)."""
+    if done.name in old_code()["packages"]:
+        done.notes.append(
+            f"KT uses the new Python code of {done.name} after its next start"
+        )
 
 
 def package_notes(name: str) -> list[str]:
@@ -279,11 +287,6 @@ class UpdatedAll:
     updated: int = 0
     skipped: int = 0
     new_code: list[str] = field(default_factory=list)
-
-    def told(self) -> list[str]:
-        """The messages for the page of a running KohakuTerrarium."""
-        after = [new_code_note(", ".join(self.new_code))] if self.new_code else []
-        return [*self.messages, *after]
 
 
 def update_all_and_tell() -> UpdatedAll:

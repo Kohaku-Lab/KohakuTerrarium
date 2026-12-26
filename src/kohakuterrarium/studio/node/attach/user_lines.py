@@ -50,6 +50,16 @@ def _held(
     return held
 
 
+def running_lines(engine: Any) -> list[tuple[str, str]]:
+    """The creature and the text of each line that still runs, or left something open."""
+    names = {one.creature_id: one.name for one in engine.list_creatures()}
+    return [
+        (names[held.creature_id], held.line.text)
+        for held in _lines.get(engine, {}).values()
+        if held.line.is_running and held.creature_id in names
+    ]
+
+
 async def _keep(engine: Any, line_id: str, held: _Held) -> None:
     """Runs a line as long as somebody asks for it and its creature is there."""
     running = asyncio.create_task(held.line.run())

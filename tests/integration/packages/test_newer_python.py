@@ -15,6 +15,7 @@ from kohakuterrarium.cli.doctor.doctor import doctor_cli
 from kohakuterrarium.launcher import paths
 from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.packages import manifest
+from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.libraries import restore, state
 from tests.helpers.packages.wheels import write_wheel
@@ -130,8 +131,16 @@ async def test_a_library_that_another_kt_installed_is_there_for_a_running_one(
     for wheel in index.glob("*.whl"):
         wheel.unlink()
     monkeypatch.setattr(sys, "path", here)
+    for name in ("demo_top", "extra_tool"):
+        sys.modules.pop(name, None)
     built = await Agent.build("@extra/creatures/one")
     assert "word_of_the_library" in built.tools
+    assert old_code()["libraries"] == []
+
+    # Another package needs a newer version of it: this process keeps the former one.
+    write_wheel(index, "demo-top", "1.1.0", {"demo_top.py": "WORD = 'hello'\n"})
+    install_package(str(package(tmp_path, "newer", "demo-top>=1.1")))
+    assert old_code()["libraries"] == ["demo-top"]
 
 
 def test_what_only_the_former_python_loads_beside_it_is_replaced(
