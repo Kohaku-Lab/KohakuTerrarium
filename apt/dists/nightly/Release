@@ -1,0 +1,13 @@
+Origin: Kohaku-Lab
+Label: KohakuTerrarium
+Suite: nightly
+Codename: nightly
+Date: Sat, 26 Dec 2026 09:48:03 GMT
+Architectures: amd64 arm64
+Components: main
+Acquire-By-Hash: yes
+SHA256:
+ 914fe4d25cca548289c034913f9db37a800124e34bb4c2edd6c5b310a7877cd8 1313 main/binary-amd64/Packages
+ 7701f94fa77a1afed9dea70fde5730c732c79c5d6c821b8c8b59e1570ae07590 586 main/binary-amd64/Packages.gz
+ 05bb86fae7c740e8a9e300ac72c99c4eb1564554e4fc8c9e9412e2e9254e65d9 1313 main/binary-arm64/Packages
+ 034f5ae708a3a56081fd925685df3d22264309191477c8f378aac9e1d47429e1 587 main/binary-arm64/Packages.gz

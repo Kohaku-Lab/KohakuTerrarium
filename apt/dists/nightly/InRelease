@@ -1,0 +1,32 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Kohaku-Lab
+Label: KohakuTerrarium
+Suite: nightly
+Codename: nightly
+Date: Sat, 26 Dec 2026 09:48:03 GMT
+Architectures: amd64 arm64
+Components: main
+Acquire-By-Hash: yes
+SHA256:
+ 914fe4d25cca548289c034913f9db37a800124e34bb4c2edd6c5b310a7877cd8 1313 main/binary-amd64/Packages
+ 7701f94fa77a1afed9dea70fde5730c732c79c5d6c821b8c8b59e1570ae07590 586 main/binary-amd64/Packages.gz
+ 05bb86fae7c740e8a9e300ac72c99c4eb1564554e4fc8c9e9412e2e9254e65d9 1313 main/binary-arm64/Packages
+ 034f5ae708a3a56081fd925685df3d22264309191477c8f378aac9e1d47429e1 587 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEi1AAAdYEFldPpRmBx2JcVI4dhXwFAmsvjVMACgkQx2JcVI4d
+hXzHMBAAkFr2Qi+lQGVx1dR5mHSMQE1LiG8LupDd3IDpj3fuUUK2P6v5EYnXEXNo
+u1/Crpqty6KiLfXhSHv13kQBtW2T7b31ziHugRySFemlaCIYUBxTKJTK1y4T/1L4
+AcJPZY7m1g+P3RXNe1/DHjVb0VmJIeT+WSOv7wWymKxi30hcyL7+OTM1BjrlNgjM
+hraeYTjDBI5Bs2w8RYap/sdZtqqUb+8W+vGBOq9q2TVWZB9OQIM3Rbh151JhpYxM
+6EAQwtHWET7tBphStiIBygxMMcB4EH/aQILZRf35nVNTZfwzNF5QqlG1K9YhhsUz
+mhnUWKdY4xrtavOOMDby2X+Uh5S9cNzrOV7m8QiNq/NZkcHCoY3qsv+Lo2E7eB2/
+6WOywmUIw1/nu4QTsLH3sOaNa7v8VEmQI7dtxJhBiji18JkB3uF4eGncvUO0j9RC
+0tqhGlYWbSgH6fB1snesVndLysWvdHruHT7sj9wyU4K4NfQ/TaE86ll/8UCVitmg
+fD+xTEf0PSooKGvhTafKfIJKRne/46nalI2D2k4FicwBQD3+X1hVDAQcsGLkE2+u
+lwyez88I5eH3XnLPiMwoJPPESqE2gJ5AufFHA3JVwtaIQZYHldEudhi/OkFg29PK
+3nqpn9n7HvqOxPmtqdqJ2B1NJpg17N7tlw9+qaVk/Ys5bt4z9SI=
+=GmhH
+-----END PGP SIGNATURE-----
