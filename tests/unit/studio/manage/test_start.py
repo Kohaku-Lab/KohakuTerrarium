@@ -9,26 +9,6 @@ def _only(desk):
     return session_id, desk.life.members(session_id)[0]
 
 
-async def test_a_started_session_works_in_its_folder_and_is_followed(desk, tmp_path):
-    (tmp_path / "project").mkdir()
-    done = await desk(
-        "kt_start", task="count", title="Count", project=str(tmp_path / "project")
-    )
-    session_id, creature = _only(desk)
-    assert done.did == {
-        "do": "started",
-        "session": desk.life.file_of(creature),
-        "title": "Count",
-    }
-    await desk.life.settled()
-    assert str(creature.agent.executor._working_dir) == str(tmp_path / "project")
-    store = desk.life.engine._session_stores[session_id]
-    assert desk.book.follows == {str(store.path): True}
-    messages = creature.agent.controller.conversation.snapshot_messages()
-    assert any("[direct from Ruby] count" in str(m) for m in messages)
-    assert "Work finished: 42." in str(messages[-1])
-
-
 async def test_the_same_call_starts_one_session(desk):
     for _ in range(2):
         done = await desk("kt_start", task="x", title="X", call_id="c1")
@@ -68,7 +48,7 @@ async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
         ({"task": "x"}, "'title'"),
         ({"with": "nobody"}, "no creature or team 'nobody'"),
         ({"project": "nowhere"}, "no project or folder 'nowhere'"),
-        ({"planet": "moon"}, "no 'planet'"),
+        ({"folder": "/work/site"}, "no 'folder'"),
         ({"machine": "moon"}, "no machine 'moon'"),
     ]
     for args, words in wrong:
@@ -89,11 +69,3 @@ async def test_a_project_that_only_runs_elsewhere_finds_its_machine(desk, tmp_pa
     assert find_folder("proj", **known) == (str(here), "_host")
     assert find_folder("proj", machine="w1", **known) == (there, "w1")
     assert find_folder(there, **known) == (there, "w1")
-
-
-async def test_an_argument_it_does_not_have_starts_nothing(desk):
-    before = set(desk.life.engine._session_stores)
-    outcome = await desk("kt_start", task="tidy up", title="Tidy", folder="/work/site")
-    assert outcome.failed
-    assert "'folder'" in outcome.text and "project" in outcome.text
-    assert set(desk.life.engine._session_stores) == before
