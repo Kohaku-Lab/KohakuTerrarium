@@ -37,12 +37,21 @@ TO_WIDTH = "(e, width) => Object.assign(e.style, {flex: 'none', width})"
 # What the button shows of the model's name.
 NAME_SHOWN = """(pill) => { const name = pill.querySelector('[data-test=model-pill-name]');
     return name.dataset.short || name.textContent }"""
-# How many pixels wider than its box the short name on a phone is, once the page's own font is there.
-NAME_OVER = """() => { const name = document.querySelector('[data-test=model-name]');
+# How many pixels wider than its box the short name is, once the page's own font is there.
+NAME_OVER = """(name) => {
     const wide = (e) => e.getBoundingClientRect().width;
     const letter = wide(name.querySelector('.kt-model-whole')) / name.textContent.length;
     const come = [...document.fonts].some((f) => f.family.includes('Mono') && f.status === 'loaded');
     return come ? letter * name.dataset.short.length - wide(name) : 999 }"""
+# How often the width of the button changes in ten frames in which nothing happens.
+CHANGES = """(pill) => new Promise((done) => {
+    let [left, last, changes] = [10, pill.getBoundingClientRect().width, 0];
+    const look = () => {
+        const now = pill.getBoundingClientRect().width;
+        if (now !== last) changes++;
+        last = now;
+        if (left--) requestAnimationFrame(look); else done(changes) };
+    look() })"""
 
 
 def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, browser):
@@ -125,6 +134,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         is_default("acme/claude-think-5.6@context=32k,reasoning=low")
         # In a narrow row first the titles of the options give way, then the options; the name of the model does not.
         pill = page.locator("[data-test=v2-composer-model] .model-pill")
+        name = pill.locator("[data-test=model-pill-name]")
         column = page.locator("[data-test=v2-chat-column-host]:visible")
         for width, options in (
             (850, "Reasoning medium · Context 32k"),
@@ -145,6 +155,15 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             shown = pill.evaluate(NAME_SHOWN)
             told = r"thi\w*[-…]5\.6" if width >= 320 else r"5\.6"
             assert re.search(told, shown), (width, shown)
+            # The button is as wide as what it shows, and stays so.
+            if shown != "claude-think-5.6":
+                assert -1.5 < name.evaluate(NAME_OVER) < 0.5, (width, shown)
+                assert pill.evaluate(CHANGES) == 0, width
+        # With room again the whole name is back.
+        column.evaluate(TO_WIDTH, "850px")
+        wait_until_sync(
+            lambda: pill.evaluate(NAME_SHOWN) == "claude-think-5.6", what="all of it"
+        )
         # On a phone whose fonts come late it is measured again with them.
         running = server.get("/api/sessions/active")[0]["session_id"]
         small = {"width": 320, "height": 640}
@@ -152,13 +171,14 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         fonts = []
         phone.route("**/*.woff2", fonts.append)
         phone.goto(f"{server.url}/?open=session/{running}", wait_until="commit")
+        chip = phone.locator("[data-test=model-name]")
         phone.locator("[data-test=model-name][data-short]").wait_for(timeout=SHOWN)
         assert fonts
         for font in list(fonts):
             font.continue_()
         phone.unroute("**/*.woff2")
         wait_until_sync(
-            lambda: phone.evaluate(NAME_OVER) < 0.5, what="a name that has room"
+            lambda: -1.5 < chip.evaluate(NAME_OVER) < 0.5, what="a name that has room"
         )
         phone.close()
         page.locator("[data-test=v2-composer-model] .model-pill").click()
