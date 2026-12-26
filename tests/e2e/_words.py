@@ -11,8 +11,6 @@ import time
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-from urllib.parse import urlsplit
 
 from kohakuterrarium.utils.secrets import hide_logins, mask_keys
 
@@ -38,9 +36,6 @@ class _Process:
 
 
 _started: list[_Process] = []
-# The requests of the pages that wait for their answer: since when, and what.
-_asked_by_pages: dict[Any, tuple[float, str]] = {}
-_told_by_pages: list[str] = []
 
 
 def telling(log: Path, env: dict[str, str]) -> dict[str, str]:
@@ -61,11 +56,6 @@ def started(process: subprocess.Popen, name: str, *logs: Path) -> None:
 
 def ask(process: subprocess.Popen) -> None:
     """Keep what is open in it now; for whoever ends it because its test failed."""
-    if not _told_by_pages:
-        now = time.monotonic()
-        _told_by_pages.extend(
-            f"{now - since:6.1f} s  {what}" for since, what in _asked_by_pages.values()
-        )
     for one in _started:
         if one.process is process and process.poll() is None and not one.told:
             one.told = _ask(one)
@@ -95,36 +85,11 @@ def without_codes(text: str) -> str:
     return _CODE.sub("[masked]", text)
 
 
-def note_pages(browser: Any) -> None:
-    """Know which requests wait in the pages of a Playwright browser."""
-    new_context, new_page = browser.new_context, browser.new_page
-
-    def noted(one: Any) -> Any:
-        one.on("request", lambda r: _asked_by_pages.update({r: _asked_for(r)}))
-        for end in ("requestfinished", "requestfailed"):
-            one.on(end, lambda r: _asked_by_pages.pop(r, None))
-        return one
-
-    browser.new_context = lambda **how: noted(new_context(**how))
-    browser.new_page = lambda **how: noted(new_page(**how))
-
-
-def _asked_for(request: Any) -> tuple[float, str]:
-    # An id or a code has a digit or is made of groups; a word of a route has neither.
-    parts = [
-        "*" if re.search(r"\d|%|(\w{4}-){2}|.{30}", part) else part
-        for part in urlsplit(request.url).path.split("/")
-    ]
-    return time.monotonic(), f"{request.method} {'/'.join(parts)}"
-
-
 def last_words() -> list[tuple[str, str]]:
     """A title and a text for each process of the test that runs now."""
     found = []
     for one in _started:
         ask(one.process)
-    if _told_by_pages:
-        found.append(("open requests of the pages", "\n".join(_told_by_pages)))
     for one in _started:
         ended = one.process.poll()
         how = "runs" if ended is None else f"ended with {ended}"
@@ -141,8 +106,6 @@ def last_words() -> list[tuple[str, str]]:
 
 def forget_ended() -> None:
     """The next test has nothing to do with the processes that ended."""
-    _asked_by_pages.clear()
-    _told_by_pages.clear()
     _started[:] = [one for one in _started if one.process.poll() is None]
     for one in _started:
         one.told = []

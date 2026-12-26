@@ -50,6 +50,5 @@ def _launched(monkeypatch, kind: str):
             one = getattr(playwright, kind.lower()).launch(**how)
         except sync_api.Error as e:
             pytest.skip(f"no {kind} for Playwright: {e}")
-        _words.note_pages(one)
         yield one
         one.close()
