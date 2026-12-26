@@ -1,6 +1,7 @@
 """A team is resumed while one of its machines is away: it is whole once that is back."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -159,7 +160,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         await one.leave()
         if back == "during the resume":
             _comes_back_during_the_resume(one, monkeypatch)
-        said, over, shown = {}, asyncio.Event(), asyncio.Event()
+        said, answers, over, shown = {}, [], asyncio.Event(), asyncio.Event()
 
         async def on_the_channel(text, me):
             sent = await _use(
@@ -170,6 +171,7 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         async def directly(text, me):
             sent = await _use(me, GroupSendTool, tmp_path, to="far", message=text)
             assert not sent.error, sent.error
+            answers.append(json.loads(sent.output))
 
         async def by_wire(text, me):
             wires = install_output_wiring_resolver(one.node.engine)
@@ -222,6 +224,11 @@ async def test_what_is_said_while_it_comes_back_arrives_once_in_order(
         await asyncio.sleep(0.2)
         over.set()
         await asyncio.gather(*talks)
+        # The host is there and runs who asks: it is not what the message waits for.
+        assert "the host" not in {one.get("held_for") for one in answers}
+        if back == "during the resume":
+            waited = [one for one in answers if one.get("team_comes_back")]
+            assert waited and not any(one["delivered"] for one in waited)
 
         [far] = one.engine.list_creatures()
         last = ["as blue as the sea", *(texts[-1] for texts in said.values())]

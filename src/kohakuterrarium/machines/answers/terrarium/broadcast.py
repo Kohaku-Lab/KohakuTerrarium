@@ -9,11 +9,12 @@ import asyncio
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.builtins.tools.waiting import SAY_AFTER_SECONDS
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
@@ -65,6 +66,7 @@ class _Forward:
     message: dict[str, Any]
     session: str | None
     waited: bool = False
+    sent_at: float = field(default_factory=time.monotonic)
     # When the host said first that the peer does not hear the channel any more.
     doubted_at: float | None = None
 
@@ -394,14 +396,25 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         ]
 
     def held_in(self, graph_id: str) -> dict[str, dict[str, list[str]]]:
-        """Per channel of a graph the messages that wait for machines, by their id."""
+        """Per channel of a graph the messages that wait for machines, by their id, and
+        those that a machine has not taken for a while."""
+        late = time.monotonic() - SAY_AFTER_SECONDS
         found: dict[str, dict[str, list[str]]] = {}
         for (peer, graph, channel), one in self._held.everything():
             message_id = one.message.get("message_id")
-            if graph == graph_id and one.waited and message_id:
+            waits = one.waited or one.sent_at < late
+            if graph == graph_id and waits and message_id:
                 machines = found.setdefault(channel, {}).setdefault(message_id, [])
                 machines.append(peer)
         return found
+
+    def not_reached_yet(self, message_id: str) -> list[str]:
+        """The machines that have not taken a message yet."""
+        return sorted(
+            peer
+            for (peer, _graph, _channel), one in self._held.everything()
+            if one.message.get("message_id") == message_id
+        )
 
     async def _deliver(self, key: Key, forward: _Forward) -> Delivery:
         """Try once to hand a message to a peer, by the ids that hold when it answers."""

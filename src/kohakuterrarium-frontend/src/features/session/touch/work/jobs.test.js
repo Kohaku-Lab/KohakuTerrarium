@@ -62,12 +62,19 @@ describe("jobList", () => {
 
   it("says of a running job what it waits for", () => {
     const waitingFor = { name: "bash", about: "npm run dev" }
+    const machine = { id: "machine:desk", name: "desk" }
     const waiting = {
-      runningJobs: { edit_1: { name: "edit", waitingFor }, read_1: { name: "read" } },
+      runningJobs: {
+        edit_1: { name: "edit", waitingFor },
+        send_1: { name: "group_send", waitingFor: machine },
+        read_1: { name: "read" },
+      },
     }
-    const t = (key, { name }) => `${key} ${name}`
+    const t = (key, given) => `${key} ${Object.values(given)}`
     const said = (id) => waitingText(findJob(waiting, id), t)
     expect(said("edit_1")).toBe("chat.call.waitingFor bash · npm run dev")
+    // A machine does not end, as the job of the other sentence does.
+    expect(said("send_1")).toBe("machine.silent desk")
     expect(said("read_1")).toBe("")
   })
 
