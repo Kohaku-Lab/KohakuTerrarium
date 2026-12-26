@@ -968,7 +968,10 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     ticking = {"interval": 0.05, "immediate": True}
     morning = {"type": "schedule", "options": {"daily_at": "08:00"}, "prompt": "Rise."}
     timer = {"type": "timer", "options": ticking, "prompt": prompt}
-    studio.save("You watch.", name="heron", triggers=[morning, timer])
+    visit = {"what": "tag", "which": "pond"}
+    pond = {"type": "happening", "options": visit, "prompt": "Somebody is there."}
+    wakers = [morning, timer, pond]
+    studio.save("You watch.", name="heron", triggers=wakers)
 
     def due() -> dict[str, float]:
         return {one["id"]: one["at"] for one in studio.raising()["trial"]["wakes"]}
@@ -977,6 +980,8 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     known = due()
     [daily] = [one for one in known if one.startswith("schedule")]
     [often] = [one for one in known if one.startswith("timer")]
+    [touched] = [one for one in known if one.startswith("happening")]
+    assert known[touched] is None
     assert datetime.fromtimestamp(known[daily]).strftime("%H:%M") == "08:00"
     assert studio.say("trial", "Hello") == "You watch. (1)"
     assert due()[daily] == known[daily]
@@ -985,10 +990,13 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     assert {one["next_at"] for one in studio.ask("GET", f"{place}/triggers")} == {None}
 
     # Changed files, and a conversation that was unloaded, leave the clock at rest.
-    studio.save("You wait.", name="heron", triggers=[morning, timer])
+    studio.save("You wait.", name="heron", triggers=wakers)
     assert studio.say("trial", "Still?").startswith("You wait. (")
     studio.ask("DELETE", f"/sessions/active/{trial['session_id']}")
     assert studio.say("trial", "And now?").startswith("You wait. (")
+    # Nor does what happens on the phone of the user.
+    seen = {"source": "phone", **visit, "at": time.time() - 100}
+    assert studio.ask("POST", "/happenings", **seen) == {"status": "taken", "woken": []}
     assert _Model.told == ["Hello", "Still?", "And now?"]
 
     studio.raising("/wake", trigger=often)
@@ -999,6 +1007,11 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
         lambda: len(_Model.told) == 5 and not studio.raising()["trial"]["busy"]
     )
     assert "Rise." in _Model.told[-1]
+    studio.raising("/wake", trigger=touched)
+    studio.until(
+        lambda: len(_Model.told) == 6 and not studio.raising()["trial"]["busy"]
+    )
+    assert "Somebody is there." in _Model.told.pop()
     studio.raising("/wake", status=400, trigger="nobody")
 
     # A session of it is woken by the clock, with the words the press sent.
@@ -1006,6 +1019,19 @@ def test_the_clock_does_not_wake_a_trial_but_a_press_does(studio):
     run = studio.ask("POST", "/sessions/active/agents", **body)
     studio.until(lambda: len(_Model.told) > 5)
     assert _Model.told[5] == by_hand
+    # It is woken by its tag, once for one touch however often the phone says so.
+    told = {**seen, "which": "Pond", "at": time.time()}
+    first = studio.ask("POST", "/happenings", **told)
+    assert [one["place"] for one in first["woken"]] == [f"session/{run['session_id']}"]
+    again = studio.ask("POST", "/happenings", **told)
+    assert again == {**first, "status": "known"}
+    studio.until(lambda: any("Somebody is there." in one for one in _Model.told))
+    for other, status in (({"which": "desk"}, "taken"), ({"at": 1000}, "late")):
+        answer = studio.ask("POST", "/happenings", **{**told, **other})
+        assert answer == {"status": status, "woken": []}
+    assert sum("Somebody is there." in one for one in _Model.told) == 1
+    rows = studio.ask("GET", "/happenings")["happenings"]
+    assert [one["which"] for one in rows] == ["desk", "Pond", "pond"]
     studio.ask("DELETE", f"/sessions/active/{run['session_id']}")
 
     # So is the conversation that was a trial, once the user goes on with it.

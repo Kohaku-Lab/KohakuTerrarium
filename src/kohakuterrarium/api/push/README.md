@@ -9,6 +9,8 @@ device on, no push service hears of this KT, and all that runs is a look at `dev
 | `routes.py` | `/api/push`: the public key, switch a device on or off, try it |
 | `watch.py` | `AccountWatch`: follows the sessions of an account, tells its devices, takes back what is over |
 | `items.py` | What can be told: a question that waits, a turn that a person asked for and that has ended, a result of a Gems, a copy that another account gave |
+| `at_a_glance.py` | `GET /api/push/now`: the same items in short, for the widget of a phone |
+| `in_app.py` | A device without a push service: the Android app this KT runs in (`app:`), handed over in the process |
 | `pages.py` | Where the user is: each open page says over `/ws/changes` whether it is in front, and what it shows |
 | `notices.py` | The messages, in the words of the device |
 | `proofs.py` | What let a device in, and whether it still would |
@@ -23,6 +25,11 @@ everywhere. It is read at news of a session and every 30 seconds, and with it th
   it was opened. One notification stands for all unopened ones of a Gems.
 - **A copy that somebody gave** (`api/given/inbox.py`) is told after 5 seconds and is over once the account has seen it.
   It needs no node of the account: it is also read while that sleeps, starts or never ran.
+- **A turn that goes on** (`works`) is told after 20 seconds, only to a device that asked for it and is not in KT, and
+  again each time KT is left. Its message has the `tag` of the end of that turn, which takes its place.
+- A device that `answers` (the Android app) gets the options of a question too and where its answer goes: the route
+  `.../questions/{question}/answer`, which knows the one that came first. An approval, work that is handed in and a
+  stopped Drive have none: they are decided in KT.
 - A device whose page is in front is told nothing: the page does that. While somebody has the session before them on
   another device, a question is held back and an ended turn is no news.
 - When it is over, each device that was told gets a message that takes the notification away. Safari ends a

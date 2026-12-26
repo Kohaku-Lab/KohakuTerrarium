@@ -73,6 +73,11 @@ names the function at its top with `deferred("package.module:name")`
 (`utils/deferred.py`): it is imported at the first call, and the graph and
 its cycle check still see the edge.
 
+Of several threads that need such a module at once, one imports at a time. For a name that
+is put together while KT runs, and in the `__getattr__` of a package that loads its parts on
+demand, use `import_module` of the same file and not that of `importlib`: two threads that
+import a package and a module of it at the same moment end in a `_DeadlockError`.
+
 ## The tool: `scripts/dep_graph.py`
 
 Static AST analyzer. Walks every `.py` under `src/kohakuterrarium/`,

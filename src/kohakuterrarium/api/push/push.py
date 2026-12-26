@@ -16,6 +16,7 @@ from kohakuterrarium.api.auth.nodes.scopes import _user_session_dir
 from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.deps import _session_dir, has_accounts, live_services
 from kohakuterrarium.api.push.devices import PushDevice, PushDevices
+from kohakuterrarium.api.push.in_app import SCHEME, hand_over
 from kohakuterrarium.api.push.keys import PushKeys
 from kohakuterrarium.api.push.pages import OpenPages
 from kohakuterrarium.api.push.proofs import still_holds
@@ -151,9 +152,11 @@ class Push:
         if not await run_in_io_executor(still_holds, self._state, known):
             await run_in_io_executor(self._forget, [known])
             return Sent(gone=True)
-        if self._sender is None:
-            self._sender = PushSender(self.keys)
-        sent = await self._sender.send(known, text, **how)
+        if known.endpoint.startswith(SCHEME):
+            sent = Sent(ok=await run_in_io_executor(hand_over, text))
+        else:
+            self._sender = self._sender or PushSender(self.keys)
+            sent = await self._sender.send(known, text, **how)
         if sent.gone:
             await run_in_io_executor(self.devices.remove, known.id)
         else:

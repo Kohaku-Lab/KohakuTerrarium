@@ -1,6 +1,7 @@
 /** Notifications that come while no page of KT is open; the server fills in who. */
 export default {
   en: {
+    "attention.push.worksBody": "Is working on what you asked for",
     "attention.push.stoppedTitle": "KohakuTerrarium stopped before it was done",
     "attention.push.stoppedBody": "{target} could not finish what you asked for.",
     "attention.push.toldBody": "{target} has found something for you.",
@@ -10,6 +11,7 @@ export default {
     "attention.push.testBody": "This is how KohakuTerrarium reaches you while it is closed.",
   },
   "zh-TW": {
+    "attention.push.worksBody": "正在做你交代的事",
     "attention.push.stoppedTitle": "KohakuTerrarium 還沒做完就停了",
     "attention.push.stoppedBody": "{target} 沒能完成你交代的事。",
     "attention.push.toldBody": "{target} 有結果要告訴你。",
@@ -19,6 +21,7 @@ export default {
     "attention.push.testBody": "KohakuTerrarium 關著的時候，就會這樣通知你。",
   },
   "zh-CN": {
+    "attention.push.worksBody": "正在做你交代的事",
     "attention.push.stoppedTitle": "KohakuTerrarium 还没做完就停了",
     "attention.push.stoppedBody": "{target} 没能完成你交代的事。",
     "attention.push.toldBody": "{target} 有结果要告诉你。",
@@ -28,6 +31,7 @@ export default {
     "attention.push.testBody": "KohakuTerrarium 关着的时候，就会这样通知你。",
   },
   ja: {
+    "attention.push.worksBody": "頼まれたことを進めています",
     "attention.push.stoppedTitle": "KohakuTerrarium は途中で止まりました",
     "attention.push.stoppedBody": "{target} は頼まれたことを終えられませんでした。",
     "attention.push.toldBody": "{target} から知らせたい結果があります。",
@@ -37,6 +41,7 @@ export default {
     "attention.push.testBody": "KohakuTerrarium を閉じている間は、このようにお知らせします。",
   },
   ko: {
+    "attention.push.worksBody": "부탁한 일을 하는 중",
     "attention.push.stoppedTitle": "KohakuTerrarium이 끝내지 못하고 멈췄습니다",
     "attention.push.stoppedBody": "{target}이(가) 요청한 일을 끝내지 못했습니다.",
     "attention.push.toldBody": "{target}에서 알려 드릴 결과가 있습니다.",
@@ -46,6 +51,7 @@ export default {
     "attention.push.testBody": "KohakuTerrarium이 닫혀 있는 동안 이렇게 알려 드립니다.",
   },
   de: {
+    "attention.push.worksBody": "Arbeitet an deinem Auftrag",
     "attention.push.stoppedTitle": "KohakuTerrarium ist nicht fertig geworden",
     "attention.push.stoppedBody": "{target} konnte nicht beenden, worum du gebeten hast.",
     "attention.push.toldBody": "{target} hat etwas für dich gefunden.",

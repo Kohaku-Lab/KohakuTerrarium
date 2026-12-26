@@ -6,7 +6,7 @@ from typing import Any
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import KTError
-from kohakuterrarium.studio.catalog.before_start import clock_times
+from kohakuterrarium.studio.catalog.before_start import wakes_of
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.raising.generations import Generations
@@ -56,13 +56,12 @@ class CreatureFiles:
         return needs_of([self.folder])
 
     def times(self) -> list[dict[str, Any]]:
-        """``{id, at}`` for each timer and schedule as if it was started now; none while
-        the files cannot be read."""
+        """What wakes it, as if it was started now (``wakes_of``); none while the files
+        cannot be read."""
         try:
-            times = clock_times(load_agent_config(self.folder))
+            return wakes_of(load_agent_config(self.folder))
         except KTError:
             return []
-        return [{"id": name, "at": at} for name, at in times.items()]
 
     def rename(self, name: str, description: str) -> Path:
         workspace = LocalWorkspace.open(self.workspace)

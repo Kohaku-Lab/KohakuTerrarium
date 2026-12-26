@@ -27,9 +27,11 @@ from kohakuterrarium.modules.trigger import (
     BaseTrigger,
     ChannelTrigger,
     ContextUpdateTrigger,
+    HappeningTrigger,
     SchedulerTrigger,
     TimerTrigger,
 )
+from kohakuterrarium.modules.trigger.happening import read_happening
 from kohakuterrarium.modules.trigger.when import read_when
 from kohakuterrarium.packages.resolve import resolve_package_trigger
 from kohakuterrarium.utils.logging import get_logger
@@ -38,9 +40,9 @@ from kohakuterrarium.utils.wording.near_words import close_to
 
 logger = get_logger(__name__)
 
-# Those whose times are known without running code of somebody else.
-_BY_THE_CLOCK = ("timer", "schedule")
-_TYPES = ("timer", "schedule", "context", "channel", "custom", "package")
+# Those that wake a creature and are known without running code of somebody else.
+_KNOWN = ("timer", "schedule", "happening")
+_TYPES = (*_KNOWN, "context", "channel", "custom", "package")
 A_TRIGGER = Part("trigger", BaseTrigger, ("wait_for_trigger",))
 
 
@@ -69,6 +71,11 @@ def create_trigger(
         case "schedule":
             return SchedulerTrigger(
                 prompt=trigger_config.prompt, **read_when(trigger_config.options)
+            )
+
+        case "happening":
+            return HappeningTrigger(
+                prompt=trigger_config.prompt, **read_happening(trigger_config.options)
             )
 
         case "context":
@@ -198,10 +205,10 @@ def _trigger_ids(entries: list[Any]) -> list[Any]:
     return ids
 
 
-def clock_triggers(config: AgentConfig) -> Iterator[tuple[str, BaseTrigger]]:
-    """The triggers of a config that fire by the clock, each with its id."""
+def known_triggers(config: AgentConfig) -> Iterator[tuple[str, BaseTrigger]]:
+    """The timers, schedules and happenings of a config, each with its id."""
     for entry, trigger_id in zip(config.triggers, _trigger_ids(config.triggers)):
-        if entry.type in _BY_THE_CLOCK:
+        if entry.type in _KNOWN:
             trigger = create_trigger(entry, None, None)
             if trigger is not None:
                 yield trigger_id, trigger

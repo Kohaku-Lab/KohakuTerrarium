@@ -7,4 +7,8 @@
     <color name="colorAccent">#9D94F0</color>
     <color name="colorOnPrimary">#F3EFE9</color>
     <color name="colorSplashScreenBackground">@color/kohaku_ground</color>
+    <color name="kohaku_card">#24211D</color>
+    <color name="kohaku_quiet">#A8A29A</color>
+    <color name="kohaku_count">#D4920A</color>
+    <color name="kohaku_on_count">#1A1816</color>
 </resources>

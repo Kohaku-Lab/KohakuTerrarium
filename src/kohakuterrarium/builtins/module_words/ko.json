@@ -293,6 +293,7 @@
   "settings.moduleInfo.plugin.browser.standing.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
   "settings.moduleInfo.plugin.browser.standing.never": "이 종류의 컴퓨터에서 쓸 수 있는 브라우저가 없습니다.",
   "settings.moduleInfo.plugin.computer.standing.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",
+  "settings.moduleInfo.tool.add_happening": "휴대폰에서 일이 생기면, 예를 들어 충전을 시작하면 스스로 깨어납니다.",
   "settings.moduleInfo.tool.add_schedule": "시계에 맞춰 스스로 깨어납니다: 매일, 매시간, 몇 분마다, 또는 정한 날에만.",
   "settings.moduleInfo.tool.add_timer": "정한 초마다 스스로 깨어나 같은 일을 되풀이해 살펴봅니다.",
   "settings.moduleInfo.tool.watch_channel": "채널에 메시지가 오면 스스로 깨어납니다."

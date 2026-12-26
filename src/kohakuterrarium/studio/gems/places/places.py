@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.core.agent.observability import open_text
 from kohakuterrarium.core.given.part import part_of
-from kohakuterrarium.core.given.unseen import agent_sees
+from kohakuterrarium.core.given.unseen import agent_sees, agent_senses
 from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import (
@@ -25,6 +25,7 @@ from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
+from kohakuterrarium.studio.voice.files import words_of_file
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
 
@@ -349,12 +350,15 @@ class GemPlaces:
     async def hear(self, place: Place, heard: Heard) -> bool:
         """The user's own places are the chat with the Gem; a group writes letters."""
         if place.kind != MINE:
+            await self._write_down(place, heard)
             self._letter(place, heard)
             if any(message["to_bot"] for message in heard.messages):
                 self._asked_from.add(place.key)
             return False
         self._saw_results()
         creature = await self._gem.session.ready()
+        if not agent_senses(creature.agent).sound:
+            await self._write_down(place, heard)
         await self._read_on()
         if heard not in self.door.record.heard:
             return True
@@ -367,6 +371,24 @@ class GemPlaces:
         self._turns.add(turn)
         turn.add_done_callback(self._turns.discard)
         return True
+
+    async def _write_down(self, place: Place, heard: Heard) -> None:
+        """Keep the words of voice messages with them, as far as a model for speech is
+        there. An app that wrote them down itself has them as the text."""
+        link = self.door.record.link(place.link)
+        for message in () if heard.begun else heard.messages:
+            for file in message["files"]:
+                if message["text"] or not file["path"] or "words" in file:
+                    continue
+                words = await words_of_file(
+                    Path(file["path"]),
+                    user_id=self._reach.user_id,
+                    here=[self._gem.gem.name, message["author"], place.where],
+                    language=link.language if link and link.language != "en" else "",
+                )
+                if words is not None:
+                    file["words"] = words
+        self.door.record.save()
 
     async def _turn(
         self, agent: Any, content: Any, key: str, heard: Heard, way: dict[str, Any]
@@ -453,6 +475,10 @@ class GemPlaces:
             words.append(_explained(message, seeing=seeing))
         for file in message["files"]:
             words.append(f"[file: {file['path'] or file['name'] + ', not loaded'}]")
+            if file.get("words"):
+                words.append(
+                    f"[what is said in it, written down by KT:] {file['words']}"
+                )
         text = "\n".join(words)
         if self._clock.now() - message["at"] < LATE_S:
             return text

@@ -10,6 +10,7 @@
       <IdeasPart v-model:draft="draft" :git="choices.git" />
       <RhythmPart v-model:draft="draft" :slots="choices.slots" :gem="gem.id" />
       <TimesPart v-model:draft="draft" :slots="choices.slots" :offset="gem.utc_offset ?? null" />
+      <HappensPart v-model:draft="draft" />
     </template>
     <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat && known.options" @begun="$emit('chat-begun')" /></TellPart>
     <QuietPart v-model:draft="draft" />
@@ -34,6 +35,7 @@ import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import BasePart from "@/features/gems/setup/more/BasePart.vue"
+import HappensPart from "@/features/gems/setup/more/HappensPart.vue"
 import IdeasPart from "@/features/gems/setup/more/IdeasPart.vue"
 import QuietPart from "@/features/gems/setup/more/QuietPart.vue"
 import TimesPart from "@/features/gems/setup/more/TimesPart.vue"

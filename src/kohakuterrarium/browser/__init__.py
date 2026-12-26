@@ -14,8 +14,9 @@ three ways to use it::
 Framework modules import the defining submodule instead of this facade.
 """
 
-import importlib
 from typing import Any
+
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {
     "BROWSER_SERVICE": "kohakuterrarium.browser.access",
@@ -46,7 +47,7 @@ def __getattr__(name: str) -> Any:
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value
     return value
 

@@ -21,10 +21,11 @@ import { pointedFile } from "@/features/files/reference/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
 import { guestOfTab, hasCreatureTab } from "@/state/sessions/members/creatures"
 import { useV2T } from "@/platform/i18n/sessionTexts"
+import { talksWith } from "@/features/voice/conversation/talking"
 import { withSpoken } from "@/features/voice/hearing/withSpoken"
 import { whatIsRead } from "@/features/voice/prefs"
 import { awaitAnswer, noteStopped } from "@/features/voice/reading/awaited"
-import { canRead } from "@/features/voice/reading/reader"
+import { canRead, stopReading } from "@/features/voice/reading/reader"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
 import { partOfQuote, splitAnswered } from "@/state/message/answered"
@@ -279,33 +280,41 @@ export function useComposerSend({
   const spoken = new Set()
   watch(inputText, (text) => !text.trim() && spoken.delete(draftKey()), { flush: "sync" })
 
-  /** Put the spoken `text` into the draft under `key`, at the cursor when it is the open one. */
+  /**
+   * Put the spoken `text` into the draft under `key`, at the cursor when it is the open one.
+   * `again(words)` puts other words in its place while it `stands`, and says whether it could.
+   */
   function writeSpoken(key, text) {
     const open = mounted && key === draftKey()
     const box = open ? composerEl.value?.textarea : null
-    let before = ""
+    let before = null
+    let at = null
     let after = ""
-    changeDraftOf(
-      key,
-      (draft) => {
-        before = draft
-        const at = box ? [box.selectionStart, box.selectionEnd] : [draft.length, draft.length]
-        const put = withSpoken(draft, text, at)
-        after = put.text
-        if (box) nextTick(() => box.setSelectionRange(put.end, put.end))
-        return after
-      },
-      open ? inputText.value : undefined,
-    )
-    spoken.add(key)
-    if (open) onInputChanged()
+    function put(words) {
+      changeDraftOf(
+        key,
+        (draft) => {
+          before ??= draft
+          at ??= box ? [box.selectionStart, box.selectionEnd] : [draft.length, draft.length]
+          const made = withSpoken(before, words, at)
+          after = made.text
+          if (box) nextTick(() => box.setSelectionRange(made.end, made.end))
+          return after
+        },
+        mounted && key === draftKey() ? inputText.value : undefined,
+      )
+      spoken.add(key)
+      if (open) onInputChanged()
+    }
+    put(text)
     const stands = () => key === draftKey() && inputText.value === after
     const undo = () => {
       if (!stands()) return
       changeDraftOf(key, () => before, after)
       if (!before.trim()) spoken.delete(key)
     }
-    return { stands, undo }
+    const again = (words) => stands() && (put(words), true)
+    return { stands, undo, again }
   }
 
   // The open file goes with what is said to a creature of KT, and that its answer is heard.
@@ -455,11 +464,12 @@ export function useComposerSend({
         if (parsed) slash.noteSent(slashTarget)
         const replyTo = isChannel && (answered?.message_id || answered?.id)
         const heard = !isChannel && !inline && !isBtw && spoken.has(draftKey())
-        if (heard) awaitAnswer(chat, sendTab)
+        const talks = talksWith(chat, sendTab)
+        if (heard && !talks) awaitAnswer(chat, sendTab)
         const pending = chat.send(parts, {
           tab: sendTab,
           ...(replyTo ? { replyTo } : {}),
-          ...said(sendTab, heard && whatIsRead.value !== "never" && canRead()),
+          ...said(sendTab, heard && (talks || whatIsRead.value !== "never") && canRead()),
         })
         let outcome = viaHttp ? null : await pending
         if (sameSession()) {
@@ -579,6 +589,7 @@ export function useComposerSend({
     clear,
     interrupt() {
       noteStopped(chat, tabKey.value)
+      if (talksWith(chat, tabKey.value)) stopReading()
       return chat.interrupt(tabKey.value)
     },
     onInputChanged,

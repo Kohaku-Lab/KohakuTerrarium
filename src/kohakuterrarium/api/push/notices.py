@@ -1,23 +1,28 @@
 """What a device is sent: a notification in its language, or that one is over.
 
 The page gives the words when it switches a device on, with ``{target}``, ``{summary}``,
-``{tool}`` and ``{name}`` in them. Pure functions.
+``{tool}`` and ``{name}`` in them. A device that ``answers`` gets the parts of a notification
+too, and how to answer it without a page. Pure functions.
 """
 
 import hashlib
 import json
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import quote, urlsplit
 
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
     CRASHED,
     CUT_OFF,
+    ENDED,
     GEMS,
     GIVEN,
     NOW,
+    OUTSIDE,
     TOLD,
     UNEXPECTED,
     WAITS,
+    WORKS,
     Item,
 )
 from kohakuterrarium.utils.wording.plain import plain_text
@@ -47,6 +52,7 @@ WORDS = (
     "givenPearl",
     "answered",
     "now",
+    "worksBody",
     "testTitle",
     "testBody",
 )
@@ -56,6 +62,9 @@ SUMMARY = 240
 _NAME = 80
 _SIDE = 40
 TEST = "test"
+# A push service takes 4096 bytes, of which the seal needs some.
+MOST_BYTES = 3800
+_OPTION = 60
 
 
 def _short(text: str, most: int) -> str:
@@ -98,6 +107,8 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
         word = "givenPearl" if item.how == "pearl" else "givenSession"
         # A device of before has no words for it.
         return _say(device, word, name=name) or name, copy
+    if item.kind == WORKS:
+        return target, _say(device, "worksBody", target=target)
     if item.how in _CUT_OFF:
         word = _CUT_OFF[item.how] + ("Many" if item.more else "Body")
         # A device of before has no words for it.
@@ -131,16 +142,70 @@ def opening(
     asks = item.id if item.kind == WAITS else ""
     away = away and bool(item.saved)
     scope = item.saved if away else item.scope
-    if asks:
-        place = ["waiting", item.id, scope]
-    elif item.place:
-        place = list(item.place)
-    elif item.scope.startswith(GEMS):
-        place = ["gems", item.scope.removeprefix(GEMS)]
-    else:
-        place = ["history" if away else "session", scope]
-    about = {"id": item.id, "scope": scope, "asks": asks, "place": place}
-    return _packed({"do": "show", "title": title, "body": body, **about})
+    about = {"id": item.id, "scope": scope, "asks": asks}
+    about["place"] = place_of(item, away=away)
+    about |= {"do": "show", "title": title, "body": body}
+    if not device.wants.get("answers"):
+        return _packed(about)
+    return _fitted(about | _parts(item, device, said))
+
+
+def place_of(item: Item, *, away: bool = False) -> list[str]:
+    """Where a tap leads, as the page names its places; ``away`` as in :func:`opening`."""
+    scope = item.saved if away else item.scope
+    if item.kind == WAITS:
+        return ["waiting", item.id, scope]
+    if item.place:
+        return list(item.place)
+    if item.scope.startswith(GEMS):
+        return ["gems", item.scope.removeprefix(GEMS)]
+    return ["history" if away else "session", scope]
+
+
+def _parts(item: Item, device: PushDevice, said: str) -> dict[str, Any]:
+    """Who says what where, and since when; ``tag``: one takes the place of another with
+    the same. ``ask``: where an answer goes and its options, when words are an answer.
+    """
+    tag = item.id
+    if item.kind == WORKS:
+        # The end of the turn comes under this one.
+        tag = ENDED + tag.removeprefix(WORKS)
+    parts: dict[str, Any] = {
+        "kind": item.kind,
+        "tag": tag,
+        "who": _short(item.called or item.who, _NAME),
+        "session": _short(item.session, _NAME),
+        "at": item.at,
+    }
+    if not device.wants.get("preview"):
+        return parts
+    words = said if item.how == "completed" else item.text
+    if item.tool:
+        words = _say(device, "allowTool", tool=item.tool)
+    parts["says"] = _short(plain_text(words), SUMMARY)
+    if item.choices is not None and (to := _answer_path(item)):
+        options = [[one["id"], _short(one["label"], _OPTION)] for one in item.choices]
+        parts["ask"] = {"to": to, "options": options}
+    return parts
+
+
+def _answer_path(item: Item) -> str:
+    question = quote(item.id, safe="")
+    if item.scope.startswith(OUTSIDE):
+        asker = quote(item.scope.removeprefix(OUTSIDE), safe="")
+        return f"api/symbionts/{asker}/questions/{question}"
+    session = quote(item.saved or item.scope, safe="")
+    return f"api/sessions/{session}/questions/{question}/answer"
+
+
+def _fitted(message: dict[str, Any]) -> bytes:
+    """The message with as many options as a push service takes, ``more`` for the others."""
+    packed, options = _packed(message), message.get("ask", {}).get("options")
+    while len(packed) > MOST_BYTES and options:
+        options.pop()
+        message["ask"]["more"] = True
+        packed = _packed(message)
+    return packed
 
 
 def _shows_all(device: PushDevice) -> bool:
@@ -168,4 +233,12 @@ def topic_of(item_id: str) -> str:
     return hashlib.sha256(item_id.encode()).hexdigest()[:32]
 
 
-__all__ = ["MOST_WORDS", "WORDS", "closing", "opening", "topic_of", "trying"]
+__all__ = [
+    "MOST_WORDS",
+    "WORDS",
+    "closing",
+    "opening",
+    "place_of",
+    "topic_of",
+    "trying",
+]

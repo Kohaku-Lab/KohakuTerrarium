@@ -1,8 +1,8 @@
 """Built-in plugin catalog and default-pack expansion."""
 
-import importlib
 from typing import Any
 
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +101,7 @@ def import_plugins() -> None:
     """Import every plugin of the catalog; one that cannot be is told of when used."""
     for spec in _PLUGINS.values():
         try:
-            importlib.import_module(spec["module"])
+            import_module(spec["module"])
         except Exception as exc:  # noqa: BLE001
             logger.debug("A plugin does not import", module=spec["module"], error=exc)
 

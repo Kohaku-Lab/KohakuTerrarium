@@ -78,7 +78,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | remove <번호>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | when charging: <글> | remove <번호>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
     ),
@@ -438,13 +438,24 @@ WORDS = {
     "every hour": "매시간",
     "every {n} hours": "{n}시간마다",
     "{when}, only on {days}": "{when}, {days}에만",
+    "when a phone begins to charge": "휴대폰이 충전을 시작할 때",
+    "when a phone is unplugged": "휴대폰 충전기를 뽑을 때",
+    "when the tag “{name}” is touched": "‘{name}’ 태그에 댈 때",
+    "when any tag is touched": "아무 태그에나 댈 때",
+    "when a phone arrives at “{name}”": "휴대폰이 ‘{name}’에 도착할 때",
+    "when a phone arrives at a place": "휴대폰이 아무 장소에나 도착할 때",
+    "when a phone leaves “{name}”": "휴대폰이 ‘{name}’에서 떠날 때",
+    "when a phone leaves a place": "휴대폰이 아무 장소에서나 떠날 때",
+    "when {what} happens": "{what}이(가) 일어날 때",
+    "{when}, between {start} and {end}": "{when}, {start}~{end} 사이",
     "next {when}": "다음 {when}",
     "A time that comes while it works is left out.": "작업 중에 온 시각은 건너뜁니다.",
     "No timed check {which}; /triggers shows them": "정해진 알림 {which}이(가) 없습니다. /triggers로 볼 수 있습니다",
     "Removed: {what}": "삭제함: {what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | remove <번호>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | when charging: <글> | remove <번호>",
     "timer": "타이머",
     "schedule": "예약",
+    "happening": "휴대폰에서 일어난 일",
     "channel": "채널",
     "context change": "컨텍스트 변경",
     # /unsent

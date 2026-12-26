@@ -44,7 +44,8 @@ _GEM_TAKES = {
     "look": "the id of its picture, one of KT or one the user made; asking for one that "
     "does not exist lists them all",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
-    "such as 09:00), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
+    "such as 09:00), wakes_on (what wakes it on the phone of the user, such as {what: "
+    "charging, between: ['18:00', '06:00']} or {what: tag, which: desk}), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
     "shows all",
 }
 

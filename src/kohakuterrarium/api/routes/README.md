@@ -17,6 +17,7 @@ appropriate prefix.
 | `app_*.py` | This KT as a program: updates, start at login, files to open, where keys are kept, the `kt` command |
 | `gems/gems.py`, `gems/chat.py`, `symbionts.py` | Gems and their chat apps; agents outside KT that manage it |
 | `gems/looks.py`, `stickers.py` | Looks an account has made; sticker packs |
+| `happenings.py` | What a device of the account says has happened, and the last ones |
 | `jobs.py` | Long work by its number: how far, what came out, stop |
 | `own_node.py` | The process that runs the caller's creatures |
 | `health.py`        | Liveness + readiness endpoints                                                          |

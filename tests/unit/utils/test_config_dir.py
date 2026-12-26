@@ -7,6 +7,8 @@ effect, so the test asserts the directory exists after each call).
 
 import pytest
 
+from kohakuterrarium.core.config.words import translated
+from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.utils.config_dir import (
     config_dir,
     config_path,
@@ -39,6 +41,18 @@ def test_the_config_directory(tmp_path, monkeypatch, own):
     assert config_subdir("a", "b") == folder / "a" / "b"
     assert (folder / "a" / "b").is_dir()
     assert [path.name for path in tmp_path.iterdir()] == [folder.name]
+
+
+@pytest.mark.parametrize("below", ["", "deeper/still"])
+def test_a_file_in_the_place_of_the_folder_is_told(tmp_path, monkeypatch, below):
+    file = tmp_path / "taken"
+    file.write_text("a letter", encoding="utf-8")
+    monkeypatch.setenv("KT_CONFIG_DIR", str(file / below))
+    with pytest.raises(NoHomeError, match="is a file and no folder") as refused:
+        config_dir()
+    assert str(file) in str(refused.value)
+    assert translated(str(refused.value), "de") != str(refused.value)
+    assert file.read_text(encoding="utf-8") == "a letter"
 
 
 def test_saved_sessions_lie_in_the_config_directory_unless_named(tmp_path, monkeypatch):

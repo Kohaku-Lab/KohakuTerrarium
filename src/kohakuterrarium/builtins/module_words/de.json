@@ -293,6 +293,7 @@
   "settings.moduleInfo.plugin.browser.standing.missing": "Der Browser ist eingeschaltet, aber es gibt noch keinen.",
   "settings.moduleInfo.plugin.browser.standing.never": "Für diese Art Computer gibt es keinen Browser.",
   "settings.moduleInfo.plugin.computer.standing.closed": "Es ist kein Computer zum Arbeiten eingeschaltet.",
+  "settings.moduleInfo.tool.add_happening": "Weckt sich, wenn am Handy etwas geschieht, zum Beispiel wenn es zu laden beginnt.",
   "settings.moduleInfo.tool.add_schedule": "Weckt sich nach der Uhr: täglich, stündlich, alle paar Minuten oder an bestimmten Tagen.",
   "settings.moduleInfo.tool.add_timer": "Weckt sich immer wieder selbst, alle paar Sekunden.",
   "settings.moduleInfo.tool.watch_channel": "Weckt sich, wenn in einem Kanal eine Nachricht ankommt."

@@ -13,6 +13,7 @@ from typing import Any, BinaryIO
 
 from kohakuterrarium.hosting.on_phone import place
 from kohakuterrarium.hosting.on_phone.makers import MAKERS, Maker, Release, machine
+from kohakuterrarium.skills.settings import APP_SKILLS
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import continue_file
@@ -24,6 +25,7 @@ zstandard = deferred_module("zstandard")
 
 logger = get_logger(__name__)
 
+SKILLS = Path(__file__).with_name("skills")
 TRY_SECONDS = 90
 LOOK_SECONDS = 24 * 3600
 _CHUNK = 1 << 20
@@ -271,7 +273,9 @@ def phone_program(command: str) -> PhoneProgram | None:
 
 
 def start_up(certificates: str = "") -> None:
-    """Make the programs of this phone ready; for the start of the app, before any runs."""
+    """Make the programs and skills of this phone ready; for the start of the app, before
+    any creature runs."""
+    os.environ[APP_SKILLS] = str(SKILLS)
     if place.libraries() is None:
         return
     place.prepare(certificates)

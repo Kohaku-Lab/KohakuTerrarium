@@ -71,6 +71,10 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
     ("GET", "/questions/since"): {},
     ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
+    ("POST", "/questions/{question}/answer"): {
+        "path": "/questions/q/answer",
+        "json": {"action": "submit", "values": {}, "ts": 1.0},
+    },
     ("GET", "/drives"): {},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {

@@ -1,4 +1,4 @@
-"""``/triggers``: show what wakes the creature, and give it timed checks."""
+"""``/triggers``: show what wakes the creature, and have it told something by the clock or by what happens."""
 
 from typing import Any
 
@@ -16,7 +16,7 @@ from kohakuterrarium.modules.trigger.times import (
     set_agent_time,
     time_of,
 )
-from kohakuterrarium.modules.trigger.when import read_typed
+from kohakuterrarium.modules.trigger.when import is_happening, read_typed
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -24,10 +24,10 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
 )
 
-_SETS = ("every", "hourly", "daily")
+_SETS = ("every", "hourly", "daily", "when")
 _USAGE = (
     "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | "
-    "remove <number>"
+    "when charging: <text> | remove <number>"
 )
 
 
@@ -37,7 +37,8 @@ class TriggersCommand(BaseUserCommand):
     aliases = ["trigger"]
     description = (
         "Show what wakes the creature, or tell it something at set times: "
-        "every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>"
+        "every 30m <text> | hourly 15 <text> | daily 09:00 <text> | "
+        "when charging: <text> | remove <number>"
     )
     layer = CommandLayer.AGENT
 
@@ -62,7 +63,7 @@ class TriggersCommand(BaseUserCommand):
 
 
 def _timed(agent: Any) -> list[tuple[str, dict[str, Any]]]:
-    """The names and times of its triggers that go by a clock, as they are numbered."""
+    """The names and times of its triggers that show when they fire, as they are numbered."""
     manager = agent.trigger_manager
     times = [
         (i.trigger_id, time_of(manager.get_trigger(i.trigger_id)))
@@ -81,7 +82,7 @@ async def _set(say: Say, agent: Any, args: str) -> UserCommandResult:
     row = await set_agent_time(agent, when, prompt)
     times = time_text(when, say), next_text(row["at"], say)
     said = [" · ".join(filter(None, times)), prompt]
-    if "daily_at" not in when:
+    if "daily_at" not in when and not is_happening(when):
         said.append(say("A time that comes while it works is left out."))
     return UserCommandResult(output="\n".join(said))
 

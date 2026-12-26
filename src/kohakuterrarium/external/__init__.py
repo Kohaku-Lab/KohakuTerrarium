@@ -4,7 +4,7 @@ Public facade; ``ExternalCreature`` is assembled in :mod:`.assembly` on first
 use, so importing this package (or its leaf modules) stays light.
 """
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {
     "ExternalCreature": "kohakuterrarium.external.assembly",
@@ -25,7 +25,7 @@ def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value
     return value
 

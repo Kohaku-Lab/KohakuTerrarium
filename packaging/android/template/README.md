@@ -45,6 +45,36 @@ Briefcase-generated tree between ``briefcase create android`` and
 
 - ``Words.java`` — looks up what the app says.
 
+KohakuTerrarium outside of its page.  Each of these names a
+KohakuTerrarium ``phone`` or by the address of its computer:
+
+- ``Kt.java`` — the ones the app knows: where each answers, a request
+  to it with the login of its page, and what is kept of it.
+- ``AtHand.java`` — what the page asks of the phone and what the app
+  tells the page (``hand`` in ``platform/device/phoneHands.js``).
+- ``Door.java`` — the one way in: a notification, a creature on the
+  home screen, the widget, the tile and a share open a place of
+  KohakuTerrarium by it.  ``ShareActivity.java`` takes what another
+  app shares, ``Given.java`` keeps it until the page has it.
+- ``Notices.java`` — the notifications: questions with their options,
+  what goes on, what is new.  From a computer they come by
+  ``PushDoor.java`` (UnifiedPush, over Google's service or an app
+  such as ntfy), from the KohakuTerrarium on the phone by a call.
+- ``AnswerReceiver.java`` — an answer given on a notification.
+  ``Errands.java`` keeps it as a file until it has arrived, also when
+  the computer is off or the app does not run.
+- ``People.java`` — the creatures as Android shows them: in the share
+  sheet, at a long press on the icon, on the home screen.
+- ``Widget.java``, ``Glance.java``, ``Tile.java`` — who waits for the
+  user, on the home screen; writing, from the quick settings.
+- ``Permits.java``, ``PermitActivity.java`` — the microphone, the
+  position and the camera for what the code of a creature does: asks
+  with Android's own question while the page is before the user.
+- ``Microphone.java``, ``Voice.java`` — the microphone for the page
+  and the voices of the phone, which a WebView does not have
+  (``features/voice/`` of the page).
+- ``Tilt.java`` — how the phone is held, for the figure in the chat.
+
 - ``app/src/main/res/values*/{colors,styles}.xml`` — the theme:
   light or dark as the phone is, which also is what the page gets
   for its theme "System".
@@ -63,10 +93,22 @@ Briefcase-generated tree between ``briefcase create android`` and
   Chaquopy, runs
   ``kohakuterrarium.serving.android.main()``.  The service
   outlives the activity (the activity is just chrome).  When the
-  user swipes the app from Recents (``onTaskRemoved``), or Android
-  15 ends a ``dataSync`` service after six hours in the background
-  (``onTimeout``), it writes a shutdown marker, stays until Python
+  user swipes the app from Recents (``onTaskRemoved``), it writes a shutdown marker, stays until Python
   has saved the sessions, and only then stops itself.
+
+- ``MemberService.java``, ``Member.java`` — a second foreground
+  service in the process ``:member``, with a Python of its own that
+  runs ``kohakuterrarium.cli.worker.phone.main()``: the phone as a
+  machine of a computer.  It goes on after a swipe and a restart of
+  the phone, and has its settings and sessions in
+  ``.kohakuterrarium-member``.
+
+- ``Happenings.java`` — what happens at the phone goes to each
+  KohakuTerrarium the app knows (``POST /api/happenings``):
+  ``TagActivity.java`` and ``Tags.java`` for NFC tags, ``Power.java``
+  in a service that runs and ``ChargeJob.java`` while none does,
+  ``Whereabouts.java`` for places, whose position stays on the phone.
+  Only the main process sends (``Errands.java``).
 
 There's no ``PythonHost.java`` anymore — an earlier iteration
 used reflection to discover a JNI bootstrap class.  Chaquopy
@@ -80,8 +122,16 @@ These come through Briefcase's documented
 ``postcreate.py``:
 
 - ``<uses-permission>`` lines (FOREGROUND_SERVICE,
-  FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS, CAMERA)
-- ``<service>`` declaration for ``KohakuHostService``
+  FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS,
+  POST_PROMOTED_NOTIFICATIONS, CAMERA, RECORD_AUDIO,
+  ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, NFC,
+  RECEIVE_BOOT_COMPLETED, WAKE_LOCK).  The user is asked for the
+  notifications, the camera, the microphone and the position, each
+  when it is first needed
+- ``<service>``, ``<receiver>`` and ``<activity>`` declarations of what
+  Android itself starts.  The two services that run KohakuTerrarium
+  are of the type ``specialUse``, which has no time limit, unlike
+  ``dataSync``, and say why in a property
 - ``<intent-filter>`` for ``ktconnect://`` on the launcher
   activity
 - ``android:launchMode="singleTop"`` on the activity

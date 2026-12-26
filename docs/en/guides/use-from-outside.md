@@ -87,6 +87,50 @@ When the computer does not answer, the app says so and offers the phone meanwhil
 computer answers again. A code scanned with the camera app of the phone opens in the browser, not in the app: the pairing
 of each is its own.
 
+What the app adds to the phone, for the KT it shows, on a computer or on the phone:
+
+- **Notifications you can answer.** Switch them on in Settings → **Notifications**. A question shows who asks and its
+  options: press one, or write. The answer goes out also when the app is not running, and waits when the computer cannot be
+  reached. What needs your permission, and work that is handed in, opens in KT. While a creature works on what you asked for
+  and you are elsewhere, a silent notification says who and for how long.
+- **Sharing.** Choose KT in the share sheet of any app, or a creature in its first row; for marked text, the menu of the
+  selection has **Give to KohakuTerrarium**. It ends in the message field, and you send it.
+- **Home screen and quick settings.** Settings → **Phone and remote** adds a widget that shows who waits for you, a
+  creature whose conversation opens with a tap, and a tile to write to KT. A long press on the icon of KT shows the creatures
+  you used last.
+- **Speaking.** The microphone in the message field records, and the KT the app shows has a [model](voice.md) write it down;
+  the recording is not kept. Without such a model the speech screen of the phone opens instead: then KT gets only the text
+  and hears nothing. Answers are read aloud with the voices of the phone.
+
+The figure in the chat leans with the phone; it stands still with **Remove animations** in Android's settings.
+
+**Permissions.** With KT on the phone, a creature that needs the position, the microphone or the camera makes Android ask you, while
+KT is on the screen. What you allow, every creature on this phone that runs code can use. Settings → **Phone and remote** → **What
+Android lets KT use** shows it and leads to the page of Android where you take it back.
+
+**The phone works for the computer.** On the page of a computer that [lets machines join](laboratory.md#let-machines-join-from-the-page),
+Settings → **Phone and remote** → **This phone works for the computer** makes the phone one of its machines: choose it under **Run
+on** for a new session, and the creature has the files, programs and network of the phone. It goes on while the app is closed and
+after the phone was restarted, and a notification with **Turn off** shows it. Android lets a phone on its battery sleep; for that
+time the computer shows it as away, and what it does goes on afterwards. The phone uses the keys of the computer for this, and its
+own KT beside it keeps its own. Only one computer at a time. Whoever may use KT on that computer can then run commands on the
+phone, in the folder of the app. The sessions and keys of the phone's own KT lie there too; other apps and their data stay out of
+reach, but what Android lets KT use, such as the position, does not.
+
+**The phone wakes a creature.** Charging, unplugging, the touch of an NFC tag, and arriving at or leaving a place are told to every KT the
+app has opened, and wake the [creatures](creatures.md) and [Gems](gems.md) that wait for it.
+
+- **NFC tags (experimental)**: Settings → **Phone and remote** → **Write an NFC tag** puts a name on a tag that can be written, for
+  example an NTAG213 sticker. Touch it with the unlocked phone. It can open a conversation too. Only the name is on the tag, so
+  another phone with the app may use the same one.
+- **Places (experimental)**: at the place itself, Settings → **Phone and remote** → **Name this place** gives it a name and a circle
+  of 100 m to 1 km. Android has to allow the position **all the time**, and creatures on this phone that run code can then read it too. It comes some minutes late, on a phone without Google's
+  services up to half an hour, and a place you only pass may not be noticed. Only the name goes to KT; the position stays on
+  the phone.
+- **Charging** is told at once while a KT runs on the phone or the phone works for a computer, otherwise some minutes later:
+  Android starts the app for it when it likes. Unplugging within those minutes is not noticed then.
+- What cannot be told within an hour is dropped.
+
 ### On the home screen
 
 Add KT to the home screen of the phone or tablet, and it opens without the bars of the browser:
@@ -104,9 +148,9 @@ one after each opening, and the icon would lead nowhere.
 A phone can tell you that a creature waits for your answer, that a turn you asked for has ended,
 what your [Gems](gems.md#how-it-tells-you) found out, or that somebody [gave you a copy](give-a-copy.md), while the page is closed and the phone is locked. On that phone open Settings → **Notifications**
 and switch on **Also when KT is closed**; **Try it** sends one at once. A tap opens the question. **When an answer is finished**, **When a Gems has a result**
-and, on a server with other accounts, **When somebody gives you a copy** can be switched off by themselves. You answer in KT, not on the notification.
+and, on a server with other accounts, **When somebody gives you a copy** can be switched off by themselves. In a browser you answer in KT, in the [Android app](#the-android-app) on the notification itself.
 
-- The page needs an `https` address: your own domain at Cloudflare, ngrok, or a proxy of your own.
+- The Android app needs no `https`: it works with every address, also in the home network. In a browser the page needs an `https` address: your own domain at Cloudflare, ngrok, or a proxy of your own.
   The browser on the computer KT runs on needs none. The home network has no `https`, so a phone that comes in there gets no
   notifications, and the page says so. A temporary address works until it is opened again, then a tap leads nowhere.
 - On an iPhone or iPad (iOS 16.4 or later) it works only for KT [on the home screen](#on-the-home-screen):
@@ -121,7 +165,8 @@ and, on a server with other accounts, **When somebody gives you a copy** can be 
 
 **What others get to see.** KT sends to no push service before you switched this on. From then on each
 notification goes through the push service of the browser's maker: Google for Chrome, Mozilla for Firefox,
-Apple for Safari, Microsoft for Edge. It sees the internet address of your computer, which subscription a message is for, when it was sent
+Apple for Safari, Microsoft for Edge. For the Android app that is Google too; on a phone without Google's services an app
+for UnifiedPush such as [ntfy](https://ntfy.sh) does it, once it is installed. From the KT on the phone itself nothing leaves the phone. The service sees the internet address of your computer, which subscription a message is for, when it was sent
 and roughly how long it is. It cannot read the text: that is encrypted for your browser (Web Push, RFC 8291).
 As the sender KT names the address of its project, nothing of you. KT keeps its key and the list
 of devices in the folder `push` of the [config folder](settings.md).

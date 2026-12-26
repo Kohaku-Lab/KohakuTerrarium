@@ -2,10 +2,12 @@ import { effectScope, onBeforeUnmount, watch } from "vue"
 
 import { answerText, startsTurn } from "@/features/chat/message/answers"
 import { isOpenPrompt } from "@/features/questions/open"
+import { talksWith } from "@/features/voice/conversation/talking"
 import { awaitedIn, takeStopped } from "@/features/voice/reading/awaited"
 import { whatIsRead } from "@/features/voice/prefs"
 import { readAloud, stopReading } from "@/features/voice/reading/reader"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { useReadWhileWritten } from "@/features/session/chat/useReadWhileWritten"
 import { approvalOf } from "@/state/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -36,6 +38,7 @@ function follow(chat, t) {
   const nameOf = (tab) => creatureNameFor(tab, chat._rootSourceName)
   const rowsOf = (tab) => chat.messagesByTab?.[tab] || []
   const working = (tab) => !!chat.processingByTab?.[tab]
+  const { catchUp } = useReadWhileWritten(chat, { rowsOf, working, nameOf })
 
   watch(
     () =>
@@ -45,6 +48,7 @@ function follow(chat, t) {
     (now, before) => {
       const still = new Set(now.split("\n"))
       for (const tab of before.split("\n").filter((one) => one && !still.has(one))) {
+        if (talksWith(chat, tab)) continue
         const isStopped = takeStopped(chat, tab)
         // What was said while it worked is still to be answered.
         const waits = !isStopped && awaited.has(tab) && chat.queuedMessagesByTab?.[tab]?.length
@@ -65,7 +69,7 @@ function follow(chat, t) {
   )
   const asked = () =>
     Object.keys(chat.messagesByTab || {})
-      .filter(wanted)
+      .filter((tab) => wanted(tab) || talksWith(chat, tab))
       .flatMap((tab) =>
         rowsOf(tab)
           .slice(-NEWEST)
@@ -74,6 +78,8 @@ function follow(chat, t) {
       )
   const told = new Set(asked().map(({ row }) => row.id))
   watch(asked, (open) => {
+    // What leads to a question comes before it.
+    if (open.some(({ row }) => !told.has(row.id))) catchUp()
     for (const { tab, row } of open) {
       if (told.has(row.id)) continue
       told.add(row.id)

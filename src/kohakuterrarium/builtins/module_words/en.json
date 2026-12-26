@@ -242,6 +242,7 @@
   "settings.moduleInfo.subagent.memory_read": "Finds what the creature wrote down earlier in its memory folder.",
   "settings.moduleInfo.subagent.memory_write": "Writes what is worth keeping into the memory folder of the creature, for later sessions.",
   "settings.moduleInfo.subagent.summarize": "Makes an orderly summary of a long conversation or document.",
+  "settings.moduleInfo.tool.add_happening": "Wakes itself when something happens on your phone, for example when it begins to charge.",
   "settings.moduleInfo.tool.add_schedule": "Wakes itself by the clock: daily, hourly, every few minutes or on certain days.",
   "settings.moduleInfo.tool.add_timer": "Wakes itself again and again, every so many seconds.",
   "settings.moduleInfo.tool.adjust_view": "Lists the views in your window or proposes a change, which you apply or not.",

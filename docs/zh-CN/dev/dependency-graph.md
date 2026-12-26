@@ -54,6 +54,8 @@ tags:
 
 `core/__init__.py` 用模块级的 `__getattr__` 做公共导出的延迟加载。函数内导入要在 dep-graph 的 allowlist 里说明理由，绝不能拿它来绕开导入环。某个模块只在一条执行路径上需要很重的东西时，在文件顶部用 `deferred("package.module:name")`（`utils/deferred.py`）指名那个函数：第一次调用时才导入，而依赖图和环检查照样看得到这条边。
 
+好几个线程同时需要这样的模块时，一次只由一个线程来导入。模块名要到 KT 运行时才能拼出来的情况，以及包里按需加载各部分的 `__getattr__`，请用同一个文件的 `import_module`，不要用 `importlib` 的：两个线程在同一刻分别导入包和它里面的模块，最后会出现 `_DeadlockError`。
+
 ## 工具：`scripts/dep_graph.py`
 
 静态 AST 分析器。它遍历 `src/kohakuterrarium/` 下的每个 `.py`，按 UTF-8 读取，解析 `import` / `from ... import`，把每条边归为：

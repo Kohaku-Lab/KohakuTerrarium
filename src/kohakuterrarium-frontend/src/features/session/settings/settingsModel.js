@@ -23,7 +23,7 @@ export const SETTINGS_GROUPS = [
       {
         id: "triggers",
         icon: "i-carbon-event",
-        keywords: ["timer", "schedule", "events", "check", "remind"],
+        keywords: ["timer", "schedule", "events", "check", "remind", "phone", "nfc"],
       },
       { id: "cost", icon: "i-carbon-currency-dollar", keywords: ["tokens", "usage", "price"] },
     ],

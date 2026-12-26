@@ -96,7 +96,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)"
     ),
-    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "Zeigen, was die Kreatur weckt, oder ihr zu festen Zeiten etwas sagen: every 30m <Text> | hourly 15 <Text> | daily 09:00 <Text> | remove <Nummer>",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | when charging: <text> | remove <number>": "Zeigen, was die Kreatur weckt, oder ihr zu festen Zeiten etwas sagen: every 30m <Text> | hourly 15 <Text> | daily 09:00 <Text> | when charging: <Text> | remove <Nummer>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "Nicht gesendete Nachrichten: auflisten, mit send [NUMBER] senden oder mit drop [NUMBER] verwerfen"
     ),
@@ -496,13 +496,24 @@ WORDS = {
     "every hour": "jede Stunde",
     "every {n} hours": "alle {n} Stunden",
     "{when}, only on {days}": "{when}, nur am {days}",
+    "when a phone begins to charge": "wenn ein Handy zu laden beginnt",
+    "when a phone is unplugged": "wenn ein Handy vom Strom genommen wird",
+    "when the tag “{name}” is touched": "wenn der Tag „{name}“ berührt wird",
+    "when any tag is touched": "wenn irgendein Tag berührt wird",
+    "when a phone arrives at “{name}”": "wenn ein Handy bei „{name}“ ankommt",
+    "when a phone arrives at a place": "wenn ein Handy an einem Ort ankommt",
+    "when a phone leaves “{name}”": "wenn ein Handy „{name}“ verlässt",
+    "when a phone leaves a place": "wenn ein Handy einen Ort verlässt",
+    "when {what} happens": "wenn {what} geschieht",
+    "{when}, between {start} and {end}": "{when}, zwischen {start} und {end}",
     "next {when}": "das nächste Mal {when}",
     "A time that comes while it works is left out.": "Eine Zeit, die kommt, während sie arbeitet, fällt aus.",
     "No timed check {which}; /triggers shows them": "Es gibt keine feste Zeit {which}; /triggers zeigt sie",
     "Removed: {what}": "Entfernt: {what}",
-    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <Text> | hourly 15 <Text> | daily 09:00 on mon,thu <Text> | remove <Nummer>",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | when charging: <text> | remove <number>": "/triggers every 30m <Text> | hourly 15 <Text> | daily 09:00 on mon,thu <Text> | when charging: <Text> | remove <Nummer>",
     "timer": "Timer",
     "schedule": "Zeitplan",
+    "happening": "Ereignis am Handy",
     "channel": "Kanal",
     "context change": "Kontextänderung",
     # /unsent

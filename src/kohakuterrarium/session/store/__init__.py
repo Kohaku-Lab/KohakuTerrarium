@@ -4,7 +4,7 @@ Leaf modules of this package are imported by modules that ``assembly`` itself
 depends on, so the package import must stay light.
 """
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {"SessionStore": "kohakuterrarium.session.store.assembly"}
 
@@ -15,7 +15,7 @@ def __getattr__(name: str):
     module_path = _EXPORTS.get(name)
     if module_path is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module(module_path), name)
+    value = getattr(import_module(module_path), name)
     globals()[name] = value
     return value
 

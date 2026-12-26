@@ -3,6 +3,7 @@
 import importlib
 import re
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,90 @@ def test_a_name_replaced_through_a_deferred_module_is_the_one_of_the_module(pack
         real = sys.modules["lazypkg.part"]
         assert real.add(1) == "replaced" and real.extra == 1
     assert part.add(1) == 1 and not hasattr(real, "extra")
+
+
+def in_threads(*calls) -> list[object]:
+    """What each call gives or raises, all begun at the same moment."""
+    gate, found = threading.Barrier(len(calls)), [None] * len(calls)
+
+    def run(place: int, call) -> None:
+        gate.wait(10)
+        try:
+            found[place] = call()
+        except Exception as error:  # noqa: BLE001 - what the test looks at
+            found[place] = error
+
+    workers = [
+        threading.Thread(target=run, args=one, daemon=True) for one in enumerate(calls)
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(20)
+    assert not any(worker.is_alive() for worker in workers), "they wait for each other"
+    return found
+
+
+def test_a_package_and_a_module_of_it_are_loaded_by_two_threads_at_once(
+    tmp_path, monkeypatch
+):
+    packages = [f"atonce{n}" for n in range(60)]
+    for name in packages:
+        root = tmp_path / name
+        root.mkdir()
+        parts = [f"from {name}.part{n} import part{n}\n" for n in range(6)]
+        (root / "__init__.py").write_text("".join(parts), encoding="utf-8")
+        for n in range(6):
+            (root / f"part{n}.py").write_text(f"part{n} = {n}\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    before = sys.getswitchinterval()
+    # Threads change often enough that some of the pairs meet half-way.
+    sys.setswitchinterval(1e-6)
+    try:
+        found = [
+            in_threads(
+                lambda: load(f"{name}:part5"), lambda: load(f"{name}.part2:part2")
+            )
+            for name in packages
+        ]
+    finally:
+        sys.setswitchinterval(before)
+    assert found == [[5, 2]] * len(packages)
+
+
+def test_a_module_that_loads_a_deferred_name_while_it_is_imported(
+    tmp_path, monkeypatch
+):
+    """An ordinary import has begun a module, which asks for a deferred name while another
+    thread that loads one needs that very module: neither waits for the other for ever.
+    """
+    (tmp_path / "ordinary.py").write_text(
+        "import meeting\n"
+        "from kohakuterrarium.utils.deferred import load\n"
+        "meeting.begun.set()\n"
+        "assert meeting.loading.wait(10)\n"
+        "leaf = load('leaf:leaf')\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "needs_it.py").write_text(
+        "import meeting\nmeeting.loading.set()\nfrom ordinary import leaf\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "leaf.py").write_text("leaf = 7\n", encoding="utf-8")
+    (tmp_path / "meeting.py").write_text(
+        "import threading\nbegun, loading = threading.Event(), threading.Event()\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    meeting = importlib.import_module("meeting")
+
+    def by_name():
+        assert meeting.begun.wait(10)
+        return load("needs_it:leaf")
+
+    found = in_threads(lambda: importlib.import_module("ordinary").leaf, by_name)
+    assert found == [7, 7]
 
 
 def test_load_reaches_into_a_class(package):

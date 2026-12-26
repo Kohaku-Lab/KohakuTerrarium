@@ -1,7 +1,5 @@
 """Expose built-in tool classes lazily and preserve the public catalog API."""
 
-import importlib
-
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.builtins.tool_catalog import (
     get_builtin_tool,
@@ -9,6 +7,7 @@ from kohakuterrarium.builtins.tool_catalog import (
     list_builtin_tools,
     register_builtin,
 )
+from kohakuterrarium.utils.deferred import import_module
 
 _EXPORTS = {exported: module for module, exported in TOOL_MODULES.values()}
 __all__ = [
@@ -24,7 +23,7 @@ def __getattr__(name: str):
     module = _EXPORTS.get(name)
     if module is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(importlib.import_module("kohakuterrarium." + module), name)
+    value = getattr(import_module("kohakuterrarium." + module), name)
     globals()[name] = value
     return value
 

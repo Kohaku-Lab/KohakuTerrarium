@@ -1,6 +1,6 @@
 """Lazily expose built-in sub-agent configurations and catalog helpers."""
 
-import importlib
+from kohakuterrarium.utils.deferred import import_module
 
 _SUBAGENT_EXPORTS = {
     "BUILTIN_SUBAGENTS": "kohakuterrarium.builtins.subagent_catalog",
@@ -22,7 +22,7 @@ def __getattr__(name: str):
     module_name = _SUBAGENT_EXPORTS.get(name)
     if module_name is None:
         raise AttributeError(name)
-    module = importlib.import_module(module_name)
+    module = import_module(module_name)
     value = getattr(module, name)
     globals()[name] = value
     return value

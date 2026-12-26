@@ -25,7 +25,7 @@ import KSelect from "@/design/form/KSelect.vue"
 import WakingTime from "@/features/triggers/WakingTime.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One timer or schedule of `triggers:`: when it is, and what the creature is told then. */
+/** One timer, schedule or happening of `triggers:`: when it is, and what the creature is told then. */
 const props = defineProps({ trigger: { type: Object, required: true } })
 const emit = defineEmits(["update", "remove", "done"])
 

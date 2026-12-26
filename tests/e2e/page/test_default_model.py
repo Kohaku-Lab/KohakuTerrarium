@@ -28,7 +28,7 @@ EFFORTS = {
 }
 
 # The options of a model that are seen on the button of the model menu.
-OPTIONS_SHOWN = """(pill) => [...pill.querySelectorAll('.model-pill-options')]
+OPTIONS_SHOWN = """(pill) => [...pill.querySelectorAll('.model-pill-options, .model-pill-options-short')]
     .filter((one) => one.getClientRects().length)
     .map((one) => one.textContent.trim()).join()"""
 NAME_CUT = """(pill) => [...pill.querySelectorAll('[data-test=model-pill-name] span')]
@@ -111,9 +111,13 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         choose("medium").get_by_role("button", name="Switch", exact=True).click()
         menu.wait_for(state="hidden", timeout=SHOWN)
         is_default("acme/think@context=32k,reasoning=low")
-        # In a narrow row the options give way, the name of the model does not.
+        # In a narrow row first the titles of the options give way, then the options; the name of the model does not.
         pill = page.locator("[data-test=v2-composer-model] .model-pill")
-        for width, options in ((700, "Reasoning medium · Context 32k"), (250, "")):
+        for width, options in (
+            (760, "Reasoning medium · Context 32k"),
+            (700, "medium · 32k"),
+            (250, ""),
+        ):
             page.locator("[data-test=v2-chat-column-host]:visible").evaluate(
                 "(e, width) => Object.assign(e.style, {flex: 'none', width})",
                 f"{width}px",

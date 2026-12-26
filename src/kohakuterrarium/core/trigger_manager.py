@@ -43,7 +43,7 @@ class TriggerInfo:
     created_at: datetime
 
 
-def _goes_by_clock(trigger: Any) -> bool:
+def _wakes_by_itself(trigger: Any) -> bool:
     event_at = getattr(trigger, "event_at", None)
     return callable(event_at) and event_at(time.time()) is not None
 
@@ -322,6 +322,10 @@ class TriggerManager:
         """The registered triggers themselves, also paused ones."""
         return [*self._triggers.values()]
 
+    def by_id(self) -> "list[tuple[str, BaseTrigger]]":
+        """The same, each with its id."""
+        return [*self._triggers.items()]
+
     def list(self) -> list[TriggerInfo]:
         """List all active triggers."""
         return [
@@ -349,22 +353,27 @@ class TriggerManager:
     def next_at(self, trigger: BaseTrigger) -> float | None:
         """When ``trigger`` wakes the creature next; None where no clock does."""
         told = getattr(trigger, "next_at", None)
-        rests = self.clock_rests and _goes_by_clock(trigger)
+        rests = self.clock_rests and _wakes_by_itself(trigger)
         return told() if callable(told) and not rests else None
 
     def clock_times(self) -> dict[str, float]:
         """When each trigger that goes by a clock is due, also while the clock rests."""
-        clocks = [(k, one) for k, one in self._triggers.items() if _goes_by_clock(one)]
+        clocks = [
+            (k, one) for k, one in self._triggers.items() if _wakes_by_itself(one)
+        ]
         times = {key: one.next_at() for key, one in clocks}
         return {key: at for key, at in times.items() if at is not None}
 
     def fire(self, trigger_id: str) -> None:
         """Send now what the clock of a trigger would send when it is due.
 
-        Raises :class:`KeyError` for one that is not there or has no clock.
+        Raises :class:`KeyError` for one that is not there or that only something
+        outside KT can fire.
         """
         trigger = self._triggers[trigger_id]
-        event = trigger.event_at(self.clock_times()[trigger_id])
+        if not _wakes_by_itself(trigger):
+            raise KeyError(trigger_id)
+        event = trigger.event_at(trigger.next_at() or time.time())
         logger.info("Trigger fired by hand", trigger_id=trigger_id)
         self._post_firing(trigger_id, event)
 
@@ -448,7 +457,7 @@ class TriggerManager:
                 asyncio.get_running_loop().call_soon(waited.append, True)
                 event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
-                if event and self.clock_rests and _goes_by_clock(trigger):
+                if event and self.clock_rests and _wakes_by_itself(trigger):
                     continue
                 if event and getattr(trigger, "skip_busy", False):
                     if self._running_turn() is not None:
@@ -516,7 +525,8 @@ class TriggerManager:
         """Say above a trigger's own prompt that nobody typed it, and what fired."""
         prompt = getattr(self._triggers.get(trigger_id), "prompt", None)
         if prompt and event.prompt_override == prompt:
-            event.prompt_override = f"[Trigger {trigger_id} fired]\n{prompt}"
+            by = f": {event.context['fired_by']}" if "fired_by" in event.context else ""
+            event.prompt_override = f"[Trigger {trigger_id} fired{by}]\n{prompt}"
 
     def post_unread(self, trigger_id: str, events: Iterable[Any]) -> None:
         """Queue events that a trigger had received when it was taken away."""

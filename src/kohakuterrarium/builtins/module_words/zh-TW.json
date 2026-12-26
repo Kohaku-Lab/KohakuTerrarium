@@ -293,6 +293,7 @@
   "settings.moduleInfo.plugin.browser.standing.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
   "settings.moduleInfo.plugin.browser.standing.never": "這種電腦沒有可用的瀏覽器。",
   "settings.moduleInfo.plugin.computer.standing.closed": "還沒有開啟任何可供它使用的電腦。",
+  "settings.moduleInfo.tool.add_happening": "手機上發生某件事時叫醒自己，例如開始充電。",
   "settings.moduleInfo.tool.add_schedule": "照時鐘叫醒自己：每天、每小時、每幾分鐘，或只在某幾天。",
   "settings.moduleInfo.tool.add_timer": "每隔幾秒叫醒自己一次，反覆去看同一件事。",
   "settings.moduleInfo.tool.watch_channel": "頻道有新訊息時叫醒自己。"

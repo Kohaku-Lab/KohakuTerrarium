@@ -1,3 +1,4 @@
+import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { registryAPI } from "@/platform/api/api"
@@ -24,7 +25,10 @@ export const useNewerPackagesStore = defineStore("newerPackages", {
       if (this.updating) return
       this.updating = true
       try {
-        const told = await loadPart(() => import("@/features/catalog/newer/updateTold"))
+        const told = await loadPart(() => import("@/features/catalog/newer/updateTold")).catch(
+          () => null,
+        )
+        if (!told) return ElMessage.error(t("update.partFailed"))
         try {
           if (name) told.tellUpdated(t, name, await registryAPI.update(name))
           else told.tellUpdatedAll(t, await registryAPI.updateAll())

@@ -19,6 +19,8 @@ from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.llm.profiles.resolve import save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.looks import own_looks
 from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol, NotNow
 from kohakuterrarium.session.occupancy.registry import (
@@ -33,6 +35,7 @@ from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.gems.ops import month, used
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
+from kohakuterrarium.studio.identity.llm.voice import add_model, change_model
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -63,6 +66,7 @@ from tests.helpers.managers.gem_life import (
     new_life,
 )
 from tests.helpers.sessions.old_sessions import start_in_old_format
+from tests.helpers.models.voice_server import speech, voice_server
 from tests.helpers.packages.stickers import HUG, TIRED, write_pack
 
 pytestmark = pytest.mark.timeout(180)
@@ -795,6 +799,7 @@ class TestGemsIntegration:
         await until(lambda: line("#work", "Ruby: Bring coffee."))
 
         await self._emoji(life, minds, chat)
+        await self._voice_messages(life, minds, chat)
         await self._stickers(life, minds, chat)
         await self._other_ways(life, minds, install_drum())
 
@@ -920,6 +925,47 @@ class TestGemsIntegration:
             chat.pictures["wave"],
             "png",
         )
+
+    async def _voice_messages(self, life: Life, minds: Minds, chat: FakeChat) -> None:
+        """What is said in one is given in words to a model that does not hear."""
+        door, clock = life.ruby.places.door, life.clock
+
+        async def hears(text: str = "", **files: bytes) -> str:
+            minds.gem = ["Heard."]
+            named = {name.replace("_", "."): content for name, content in files.items()}
+            chat.write("dm", "ann", text, at=clock.now(), files=named)
+            await until(lambda: door.record.heard)
+            await life.pass_time(10)
+            await until(lambda: not door.record.heard)
+            return minds.read[-1]
+
+        # Without a model for speech it stays the file it is.
+        assert "note.wav" in (said := await hears(note_wav=speech()))
+        assert "written down by KT" not in said
+        with voice_server() as service:
+            service.texts = ["water the fern"]
+            ear = LLMBackend("house", "openai", f"{service.url}/v1")
+            save_backend(ear)
+            save_api_key("house", "k")
+            add_model("house", "ear-1")
+            change_model("house/ear-1")
+            said = await hears(note_wav=speech())
+            assert "written down by KT:] water the fern" in said
+            assert "Ruby" in service.asked[-1].said["prompt"][0]
+            # QQ has understood it already; a text is no voice message.
+            asked = len(service.asked)
+            assert "written down" not in await hears("feed it", note_wav=speech())
+            assert "written down" not in await hears(list_txt=b"fern")
+            assert len(service.asked) == asked
+            # In a group too.
+            minds.gem = ["Nothing to say."]
+            files = {"voice.wav": speech()}
+            chat.write("#work", "ann", "", at=clock.now(), to_bot=True, files=files)
+            await until(lambda: door.record.heard)
+            await life.pass_time(10)
+            await life.settled()
+            assert "written down by KT:] water the fern" in minds.read[-1]
+            change_model("")
 
     async def _stickers(self, life: Life, minds: Minds, chat: FakeChat) -> None:
         """With a pack it may name a mood, and people see the picture for it."""

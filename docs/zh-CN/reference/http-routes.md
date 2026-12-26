@@ -140,9 +140,9 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/triggers` | Give a running creature a timed check of the user's own. | `{prompt*, every_minutes, hourly_at, daily_at, what, which, between, days}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Take one of its times from a creature, also one it or its config set. |  |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, days}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/triggers/{trigger_id}` | Give one of its times another time or text; it keeps its name. | `{prompt*, every_minutes, hourly_at, daily_at, what, which, between, days}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/undone` | The places of the creature's changes that are taken back now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
@@ -231,6 +231,7 @@ tags:
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
 | `GET /api/sessions/{session_name}/questions/since` | By the id of an open proposal `{"in": branch}` or `{"gone": name}`. |  |
+| `POST /api/sessions/{session_name}/questions/{question}/answer` | Answer an open question from where its session is not shown; one that sleeps is resumed for it. | `{action*, values, ts*}` |
 | `POST /api/sessions/{session_name}/questions/{question}/decline` | End an open question with "no, or not now"; a session that sleeps is not started. |  |
 | `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
@@ -667,9 +668,10 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
-| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, preview, was}` |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, given, works, preview, answers, was}` |
 | `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
 | `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+| `GET /api/push/now` | What waits, what goes on and what the Gems found, in short, see `~kohakuterrarium.api.push.at_a_glance.at_a_glance`. |  |
 
 ## 机器
 
@@ -896,6 +898,13 @@ tags:
 | `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
+
+## `/api/happenings`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/happenings` |  |  |
+| `POST /api/happenings` | Wake who waits for it. | `{source*, what*, which, at}` |
 
 ## `/api/lessons`
 

@@ -34,7 +34,7 @@ def triggers_of(entry: "Entry") -> list[dict[str, Any]]:
 
 
 def trigger_rows(entry: "Entry") -> list[Row]:
-    """One row for each trigger; those that go by a clock can be changed."""
+    """One row for each trigger; times and happenings can be changed."""
     rows = []
     for one in triggers_of(entry):
         name = trigger_name(one["trigger_id"], one["trigger_type"])
@@ -103,8 +103,8 @@ async def _form(
                 "value": when or "every 30m",
                 "hint": say(
                     "every 30m, every 2h, hourly 15, daily 09:00; on some days: "
-                    "daily 09:00 on mon,thu. A time that comes while it works is left "
-                    "out, but not one of a day"
+                    "daily 09:00 on mon,thu; on a phone: when charging, when tag desk. "
+                    "A time that comes while it works is left out, but not one of a day"
                 ),
             },
             {

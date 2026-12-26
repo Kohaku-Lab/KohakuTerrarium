@@ -28,7 +28,7 @@ import KButton from "@/design/ActionButton.vue"
 import FoldSummary from "@/design/FoldSummary.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { programsOfApp } from "@/platform/device/phoneApp"
+import { programsOfApp } from "@/platform/device/phoneHands"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The programs of others in the KT app of a phone: their licences, and where their source is. Nothing elsewhere. */

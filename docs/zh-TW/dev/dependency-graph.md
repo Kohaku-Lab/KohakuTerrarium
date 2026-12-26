@@ -54,6 +54,8 @@ tags:
 
 `core/__init__.py` 使用模組層級的 `__getattr__` 做延遲的公開匯出。函式內匯入要在 dep-graph allowlist 說明理由，而不是用來繞過循環。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。
 
+好幾個 thread 同時需要這樣的模組時，一次只由一個 thread 來 import。模組名稱要到 KT 執行時才組得出來的情況，以及套件裡按需載入各部分的 `__getattr__`，請用同一個檔案的 `import_module`，不要用 `importlib` 的：兩個 thread 在同一刻分別 import 套件和它裡面的模組，最後會出現 `_DeadlockError`。
+
 ## 工具：`scripts/dep_graph.py`
 
 靜態 AST 分析器。會以 UTF-8 讀取並走訪 `src/kohakuterrarium/` 下每個 `.py`，解析 `import` / `from ... import`，並把每條邊分類為：

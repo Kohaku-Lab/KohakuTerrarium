@@ -1,11 +1,14 @@
 """Discovered resource directories remain anchored after working-directory changes."""
 
+import re
 from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.hosting.on_phone.installed import SKILLS
 from kohakuterrarium.skills.discovery import discover_skills, load_skill_from_path
 from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.skills.settings import APP_SKILLS
 
 
 @pytest.mark.parametrize(
@@ -90,3 +93,26 @@ def test_the_words_behind_a_skill_stand_in_their_places(tmp_path, body, typed, r
     skill = Skill("one", "", body, base_dir=tmp_path, arguments=["place"])
     said = skill.render_body(typed).rpartition("\n\n")[2]
     assert said == read.replace("{folder}", tmp_path.as_posix())
+
+
+def test_an_app_brings_a_skill_that_one_of_the_user_replaces(tmp_path, monkeypatch):
+    """What the phone can do reaches every creature there, without being asked for."""
+    home = tmp_path / "home"
+    here = {"cwd": tmp_path, "home": home}
+    monkeypatch.delenv(APP_SKILLS, raising=False)
+    assert "android" not in {skill.name for skill in discover_skills(**here)}
+    monkeypatch.setenv(APP_SKILLS, str(SKILLS))
+    (skill,) = discover_skills(**here)
+    assert (skill.name, skill.enabled) == ("android", True)
+    own = home / ".kohakuterrarium/skills/android/SKILL.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("---\nname: android\n---\nMine.\n", encoding="utf-8")
+    assert discover_skills(**here)[-1].body.strip() == "Mine."
+
+
+def test_the_code_a_phone_skill_shows_is_python():
+    body = load_skill_from_path(SKILLS / "android/SKILL.md", origin="app").body
+    blocks = re.findall(r"```python\n(.*?)```", body, re.S)
+    assert blocks
+    for block in blocks:
+        compile(block, "SKILL.md", "exec")

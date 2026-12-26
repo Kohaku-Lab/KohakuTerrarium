@@ -247,14 +247,14 @@ class Loading(Placed):
         }
 
     async def wake(self, trigger_id: str, creature: str = "") -> None:
-        """Send the trial what that timer or schedule sends when it is due."""
+        """Send the trial what that trigger sends when its time or happening comes."""
         await self.open(TRIAL)
         trial = self.member((await self.record()).trial, creature)
         try:
             trial.agent.trigger_manager.fire(trigger_id)
         except KeyError as exc:
             raise InvalidRequestError(
-                f"The creature on trial has no timer or schedule {trigger_id!r}"
+                f"The creature on trial has no time or happening {trigger_id!r}"
             ) from exc
 
     # ── ending them ──────────────────────────────────────────────

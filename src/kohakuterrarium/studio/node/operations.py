@@ -109,6 +109,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.check_link",
             "gems.create",
             "gems.diary",
+            "gems.happened",
             "gems.list",
             "gems.open",
             "gems.options",

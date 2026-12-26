@@ -6,6 +6,8 @@ const KINDS = {
   TimerTrigger: "timer",
   schedule: "schedule",
   SchedulerTrigger: "schedule",
+  happening: "happening",
+  HappeningTrigger: "happening",
   channel: "channel",
   ChannelTrigger: "channel",
   context: "context",

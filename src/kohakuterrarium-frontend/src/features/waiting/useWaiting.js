@@ -306,9 +306,13 @@ function create() {
     else void tabs.openSurface(sessionId, "chat")
   }
 
-  /** Whether the question `id` of this session is known to wait no more. */
-  function isOver(id, sessionId) {
-    const known = sessionId.startsWith("symbiont:") ? symbionts.loaded : conversations.asked
+  /**
+   * Whether the question `id` of this session is known to wait no more. A list from before
+   * `toldAt`, when its notification came, does not say so.
+   */
+  function isOver(id, sessionId, toldAt = 0) {
+    const from = sessionId.startsWith("symbiont:") ? symbionts : conversations
+    const known = (from.loaded || from.asked) && (!toldAt || toldAt + FETCH_MS < from.readAt)
     // Of some sessions only one question is known, or that there is one.
     const maybe = (one) =>
       [one.sessionId, one.scope].includes(sessionId) &&

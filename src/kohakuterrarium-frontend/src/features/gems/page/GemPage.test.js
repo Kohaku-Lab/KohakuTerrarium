@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils"
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils"
 import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -22,6 +22,7 @@ import { useConversationsStore } from "@/state/sessions/conversations"
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import api from "@/platform/api/api"
 
 const HOUR = 3600
 const wake = (seq, ago, more = {}) => ({
@@ -439,6 +440,38 @@ it("offers the time of this device to a Gems with another clock", async () => {
   await part("gem-use-clock").trigger("click")
   await part("gem-save").trigger("click")
   expect(gems.change.mock.calls[0][1].settings.timezone).toBe(here)
+})
+
+it("keeps what on the phone wakes a Gems beside its times", async () => {
+  const known = [
+    { what: "tag", which: "door" },
+    { what: "left", which: "home" },
+    { what: "charging", which: "" },
+  ]
+  const asked = vi.spyOn(api, "get").mockImplementation(async (path) => ({
+    data: path === "/happenings" ? { happenings: known } : [],
+  }))
+  const row = gemRow()
+  gems.get.mockResolvedValue({
+    ...row,
+    settings: { ...row.settings, wakes_on: [{ what: "unplugged" }] },
+  })
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  await part("gem-add-happening").trigger("click")
+  await flushPromises()
+  // The fields are in a layer over the page.
+  const over = (name) => new DOMWrapper(document.querySelector(`[data-test=${name}]`))
+  await over("raise-schedule-kind").find("select").setValue("tag")
+  await flushPromises()
+  const offered = [...document.querySelectorAll("datalist option")].map((one) => one.value)
+  expect(offered).toEqual(["door"])
+  await over("raise-tag").setValue("desk")
+  await part("gem-happening-remove-0").trigger("click")
+  await part("gem-save").trigger("click")
+  expect(gems.change.mock.calls[0][1].settings.wakes_on).toEqual([{ what: "tag", which: "desk" }])
+  asked.mockRestore()
 })
 
 it("begins at the chat apps once when the setup asked for one", async () => {

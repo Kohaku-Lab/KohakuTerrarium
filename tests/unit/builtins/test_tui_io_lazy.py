@@ -20,7 +20,7 @@ def test_the_catalogs_do_not_load_textual():
 
 def test_one_that_replaces_it_during_its_load_stays(monkeypatch):
     entered, release = threading.Event(), threading.Event()
-    load = inputs.importlib.import_module
+    load = inputs.import_module
 
     class Other:
         pass
@@ -32,7 +32,7 @@ def test_one_that_replaces_it_during_its_load_stays(monkeypatch):
 
     monkeypatch.setitem(inputs._BUILTIN_INPUTS, "tui", None)
     monkeypatch.delitem(inputs._BUILTIN_INPUTS, "tui")
-    monkeypatch.setattr(inputs.importlib, "import_module", import_module)
+    monkeypatch.setattr(inputs, "import_module", import_module)
     worker = threading.Thread(target=lambda: inputs.get_builtin_input("tui"))
     worker.start()
     entered.wait(10)

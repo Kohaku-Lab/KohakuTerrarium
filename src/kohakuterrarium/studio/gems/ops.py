@@ -21,6 +21,7 @@ from kohakuterrarium.studio.gems.uses import a_month, its_own
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
 from kohakuterrarium.studio.usage.report import DAYS
 from kohakuterrarium.studio.usage.spent import Sum
+from kohakuterrarium.utils.timing.happenings import Happening
 
 hosts = Hosts("gems", GemHost)
 
@@ -46,6 +47,14 @@ def _gem_op(name: str) -> Callable[[Operation], Operation]:
 async def rows(host: GemHost) -> list[dict[str, Any]]:
     rows = [view.row(gem) for gem in host.living()]
     return rows + [view.elsewhere_row(gem) for gem in host.elsewhere()]
+
+
+@hosts.op("happened")
+async def happened(host: GemHost, *, happening: dict[str, Any]) -> list[dict[str, str]]:
+    """Tell all of them; ``{id, name}`` of those it wakes."""
+    told = Happening(**happening)
+    woken = [living.gem for living in host.living() if living.happened(told)]
+    return [{"id": gem.id, "name": gem.name} for gem in woken]
 
 
 @hosts.op("options")

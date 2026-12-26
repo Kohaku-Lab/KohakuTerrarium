@@ -26,7 +26,7 @@ from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
-from kohakuterrarium.studio.manage.clock import minute
+from kohakuterrarium.studio.manage.clock import minute, next_at
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.know.settings.show import visible
@@ -316,8 +316,8 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
         lines += [
-            f"Wakes {one['when']} by itself as long as it runs ({one['id']}), next "
-            f"{minute(one['at'])}: {cut(one['prompt'])}"
+            f"Wakes {one['when']} by itself as long as it runs ({one['id']})"
+            f"{next_at(one['at'])}: {cut(one['prompt'])}"
             for one in member.times
         ]
         said = await member.timed_exchanges(last)

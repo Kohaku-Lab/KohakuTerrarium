@@ -1,0 +1,49 @@
+# The Java libraries of others in the app, whose licences it shows beside those of its
+# programs. ``name`` is the one in ``build_gradle_dependencies`` of pyproject.toml, which has
+# the version; ``postcreate.py`` stops when one is missing here. ``text`` is a file beside this
+# one, or the words themselves with ``says``.
+
+[[library]]
+name = "com.google.android.material:material"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "androidx.appcompat:appcompat"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "androidx.constraintlayout:constraintlayout"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "androidx.swiperefreshlayout:swiperefreshlayout"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "androidx.webkit:webkit"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "org.unifiedpush.android:connector"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "org.unifiedpush.android:embedded-fcm-distributor"
+licence = "Apache-2.0"
+text = "Apache-2.0.txt"
+
+[[library]]
+name = "com.google.android.gms:play-services-code-scanner"
+licence = "Google APIs Terms of Service"
+says = "Google's own, not open source: https://developers.google.com/ml-kit/terms"
+
+[[library]]
+name = "com.google.android.gms:play-services-location"
+licence = "Android Software Development Kit License"
+says = "Google's own, not open source: https://developer.android.com/studio/terms.html"

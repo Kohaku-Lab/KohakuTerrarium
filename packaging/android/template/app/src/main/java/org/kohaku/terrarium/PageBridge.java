@@ -30,7 +30,7 @@ final class PageBridge {
         + "  for (const name of ['saveBegin', 'savePart', 'saveEnd'])"
         + "    bridge[name] = (...given) => files[name](...given);"
         + "  for (const name of ['place', 'nameComputer', 'forgetComputer', 'ground',"
-        + "                      'saveUrl', 'licences', 'ackConnectUri'])"
+        + "                      'saveUrl', 'licences', 'ackConnectUri', 'hand'])"
         + "    bridge[name] = (...given) => app[name]('%3$s', ...given);"
         + "  window.%1$s = bridge;"
         + "})()";

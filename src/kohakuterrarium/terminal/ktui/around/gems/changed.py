@@ -56,6 +56,7 @@ LABELS = {
     "gems.creature": "Made from",
     "gems.rhythm": "Rhythm",
     "gems.slots": "Fixed times",
+    "gems.wakes_on": "What happens on your phone",
     "gems.own_ideas": "Changes it thought of itself",
     "gems.compact_at": "Length of its conversation",
     "gems.stickers": "Stickers",

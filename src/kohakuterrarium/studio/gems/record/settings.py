@@ -6,6 +6,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.utils.timing.happenings import read_rule
 
 RHYTHMS = ("day", "patrol", "steady")
 IDEAS = ("branch", "in_place")
@@ -20,6 +21,8 @@ class GemSettings:
     rhythm: str = "day"
     # Own times of day; empty means those of the rhythm.
     slots: list[str] = field(default_factory=list)
+    # Rules of ``utils/timing/happenings.py``: what wakes it when it happens on a device.
+    wakes_on: list[dict[str, Any]] = field(default_factory=list)
     # IANA name; empty means the time zone of this computer.
     timezone: str = ""
     steady_minutes: float = 60
@@ -57,7 +60,7 @@ class GemSettings:
         settings = cls()
         for name, value in (saved if isinstance(saved, dict) else {}).items():
             if name in _CHECKS and _CHECKS[name](value):
-                setattr(settings, name, value)
+                setattr(settings, name, _kept(name, value))
         return settings
 
     def change(self, values: dict[str, Any]) -> None:
@@ -68,7 +71,18 @@ class GemSettings:
             if not _CHECKS[name](value):
                 raise InvalidRequestError(f"{value!r} does not fit {name!r}")
         for name, value in values.items():
-            setattr(self, name, value)
+            setattr(self, name, _kept(name, value))
+
+
+def _kept(name: str, value: Any) -> Any:
+    return [read_rule(rule) for rule in value] if name == "wakes_on" else value
+
+
+def _is_rule(value: Any) -> bool:
+    try:
+        return bool(read_rule(value))
+    except (AttributeError, ValueError):
+        return False
 
 
 def is_clock_time(value: Any) -> bool:
@@ -113,6 +127,7 @@ _YEAR_MINUTES = 366 * 24 * 60
 _CHECKS: dict[str, Callable[[Any], bool]] = {
     "rhythm": _one_of(RHYTHMS),
     "slots": _all(is_clock_time),
+    "wakes_on": _all(_is_rule),
     "timezone": _is_zone,
     "steady_minutes": _number(1, _YEAR_MINUTES),
     "own_ideas": _one_of(IDEAS),

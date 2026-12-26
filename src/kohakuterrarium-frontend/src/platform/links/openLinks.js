@@ -77,7 +77,7 @@ export function openExternal(url) {
 
 /**
  * Show a backend file without leaving the app. A native shell shows an image
- * in the in-app viewer and saves any other file; the system browser is not
+ * in the in-app viewer and saves any other file, also one the viewer did not load for; the system browser is not
  * used because it lacks the shell's session cookie. A browser opens a new tab.
  */
 export async function openBackendResource(url) {
@@ -86,8 +86,11 @@ export async function openBackendResource(url) {
     window.open(url, "_blank", "noopener,noreferrer")
     return
   }
-  if (isImageUrl(url)) (await loadPart(() => import("./imageLightbox.js"))).openImageLightbox(url)
-  else if (HAS_ENDING.test(url)) downloadUrl(url)
+  if (isImageUrl(url)) {
+    const viewer = await loadPart(() => import("./imageLightbox.js")).catch(() => null)
+    if (viewer) viewer.openImageLightbox(url)
+    else downloadUrl(url)
+  } else if (HAS_ENDING.test(url)) downloadUrl(url)
   // The server says the name that the address does not.
   else downloadUrl(url, "")
 }

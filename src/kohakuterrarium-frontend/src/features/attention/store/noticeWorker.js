@@ -1,8 +1,11 @@
 /**
  * Notifications through a service worker (`public/notices-sw.js`): the only ones a browser
  * on a phone shows, and the only ones while no page is open. The worker tells the page which
- * one was tapped, or opens the page anew when the phone had closed it.
+ * one was tapped, or opens the page anew when the phone had closed it. The app of a phone
+ * shows its own.
  */
+
+import { appHands } from "@/platform/device/phoneApp"
 
 const FILE = `${import.meta.env.BASE_URL}notices-sw.js`
 // Where a browser may still hold another worker of KT for notifications.
@@ -53,18 +56,25 @@ export async function showNotice(title, body, event) {
     body,
     icon,
     tag: id,
-    data: { id, scope, tab, page, asks },
+    data: { id, scope, tab, page, asks, at: Date.now() },
   })
 }
 
 async function closeThose(isMeant) {
+  if (appHands()) {
+    const { hand } = await import("@/platform/device/phoneHands")
+    const ids = (hand("shown").notices || []).filter(isMeant).map(({ id }) => id)
+    if (ids.length) hand("clear", { ids })
+    return
+  }
   const worker = await container()?.getRegistration?.()
   for (const notice of (await worker?.getNotifications?.()) || [])
     if (notice.data && isMeant(notice.data)) notice.close()
 }
 
 /** Take away the notifications of questions that are over, also those of an earlier page. */
-export const clearNotices = (isOver) => closeThose(({ asks, scope }) => asks && isOver(asks, scope))
+export const clearNotices = (isOver) =>
+  closeThose(({ asks, scope, at }) => asks && isOver(asks, scope, at))
 
 /** Take away the notifications of copies that somebody gave, but for the `unseen` ones. */
 export const clearGiven = (unseen) =>

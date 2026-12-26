@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.builtins.command_words.trigger import time_text
 from kohakuterrarium.terminal.ktui.around.gems.telling import when
 from kohakuterrarium.terminal.ktui.around.kt import named
 from kohakuterrarium.terminal.ktui.words import say
@@ -81,6 +82,8 @@ def _rule(item: dict[str, Any]) -> str:
     rule = item.get("wake")
     if not rule:
         return ""
+    if rule["kind"] == "happening":
+        return time_text(rule)
     if rule["kind"] == "once":
         return when(rule["at"])
     if known := _RULES.get(rule["kind"]):

@@ -7,7 +7,7 @@ from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem
-from kohakuterrarium.studio.gems.rhythm.plan import causes
+from kohakuterrarium.studio.gems.rhythm.plan import HAPPENED, causes
 from kohakuterrarium.studio.gems.talk.reasons import (
     ASKED,
     CHAT,
@@ -17,8 +17,9 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     trouble,
     why,
 )
-from kohakuterrarium.studio.gems.talk.kinds import TROUBLE, WORDS
+from kohakuterrarium.studio.gems.talk.kinds import TROUBLE, WHY, WORDS
 from kohakuterrarium.studio.gems.view import diary_entry
+from kohakuterrarium.utils.timing.happenings import Happening
 
 DAY = 86400.0
 
@@ -43,6 +44,14 @@ def test_every_reason_of_the_plan_has_a_kind(chosen):
 def test_a_reason_nobody_knows_keeps_its_words():
     assert why(ASKED) == {"kind": "asked", "text": ""}
     assert why("something else") == {"kind": "other", "text": "something else"}
+
+
+@pytest.mark.parametrize("what", ["charging", "unplugged", "tag", "arrived", "left"])
+def test_what_happened_on_the_phone_has_words_of_its_own(what):
+    named = "" if what in ("charging", "unplugged") else "home"
+    told = why(HAPPENED + Happening("phone", what, DAY, named).said())
+    assert told == {"kind": what, "text": named}
+    assert WHY[f"{what}Text" if named else what] in WORDS
 
 
 def test_news_is_told_by_what_happened_and_where():

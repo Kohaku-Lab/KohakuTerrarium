@@ -1,3 +1,4 @@
+import { happeningOf } from "@/features/triggers/happenings"
 import { MONTH_DAYS, WEEKDAYS, readDays } from "@/platform/time/dayNames"
 
 /** The keys of a `type: schedule` trigger that say its time; it has one of them. */
@@ -21,6 +22,13 @@ export function timeOf(trigger) {
 
 /** The days on which a schedule counts, in order; none for every day. */
 export const daysOf = (trigger) => readDays(trigger.options?.days ?? trigger.days)
+
+/** All that says when a trigger wakes a creature: its time or what happens, and its days. */
+export function whenOf(trigger) {
+  const { key, value } = timeOf(trigger)
+  const days = daysOf(trigger)
+  return { ...(happeningOf(trigger) || { [key]: value }), ...(days.length ? { days } : {}) }
+}
 
 /** The kinds of days one picks from, each with the day it begins with. */
 export const KINDS = {

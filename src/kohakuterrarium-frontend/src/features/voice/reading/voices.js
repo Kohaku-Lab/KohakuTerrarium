@@ -6,7 +6,8 @@
 import { shallowRef } from "vue"
 
 import { voiceAPI } from "@/platform/api/voice"
-import { appCan, hand, onHand } from "@/features/voice/microphone/appMicrophone"
+import { appCan } from "@/features/voice/microphone/appMicrophone"
+import { hand, onHand } from "@/platform/device/phoneHands"
 
 export const OF_PACKAGE = "pkg:"
 const synth = () => (typeof window === "undefined" ? null : window.speechSynthesis)

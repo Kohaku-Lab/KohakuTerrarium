@@ -6,8 +6,7 @@ updates raise ``RoundTripError`` so adapters can fall back to raw-source editing
 A generator, and the parser it needs, is loaded when it is first asked for.
 """
 
-from importlib import import_module
-
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.studio.editors.codegen.contract import Codegen, RoundTripError
 
 _MODULES = {

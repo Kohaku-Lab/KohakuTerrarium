@@ -9,7 +9,9 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import refuse_anonymous
+from kohakuterrarium.api.push.at_a_glance import at_a_glance
 from kohakuterrarium.api.push.devices import PushDevice
+from kohakuterrarium.api.push.in_app import SCHEME, is_here
 from kohakuterrarium.api.push.notices import MOST_WORDS, WORDS, trying
 from kohakuterrarium.api.push.proofs import proof_of
 from kohakuterrarium.api.push.push import Push
@@ -22,7 +24,7 @@ check_device = deferred("kohakuterrarium.api.push.crypt:check_device")
 router = Router()
 
 
-_WANTS = ("waiting", "ended", "told", "given", "preview")
+_WANTS = ("waiting", "ended", "told", "given", "works", "preview", "answers")
 
 
 class SubscriptionKeys(BaseModel):
@@ -33,9 +35,11 @@ class SubscriptionKeys(BaseModel):
 class DeviceBody(BaseModel):
     """A subscription as the browser gives it, the public ``key`` of KT it is for, the texts
     of notifications in the language of the page and which ones the user wants. ``was``:
-    the id of this browser with the subscription it had before."""
+    the id of this browser with the subscription it had before. ``answers``: it shows
+    options and sends an answer by itself; ``works``: it wants to know that a turn runs.
+    The app that KT runs in is addressed by ``app:`` and has no keys."""
 
-    endpoint: str = Field(max_length=2000, pattern=r"^https://[^\s/]+/")
+    endpoint: str = Field(max_length=2000, pattern=rf"^(https://[^\s/]+/|{SCHEME})")
     keys: SubscriptionKeys
     key: str = Field(max_length=200)
     words: dict[str, str] = Field(default_factory=dict)
@@ -43,7 +47,9 @@ class DeviceBody(BaseModel):
     ended: bool = True
     told: bool = True
     given: bool = True
+    works: bool = False
     preview: bool = False
+    answers: bool = False
     was: str = Field(default="", max_length=64)
 
 
@@ -68,10 +74,14 @@ class Mine:
 
     def put(self, body: DeviceBody) -> PushDevice:
         """Switch the device of the request on; blocks."""
-        try:
-            check_device(body.keys.p256dh, body.keys.auth)
-        except ValueError as exc:
-            raise HTTPException(422, "These are not the keys of a browser") from exc
+        if body.endpoint.startswith(SCHEME):
+            if not is_here():
+                raise HTTPException(422, "This KT runs in no app")
+        else:
+            try:
+                check_device(body.keys.p256dh, body.keys.auth)
+            except ValueError as exc:
+                raise HTTPException(422, "These are not the keys of a browser") from exc
         if body.key != self.push.keys.public():
             raise HTTPException(409, "The browser has a subscription for another key")
         words = {word: body.words.get(word, "")[:MOST_WORDS] for word in WORDS}
@@ -107,6 +117,13 @@ async def push_devices(mine: Mine = Depends()) -> dict[str, Any]:
     devices = await mine.push.devices_of(mine.id)
     off = await run_in_io_executor(mine.push.devices.off, mine.id)
     return {"key": key, "devices": [_row(device) for device in devices], "off": off}
+
+
+@router.get("/now")
+async def told_now(mine: Mine = Depends()) -> dict[str, Any]:
+    """What waits, what goes on and what the Gems found, in short, see
+    :func:`~kohakuterrarium.api.push.at_a_glance.at_a_glance`."""
+    return await at_a_glance(mine.push, mine.id)
 
 
 @router.put("/devices")

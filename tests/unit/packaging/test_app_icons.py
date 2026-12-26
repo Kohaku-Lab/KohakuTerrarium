@@ -195,7 +195,8 @@ def test_the_launcher_icon_of_android_has_its_three_layers():
         layers = re.findall(names, text)
         assert layers == ["kt_icon_ground", "ic_launcher_foreground", "kt_icon_mark"]
     ours = {path.stem for path in ANDROID_RES.rglob("drawable*/*")}
-    assert ours == {"kt_icon_ground", "kt_icon_mark", "kt_notice"}
+    widget = {"kt_widget_count", "kt_widget_ground"}
+    assert ours == {"kt_icon_ground", "kt_icon_mark", "kt_notice"} | widget
 
 
 def test_every_drawing_the_app_asks_for_is_there():

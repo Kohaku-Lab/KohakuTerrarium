@@ -20,6 +20,7 @@ box; you read it and send it yourself. The answer to a spoken message is read al
 | Names and terms you say often | Settings → **Voice** → **Your own words** | | `kt config voice words <word> …` |
 | The language you speak | Settings → **Voice** → **You speak** | | |
 | Which answers are read aloud, by which voice | Settings → **Voice** → **Read answers aloud** | | |
+| Talk by voice in both directions, and how long a pause sends what you said | Settings → **Voice** → **Talking** | | |
 
 A terminal has no microphone: ktui shows where to find this and no more.
 
@@ -41,7 +42,8 @@ an address such as `http://192.168.1.5:8001` needs the [secure address](use-from
 ## The model
 
 While you have chosen none, the first of these hears that is there: one on this computer, one
-that a package brings, one of a provider you have a key for. The line over the box names it while
+that a package brings, one of a provider you have a key for. Where there is none, the Android
+app opens the speech screen of the phone. The line over the box names it while
 you speak.
 
 **On this computer.** Settings show the size and the licence, and nothing is downloaded before you
@@ -92,6 +94,32 @@ creature is told that you listen, beside the spoken message, so that it begins w
 
 The voices are those of your browser or phone; some of them are read by a service of the
 browser's maker, which the list says. Packages can bring more.
+
+## Talking (experimental)
+
+The headset beside the microphone begins a conversation by voice. The app on a phone shows it;
+elsewhere **Settings → Voice → Button for talking** does. It is the ordinary conversation, with
+all of its text on the screen:
+
+- What you say appears in the message box while you speak. When you pause, it is sent.
+- The answer is read aloud while it is written, also what a creature says between its tools.
+- Begin to speak, press a key or press **Quiet**, and it is silent. The creature goes on
+  working; **Stop** ends its turn, as always. A cough only interrupts it for a moment.
+- What you say while a creature waits for an answer is that answer. Permission is never given by
+  voice: KT says that it is needed, and you press the button.
+- **Pause** closes the microphone. It also closes when you leave KT or when nobody has said a word for
+  five minutes. What was not sent by then stays in the message box.
+
+The microphone is open all the time, but only what sounds like speech goes to the model. With a
+service that is more than with the microphone button: a long sentence is sent several times, so that you see it
+while you speak. A model on this computer costs nothing.
+
+On loudspeakers a device may not tell your voice from its own. Then **Quiet** or a headset helps.
+
+## Voice messages of chat apps
+
+Your [Gems](gems.md) get what is said in a voice message as text when their model does not hear. The
+model for voice input writes it down, with the names it always gets.
 
 ## A service of your own
 

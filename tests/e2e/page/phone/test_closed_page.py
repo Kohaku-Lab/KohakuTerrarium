@@ -417,6 +417,112 @@ def test_what_ends_unanswered_goes_from_the_phone(tmp_path, browser):
             phone.close()
 
 
+def test_a_question_is_answered_from_its_notification(tmp_path):
+    """The app of a phone has no page open: it answers with what the message brought, and
+    whoever comes second is told so. That the turn which asked has ended is not told beside
+    the question, but the end of what the answer began is. A session that sleeps goes on
+    for its answer."""
+    picks = '[/ask]\n@@title=Which colour?\n@@options=["Red", "Blue"]\n[ask/]'
+    script = [
+        {"match": "Paint the shed", "response": picks},
+        {"match": 'picked "Blue"', "response": "Blue it is."},
+        {"match": "Paint the fence", "response": picks},
+        {"match": "Rather green", "response": "Green it is."},
+        {"response": "I asked."},
+    ]
+    kt = Kt(tmp_path / "home", script)
+    kt.command = "tests.helpers.network.kt_push_service"
+    service, phone, tablet = PushService(), Subscription("app"), Subscription("tablet")
+    with serving(service) as push_url:
+        kt.env["KT_TEST_PUSH_SERVICE"] = push_url
+        with kt.serve() as server:
+            server.post("/api/setup/approvals", {"choice": "free"})
+            for device in (phone, tablet):
+                wants = {"answers": True, "preview": True, "ended": True}
+                if device is tablet:
+                    wants = {"ended": False}
+                body = {
+                    "endpoint": device.endpoint,
+                    "keys": device.keys,
+                    "key": server.get("/api/push")["key"],
+                    **wants,
+                }
+                server.http.put("/api/push/devices", json=body).raise_for_status()
+            made = server.post(
+                "/api/sessions/active/creature",
+                {"config_path": str(_painter(tmp_path)), "pwd": str(tmp_path)},
+            )
+            session, one = made["session_id"], made["creatures"][0]["creature_id"]
+
+            def say(words: str) -> None:
+                chat = f"/api/sessions/{session}/creatures/{one}/input"
+                server.post(chat, {"content": words, "event_id": words})
+
+            ends = []
+
+            def sent(what: str, count: int = 2) -> dict:
+                """The next message of the phone about a question; the tablet gets one too.
+
+                Those about the end of a turn go to ``ends``."""
+                mine = {}
+                while count:
+                    came = service.next()
+                    if not phone.endpoint.endswith(came.path):
+                        count -= 1
+                        continue
+                    message = json.loads(phone.read(came.body))
+                    if message["id"].startswith("ended:"):
+                        ends.extend(
+                            [message["says"]] if message["do"] == "show" else []
+                        )
+                        count -= what == "end"
+                        continue
+                    assert message["do"] == what
+                    mine, count = message, count - 1
+                return mine
+
+            def answer(message: dict, at: float, **values) -> str:
+                body = {"action": "submit", "values": values, "ts": at}
+                return server.post(f"/{message['ask']['to']}", body)["status"]
+
+            def said() -> str:
+                chat = f"/api/sessions/{session}/creatures/{one}/history"
+                return json.dumps(server.get(chat))
+
+            say("Paint the shed")
+            asked = sent("show")
+            assert asked["ask"]["options"] == [["1", "Red"], ["2", "Blue"]]
+            assert (asked["says"], asked["who"]) == ("Which colour?", "painter")
+            waits = server.get("/api/push/now")
+            assert (waits["count"], waits["waits"][0]["id"]) == (1, asked["id"])
+
+            assert answer(asked, 1.0, selected=["2"]) == "accepted"
+            # The line broke before the phone heard that: it sends the same once more.
+            assert answer(asked, 1.0, selected=["2"]) == "accepted"
+            # Another device was slower.
+            assert answer(asked, 2.0, selected=["1"]) == "over"
+            assert sent("close")["id"] == asked["id"]
+            wait_until_sync(lambda: "Blue it is." in said(), what="its words")
+            assert server.get("/api/push/now")["waits"] == []
+            sent("end", 1)
+            assert ends == ["Blue it is."]
+
+            say("Paint the fence")
+            asked = sent("show")
+            wait_until_sync(
+                lambda: "I asked." in said().rpartition("Paint the fence")[2],
+                what="its rest",
+            )
+            server.http.delete(f"/api/sessions/active/{session}").raise_for_status()
+            assert server.get("/api/sessions/active") == []
+            assert answer(asked, 3.0, text="Rather green") == "accepted"
+            (runs,) = server.get("/api/sessions/active")
+            session = runs["session_id"]
+            wait_until_sync(lambda: "Green it is." in said(), what="its words")
+            assert answer(asked, 4.0, text="No, blue") == "over"
+            assert "I asked." not in ends
+
+
 def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
     asks = {"match": "Paint", "response": ASKS}
     kt = Kt(tmp_path / "home", [asks, asks, {"response": "Hello."}])
@@ -638,7 +744,8 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
 
 def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
     asks = {"match": "Paint", "response": ASKS.replace("@@wait=true\n", "")}
-    kt = Kt(tmp_path / "home", [asks, {"response": "Asked."}] * 2)
+    looks = {"match": "Look around", "response": "Looked."}
+    kt = Kt(tmp_path / "home", [looks, *[asks, {"response": "Asked."}] * 2])
     kt.command = "tests.helpers.network.kt_push_service"
     kt.env |= {"KT_AUTH_MULTI_USER": "required", "KT_NODE_PROCESS": "separate"}
     # The process of an account that has nothing to do ends after ten seconds.
@@ -656,10 +763,6 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
     def session(server) -> dict:
         (row,) = server.get("/api/sessions/open")
         return row
-
-    def asked_and_ended(said: dict[str, dict]) -> list[str]:
-        shown = [id for id, one in said.items() if one["do"] == "show"]
-        return sorted(shown, key=lambda id: not said[id]["asks"])
 
     with serving(service) as push_url:
         kt.env["KT_TEST_PUSH_SERVICE"] = push_url
@@ -688,7 +791,8 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
                 other.post(chat, {"content": words, "event_id": words})
 
             say("Paint it")
-            asked, ended = asked_and_ended(heard(2))
+            # That its turn ended is no message beside the question, nor after it.
+            (asked,) = heard(1)
             name = session(desk)["saved_name"]
 
             def is_asleep() -> bool:
@@ -723,11 +827,13 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
 
             wait_until_sync(is_awake, what="the node to wake", timeout=60)
 
-            # The next turn takes the place of the one before.
             say("Paint more")
-            said = heard(3)
-            assert said[ended]["do"] == "close"
-            asked, ended = asked_and_ended(said)
+            said = heard(1)
+            (asked,) = said
+            say("Look around")
+            (ended,) = found = heard(1)
+            said |= found
+            assert (said[asked]["asks"], said[ended]["asks"]) == (asked, "")
             # Read on a page of the other server, it is no news on the phone.
             context = browser.new_context(locale="en-US")
             cookies = dict(desk.http.cookies).items()
@@ -740,7 +846,7 @@ def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
                 page.goto(f"{desk.url}/?open={'/'.join(notice['place'])}")
 
             tap(said[ended])
-            page.get_by_text("Asked.").last.wait_for(timeout=SHOWN)
+            page.get_by_text("Looked.").last.wait_for(timeout=SHOWN)
             (closed,) = heard(1).items()
             assert (closed[0], closed[1]["do"]) == (ended, "close")
             # The question is answered where its session runs; here it is listed.

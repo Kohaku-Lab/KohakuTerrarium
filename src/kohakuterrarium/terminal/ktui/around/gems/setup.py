@@ -10,7 +10,9 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker, Prompt
 
+from kohakuterrarium.builtins.command_words.trigger import time_text
 from kohakuterrarium.looks.own import look_names
+from kohakuterrarium.modules.trigger.when import typed_form
 from kohakuterrarium.studio.gems.talk.kinds import a_month
 from kohakuterrarium.terminal.ktui.around.looks import choose_look
 from kohakuterrarium.terminal.ktui.format import one_line
@@ -19,6 +21,7 @@ from kohakuterrarium.terminal.ktui.models.sources import source_for
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.terminal.select.select import enumerate_runnables
+from kohakuterrarium.utils.timing.happenings import rules_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
@@ -277,6 +280,28 @@ async def _times(desk: Desk, values: Values) -> Values | None:
     return {"settings": {"slots": [] if slots == list(usual) else slots}}
 
 
+async def _happenings(desk: Desk, values: Values) -> Values | None:
+    """What wakes it on a phone, typed as in a timed check, one behind the other."""
+    now = "; ".join(map(typed_form, values["settings"]["wakes_on"]))
+    question = say(
+        "What wakes it on your phone? For example: when charging between 18:00-06:00; "
+        "when tag desk"
+    )
+    said = await desk.text(question, now)
+    if said is None:
+        return None
+    try:
+        rules = rules_in(said)
+    except ValueError:
+        text = say(
+            "Write it as: when charging, when unplugged, when tag desk or when "
+            "arrived home."
+        )
+        desk.shell.app.notify(text, "error")
+        return None
+    return {"settings": {"wakes_on": rules}}
+
+
 async def _folders(desk: Desk, values: Values) -> Values | None:
     """What it looks at first: projects KT knows, and any other folder."""
     known = (await desk.shell.kt.get("/api/projects"))["projects"]
@@ -428,6 +453,13 @@ ITEMS = (
         "Fixed times",
         lambda desk, v: " ".join(_slots(desk, v)),
         _times,
+    ),
+    Item(
+        "wakes_on",
+        "What happens on your phone",
+        lambda _, v: " · ".join(map(time_text, v["settings"]["wakes_on"]))
+        or say("nothing there wakes it"),
+        _happenings,
     ),
     Item(
         "looks_after",

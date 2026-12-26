@@ -51,7 +51,9 @@ class VoiceServer:
         self.asked: list[HeardRequest] = []
         # What the next recordings hold, one each; the last one stays.
         self.texts = ["ok"]
+        # For the next request, or for all while ``is_down``.
         self.refusal: tuple[int, dict[str, Any]] | None = None
+        self.is_down = False
         self.app = FastAPI()
         for path in ("/v1", "/openai/v1", "/api/v1"):
             self.app.post(f"{path}/audio/transcriptions")(self._write_down)
@@ -68,7 +70,8 @@ class VoiceServer:
         key = request.headers.get("authorization", "").removeprefix("Bearer ")
         self.asked.append(HeardRequest(host, key, said, Sound(sound).seconds))
         if refusal := self.refusal:
-            self.refusal = None
+            if not self.is_down:
+                self.refusal = None
             return JSONResponse(refusal[1], refusal[0])
         known = _FIELDS.get(host)
         if known is not None and (unknown := said.keys() - known):

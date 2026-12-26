@@ -17,6 +17,7 @@ Layout this script expects:
     ├── template/                       ← source of overrides
     │   ├── app/src/main/java/...       ← Java to drop in
     │   └── app/src/main/res/...        ← resources to drop in
+    ├── libraries/                      ← licences of the Java libraries
     └── bin/                            ← what ``programs/build.py`` builds
         ├── manifest.json
         ├── licences.json
@@ -34,7 +35,7 @@ It:
      and the files of ``template/app/src/main/res/`` over the generated ones.
   2. Copies the ``lib*.so`` of ``bin/`` into ``jniLibs`` and the rest into
      ``build/.../app/src/main/assets/sandbox/bin/``, and KT's own licence
-     into ``assets/``.
+     into ``assets/``. The licences of the Java libraries join those of the programs.
   3. Removes Briefcase's default placeholder Activity (it ships
      ``org.beeware.android.MainActivity``; we use our own).
   4. Patches the generated ``AndroidManifest.xml`` so the launcher
@@ -50,11 +51,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = REPO_ROOT / "packaging" / "android" / "template"
 BIN_DIR = REPO_ROOT / "packaging" / "android" / "bin"
+LIBRARIES = REPO_ROOT / "packaging" / "android" / "libraries"
 GENERATED_PROJECT = (
     REPO_ROOT / "build" / "kohakuterrarium" / "android" / "gradle" / "app"
 )
@@ -116,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
     rc |= check_licences(args.sandbox)
+    rc |= add_library_licences(gen)
     rc |= copy_own_licence(gen)
     rc |= build_pure_wheels(gen)
     rc |= patch_android_requirements(gen)
@@ -282,6 +286,33 @@ def check_licences(sandbox_dir: Path) -> int:
         file=sys.stderr,
     )
     return 1
+
+
+def add_library_licences(generated: Path) -> int:
+    """List the Java libraries among the programs whose licences the app shows."""
+    project = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    android = project["tool"]["briefcase"]["app"]["kohakuterrarium"]["android"]
+    pinned = (LIBRARIES / "libraries.toml").read_text(encoding="utf-8")
+    known = {one["name"]: one for one in tomllib.loads(pinned)["library"]}
+    rows, unknown = [], []
+    for dependency in android["build_gradle_dependencies"]:
+        name, _, version = dependency.rpartition(":")
+        if not (one := known.get(name)):
+            unknown.append(name)
+            continue
+        text = one.get("says") or (LIBRARIES / one["text"]).read_text(encoding="utf-8")
+        row = {"name": name.partition(":")[2], "version": version}
+        rows.append({**row, "licence": one["licence"], "url": "", "text": text})
+    if unknown:
+        print(
+            f"error: no licence of {', '.join(unknown)} in {LIBRARIES}", file=sys.stderr
+        )
+        return 1
+    shown = generated / "src/main/assets/sandbox/bin/licences.json"
+    if shown.is_file():
+        rows = json.loads(shown.read_text(encoding="utf-8")) + rows
+        shown.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    return 0
 
 
 # Packages to entirely DROP from requirements.txt on Android.

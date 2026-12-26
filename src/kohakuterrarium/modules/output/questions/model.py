@@ -69,6 +69,15 @@ def is_proposal(spec: dict[str, Any]) -> bool:
     return bool(handed_in) and not spec.get("options")
 
 
+def short_answers(widget_id: str, spec: dict[str, Any]) -> list[dict[str, str]] | None:
+    """The options of a question that is answered without seeing its card, none for one
+    that wants words; None for work handed in and for what no `ask` put."""
+    if split_version_id(widget_id) is None or is_proposal(spec):
+        return None
+    options = spec.get("options") or ()
+    return [{"id": str(one["id"]), "label": str(one["label"])} for one in options]
+
+
 def takes_yes(spec: dict[str, Any]) -> bool:
     """Whether a plain yes answers it."""
     return is_proposal(spec) or not (spec.get("options") or spec.get("wait"))

@@ -9,4 +9,8 @@
     <color name="colorAccent">#5A4FCF</color>
     <color name="colorOnPrimary">#24211D</color>
     <color name="colorSplashScreenBackground">@color/kohaku_ground</color>
+    <color name="kohaku_card">#FFFFFF</color>
+    <color name="kohaku_quiet">#6B645B</color>
+    <color name="kohaku_count">#B87A0A</color>
+    <color name="kohaku_on_count">#FFFFFF</color>
 </resources>

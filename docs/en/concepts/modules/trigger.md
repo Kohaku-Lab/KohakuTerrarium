@@ -60,7 +60,8 @@ Built-in trigger types:
   module.
 
 The class behind `schedule`, `SchedulerTrigger`, is also the setup tool
-`add_schedule`, with which a creature sets its own times.
+`add_schedule`, with which a creature sets its own times. `HappeningTrigger`, behind
+`happening`, fires for something that a device tells KT, such as a phone that begins to charge.
 
 Common `TriggerEvent` types on the receiving side: `user_input`
 (from input modules), `timer`, `channel_message` (from a channel

@@ -34,6 +34,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# What says when a schedule or a happening of a config fires.
+_WHEN = ("daily_at", "hourly_at", "every_minutes", "what", "which", "between", "days")
 KNOWN_KINDS = ("tools", "subagents", "triggers", "plugins", "inputs", "outputs")
 
 
@@ -176,7 +178,7 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
                 "prompt": t.prompt or "",
                 **{
                     key: value
-                    for key in ("daily_at", "hourly_at", "every_minutes", "days")
+                    for key in _WHEN
                     if (value := (t.options or {}).get(key)) is not None
                 },
             }

@@ -4,11 +4,11 @@ Deferred loaders register extension tools on a catalog miss. Full discovery
 loads every default tool; individual queries load only their implementation.
 """
 
-import importlib
 import threading
 from typing import TYPE_CHECKING, Callable, TypeVar
 
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
+from kohakuterrarium.utils.deferred import import_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import is_mobile_profile
 from kohakuterrarium.utils.tool_names import IMPLIED_OPTIONS, current_tool_name
@@ -107,9 +107,7 @@ def _load_default_tool(name: str) -> None:
     target = TOOL_MODULES.get(name)
     if target is not None:
         module, exported = target
-        tool_cls = getattr(
-            importlib.import_module("kohakuterrarium." + module), exported
-        )
+        tool_cls = getattr(import_module("kohakuterrarium." + module), exported)
         _BUILTIN_TOOLS.setdefault(name, tool_cls)
 
 

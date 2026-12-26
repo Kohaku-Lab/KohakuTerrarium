@@ -38,12 +38,16 @@ router = Router()
 
 
 class TimedCheck(BaseModel):
-    """What a creature is told, and one of the three times at which it is."""
+    """What a creature is told, and when: at one of the three times, or when ``what``
+    happens on a device of the account."""
 
     prompt: str
     every_minutes: int | None = None
     hourly_at: int | None = None
     daily_at: str | None = None
+    what: str | None = None
+    which: str | None = None
+    between: list[str] | None = None
     days: list[int | str] | None = None
 
 

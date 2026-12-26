@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
@@ -25,6 +25,7 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
     is_early,
     next_morning,
     next_wake,
+    waits_for,
 )
 from kohakuterrarium.studio.gems.rhythm.times import zone_of
 from kohakuterrarium.studio.gems.talk.reasons import (
@@ -50,6 +51,7 @@ from kohakuterrarium.studio.manage.watch.watcher import SHORTEST_PAUSE_S, Watche
 from kohakuterrarium.terrarium.service.direct import send_direct
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.clock import SET_BACK_S, Clock
+from kohakuterrarium.utils.timing.happenings import Happening
 
 logger = get_logger(__name__)
 
@@ -441,7 +443,7 @@ class LivingGem:
         if any(c.slot for c in found) and is_early(self.gem.settings, now):
             state.early_at = now
         state.last_wake, state.used_until = now, now + merge
-        state.news_tried = self.folder.news.last_seq
+        state.news_tried, state.happened = self.folder.news.last_seq, []
         state.open_wake = {"at": now, "reasons": reasons}
         self._asked, self._too_long = False, False
         self._busy_since = self._clock.elapsed()
@@ -651,6 +653,15 @@ class LivingGem:
                     )
         self.save()
         self._changed.set()
+
+    def happened(self, happening: Happening) -> bool:
+        """Take in what happened outside KT; whether it wakes it, now or after its rest."""
+        if not waits_for(happening, self.gem.settings, self.folder.work):
+            return False
+        self.gem.state.happened.append(asdict(happening))
+        self.save()
+        self._changed.set()
+        return True
 
     def wake_now(self) -> None:
         """The user wakes it, also out of a rest."""

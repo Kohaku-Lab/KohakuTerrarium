@@ -6,6 +6,7 @@
       <NodeStoppedBar />
       <DiskFullBar />
       <ReplacedBar />
+      <AtHand v-if="atHand" />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -93,6 +94,7 @@ import { useTabsStore } from "@/state/tabs/tabs"
 import { installPlaceLinks, openPlace } from "@/features/places/places"
 import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { appHands } from "@/platform/device/phoneApp"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
@@ -101,6 +103,7 @@ const BudDialog = lazyView(() => import("@/features/budding/BudDialog.vue"), { p
 const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, beside: true, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
+const AtHand = lazyView(() => import("@/features/atHand/AtHand.vue"), { prefetch: false, beside: true, quiet: true })
 const LostComputer = lazyView(() => import("@/features/accounts/hosts/places/LostComputer.vue"), { prefetch: false })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
@@ -114,6 +117,8 @@ const props = defineProps({
   /** What the app of a phone wants first after it left a computer: `chosen`, or `list` and `add` of the places. */
   show: { type: String, default: "" },
 })
+// The app of a phone and what it has at hand for the page.
+const atHand = appHands()
 let firstPlace = props.place
 function goToFirstPlace() {
   if (firstPlace) openPlace(firstPlace)

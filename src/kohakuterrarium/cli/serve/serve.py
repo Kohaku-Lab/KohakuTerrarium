@@ -23,6 +23,7 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.hosting.installs.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import (
     START_LOCK,
+    config_dir,
     config_path,
     server_run_dir,
     with_home,
@@ -105,6 +106,7 @@ def start_lock() -> Iterator[None]:
 
     Raises :class:`StartBusy` when another start does not finish in time.
     """
+    config_dir()
     server_run_dir().mkdir(parents=True, exist_ok=True)
     lock = FileLock(server_run_dir() / START_LOCK)
     deadline = time.monotonic() + START_LOCK_SECONDS
@@ -516,7 +518,7 @@ def _check_home() -> None:
     """Raise why this computer refuses the config folder, without which no server starts."""
     home = config_path()
     try:
-        home.mkdir(parents=True, exist_ok=True)
+        config_dir()
         with tempfile.TemporaryFile(dir=home):
             pass
     except OSError as exc:

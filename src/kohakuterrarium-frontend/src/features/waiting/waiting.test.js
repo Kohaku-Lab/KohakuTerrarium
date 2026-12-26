@@ -460,6 +460,15 @@ describe("the shared list", () => {
     expect(useWaiting().items.value.map((item) => item.asked?.text)).toEqual(["ls"])
   })
 
+  it("does not call a question over by a list from before its notification", () => {
+    const told = Date.now()
+    Object.assign(useConversationsStore(), { rows: [], asked: true, readAt: told - 20_000 })
+    const { isOver } = useWaiting()
+    expect(isOver("e1", "g1", told)).toBe(false)
+    useConversationsStore().readAt = told + 5_000
+    expect(isOver("e1", "g1", told)).toBe(true)
+  })
+
   it("leaves out what a page beside the tabs shows, as long as it shows it", async () => {
     useConversationsStore().rows = [
       { runtime_id: "g1", is_live: true, waiting: ["keeper"], _receivedAt: 5 },

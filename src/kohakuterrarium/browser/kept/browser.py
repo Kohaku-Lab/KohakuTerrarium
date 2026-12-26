@@ -18,7 +18,7 @@ from kohakuterrarium.browser.driver.processes import kill_tree
 from kohakuterrarium.browser.driver.profiles import claim_profile
 from kohakuterrarium.browser.driver.protocol import Driver, EventSink, PageDriver
 from kohakuterrarium.browser.errors import BrowserError, BrowserUnavailableError
-from kohakuterrarium.browser.kept.beside import Beside
+from kohakuterrarium.browser.kept.beside import Beside, ended
 from kohakuterrarium.browser.kept.folder import (
     Holder,
     KeptFolder,
@@ -353,7 +353,7 @@ class KeptBrowser:
             pids = await run.browser.process_ids()
             if pids:
                 self.folder.note_holder(pids[0], program)
-            await run.browser.add_cookies(self._passing.get(program, []))
+            await self._give_passing(run)
             before = self.folder.chosen()
             if before != program and before in self.folder.with_logins():
                 names = NAMES[program], NAMES.get(before, before)
@@ -364,6 +364,18 @@ class KeptBrowser:
             self._lock.release()
             raise
         return run
+
+    async def _give_passing(self, run: Run) -> None:
+        """Give it the logins that last until a browser closes.
+
+        A browser that did not close in order brings its own back; at the first start they
+        are those of an ended KohakuTerrarium and are over.
+        """
+        if run.program not in self._passing:
+            left = await run.browser.passing_cookies()
+            await run.browser.set_cookies([ended(cookie) for cookie in left])
+            self._passing[run.program] = []
+        await run.browser.add_cookies(self._passing[run.program])
 
     async def _launch(
         self,

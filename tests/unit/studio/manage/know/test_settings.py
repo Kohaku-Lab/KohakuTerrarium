@@ -54,6 +54,7 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
     "appPlace.list": "ways",
+    "atHand.": "at-hand",
     "browser.logins": "computer-places",
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
@@ -66,6 +67,7 @@ TOLD_ROWS = {
     "lesson.": "lessons",
     "looks.shown": "pictures",
     "people.": "people",
+    "phone.": "at-hand",
     "phonePrograms.title": "version",
     "remote.agents.": "agents",
     "remote.ask.waits": "devices",
@@ -91,6 +93,7 @@ TOLD_ROWS = {
     "software.help": "details",
     "software.keep.": "updates",
     "textSize.place.": "text-size",
+    "voiceModel.talkButton": "voice",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -127,6 +130,7 @@ ROUTES = {
     "/api/app/feeds": "updates",
     "/api/app/old-copies": "left-files",
     "/api/app/open-session": None,
+    "/api/app/restart": "version",
     "/api/app/rollback": "version",
     "/api/app/secret-store": "tray",
     "/api/app/settings": "updates",
@@ -269,8 +273,9 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    # One pearl belongs to the page of all; `tabs` are the addresses of older versions.
-    assert pages == told | {"guide", "pearl", "tabs"}
+    # One pearl belongs to the page of all, `talk` is a conversation by its saved name, and
+    # `tabs` are the addresses of older versions.
+    assert pages == told | {"guide", "pearl", "tabs", "talk"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
@@ -554,7 +559,7 @@ CHANGES = {
         {"last_pictures": 40},
     ),
     "voice-model": ({"model": "openai/gpt-transcribe"}, {"model": "nobody/x"}),
-    "voice": ({"words": ["Karyo"], "read": "never"}, {"read": "sometimes"}),
+    "voice": ({"words": ["Karyo"], "read": "never", "pause": 2.5}, {"pause": 9}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
     "packages": (None, {"remove": "nothing"}),

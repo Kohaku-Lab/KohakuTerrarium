@@ -3,6 +3,7 @@
 A rule is ``{"kind": "once", "at": <time>}`` or ``{"kind": "daily" | "weekdays" |
 "weekly" | "monthly", "at": "HH:MM"}``, the last two with their ``days`` (see
 :mod:`kohakuterrarium.utils.days`); a weekly one may have one ``day`` instead (0 is Monday).
+Or it is ``{"kind": "happening"}`` with a rule of :mod:`kohakuterrarium.utils.timing.happenings`.
 """
 
 import re
@@ -12,11 +13,14 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from kohakuterrarium.utils.days import WEEKDAYS, Day, falls_on, read_days
+from kohakuterrarium.utils.timing.happenings import in_hours, rule_in, say
 
 WAKE_FORMS = (
     "'in 40m', 'in 2h', 'in 3d', '2026-12-24 09:00', '09:00', 'tomorrow 09:00', "
-    "'daily 08:30', 'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 08:30'"
+    "'daily 08:30', 'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 08:30', "
+    "'when charging', 'when tag desk between 18:00-06:00 on mon,thu'"
 )
+HAPPENING = "happening"
 _UNITS = {"m": 60, "h": 3600, "d": 86400}
 _IN = re.compile(r"in (\d+(?:\.\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|d|days?)")
 _TIME = r"([01]?\d|2[0-3]):([0-5]\d)"
@@ -84,16 +88,16 @@ def next_clock_time(clock_time: str, after: float, zone: tzinfo | None) -> float
 def in_window(at: float, start: str, end: str, zone: tzinfo | None) -> bool:
     """Whether ``at`` is in the daily window; an empty window holds nothing."""
     shown = local(at, zone).strftime("%H:%M")
-    if start <= end:
-        return start <= shown < end
-    return shown >= start or shown < end
+    return in_hours(shown, start, end)
 
 
 def next_by_rule(
     rule: dict[str, Any], after: float, zone: tzinfo | None
 ) -> float | None:
-    """When a rule comes next after ``after``; ``None`` when it is used up."""
+    """When a rule comes next after ``after``; ``None`` when no time makes it due."""
     kind = rule.get("kind")
+    if kind == HAPPENING:
+        return None
     if kind == "once":
         at = float(rule["at"])
         return at if at > after else None
@@ -114,6 +118,11 @@ def _days(rule: dict[str, Any]) -> list[Day]:
 
 def parse_wake(text: str, now: float, zone: tzinfo | None) -> dict[str, Any]:
     """The rule for ``text``; a ``ValueError`` names the forms it can have."""
+    if text.strip().lower().startswith("when "):
+        try:
+            return {"kind": HAPPENING, **rule_in(text)}
+        except ValueError as exc:
+            raise ValueError(f"{exc}. Use one of {WAKE_FORMS}") from exc
     text = " ".join(text.lower().replace(",", " ").split())
     if found := _IN.fullmatch(text):
         return {"kind": "once", "at": now + float(found[1]) * _UNITS[found[2][0]]}
@@ -146,6 +155,8 @@ def parse_wake(text: str, now: float, zone: tzinfo | None) -> dict[str, Any]:
 
 def say_rule(rule: dict[str, Any], zone: tzinfo | None) -> str:
     """A rule in the words :func:`parse_wake` takes."""
+    if rule["kind"] == HAPPENING:
+        return say(rule)
     if rule["kind"] == "once":
         return say_time(rule["at"], zone)
     days = _days(rule) if rule["kind"] in ("weekly", "monthly") else []
@@ -157,6 +168,7 @@ def say_time(at: float, zone: tzinfo | None) -> str:
 
 
 __all__ = [
+    "HAPPENING",
     "WAKE_FORMS",
     "days_from",
     "in_window",

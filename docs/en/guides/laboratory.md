@@ -164,6 +164,9 @@ kt lab-client \
   --home-dir ~/.kohakuterrarium-workers/gpu1
 ```
 
+A phone with the KT app joins from its settings, see
+[The Android app](use-from-outside.md#the-android-app).
+
 Flags:
 
 - `--host`: `ws://<host>:<lab port>` to reach the host directly; that
@@ -276,7 +279,8 @@ side starts again.
   waits, and so do their questions.
 - **To have it back** press **Connect again** here: the worker asks every few seconds
   whether it may come. Or join again on that computer, with Enter in the terminal of the
-  worker or, when it runs in the background, with `kt service join`. The pass code stays
+  worker or, when it runs in the background, with `kt service join`. On a phone, switch
+  **This phone works for the computer** off and on. The pass code stays
   the same.
 - **Take off this list**, in the menu of a machine that is away, hides it until it connects.
   Its sessions stay. One that was disconnected can then only be connected on that computer.

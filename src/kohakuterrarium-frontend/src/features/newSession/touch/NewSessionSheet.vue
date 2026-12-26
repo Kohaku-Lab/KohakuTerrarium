@@ -73,6 +73,8 @@ const props = defineProps({
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
   initialNode: { type: String, default: "_host" },
+  /** `{text, attachments}` from another app: they stand before what was typed here earlier. */
+  given: { type: Object, default: null },
 })
 const emit = defineEmits(["close", "started"])
 
@@ -84,9 +86,9 @@ const session = useNewSession({ mode: props.mode, config: props.initialConfig, p
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
 const page = ref("")
-const text = ref(readLocalPref(DRAFT_KEY) || "")
+const text = ref([props.given?.text, readLocalPref(DRAFT_KEY)].filter(Boolean).join("\n\n"))
 const wasSpoken = ref(false)
-const attachments = ref([])
+const attachments = ref([...(props.given?.attachments || [])])
 const naming = ref(false)
 const composerEl = ref(null)
 const nameEl = ref(null)

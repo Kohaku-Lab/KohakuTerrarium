@@ -1,9 +1,11 @@
 """What the page draws of what is raised."""
 
 import asyncio
+import math
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.modules.trigger.times import next_wakes
 from kohakuterrarium.studio.raising.generations import START, Generation
 from kohakuterrarium.studio.raising.record import Raised, is_team
 from kohakuterrarium.studio.raising.sessions.keeping import Keeping
@@ -90,18 +92,18 @@ class Looking(Loading, Keeping):
         }
 
     async def _wakes(self, record: Raised) -> list[dict[str, Any]]:
-        """The timers and schedules with the time each is due, the first one first; none
-        of them wakes the trial by itself. Those of a team say of which ``creature``."""
+        """The timers and schedules with the time each is due, the first one first, and
+        the happenings; none of them wakes the trial by itself. Those of a team say of
+        which ``creature``."""
         if members := self.members(record.trial):
             rows = [
-                {"id": trigger_id, "at": at}
-                | ({"creature": one.name} if self.files.team else {})
+                row | ({"creature": one.name} if self.files.team else {})
                 for one in members
-                for trigger_id, at in one.agent.trigger_manager.clock_times().items()
+                for row in next_wakes(one.agent.trigger_manager.by_id())
             ]
         else:
             rows = await asyncio.to_thread(self.files.times)
-        return sorted(rows, key=lambda row: row["at"])
+        return sorted(rows, key=lambda row: row["at"] or math.inf)
 
     def _compared(self, place: Place) -> dict[str, Any] | None:
         """The two generations that are compared, or None. The first one is ``without``

@@ -79,6 +79,36 @@ async def test_logins_do_not_change_their_browser_in_silence(tmp_path):
     assert (await start(kept))[0] == "chrome"
 
 
+async def test_a_login_until_the_browser_closes_ends_with_kohakuterrarium(tmp_path):
+    """The browser of an ended KT was killed, so the next one has such a login back: it is
+    over → one of this KT outlives a restart of the browser, also after a crash."""
+
+    def login(name: str, expires: float) -> dict:
+        place = {"domain": "site.test", "path": "/"}
+        return {"name": name, "value": "yes", "expires": expires, **place}
+
+    def comes_back(browser) -> None:
+        browser.jar = {one["name"]: one for one in left}
+
+    left = [login("lasts", 4e9), login("passes", -1)]
+    driver = ScriptedDriver(comes_back)
+    kept = KeptBrowser(tmp_path / "kept", driver, Programs("chrome"))
+    lease, _ = await kept.lease(PLAN, Tabs())
+    assert list(driver.browser.jar) == ["lasts"]
+
+    await driver.browser.set_cookies([login("now", -1)])
+    await lease.close_context()
+    left = [login("lasts", 4e9)]
+    lease, _ = await kept.lease(PLAN, Tabs())
+    assert list(driver.browser.jar) == ["lasts", "now"]
+
+    driver.browser.connected = False
+    left = [login("lasts", 4e9), login("later", -1)]
+    await lease.close_context()
+    await kept.lease(PLAN, Tabs())
+    assert set(driver.browser.jar) == {"lasts", "now", "later"}
+
+
 async def test_a_leftover_of_an_ended_run_does_not_keep_the_logins(tmp_path):
     """A browser that an ended KohakuTerrarium left has the profile open."""
     kept = KeptBrowser(tmp_path / "kept", ScriptedDriver(), Programs("chrome"))

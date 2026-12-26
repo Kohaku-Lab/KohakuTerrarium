@@ -23,6 +23,9 @@ _SESSIONS = {
     "failed": "a session has failed: ",
     "asks": "a session asks something: ",
 }
+_HAPPENED = re.compile(
+    rf'{plan.HAPPENED}(charging|unplugged|tag|arrived|left)(?: "(.+?)")? at \d{{4}}-'
+)
 _ALSO = {"gone": "failed", "cut_off": "failed"}
 NAMED = 3
 NAME_CHARS = 60
@@ -106,7 +109,11 @@ def why(reason: str) -> dict[str, str]:
         if reason.startswith(words):
             return {"kind": kind, "text": reason.removeprefix(words)}
     _item, due, what = reason.partition(plan.DUE)
-    return {"kind": "item", "text": what} if due else {"kind": "other", "text": reason}
+    if due:
+        return {"kind": "item", "text": what}
+    if happened := _HAPPENED.match(reason):
+        return {"kind": happened[1], "text": happened[2] or ""}
+    return {"kind": "other", "text": reason}
 
 
 def trouble(error: str) -> dict[str, str] | None:

@@ -1,5 +1,6 @@
 /** What a creature comes to while its page holds changes that are not saved. */
 
+import { RULE } from "@/features/triggers/happenings"
 import { SCHEDULE, timeOf } from "@/features/triggers/schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
@@ -18,7 +19,7 @@ const isOn = (block) => block !== false && block?.enabled !== false
 const triggerFacts = (one) => {
   const given = { ...one, ...(one.options || {}) }
   const { interval, channel } = given
-  const times = [...SCHEDULE, "days"]
+  const times = [...SCHEDULE, ...RULE, "days"]
     .filter((key) => given[key] != null)
     .map((key) => [key, key === "daily_at" ? timeOf({ daily_at: given[key] }).value : given[key]])
   return {

@@ -1,7 +1,8 @@
 # skills
 
 Skills: folders with a `SKILL.md` that tell a model how to do something. They come from
-the user, the project, packages and the creature; the nearer place wins.
+the user, the project, packages, the creature and the app KT runs in (`KT_APP_SKILLS`: what
+a phone can do, `hosting/on_phone/skills/`); the nearer place wins.
 
 | Module | What it holds |
 |--------|---------------|

@@ -132,6 +132,10 @@ def _outside(here: Here) -> str:
     return f"open over {way}, address {remote['address']}"
 
 
+def _on_the_phone(here: Here) -> str:
+    return "each phone keeps its own"
+
+
 def _devices(here: Here) -> str:
     remote = here.server.get("remote")
     if remote is None:
@@ -249,8 +253,9 @@ ENTRIES = (
     setting(
         "voice",
         "voice",
-        "Names the user says often, for the microphone of a message box, and which "
-        "answers are read aloud. The model is voice-model.",
+        "Names the user says often, for the microphone of a message box, which answers "
+        "are read aloud, and talking by voice in both directions, which is "
+        "experimental. The model is voice-model.",
         _voice,
         "voice",
         host=False,
@@ -258,7 +263,7 @@ ENTRIES = (
             *("speech", "microphone", "dictate", "speak", "names", "read aloud"),
             *("listen", "spoken"),
         ),
-        cards=("voice-reading",),
+        cards=("voice-reading", "voice-talk"),
         write=voice.VOICE,
         own=True,
     ),
@@ -310,6 +315,18 @@ ENTRIES = (
         ),
         cards=("app-place", "pairing", "own-phone", "own-phones"),
         by_user=ACCESS,
+    ),
+    setting(
+        "remote",
+        "at-hand",
+        "Only in the KT app of an Android phone: creatures, a widget and a tile outside "
+        "the app, places and NFC tags with names that wake who waits for them, whether the "
+        "phone works for this computer as one of its machines, and what Android lets KT use.",
+        _on_the_phone,
+        "use-from-outside",
+        words=("android", "widget", "nfc", "tag", "place", "permission", "machine"),
+        cards=("phone-member", "phone-permits"),
+        by_user="It is set in the app on the phone itself.",
     ),
     setting(
         "remote",

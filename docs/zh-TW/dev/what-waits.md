@@ -40,6 +40,8 @@ Studio 的對話以它所做的生物稱呼，不叫飼育員：伺服器把名�
 | 頁面的標題和圖示、系統匣、VS Code 狀態列 | `useWaiting().count` | 問題不在使用者眼前的畫面上時 | 問題結束時 |
 | 頁面的通知 | `useWaiting`，經過 `features/waiting/notices.js` | 使用者不在頁面上時，每個問題一次；斷線後隨歷史紀錄到來的也算 | 問題結束或被打開時 |
 | 網頁推播（KT 關著） | 同一份清單，`api/push/watch.py` | 那台裝置上沒有頁面在最前面時 | 問題結束 2 秒後，一則訊息把它收走 |
+| Android App 的通知 | 同一份清單，`api/push/`：訊息帶 `ask`，裡面是選項和回答要送到哪裡 | 和 Web push 一樣；手機上的 KT 直接呼叫，`api/push/in_app.py` | 一樣；在通知上的回答送到 `POST /api/sessions/saved/{name}/questions/{id}/answer`，睡著的對話會被叫醒。先到的回答算數，後到的得到 `over` |
+| Android App 的小工具 | `GET /api/push/now` | 每次有通知時，以及每半小時 | 下次讀取時 |
 | ktui：卡片和佇列 | 聊天的 socket；`kt run` 時是引擎本身 | 提問時 | 問題結束時；那一行寫明是怎麼結束的 |
 | ktui：其他對話、標題 | 同一份清單，`terminal/ktui/asked/` | 連到伺服器的 ktui；Gems 自己留著的在它自己的清單裡 | 問題結束時 |
 | `kt gems` | 呼叫時讀 `gems/view.py::questions` | Gems 的問題還沒回答時 | 問題結束時 |

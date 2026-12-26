@@ -20,6 +20,8 @@ export const useSymbiontsStore = defineStore("symbionts", {
     /** @type {{guest_id: string, expires_at: number}[]} */
     invitations: [],
     loaded: false,
+    // When the list came.
+    readAt: 0,
     // Nobody can manage this KT from outside: an older server.
     missing: false,
     /** Ids whose record is deleted, or will be when the time to undo is over. */
@@ -34,10 +36,16 @@ export const useSymbiontsStore = defineStore("symbionts", {
     async load() {
       try {
         const listed = await symbiontsAPI.list()
-        Object.assign(this, { ...listed, missing: false, loaded: true })
+        Object.assign(this, { ...listed, missing: false, loaded: true, readAt: Date.now() })
       } catch (error) {
         if (![404, 409].includes(error?.response?.status)) return false
-        Object.assign(this, { symbionts: [], invitations: [], missing: true, loaded: true })
+        Object.assign(this, {
+          symbionts: [],
+          invitations: [],
+          missing: true,
+          loaded: true,
+          readAt: Date.now(),
+        })
       }
       return true
     },
