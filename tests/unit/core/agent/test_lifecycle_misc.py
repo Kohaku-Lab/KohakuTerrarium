@@ -25,6 +25,7 @@ from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
 )
+from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
@@ -193,29 +194,6 @@ class TestBoundedShutdown:
             assert report.settled
             assert llm.cancels == 1 and llm.call_count == 0
 
-    async def test_joiner_timeout_revokes_sinks_of_a_stuck_unbounded_stop(
-        self, tmp_path
-    ):
-        async with _agent(tmp_path, asks=False) as agent:
-            release, reached = asyncio.Event(), asyncio.Event()
-
-            async def stuck_stop_all():
-                reached.set()
-                await release.wait()
-
-            agent.trigger_manager.stop_all = stuck_stop_all
-            owner = asyncio.create_task(agent.stop())
-            await reached.wait()
-            try:
-                with pytest.raises(ShutdownIncompleteError) as info:
-                    await asyncio.wait_for(agent.stop(grace=0), 30)
-                assert info.value.report.timed_out
-                assert agent.output_router.revoked
-                assert agent.controller.conversation.sealed
-            finally:
-                release.set()
-                await asyncio.gather(owner, return_exceptions=True)
-
     async def test_invalid_requests_are_rejected(self, tmp_path):
         async with _agent(tmp_path, asks=False) as agent:
             with pytest.raises(InvalidRequestError):
@@ -329,6 +307,8 @@ class TestBoundedShutdown:
                 assert "stage:triggers" in report.abandoned
                 assert report.expired_stage == "triggers"
                 assert not cancelled
+                assert agent.output_router.revoked
+                assert agent.controller.conversation.sealed
             finally:
                 release.set()
                 await asyncio.sleep(0.01)
@@ -342,14 +322,38 @@ class TestBoundedShutdown:
             assert report.settled and closes.await_count == 2
 
 
-async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(tmp_path):
-    """After a restart the model would read that the user had stopped its work."""
-    store = SessionStore(tmp_path / "s.kohakutr")
-    try:
-        async with queued_turns(tmp_path, [CALL_GATE, "x"], store=store) as turns:
+@pytest.mark.parametrize("native", [True, False])
+async def test_a_call_that_ends_with_its_creature_does_not_name_the_user(
+    tmp_path, native
+):
+    """After a restart the model would read that the user had stopped its work.
+
+    A call that stands in the text is told in the log, and gets no answer of a tool.
+    """
+    call = ScriptEntry(calls=[("gate", {})]) if native else CALL_GATE
+    llm = ScriptedLLM([call, "asked after the stop"])
+    config = {"tool_format": "native" if native else "bracket"}
+    with contextlib.closing(SessionStore(tmp_path / "s.kohakutr")) as store:
+        async with queued_turns(tmp_path, llm, store=store, **config) as turns:
             await turns.start("go")
             await turns.agent.stop()
+            assert llm.call_count == 1
+            said = turns.agent.controller.conversation.get_messages()
+            assert ("tool" in [one.role for one in said]) is native
+    with contextlib.closing(SessionStore(tmp_path / "s.kohakutr")) as store:
         ends = [e for e in store.get_events("queued") if e["type"] == "tool_result"]
         assert [end["error"] for end in ends] == [AGENT_STOPPED]
-    finally:
-        store.close()
+        resumed = await Agent.build(
+            AgentConfig(name="queued", **config),
+            llm=ScriptedLLM([]),
+            pwd=tmp_path,
+            io="headless",
+        )
+        inject_saved_state(resumed, store, "queued")
+    messages = resumed.controller.conversation.to_messages()
+    calls = [one["id"] for m in messages for one in m.get("tool_calls") or ()]
+    answers = [
+        (m["tool_call_id"], m["content"]) for m in messages if m["role"] == "tool"
+    ]
+    answered = [("call-1-0", f"Interrupted: {AGENT_STOPPED}")] if native else []
+    assert (calls, answers) == ([one for one, _ in answered], answered)
