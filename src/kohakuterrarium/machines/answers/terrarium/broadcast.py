@@ -174,6 +174,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
     def listeners_changed(self) -> None:
         """Somebody here may listen, be called or be active otherwise than before."""
+        for key in [one for one in self._listeners.known if not self._now(*one[1:])]:
+            # Who hears the channel once its graph runs again is told anew.
+            self._listeners.forget(key)
         self._listeners.look()
 
     async def tell_listeners(self) -> None:
@@ -794,7 +797,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 return {"noted": True}
             case "listeners":
                 body = msg.body
-                if msg.sender_node in self.peers_for(body["graph_id"], body["channel"]):
+                where = body["graph_id"], body["channel"]
+                if self._now(*where) and msg.sender_node in self.peers_for(*where):
                     self._listeners.heed(self._subscriber(msg), body["listeners"])
                 return {"noted": True}
             case "unsubscribe":

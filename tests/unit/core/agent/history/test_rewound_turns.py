@@ -35,6 +35,7 @@ async def test_a_rewound_part_of_a_turn_stays_away(tmp_path, store, back):
         messages = turns.agent.controller.conversation.get_messages()
         kept = live(turns)[:-back]
         await turns.agent.rewind_to(len(messages) - back)
+        await turns.settle()
         assert live(turns) == rebuilt(store) == saved(store) == kept
         assert rewinds(store) == [(2, 4 - back, back)]
         await say(turns, "go on")
@@ -53,6 +54,7 @@ async def test_a_regenerated_turn_that_was_rewound_stays_away(tmp_path, store, t
         await turns.settle()
         # The system prompt and the first turn.
         await turns.agent.rewind_to(3)
+        await turns.settle()
         first = [("user", "hi"), ("assistant", "hello")]
         assert live(turns) == rebuilt(store) == saved(store) == first
         await say(turns, "go on")
@@ -66,6 +68,7 @@ async def test_a_creature_no_user_wrote_to_can_be_rewound(tmp_path, store):
             await turns.settle()
         kept = live(turns)[:2]
         await turns.agent.rewind_to(3)
+        await turns.settle()
         assert live(turns) == rebuilt(store) == kept
         assert rewinds(store) == [(None, 2, 2)]
 

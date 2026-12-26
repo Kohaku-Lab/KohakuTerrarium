@@ -51,8 +51,7 @@ def result_message(call: ModelCall) -> Message:
 
 def running_message(call: ModelCall) -> Message:
     """The answer to a call that goes on in the background."""
-    phase = "final" if call.was_moved else "pending"
-    metadata = {"job_id": call.job_id, "tool_result_phase": phase}
+    metadata = {"job_id": call.job_id, "tool_result_phase": "pending"}
     return _answer(call, call.word, metadata)
 
 

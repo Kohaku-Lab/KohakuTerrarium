@@ -174,6 +174,18 @@ def is_starting(service: "MultiNodeTerrariumService", creature_id: str) -> bool:
     )
 
 
+def is_missed(
+    service: "MultiNodeTerrariumService", target: str | tuple[str, str]
+) -> bool:
+    """Whether a creature, or a graph and its channel, does not run for now: it is away or
+    being resumed, or that failed."""
+    if record_of(service).is_missed(target):
+        return True
+    if isinstance(target, tuple):
+        return is_being_resumed(service, target[0])
+    return is_starting(service, target)
+
+
 async def resolve_home(
     service: "MultiNodeTerrariumService", creature_id: str
 ) -> str | None:
@@ -624,6 +636,7 @@ __all__ = [
     "creatures_in",
     "graph_homes",
     "is_here",
+    "is_missed",
     "machines_of",
     "purge_node_caches",
     "resolve_cluster_target",

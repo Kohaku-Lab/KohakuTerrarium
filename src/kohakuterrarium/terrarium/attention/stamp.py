@@ -68,6 +68,9 @@ def _attention(
         return {"named": named, "now": []}
     if others and any(one.is_unknown for one in listeners):
         return {"named": [], "now": [], OPEN: True}
+    if not listeners:
+        # Whoever gets it all the same was just coming.
+        return {"named": [], "now": [] if others else ALL, OPEN: True}
     if message.sender_id is None:
         active = [one.id for one in listeners if one.active]
         if not active and len(listeners) == 1:

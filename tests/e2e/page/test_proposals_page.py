@@ -147,6 +147,9 @@ def _answers_on_a_phone(page, url: str) -> None:
     waiting.click(timeout=SHOWN)
     clay.wait_for(timeout=SHOWN)
     assert whole.count() == 0
+    words = page.locator("[data-test=question-words]:visible").bounding_box()
+    send = page.locator("[data-test=question-send]:visible").bounding_box()
+    assert send["y"] < words["y"] + words["height"], "Send stands beside the field"
     _press(clay)
     page.get_by_text("Clay holds it.").first.wait_for(timeout=SHOWN)
 

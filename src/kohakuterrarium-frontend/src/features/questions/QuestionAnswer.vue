@@ -23,7 +23,7 @@
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
     <VoiceLine :voice="voice" />
     <div ref="words" class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <AnswerField ref="field" v-model="text" :aria-label="wanted" :placeholder="wanted" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
+      <AnswerField ref="field" v-model="text" :aria-label="wanted" :placeholder="wanted" class="flex-1 !min-w-[min(100%,15rem)] [@media(pointer:coarse)]:!min-w-[min(100%,7rem)]" data-test="question-words" @send="submit" />
       <VoiceButton :voice="voice" class="w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 shrink-0 flex items-center justify-center rounded-md border-0 bg-transparent text-warm-500 hover:text-iolite dark:hover:text-iolite-light" :takes-keys="hasCursor" />
       <el-button :type="!picked && (spec.takes_yes || spec.options?.length) ? '' : 'primary'" :disabled="!picked && !text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>

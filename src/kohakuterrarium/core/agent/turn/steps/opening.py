@@ -1,5 +1,6 @@
 """The beginning of a turn: what is recorded and shown of it, and its first messages."""
 
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.crossed import tell_crossed
@@ -79,7 +80,7 @@ class AgentOpeningMixin:
         turn = self.running_turn
         also: list[EventEnvelope] = []
         try:
-            with turn.waits.inside():
+            with turn.waits.inside(), self._keeping_apart():
                 if heard.opening:
                     messages = await self._write_opening(turn, heard, also)
                 else:
@@ -93,6 +94,12 @@ class AgentOpeningMixin:
         for env in (*heard.events, *also):
             env.told = True
         return Written(messages, also)
+
+    def _keeping_apart(self) -> AbstractContextManager:
+        """What the session notes of messages that are being written is not taken for
+        something the conversation has."""
+        output = self._session_output
+        return output.writing_messages() if output is not None else nullcontext()
 
     async def _write_opening(
         self, turn: RunningTurn, heard: Heard, also: list[EventEnvelope]
