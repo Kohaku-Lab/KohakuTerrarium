@@ -24,7 +24,7 @@ class TestSubagentViewerPayloads:
                     "task": "first task",
                     "success": True,
                 },
-                conv_json='{"messages":[{"role":"assistant","content":"first"}]}',
+                messages=[{"role": "assistant", "content": "first"}],
             )
             store.save_subagent(
                 "parent",
@@ -35,7 +35,7 @@ class TestSubagentViewerPayloads:
                     "task": "second task",
                     "success": True,
                 },
-                conv_json='{"messages":[{"role":"assistant","content":"second"}]}',
+                messages=[{"role": "assistant", "content": "second"}],
             )
 
             listed = build_subagent_runs_payload(
@@ -72,14 +72,14 @@ class TestSubagentViewerPayloads:
                 "explore",
                 0,
                 {"job_id": "agent_explore_11111111", "task": "first"},
-                conv_json='{"messages":[{"role":"assistant","content":"first"}]}',
+                messages=[{"role": "assistant", "content": "first"}],
             )
             store.save_subagent(
                 "parent",
                 "explore",
                 1,
                 {"job_id": "agent_explore_22222222", "task": "second"},
-                conv_json='{"messages":[{"role":"assistant","content":"second"}]}',
+                messages=[{"role": "assistant", "content": "second"}],
             )
 
             payload = build_subagent_conversation_payload(
@@ -107,9 +107,7 @@ class TestSubagentViewerPayloads:
                     "explore",
                     0,
                     {"job_id": "agent_explore_11111111", "task": parent},
-                    conv_json=(
-                        '{"messages":[{"role":"assistant","content":"%s"}]}' % parent
-                    ),
+                    messages=[{"role": "assistant", "content": parent}],
                 )
 
             with pytest.raises(
@@ -143,7 +141,7 @@ class TestSubagentViewerPayloads:
                 "explore",
                 0,
                 {"task": "legacy first"},
-                conv_json='{"messages":[{"role":"assistant","content":"legacy one"}]}',
+                messages=[{"role": "assistant", "content": "legacy one"}],
             )
 
             unique = build_subagent_conversation_payload(
@@ -162,14 +160,14 @@ class TestSubagentViewerPayloads:
                 "explore",
                 1,
                 {"task": "legacy second"},
-                conv_json='{"messages":[{"role":"assistant","content":"legacy two"}]}',
+                messages=[{"role": "assistant", "content": "legacy two"}],
             )
             store.save_subagent(
                 "parent",
                 "explore",
                 2,
                 {"job_id": "agent_explore_22222222", "task": "unrelated modern"},
-                conv_json='{"messages":[{"role":"assistant","content":"modern"}]}',
+                messages=[{"role": "assistant", "content": "modern"}],
             )
             with pytest.raises(ConflictError, match="multiple legacy runs"):
                 build_subagent_conversation_payload(

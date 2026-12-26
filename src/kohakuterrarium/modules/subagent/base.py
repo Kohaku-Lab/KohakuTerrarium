@@ -19,7 +19,7 @@ from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.events import EventType, TriggerEvent, create_user_input_event
 from kohakuterrarium.core.given.waiting import converter_note
 from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.jobs.executor import Executor
@@ -181,6 +181,10 @@ class SubAgent:
         self._began_at: float | None = None
         self._took: float | None = None
         self._listens = True
+        # What the user said that is not in the conversation yet, and how much of it the
+        # next messages there hold.
+        self.unread: list[str] = []
+        self._read = 0
         # Whether anything but results of its calls came since its last request.
         self._was_told = False
         # Whether its last answer has called something.
@@ -308,6 +312,7 @@ class SubAgent:
             return False
         if content:
             content = with_note(content, task_note(content, self.known_files))
+            self.unread.append(content)
             self.post_event(create_user_input_event(content))
         return True
 
@@ -329,8 +334,16 @@ class SubAgent:
         """Put what came too late for the last answer into the conversation."""
         late = self._inbox.envelopes()
         self._inbox.take_out(late)
-        for message in self.controller.messages_of([env.event for env in late]):
-            self.conversation.append_message(message)
+        said = self.controller.messages_of([env.event for env in late])
+        self._read = len(self.unread)
+        with self.conversation.one_change():
+            for message in said:
+                self.conversation.append_message(message)
+
+    def words_are_read(self) -> None:
+        """What the user said is in the conversation, as far as it was taken into it."""
+        del self.unread[: self._read]
+        self._read = 0
 
     def build_result(
         self,
@@ -519,6 +532,7 @@ class SubAgent:
         if others:
             self._was_told = True
             messages += self.controller.messages_of(others)
+            self._read = sum(env.event.type == EventType.USER_INPUT for env in others)
         return Written(messages, [])
 
     async def ask_model(self, request: Request) -> None:

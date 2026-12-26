@@ -303,6 +303,91 @@ async def test_after_a_kill_the_model_knows_every_call_and_its_end(
     assert "look around" in (calls if tool_format == "native" else told + calls)
 
 
+class _Forking(ScriptedLLM):
+    """A model whose side conversations answer from a script of their own."""
+
+    def __init__(self, script, side):
+        super().__init__(script)
+        self.side = ScriptedLLM(side)
+
+    def fork(self):
+        return self.side
+
+
+async def test_after_a_kill_what_the_user_said_to_a_sub_agent_and_beside_is_there(
+    tmp_path, monkeypatch
+):
+    """The process is killed as soon as the words are taken, in a tool of the sub-agent
+    and before the side conversation answers."""
+    monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 60)
+    asked = asyncio.Event()
+
+    @kt_tool
+    async def dig() -> str:
+        """Dig."""
+        asked.set()
+        await asyncio.sleep(60)
+        return "never"
+
+    config = _write_config(tmp_path, tool_format="native")
+    script = [
+        "It is about bees.",
+        ScriptEntry(
+            "", calls=[("helper", {"task": "look", "run_in_background": True})]
+        ),
+        "Meanwhile.",
+    ]
+    digs = ScriptEntry("", calls=[("dig", {})], match="look")
+    slow = ScriptEntry("x" * 4000, delay_per_chunk=0.05)
+    llm = _Forking(script, [digs, "Wax, mostly.", slow])
+    copy = tmp_path / "copy"
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        agent, runs = creature.agent, creature.agent.subagent_manager
+        agent.add_tool(dig)
+        agent.add_subagent(
+            SubAgentConfig(
+                name="helper",
+                description="Helps.",
+                system_prompt="Help.",
+                tools=["dig"],
+            )
+        )
+        await agent.run("what is this", timeout=60)
+        side = await runs.start_side("made of what?")
+        await runs.wait_for(side)
+        turn = asyncio.create_task(agent.run("go", timeout=60))
+        await asyncio.wait_for(asked.wait(), 30)
+        [job] = [one for one in runs.get_running_jobs() if one.job_id != side]
+        assert await runs.send_to_subagent("dig deeper", job_id=job.job_id)
+        await runs.continue_side(side, "who says so?")
+        copy_of_live(tmp_path / "sessions", copy)
+        agent.interrupt()
+        await runs.cancel_all()
+        await turn
+
+    [saved] = copy.glob("*.kohakutr")
+    again = _Forking(["unused"], ["The bees."])
+    async with await Terrarium.resume(
+        str(saved), pwd=str(tmp_path), llm=again
+    ) as engine:
+        service = LocalTerrariumService(engine)
+        [creature] = engine.list_creatures()
+        dug = await service.read_subagent_conversation(
+            creature.creature_id, job_id=job.job_id
+        )
+        _check_strictly(dug["messages"])
+        assert dug["messages"][-1]["content"] == "dig deeper"
+        assert "never" not in str(dug["messages"])
+        runs = creature.agent.subagent_manager
+        await runs.continue_side(side, "and now?")
+        await runs.wait_for(side)
+    sent = [message["content"] for message in again.side.call_log[-1]]
+    at = sent.index("made of what?")
+    assert sent[1:3] == ["what is this", "It is about bees."]
+    assert sent[at:] == ["made of what?", "Wax, mostly.", "who says so?", "and now?"]
+
+
 class _StopsAtOpening(BasePlugin):
     """Presses stop while the turn of one event opens; hears of every end."""
 
@@ -468,7 +553,10 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
     release, begun = asyncio.Event(), asyncio.Event()
     calls = [ScriptEntry(match="go", calls=[("deaf", {})]) for _ in range(2)]
     config = _write_config(tmp_path, tool_format="native")
-    path, cut = tmp_path / "saved" / "whole.kohakutr", tmp_path / "cut"
+    path = tmp_path / "saved" / "whole.kohakutr"
+    # As a kill leaves it with the end of the turn, once what it saves is written, and in the
+    # next turn, when the first call has its answer.
+    cut, saved, again = (tmp_path / name for name in ("cut", "saved-turn", "again"))
     path.parent.mkdir()
     ends = _Ends()
     async with Terrarium() as engine, _set_at_the_end(release):
@@ -485,11 +573,16 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         agent.interrupt()
         await asyncio.wait_for(turn, 10)
         assert (cut / path.name).exists()
+        store = agent.session_store
+        store.flush()
+        copy_of_live(path.parent, saved)
 
         begun.clear()
         ends.heard.clear()
         turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
         await asyncio.wait_for(begun.wait(), 10)
+        store.flush()
+        copy_of_live(path.parent, again)
         stopping = asyncio.create_task(creature.stop())
         # The turn does not wait for the tool, which ends only then.
         await asyncio.wait_for(turn, 10)
@@ -498,7 +591,8 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         assert ends.heard == ["turn", "stop", "unload"]
 
     # Each call has its answer, after a sudden end right behind the turn as well.
-    for file, answers in ((cut / path.name, 1), (path, 2)):
+    for folder, answers in ((cut, 1), (saved, 1), (again, 2), (path.parent, 2)):
+        file = folder / path.name
         llm = ScriptedLLM(["Here I am."])
         async with await Terrarium.resume(
             str(file), pwd=str(tmp_path), llm=llm

@@ -42,7 +42,8 @@ _REWRITES = frozenset({*COMPACT_TYPES, REWOUND_EVENT, "context_cleared"})
 _OF_A_CALL = frozenset({"tool_call", "tool_result", JOB_TOLD})
 _WORDS = frozenset({"text_chunk", "assistant_message"})
 _NOWHERE = None, None
-_LOST = "Interrupted: Interrupted by session resume"
+# The answer to a call that nobody finished.
+LOST = "Interrupted: Interrupted by session resume"
 
 
 def _open_calls(messages: list[dict]) -> list[str]:
@@ -325,7 +326,7 @@ class SavedLines:
             if message.get("tool_call_id") in waiting
         }
         rest = [
-            answers.get(call, {"role": "tool", "tool_call_id": call, "content": _LOST})
+            answers.get(call, {"role": "tool", "tool_call_id": call, "content": LOST})
             for call in waiting
         ]
         for message in said:
@@ -442,4 +443,4 @@ def keep_line(
     return lines.add(name, row)
 
 
-__all__ = ["LogEnd", "SavedLines", "keep_line", "read_log_end"]
+__all__ = ["LOST", "LogEnd", "SavedLines", "keep_line", "read_log_end"]

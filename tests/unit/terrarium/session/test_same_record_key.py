@@ -69,7 +69,7 @@ def _record(store, key, owner):
     ]
     store.state[plugin_state_prefix(key) + '"todo","items"]'] = [owner]
     run = store.next_subagent_run(key, "explore")
-    store.save_subagent(key, "explore", run, {"job_id": f"{owner}-job"}, "[]")
+    store.save_subagent(key, "explore", run, {"job_id": f"{owner}-job"}, [])
     store.save_turn_rollup(key, 1, {"tokens": len(owner)})
 
 

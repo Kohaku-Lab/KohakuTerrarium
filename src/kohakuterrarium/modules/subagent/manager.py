@@ -462,7 +462,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         result = await self._tell_plugins(job, result)
         result.metadata.update(child.runs_on())
         await _step("late messages", child.take_late_messages())
-        job.record.save(result)
+        await _step("record", job.record.end(result))
         if not job.for_user:
             if result.success and not result.output.strip():
                 result.output = _NO_WORDS

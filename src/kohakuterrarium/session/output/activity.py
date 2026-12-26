@@ -5,7 +5,6 @@ and hands it to :meth:`SessionOutput._record`. Pure dispatch + shaping —
 all persistence goes through the host class's write-behind queue.
 """
 
-import json
 from typing import Any
 
 from kohakuterrarium.core.channel import quoted
@@ -332,7 +331,7 @@ class SessionActivityMixin:
                     "output_preview": (output_text or "")[:500],
                     "source": "session_output",
                 },
-                conv_json=json.dumps(convo),
+                messages=convo,
             )
         except Exception as e:
             logger.warning(

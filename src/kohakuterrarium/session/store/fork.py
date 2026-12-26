@@ -1,5 +1,6 @@
 """Create independent session forks with event-range and lineage controls."""
 
+import math
 import uuid
 from collections.abc import Callable, Collection, Mapping
 from contextlib import ExitStack
@@ -36,6 +37,7 @@ from kohakuterrarium.session.store.records.conversation.snapshot import (
     saved_agents,
 )
 from kohakuterrarium.session.store.records.state_rows import is_of_one_file
+from kohakuterrarium.session.store.records.subagents import line_of
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
@@ -200,6 +202,18 @@ def _copy_table(src: KVault, dst: KVault, keys: list[str] | None = None) -> int:
     ``keys=None`` copies the complete table.
     """
     return copy_rows(src, dst, keys, what="fork table row")
+
+
+def _copy_runs(source: SessionStoreLike, dest: SessionStoreLike, moment: float) -> None:
+    """Copy the runs of sub-agents that had begun at ``moment``."""
+    keys = set(_iter_keys(source.subagents))
+    for key, meta in source.subagent_metas(source.subagent_keys()).items():
+        began = meta.get("started_at") if isinstance(meta, dict) else None
+        if isinstance(began, (int, float)) and began > moment:
+            keys = {one for one in keys if not one.startswith(f"{key.prefix}:")}
+        elif line := line_of(meta):
+            dest.run_lines.carry(source.run_lines, line, line)
+    _copy_table(source.subagents, dest.subagents, keys=sorted(keys))
 
 
 def _copy_branch_views(source: SessionStoreLike, dest: SessionStoreLike) -> None:
@@ -534,7 +548,7 @@ def _fill_child(
     cut.say_usage(dest)
     cut.begin_count(dest)
     cut.copy_channels(dest)
-    _copy_table(source.subagents, dest.subagents)
+    _copy_runs(source, dest, moment if cut.behind else math.inf)
     _copy_table(source.jobs, dest.jobs)
     cut.copy_turn_rollups(dest)
     if source.joined and JOINED_KEY not in dest.meta:

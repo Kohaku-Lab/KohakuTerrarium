@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import suppress
 from pathlib import Path
 from shutil import copy2
+from types import MappingProxyType
 from typing import Any
 from uuid import uuid4
 
@@ -60,6 +61,7 @@ from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
     remap_row,
 )
+from kohakuterrarium.session.store.records.subagents import line_of, with_line
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.renames import renamed
 from kohakuterrarium.utils.logging import get_logger
@@ -411,8 +413,10 @@ def _warm_subagents(
     taken = {(r["parent"], r["name"], r["run"]) for r in dst.list_subagent_runs()}
     for row in src.list_subagent_runs():
         parent, run = renamed(row["parent"], renames), f"{row['name']}:{row['run']}"
-        if (parent, row["name"], row["run"]) not in taken:
-            _copy_run(src, f"{row['parent']}:{run}", dst, f"{parent}:{run}")
+        is_taken = (parent, row["name"], row["run"]) in taken
+        # One with a beginning of its creature waits for the rows of that.
+        if not is_taken and not src.run_lines.is_forked(line_of(row["meta"])):
+            _copy_run(src, f"{row['parent']}:{run}", dst, f"{parent}:{run}", renames)
             yield
 
 
@@ -430,8 +434,6 @@ def _copy_subagents(
         source = f"{row['parent']}:{name}:{run}"
         parent = renamed(row["parent"], renames)
         held = present.get((parent, name, run))
-        if held == row["meta"]:
-            continue
         if held is not None and not _same_run(held, row["meta"]):
             following = dst.next_subagent_run(parent, name)
             if live:
@@ -443,7 +445,7 @@ def _copy_subagents(
                 run = following
         elif held is not None and not live:
             continue
-        _copy_run(src, source, dst, f"{parent}:{name}:{run}")
+        _copy_run(src, source, dst, f"{parent}:{name}:{run}", renames)
     _copy_inherited_runs(src, dst, renames)
 
 
@@ -459,7 +461,7 @@ def _copy_inherited_runs(
             for run in range(end):
                 if dst.load_subagent_meta(target, role, run) is None:
                     where = f"{role}:{run}"
-                    _copy_run(src, f"{bud}:{where}", dst, f"{target}:{where}")
+                    _copy_run(src, f"{bud}:{where}", dst, f"{target}:{where}", renames)
 
 
 def _same_run(held: Any, incoming: Any) -> bool:
@@ -471,14 +473,34 @@ def _same_run(held: Any, incoming: Any) -> bool:
 
 
 def _copy_run(
-    src: SessionStore, source: str, dst: SessionStore, destination: str
+    src: SessionStore,
+    source: str,
+    dst: SessionStore,
+    destination: str,
+    renames: Mapping[str, str] = MappingProxyType({}),
 ) -> None:
-    rows = [
-        (f"{destination}:{part}", value)
+    """Copy what is known of a run, and what was said in it when that is another file."""
+    rows = {
+        f"{destination}:{part}": value
         for part in ("meta", "conversation")
         if (value := src.subagents.get(f"{source}:{part}")) is not None
-    ]
-    write_rows(dst.subagents, rows, what="sub-agent run")
+    }
+    meta, held = (
+        src.subagents.get(f"{source}:meta"),
+        dst.subagents.get(f"{destination}:meta"),
+    )
+    if src is not dst and (line := line_of(meta)):
+        known = line_of(held) if held and _same_run(held, meta) else ""
+        lines = dst.run_lines
+        into = lines.carry(
+            src.run_lines,
+            line,
+            known or lines.a_name_like(line),
+            lambda name: renamed(name, renames),
+        )
+        rows[f"{destination}:meta"] = with_line(meta, into)
+    if held is None or held != rows.get(f"{destination}:meta"):
+        write_rows(dst.subagents, rows.items(), what="sub-agent run")
 
 
 def _copy_jobs(src: SessionStore, dst: SessionStore) -> None:

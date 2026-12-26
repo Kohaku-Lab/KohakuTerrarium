@@ -1,7 +1,6 @@
 """A creature that leaves while a sub-agent of it works in the background."""
 
 import asyncio
-import json
 from pathlib import Path
 
 from kohakuterrarium import tool
@@ -98,8 +97,8 @@ async def leave_while_a_subagent_works(folder: Path, how: str) -> None:
         meta = run["meta"]
         assert run["job_id"] == end["job_id"] and meta["cost_usd"] == 0.25
         assert meta["interrupted"] and not meta["success"]
-        kept = json.loads(store.load_subagent_conversation("keeper", "scout", 0))
-        assert "Found one." in json.dumps(kept)
+        kept = store.load_subagent_conversation("keeper", "scout", 0)
+        assert "Found one." in str(kept)
     finally:
         store.close()
     if how == "remove_creature":

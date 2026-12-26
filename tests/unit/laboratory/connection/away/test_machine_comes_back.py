@@ -5,7 +5,6 @@ shown, and a line where they part leads to what the machine did.
 """
 
 import asyncio
-import json
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -93,7 +92,7 @@ def _lines(events):
 
 def _work(store, job):
     """Have a sub-agent of the creature end its work ``job``."""
-    talk = json.dumps({"messages": [{"role": "assistant", "content": f"did {job}"}]})
+    talk = [{"role": "assistant", "content": f"did {job}"}]
     number = store.next_subagent_run("bay", "explore")
     store.save_subagent("bay", "explore", number, {"job_id": job}, talk)
 

@@ -39,7 +39,8 @@ def pieces_of(messages: list[Message], known: list[Message]) -> list[Any]:
     return found
 
 
-def _saved(message: Message) -> dict[str, Any]:
+def saved_row(message: Message) -> dict[str, Any]:
+    """``message`` as a row of a conversation has it."""
     row = normalize_tool_names([message.to_dict()])[0]
     return {**row, "metadata": dict(message.metadata)} if message.metadata else row
 
@@ -139,7 +140,7 @@ class LineOutputMixin:
         if is_told and pieces is not messages:
             fields["sent"] = None
         rows: list[Piece] = [
-            _saved(one) if isinstance(one, Message) else one for one in pieces
+            saved_row(one) if isinstance(one, Message) else one for one in pieces
         ]
         upto = store.agent_max_event_id(name)
         after = opened.result()[1] - 1 if opened else upto
@@ -149,4 +150,4 @@ class LineOutputMixin:
         return store.lines.add(name, row)
 
 
-__all__ = ["LineOutputMixin", "pieces_of"]
+__all__ = ["LineOutputMixin", "pieces_of", "saved_row"]

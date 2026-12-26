@@ -1,7 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.hook`."""
 
 import asyncio
-import json
 
 import pytest
 
@@ -135,18 +134,14 @@ def _save_side(store, *, parent="main", job="side-job", run=0, turn=1):
         "fork",
         run,
         meta,
-        json.dumps(
+        [
+            {"role": "user", "content": "PRIVATE parent database topic"},
             {
-                "messages": [
-                    {"role": "user", "content": "PRIVATE parent database topic"},
-                    {
-                        "role": "user",
-                        "content": "[Private context fork instructions] PRIVATE policy",
-                    },
-                    {"role": "user", "content": "Why does bread rise?"},
-                ]
-            }
-        ),
+                "role": "user",
+                "content": "[Private context fork instructions] PRIVATE policy",
+            },
+            {"role": "user", "content": "Why does bread rise?"},
+        ],
     )
     return meta
 

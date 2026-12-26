@@ -11,7 +11,7 @@ from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.cost import add_cost
-from kohakuterrarium.modules.subagent.record import as_read
+from kohakuterrarium.modules.subagent.record import as_read, as_said
 
 if TYPE_CHECKING:
     from kohakuterrarium.modules.subagent.manager import SubAgentJob
@@ -122,11 +122,11 @@ class SideConversationMixin:
         )
         if row is None or (row.get("meta") or {}).get("audience") != "user":
             raise ValueError("Side conversation not found for this creature")
-        raw = store.load_subagent_conversation(row["parent"], row["name"], row["run"])
-        if not raw:
+        meta, said = store.load_subagent_run(row["parent"], row["name"], row["run"])
+        if not said:
             raise ValueError("Side conversation has no saved context")
-        return Conversation.from_json(raw), {
-            **as_read(row["meta"]),
+        return as_said(said, meta, runs=False), {
+            **as_read(meta),
             "name": row["name"],
             "run": row["run"],
         }
@@ -134,6 +134,7 @@ class SideConversationMixin:
     async def start_side(self, task: str) -> str:
         self.check_sides()
         job_id = await self.spawn(_FORK, task, side=Side(side_title(task)))
+        await self._kept(job_id)
         self._tell_started(job_id)
         return job_id
 
@@ -169,10 +170,16 @@ class SideConversationMixin:
                 snapshot=snapshot,
                 side=_next_side(meta, task, goes_on),
             )
+            await self._kept(job_id)
             self._tell_started(job_id, "" if goes_on else task)
             return job_id
         finally:
             self._continuing.discard(job_id)
+
+    async def _kept(self, job_id: str) -> None:
+        """Wait until the session has the question of a run that was just started."""
+        if (job := self._jobs.get(job_id)) is not None:
+            await job.record.begun(job.task)
 
     def _tell_started(self, job_id: str, question: str = "") -> None:
         """``question`` is what a follow-up asks; the title says the first one."""

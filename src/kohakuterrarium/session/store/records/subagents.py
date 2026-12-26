@@ -2,11 +2,24 @@
 
 import threading
 import time
+import uuid
 from collections.abc import Callable, Collection
-from typing import Any, BinaryIO, NamedTuple
+from contextlib import AbstractContextManager
+from typing import Any, NamedTuple
 
 from kohakuterrarium.session.store.events.counters import restore_subagent_counters
+from kohakuterrarium.session.store.records.conversation.runs import RunLines
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
+from kohakuterrarium.utils.deferred import deferred
+
+run_before_rows = deferred(
+    "kohakuterrarium.session.conversation.older.runs:run_before_rows"
+)
+
+# What the user said to a run and its model has not read, in the metadata of the run.
+UNREAD = "unread"
+# How many messages at the start of a run are those of its creature.
+INHERITED_COUNT = "inherited_message_count"
 
 
 class RunKey(NamedTuple):
@@ -22,11 +35,32 @@ class RunKey(NamedTuple):
         return f"{self.parent}:{self.name}:{self.run}"
 
 
-class SubagentRecordsMixin:
-    """Persist sub-agent runs keyed ``<parent>:<name>:<run>``."""
+def line_of(meta: Any) -> str:
+    """The name of the rows with what was said in the run that ``meta`` describes.
 
-    # Table opened by the handle part.
+    It is that of its job, which stays when the run gets another number or parent.
+    """
+    if not isinstance(meta, dict):
+        return ""
+    return str(meta.get("line") or meta.get("job_id") or "")
+
+
+def with_line(meta: dict, line: str) -> dict:
+    """``meta`` of a run whose rows have the name ``line``."""
+    rest = {key: value for key, value in meta.items() if key != "line"}
+    return rest if line_of(rest) == line else {**rest, "line": line}
+
+
+class SubagentRecordsMixin:
+    """Persist sub-agent runs keyed ``<parent>:<name>:<run>``.
+
+    What was said in one is kept row by row like the conversation of a creature.
+    """
+
+    # Opened by the handle part.
     subagents: Any
+    run_lines: RunLines
+    as_one: Callable[[], AbstractContextManager[None]]
 
     def _init_subagents(self) -> None:
         self._subagent_runs: dict[str, int] = {}
@@ -79,28 +113,29 @@ class SubagentRecordsMixin:
         name: str,
         run: int,
         meta: dict,
-        conv_json: str | None = None,
+        messages: list[dict] | None = None,
+        *,
+        of: str = "",
     ) -> None:
-        """Save sub-agent run metadata and optional conversation."""
-        prefix = f"{parent}:{name}:{run}"
+        """Save what is known of a run and, if given, everything that was said in it.
+
+        ``of`` is the creature whose conversation it may begin with.
+        """
+        key = RunKey(parent, name, run)
         if "ts" not in meta:
             meta["ts"] = time.time()
-        # A reader that sees the new metadata also sees its conversation.
-        if conv_json is not None:
-            self.subagents[f"{prefix}:conversation"] = conv_json
-        self.subagents[f"{prefix}:meta"] = meta
+        if messages is not None and not line_of(meta):
+            known = line_of(self.load_subagent_meta(*key))
+            meta["line"] = known or f"{name}_{uuid.uuid4().hex}"
+        with self.as_one():
+            if messages is not None:
+                self.run_lines.follow(line_of(meta), messages, of)
+            self.keep_subagent(key, meta)
         for told in tuple(self._run_subscribers):
-            told(RunKey(parent, name, run))
+            told(key)
 
-    def keep_subagent(
-        self, key: RunKey, meta: dict, conversation: BinaryIO | None = None
-    ) -> None:
-        """Save a run of another machine, its conversation from an open file.
-
-        The conversation is never whole in memory.
-        """
-        if conversation is not None:
-            self.subagents.put_file(f"{key.prefix}:conversation", conversation)
+    def keep_subagent(self, key: RunKey, meta: dict) -> None:
+        """Save what another file or machine knows of a run, and tell nobody."""
         self.subagents[f"{key.prefix}:meta"] = meta
 
     def subagent_metas(self, keys: Collection[RunKey]) -> dict[RunKey, dict]:
@@ -125,15 +160,35 @@ class SubagentRecordsMixin:
         except KeyError:
             return None
 
+    def load_subagent_run(
+        self, parent: str, name: str, run: int
+    ) -> tuple[dict | None, list[dict[str, Any]] | None]:
+        """What is known of a run, and what was said in it, with what its model has not
+        read behind it; None for what is not here.
+
+        How many messages it has from its creature is said as they are here.
+        """
+        meta = self.load_subagent_meta(parent, name, run)
+        line = self.run_lines.newest(line_of(meta)) if line_of(meta) else None
+        if line is None:
+            said = run_before_rows(self, RunKey(parent, name, run))
+        else:
+            said = line.messages
+        if not isinstance(meta, dict):
+            return meta, said
+        if line is not None and line.lost:
+            shared = meta.get(INHERITED_COUNT) or 0
+            meta = {**meta, INHERITED_COUNT: max(0, shared - line.lost)}
+        if unread := meta.get(UNREAD):
+            waiting = [{"role": "user", "content": text} for text in unread]
+            said = [*(said or ()), *waiting]
+        return meta, said
+
     def load_subagent_conversation(
         self, parent: str, name: str, run: int
-    ) -> str | None:
-        """Load sub-agent conversation JSON."""
-        try:
-            val = self.subagents[f"{parent}:{name}:{run}:conversation"]
-            return val.decode() if isinstance(val, bytes) else val
-        except KeyError:
-            return None
+    ) -> list[dict[str, Any]] | None:
+        """What was said in a run, as :meth:`load_subagent_run` gives it."""
+        return self.load_subagent_run(parent, name, run)[1]
 
     def list_subagent_runs(
         self, *, parent: str | None = None, name: str | None = None

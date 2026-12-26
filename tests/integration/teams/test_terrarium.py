@@ -1767,7 +1767,11 @@ class TestTerrariumIntegration:
                 )
                 run = own.next_subagent_run(member.name, "explore")
                 own.save_subagent(
-                    member.name, "explore", run, {"job_id": f"{member.name}-job"}, []
+                    member.name,
+                    "explore",
+                    run,
+                    {"job_id": f"{member.name}-job"},
+                    [{"role": "user", "content": f"look for {member.name}"}],
                 )
                 own.write_artifact(f"{member.name}.txt", member.name.encode())
                 member.agent.session.scratchpad.set("owner", member.name)
@@ -1798,7 +1802,10 @@ class TestTerrariumIntegration:
                 name = member.name
                 assert raw_replay(member) == raw_histories[name]
                 assert reunited_store.get_channel_messages(f"{name}-notes")
-                assert reunited_store.find_subagent_run(f"{name}-job", parent=name)
+                own = reunited_store.find_subagent_run(f"{name}-job", parent=name)
+                assert reunited_store.load_subagent_conversation(
+                    name, "explore", own["run"]
+                ) == [{"role": "user", "content": f"look for {name}"}]
                 artifact = reunited_store.artifacts_dir / f"{name}.txt"
                 assert artifact.read_text() == name
             assert plugin_context(reader).get_state("count") == 70

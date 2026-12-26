@@ -1,7 +1,6 @@
 """Side titles reuse the summary pipeline without inherited context or stale writes."""
 
 import asyncio
-import json
 
 import pytest
 
@@ -57,7 +56,7 @@ def store(tmp_path):
             "inherited_message_count": 2,
             "total_tokens": 80,
         },
-        json.dumps({"messages": MESSAGES}),
+        MESSAGES,
     )
     yield store
     store.close(update_status=False)
@@ -183,7 +182,7 @@ async def test_slow_summary_cannot_overwrite_a_changed_run(store, change):
             update(store, status="running")
         case "transcript":
             meta = store.load_subagent_meta("main", "fork", 0)
-            store.save_subagent("main", "fork", 0, meta, '{"messages": []}')
+            store.save_subagent("main", "fork", 0, meta, [])
         case "boundary":
             update(store, inherited_message_count=3)
         case "user_title":
@@ -222,4 +221,4 @@ def test_filter_multimodal_instruction_and_slice_before_other_filtering():
         },
         {"role": "user", "content": "side question"},
     ]
-    assert side_messages(json.dumps({"messages": messages}), 2) == [messages[-1]]
+    assert side_messages(messages, 2) == [messages[-1]]

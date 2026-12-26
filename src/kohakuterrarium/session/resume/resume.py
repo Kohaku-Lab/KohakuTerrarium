@@ -71,6 +71,7 @@ from kohakuterrarium.session.conversation.line import (
     read_log_end,
 )
 from kohakuterrarium.session.conversation.older.rows import line_before_rows
+from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.resume.prompt import (
     rebuild_system_prompt,
     with_system_prompt,
@@ -194,6 +195,12 @@ class SavedConversation:
     @cached_property
     def line(self) -> dict | None:
         """The conversation the creature goes on with; None when nothing was said."""
+        line = self._saved_line()
+        if not self._store.read_only:
+            runs_before_rows(self._store)
+        return line
+
+    def _saved_line(self) -> dict | None:
         store, name, chosen = self._store, self._namespace, self._read_at[1]
         if self.end is not None:
             found = SavedLines(store, name, self.end.events, self.end.pairs)

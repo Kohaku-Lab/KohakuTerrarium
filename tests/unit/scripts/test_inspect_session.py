@@ -52,7 +52,7 @@ def _an_old_file(store) -> Path:
     store.save_channel_message("team:tasks", {"sender": "a", "content": "a task"})
     store.save_conversation("a", [{"role": "assistant", "content": "answer"}])
     run = {"task": "look", "turns": 2, "tools_used": [], "success": True}
-    store.save_subagent("a", "explore", 0, run, "[]")
+    store.save_subagent("a", "explore", 0, run, [{"role": "user", "content": "look"}])
     store.close(update_status=False)
     with closing(KVault(store.path, table="state")) as state:
         state.delete("counters:max_event_id")

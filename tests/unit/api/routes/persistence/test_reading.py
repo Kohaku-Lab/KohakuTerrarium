@@ -89,9 +89,10 @@ async def team(folder):
 
 def _run(store, parent: str, run: int, said: str, job: str | None = JOB) -> None:
     """Save what a sub-agent said; without ``job`` as an old KT did."""
-    said = json.dumps({"messages": [{"role": "assistant", "content": said}]})
     meta = {"task": "t", "success": True} | ({"job_id": job} if job else {})
-    store.save_subagent(parent, "explore", run, meta, conv_json=said)
+    store.save_subagent(
+        parent, "explore", run, meta, [{"role": "assistant", "content": said}]
+    )
 
 
 def _asked(client, session: str):
@@ -147,7 +148,7 @@ def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
                 "explore",
                 0,
                 {"job_id": "agent_explore_11111111"},
-                conv_json='{"messages":[{"role":"assistant","content":"done"}]}',
+                messages=[{"role": "assistant", "content": "done"}],
             )
         store.close()
 

@@ -13,6 +13,8 @@ from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.discovery import IN_BESIDE
 from kohakuterrarium.session.store.records.allowed import forget_allowed
+from kohakuterrarium.session.store.records.conversation.lines import RUN_PREFIX
+from kohakuterrarium.session.store.records.subagents import line_of
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
     drop_secrets,
@@ -46,7 +48,9 @@ def without_runs(path: Path) -> Path | None:
         copy_database(path, copy)
         with closing(connect_private(copy, isolation_level=None)) as db:
             db.execute("BEGIN")
-            db.executemany("DELETE FROM subagents WHERE key = ?", left_out)
+            for table, first, last in left_out:
+                rows = f"DELETE FROM {table} WHERE key BETWEEN ? AND ?"
+                db.execute(rows, (first, last))
             db.execute("COMMIT")
             db.execute("VACUUM INTO ?", (str(packed),))
         return packed
@@ -140,20 +144,29 @@ def _has_secrets(copy: Path) -> bool:
             dispose(table)
 
 
-def _conversations(path: Path) -> list[tuple[bytes]]:
-    """The keys of what can stay here, none when that is little."""
+def _conversations(path: Path) -> list[tuple[str, bytes, bytes]]:
+    """What can stay here, as tables with the first and the last key of some rows; none
+    when that is little."""
     store = SessionStore.open_readonly(path)
     try:
         keys = store.subagent_keys()
         metas = store.subagent_metas(keys) if keys else {}
     finally:
         store.close(update_status=False)
-    runs = [key for key, meta in metas.items() if meta.get("audience") != "user"]
-    if not runs:
+    found = []
+    for key, meta in metas.items():
+        if meta.get("audience") == "user":
+            continue
+        whole = f"{key.prefix}:conversation".encode()
+        found.append(("subagents", whole, whole))
+        if line := line_of(meta):
+            rows = f"{RUN_PREFIX}{line}:"
+            # The numbers of the rows are digits.
+            found.append(("messages", f"{rows}0".encode(), f"{rows}:".encode()))
+    if not found:
         return []
-    found = [(f"{key.prefix}:conversation".encode(),) for key in runs]
-    size = "SELECT length(value) FROM subagents WHERE key = ?"
-    sizes = run_apart("read", path, [(size, *key) for key in found])
+    size = "SELECT total(length(value)) FROM {} WHERE key BETWEEN ? AND ?"
+    sizes = run_apart("read", path, [(size.format(t), *ends) for t, *ends in found])
     total = sum(length for rows in sizes for (length,) in rows)
     return found if total > _LITTLE_BYTES else []
 

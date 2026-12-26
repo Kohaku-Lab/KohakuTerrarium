@@ -2,9 +2,8 @@
 
 from typing import Any
 
-from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.modules.subagent.record import as_read
+from kohakuterrarium.modules.subagent.record import as_read, as_said
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 
@@ -113,15 +112,14 @@ def build_subagent_conversation_payload(
     resolved_parent = str(row["parent"])
     resolved_name = str(row["name"])
     resolved_run = int(row["run"])
-    conv_json = store.load_subagent_conversation(
-        resolved_parent, resolved_name, resolved_run
-    )
-    meta = _meta(store, row)
-    if conv_json is None and meta is None:
+    known, said = store.load_subagent_run(resolved_parent, resolved_name, resolved_run)
+    meta = _meta(store, {"meta": known})
+    if said is None and meta is None:
         raise NotFoundError(
             f"sub-agent run {resolved_parent}:{resolved_name}:{resolved_run} not found"
         )
-    messages = Conversation.from_json(conv_json).to_messages() if conv_json else []
+    goes_on = live_store_for(store.path) is not None
+    messages = as_said(said or [], known, runs=goes_on).to_messages()
     return {
         "session_id": store.session_id,
         "session_name": session_name,

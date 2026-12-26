@@ -18,9 +18,11 @@ from kohakuterrarium.session.run_sync.bring import RunsHeld, make_room
 from kohakuterrarium.session.run_sync.marks import (
     HELD,
     MISSING,
+    end_of,
     fingerprint,
-    standing,
+    mark,
 )
+from kohakuterrarium.session.state_sync.values import from_text
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.subagents import RunKey
 from kohakuterrarium.utils.logging import get_logger
@@ -33,8 +35,9 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 class RunReceiver:
     """Writes runs into the store ``store_for`` names for a session.
 
-    A conversation is gathered in a file beside the copy, where a broken transfer goes
-    on later, and gets into the store once it is complete.
+    What was said comes as rows, some at a time. They are gathered in a file beside the
+    copy, where a broken transfer goes on later, and get into the store once they are
+    complete.
     """
 
     TYPES = frozenset({"runs", "run_piece"})
@@ -52,10 +55,10 @@ class RunReceiver:
         """
         store = self._store_for(session_id)
         if type_ == "runs":
-            return {"runs": await store.run(_compare, store, body)}
+            return await store.run(_compare, store, body)
         key = _key(body["run"])
         if "sha256" not in body:
-            await store.run(_keep, store, key, dict(body["meta"]))
+            await store.run(_keep, store, key, body["meta"], None)
             return {"kept": True}
         partial = _partial(store, key, body)
         data = base64.b64decode(body["data"], validate=True)
@@ -63,13 +66,13 @@ class RunReceiver:
         held = await store.run(_gather, partial, body["offset"], data)
         if held < body["size"]:
             return {"held": held}
-        if "meta" not in body:
+        if "meta" not in body and not body.get("more"):
             # The end alone says what is known of the run.
             return {"held": max(0, held - 1)}
         whole = await asyncio.to_thread(_is_whole, partial, body)
         try:
             if whole:
-                await store.run(_keep, store, key, dict(body["meta"]), partial)
+                await store.run(_keep, store, key, body.get("meta"), partial)
         finally:
             await asyncio.to_thread(_forget, partial)
         return {"kept": whole}
@@ -92,14 +95,26 @@ def runs_missing(path: Path, body: Mapping[str, Any]) -> list[str]:
 
 
 def _keep(
-    store: SessionStore, key: RunKey, meta: dict[str, Any], talk: Path | None = None
+    store: SessionStore, key: RunKey, meta: dict[str, Any] | None, said: Path | None
 ) -> None:
-    make_room(store, key, meta)
-    if talk is None:
-        store.keep_subagent(key, meta)
-        return
-    with talk.open("rb") as file:
-        store.keep_subagent(key, meta, file)
+    """Write rows that were ``said``, and with the last of them what is known."""
+    with store.as_one():
+        if said is not None:
+            store.run_lines.store(*_told(from_text(said.read_text("ascii"))))
+        if meta is not None:
+            make_room(store, key, meta)
+            store.keep_subagent(key, dict(meta))
+
+
+def _told(sent: Any) -> tuple[str, list[tuple[int, dict]]]:
+    """The conversation that some rows belong to, and the rows by their numbers."""
+    line, rows = sent["line"], sent["rows"]
+    if not (line and isinstance(line, str)) or not all(
+        type(number) is int and number > 0 and isinstance(row, dict)
+        for number, row in rows
+    ):
+        raise ValueError("not rows of a conversation")
+    return line, rows
 
 
 def _key(named: Any) -> RunKey:
@@ -109,24 +124,26 @@ def _key(named: Any) -> RunKey:
     return RunKey(parent, name, run)
 
 
-def _compare(store: SessionStore, body: Mapping[str, Any]) -> list[str]:
-    """What the copy has of each run it is asked about."""
-    asked = [(_key(key), sent) for *key, sent in _split(body["runs"])]
-    held = store.subagent_metas([key for key, _ in asked])
+def _compare(store: SessionStore, body: Mapping[str, Any]) -> dict[str, Any]:
+    """Whether the copy has each run it is asked about, and which rows of it."""
+    asked = [
+        (_key(key), sent, str(job or "")) for *key, sent, job in _split(body["runs"])
+    ]
+    held = store.subagent_metas([key for key, _, _ in asked])
     found = []
-    for key, sent in asked:
+    for key, sent, _ in asked:
         there = held.get(key)
-        kept = there is not None and body.get("only_new")
-        found.append(HELD if kept else standing(there, sent))
-    return found
+        kept = there is not None and (body.get("only_new") or mark(there) == sent)
+        found.append(HELD if kept else MISSING)
+    return {"runs": found, "ends": [end_of(store, line) for _, _, line in asked]}
 
 
 def _split(rows: list[list[Any]]) -> list[list[Any]]:
-    return [[*row[:3], row[3:5]] for row in rows]
+    return [[*row[:3], row[3:5], row[5]] for row in rows]
 
 
 def _partial(store: SessionStore, key: RunKey, body: Mapping[str, Any]) -> Path:
-    """Where a conversation is gathered; its name says of which run and content."""
+    """Where rows are gathered; its name says of which run and content."""
     if not _SHA256.fullmatch(body["sha256"]):
         raise ValueError("not a fingerprint")
     folder = artifacts_folder(Path(store.path)) / INCOMING_RUNS
@@ -151,13 +168,8 @@ def _gather(partial: Path, offset: int, data: bytes) -> int:
 
 
 def _is_whole(partial: Path, body: Mapping[str, Any]) -> bool:
-    """Whether the file is the conversation that was announced, as JSON text.
-
-    Anything else could be taken for a packed value when it is read again.
-    """
-    with partial.open("rb") as file:
-        starts = file.read(1)
-    whole = starts in (b"{", b"[") and fingerprint(partial) == body["sha256"]
+    """Whether the file is what was announced."""
+    whole = fingerprint(partial) == body["sha256"]
     if not whole:
         logger.warning("sub-agent run refused", run=str(body["run"]))
     return whole

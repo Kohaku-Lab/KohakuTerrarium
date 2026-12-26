@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from kohakuterrarium.session.conversation.older.rows import line_before_rows
+from kohakuterrarium.session.conversation.older.runs import runs_before_rows
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.conversation.snapshot import (
     forget_whole,
@@ -31,7 +32,8 @@ def _teller() -> Callable[[float], None]:
 
 
 def give_rows(store: SessionStore) -> list[str]:
-    """Replace every conversation that ``store`` has in one piece by its rows.
+    """Replace every conversation that ``store`` has in one piece by its rows, those of
+    sub-agents too.
 
     Returns the creatures whose conversation could not be read in full.
     """
@@ -59,6 +61,7 @@ def give_rows(store: SessionStore) -> list[str]:
             continue
         if unreadable_rows(store, agent):
             changed.append(agent)
+    runs_before_rows(store)
     for agent in saved:
         forget_whole(store.state, store.conversation, agent)
     return changed

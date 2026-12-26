@@ -756,7 +756,7 @@ class TestSessionIntegration:
             name="research",
             run=run,
             meta={"task": "dig into auth", "success": True, "turns": 2},
-            conv_json='[{"role": "user", "content": "dig"}]',
+            messages=[{"role": "user", "content": "dig"}],
         )
         assert store.next_subagent_run("scribe", "research") == 2
 
@@ -1089,7 +1089,7 @@ class TestSessionIntegration:
             sa_meta = reopened.load_subagent_meta("scribe", "research", 1)
             assert sa_meta["success"] is True
             sa_conv = reopened.load_subagent_conversation("scribe", "research", 1)
-            assert "dig" in sa_conv
+            assert sa_conv == [{"role": "user", "content": "dig"}]
             assert reopened.load_subagent_meta("scribe", "research", 9) is None
         finally:
             reopened.close()
@@ -2282,7 +2282,7 @@ class TestSessionIntegration:
             name="helper",
             run=run,
             meta={"task": "assist", "success": True},
-            conv_json='[{"role": "user", "content": "assist"}]',
+            messages=[{"role": "user", "content": "assist"}],
         )
         store.flush()
         all_events = store.get_events("brancher")
@@ -2792,7 +2792,7 @@ class TestSessionIntegration:
             name="oldhelper",
             run=v1.next_subagent_run("legacy", "oldhelper"),
             meta={"task": "legacy assist", "success": True},
-            conv_json='[{"role": "user", "content": "legacy"}]',
+            messages=[{"role": "user", "content": "legacy"}],
         )
         v1.flush()
         v1.close()

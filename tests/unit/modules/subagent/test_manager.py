@@ -10,7 +10,6 @@ from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.modules.subagent import record
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.subagent.record import as_read
@@ -207,10 +206,7 @@ async def test_a_plugin_of_the_creature_may_replace_the_result(stopped, stores):
 # ── its record ──────────────────────────────────────────────────────
 
 
-async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(
-    stores, monkeypatch
-):
-    monkeypatch.setattr(record, "SAVE_EVERY_S", 0)
+async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(stores):
     old, new = stores
     llm = Holding([calling("native", ("echo", {"text": "hi"})), "done"], begins="")
     manager = manager_of(llm, echo)
@@ -222,8 +218,12 @@ async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(
     left = _saved(old, job)
     assert (left["task"], left["status"]) == ("find it", "running")
     assert as_read(left)["status"] == "cancelled"
-    conversation = old.load_subagent_conversation("creature", "worker", left["run"])
-    assert "find it" in conversation
+    assert await manager.send_to_subagent("look in the attic", job_id=job)
+    said = old.load_subagent_conversation("creature", "worker", left["run"])
+    assert ["find it" in said[1]["content"], said[-1]["content"]] == [
+        True,
+        "look in the attic",
+    ]
 
     # The new session has one of that name and number already.
     new.save_subagent("creature", "worker", 0, {"job_id": "another"})
@@ -231,6 +231,11 @@ async def test_a_run_is_on_disk_while_it_goes_on_and_follows_its_creature(
     llm.release.set()
     await manager.wait_for(job, timeout=10)
     assert _saved(new, job)["status"] == "done"
+    run = _saved(new, job)["run"]
+    whole = [
+        m["content"] for m in new.load_subagent_conversation("creature", "worker", run)
+    ]
+    assert whole[2:].count("look in the attic") == 1 and whole[-1] == "done"
     assert _saved(new, "another")["job_id"] == "another"
     assert as_read(_saved(new, job))["status"] == "done"
 

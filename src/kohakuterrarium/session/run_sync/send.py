@@ -5,7 +5,7 @@ import base64
 import hashlib
 from collections.abc import Awaitable, Callable
 from functools import partial
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import last_to
@@ -15,14 +15,18 @@ from kohakuterrarium.session.following import (
     NotTakenError,
 )
 from kohakuterrarium.session.json_safe import json_safe
-from kohakuterrarium.session.run_sync.marks import HELD, MISSING, mark
+from kohakuterrarium.session.run_sync.marks import HELD, end_of, mark
+from kohakuterrarium.session.state_sync.values import digest, to_text
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.subagents import RunKey
+from kohakuterrarium.session.store.records.subagents import RunKey, line_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _RUNS_PER_QUESTION = 200
+# About so much text goes in one part of a conversation, and so many rows are read at once.
+_TEXT_BYTES = 4 * 1024 * 1024
+_ROWS_AT_ONCE = 64
 # After this many tries in a row a run is left for the next comparison.
 _TRIES = 3
 
@@ -59,37 +63,37 @@ class RunTee(Follower):
         self._free = free
         self._only_new = only_new
         self._of = {"of": of} if of else {}
-        self._at_close: dict[RunKey, dict[str, Any]] | None = None
+        self._at_close: dict[RunKey, _Run] | None = None
         self._last = last_to(node, target)
         super().__init__(session_id, node, namespace, target, what="sub-agent runs")
 
     def closing(self, store: SessionStore) -> None:
         """Note the runs of a store that closes.
 
-        Its file is only opened again for a conversation that the controller lacks.
+        Its file is only opened again for rows that the controller lacks.
         """
         self._at_close = _ended(store, named=None, all_=True)
 
     async def _bring(self, named: set[RunKey] | None) -> bool:
         await self._free()
-        if (metas := self._at_close) is None:
-            metas = await self._from_store(
+        if (runs := self._at_close) is None:
+            runs = await self._from_store(
                 partial(_ended, named=named, all_=self._ending), nothing={}
             )
-        keys = sorted(metas, key=lambda key: metas[key].get("ts") or 0, reverse=True)
+        keys = sorted(runs, key=lambda key: runs[key].meta.get("ts") or 0, reverse=True)
         done = True
         for start in range(0, len(keys), _RUNS_PER_QUESTION):
-            some = keys[start : start + _RUNS_PER_QUESTION]
-            marks = [
-                [*key, *mark(metas[key]), metas[key].get("job_id")] for key in some
-            ]
+            some = [runs[key] for key in keys[start : start + _RUNS_PER_QUESTION]]
+            marks = [[*run.key, *mark(run.meta), line_of(run.meta)] for run in some]
             how = {"only_new": self._only_new, **self._of}
             answer = await self._ask("runs", runs=marks, **how)
             if answer["runs"] is None:
                 raise NotTakenError(self._session_id)
-            for key, standing in zip(some, answer["runs"]):
-                if standing != HELD:
-                    done &= await self._send_or_leave(key, standing == MISSING)
+            for run, standing, end in zip(some, answer["runs"], answer["ends"]):
+                # A copy may have more than the file here, which was made without it.
+                rest = end if run.end[0] >= end[0] and run.end != end else None
+                if standing != HELD or rest is not None and not self._only_new:
+                    done &= await self._send_or_leave(run.key, rest)
         return done
 
     async def _from_store(
@@ -106,11 +110,11 @@ class RunTee(Follower):
             )
             return nothing
 
-    async def _send_or_leave(self, key: RunKey, whole: bool) -> bool:
-        """Whether the controller has the run, with its conversation if ``whole``."""
+    async def _send_or_leave(self, key: RunKey, end: list[Any] | None) -> bool:
+        """Whether the controller has the run, with the rows behind ``end``, if any."""
         for left in reversed(range(_TRIES)):
             try:
-                if await self._send_run(key, whole):
+                if await self._send_run(key, end):
                     return True
             except RequestFailedError as exc:
                 logger.debug("run not taken", run=key.prefix, error=str(exc))
@@ -123,26 +127,42 @@ class RunTee(Follower):
         )
         return False
 
-    async def _send_run(self, key: RunKey, whole: bool) -> bool:
-        """Send one run from where the controller has it; whether it was kept."""
-        meta, text = await self._from_store(
-            partial(_run, key=key, whole=whole), nothing=(None, None)
-        )
-        if meta is None:
-            return True
-        meta = json_safe(meta)
-        about = {"run": list(key), **self._of}
-        if text is None:
-            return (await self._ask("run_piece", **about, meta=meta))["kept"]
+    async def _send_run(self, key: RunKey, end: list[Any] | None) -> bool:
+        """Send what the controller lacks of one run; whether it was kept."""
+        # A copy that gets the runs alone may not have the creature they begin with.
+        whole = bool(self._of) or self._only_new
+        since = 0
+        while True:
+            read = partial(_rows, key=key, end=end, since=since, whole=whole)
+            meta, text, since = await self._from_store(read, nothing=(None, None, 0))
+            if meta is None:
+                return True
+            about = {"run": list(key), **self._of}
+            if since:
+                last = {"more": True}
+            else:
+                last = {"meta": json_safe(meta)}
+            if text is None:
+                return (await self._ask("run_piece", **about, **last))["kept"]
+            if not await self._send_rows(text, about, last):
+                return False
+            if not since:
+                return True
+            end = None
+
+    async def _send_rows(
+        self, text: bytes, about: dict[str, Any], last: dict[str, Any]
+    ) -> bool:
+        """Send some rows from where the controller has them; ``last`` goes with their
+        end, so that no reader sees half a run."""
         digest = await asyncio.to_thread(hashlib.sha256, text)
-        about |= {"size": len(text), "sha256": digest.hexdigest()}
+        about = {**about, "size": len(text), "sha256": digest.hexdigest()}
 
         async def send(room: int) -> tuple[int, dict[str, Any]]:
             data = text[at : at + room]
             body = {**about, "offset": at, "data": base64.b64encode(data).decode()}
-            # The metadata comes with the end, so that no reader sees half a run.
             if at + len(data) == len(text):
-                body["meta"] = meta
+                body |= last
             return len(data), await self._ask("run_piece", **body)
 
         at = 0
@@ -155,28 +175,61 @@ class RunTee(Follower):
             at = answer["held"]
 
 
+class _Run(NamedTuple):
+    """A run that is over, and the end of its conversation."""
+
+    key: RunKey
+    meta: dict[str, Any]
+    end: list[Any]
+
+
 def _ended(
     store: SessionStore, *, named: set[RunKey] | None, all_: bool
-) -> dict[RunKey, dict[str, Any]]:
-    """The metadata of the ``named`` runs, or of every one, without those that go on.
+) -> dict[RunKey, _Run]:
+    """The ``named`` runs, or every one, without those that go on.
 
     With ``all_`` the session has ended, and so has each of its runs.
     """
     metas = store.subagent_metas(store.subagent_keys() if named is None else named)
     return {
-        key: meta
+        key: _Run(key, meta, end_of(store, line_of(meta)))
         for key, meta in metas.items()
         if isinstance(meta, dict) and (all_ or meta.get("status") != "running")
     }
 
 
-def _run(
-    store: SessionStore, *, key: RunKey, whole: bool
-) -> tuple[dict[str, Any] | None, bytes | None]:
-    """The metadata of a run and, if ``whole``, its conversation."""
+def _rows(
+    store: SessionStore,
+    *,
+    key: RunKey,
+    end: list[Any] | None,
+    since: int,
+    whole: bool,
+) -> tuple[dict[str, Any] | None, bytes | None, int]:
+    """The metadata of a run, the text of some of its rows, and the number of the last
+    of them when more follow, else 0.
+
+    They are those behind ``since``, or behind the ``end`` that the copy has, when that
+    is one here too. With ``whole`` none refers to a creature.
+    """
     meta = store.load_subagent_meta(*key)
-    text = store.load_subagent_conversation(*key) if whole else None
-    return meta, None if text is None else text.encode()
+    lines, line = store.run_lines, line_of(meta)
+    if end is None and not since or not line:
+        return meta, None, 0
+    if end is not None and end[0]:
+        there = lines.stored(line, end[0] - 1, 1)
+        same = there and [there[0][0], digest(to_text(there[0][1]))] == end
+        since = end[0] if same else 0
+    rows, size = [], 0
+    while size < _TEXT_BYTES and (some := lines.stored(line, since, _ROWS_AT_ONCE)):
+        for number, row in some:
+            rows.append([number, lines.at_home(row, None) if whole else row])
+            size += len(to_text(rows[-1][1]))
+        since = some[-1][0]
+    if not rows:
+        return meta, None, 0
+    more = since if lines.last(line) > since else 0
+    return meta, to_text({"line": line, "rows": rows}).encode("ascii"), more
 
 
 __all__ = ["RunTee"]

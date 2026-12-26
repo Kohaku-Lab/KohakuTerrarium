@@ -27,7 +27,6 @@ Each method runs ONE complete workflow end-to-end.
 
 import asyncio
 import base64
-import json
 import re
 import shutil
 import time
@@ -1290,7 +1289,7 @@ class TestModulesIntegration:
             saved = await store.run(
                 store.load_subagent_conversation, "modules_agent", "worker", run
             )
-            assert "logs look healthy" in saved
+            assert "logs look healthy" in str(saved)
 
             # ── Programmatic spawn path (background=False) ──
             # The same SubAgentManager also drives a direct spawn: the
@@ -1468,14 +1467,12 @@ class TestModulesIntegration:
                 assert sent == [
                     {"url": f"data:image/png;base64,{inline}", "detail": "high"}
                 ]
-                saved = json.loads(
-                    await store.run(
-                        store.load_subagent_conversation, "modules_agent", name, 0
-                    )
+                saved = await store.run(
+                    store.load_subagent_conversation, "modules_agent", name, 0
                 )
                 # The model gets the pixels; the session keeps the reference.
                 reference = (tmp_path / f"{label}.png").as_uri()
-                assert saved["messages"][-2]["content"] == [
+                assert saved[-2]["content"] == [
                     (
                         {**p, "image_url": {**p["image_url"], "url": reference}}
                         if p["type"] == "image_url"

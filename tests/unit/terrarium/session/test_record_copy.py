@@ -267,7 +267,11 @@ class TestSubagentRuns:
         for store, job in ((dst, "job-dst"), (src, "job-src")):
             run = store.next_subagent_run("alice", "explore")
             store.save_subagent(
-                "alice", "explore", run, {"job_id": job}, [{"role": "user"}]
+                "alice",
+                "explore",
+                run,
+                {"job_id": job},
+                [{"role": "user", "content": job}],
             )
         _copy(src, dst, ["alice"])
         _copy(src, dst, ["alice"])
