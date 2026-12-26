@@ -3392,10 +3392,19 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none. `beside`: it is not
-     * the draft of the conversation.
+     * creature which file is open beside the chat, empty for none, `listening` that the user
+     * hears the answer. `beside`: it is not the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
+    async send(
+      text,
+      {
+        tab = this.activeTab,
+        replyTo = "",
+        viewing = null,
+        listening = false,
+        beside = false,
+      } = {},
+    ) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3468,6 +3477,7 @@ const _chatStoreOptions = {
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
       if (viewing) payload.viewing = viewing
+      if (listening) payload.listening = true
       // Which side of KT it came from, for its record.
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
