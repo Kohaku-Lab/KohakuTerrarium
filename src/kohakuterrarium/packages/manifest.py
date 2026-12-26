@@ -24,7 +24,6 @@ from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.fitting import check_fitting, kept_ranges
 from kohakuterrarium.packages.libraries.missing import listed_in
 from kohakuterrarium.packages.libraries.place import see_new_libraries
-from kohakuterrarium.packages.libraries.replaced import drop_replaced
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -278,7 +277,6 @@ class _InstallTarget:
 
     prefix: str
     constraints: list[str]
-    folders: list[Path]
 
 
 def _probe_writable(path: Path, *, create: bool) -> bool:
@@ -382,7 +380,6 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     return _InstallTarget(
         prefix=str(env.get("prefix") or package_deps_prefix()),
         constraints=_release_constraints(Path(release_site)),
-        folders=deps_dirs,
     )
 
 
@@ -475,7 +472,6 @@ def _pip_install(args: list[str], *, what: str, kept: Iterable[str] = ()) -> boo
                         python,
                         ["--prefix", target.prefix, "-c", str(constraints), *args],
                     )
-                drop_replaced(target.folders)
         except subprocess.CalledProcessError as e:
             stderr = _stderr_of(e)
             if target is not None and (
