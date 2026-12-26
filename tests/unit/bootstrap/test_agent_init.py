@@ -8,7 +8,6 @@ method against it, and asserts the resulting state mutation — the
 documented contract of that method.
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -17,12 +16,14 @@ from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
 from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 pytestmark = pytest.mark.usefixtures("native_image_gen")
 
@@ -334,82 +335,42 @@ class TestTrySlashCommandText:
         assert result.output
 
 
-# ── _init_controller / _create_controller ───────────────────────
+# ── the sub-agents in the prompt ────────────────────────────────
 
 
-class TestInitController:
-    def _agent(self, **overrides):
-        registry = Registry()
-        registry.register_tool(get_builtin_tool("bash"))
-        executor = Executor()
-        executor._working_dir = Path.cwd()
-        defaults = dict(
-            config=AgentConfig(name="ctrl-agent"),
-            registry=registry,
-            executor=executor,
-            llm=_FakeLLM(),
-            subagent_manager=SimpleNamespace(
-                get_subagents_prompt=lambda visible=None: ""
-            ),
-            _known_outputs=set(),
-        )
-        defaults.update(overrides)
-        return _FakeAgent(**defaults)
+class _OnlyCritic(BasePlugin):
+    name = "only_critic"
 
-    def test_subagents_prompt_appended_only_for_text_formats(self):
-        # Native providers receive sub-agents as schema; listing them in prose
-        # too is the same duplication as the tool inventory.
-        agent = self._agent(
-            config=AgentConfig(name="ctrl-agent", tool_format="bracket"),
-            subagent_manager=SimpleNamespace(
-                get_subagents_prompt=lambda visible=None: "SUBAGENT-SECTION-MARKER"
-            ),
-        )
-        AgentInitMixin._init_controller(agent)
-        assert "SUBAGENT-SECTION-MARKER" in agent._controller_config.system_prompt
+    def get_tool_visibility(self, context):
+        return ToolVisibility(allowed_subagents=frozenset({"critic"}))
 
-        native = self._agent(
-            config=AgentConfig(name="ctrl-agent", tool_format="native"),
-            subagent_manager=SimpleNamespace(
-                get_subagents_prompt=lambda visible=None: "SUBAGENT-SECTION-MARKER"
-            ),
-        )
-        AgentInitMixin._init_controller(native)
-        assert "SUBAGENT-SECTION-MARKER" not in native._controller_config.system_prompt
 
-    def test_subagents_section_follows_plugin_visibility(self):
-        class HideSubagents(BasePlugin):
-            name = "hide_subagents"
-
-            def get_tool_visibility(self, context):
-                return ToolVisibility(allowed_subagents=frozenset({"critic"}))
-
-        def section(visible=None):
-            names = [n for n in ("explore", "critic") if visible is None or visible(n)]
-            return "SUBAGENTS:" + ",".join(names)
-
-        plugins = PluginManager()
-        plugins.register(HideSubagents())
-        agent = self._agent(
-            config=AgentConfig(name="ctrl-agent", tool_format="bracket"),
-            subagent_manager=SimpleNamespace(get_subagents_prompt=section),
-            plugins=plugins,
-        )
-        AgentInitMixin._init_controller(agent)
-        assert "SUBAGENTS:critic" in agent._controller_config.system_prompt
-
-    def test_tools_prompt_opt_out_excludes_subagent_instructions(self):
-        agent = self._agent(
-            config=AgentConfig(name="ctrl-agent", include_tools_in_prompt=False),
-            subagent_manager=SimpleNamespace(
-                get_subagents_prompt=lambda visible=None: "SUBAGENT-SECTION-MARKER"
-            ),
-        )
-        AgentInitMixin._init_controller(agent)
-        prompt = agent._controller_config.system_prompt
-        assert "SUBAGENT-SECTION-MARKER" not in prompt
-        assert "## Available Functions" not in prompt
-        assert agent._controller_config.tool_doc_mode == "standard"
+@pytest.mark.parametrize(
+    ("options", "plugins", "listed"),
+    [
+        ({"tool_format": "bracket"}, [], ["explore", "critic"]),
+        ({"tool_format": "bracket"}, [_OnlyCritic], ["critic"]),
+        ({"tool_format": "native"}, [], []),
+        ({"tool_format": "bracket", "include_tools_in_prompt": False}, [], []),
+    ],
+    ids=["text calls", "one hidden by a plugin", "native calls", "opted out"],
+)
+async def test_the_prompt_lists_the_subagents_that_no_schema_tells_of(
+    tmp_path, options, plugins, listed
+):
+    names = ("explore", "critic")
+    config = AgentConfig(
+        name="lead", subagents=[SubAgentConfigItem(name) for name in names], **options
+    )
+    agent = await Agent.build(
+        config,
+        llm=ScriptedLLM(["ok"]),
+        io="headless",
+        plugins=[plugin() for plugin in plugins],
+        pwd=str(tmp_path),
+    )
+    lines = agent.get_system_prompt().splitlines()
+    assert [n for n in names if any(f"- {n}:" in line for line in lines)] == listed
 
 
 # ── _init_user_commands ─────────────────────────────────────────
