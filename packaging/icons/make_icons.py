@@ -151,8 +151,10 @@ def _closed(picture: Image.Image, width: int) -> Image.Image:
     if picture.mode == "RGB":
         room.paste(HAIR, (0, 0, *room.size))
     room.paste(picture, (width, width))
-    for step in (ImageFilter.MaxFilter(width), ImageFilter.MinFilter(width)):
-        room = room.filter(step)
+    # Narrow filters one after the other give what a wide one does, in a tenth of the time.
+    for step in (ImageFilter.MaxFilter(3), ImageFilter.MinFilter(3)):
+        for _ in range(width // 2):
+            room = room.filter(step)
     return room.crop((width, width, width + wide, width + high))
 
 

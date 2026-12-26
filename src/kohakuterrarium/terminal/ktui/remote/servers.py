@@ -34,6 +34,7 @@ logger = get_logger(__name__)
 DEFAULT_URL = "http://127.0.0.1:8001"
 # The list of open sessions, with what waits for the user in each.
 OPEN = "/api/sessions/open"
+RUNNING = "/api/sessions/active"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
 _LOOPBACK_CONNECT_S = 0.5
 # Before the address of a server: the name its sign-in has among the stored keys.
@@ -341,18 +342,22 @@ async def someone_works(url: str, session_id: str) -> bool:
 
 async def running_sessions(url: str) -> list[dict]:
     """The server's running sessions (``[]`` when it is not reachable)."""
-    listed = await _rows(url, "/api/sessions/active")
-    return [s for s in listed if s.get("session_id")]
+    return [s for s in await _rows(url, RUNNING) if s.get("session_id")]
 
 
 async def _rows(url: str, path: str) -> list[dict]:
+    return await _answered(url, path) or []
+
+
+async def _answered(url: str, path: str) -> list[dict] | None:
+    """The rows of a list of the server, ``None`` when it did not answer."""
     try:
         async with client_of(url) as http:
             response = await http.get(path)
             response.raise_for_status()
             listed = response.json()
     except (httpx.HTTPError, ValueError):
-        return []
+        return None
     return [row for row in listed or [] if isinstance(row, dict)]
 
 
@@ -373,7 +378,14 @@ async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
     called as ``shown``, what stands below that as ``about``, how much waits for the user
     in it as ``to_decide`` and whether KT keeps it for itself (``kept``)."""
-    running, opened = await asyncio.gather(running_sessions(url), _rows(url, OPEN))
+    said = await asyncio.gather(*(_answered(url, path) for path in (RUNNING, OPEN)))
+    if said.count(None) == 1:
+        # The server is there: on a busy computer one question may come too late.
+        said = [
+            await _answered(url, path) if one is None else one
+            for path, one in zip((RUNNING, OPEN), said)
+        ]
+    running, opened = (one or [] for one in said)
     rows = {row.get("runtime_id"): row for row in opened}
     return [
         {
@@ -386,6 +398,7 @@ async def _with_names(url: str) -> list[dict]:
             "kept": bool(row.get("kept_by")),
         }
         for one in running
+        if one.get("session_id")
         for row in [rows.get(one["session_id"]) or {}]
     ]
 
