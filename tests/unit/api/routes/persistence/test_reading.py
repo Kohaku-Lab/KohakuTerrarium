@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.studio.node.sessions import reading
 from kohakuterrarium.studio.persistence.live import Elsewhere
 from kohakuterrarium.studio.persistence.viewer.views import View
@@ -325,12 +326,17 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
             "alice", "token_usage", {"prompt_tokens": turn}, turn_index=turn
         )
     order = []
-    read_slice = LiveReadView._read_slice
+    read_slice, flush = LiveReadView._read_slice, EventFlushPipeline.flush
+
+    def slowly(pipeline):
+        time.sleep(0.3)
+        flush(pipeline)
 
     def observed(view, *where):
         order.append("slice")
         if len(order) == 1:
             if stopped:
+                monkeypatch.setattr(EventFlushPipeline, "flush", slowly)
                 threading.Thread(target=store.close).start()
                 assert _closing(store).wait(5)
             else:
