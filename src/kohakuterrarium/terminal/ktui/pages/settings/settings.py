@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Node, Picker, Text, Tree
 
+from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.installed.newer import newer_packages
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
@@ -62,7 +63,7 @@ NAMES = 48
 
 def _installed() -> list[Row]:
     packages = [one for one in list_packages() if not one["local"]]
-    return installed_rows(packages, newer_packages(packages))
+    return installed_rows(packages, newer_packages(packages), old_code()["packages"])
 
 
 class SettingsPage:

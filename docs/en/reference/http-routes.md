@@ -672,6 +672,7 @@ server shows the types.
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
+| `GET /api/node/losses` | What a restart of the creatures ends for good; their sessions come back. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
 | `POST /api/node/start` | Start a stopped process now, before its next try. |  |
 | `GET /api/nodes` | List this computer and the connected workers with best-effort creature counts. |  |

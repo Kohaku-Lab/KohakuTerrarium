@@ -92,6 +92,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{updated}개를 업데이트했고 {skipped}개는 그대로입니다.",
         "{updated} aktualisiert, {skipped} unverändert.",
     ),
+    "What starts from now on uses the new version. A server or app that is running takes "
+    "it in by itself once its creatures have finished; open a KT in a terminal again.": (
+        "從現在起啟動的都會用新版。已經在跑的伺服器或 app，等生物做完手上的事就會自己換上；終端機裡開著的 KT 請關掉重開。",
+        "从现在起启动的都会用新版本。已经在运行的服务器或应用，等生物干完手头的活就会自动换上；终端里开着的 KT 请关掉重开。",
+        "これから起動するものは新しい版を使います。動作中のサーバーやアプリは、クリーチャーの作業が終わると自動で切り替わります。ターミナルで開いている KT は開き直してください。",
+        "이제부터 시작하는 것은 새 버전을 씁니다. 실행 중인 서버나 앱은 크리처의 작업이 끝나면 자동으로 바꿉니다. 터미널에 열려 있는 KT는 닫았다가 다시 여세요.",
+        "Was ab jetzt startet, benutzt die neue Version. Ein laufender Server oder die App übernimmt sie von selbst, sobald die Kreaturen fertig sind; ein KT im Terminal bitte neu öffnen.",
+    ),
     "Name a package, or update all: {command}": (
         "請寫出套件名稱，或全部更新：{command}",
         "请写出包名称，或全部更新：{command}",

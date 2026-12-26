@@ -611,11 +611,15 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ### `GET /api/node`
 
-生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、`exit_code`、`left_out`（沒有重新開啟的對話）和 `next_try`（KT 何時再啟動停下的 process，自 1970 年起的秒數，否則為 `null`）。`busy` 的 process 沒有回應的時間比 `KT_LOOP_END_SECONDS` 還多 10 秒時，`hangs` 為 true；頁面這時會提供重新啟動，被結束的輪次等使用者決定。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
+生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、`exit_code`、`left_out`（沒有重新開啟的對話）和 `next_try`（KT 何時再啟動停下的 process，自 1970 年起的秒數，否則為 `null`）。`busy` 的 process 沒有回應的時間比 `KT_LOOP_END_SECONDS` 還多 10 秒時，`hangs` 為 true；頁面這時會提供重新啟動，被結束的輪次等使用者決定。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。生物還在用套件更新前的程式時，另有 `old_code`：`packages` 是這些套件，`losses` 是重新啟動正在等的東西（每筆格式見下面的 `GET /api/node/losses`），`at_next_start` 是要等 KT 本身下次啟動的部分；`by_hand` 為 true 時（手機上的 app），只有 `POST /api/node/restart` 會重新啟動生物。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-立刻啟動停下的 process，或關閉它的對話並在新 process 裡開啟。兩者的回應與 `GET /api/node` 相同；生物在伺服器裡執行時為 `409`。
+立刻啟動停下的 process，或關閉它的對話並在新 process 裡開啟。兩者的回應與 `GET /api/node` 相同。生物在伺服器裡執行時，`start` 回傳 `409`，`restart` 則會重新開啟所有帳號的對話，需要管理員身分。
+
+### `GET /api/node/losses`
+
+現在重新啟動生物會讓哪些東西結束，每筆是 `{kind, creature, name, why}`；對話會自己回來。`kind` 可能是 `turn`、`command`、`terminal`、`line`（`!` 指令，內容在 `name`）、`browser`、`computer`、`mcp`、`plugin`、`unsaved`、`time`、`job`、`others` 或 `unknown`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 

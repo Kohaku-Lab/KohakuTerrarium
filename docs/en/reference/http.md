@@ -871,12 +871,22 @@ Requests about creatures wait while their process starts, and get `503` while it
 `hangs` is true for a `busy` one that has not answered for 10 seconds longer than
 `KT_LOOP_END_SECONDS`; the page then offers a restart, which leaves its turns to the user.
 In both cases `disk_full` tells whether the disk of KT is full, so that it only reads.
+While creatures run the former code of updated packages, `old_code` has `packages`, `losses`, for
+which their restart waits (rows as below), `at_next_start`, what needs a start of KT itself, and
+`by_hand`, true where only `POST /api/node/restart` starts them again (the app on a phone).
 `WS /ws/changes` tells about it as the kind `node`.
+
+### `GET /api/node/losses`
+
+What a restart of the creatures would end now, rows of `{kind, creature, name, why}`; their sessions
+come back. `kind` is `turn`, `command`, `terminal`, `line` (a `!` command, its text in `name`),
+`browser`, `computer`, `mcp`, `plugin`, `unsaved`, `time`, `job`, `others` or `unknown`.
 
 ### `POST /api/node/start`, `POST /api/node/restart`
 
 Start a stopped process now, or close its sessions and open them in a new one. Both answer
-like `GET /api/node`, and `409` when the creatures run in the server.
+like `GET /api/node`. `start` answers `409` when the creatures run in the server; `restart` then opens
+the sessions of all accounts again and needs the admin role.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 

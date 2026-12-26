@@ -36,4 +36,13 @@ def file_digests(root: Path) -> dict[str, str]:
     return dict(_files(root, ".git"))
 
 
-__all__ = ["INFO_NAME", "digest", "file_digests", "fingerprint"]
+def code_digests(root: Path) -> dict[str, str]:
+    """The digest of each Python file of a package."""
+    return {
+        inside.as_posix(): digest(path)
+        for path in sorted(root.rglob("*.py"))
+        if ".git" not in (inside := path.relative_to(root)).parts and path.is_file()
+    }
+
+
+__all__ = ["INFO_NAME", "code_digests", "digest", "file_digests", "fingerprint"]

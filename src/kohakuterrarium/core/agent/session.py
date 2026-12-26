@@ -212,6 +212,7 @@ class AgentSessionMixin:
             self.subagent_manager._parent_name = self.config.name
         self.trigger_manager._session_store = store
         self.trigger_manager._agent_name = self.config.name
+        self.trigger_manager.save_ends()
         if self.compact_manager:
             self.compact_manager._session_store = store
         if store is None:

@@ -31,7 +31,7 @@ def test_creatures_in_the_server_have_no_process_to_start(ask, tmp_path):
         ready = {"separate": False, "state": "ready", "disk_full": False}
         assert client.get("/api/node").json() == ready
         assert client.post("/api/node/start").status_code == 409
-        assert client.post("/api/node/restart").status_code == 409
+    assert ask(None).post("/api/node/restart").status_code == 409
 
 
 def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch):
