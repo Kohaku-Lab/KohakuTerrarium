@@ -172,11 +172,27 @@ def may_return(
     homes, record = graph_homes(service), record_of(service)
     missed = {end for link in broken for end in link if homes.get(end[1]) != end[0]}
     known = [record.creatures_of(place) for place in missed]
+    return any(not creatures or _has(creatures, target) for creatures in known)
+
+
+def is_coming(service: "MultiNodeTerrariumService", graph_id: str, target: str) -> bool:
+    """Whether the creature with the id or name ``target`` may just be coming back to
+    the team of a graph.
+
+    That is one of a session that is about to be resumed, and any while one is resumed.
+    """
+    record = record_of(service)
+    team = record.team_of(service, graph_id)
+    if record.gathering or any(is_being_resumed(service, one) for one in team):
+        return True
     return any(
-        not creatures
-        or any(target in (o.creature_id, o.name, *o.former_ids) for o in creatures)
-        for creatures in known
+        graph in team and _has(creatures, target)
+        for (_node, graph), creatures in record.coming().items()
     )
+
+
+def _has(creatures: Collection[CreatureInfo], target: str) -> bool:
+    return any(target in (o.creature_id, o.name, *o.former_ids) for o in creatures)
 
 
 def machines_missed(service: "MultiNodeTerrariumService", graph_id: str) -> list[str]:
@@ -662,6 +678,7 @@ __all__ = [
     "creatures_called",
     "creatures_in",
     "graph_homes",
+    "is_coming",
     "is_here",
     "is_missed",
     "machines_missed",
