@@ -1,5 +1,6 @@
 /** Pieces of HTML that several pages use. */
 import { menu, SOURCE } from '../menu.mjs'
+import { SYSTEM } from '../system.mjs'
 import { plain } from '../words/index.mjs'
 
 const LOCAL = 'https://terrarium.kohaku-lab.org'
@@ -17,9 +18,8 @@ export const command = (line, t) => `<figure class="line"><pre tabindex="0"><cod
 
 /** Puts the visitor's own system first, before the page is drawn. */
 export const ORDER = `<script>{
-const agent = navigator.userAgent, touch = navigator.maxTouchPoints > 1
-const own = /Android|iPhone|iPad/.test(agent) || (/Mac/.test(agent) && touch) ? "phone" : /Win/.test(agent) ? "windows" : /Mac/.test(agent) ? "macos" : "linux"
-document.querySelectorAll('[data-for~="' + own + '"]').forEach((part) => { part.dataset.own = ""; part.parentElement.prepend(part) })
+${SYSTEM}
+document.querySelectorAll('[data-for~="' + (own || "linux") + '"]').forEach((part) => { part.dataset.own = ""; part.parentElement.prepend(part) })
 }</script>`
 
 /** Data that the script of a page reads with `pageData`. */

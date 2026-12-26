@@ -17,7 +17,9 @@ import teams from '../src/data/teams.json' with { type: 'json' }
 import { soon } from '../src/coming.mjs'
 import { NEWS } from '../src/menu.mjs'
 import { install } from '../src/pages/install.mjs'
+import { systemOf } from '../src/system.mjs'
 import { wordsFor } from '../src/words/index.mjs'
+import { strangers } from '../src/words/rows.mjs'
 
 const site = fileURLToPath(new URL('..', import.meta.url))
 const LANGUAGES = ['en', 'zh-TW', 'zh-CN']
@@ -398,4 +400,29 @@ test('apt and dnf are led to the index and the release, in the order of the pack
   const rules = (await read('_redirects')).trim().split('\n')
   assert.deepEqual(rules.filter((rule) => /^\/(apt|rpm)\//.test(rule)), wanted)
   assert.ok(wanted.every((rule) => rule.endsWith(' 302')))
+})
+
+test('a visitor gets the ways to install of their own system', () => {
+  const linux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36'
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15'
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0'
+  const table = [
+    ['a phone with Android', 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile Safari/537.36', true, true, 'android'],
+    ['the same phone that asks for the desktop site', linux, true, true, 'android'],
+    ['Linux', linux, false, false, 'linux'],
+    ['a Linux laptop with a touch screen', linux, true, false, 'linux'],
+    ['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1', true, true, 'ios'],
+    ['an iPad, or an iPhone that asks for the desktop site', mac, true, true, 'ios'],
+    ['a Mac', mac, false, false, 'macos'],
+    ['Windows', windows, false, false, 'windows'],
+    ['a tablet with Windows', windows, true, true, 'windows'],
+    ['a system without a download', 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/143.0.0.0', false, false, ''],
+  ]
+  assert.deepEqual(table.map(([name, agent, touch, finger]) => [name, systemOf({ agent, touch, finger })]), table.map(([name, , , , system]) => [name, system]))
+})
+
+test('every row of words has English, zh-TW and zh-CN, in this order', async () => {
+  const odd = []
+  for (const name of await fs.readdir(path.join(site, 'src/words'))) odd.push(...strangers(await import(new URL(`../src/words/${name}`, import.meta.url)), name))
+  assert.deepEqual(odd, [['menu.mjs default menu.new.other', '中文']])
 })

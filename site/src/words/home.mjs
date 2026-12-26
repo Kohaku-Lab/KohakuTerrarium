@@ -253,9 +253,9 @@ export default {
     '手机在等电脑允许，显示同一个号码。',
   ],
   'see.note': [
-    'The pictures are parts of the screen, recorded on 25 December 2026 from the development version. What the creatures say was scripted.',
-    '圖是畫面的一部分，2026 年 12 月 25 日以開發版錄下。生物說的話是預先寫好的。',
-    '图是画面的一部分，2026 年 12 月 25 日用开发版录下。生物说的话是预先写好的。',
+    'The pictures are parts of the screen, recorded on 27 December 2026 from the development version. What the creatures say was scripted.',
+    '圖是畫面的一部分，2026 年 12 月 27 日以開發版錄下。生物說的話是預先寫好的。',
+    '图是画面的一部分，2026 年 12 月 27 日用开发版录下。生物说的话是预先写好的。',
   ],
   'dev.h': ['Put one in your own program', '放一隻進你的程式', '放一只进你的程序'],
   'dev.p': [

@@ -1,4 +1,5 @@
 import release from '../data/release.json' with { type: 'json' }
+import { SYSTEM } from '../system.mjs'
 import { plain } from '../words/index.mjs'
 import { INSTALL, command } from './bits.mjs'
 import { managers } from './managers.mjs'
@@ -36,10 +37,8 @@ export function install(t, code, packaged) {
 <p class="small" data-on="windows macos linux any">${t('in.more')}</p>
 </section>
 <script>{
-const agent = navigator.userAgent, touch = navigator.maxTouchPoints > 1
-const apple = /iPhone|iPad/.test(agent) || (/Mac/.test(agent) && touch)
-const system = apple || /Android/.test(agent) ? "phone" : /Windows/.test(agent) ? "windows" : /Mac/.test(agent) ? "macos" : /Linux/.test(agent) ? "linux" : ""
-if (system) document.querySelector('.install input[value="' + system + '"]').checked = true
-if (apple) document.querySelector('.install [data-android]').hidden = true
+${SYSTEM}
+if (own) document.querySelector('.install input[value="' + own + '"]').checked = true
+if (system === "ios") document.querySelector('.install [data-android]').hidden = true
 }</script>`
 }
