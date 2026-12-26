@@ -121,8 +121,9 @@ def report(
         used = said(found.total(), say)
         lines.append(say("Last {days} days: {used}", days=days, used=used))
     if found.unread:
-        text = "{n} sessions could not be read; they are not in it."
-        lines.append(say(text, n=found.unread))
+        one = "1 session could not be read; it is not in it."
+        several = "{n} sessions could not be read; they are not in it."
+        lines.append(say(one if found.unread == 1 else several, n=found.unread))
     if found.rows:
         if 1 < days <= DAYS:
             lines += _days(found, say)
