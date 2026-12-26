@@ -198,6 +198,16 @@ def test_the_launcher_icon_of_android_has_its_three_layers():
     assert ours == {"kt_icon_ground", "kt_icon_mark", "kt_notice"}
 
 
+def test_every_drawing_the_app_asks_for_is_there():
+    # Android looks a name up while the app runs; a notification without its icon ends the app.
+    asked = set()
+    for path in (ANDROID_RES.parent / "java").rglob("*.java"):
+        for call in re.findall(r'"drawable",([^;]*);', path.read_text("utf-8")):
+            asked |= set(re.findall(r'"(kt_\w+)"', call))
+    assert "kt_notice" in asked
+    assert asked <= {path.stem for path in ANDROID_RES.rglob("drawable*/*")}
+
+
 def test_the_files_are_what_the_script_makes_of_the_pictures():
     spec = importlib.util.spec_from_file_location("make_icons", ICONS / "make_icons.py")
     script = importlib.util.module_from_spec(spec)
