@@ -116,13 +116,18 @@ def _coming(
 def missed_creature(
     service: "MultiNodeTerrariumService", name: str, session_id: str
 ) -> tuple[Place, str] | None:
-    """Where the one creature with that name or id ran that a team misses, and its id."""
-    team = record_of(service).team_of(service, session_id)
+    """Where the one creature with that name or id ran that a team misses, and its id.
+
+    So does one that its machine is just bringing back.
+    """
+    record = record_of(service)
+    team, running = record.team_of(service, session_id), graph_homes(service).keys()
+    failed = {place: why.creatures for place, why in _missed(service).items()}
     called = {
         (place, info.creature_id)
-        for place, why in _missed(service).items()
-        if place[1] in team
-        for info in why.creatures
+        for place, creatures in {**record.coming(), **failed}.items()
+        if place[1] in team - running
+        for info in creatures
         if name in (info.creature_id, info.name)
     }
     return called.pop() if len(called) == 1 else None

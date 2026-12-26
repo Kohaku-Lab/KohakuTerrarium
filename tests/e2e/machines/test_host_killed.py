@@ -777,6 +777,11 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         with serve() as server:
             with join(desk, "desk"):
                 hear(server, "out")
+                wait_until_sync(
+                    lambda: "lea" in there(server, places["lea"][0]),
+                    what="lea, who is in no team now",
+                    timeout=30,
+                )
                 body = {"sender": tom[1], "receiver": places["lea"][1]}
                 server.post(
                     f"/api/sessions/topology/{tom[0]}/connect",

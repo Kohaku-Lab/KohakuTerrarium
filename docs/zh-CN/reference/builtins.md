@@ -188,7 +188,7 @@ tags:
 这些工具查看或修改调用者所在的[团队（graph）](../concepts/glossary.md#graph--团队)。生态瓶里的每只生物都有；其中会做改动的，普通生物只能用在自己的小团队上：它自己、它创建的帮手，以及这些帮手再创建的。[特权生物](../concepts/glossary.md#privileged-node--特权生物)可以用在整个团队上，但动不了其他特权生物。完整规则见[特权生物](../concepts/multi-agent/privileged-node.md#谁可以做什么)。它们也够得到其他机器上的成员。某台机器离线时，仍然可以对它上面的成员做移除、停止、暂停、强制结束，也可以删它的频道，等它回来时照做；在那之前，启动或继续某个成员就能撤回。那台机器上的其他东西一概不改。
 
 - **`send_channel`**：往调用者接了发言的频道广播一条消息。特权生物能在团队里的每个频道发言，包括只有其他机器上的生物在用的频道。参数：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
-- **`group_send`**：绕过频道，直接给某只生物发消息：调用者的创建者、自己小团队里的成员，或某个特权生物，在别的机器上也行。那台机器离线时，消息先等着（`held_for`）。参数：`to`（必填）、`message`（必填）。
+- **`group_send`**：绕过频道，直接给某只生物发消息：调用者的创建者、自己小团队里的成员，或某个特权生物，在别的机器上也行。那台机器离线时，或团队正在恢复时，消息先等着（`held_for`）。参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：列出成员（状态、由谁创建、下面还能有多少只）、频道（收听者、发言者、谁建的、是否关闭）、输出转发连接、还剩多少帮手名额，以及可以创建哪些生物。各台机器上的成员都列出来，离线的机器还写明从什么时候开始离线。参数：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：创建一个帮手，可以顺带给它第一个任务。调用者下面不许再有生物时，没有这个工具。配置里写 `group_spawn_child` 指的是同一个工具。参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、`channels`、`spawn_limit`、`llm`、`pwd`；主机连着多台机器时还有 `machine`：帮手在那台机器上运行，它的目录一起传过去。用 `bud_of` 代替 `config_path`，帮手就是那只生物的[芽体](../guides/become-two.md)，知道它知道的一切；把那只生物的目录传给 `pwd`，两只就在同一个目录里干活。
 - **`group_remove_node`**：移除一只生物。它的帮手和频道交给创建它的生物，除非 `subtree` 为 true。会把团队切成两半的改动只有特权生物能做，切开后团队[自动拆分](../concepts/glossary.md#auto-split--auto-merge--自动拆分--自动合并)。参数：`creature_id`（必填）、`subtree`。

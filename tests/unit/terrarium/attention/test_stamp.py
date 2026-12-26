@@ -72,6 +72,18 @@ def test_a_name_only_the_other_machine_knows_is_found_there():
     assert message.attention["named"] == ["dora"]
 
 
+@pytest.mark.parametrize(
+    ("text", "named", "now"),
+    [("done", NOBODY, ["dora"]), ("@dora look", ["dora"], NOBODY)],
+)
+def test_who_was_just_coming_reads_at_once(text, named, now):
+    """Fault: a message sent before its machine told of the only listener stood aside."""
+    message = ChannelMessage(sender="ann", content=text, sender_id="ann")
+    stamp(_engine(), "g", "shop", message)
+    stamp(_engine(Listener("dora", "dora")), "g", "shop", message)
+    assert message.attention == {"named": named, "now": now}
+
+
 def test_who_writes_a_name_that_reaches_nobody_is_told():
     assert misnamed(_engine(ANN, BOB), "g", "shop", "@ann and @all") == ""
     told = misnamed(_engine(ANN, BOB), "g", "shop", "@dora look")
