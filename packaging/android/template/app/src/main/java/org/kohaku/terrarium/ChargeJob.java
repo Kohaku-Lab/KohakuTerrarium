@@ -22,6 +22,7 @@ public class ChargeJob extends JobService {
 
     /** Have Android start it whenever the phone charges, also after the phone was restarted. */
     static void watch(Context context) {
+        Happenings.begin(context);
         JobScheduler jobs = context.getSystemService(JobScheduler.class);
         if (jobs.getPendingJob(JOB) == null) schedule(context);
     }

@@ -49,6 +49,14 @@ public class Happenings extends BroadcastReceiver {
         }
     }
 
+    /** A phone that charges already when the app looks for the first time begins nothing. */
+    static synchronized void begin(Context context) {
+        SharedPreferences kept = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        if (!kept.contains(PLUGGED)) {
+            kept.edit().putBoolean(PLUGGED, Power.now(context)).apply();
+        }
+    }
+
     /** The phone is plugged in or is not; tells it once, however often it is noticed. */
     static synchronized void power(Context context, boolean plugged) {
         SharedPreferences kept = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);

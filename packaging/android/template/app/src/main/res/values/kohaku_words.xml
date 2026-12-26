@@ -40,7 +40,7 @@
     <string name="give_to_kt">Give to KohakuTerrarium</string>
     <string name="widget_about">Who waits for you and what goes on</string>
     <string name="member_kind">Works for a computer</string>
-    <string name="member_of">This phone is a machine of %1$s</string>
+    <string name="member_of">This phone works for %1$s</string>
     <string name="member_off">Turn off</string>
     <string name="tag_told">Tag read: %1$s</string>
 </resources>
