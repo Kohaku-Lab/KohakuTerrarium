@@ -58,7 +58,14 @@ WAYS = {
 def comparable(messages):
     """``messages`` without a job's random id and running time, which differ per run."""
     return [
-        (role, re.sub(r"(gate)_[0-9a-f]{8}|(duration=)[\d.]+s", r"\1\2", text))
+        (
+            role,
+            re.sub(
+                r"(gate)_[0-9a-f]{8}|(duration=)[\d.]+s|(, after )\d+ s",
+                r"\1\2\3",
+                text,
+            ),
+        )
         for role, text in messages
     ]
 
