@@ -10,6 +10,7 @@ from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
+    OutputConfigItem,
 )
 from kohakuterrarium.core.loader import ModuleLoader
 
@@ -82,3 +83,16 @@ def test_a_builtin_one_that_fails_gives_the_usual_one(monkeypatch, kind, usual, 
 
     monkeypatch.setattr(io_mod, broken, fail)
     assert type(_made(kind, type="tui")) is usual
+
+
+def test_named_outputs_are_made_beside_the_default_one():
+    """Fault: what is written to a chat app comes out on the screen."""
+    config = AgentConfig(
+        name="a",
+        output=OutputConfig(
+            type="stdout", named_outputs={"discord": OutputConfigItem(type="stdout")}
+        ),
+    )
+    default, named = create_output(config, None, loader=None)
+    assert isinstance(named["discord"], StdoutOutput)
+    assert named["discord"] is not default

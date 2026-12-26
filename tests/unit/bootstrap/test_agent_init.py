@@ -4,6 +4,7 @@ import sys
 
 import pytest
 
+from kohakuterrarium.bootstrap import agent_init, plugins
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -246,3 +247,18 @@ async def test_a_session_that_the_caller_gives_is_the_one_used():
         AgentConfig(name="a"), llm=ScriptedLLM(), io="headless", session=session
     )
     assert agent.session is session and agent.scratchpad is session.scratchpad
+
+
+@pytest.mark.parametrize(
+    ("module", "looks"), [(agent_init, "discover_skills"), (plugins, "list_packages")]
+)
+async def test_a_creature_works_when_what_is_installed_cannot_be_read(
+    monkeypatch, module, looks
+):
+    def broken(*_args, **_kwargs):
+        raise OSError("the disk is gone")
+
+    monkeypatch.setattr(module, looks, broken)
+    model = ScriptedLLM(["here"])
+    async with await Agent.build(AgentConfig(name="a"), llm=model, io="headless") as a:
+        assert (await a.run("hello")).text == "here"
