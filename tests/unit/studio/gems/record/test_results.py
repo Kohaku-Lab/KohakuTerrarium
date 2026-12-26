@@ -46,8 +46,8 @@ def test_a_result_rings_from_its_time_until_it_is_opened(results, tmp_path):
     results.opened("r3", now=at(33))
     results.opened("r3", now=at(34))
     assert [r["id"] for r in results.ringing(at(33))] == ["r2", "r1"]
+    assert Results(tmp_path / "r.json").newest(2)[1]["opened"] == at(33)
     # The user looks at them, so the next one need not wait for the evening.
     assert results.add("x", now=at(35), settings=SETTINGS)["ring_at"] == at(35)
-    assert Results(tmp_path / "r.json").newest(3)[2]["opened"] == at(33)
     with pytest.raises(NotFoundError):
         results.opened("r9", now=0)
