@@ -151,6 +151,8 @@ FileErrorText "Error opening file for writing:$\r$\n$\r$\n$0$\r$\n$KtOpen$\r$\nC
 ; were replaced. bundle.publisher would also name the registry key that remembers the folder.
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Kohaku-Lab"
+  ; What `winget uninstall` runs; without it winget opens the window of the uninstaller and says that it is done.
+  WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
   !insertmacro KT_RUN "after-install"
   ClearErrors
   FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r

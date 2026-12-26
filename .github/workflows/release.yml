@@ -374,7 +374,7 @@ jobs:
   # runner leaves nothing published. The macOS builds are not among them: see
   # the last section of this file.
   release-ready:
-    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri, build-linux-packages, build-portable, package-indexes]
+    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri, build-linux-packages, package-indexes]
     runs-on: ubuntu-latest
     steps:
       - run: echo "every platform of ${VERSION} but macOS is built" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -738,62 +738,12 @@ jobs:
           name: unsigned-linux-packages-${{ matrix.arch }}
           path: dist/linux/
 
-  # ── `kt` for winget (Homebrew: build-macos-portable) ───────────────
-  build-portable:
-    needs: [meta, build-release-tree, build-terminal-runtime]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, plat: win-x64, runtime: kt-runtime-win-x64.zip }
-    runs-on: ${{ matrix.os }}
-    steps: &portable-steps
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.meta.outputs.sha }}
-
-      - uses: ./.github/actions/setup-python
-        with:
-          python-version: "3.13"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-tree-${{ matrix.plat }}-cp313
-          path: release-tree/
-      - uses: actions/download-artifact@v4
-        with:
-          name: terminal-runtime-${{ matrix.plat }}
-          path: terminal-runtime/
-
-      - name: Build the archive
-        shell: bash
-        run: |
-          python packaging/terminal/build_portable.py \
-            --platform "${{ matrix.plat }}" --version "${{ needs.meta.outputs.version }}" \
-            --runtime "terminal-runtime/${{ matrix.runtime }}" \
-            --release-tree release-tree --out dist/portable
-
-      - name: Run it from a folder with a space in its name (Windows)
-        if: matrix.plat == 'win-x64'
-        shell: pwsh
-        run: |
-          $env:KT_CONFIG_DIR = "$env:RUNNER_TEMP\kt home"
-          Expand-Archive dist/portable/*.zip "$env:RUNNER_TEMP\kt packed"
-          $said = & "$env:RUNNER_TEMP\kt packed\kt.exe" --version
-          $said
-          if (-not ($said -match 'winget package KohakuLab.kt')) { throw "not the packaged KT" }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: portable-${{ matrix.plat }}
-          path: dist/portable/
-
   # ── Signatures and lists for the package managers ──────────────────
   # Made before anything is published and sent out after the release exists
   # (publish-package-indexes). A dry run signs with a key of its own and goes
   # through install, upgrade and removal with it; the real key is only checked.
   package-indexes:
-    needs: [meta, build-linux-packages, build-portable, build-desktop-tauri]
+    needs: [meta, build-linux-packages, build-desktop-tauri]
     runs-on: ubuntu-24.04
     outputs:
       signed: ${{ steps.key.outputs.signed }}
@@ -817,10 +767,6 @@ jobs:
           path: assets
           pattern: unsigned-linux-packages-*
           merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-          name: portable-win-x64
       - uses: actions/download-artifact@v4
         with:
           path: assets
@@ -1047,10 +993,6 @@ jobs:
           pattern: desktop-tauri-{linux,win}-*
       - uses: actions/download-artifact@v4
         with:
-          path: all-artifacts
-          pattern: portable-win-*
-      - uses: actions/download-artifact@v4
-        with:
           path: all-artifacts/linux-packages
           name: linux-packages
 
@@ -1063,8 +1005,8 @@ jobs:
           find all-artifacts/release-tree-* -type f -exec cp {} release/ \;
           # Desktop installers
           find all-artifacts/desktop-* -type f -exec cp {} release/ \;
-          # Packages for apt, dnf and winget
-          find all-artifacts/linux-packages all-artifacts/portable-* -type f -exec cp {} release/ \;
+          # Packages for apt and dnf
+          find all-artifacts/linux-packages -type f -exec cp {} release/ \;
           # The shell's updater reads this from the latest stable release; a
           # nightly carries one too so the signed path can be tried against it.
           if compgen -G "release/*.sig" > /dev/null; then
@@ -1209,7 +1151,7 @@ jobs:
         with:
           name: package-indexes
           path: out/
-      - name: Open the pull requests at winget-pkgs
+      - name: Open the pull request at winget-pkgs
         shell: pwsh
         env:
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
@@ -1219,11 +1161,10 @@ jobs:
             exit 0
           }
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          foreach ($package in Get-ChildItem out/winget -Directory) {
-            $version = Get-ChildItem $package.FullName -Directory | Select-Object -First 1
-            .\wingetcreate.exe submit --no-open --prtitle "$($package.Name) $($version.Name)" $version.FullName
-            if ($LASTEXITCODE -ne 0) { throw "winget refused $($package.Name)" }
-          }
+          $package = Get-ChildItem out/winget -Directory
+          $version = Get-ChildItem $package.FullName -Directory
+          .\wingetcreate.exe submit --no-open --prtitle "$($package.Name) $($version.Name)" $version.FullName
+          if ($LASTEXITCODE -ne 0) { throw "winget refused $($package.Name)" }
 
   # ── Android (signed APK + AAB, added to the release) ───────────────
   # Runs after the release exists and does not gate it.
@@ -1452,16 +1393,45 @@ jobs:
           name: desktop-tauri-macos-updater
           path: updater/
 
+  # `kt` for Homebrew.
   build-macos-portable:
     needs: [meta, build-macos-release-tree, build-macos-terminal-runtime]
     strategy:
       matrix:
         include:
-          - { os: macos-latest, plat: macos-arm64, runtime: kt-runtime-macos-arm64.tar.gz }
+          - { os: macos-latest }
     runs-on: ${{ inputs.dry_run && inputs.mac || matrix.os }}
     permissions:
       contents: read
-    steps: *portable-steps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tree-macos-arm64-cp313
+          path: release-tree/
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal-runtime-macos-arm64
+          path: terminal-runtime/
+
+      - name: Build the archive
+        run: |
+          python packaging/terminal/build_portable.py \
+            --version "${{ needs.meta.outputs.version }}" \
+            --runtime terminal-runtime/kt-runtime-macos-arm64.tar.gz \
+            --release-tree release-tree --out dist/portable
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-macos-arm64
+          path: dist/portable/
 
   # What only a Mac can show: the formula and the cask, from a server on the runner.
   check-homebrew:

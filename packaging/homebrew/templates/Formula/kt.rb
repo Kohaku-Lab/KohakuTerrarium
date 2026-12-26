@@ -26,6 +26,10 @@ class Kt < Formula
     <<~EOS
       The first start unpacks KohakuTerrarium into ~/.kohakuterrarium, where your
       sessions and settings are too. Removing kt leaves that folder as it is.
+
+      After an upgrade, restart a KT server that runs in the background, since
+      Homebrew deleted the files it was started from:
+        kt serve restart
     EOS
   end
 

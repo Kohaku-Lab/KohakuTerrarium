@@ -561,6 +561,10 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         rows, y = app.screen(), box()[0]
         return rows[y - 1 - ("#review" in rows[y - 1])].rpartition("│ ")[2].strip()
 
+    def third() -> bool:
+        """Whether the third column has what both do."""
+        return "▾ ◆ scout" in screen() and "▾ ◆ moth" in screen()
+
     out = shell.focused.output
     helper = next(e.output for e in shell.entries.values() if e is not shell.focused)
     for columns in (80, 99, 100, 120, 159, 160, 200):
@@ -583,9 +587,12 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         # it only what the creature on screen does
         wide = columns >= 160
         await _until(lambda: "kohakUwUing" in screen(), "the turn")
-        await _until(lambda: wide or "kohakUwUing · 2 running" in screen(), "both said")
+        await _until(
+            lambda: third() if wide else "kohakUwUing · 2 running" in screen(),
+            "both said",
+        )
         assert box() == before and ("2 running" in said()) != wide, (columns, "during")
-        assert ("▾ ◆ scout" in screen() and "▾ ◆ moth" in screen()) == wide, columns
+        assert third() == wide, columns
         listed = [row.partition("│")[0] for row in app.screen()] if rail else []
         for name, there in (("◆ scout", rail), ("◆ moth", rail and not wide)):
             assert any(name in row for row in listed) == there, (columns, name)

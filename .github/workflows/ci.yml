@@ -238,8 +238,10 @@ jobs:
           python scripts/ci_parts.py ${{ matrix.part }} ${{ matrix.files }}
           --to "${{ runner.temp }}/part.txt"
       - name: Run e2e tests
+        env:
+          KT_TEST_PICTURES: test-times/pages
         run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=15 --junitxml=test-times/e2e.xml
-      - name: Keep the seconds of every test
+      - name: Keep the seconds of every test, and the pages of those that failed
         if: always()
         uses: actions/upload-artifact@v4
         with:

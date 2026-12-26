@@ -8,8 +8,11 @@
  * goes on towards it.
  */
 
-// How long after its last sign a gesture may still move the view.
+// How long after its last sign a gesture may still move the view, and how many pictures: a page
+// that was busy draws the movement late. A hidden page draws none, so that has an end too.
 const GESTURE_MS = 200
+const GESTURE_FRAMES = 3
+const GESTURE_MOST_MS = 3000
 const UP_KEYS = ["ArrowUp", "PageUp", "Home"]
 const DOWN_KEYS = ["ArrowDown", "PageDown", " "]
 
@@ -28,15 +31,26 @@ export function createReaderGesture({ toEnd, down } = {}) {
   let drifts = false
   let tabbedAt = -Infinity
   let lastAt = -Infinity
+  let framesLeft = 0
+  let frame = null
 
-  const sign = () => (lastAt = performance.now())
+  function sign() {
+    lastAt = performance.now()
+    framesLeft = GESTURE_FRAMES
+    frame ??= requestAnimationFrame(drawn)
+  }
+  function drawn() {
+    framesLeft -= 1
+    frame = framesLeft > 0 ? requestAnimationFrame(drawn) : null
+  }
   /** The reader turns towards the end: what moves the view up from now on is not theirs. */
   function turnDown() {
     drifts = false
     lastAt = -Infinity
   }
-  const isRecent = (at) => performance.now() - at < GESTURE_MS
-  const acting = () => held || drifts || isRecent(lastAt)
+  const isRecent = (at, ms = GESTURE_MS) => performance.now() - at < ms
+  const acting = () =>
+    held || drifts || isRecent(lastAt) || (framesLeft > 0 && isRecent(lastAt, GESTURE_MOST_MS))
 
   function onDown(event) {
     held = !!view?.contains(event.target)
@@ -90,6 +104,9 @@ export function createReaderGesture({ toEnd, down } = {}) {
 
   function detach() {
     for (const [name, listener] of LISTENERS) document.removeEventListener(name, listener, true)
+    if (frame !== null) cancelAnimationFrame(frame)
+    frame = null
+    framesLeft = 0
     view = null
     held = onBar = drifts = false
   }

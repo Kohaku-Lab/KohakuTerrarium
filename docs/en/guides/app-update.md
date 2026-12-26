@@ -12,7 +12,7 @@ tags:
 The desktop app and the [one-line install](terminal-commands.md) update KohakuTerrarium by themselves:
 the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
 have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
-that tool instead. `kt` from apt, dnf, winget or Homebrew, and the desktop app from apt or dnf, are updated by
+that tool instead. `kt` from apt, dnf or Homebrew, and the desktop app from apt or dnf, are updated by
 [that package manager](package-managers.md).
 
 An update runs no `pip`, `venv` or `git` on your machine.
@@ -65,7 +65,7 @@ A release is built for one version of Python, and the app or the one-line instal
 KohakuTerrarium runs only releases for its own Python. When the newest release needs a newer one, the
 update says so: install KohakuTerrarium again, over the one you have. Sessions, settings and packages
 stay, and the libraries that packages need are installed again at the next start. With a system package
-(apt, dnf, brew, winget) the Python comes with the update.
+(apt, dnf, brew) the Python comes with the update.
 
 ## Updating
 

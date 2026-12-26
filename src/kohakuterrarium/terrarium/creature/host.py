@@ -718,6 +718,7 @@ class Creature:
         return not self._background_work_pending()
 
     def _turn_work_pending(self) -> bool:
+        """Whether a turn runs, its end included, or an input waits for one."""
         return self.agent.is_processing
 
     def _background_work_pending(self) -> bool:

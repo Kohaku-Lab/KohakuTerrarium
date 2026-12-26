@@ -36,21 +36,18 @@ UPDATE = {
     "dnf": "sudo dnf upgrade --refresh {package}",
     "zypper": "sudo zypper refresh && sudo zypper update {package}",
     "brew": "brew update && brew upgrade {package}",
-    "winget": "winget upgrade --id {package}",
 }
 REPAIR = {
     "apt": "sudo apt install --reinstall {package}",
     "dnf": "sudo dnf reinstall {package}",
     "zypper": "sudo zypper install --force {package}",
     "brew": "brew reinstall {package}",
-    "winget": "winget install --force --id {package}",
 }
 REMOVE = {
     "apt": "sudo apt remove {package}",
     "dnf": "sudo dnf remove {package}",
     "zypper": "sudo zypper remove {package}",
     "brew": "brew uninstall {package}",
-    "winget": "winget uninstall --id {package}",
 }
 
 

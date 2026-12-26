@@ -35,19 +35,21 @@ export function useUnits({ name, beforeId, busy, save }) {
   const its = shallowRef(null)
   const taking = ref(false)
 
+  let asked = 0
   async function load() {
+    const mine = ++asked
     const [id, of] = [beforeId(), creature.name]
     if (!id || !of) return void (before.value = null)
     try {
       const at = name()
       const [found, done] = await Promise.all([raiseAPI.before(at), busy() ? null : lastOf(at)])
-      if (creature.name !== of) return
+      if (mine !== asked || creature.name !== of) return
       its.value = done
       // One that was not in the team yet is new as a whole.
       before.value = Object.keys(found.config).length ? withNamedEntries(found) : null
     } catch {
       // Without it the page shows no change.
-      before.value = null
+      if (mine === asked) before.value = null
     }
   }
   watch([beforeId, busy, () => creature.saved], load, { immediate: true })
