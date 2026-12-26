@@ -193,6 +193,12 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
     )
 
 
+def _asks_since(row: dict[str, Any], asked: str) -> bool:
+    """Whether a question that came up after that time waits: it tells of the turn already."""
+    since = datetime.fromisoformat(asked).timestamp()
+    return any(float(one.get("asked_at") or 0) >= since for one in _questions(row))
+
+
 def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
     """Read the list; ``asked`` is that of the reading before."""
     items: dict[str, Item] = {}
@@ -231,7 +237,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
         since, turn = _asked_turn(row, asked.get(row_id, ""))
         if since:
             now[row_id] = since
-        if turn is not None:
+        if turn is not None and (turn.kind == WORKS or not _asks_since(row, since)):
             items[turn.id] = turn
     ids = frozenset(str(row["id"]) for row in rows)
     return Read(items, ids, frozenset(unclear), now)

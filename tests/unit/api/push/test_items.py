@@ -54,6 +54,26 @@ def test_the_end_of_a_turn_that_a_person_asked_for(turn, asked, before, how):
     assert read.asked == ({"s": asked or before} if asked or before else {})
 
 
+@pytest.mark.parametrize(
+    "asked_later, state, kinds",
+    [
+        # The turn put a question to the user and rests: the question says it all.
+        (60, "completed", {"waits"}),
+        # The question is of an earlier turn, so that the end of this one is news.
+        (-60, "completed", {"waits", "ended"}),
+        (60, "running", {"waits", "works"}),
+    ],
+)
+def test_a_turn_that_ended_with_a_question_is_told_once(asked_later, state, kinds):
+    at = datetime.fromisoformat(ASKED).timestamp() + asked_later
+    question = {"id": "q", "creature": "ann", "wait": False, "asked_at": at}
+    read = read_items(
+        [_row(turn=_turn(state), asked_at=ASKED, questions=[question])], {}
+    )
+    assert {item.kind for item in read.items.values()} == kinds
+    assert read.asked == {"s": ASKED}
+
+
 def test_everything_that_waits_is_told_once_and_rows_that_were_not_read_are_unclear():
     held = {"id": "q1", "creature": "ann", "wait": True, "text": "Which?"}
     waiting = _row(
