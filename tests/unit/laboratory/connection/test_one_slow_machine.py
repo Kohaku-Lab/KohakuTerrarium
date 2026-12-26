@@ -4,12 +4,13 @@ import asyncio
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.gems.looks import get_looks
-from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.link import door
+from kohakuterrarium.api.routes.sessions_v2 import active, guests
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
     ctl,
@@ -24,6 +25,7 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.persistence.resume.running import running_session
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.multi_node import late
 from tests.unit.laboratory.connection.test_pictures_elsewhere import machines
 
 pytestmark = pytest.mark.timeout(60)
@@ -34,7 +36,7 @@ def pages(service):
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_looks] = lambda: MadeLooks([])
     app.add_exception_handler(KTError, kt_error_handler)
-    for part in (chat, ctl, model, modules, pearls, state, waiting):
+    for part in (chat, ctl, guests, model, modules, pearls, state, waiting):
         app.include_router(part.router, prefix="/api/sessions")
     app.include_router(active.router, prefix="/api/sessions/active")
     transport = httpx.ASGITransport(app=app)
@@ -102,3 +104,47 @@ async def test_only_the_machine_of_a_creature_is_asked_for_it(tmp_path, monkeypa
                 await asyncio.sleep(0)
             answers.set()
             assert (await question).status_code == 404
+
+
+async def test_a_session_is_open_also_when_its_machine_says_so_late(
+    tmp_path, monkeypatch
+):
+    """Who invites into it would read that it is not open; a silent machine is no reason
+    to wait for a session of another one."""
+    async with machines(tmp_path, monkeypatch, "late", "silent") as kt:
+        service = kt.service
+        monkeypatch.setattr(door, "get_service", lambda *_: service)
+        # What the machine told last does not have the session yet.
+        await service.runtime_graph_snapshot()
+
+        async def start(name):
+            config = AgentConfig(name=name)
+            made = await lifecycle.start_creature(
+                service, config=config, on_node="late"
+            )
+            return made.session_id
+
+        async with pages(service) as http:
+
+            async def invite(session):
+                path = f"/api/sessions/{session}/guests/invitations"
+                return await http.post(path, json={"at": "http://kt"})
+
+            with monkeypatch.context() as slow:
+                slow.setattr(late, "SOON_SECONDS", 0.0)
+                slow.setattr(late, "AGAIN_SECONDS", 0.0)
+                made = await invite(await start("mole"))
+                assert made.status_code == 200, made.text
+                conn = Request(
+                    {"type": "http", "app": http._transport.app, "headers": []}
+                )
+                seat = await door.join(conn, made.json()["code"], "claude")
+                assert seat["name"] == "claude"
+
+            other = await start("pier")
+            await service.runtime_graph_snapshot()
+            never = asyncio.Event()
+            silent = service.service_for("silent")
+            monkeypatch.setattr(silent, "runtime_graph_snapshot", never.wait)
+            made = await asyncio.wait_for(invite(other), 10)
+            assert made.status_code == 200, made.text

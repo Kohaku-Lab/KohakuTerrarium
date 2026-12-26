@@ -11,7 +11,7 @@ from kohakuterrarium.api.auth.accounts.first_admin import owned_ids
 from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.link.door import OpenSession, open_sessions
+from kohakuterrarium.api.link.door import OpenSession, find_among_open
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.link.lines import invitation_text
@@ -42,10 +42,13 @@ def _links_of(
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:
     scope = session_scope(service, session_id)
-    for session in await open_sessions(service):
-        if session.graph_id in scope and session.residents:
-            return session
-    raise HTTPException(404, f"session {session_id!r} is not open")
+    session = await find_among_open(
+        service,
+        lambda sessions: next((s for s in sessions if s.graph_id in scope), None),
+    )
+    if session is None:
+        raise HTTPException(404, f"session {session_id!r} is not open")
+    return session
 
 
 @router.post("/{session_id}/guests/invitations")

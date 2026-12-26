@@ -113,13 +113,15 @@ async function listed(place) {
 
 async function refresh() {
   const place = target.value
+  // One that is made while the list comes is not in it.
+  const known = made.value
   const { rows, invitations } = await listed(place)
   if (place !== target.value) return
   const who = (all) => all.map((g) => `${g.id}:${g.here}`).join()
   const before = who(guests.value)
   guests.value = rows
   openInvitations.value = invitations.length
-  if (made.value && !invitations.some((i) => i.guest_id === made.value.guest_id)) {
+  if (known && made.value === known && !invitations.some((i) => i.guest_id === known.guest_id)) {
     joined.value = rows.find((row) => row.id === made.value.guest_id) || null
     made.value = null
   }
@@ -133,7 +135,7 @@ async function attempt(work) {
   error.value = ""
   try {
     await work()
-    await refresh()
+    refresh().catch(() => {})
   } catch (err) {
     error.value = errorText(err)
   } finally {
