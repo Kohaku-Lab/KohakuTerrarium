@@ -40,6 +40,7 @@ class _Host:
         self.bridges = []
         self.local = None
         self._cluster_links = set()
+        self._cluster_lock = asyncio.Lock
         self._cluster_link_refs = {}
         self._cross_subs = {}
         self.silent = 0
@@ -149,6 +150,7 @@ async def test_a_session_follows_the_creatures_that_stay_in_it(monkeypatch):
     known["old"] = {"on_node": "desk", "creature_id": "gone_0"}
     await rejoined.follow_sessions(host)
     assert set(known) == {"g1"} and asked == []
+    assert known["g1"]["model"] == "of the lead", "its worker did not say one"
 
     # The leader goes on elsewhere: a machine that does not answer, is late or still
     # greeted, changes nothing yet.

@@ -141,6 +141,22 @@ async def test_a_cut_off_turn_waits_for_the_user_until_it_is_to_go_on(
         assert not keep.turn_status().get("cut_off") and not keep.go_on()
 
 
+@pytest.mark.parametrize("found, times", [("idle", 0), ("interrupted", 1)])
+async def test_who_lost_a_job_hears_of_a_cut_off_turn_only_when_it_had_one(
+    scripted, creature_dir, tmp_path, found, times
+):
+    cut_off = "that turn was cut off"
+    assert cut_off in CONTINUE_NUDGE
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
+        lost = {"keep": [_job("bg")]}
+        await apply_run_classes(
+            engine, keep.graph_id, {"keep": found}, nudge=True, jobs=lost
+        )
+        asked, *_ = await wait_until(lambda: keep.agent.llm.call_log)
+        assert (str(asked).count("job bg"), str(asked).count(cut_off)) == (1, times)
+
+
 async def test_a_stopped_creature_hears_of_it_when_it_is_started(
     scripted, creature_dir, tmp_path
 ):

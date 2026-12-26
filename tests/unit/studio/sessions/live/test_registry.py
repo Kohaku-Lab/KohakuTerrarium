@@ -1,5 +1,7 @@
 """The list of the sessions that KT has to bring back."""
 
+import os
+
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.sessions.live import registry as reg
 
@@ -19,6 +21,8 @@ def test_rows_are_added_updated_and_removed_by_resolved_path(tmp_path):
     )
     same = tmp_path / "s" / ".." / "s" / "a.kohakutr"
     assert live.get(same) == row
+    ignores_case = os.path.normcase("A") == "a"
+    assert (live.get(str(target).upper()) == row) is ignores_case
     updated = live.update(same, failed="boom", claimed_by="b2")
     assert (updated["failed"], updated["claimed_by"]) == ("boom", "b2")
     readded = live.add(target, session_id="g2", session_dir="d", boot_id="b3")

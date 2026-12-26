@@ -20,14 +20,20 @@ pytestmark = pytest.mark.usefixtures("native_image_gen")
 
 async def test_defaults_fill_what_a_creature_has_and_give_it_no_tool():
     patch_defaults("tool", "web_fetch", {"fallback": "auto"})
+    patch_defaults("tool", "web_search", {"need_content": True})
+    patch_defaults("plugin", "budget", {}, enabled=True)
     patch_defaults("native_tool", "image_gen", {"size": "1024x1024", "quality": "auto"})
     patch_defaults("plugin", "permgate", {}, enabled=True)
     config = AgentConfig(
         name="own",
         tools=[
-            ToolConfigItem(name="web_search", options={"private_token": "secret"}),
+            ToolConfigItem(
+                name="web_search",
+                options={"need_content": False, "private_token": "secret"},
+            ),
             ToolConfigItem(name="image_gen", options={"quality": "high"}),
         ],
+        plugins=[{"name": "budget", "enabled": False}],
     )
     provider = ScriptedLLM([])
     provider.provider_name = "codex"
@@ -40,7 +46,10 @@ async def test_defaults_fill_what_a_creature_has_and_give_it_no_tool():
         drawing = agent.native_tool_options.get("image_gen")
         assert drawing == {"size": "1024x1024", "quality": "high"}
         assert agent.plugins.is_enabled("permgate")
+        assert not agent.plugins.is_enabled("budget")
         listed = await service.list_modules(creature.creature_id)
+        (search,) = [one for one in listed if one["name"] == "web_search"]
+        assert search["options"]["need_content"] is False
         assert "private_token" not in str(listed)
 
 

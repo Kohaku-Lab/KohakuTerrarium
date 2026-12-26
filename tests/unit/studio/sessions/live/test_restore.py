@@ -38,7 +38,6 @@ async def test_a_session_that_a_list_is_just_reading_comes_back_too(
     tmp_path, scripted, creature_dir, monkeypatch
 ):
     path = await _saved_creature_session(tmp_path, creature_dir)
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
     seen = []
 
     def look(_session_dir, _target):
@@ -46,9 +45,12 @@ async def test_a_session_that_a_list_is_just_reading_comes_back_too(
         return ""
 
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
-        service = LocalTerrariumService(engine)
+        services = {str(tmp_path / "sessions"): LocalTerrariumService(engine)}
+        # What this process opened itself is not brought back.
+        assert await restore_live_sessions(services.get, look) == []
+        monkeypatch.setattr(rs, "BOOT_ID", "next")
         async with being_opened(path, monkeypatch, until_refused=True):
-            (told,) = await restore_live_sessions(lambda _dir: service, look)
+            (told,) = await restore_live_sessions(services.get, look)
         assert seen == ["next"], "claimed, and it looks as if it were back"
         assert (told["status"], told.get("error")) == ("restored", None)
         assert [c.name for c in engine.list_creatures()] == ["alpha"]
