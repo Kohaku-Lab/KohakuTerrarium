@@ -996,7 +996,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
-- **Sub-agent output missing from resume.** A sub-agent is saved when it starts, at most every 15 seconds while it works, and when it ends. If KT was killed meanwhile, you find what it had done until the last of these.
+- **Sub-agent output missing from resume.** Everything a sub-agent said and did is in the session as it happens. If KT was killed meanwhile, only the answer that was just being written is missing.
 
 ## See also
 

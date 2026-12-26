@@ -2,9 +2,15 @@
 
 import json
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.session.store.records.subagents import INHERITED_COUNT, RunKey
+from kohakuterrarium.session.store.records.subagents import (
+    INHERITED_COUNT,
+    RunKey,
+    line_of,
+    with_line,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -35,16 +41,20 @@ def runs_before_rows(store: Any) -> int:
         if f"{key.prefix}{_SAID}" not in store.subagents:
             continue
         try:
-            messages = run_before_rows(store, key)
+            messages = run_before_rows(store, key) or []
         except (ValueError, KeyError, TypeError) as error:
             logger.warning("Run not converted", run=key.prefix, error=str(error))
             continue
         meta = store.load_subagent_meta(*key)
+        if not isinstance(meta, dict):
+            continue
+        # A graph that came of two forks may have two runs of one job.
+        line = line_of(meta) or f"{key.name}_{uuid4().hex}"
+        meta = with_line(meta, store.run_lines.a_name_like(line))
+        # What it has from its creature is mostly in the rows of that.
+        forked = key.parent if meta.get(INHERITED_COUNT) else ""
         with store.as_one():
-            if messages and isinstance(meta, dict):
-                # What it has from its creature is mostly in the rows of that.
-                forked = key.parent if meta.get(INHERITED_COUNT) else ""
-                store.save_subagent(*key, meta, messages, of=forked)
+            store.save_subagent(*key, meta, messages, of=forked)
             store.subagents.delete(f"{key.prefix}{_SAID}")
         done += 1
     return done

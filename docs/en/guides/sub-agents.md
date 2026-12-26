@@ -46,8 +46,8 @@ You can stop one in the interface; the creature does it with `stop_task`. Its op
 tool calls are stopped with it, and the creature is told who stopped it and reads
 what the sub-agent had said so far. When the model does not answer, a sub-agent
 waits and tries again like its creature, and goes on with the creature's new model
-when you choose another one. After KT was killed, the session holds what a
-sub-agent had done until at most 15 seconds before; the run counts as stopped.
+when you choose another one. After KT was killed, the session holds everything a
+sub-agent had done and what you had said to it; the run counts as stopped.
 However you open the session again, in the app or with `kt resume`, the creature
 is told which tools and sub-agents were cut off.
 

@@ -27,7 +27,7 @@ the same loop (`core/loop/README.md`), so both behave the same.
 | asked for | the creature's model calls it like a tool, `/btw` or code calls `spawn` | the call is answered with the reason |
 | built (`_build`) | tools of the config that the creature has, model, plugins, budget; `fork` gets a copy of the conversation | everything built is given back, the call gets the error |
 | started (`spawn`) | a job of the creature; from here a message reaches it | a stop is kept until the run begins, which then ends at once |
-| recorded (`RunRecord`) | with the task, before the first request, and then at most every 15 seconds | a run that KT was killed in reads as cancelled, with all it said until the last write |
+| recorded (`RunRecord`) | with the task, before the first request, and then a row for each thing that is said; what the user says to it before the send is answered | a run that KT was killed in reads as cancelled, with all that was said; a call without a result reads as cut off |
 | asks its model (`ask_model`) | what waits in its queue goes into the conversation, then one request | an outage: it waits at the desk of the creature. What was said is kept |
 | runs tools (`ChildCalls`) | each call starts while the answer is written; the results are put in together | open calls are stopped and answered; a tool that does not listen is waited for |
 | compacts | before a request that does not fit, as a creature does; `compact.auto` also before that | the request goes out as it is |

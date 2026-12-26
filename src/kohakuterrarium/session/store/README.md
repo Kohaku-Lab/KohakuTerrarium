@@ -63,6 +63,7 @@ store/
     ├── conversation/    what the model of a creature had, step by step
     │   ├── conversation.py ConversationRecordsMixin  the newest one, state, rollups
     │   ├── lines.py     Lines                   the rows of conversations: write, read, copy
+    │   ├── runs.py      RunLines                the same of sub-agents; a forked one begins with a row of its creature
     │   ├── place.py     told, placed            the branch of a row, told by what differs from the one before
     │   ├── rows.py      ConversationRowsMixin   the same row by row, for a copy on another machine
     │   ├── key_order.py                         the order of keys in messages and events
@@ -73,7 +74,7 @@ store/
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
     ├── limit_told.py                            the limit a creature last told the user of; a fork forgets it
-    ├── subagents.py     SubagentRecordsMixin
+    ├── subagents.py     SubagentRecordsMixin    what is known of each sub-agent, and where its rows are
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
     ├── pearls.py        PearlChangesMixin       whether the log records that others changed a pearl
@@ -284,6 +285,16 @@ and the conversation is read from the log. So is one that is made of a damaged r
 others stay.
 `read_log_end` finds how much of the log is needed, so a long session does not read its
 whole log to go on.
+
+What was said in a sub-agent is kept in the same way, as rows `s:<job>:<number>`
+(`runs.py`), without a branch and an event; its metadata says `line` where the rows have
+another name than its job. The first row of a `/btw` and of any forked sub-agent has `from`
+in place of `of`: the creature, the number of a row of it and how many messages that has.
+They are read from there, so what is emptied in the creature is gone from the fork too.
+
+A copy of a run (`carry`: merge, fork, a run that is brought back) adds the rows that are
+missing; one that went on in another way gets rows of its own under a new name. In a file
+that does not have the creature, the first row holds the messages themselves.
 
 ### Files without rows
 

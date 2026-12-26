@@ -42,16 +42,16 @@ with tables:
 - `events`: append-only log of every event (text chunk, tool call,
   tool result, trigger fire, channel message, token usage). Never
   rewritten.
-- `messages`: what the model of each agent had, one row for each change (via
-  msgpack, preserves tool-call structures).
+- `messages`: what the model of each agent and of each sub-agent had, one row for
+  each change (via msgpack, preserves tool-call structures). A `/btw` conversation
+  begins with the rows of its agent, which are there once.
 - `state`: the notes of the memory, for a quick start, and per-agent
   counters. The log of `memory_changed` events is what counts. Kept notes are
   files outside the session; it only records which of them the creature read.
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: the conversation of each sub-agent, saved when it starts, at most
-  every 15 seconds while it runs, and when it ends.
+- `subagents`: what is known of each sub-agent: its task, state, cost and title.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
 - `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
