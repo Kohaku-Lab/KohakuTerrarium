@@ -592,7 +592,7 @@ kt config pictures delete <provider> <model>
 
 ### `kt config voice`
 
-显示或选择在网页和 App 的输入框[用说的时候](../guides/voice.md)由哪个模型转成文字，以及你常说的名字。`list` 列出你能用的模型（`✓`）、你自己添加的，和选中的那个（`*`）；`--all` 列出全部。`words` 把词加进列表，加上 `--remove` 则是拿掉。`download` 下载这台电脑用的模型，用 `Ctrl+C` 停下来，下次会继续。
+显示或选择在网页和应用的输入框[语音输入时](../guides/voice.md)由哪个模型转成文字，以及你常说的名字。`list` 列出你能用的模型（`✓`）、你自己添加的，和选中的那个（`*`）；`--all` 列出全部。`words` 添加自定义词汇，加上 `--remove` 则删除。`download` 下载这台电脑用的模型，按 `Ctrl+C` 中断，下次接着下载。
 
 ```
 kt config voice list [--all]
@@ -1167,7 +1167,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOG_STDERR` | 设为 `1`，任何 KT 程序的日志都同时写到 stderr。 |
 | `KT_KTUI_RENDERER` | ktui 的布局：`inline`、`hybrid` 或 `fullscreen`。命令行选项优先于它，它优先于记住的布局。 |
 | `KT_SESSION_SUMMARY_SOURCE` | 对话的一行摘要从哪里来：`llm`、`compaction`、`heuristic` 或 `off`。优先于设置里的选择。 |
-| `KT_VOICE_BACKEND` | `cpu`：[在这台电脑上听写的模型](../guides/voice.md#模型)不使用显卡。 |
+| `KT_VOICE_BACKEND` | `cpu`：[在这台电脑上转写语音的模型](../guides/voice.md#模型)不使用显卡。 |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允许放宽已锁定的 [sandbox](builtin-plugins.md)。 |
 | `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 服务器进程：另外到哪些文件夹里找生物和配方，用逗号分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | 市场的来源（逗号分隔），以及来源的列表缓存多少秒（默认 `3600`）。见[包](../guides/packages.md)。 |

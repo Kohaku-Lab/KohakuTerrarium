@@ -276,7 +276,7 @@ export default {
     "raise.on.some": "只在这段时间",
     "raise.on.from": "从",
     "raise.on.until": "到",
-    "raise.on.fromApp": "这些要靠 Android 手机上的 KT App 来通知。",
+    "raise.on.fromApp": "这些要靠 Android 手机上的 KT 应用来通知。",
     "raise.wakes.every": "每",
     "raise.wakes.unit": "单位",
     "raise.wakes.prompt": "那时候要它做什么",
