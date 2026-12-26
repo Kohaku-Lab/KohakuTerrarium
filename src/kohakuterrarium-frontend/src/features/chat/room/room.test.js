@@ -174,6 +174,26 @@ describe("messages", () => {
     expect(toasts()).toHaveLength(1)
   })
 
+  const cut = (id) => ({ id, role: "file_note", note: { kind: "cut_off" } })
+  const asked = (id) => ({ id, role: "trigger", content: "news" })
+  it.each([
+    ["its line at the end", [asked("q1"), cut("n1")], ["end"], "n1"],
+    ["its line above another note", [asked("q1"), cut("n1"), { id: "x" }], ["n1"], "n1"],
+    [
+      "the end, not the line of an earlier turn",
+      [cut("n1"), asked("q2"), { id: "e2" }],
+      ["end"],
+      "e2",
+    ],
+  ])("goes to where the last turn broke off: %s", async (_name, rows, shown, lit) => {
+    const { room, viewport } = mountInRoom(null, {
+      chat: { activeTab: "ann", messagesByTab: { ann: rows } },
+    })
+    viewport.followAfterSend = () => viewport.shown.push("end")
+    await room.showBreak()
+    expect([viewport.shown, room.flash.value]).toEqual([shown, lit])
+  })
+
   it("goes to what an answer to a creature quotes and back, and says when it is gone", async () => {
     const said = (id, role, turnIndex, content) => ({ id, role, turnIndex, content })
     const rows = [
