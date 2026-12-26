@@ -985,18 +985,29 @@ def test_a_slip_recorded_after_the_checkpoint_joins_the_saved_message(store):
 
 @pytest.mark.parametrize("answered", [True, False])
 @pytest.mark.parametrize("held", [True, False])
+@pytest.mark.parametrize("beside", ["nothing", "a killed job", "the same before"])
 def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
-    store, answered, held
+    store, answered, held, beside
 ):
-    """The same for a message of another creature, which opens no turn of its own."""
+    """The same for a message of another creature, which opens no turn of its own.
+
+    A resume saves the word that a job was killed behind the message.
+    """
     text = "[direct from lead] look at this"
     events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
-    events.append(_event(20, "inbound_message", 1, content=text))
+    before = [text] if beside == "the same before" else []
+    behind = ["[Tool bash_1 cancelled]"] if beside == "a killed job" and held else []
+    for number, one in enumerate([*before, text], 21 - len([*before, text])):
+        events.append(
+            _event(number, "inbound_message", 1, content=one, pending_id=f"p{number}")
+        )
     if answered:
         events += _round(21, "c")
     messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
+    messages += [_user(one, 1, kind="inbound_message") for one in before]
     if held:
         messages.append(_user(text, 1, kind="inbound_message"))
+    messages += [_user(one, 1, kind="tool_results") for one in behind]
     store.save_branch_snapshot(
         "alice",
         messages,
@@ -1007,5 +1018,6 @@ def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
     prepared = _prepare(store, events, {1: 1})
 
     asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
-    assert asked == ["go", text]
+    assert asked[0] == "go"
+    assert "".join(asked).count(text) == len([*before, text])
     assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])
