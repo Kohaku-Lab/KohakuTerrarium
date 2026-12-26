@@ -1,4 +1,4 @@
-"""E2E journeys: a person reads the last line of a long conversation, or puts the figure aside.
+"""E2E journeys: people read the last line of a long conversation, or put the figure aside.
 
 They go to another page of the session and to the Lab. Whenever the conversation is on the
 page again, from its first picture on, its last line stands above the figure at the message
@@ -8,7 +8,8 @@ last line stands beside her, she stays as well while the message box grows. Some
 they were after they come back, without the figure. Without figures the buttons below the
 last answer are whole.
 
-The other carries her away from the text and finds her there again. In both engines that show KT: Chromium, and WebKit, which the
+The other carries her away from the text and finds her there again. A third reads on a phone
+and can press every button of the last answer. In both engines that show KT: Chromium, and WebKit, which the
 desktop app has on macOS and Linux.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
@@ -138,9 +139,10 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
         box = page.locator("textarea:visible").last
         page.locator(".kt-transcript-viewport:visible").last.hover()
         page.mouse.wheel(0, -60)
-        page.locator("[data-test=jump-to-latest]").wait_for(timeout=SHOWN)
         page.wait_for_timeout(600)
         beside = at_rest()["above"]
+        assert beside < 200, "nobody scrolled"
+        assert not page.locator("[data-test=jump-to-latest]").count()
         for write in (SENTENCE * 16, ""):
             page.evaluate("() => void (seen.length = 0)")
             box.press_sequentially(write) if write else box.fill("")
@@ -149,7 +151,7 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             assert all(one["figure"] for one in drawn)
             assert len(drawn) > 5
             assert not [one for one in drawn if abs(one["above"] - beside) > 2], beside
-        page.locator("[data-test=jump-to-latest]").click()
+        page.mouse.wheel(0, 200)
         page.wait_for_timeout(600)
 
         page.evaluate("() => void (seen.length = 0)")
@@ -245,3 +247,46 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
         page.get_by_role("menuitem", name="Back to its place").click(timeout=SHOWN)
         there, above = place()
         assert abs(there - home) < 3 and abs(above - line) < 3
+
+
+# Where the buttons of the last answer end, those something else lies over, and where the arrow begins.
+BUTTONS = """() => {
+  const row = [...document.querySelectorAll(".chat-msg-actions")].at(-1)
+  const arrow = document.querySelector("[data-test=jump-to-latest]")
+  const all = [...row.querySelectorAll("button")].map((one) => [one, one.getBoundingClientRect()])
+  const under = all.filter(([one, { x, y, width, height }]) =>
+    !one.contains(document.elementFromPoint(x + width / 2, y + height / 2)))
+  return {
+    count: all.length,
+    end: Math.max(...all.map(([, { right }]) => right)),
+    under: under.map(([one]) => one.title),
+    arrow: arrow && arrow.getBoundingClientRect().left,
+  }
+}"""
+
+
+@pytest.mark.parametrize("width", [360, 412])
+def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width):
+    with long_conversation(tmp_path / "home") as address:
+        phone = browser.new_context(
+            viewport={"width": width, "height": 780},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        ).new_page()
+        phone.goto(address)
+        phone.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        phone.wait_for_timeout(1000)
+        phone.locator(".kt-transcript-viewport:visible").hover()
+        # Up to where the last answer ends just above the bottom, with only empty room below.
+        for _ in range(4):
+            phone.mouse.wheel(0, -28)
+            phone.wait_for_timeout(500)
+            buttons = phone.evaluate(BUTTONS)
+            assert buttons["count"] >= 5
+            assert (buttons["under"], buttons["arrow"]) == ([], None)
+        phone.mouse.wheel(0, -200)
+        phone.locator("[data-test=jump-to-latest]").wait_for(timeout=SHOWN)
+        phone.wait_for_timeout(400)
+        buttons = phone.evaluate(BUTTONS)
+        assert buttons["arrow"] >= buttons["end"]
