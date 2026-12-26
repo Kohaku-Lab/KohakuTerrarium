@@ -37,7 +37,8 @@ let endCurrent = null
  * Talking with one conversation: what is said appears in its message box and is sent after a
  * pause; its answers are read (`useReadAnswers`), until somebody speaks.
  *
- * `place()` is the key of the conversation's draft, `at()` its `{ chat, tab }`, `names()` what
+ * `place()` is the key of the conversation's draft, "" until it is open, which `open` waits for,
+ * `at()` its `{ chat, tab }`, `names()` what
  * the user may say there; `write(place, text)` puts text into the box and gives
  * `{ again, stands, undo }`,
  * `send()` sends the box.
@@ -56,6 +57,8 @@ export function useConversation({ place, at, names, write, send }) {
   let microphone = null
   let ear = null
   let round = 0
+  /** Whether to begin once the conversation is open. */
+  let early = false
   let asked = null
   /** What was said since the last message: its texts, and how they stand in the box. */
   let texts = []
@@ -77,7 +80,12 @@ export function useConversation({ place, at, names, write, send }) {
   async function open() {
     if (["opening", "open"].includes(state.value)) return
     const key = place()
-    if (!key) return
+    if (!key) {
+      early = true
+      problem.value = null
+      state.value = "opening"
+      return
+    }
     if (endCurrent !== end) endCurrent?.()
     endCurrent = end
     const mine = ++round
@@ -117,6 +125,7 @@ export function useConversation({ place, at, names, write, send }) {
   /** Close the microphone; what was being said is still written down. */
   function close() {
     round++
+    early = false
     clearInterval(watchman)
     keepAwake(false)
     leaveMicrophone(taken)
@@ -289,7 +298,12 @@ export function useConversation({ place, at, names, write, send }) {
     () => !!reading.value,
     (now) => ear?.over(now),
   )
-  watch(place, () => end())
+  watch(place, () => {
+    if (!early) return end()
+    early = false
+    state.value = "off"
+    void open()
+  })
   const hidden = () => document.visibilityState === "hidden" && pause("away")
   document.addEventListener("visibilitychange", hidden)
   onDeactivated(end)

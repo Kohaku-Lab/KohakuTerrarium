@@ -18,7 +18,7 @@ const LEVELS = 28
 
 /**
  * Speaking into one message box. `place()` names the conversation the recording belongs to, ""
- * for none; `names()` is what the user may say there, `{ names, folder }`; `write(place, text)` puts the text into
+ * until it is open, which a press waits for; `names()` is what the user may say there, `{ names, folder }`; `write(place, text)` puts the text into
  * the box and gives `{ undo, stands }`.
  *
  * `state` is `idle`, `opening`, `recording`, `writing`, `failed`, `dropped` or `written`; `problem`
@@ -35,6 +35,8 @@ export function useVoiceInput({ place, names, write }) {
   let microphone = null
   let pieces = []
   let attempt = 0
+  /** Whether to begin once the conversation is open. */
+  let early = false
   let asked = null
   const done = shallowRef(null)
 
@@ -55,7 +57,12 @@ export function useVoiceInput({ place, names, write }) {
   async function start() {
     if (["opening", "recording", "writing"].includes(state.value)) return
     const at = place()
-    if (!at) return
+    if (!at) {
+      early = true
+      problem.value = null
+      state.value = "opening"
+      return
+    }
     takeMicrophone(stop)
     stopReading()
     if (phoneListens() && !hearingModel.value) {
@@ -131,6 +138,7 @@ export function useVoiceInput({ place, names, write }) {
 
   /** End what goes on: an open recording can still be got back with `retry`. */
   async function cancel() {
+    early = false
     asked?.abort()
     if (state.value === "recording" && microphone) {
       await close()
@@ -200,6 +208,11 @@ export function useVoiceInput({ place, names, write }) {
   watch(
     place,
     (at) => {
+      if (early) {
+        early = false
+        state.value = "idle"
+        return void start()
+      }
       if (["opening", "recording"].includes(state.value)) return void stop()
       if (state.value !== "writing" && kept?.place !== at) void rest()
     },

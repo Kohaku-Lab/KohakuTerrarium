@@ -208,6 +208,11 @@ describe("messages", () => {
     expect(room.flash.value).toBe("a1")
     room.goBack()
     expect(viewport.shown).toEqual(["a1", "q2"])
+    // The server has written the question down meanwhile.
+    await room.goToAnswered({ by: "creature", turn: 1, text: "On the stove." }, rows[2])
+    rows[2].id = "q2-kept"
+    room.goBack()
+    expect(viewport.shown).toEqual(["a1", "q2", "a1", "q2-kept"])
     expect(toasts()).toEqual([])
     rows[1].assistantBranchCount = 2
     await room.goToAnswered({ by: "creature", turn: 1, text: "On the shelf." }, rows[2])

@@ -26,6 +26,7 @@ vi.mock("@/platform/prefs/keptRecordings", () => ({
 
 import { hearingModel } from "@/features/voice/hearing/model"
 import { useVoiceBox } from "@/features/voice/hearing/useVoiceBox"
+import { useVoiceInput } from "@/features/voice/hearing/useVoiceInput"
 
 let asked = []
 /** Whether the phone takes its time to open the microphone. */
@@ -127,4 +128,28 @@ it("records by itself where a model hears", async () => {
   await voice.stop()
   expect([text.value, server.heard]).toEqual(["Hello from the model", 1])
   expect(asked).not.toContain("speak")
+})
+
+it("begins once the conversation is open that was still loading at the press, unless it was let go", async () => {
+  server.models = [{ selector: "a/w", name: "Whisper", provider_title: "A" }]
+  const [place, put] = [ref(""), []]
+  const write = (where, text) => (put.push([where, text]), { stands: () => true, undo() {} })
+  scope = effectScope()
+  const voice = scope.run(() =>
+    useVoiceInput({ place: () => place.value, names: () => ({ names: [] }), write }),
+  )
+  await voice.start()
+  expect(voice.state.value).toBe("opening")
+  await voice.stop()
+  place.value = "one"
+  await nextTick()
+  expect([voice.state.value, asked.includes("mic-start")]).toEqual(["idle", false])
+
+  place.value = ""
+  await nextTick()
+  await voice.start()
+  place.value = "two"
+  await vi.waitFor(() => expect(voice.state.value).toBe("recording"))
+  await voice.stop()
+  expect(put).toEqual([["two", "from the model"]])
 })

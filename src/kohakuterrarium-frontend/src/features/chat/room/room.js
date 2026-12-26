@@ -102,6 +102,8 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   const pill = ref(null)
   let flashTimer = null
   let trip = 0
+  // The row that led to the one on view.
+  let led = null
   // The count when the conversation was opened.
   let opened = 0
 
@@ -128,6 +130,7 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
       notes.push({ title: t(gone) })
       return
     }
+    led = from && { ...from }
     pill.value = from ? { kind: "back", from: from.id } : null
     await goTo(row)
     return row
@@ -146,7 +149,13 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   provide(GO_TO_ANSWERED, goToAnswered)
 
   function goBack() {
-    const from = rowsHere().find((row) => row.id === pill.value?.from)
+    const said = rowsHere()
+    // One that was just sent gets another id once the server has written it down.
+    const same = (row) =>
+      row.role === led.role &&
+      row.content === led.content &&
+      [row.turnIndex, undefined, null].includes(led.turnIndex)
+    const from = pill.value && (said.find((row) => row.id === led.id) || said.findLast(same))
     pill.value = null
     if (from) void goTo(from)
   }

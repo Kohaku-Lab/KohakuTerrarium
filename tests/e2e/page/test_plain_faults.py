@@ -23,6 +23,7 @@ Needs what ``test_page.py`` needs.
 """
 
 import io
+import time
 from pathlib import Path
 
 import pytest
@@ -366,6 +367,14 @@ def test_enter_does_what_its_keyboard_and_the_settings_say(tmp_path, browser):
             for letter in text:
                 page.keyboard.press(letter, delay=held)
 
+        keys = context.new_cdp_session(page)
+
+        def tap_on_screen(key: str, code: str, text: str) -> None:
+            """A key that is down and up in one moment, however busy the computer is."""
+            at = {"key": key, "code": code, "timestamp": time.time()}
+            keys.send("Input.dispatchKeyEvent", {"type": "keyDown", "text": text, **at})
+            keys.send("Input.dispatchKeyEvent", {"type": "keyUp", **at})
+
         # The layout for a finger, with a real keyboard: its keys stay down for a moment.
         page.goto(f"{server.url}/?open=session/{started['session_id']}")
         page.locator("[data-test=touch-list]").wait_for()
@@ -379,9 +388,10 @@ def test_enter_does_what_its_keyboard_and_the_settings_say(tmp_path, browser):
         assert words.input_value() == ""
 
         # Keys that are down and up at once are those of a keyboard on the screen.
-        write("de", 0)
-        page.keyboard.press("Enter")
-        write("f", 0)
+        for letter in "de":
+            tap_on_screen(letter, f"Key{letter.upper()}", letter)
+        tap_on_screen("Enter", "Enter", "\r")
+        tap_on_screen("f", "KeyF", "f")
         assert words.input_value() == "de\nf"
         page.keyboard.press("Control+Enter")
         page.get_by_text("Answer number 2.").first.wait_for()
