@@ -291,7 +291,7 @@ test('every entry of the menu is a page or the site for developers, in the bar a
       for (const [bar, from] of Object.entries(bars)) {
         const list = entries(html, from)
         const own = (page) => `/${code}/${page}`
-        const pages = [`/zh-TW${NEWS.page}`, own('examples'), `https://karyo.kohaku-lab.org/${code}/terrarium`, own('download'), own('docs')]
+        const pages = [`/${NEWS.codes.includes(code) ? code : 'zh-TW'}${NEWS.page}`, own('examples'), `https://karyo.kohaku-lab.org/${code}/terrarium`, own('download'), own('docs')]
         assert.deepEqual(list.map(([address]) => address), [...pages, 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
         for (const [address] of list.filter(([address]) => address.startsWith('/'))) assert.ok(files.has(`${address.slice(1)}.html`), address)
         const mark = bar === 'foot' && marked === 'true' ? null : marked
@@ -358,7 +358,7 @@ test('a wrong address gets a page in the language it has, with a way on', async 
 
 test('the story of 3.0 has all its pictures and both views, and every other language leads to it', async () => {
   const rules = (await read('_redirects')).split('\n')
-  for (const code of LANGUAGES) if (!NEWS.codes.includes(code)) assert.ok(rules.includes(`/${code}${NEWS.page} /${NEWS.codes[0]}${NEWS.page} 302`), code)
+  for (const code of LANGUAGES) if (!NEWS.codes.includes(code)) assert.ok(rules.includes(`/${code}${NEWS.page} /zh-TW${NEWS.page} 302`), code)
   for (const code of NEWS.codes) {
     const page = await read(`${code}${NEWS.page}.html`)
     assert.doesNotMatch(page, /\{\{|whats-new-pictures/)
