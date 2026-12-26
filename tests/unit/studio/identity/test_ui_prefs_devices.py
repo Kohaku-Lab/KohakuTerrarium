@@ -7,7 +7,9 @@ import pytest
 from kohakuterrarium.studio.identity.ui_prefs import (
     DEFAULTS,
     THIS_COMPUTER,
+    at_this_computer,
     devices_path,
+    here,
     load_for,
     merge_devices,
     save_for,
@@ -79,6 +81,18 @@ def test_a_browser_that_tells_what_it_has_chooses_nothing_for_the_computer():
     save_for(CHROME, {"theme": "light"})
     save_for(CHROME, {"theme": "system"}, told=True)
     assert seen(CHROME, "theme") == seen((THIS_COMPUTER,), "theme") == ["light"]
+
+
+def test_a_phone_with_an_address_of_this_computer_is_not_the_computer():
+    phone = ("browser:phone", at_this_computer("phone"))
+    save_for(phone, {SIZE: "smaller"})
+    assert here()[SIZE] == "smaller", "KT runs on a phone"
+    save_for(APP, {"theme": "dark", SIZE: "larger"})
+    assert seen(phone, "theme", SIZE) == ["system", "smaller"]
+    assert seen(("browser:b", at_this_computer("tablet")), "theme") == ["system"]
+    # Its browser was cleared.
+    assert seen(("browser:c", at_this_computer("phone")), SIZE) == ["smaller"]
+    assert here()[SIZE] == "larger"
 
 
 def test_what_is_set_for_all_devices_counts_until_one_chooses_again():

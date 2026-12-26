@@ -27,8 +27,15 @@ from kohakuterrarium.studio.identity.ui_prefs.shared import (
 from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
-# What was chosen last on the computer that KT runs on, in whichever browser.
+# What was chosen last on the computer that KT runs on, in whichever browser. A phone or
+# tablet can have an address of this computer too (a cable, a tunnel, an app with its own
+# KT), and has a look of its own.
 THIS_COMPUTER = "computer"
+_AT_THIS_COMPUTER = {
+    "desktop": THIS_COMPUTER,
+    "tablet": f"{THIS_COMPUTER}:tablet",
+    "phone": f"{THIS_COMPUTER}:phone",
+}
 # Those that changed something last stay.
 MOST_DEVICES = 200
 
@@ -46,6 +53,11 @@ class Look(NamedTuple):
 
 def devices_path(user_id: int | None = None) -> Path:
     return ui_prefs_path(user_id).with_name("ui_prefs_devices.json")
+
+
+def at_this_computer(screen: str) -> str:
+    """The name of what has an address of this computer, by its kind of screen."""
+    return _AT_THIS_COMPUTER[screen]
 
 
 def load_for(
@@ -67,7 +79,9 @@ def load_for(
 
 def here(user_id: int | None = None) -> dict[str, Any]:
     """The preferences as the computer that KT runs on has them (blocking)."""
-    return load_for((THIS_COMPUTER,), user_id).values
+    kept = _read(devices_path(user_id))
+    names = (name for name in _AT_THIS_COMPUTER.values() if name in kept)
+    return load_for((next(names, THIS_COMPUTER),), user_id).values
 
 
 def save_for(
@@ -89,7 +103,8 @@ def save_for(
         save_prefs(rest, user_id=user_id)
     if not names:
         return _seen(load_prefs(user_id), own)
-    keep = [name for name in names if not (told and name == THIS_COMPUTER)]
+    shared = _AT_THIS_COMPUTER.values() if told else ()
+    keep = [name for name in names if name not in shared]
     if own and keep:
         _change(user_id, dict.fromkeys(keep, own), only_missing=told)
     return load_for(names, user_id).values
@@ -125,7 +140,7 @@ def _change(
 
 def _last_ones(devices: dict[str, _Choices]) -> dict[str, _Choices]:
     def changed_at(device: str) -> float:
-        if device == THIS_COMPUTER:
+        if device in _AT_THIS_COMPUTER.values():
             return float("inf")
         return max((at for _, at in devices[device].values()), default=0)
 
@@ -181,6 +196,7 @@ __all__ = [
     "Look",
     "MOST_DEVICES",
     "THIS_COMPUTER",
+    "at_this_computer",
     "devices_path",
     "here",
     "load_for",
