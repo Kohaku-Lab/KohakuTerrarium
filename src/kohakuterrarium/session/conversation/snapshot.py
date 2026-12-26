@@ -776,6 +776,28 @@ def _holds_result(
     return not delivered_jobs(results).isdisjoint(jobs)
 
 
+def _lacks_a_call(
+    messages: list[dict], calls: list[dict], summarized: set[str]
+) -> bool:
+    """Whether a turn that ``messages`` hold made a call they do not show.
+
+    A checkpoint saved while a stopped call has no answer yet is without that call.
+    """
+    held = {call for message in messages for call in _call_ids(message)}
+    turns = {
+        (metadata.get("turn_index"), metadata.get("branch_id"))
+        for message in messages
+        if message["role"] == "user" and (metadata := message.get("metadata") or {})
+    }
+    return any(
+        (event.get("turn_index"), event.get("branch_id")) in turns
+        and event.get("tool_call_id")
+        and event["tool_call_id"] not in held
+        and job_of(event) not in summarized
+        for event in calls
+    )
+
+
 def prepare_snapshot(
     store: Any,
     namespace: str,
@@ -986,7 +1008,15 @@ def prepare_snapshot(
                 for event in open_calls
             ):
                 continue
-        summarized = _summarized_results(record, messages, events) if whole else set()
+        summarized = _summarized_results(record, messages, events)
+        if intact_lineage and _lacks_a_call(
+            messages,
+            open_calls,
+            {job_of(e) for e in events if e.get("event_id") in summarized},
+        ):
+            continue
+        if not whole:
+            summarized = set()
         checked_events = [
             event
             for event in events

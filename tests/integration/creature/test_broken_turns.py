@@ -468,7 +468,10 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
     release, begun = asyncio.Event(), asyncio.Event()
     calls = [ScriptEntry(match="go", calls=[("deaf", {})]) for _ in range(2)]
     config = _write_config(tmp_path, tool_format="native")
-    path, cut = tmp_path / "saved" / "whole.kohakutr", tmp_path / "cut"
+    path = tmp_path / "saved" / "whole.kohakutr"
+    # As a kill leaves it with the end of the turn, once what it saves is written, and in the
+    # next turn, when the first call has its answer.
+    cut, saved, again = (tmp_path / name for name in ("cut", "saved-turn", "again"))
     path.parent.mkdir()
     ends = _Ends()
     async with Terrarium() as engine, _set_at_the_end(release):
@@ -485,11 +488,16 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         agent.interrupt()
         await asyncio.wait_for(turn, 10)
         assert (cut / path.name).exists()
+        store = agent.session_store
+        store.flush()
+        copy_of_live(path.parent, saved)
 
         begun.clear()
         ends.heard.clear()
         turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
         await asyncio.wait_for(begun.wait(), 10)
+        store.flush()
+        copy_of_live(path.parent, again)
         stopping = asyncio.create_task(creature.stop())
         # The turn does not wait for the tool, which ends only then.
         await asyncio.wait_for(turn, 10)
@@ -498,7 +506,8 @@ async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
         assert ends.heard == ["turn", "stop", "unload"]
 
     # Each call has its answer, after a sudden end right behind the turn as well.
-    for file, answers in ((cut / path.name, 1), (path, 2)):
+    for folder, answers in ((cut, 1), (saved, 1), (again, 2), (path.parent, 2)):
+        file = folder / path.name
         llm = ScriptedLLM(["Here I am."])
         async with await Terrarium.resume(
             str(file), pwd=str(tmp_path), llm=llm
