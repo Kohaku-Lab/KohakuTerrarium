@@ -317,22 +317,44 @@ async def test_what_is_ordered_while_a_machine_is_late_holds(home, monkeypatch):
         chat = f"{base}/ws/sessions/{session}/creatures/{ant}/chat"
         async with websockets.connect(chat, open_timeout=PATIENCE) as ws:
 
-            async def answers(name: str) -> None:
-                said = {"type": "input", "content": "Hello", "target": ids[name]}
-                await ws.send(json.dumps({**said, "event_id": f"to-{name}"}))
-                while True:
-                    frame = json.loads(await ws.recv())
-                    if frame["type"] == "text" and frame.get("source") == name:
-                        return
+            async def say(whom: str, words: str) -> None:
+                said = {"type": "input", "content": words, "target": whom}
+                await ws.send(json.dumps({**said, "event_id": words}))
+
+            async def comes(kind: str, source: str | None = None) -> None:
+                async with asyncio.timeout(PATIENCE):
+                    while True:
+                        frame = json.loads(await ws.recv())
+                        if (frame["type"], frame.get("source")) == (kind, source):
+                            return
+
+            async def cat_has_answered() -> bool:
+                turns = slow.engine._session_stores[part].get_events("cat")
+                return any(turn["type"] == "processing_end" for turn in turns)
 
             async def was_tried_again() -> bool:
                 return machine.refused > 1
 
-            ids = {"ant": ant, "cat": cat}
             await in_time(was_tried_again)
-            await asyncio.wait_for(answers("ant"), PATIENCE)
+            await say(ant, "Hello ant")
+            await comes("text", "ant")
+
+            # What the late one answers before its stream opens is in the history, which
+            # the client is told to read again; from then on it hears it at once.
+            await say(cat, "Hello cat")
+            await in_time(cat_has_answered)
             machine.opens.set()
-            await asyncio.wait_for(answers("cat"), PATIENCE)
+            await comes("attached")
+            history = await ask(
+                http, "GET", f"/sessions/{session}/creatures/{cat}/history"
+            )
+            assert [
+                event["content"]
+                for event in history["events"]
+                if event["type"] in ("user_message", "text_chunk")
+            ] == ["Hello cat", "Fine."]
+            await say(cat, "And now?")
+            await comes("text", "cat")
         assert set(slow.engine._creatures) == {cat}
         assert (await ask(http, "GET", whole))["name"] == "Lighthouse"
 
