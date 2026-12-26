@@ -23,6 +23,8 @@ export default {
     "gems.stay.quit": "Quit KT",
     "gems.stay.askClose": "A Gems lives here, so KT goes on without the window. Close the window?",
     "gems.stay.askQuit": "KT ends, and your Gems sleeps until you open KT again. Quit?",
+    "gems.stay.phone":
+      "Here a Gems wakes only while Android lets the app run on this phone; for one that wakes every day, use KT on a computer.",
     "gems.stay.withComputer": "Start KT with the computer",
     "gems.stay.serverHint":
       "KT runs in the background once you log in, also after a restart, and your Gems with it.",
@@ -102,6 +104,8 @@ export default {
     "gems.stay.quit": "結束 KT",
     "gems.stay.askClose": "這裡住著一隻 Gems，所以關閉視窗後 KT 會繼續執行。要關閉視窗嗎？",
     "gems.stay.askQuit": "KT 會結束，Gems 會睡到你再次打開 KT。要結束嗎？",
+    "gems.stay.phone":
+      "在這支手機上，App 一旦被 Android 停掉，Gems 就不會醒來；要它每天都醒來，請用電腦上的 KT。",
     "gems.stay.withComputer": "電腦開機時一起啟動 KT",
     "gems.stay.serverHint": "登入電腦後 KT 就在背景執行，重新開機後 Gems 也會繼續活動。",
     "gems.stay.serverHintThere":
@@ -175,6 +179,8 @@ export default {
     "gems.stay.quit": "退出 KT",
     "gems.stay.askClose": "这里住着一只 Gems，所以关闭窗口后 KT 会继续运行。要关闭窗口吗？",
     "gems.stay.askQuit": "KT 会退出，Gems 会睡到你再次打开 KT。要退出吗？",
+    "gems.stay.phone":
+      "在这部手机上，应用一旦被 Android 关掉，Gems 就不会醒来；想让它每天都醒来，请用电脑上的 KT。",
     "gems.stay.withComputer": "电脑开机时一起启动 KT",
     "gems.stay.serverHint": "登录电脑后 KT 就在后台运行，重启后 Gems 也会继续活动。",
     "gems.stay.serverHintThere":
@@ -252,6 +258,8 @@ export default {
     "gems.stay.askClose":
       "ここには Gems が住んでいるので、ウィンドウを閉じても KT は動き続けます。ウィンドウを閉じますか？",
     "gems.stay.askQuit": "KT は終了し、次に KT を開くまで Gems は眠ります。終了しますか？",
+    "gems.stay.phone":
+      "このスマホでは、Android がアプリを動かしている間だけ Gems が目を覚まします。毎日目を覚ます Gems には、コンピューターの KT を使ってください。",
     "gems.stay.withComputer": "コンピューターと一緒に KT を起動する",
     "gems.stay.serverHint":
       "ログインすると KT がバックグラウンドで動くので、再起動後も Gems は活動を続けます。",
@@ -332,6 +340,8 @@ export default {
     "gems.stay.askClose":
       "여기에 Gems가 살고 있어서 창을 닫아도 KT는 계속 실행됩니다. 창을 닫을까요?",
     "gems.stay.askQuit": "KT가 종료되고, 다시 KT를 열 때까지 Gems는 잠듭니다. 종료할까요?",
+    "gems.stay.phone":
+      "이 휴대폰에서는 Android가 앱을 실행해 두는 동안에만 Gems가 깨어납니다. 매일 깨어나는 Gems는 컴퓨터의 KT에서 키우세요.",
     "gems.stay.withComputer": "컴퓨터를 켤 때 KT도 시작",
     "gems.stay.serverHint":
       "로그인하면 KT가 백그라운드에서 실행되어, 다시 시작한 뒤에도 Gems가 계속 활동합니다.",
@@ -415,6 +425,8 @@ export default {
       "Hier lebt ein Gems, deshalb läuft KT ohne Fenster weiter. Fenster schließen?",
     "gems.stay.askQuit":
       "KT wird beendet und dein Gems schläft, bis du KT wieder öffnest. Beenden?",
+    "gems.stay.phone":
+      "Hier wacht ein Gems nur auf, solange Android die App auf diesem Handy laufen lässt; für eines, das jeden Tag aufwacht, nimm KT auf einem Computer.",
     "gems.stay.withComputer": "KT mit dem Computer starten",
     "gems.stay.serverHint":
       "KT läuft im Hintergrund, sobald du dich anmeldest: Dein Gems macht nach einem Neustart weiter.",
