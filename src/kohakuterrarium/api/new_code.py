@@ -22,13 +22,15 @@ from kohakuterrarium.packages.in_use import (
 )
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.identity.node_settings import can_separate
-from kohakuterrarium.studio.node.losses import JOB
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.setup.kept import is_at_work
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.together import until_next
 
 logger = get_logger(__name__)
+
+kinds = deferred_module("kohakuterrarium.studio.node.losses")
 
 LOOK_SECONDS = 5.0
 #: A loss in the creatures of another account, which are not named.
@@ -153,8 +155,9 @@ class NewCode:
         self, nodes: dict[int | None, HostNode]
     ) -> dict[int, list[dict[str, Any]]]:
         """By node, what ends when the creatures in this process start again."""
-        own = [{"kind": JOB, "creature": "", "name": "", "why": "a setup"}]
-        setup = own if _sets_up() else []
+        setup = []
+        if _sets_up():
+            setup = [{"kind": kinds.JOB, "creature": "", "name": "", "why": "a setup"}]
         found = {
             id(node): [*await ask_here(node.service, "node.losses"), *setup]
             for node in nodes.values()
