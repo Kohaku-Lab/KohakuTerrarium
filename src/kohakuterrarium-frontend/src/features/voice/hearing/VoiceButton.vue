@@ -17,7 +17,8 @@ const props = defineProps({
   takesKeys: { type: Function, default: () => true },
 })
 
-/** A press longer than this was held: letting go ends the recording. */
+/** A press longer than this was held: letting go ends the recording. It counts from when the
+ * user pressed and let go, as a busy page hears of both later. */
 const HOLD_MS = 450
 const { t } = useI18n()
 const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
@@ -30,12 +31,12 @@ function press(event) {
   if (event.button || props.voice.busy.value) return
   // The finger may leave the button while it is held.
   event.currentTarget.setPointerCapture?.(event.pointerId)
-  since = Date.now()
+  since = event.timeStamp
   handled = true
   void props.voice.start()
 }
-function release() {
-  if (since && Date.now() - since > HOLD_MS) void props.voice.stop()
+function release(event) {
+  if (since && event.timeStamp - since > HOLD_MS) void props.voice.stop()
   since = 0
 }
 /** A press begins with the pointer; what is left is the end of speaking, and the keyboard. */
@@ -55,12 +56,12 @@ function onKeydown(event) {
   if (!isKey(event) || props.disabled || !props.takesKeys()) return
   event.preventDefault()
   if (event.repeat) return
-  if (!props.voice.busy.value) keySince = Date.now()
+  if (!props.voice.busy.value) keySince = event.timeStamp
   void props.voice.toggle()
 }
 function onKeyup(event) {
   if (event.code !== "Space" || !keySince) return
-  if (Date.now() - keySince > HOLD_MS) void props.voice.stop()
+  if (event.timeStamp - keySince > HOLD_MS) void props.voice.stop()
   keySince = 0
 }
 onMounted(() => {

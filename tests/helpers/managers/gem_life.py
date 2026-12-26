@@ -258,9 +258,15 @@ class Life:
 
     @staticmethod
     def _state(creature: Any) -> str | None:
-        """What its turn does; "waiting" too while its model does not answer."""
-        turn = creature.turn_status() or {}
-        return "waiting" if turn.get("outage") else turn.get("state")
+        """What its turn does; "waiting" too while its model does not answer, and
+        "running" as soon as something is there that opens one."""
+        turn, agent = creature.turn_status() or {}, creature.agent
+        if turn.get("outage"):
+            return "waiting"
+        goes_on = getattr(agent, "_consumer_resume", None)
+        if goes_on is not None and goes_on.is_set() and agent._event_inbox:
+            return "running"
+        return turn.get("state")
 
     @staticmethod
     def _asks(gem: Any, states: dict[str, str]) -> bool:
