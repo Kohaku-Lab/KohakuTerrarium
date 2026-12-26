@@ -121,7 +121,9 @@ downloads the advertised build, which verifies its signature; the report's
 tauri.updater.conf.json --config <{"version": "9.9.9"}>`), publish it with
 `updater_manifest.py` on a local HTTP server, and build the shell with an override
 config that points `plugins.updater.endpoints` there and sets
-`dangerousInsecureTransportProtocol`.
+`dangerousInsecureTransportProtocol`. A dry run of `release.yml` builds such a shell with the
+inputs `update_feed` (that address) and `version` (one below the version it is to find); nothing
+that is published can have it.
 
 ## Updates
 

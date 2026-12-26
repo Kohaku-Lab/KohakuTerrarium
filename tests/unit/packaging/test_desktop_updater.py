@@ -1,12 +1,14 @@
 """The updater manifest: which signed installer each system gets, under which version."""
 
 import json
+import shutil
 
 import pytest
 
 from tests.helpers.scripts import ROOT, load_script
 
 tool = load_script("packaging/desktop/updater_manifest.py")
+stage = load_script("packaging/desktop/stage_runtime.py")
 TAURI = ROOT / "packaging" / "desktop" / "src-tauri"
 
 WINDOWS = "KohakuTerrarium_2.3.0_x64-setup.exe"
@@ -104,3 +106,24 @@ def test_the_shell_checks_signatures_and_only_a_release_build_makes_them():
     # A build without the signing key would fail with this.
     assert "createUpdaterArtifacts" not in base["bundle"]
     assert override["bundle"]["createUpdaterArtifacts"] is True
+
+
+def test_a_build_that_is_tried_asks_another_address_and_keeps_the_key(tmp_path):
+    conf = tmp_path / "tauri.conf.json"
+    shutil.copy2(TAURI / conf.name, conf)
+    before = json.loads(conf.read_text(encoding="utf-8"))
+    stage.point_updates_at(conf, "http://127.0.0.1:8123/latest.json")
+    after = json.loads(conf.read_text(encoding="utf-8"))
+    updater = after["plugins"]["updater"]
+    assert updater["endpoints"] == ["http://127.0.0.1:8123/latest.json"]
+    assert updater.pop("dangerousInsecureTransportProtocol") is True
+    updater["endpoints"] = before["plugins"]["updater"]["endpoints"]
+    assert after == before
+
+
+def test_nothing_that_is_published_asks_another_address():
+    """Its users would get no update, or one of somebody else's address."""
+    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    uses = [line.strip() for line in text.splitlines() if "inputs.update_feed" in line]
+    only_tried = "needs.meta.outputs.publish != 'true' && inputs.update_feed || ''"
+    assert uses == ['--update-feed "${{ %s }}"' % only_tried]

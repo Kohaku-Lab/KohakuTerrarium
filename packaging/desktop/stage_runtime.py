@@ -68,6 +68,16 @@ def stamp_version(conf_path: Path, version: str) -> str:
     return conf["version"]
 
 
+def point_updates_at(conf_path: Path, feed: str) -> None:
+    """Have the app look for its updates at ``feed`` alone, which may be without TLS."""
+    conf = json.loads(conf_path.read_text(encoding="utf-8"))
+    conf["plugins"]["updater"] |= {
+        "endpoints": [feed],
+        "dangerousInsecureTransportProtocol": True,
+    }
+    conf_path.write_text(json.dumps(conf, indent=2) + "\n", encoding="utf-8")
+
+
 def python_asset(pin: dict, platform: str) -> tuple[str, list[str]]:
     """Return ``(archive name, download URLs)`` of the pinned interpreter."""
     triple = pin["triples"].get(platform)
@@ -255,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path, required=True)
     parser.add_argument("--stage", type=Path, default=STAGE)
     parser.add_argument("--stamp-version", action="store_true")
+    parser.add_argument("--update-feed", default="", help="for a build that is tried")
     parser.add_argument("--skip-python", action="store_true")
     args = parser.parse_args(argv)
 
@@ -277,6 +288,9 @@ def main(argv: list[str] | None = None) -> int:
     stage_release(args.release_dir, bundled, python_minor(pin))
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))
+    if args.update_feed:
+        point_updates_at(TAURI_CONF, args.update_feed)
+        print("looks for updates at", args.update_feed)
     return 0
 
 

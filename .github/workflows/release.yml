@@ -34,6 +34,11 @@ on:
         required: false
         default: ""
         type: string
+      update_feed:
+        description: "Dry run only: address of a latest.json the desktop app updates itself from"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -542,6 +547,7 @@ jobs:
           --platform ${{ matrix.plat_tag }}
           --release-dir release-tree
           --stamp-version
+          --update-feed "${{ needs.meta.outputs.publish != 'true' && inputs.update_feed || '' }}"
 
       - name: Install the Tauri system libraries (Linux)
         if: matrix.platform == 'linux'
