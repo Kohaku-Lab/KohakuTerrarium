@@ -43,7 +43,7 @@
           </template>
 
           <div v-else-if="item.kind === 'user'" class="ml-auto max-w-[85%] rounded-lg bg-warm-100 dark:bg-warm-800/80 border border-warm-200/60 dark:border-warm-700/60 px-2.5 py-1.5 min-w-0">
-            <div class="kt-text-micro text-warm-500 mb-0.5 [overflow-wrap:anywhere]" data-test="said-by">{{ item.isTask && !isSideThread ? speaker || parent : t(isSideThread ? "chat.you" : "chat.subagent.user") }}</div>
+            <div v-if="item.by" class="kt-text-micro text-warm-500 mb-0.5 [overflow-wrap:anywhere]" data-test="said-by">{{ { creature: speaker || parent, user: t("chat.you"), kt: "KT" }[item.by] }}</div>
             <ConversationMessage :message="item.message" :render-text="renderText" bare />
           </div>
 
@@ -89,6 +89,7 @@ import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import ConversationMessage from "@/features/chat/message/row/ConversationMessage.js"
+import { runWriters } from "@/features/chat/subagent/runWriters"
 import { provideToldBy } from "@/features/chat/subagent/toldBy"
 import "@/features/chat/message/row/chat-transcript-section.css"
 
@@ -281,8 +282,7 @@ const blocks = computed(() => {
     }
   }
   const items = []
-  // What the run began with; what stands above it is of the creature's own conversation.
-  const task = messages.value.slice(inheritedCount.value).find((message) => message?.role === "user")
+  const writerOf = runWriters(messages.value, { ...meta.value, ...(isSideThread.value && { audience: "user" }) })
   visibleMessages.value.forEach((message, messageIndex) => {
     if (message?.role === "tool") return
     if (message?.role === "system") {
@@ -293,7 +293,7 @@ const blocks = computed(() => {
       const parts = contentParts(message)
       items.push({
         kind: "user",
-        isTask: message === task,
+        by: writerOf(message),
         message: {
           role: "user",
           content: messageText(message),

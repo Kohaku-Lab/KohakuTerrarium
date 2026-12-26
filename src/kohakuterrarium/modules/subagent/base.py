@@ -71,6 +71,12 @@ from kohakuterrarium.prompt.aggregator import (
 )
 from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.session.pearls.generated import keep_answered_picture
+from kohakuterrarium.session.store.records.run_facts import (
+    BY_CREATURE,
+    BY_KT,
+    BY_USER,
+    WRITER,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
@@ -91,6 +97,22 @@ _TOKENS = ("total_tokens", "prompt_tokens", "completion_tokens", "cached_tokens"
 def _words_in(events: list[TriggerEvent]) -> int:
     """How many of ``events`` are messages of the user."""
     return sum(event.type == EventType.USER_INPUT for event in events)
+
+
+def _signed(messages: list[Message], events: list[TriggerEvent]) -> list[Message]:
+    """The ``messages`` that say ``events``, with who wrote them: the last is that of the
+    user where the user said something, the others are KT's."""
+    signed = _by_kt(messages)
+    if signed and _words_in(events):
+        signed[-1] = signed[-1].with_metadata(**{WRITER: BY_USER})
+    return signed
+
+
+def _by_kt(messages: list[Message]) -> list[Message]:
+    return [
+        one.with_metadata(**{WRITER: BY_KT}) if one.role == "user" else one
+        for one in messages
+    ]
 
 
 class SubAgent:
@@ -340,7 +362,7 @@ class SubAgent:
         late = self._inbox.envelopes()
         self._inbox.take_out(late)
         events = [env.event for env in late]
-        said = self.controller.messages_of(events)
+        said = _signed(self.controller.messages_of(events), events)
         self._read = _words_in(events)
         with self.conversation.one_change():
             for message in said:
@@ -446,15 +468,17 @@ class SubAgent:
             self.conversation.append("system", prompt)
             task = with_note(task, folder and f"[{folder}]")
         elif self.side is None or self.side.turn == 1:
-            self.conversation.append(
-                "user", f"[Private context fork instructions]\n{prompt}"
-            )
+            self._append(BY_KT, f"[Private context fork instructions]\n{prompt}")
         if self.side is None or not self.side.goes_on:
-            self.conversation.append("user", task)
+            self._append(BY_CREATURE if self.side is None else BY_USER, task)
         # The tools stay what they are, as the prompt does; a hidden one is refused.
         tools = self.controller.live_tool_schemas()
         self.controller.request_tools = lambda: tools
         self._checkpoint()
+
+    def _append(self, writer: str, text: str) -> None:
+        """Say ``text`` to the model, with who wrote it."""
+        self.conversation.append("user", text, metadata={WRITER: writer})
 
     def _tool_doc_mode(self) -> str:
         """How much is said of each tool: as for the creature, but never with a word to
@@ -535,9 +559,10 @@ class SubAgent:
         messages = result_messages(heard.ended)
         for event in read:
             messages.append(create_message("user", event.content))
+        messages = _by_kt(messages)
         if others:
             self._was_told = True
-            messages += self.controller.messages_of(others)
+            messages += _signed(self.controller.messages_of(others), others)
             self._read = _words_in(others)
         return Written(messages, [])
 
@@ -575,7 +600,7 @@ class SubAgent:
                 limit_reached="max_turns",
             )
         if folder := self._new_folder():
-            self.conversation.append("user", f"[{folder}]")
+            self._append(BY_KT, f"[{folder}]")
         if (spent := self._budget_is_spent()) is not None:
             return spent
         stop = await self._stopped_before_request()
@@ -643,7 +668,7 @@ class SubAgent:
             self._fail(fault)
             return "gave_up"
         if self.controller.answer is not None:
-            self.conversation.append("user", GO_ON_TEXT)
+            self._append(BY_KT, GO_ON_TEXT)
         await self._follow_model()
         return "time"
 
