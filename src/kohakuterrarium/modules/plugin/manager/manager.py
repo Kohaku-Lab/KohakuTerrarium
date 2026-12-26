@@ -35,6 +35,7 @@ from kohakuterrarium.modules.plugin.repeats import REPEATED, copies_added, texts
 from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
+from kohakuterrarium.packages.installed.other_version import for_other_version
 from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
 from kohakuterrarium.utils.wording.language import with_words
 from kohakuterrarium.utils.logging import get_logger
@@ -113,15 +114,19 @@ class PluginManager(
         error: Exception,
         unchecked: str | None = None,
     ) -> None:
-        """Log what a hook raised, the first time with its place, and tell the observer."""
+        """Log what a hook raised, the first time with its place, and tell the observer.
+
+        Code for another KohakuTerrarium is told in a sentence, which names the place.
+        """
         name = getattr(plugin, "name", "?")
-        said = str(error) or type(error).__name__
+        older = for_other_version(error)
+        said = older or str(error) or type(error).__name__
         logger.warning(
             "Plugin hook failed",
             plugin_name=name,
             hook=hook,
             error=said,
-            exc_info=None if (name, hook) in self._failures else error,
+            exc_info=None if older or (name, hook) in self._failures else error,
         )
         out_of_reach = isinstance(error, ComputerRefusedError) and (
             error.code in (GONE, NO_DRIVE)

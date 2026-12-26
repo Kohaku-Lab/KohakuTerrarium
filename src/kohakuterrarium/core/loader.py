@@ -4,7 +4,6 @@ import copy
 import importlib
 import importlib.util
 import inspect
-import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -13,7 +12,10 @@ from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
 from kohakuterrarium.packages.in_use import note_loading
-from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
+from kohakuterrarium.packages.installed.other_version import (
+    absent_part,
+    for_other_version,
+)
 from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
@@ -21,7 +23,6 @@ from kohakuterrarium.packages.resolve import (
     package_for_module,
     resolve_package_path,
 )
-from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.wording.config_values import (
@@ -29,8 +30,6 @@ from kohakuterrarium.utils.wording.config_values import (
     did_you_mean,
     wrong_kind,
 )
-
-name_now = deferred("kohakuterrarium.utils.former:name_now")
 
 logger = get_logger(__name__)
 
@@ -111,34 +110,16 @@ class OtherVersionError(ModuleLoadError):
     """Raised for code that imports a part of KohakuTerrarium which this one lacks."""
 
 
-def _absent_part(error: BaseException) -> str:
-    """The module of KohakuTerrarium, or the name in one, that ``error`` did not find."""
-    module = getattr(error, "name", None) or ""
-    if not isinstance(error, ImportError) or not module.startswith("kohakuterrarium."):
-        return ""
-    if isinstance(error, ModuleNotFoundError):
-        return module
-    name = re.match(r"cannot import name '(\w+)' from '", str(error))
-    return f"{module}.{name[1]}" if name else ""
-
-
 def _for_other_version(
     module_path: str, error: BaseException
 ) -> OtherVersionError | None:
     """The error for code of ``module_path`` that needs another KohakuTerrarium."""
-    part = _absent_part(error)
-    if not part:
-        return None
-    here = f"KohakuTerrarium {__version__}"
+    part = absent_part(error)
     if _is_part(part, module_path):
+        here = f"KohakuTerrarium {__version__}"
         return OtherVersionError(f"There is no Python module '{part}' in {here}")
-    told = (
-        f"{module_path}{of_package(package_at_fault(error))} is written for an older "
-        f"KohakuTerrarium: it uses {part}, "
-    )
-    if now := name_now(part):
-        return OtherVersionError(f"{told}which is {now} in {__version__}")
-    return OtherVersionError(f"{told}which {__version__} does not have")
+    said = for_other_version(error, module_path)
+    return OtherVersionError(said) if said else None
 
 
 def _needs(module_path: str, error: ModuleNotFoundError) -> str:
