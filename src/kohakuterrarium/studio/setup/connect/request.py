@@ -15,7 +15,8 @@ KINDS = ("env", "key", "server", "program", *SIGN_INS, *login_consent.SOURCES)
 class ConnectRequest:
     """One choice of the user. ``key`` is never logged, shown or repeated.
 
-    ``api`` is one of :data:`APIS`; empty takes what the address says.
+    ``api`` is one of :data:`APIS`; empty takes what the address says. ``beside``
+    adds to what answers already: the default model and the first creature stay.
     """
 
     kind: str
@@ -25,6 +26,7 @@ class ConnectRequest:
     model: str = ""
     api: str = ""
     same_computer: bool = False
+    beside: bool = False
 
     def __repr__(self) -> str:
         return f"ConnectRequest(kind={self.kind!r}, provider={self.provider!r})"

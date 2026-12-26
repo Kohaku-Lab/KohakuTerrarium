@@ -35,7 +35,6 @@ function program(id, name) {
     step("setup.install", "program.install", "click", ["setup.command", ...STARTED], values),
     step("setup.command", "program.command", "click", STARTED),
     step("setup.search", "program.look", "click", STARTED),
-    step(`setup.use:program:${id}`, "program.again", "click", STARTED, values),
     ...result("done.program", values),
   ]
 }
@@ -53,7 +52,6 @@ const kept = (id, name) => {
     step(`setup.way:program:${id}`, "program.way", "click", [], values),
     step("setup.keep", "program.keep", "click", ["setup.keep.sign-in", ...STARTED], values),
     step("setup.keep.sign-in", "program.keepSignIn", "click", STARTED, values),
-    step(`setup.use:program:${id}`, "program.again", "click", STARTED, values),
     ...result("done.program", values),
   ]
 }
