@@ -34,6 +34,13 @@ class TestBudgetAlarmInjection:
         assert result[3:] == messages[2:]
         assert await plugin.pre_llm_call(messages) is None
 
+    async def test_the_note_about_tools_comes_with_the_result_that_reached_it(self):
+        plugin = BudgetPlugin(tool_call_budget=[1, 9])
+        await plugin.post_llm_call([], "", {})
+        await plugin.post_tool_execute(None)
+        [note] = await plugin.pre_llm_call([])
+        assert "1 of 9 " in note["content"]
+
 
 class TestBudgetReconfigure:
     async def test_updates_preserve_usage_and_recompute_gate(self):
