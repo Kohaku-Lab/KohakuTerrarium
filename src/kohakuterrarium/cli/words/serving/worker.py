@@ -9,7 +9,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Keine Verbindung zu {address}: {why}",
     ),
     "did not receive a valid HTTP response": (
-        "那個位址有回應，但不是 KT 主機",
+        "那個位址上沒有 KT 主機回應",
         "那里没有主机回应",
         "そこでホストが応答していません",
         "그곳에서 호스트가 응답하지 않습니다",

@@ -80,6 +80,9 @@ def test_a_machine_that_is_disconnected_stays_off_until_it_is_wanted_back(tmp_pa
                 assert there.shown()[:4] == WHOLE
 
                 _disconnect(server)
+                other = desk.run("service", "join", "--name", "attic")
+                assert other.returncode == 1
+                assert "kt service join --name desk" in other.stderr
                 assert desk.run("service", "join", "--name", "desk").returncode == 0
                 _back(server)
 
