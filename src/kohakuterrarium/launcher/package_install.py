@@ -16,7 +16,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.launcher.paths import manifest_path, site_packages_dir
+from kohakuterrarium.launcher.paths import (
+    RELEASE_ARCHIVE_SUFFIXES,
+    bundled_release_dir,
+    manifest_path,
+    site_packages_dir,
+)
+from kohakuterrarium.launcher.tree_ops import read_manifest
+from kohakuterrarium.launcher.versions import version_key
 
 MARK = "installed-by.json"
 HOME = "home"
@@ -158,4 +165,53 @@ def mark_copy(package: PackageInstall, copy: Path) -> None:
     (copy / MARK).write_text(json.dumps(said) + "\n", encoding="utf-8")
 
 
-__all__ = ["MARK", "SOURCE_FILES", "PackageInstall", "mark_copy", "package_install"]
+def packed_release(root: Path | None = None) -> Path | None:
+    """Return the newest-version release archive in ``root``, or in the shell's folder."""
+    root = root or bundled_release_dir()
+    if root is None:
+        return None
+    candidates = [
+        p
+        for p in sorted(root.glob("kohakuterrarium-*.tar.*"))
+        if p.name.endswith(RELEASE_ARCHIVE_SUFFIXES)
+    ]
+    # Unparseable versions rank lowest; equal versions keep the name-sorted first.
+    return max(
+        candidates,
+        key=lambda p: version_key(version_of_packed(p)) or (),
+        default=None,
+    )
+
+
+def version_of_packed(tarball: Path) -> str:
+    """Parse the release version from a bundled archive filename."""
+    stem = tarball.name
+    # Extensions are removed before splitting because platform tags contain dashes.
+    for ext in RELEASE_ARCHIVE_SUFFIXES:
+        if stem.endswith(ext):
+            stem = stem[: -len(ext)]
+            break
+    parts = stem.split("-")
+    if len(parts) >= 2 and parts[0] == "kohakuterrarium":
+        return parts[1]
+    return "bundled"
+
+
+def package_version(package: PackageInstall) -> str:
+    """The version that the package manager has put here; empty when the package is gone."""
+    if package.in_place:
+        return str(read_manifest(package.release).get("version") or "")
+    tarball = packed_release(package.packed)
+    return version_of_packed(tarball) if tarball is not None else ""
+
+
+__all__ = [
+    "MARK",
+    "SOURCE_FILES",
+    "PackageInstall",
+    "mark_copy",
+    "package_install",
+    "package_version",
+    "packed_release",
+    "version_of_packed",
+]

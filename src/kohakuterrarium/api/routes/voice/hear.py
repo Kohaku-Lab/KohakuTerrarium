@@ -16,8 +16,11 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.voice.service import VoiceError
-from kohakuterrarium.studio.voice.heard import write_down
-from kohakuterrarium.studio.voice.spoken import read_aloud, voices
+from kohakuterrarium.utils.deferred import deferred
+
+write_down = deferred("kohakuterrarium.studio.voice.heard:write_down")
+read_aloud = deferred("kohakuterrarium.studio.voice.spoken:read_aloud")
+voices = deferred("kohakuterrarium.studio.voice.spoken:voices")
 
 router = Router(dependencies=[Depends(get_service)])
 
