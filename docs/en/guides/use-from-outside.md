@@ -124,7 +124,7 @@ app has opened, and wake the [creatures](creatures.md) and [Gems](gems.md) that 
   example an NTAG213 sticker. Touch it with the unlocked phone. It can open a conversation too. Only the name is on the tag, so
   another phone with the app may use the same one.
 - **Places (experimental)**: at the place itself, Settings → **Phone and remote** → **Name this place** gives it a name and a circle
-  of 100 m to 1 km. Android has to allow the position **all the time**. It comes some minutes late, on a phone without Google's
+  of 100 m to 1 km. Android has to allow the position **all the time**, and creatures on this phone that run code can then read it too. It comes some minutes late, on a phone without Google's
   services up to half an hour, and a place you only pass may not be noticed. Only the name goes to KT; the position stays on
   the phone.
 - **Charging** is told at once while a KT runs on the phone or the phone works for a computer, otherwise some minutes later:

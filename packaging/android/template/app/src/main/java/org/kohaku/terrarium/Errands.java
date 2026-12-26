@@ -26,6 +26,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -112,14 +114,16 @@ public class Errands extends JobService {
         if (all == null) return true;
         Arrays.sort(all);
         boolean done = true;
+        // Each that does not answer is waited for once.
+        Set<String> away = new HashSet<>();
         for (File file : all) {
-            if (!run(context, file)) done = false;
+            if (!run(context, file, away)) done = false;
         }
         return done;
     }
 
     /** Whether it needs no further try by itself. */
-    private static boolean run(Context context, File file) {
+    private static boolean run(Context context, File file, Set<String> away) {
         JSONObject errand;
         try {
             errand = new JSONObject(
@@ -138,12 +142,15 @@ public class Errands extends JobService {
         JSONObject about = errand.optJSONObject("about");
         String status;
         JSONObject said = new JSONObject();
+        String kt = errand.optString("kt");
         try {
+            if (away.contains(kt)) throw new IOException("away a moment ago");
             Kt.Answer answer = ask(context, errand);
             said = answer.said;
             status = statusOf(answer);
         } catch (IOException e) {
             Log.i(TAG, "not reached: " + e.getMessage());
+            away.add(kt);
             status = WAITS;
         }
         // What waits for a login or a decision goes on when the app is opened.
