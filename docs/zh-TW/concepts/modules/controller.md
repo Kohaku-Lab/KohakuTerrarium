@@ -70,18 +70,17 @@ loop:
 
 ## 我們怎麼實作它
 
-主要類別是 `Controller`（`core/controller/controller.py`）。它持有事件用的
-`asyncio.Queue`、LLM 輸出串流的 parser 狀態機，以及對生物
-`Registry`（工具）、`SubAgentManager`、`Executor` 與
-`OutputRouter` 的參照。
+工作分成兩個部分。`Loop`（`core/loop/host.py`）持有佇列、輪次與呼叫，並說出下一步
+做什麼。`Controller`（`core/controller/controller.py`）負責一次請求：送出對話、剖析
+LLM 的輸出串流、寫成回答的訊息；它認識生物的 `Registry`（工具）、
+`SubAgentManager`、`Executor` 與 `OutputRouter`。
 
 控制器也有自己的指令表。內建的 `info`、`jobs`、`read_job`、`wait` 一直都在；套件與外掛
 可以再加，有程序性技能的生物會自動得到 `skill` 指令。
 
 關鍵不變條件：
 
-- `_processing_lock` 會在整個「collect → stream → dispatch → await
-  → loop」流程中持有。
+- 一個輪次從「collect」走到「break」之後，下一個才開啟。
 - 不可堆疊事件（錯誤、優先訊號）會中斷當前 batch，自己拿到獨立輪次。
 - 控制器絕不直接呼叫工具；它會把工作交給 `Executor`，由後者產生
   `asyncio.Task`。

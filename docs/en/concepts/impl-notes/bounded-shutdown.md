@@ -37,8 +37,8 @@ does not stop uncooperative work.
   indefinitely. This is the default. Cleanup stages are awaited inline,
   so a live turn cannot progress further before it is cancelled.
 - **`grace=<seconds>`:** sets one monotonic deadline shared by every
-  stage (plugins, processing task, turn lock, consumer, MCP, tool jobs,
-  sub-agents, interrupt finalizers, triggers, input, compaction,
+  stage (the request and the calls of the running turn, the end of that
+  turn, MCP, tool jobs, sub-agents, plugins, triggers, input, compaction,
   outputs, providers). A later request may move it earlier but never
   resets or extends it. Joins use `asyncio.wait(timeout=...)`, which
   returns at its timeout without cancelling anything.

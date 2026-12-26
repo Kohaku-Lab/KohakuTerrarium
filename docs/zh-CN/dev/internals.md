@@ -39,18 +39,17 @@ Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前�
 
 一切都走 `TriggerEvent` (`core/events.py`)。字段：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。类型包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-每个生成事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 Agent 的 `EventInbox` (`core/incoming/inbox.py`)。每个 Agent 有一个消费者 (`core/agent/turn/event_loop.py`)，以最前面的事件开启轮次；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的轮次。可堆叠事件合并成同一条 user message；不可堆叠事件与被等待的 `run()` 有自己的轮次，只会挡住同一个发送者后来的事件。
+每个生成事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 Agent 的 `EventInbox` (`core/incoming/inbox.py`)。一个 Agent 的循环 (`core/loop/host.py`) 以最前面的事件开启轮次；一个轮次取哪些事件由 `core/agent/turn/choosing.py` 决定，`core/agent/turn/mid_turn.py` 在两次请求之间写下加入轮次的消息。可堆叠事件合并成同一条 user message；不可堆叠事件与被等待的 `run()` 有自己的轮次，只会挡住同一个发送者后来的事件。
 
 事件在客户端的显示内容放在 `event.notice` (`EventNotice`)，轮次取走事件时才发出。在那之前它属于 `agent.waiting_events`，每次变动都以 `event_queue` activity 发布。每条不是用户送来的消息，在会话记录里只有一行 `inbound_message`：模型读到的完整文字，加上显示内容；`session/history/inbound.py:as_shown` 把它转成客户端要画的那一行。等待列表不写入记录，所以重放的顺序与当时看到的一致。
 
-每一轮的流程在 `core/agent/turn/handlers.py:_run_controller_loop`：
+轮次中下一步做什么，由函数库 `karyo` 的核心决定，它没有时钟也没有 task。`Loop` (`core/loop/host.py`) 站在它外面，让生物做每一步；子代理也用同一个循环（见 `core/loop/README.md`）。每一轮：
 
-1. 收集事件、建出这一轮的 context。
-2. 组 messages、从 LLM 流式传输。
-3. 流式内容进来时就边剖析工具 / 子代理 / command 块。
-4. 每个检测到的就通过 `asyncio.create_task` 派发：工具是**在流式输出过程中**启动的，不是等 LLM 讲完才跑。
-5. 流式输出结束后，`asyncio.gather` 等所有 direct 模式的完成。
-6. 把合并后的反馈事件推回去、决定要不要再跑一轮。
+1. 选出事件、记录并显示，写成消息 (`core/agent/turn/steps/opening.py`)。
+2. 问模型 (`core/agent/turn/steps/rounds.py`)，流式内容进来时就边剖析工具 / 子代理 / command 块。
+3. 每个调用立刻以 `asyncio` task 启动：工具是**在流式输出过程中**启动的，不是等 LLM 讲完才跑。
+4. 回答完整、direct 调用都结束后，按调用的顺序写下结果，以及队列里等待的事件。
+5. 还有东西要读就再问一次，否则结束这一轮 (`core/agent/turn/steps/closing.py`)。
 
 细节参考 [concepts/modules/controller.md](../concepts/modules/controller.md) 与 [流式 parser 实现笔记](../concepts/impl-notes/stream-parser.md)。
 
@@ -66,10 +65,10 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 - **Background**：调用时设 `run_in_background=true`。Task 继续跑，完成时发出未来的 `tool_complete` 事件。命令（`moves_to_background`）会先在轮次里停留 `Executor.start_seconds`，让模型读到它怎么启动的。
 - **Stateful**：跨好几轮保持打开的工具。它结束时不会自己开始新的一轮。
 
-不变条件 (在 `core/agent/turn/handlers.py` 与 `core/jobs/executor.py` 里强制)：
+不变条件 (在 `core/agent/tools/dispatch.py` 与 `core/jobs/executor.py` 里强制)：
 
 - 工具在它的块被 parse 出来的那一刻就启动，不是排队等 LLM 讲完。
-- 同一轮的多个工具会并行跑 (`asyncio.gather`)。
+- 同一轮的多个工具会并行跑。
 - 标记 `is_concurrency_safe = False` 的工具，其直接调用按同一次回答里的顺序运行（`core/jobs/call_order.py`），安全的工具仍然并行。后台的调用会等写在它前面的，但不会挡住任何调用。
 - Provider-native 工具会告知供应商，但绝不通过工具运行器运行。
 - LLM 流式传输从不会因为工具运行而被卡住。
@@ -271,7 +270,7 @@ Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` /
 
 下面这些规则跨越上面的流程都适用。违反任何一条都会弄坏某个东西。
 
-- **一只 Agent 一个 `_processing_lock`。** 同时只会跑一个 LLM 轮次。在 `core/agent/turn/event_loop.py` 强制。
+- **一只 Agent 一次一个轮次。** 同时只会跑一个 LLM 轮次。由循环 (`core/loop/host.py`) 强制。
 - **工具并行派发。** 同一轮检测到的所有工具会一起开始跑。一个一个派发是 bug。
 - **不安全工具的顺序。** 标记为不可并发的工具，其直接调用必须保持同一次回答里的顺序，否则编辑会与写在它后面的测试互相竞争。
 - **略过 provider-native 工具。** Provider-native 工具绝不能进入 executor 运行。

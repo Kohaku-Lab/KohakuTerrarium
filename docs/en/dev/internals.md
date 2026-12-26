@@ -81,10 +81,11 @@ Types include `user_input`, `idle`, `timer`, `context_update`,
 `error`, `startup`, `shutdown`.
 
 Every producer hands its event to `agent.post_event(event)`, which puts it
-on the agent's `EventInbox` (`core/incoming/inbox.py`) before it returns. One
-consumer per agent (`core/agent/turn/event_loop.py`) opens a turn with the
-first events; `core/agent/turn/mid_turn.py` folds what waits into the running
-turn at each round boundary. Stackable events merge into one user message; a
+on the agent's `EventInbox` (`core/incoming/inbox.py`) before it returns. The
+loop of the agent (`core/loop/host.py`) opens a turn with the first events;
+which of them a turn takes is decided in `core/agent/turn/choosing.py`, and
+`core/agent/turn/mid_turn.py` writes the messages of what joins the running
+turn between two requests. Stackable events merge into one user message; a
 non-stackable event and an awaited `run()` get their own turn, and hold back
 only later events of the same sender. A pending workspace move leaves events
 that arrive after its request for the new folder.
@@ -98,15 +99,22 @@ the notice. `session/history/inbound.py:as_shown` turns it into the row that
 clients draw. The waiting list is not logged, so a replay has the order that
 was seen live.
 
-Per-turn flow in `core/agent/turn/handlers.py:_run_controller_loop`:
+What comes next in a turn is decided by the core of the library `karyo`, which has
+no clock and no task. `Loop` (`core/loop/host.py`) stands around it and has the
+creature do each step; a sub-agent runs on the same loop
+([`core/loop/README.md`](../../../src/kohakuterrarium/core/loop/README.md)). Per
+turn:
 
-1. Collect events into a turn context.
-2. Build messages, stream from LLM.
-3. Parse tool / sub-agent / command events as they arrive in the stream.
-4. Dispatch each via `asyncio.create_task` (tools start *during*
+1. Choose the events, record and show them, and write their messages
+   (`core/agent/turn/steps/opening.py`).
+2. Ask the model (`core/agent/turn/steps/rounds.py`) and parse tool, sub-agent and
+   command events as they arrive in the stream.
+3. Start each call as an `asyncio` task at once (tools start *during*
    streaming, not after).
-5. After streaming ends, `asyncio.gather` on direct-mode completions.
-6. Push the combined feedback event; decide whether to loop.
+4. When the answer is whole and its direct calls have ended, write their
+   results, in the order of the calls, and what waits in the queue.
+5. Ask again while there is something to read; otherwise end the turn
+   (`core/agent/turn/steps/closing.py`).
 
 See [concepts/modules/controller.md](../concepts/modules/controller.md)
 and the [stream-parser impl-note](../concepts/impl-notes/stream-parser.md).
@@ -136,12 +144,12 @@ Three modes:
 - **Stateful**: a tool that stays open over several turns. Its end starts no
   turn by itself.
 
-Invariants (enforced in `core/agent/turn/handlers.py` and
+Invariants (enforced in `core/agent/tools/dispatch.py` and
 `core/jobs/executor.py`):
 
 - Tools start the moment their block parses, not queued until the LLM
   stops talking.
-- Multiple tools in one turn run in parallel (`asyncio.gather`).
+- Multiple tools in one turn run in parallel.
 - Direct calls of tools marked `is_concurrency_safe = False` run in the order of
   the answer they are in (`core/jobs/call_order.py`) while safe tools remain
   parallel. A call in the background waits for those before it and holds back none.
@@ -529,8 +537,7 @@ See `browser/README.md`.
 These apply across the flows above. Violating any of them breaks
 something.
 
-- **Single `_processing_lock` per agent.** Only one LLM turn runs at a
-  time. Enforced in `core/agent/turn/event_loop.py`.
+- **One turn per agent.** Only one LLM turn runs at a time. Enforced by the loop (`core/loop/host.py`).
 - **Parallel tool dispatch.** All tools detected in one turn start
   together. Sequential dispatch is a bug.
 - **Order of unsafe tools.** Direct calls of tools marked not concurrency-safe
