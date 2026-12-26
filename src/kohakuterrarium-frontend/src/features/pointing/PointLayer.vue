@@ -255,6 +255,7 @@ onBeforeUnmount(() => {
 .kt-point__text {
   font-size: var(--kt-fs-emphasis);
   line-height: 1.5;
+  text-wrap: pretty;
 }
 .kt-point__wait {
   position: absolute;

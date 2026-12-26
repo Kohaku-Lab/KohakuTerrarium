@@ -36,6 +36,7 @@ import SignInHere from "@/features/settings/computer/SignInHere.vue"
 import { stageText } from "@/features/settings/computer/stageText"
 import { usePolled } from "@/features/settings/computer/usePolled"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sentences } from "@/platform/i18n/sentences"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The browser of the creatures of one node: its switch, the program, and the logins that are kept. */
@@ -68,7 +69,7 @@ const programText = computed(() => {
   if (!uses) return t("browser.program.none")
   if (!ready.value) return t(otherPython ? "browser.program.otherPython" : "browser.program.driver", { name: programName.value, size })
   const now = t(taken.value === "chromium" ? "browser.program.here" : "browser.program.system", { name: programName.value })
-  return [now, clashes.value && t("browser.program.oneApp", { name: programName.value }), newer && t("browser.program.newer")].filter(Boolean).join(" ")
+  return sentences(now, clashes.value && t("browser.program.oneApp", { name: programName.value }), newer && t("browser.program.newer"))
 })
 /** The browser that creatures use keeps the user's own of that name from opening. */
 const clashes = computed(() => program.value.one_app && taken.value !== "chromium")
@@ -99,7 +100,7 @@ const signedIn = computed(() => {
 const loginsText = computed(() => {
   if (logins.value.signing_in) return t("browser.logins.open")
   const others = (logins.value.elsewhere || []).map((name) => NAMES[name] || name).join(", ")
-  if (others) return [signedIn.value, t("browser.logins.elsewhere", { others, name: programName.value })].filter(Boolean).join(" ")
+  if (others) return sentences(signedIn.value, t("browser.logins.elsewhere", { others, name: programName.value }))
   return signedIn.value || (logins.value.window ? "" : t("browser.logins.noScreen"))
 })
 

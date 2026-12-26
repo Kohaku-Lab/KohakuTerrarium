@@ -1,6 +1,6 @@
 /**
  * Whether the session bar has room for the label of every tab beside the whole
- * session name. Folded labels stay in the page with no width, so what they need
+ * session name and `more`, what else needs so many rem there. Folded labels stay in the page with no width, so what they need
  * is still known, and what is wanted is the same whether they are folded or not.
  * Measured again when the bar or a part of it resizes.
  */
@@ -14,7 +14,7 @@ const BUTTON = 2.5
 const REST = 4.375 // the state mark, the bar's padding and the gaps beside name and tabs
 const NAME = 12.625 // the widest the name gets
 
-export function useTabRoom({ bar, name, tabs }) {
+export function useTabRoom({ bar, name, tabs, more = () => 0 }) {
   const roomy = ref(true)
   let observer = null
 
@@ -27,7 +27,8 @@ export function useTabRoom({ bar, name, tabs }) {
       0,
     )
     const buttons = [...bar.value.children].filter((one) => one.tagName === "BUTTON").length
-    const fixed = labels.length * TAB + (labels.length - 1) * TAB_GAP + buttons * BUTTON + REST
+    const fixed =
+      labels.length * TAB + (labels.length - 1) * TAB_GAP + buttons * BUTTON + REST + more()
     const wanted = words + Math.min(name.value.scrollWidth, NAME * rem) + fixed * rem
     roomy.value = wanted <= bar.value.clientWidth
   }
@@ -49,6 +50,7 @@ export function useTabRoom({ bar, name, tabs }) {
     },
     { flush: "post", immediate: true },
   )
+  watch(more, measure, { flush: "post" })
   onBeforeUnmount(stop)
   return roomy
 }

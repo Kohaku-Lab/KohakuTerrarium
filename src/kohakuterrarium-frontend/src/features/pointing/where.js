@@ -3,6 +3,8 @@ const RING = 6
 const LINE = 2
 const GAP = 12
 const EDGE = 12
+// So far the note reaches out of the frame: what stands in line with the control is covered whole.
+const OUT = 12
 // Bars with no more than this between them stand together.
 const APART = 48
 
@@ -42,7 +44,7 @@ export function around(rect, note, { width, height, field = false, beside = fals
   if (field) ways.reverse()
   // Beside the control where it fits, else inside at the bottom.
   const wanted = (ways.find((way) => way.fits) || { top: height - h - EDGE }).top
-  const left = Math.max(EDGE, Math.min(rect.left - RING, width - w - EDGE))
+  const left = Math.max(EDGE, Math.min(rect.left - RING - OUT, width - w - EDGE))
   return { frame, note: { left: px(left), top: px(Math.max(EDGE, wanted)) } }
 }
 

@@ -151,7 +151,7 @@
 }
 
 /* In a narrow column the toolbar has a row of its own between the text and the buttons. */
-@container (max-width: 24rem) {
+@container (max-width: 28rem) {
   .kt-chat-composer__shell.is-stacked.is-desktop textarea {
     order: -2;
   }
