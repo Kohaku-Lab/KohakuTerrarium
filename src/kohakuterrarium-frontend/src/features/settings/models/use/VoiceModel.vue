@@ -1,16 +1,8 @@
 <template>
-  <SettingsRow v-if="settings" :title="t('voiceModel.title')" :hint="t('voiceModel.hint')" :status="problem" tone="warn" data-place="voice">
+  <SettingsRow v-if="settings" :title="t('voiceModel.model')" :hint="t('voiceModel.modelHint')" :status="problem" tone="warn" data-place="voice-model">
     <PickerPill :open="open" :label="shown" :heard-as="`${t('voiceModel.model')}: ${shown}`" @open="open = true" />
-    <el-drawer v-model="open" :title="t('voiceModel.title')" :direction="isCompact ? 'btt' : 'rtl'" :size="isCompact ? '85%' : 'min(520px, 90%)'" append-to-body data-test="voice-drawer">
-      <div class="flex flex-col gap-5">
-        <section>
-          <h2 class="m-0 px-2 pb-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ t("voiceModel.model") }}</h2>
-          <VoiceChoices :all="all" />
-        </section>
-        <section :class="PART"><VoiceWords :words="settings.words" :save="all.saveWords" /></section>
-        <section :class="PART"><SpokenLanguage /></section>
-        <section :class="PART"><ReadingChoices /></section>
-      </div>
+    <el-drawer v-model="open" :title="t('voiceModel.model')" :direction="isCompact ? 'btt' : 'rtl'" :size="isCompact ? '85%' : 'min(520px, 90%)'" append-to-body data-test="voice-drawer">
+      <VoiceChoices :all="all" />
     </el-drawer>
   </SettingsRow>
 </template>
@@ -21,18 +13,14 @@ import { ElDrawer } from "element-plus"
 
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import PickerPill from "@/features/settings/models/use/PickerPill.vue"
-import ReadingChoices from "@/features/voice/settings/ReadingChoices.vue"
-import SpokenLanguage from "@/features/voice/settings/SpokenLanguage.vue"
 import VoiceChoices from "@/features/voice/settings/VoiceChoices.vue"
-import VoiceWords from "@/features/voice/settings/VoiceWords.vue"
 import { choiceWanted } from "@/features/voice/hearing/model"
 import { useVoiceSettings } from "@/features/voice/settings/useVoiceSettings"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Speaking to KT and being read to: the model, the words, the language and the voice. */
+/** The model that writes down what people say to this KT. */
 const emit = defineEmits(["settled"]) // it is known whether the row is there
-const PART = "px-2 pt-4 border-0 border-t border-solid border-warm-200 dark:border-warm-700"
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const all = useVoiceSettings()

@@ -2,8 +2,11 @@
 export default {
   en: {
     "voiceModel.title": "Voice",
-    "voiceModel.hint":
-      "Which model writes down what you say in a message box, the names you use, and what is read aloud.",
+    "voiceModel.hint": "The names you use, the language you speak, and what is read aloud.",
+    "voiceModel.modelHint": "Writes down what is said into a message box.",
+    "voiceModel.modelOfHost": "Whoever runs this KT chooses it.",
+    "voiceModel.speaking": "Speaking",
+    "voiceModel.listening": "Listening",
     "voiceModel.model": "Model for voice input",
     "voiceModel.usual": "The first one that is there",
     "voiceModel.nothing": "None yet",
@@ -11,7 +14,7 @@ export default {
     "voiceModel.hereHint":
       "Nothing leaves the computer KT runs on. It works without a graphics card and is ended when you have not spoken for five minutes.",
     "voiceModel.cloudHint":
-      "The recording goes to the service, together with the names below and those of the conversation: creatures, project, branch.",
+      "The recording goes to the service, together with your own words and the names of the conversation: creatures, project, branch.",
     "voiceModel.download": "Download ({size})",
     "voiceModel.resume": "Go on with the download",
     "voiceModel.downloading": "{done} of {size}",
@@ -60,15 +63,18 @@ export default {
   },
   "zh-TW": {
     "voiceModel.title": "語音",
-    "voiceModel.hint": "在輸入框用講的時候由哪個模型轉成文字、你常講的名字，還有哪些回答要念出來。",
+    "voiceModel.hint": "你常講的名字、你講的語言，還有哪些回答要唸出來。",
+    "voiceModel.modelHint": "把你在輸入框講的話轉成文字。",
+    "voiceModel.modelOfHost": "由管理這個 KT 的人選。",
+    "voiceModel.speaking": "講話",
+    "voiceModel.listening": "朗讀",
     "voiceModel.model": "語音輸入用的模型",
     "voiceModel.usual": "用現有的第一個",
     "voiceModel.nothing": "還沒有",
     "voiceModel.here": "在這台電腦上",
     "voiceModel.hereHint":
-      "聲音不會離開執行 KT 的這台電腦。不需要顯示卡；五分鐘沒講話，它就會自己結束。",
-    "voiceModel.cloudHint":
-      "錄音會傳給這家服務，連同下面這些名字和對話裡的名字：生物、專案、分支。",
+      "聲音不會離開執行 KT 的這台電腦。不需要顯示卡；五分鐘沒講話，模型就會自動關閉。",
+    "voiceModel.cloudHint": "錄音會傳給這家服務，連同你自己的詞和對話裡的名字：生物、專案、分支。",
     "voiceModel.download": "下載（{size}）",
     "voiceModel.resume": "繼續下載",
     "voiceModel.downloading": "{done}／{size}",
@@ -82,7 +88,7 @@ export default {
     "voiceModel.needsKey": "要先填金鑰",
     "voiceModel.more": "其他要先填金鑰的（{count}）",
     "voiceModel.price": "每小時 {price}",
-    "voiceModel.failed": "沒有改成：{error}",
+    "voiceModel.failed": "沒有改成功：{error}",
     "voiceModel.offered": "{service}：貼上金鑰",
     "voiceModel.getKey": "去申請金鑰",
     "voiceModel.saveKey": "儲存",
@@ -99,15 +105,15 @@ export default {
     "voiceModel.languageHint": "中間夾英文沒關係。",
     "voiceModel.languageUsual": "跟頁面一樣（{language}）",
     "voiceModel.languageAny": "每次自己判斷",
-    "voiceModel.read": "把回答念出來",
+    "voiceModel.read": "把回答唸出來",
     "voiceModel.readHint":
       "程式碼、表格和路徑只說那是什麼。按任何鍵、按停止，或你自己開始講，它就停下來。",
-    "voiceModel.read.never": "都不要",
-    "voiceModel.read.spoken": "我用講的時候",
-    "voiceModel.read.always": "每次都念",
+    "voiceModel.read.never": "都不唸",
+    "voiceModel.read.spoken": "我用講的才唸",
+    "voiceModel.read.always": "每次都唸",
     "voiceModel.voice": "聲音",
-    "voiceModel.voiceHint": "只在這台裝置上。",
-    "voiceModel.voiceUsual": "最適合那種語言的",
+    "voiceModel.voiceHint": "只影響這台裝置。",
+    "voiceModel.voiceUsual": "依語言挑最合適的",
     "voiceModel.voiceAway": "要連網",
     "voiceModel.rate": "速度",
     "voiceModel.try": "試聽",
@@ -116,15 +122,18 @@ export default {
   },
   "zh-CN": {
     "voiceModel.title": "语音",
-    "voiceModel.hint": "在输入框用说的时候由哪个模型转成文字、你常说的名字，以及哪些回答要读出来。",
+    "voiceModel.hint": "你常说的名字、你说的语言，以及哪些回答要读出来。",
+    "voiceModel.modelHint": "把你在输入框说的话转成文字。",
+    "voiceModel.modelOfHost": "由管理这个 KT 的人选。",
+    "voiceModel.speaking": "说话",
+    "voiceModel.listening": "朗读",
     "voiceModel.model": "语音输入用的模型",
     "voiceModel.usual": "用现有的第一个",
     "voiceModel.nothing": "还没有",
     "voiceModel.here": "在这台电脑上",
     "voiceModel.hereHint":
       "声音不会离开运行 KT 的这台电脑。不需要显卡；五分钟没说话，它就会自己结束。",
-    "voiceModel.cloudHint":
-      "录音会传给这家服务，连同下面这些名字和对话里的名字：生物、项目、分支。",
+    "voiceModel.cloudHint": "录音会传给这家服务，连同你自己的词和对话里的名字：生物、项目、分支。",
     "voiceModel.download": "下载（{size}）",
     "voiceModel.resume": "继续下载",
     "voiceModel.downloading": "{done}／{size}",
@@ -172,7 +181,11 @@ export default {
   },
   ja: {
     "voiceModel.title": "音声",
-    "voiceModel.hint": "入力欄で話した内容を文字にするモデル、よく使う名前、読み上げる回答。",
+    "voiceModel.hint": "よく使う名前、話す言語、読み上げる回答。",
+    "voiceModel.modelHint": "入力欄で話した内容を文字にします。",
+    "voiceModel.modelOfHost": "この KT を管理する人が選びます。",
+    "voiceModel.speaking": "話す",
+    "voiceModel.listening": "聞く",
     "voiceModel.model": "音声入力用のモデル",
     "voiceModel.usual": "使える最初のもの",
     "voiceModel.nothing": "まだなし",
@@ -180,7 +193,7 @@ export default {
     "voiceModel.hereHint":
       "音声は KT が動いているコンピューターから出ません。グラフィックカードは不要で、5 分間話さなければ終了します。",
     "voiceModel.cloudHint":
-      "録音はサービスへ送られます。下の名前と会話の名前（クリーチャー、プロジェクト、ブランチ）も一緒に送られます。",
+      "録音はサービスへ送られます。自分の言葉と会話の名前（クリーチャー、プロジェクト、ブランチ）も一緒に送られます。",
     "voiceModel.download": "ダウンロード（{size}）",
     "voiceModel.resume": "ダウンロードを続ける",
     "voiceModel.downloading": "{done}／{size}",
@@ -229,8 +242,11 @@ export default {
   },
   ko: {
     "voiceModel.title": "음성",
-    "voiceModel.hint":
-      "입력창에서 말한 것을 글로 옮기는 모델, 자주 쓰는 이름, 소리 내어 읽을 답변입니다.",
+    "voiceModel.hint": "자주 쓰는 이름, 말하는 언어, 소리 내어 읽을 답변입니다.",
+    "voiceModel.modelHint": "입력창에서 말한 것을 글로 옮깁니다.",
+    "voiceModel.modelOfHost": "이 KT를 관리하는 사람이 고릅니다.",
+    "voiceModel.speaking": "말하기",
+    "voiceModel.listening": "듣기",
     "voiceModel.model": "음성 입력용 모델",
     "voiceModel.usual": "쓸 수 있는 첫 번째 모델",
     "voiceModel.nothing": "아직 없음",
@@ -238,7 +254,7 @@ export default {
     "voiceModel.hereHint":
       "소리가 KT가 실행되는 컴퓨터를 떠나지 않습니다. 그래픽 카드가 필요 없고, 5분 동안 말하지 않으면 끝납니다.",
     "voiceModel.cloudHint":
-      "녹음이 서비스로 전송됩니다. 아래 이름과 대화의 이름(크리처, 프로젝트, 브랜치)도 함께 갑니다.",
+      "녹음이 서비스로 전송됩니다. 내 단어와 대화의 이름(크리처, 프로젝트, 브랜치)도 함께 갑니다.",
     "voiceModel.download": "다운로드({size})",
     "voiceModel.resume": "이어서 다운로드",
     "voiceModel.downloading": "{done} / {size}",
@@ -288,7 +304,11 @@ export default {
   de: {
     "voiceModel.title": "Sprache",
     "voiceModel.hint":
-      "Welches Modell aufschreibt, was du in ein Eingabefeld sprichst, welche Namen du benutzt und was vorgelesen wird.",
+      "Welche Namen du benutzt, welche Sprache du sprichst und was vorgelesen wird.",
+    "voiceModel.modelHint": "Schreibt auf, was in ein Eingabefeld gesprochen wird.",
+    "voiceModel.modelOfHost": "Wer dieses KT betreibt, wählt es.",
+    "voiceModel.speaking": "Sprechen",
+    "voiceModel.listening": "Zuhören",
     "voiceModel.model": "Modell für die Spracheingabe",
     "voiceModel.usual": "Das erste, das da ist",
     "voiceModel.nothing": "Noch keines",
@@ -296,7 +316,7 @@ export default {
     "voiceModel.hereHint":
       "Nichts verlässt den Computer, auf dem KT läuft. Es braucht keine Grafikkarte und endet, wenn du fünf Minuten nicht gesprochen hast.",
     "voiceModel.cloudHint":
-      "Die Aufnahme geht an den Dienst, zusammen mit den Namen unten und denen der Unterhaltung: Kreaturen, Projekt, Branch.",
+      "Die Aufnahme geht an den Dienst, zusammen mit deinen eigenen Wörtern und den Namen der Unterhaltung: Kreaturen, Projekt, Branch.",
     "voiceModel.download": "Herunterladen ({size})",
     "voiceModel.resume": "Weiter herunterladen",
     "voiceModel.downloading": "{done} von {size}",

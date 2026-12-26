@@ -39,6 +39,7 @@ SHOWN = 30_000
 SETTINGS = [
     "appearance",
     "notifications",
+    "voice",
     "startup",
     "remote",
     "providers",

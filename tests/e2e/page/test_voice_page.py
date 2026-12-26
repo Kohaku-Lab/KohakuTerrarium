@@ -90,20 +90,24 @@ def test_a_user_speaks_and_is_read_the_answer(tmp_path, browser):
         server.post("/api/settings/backends", backend)
         server.post("/api/settings/keys", {"provider": "house", "key": "k"})
         page.reload()
-        page.locator("[data-place=voice] button").click(timeout=SHOWN)
+        page.locator("[data-place=voice-model] button").click(timeout=SHOWN)
         drawer.locator("[data-test=voice-add]").click()
         drawer.locator("[data-test=voice-add-id]").fill("ear-1")
         drawer.locator("[data-test=voice-add-save]").click()
         drawer.locator("[data-test='voice-house/ear-1']").click()
-        words = drawer.locator("[data-test=voice-words] textarea")
-        words = words if words.count() else drawer.locator("textarea").first
-        words.fill("Karyo, till")
+        wait_until_sync(
+            lambda: server.get("/api/settings/voice")["model"] == "house/ear-1",
+            what="the choice to be kept",
+        )
+        page.goto(f"{server.url}/?open=settings/voice")
+        section = page.locator("[data-test=voice-section]")
+        words = section.locator("textarea").first
+        words.fill("Karyo, till", timeout=SHOWN)
         words.blur()
         wait_until_sync(
             lambda: server.get("/api/settings/voice")["words"] == ["Karyo", "till"],
             what="the words to be kept",
         )
-        assert server.get("/api/settings/voice")["model"] == "house/ear-1"
 
         # The recording outlived both pages, and a service that fails.
         page.goto(f"{server.url}/?open=session/{sid}")
@@ -157,3 +161,75 @@ def test_a_user_speaks_and_is_read_the_answer(tmp_path, browser):
         box.press("a")
         page.locator("[data-test=reading-line]").wait_for(state="detached")
         assert errors == []
+
+
+KEPT = """async () => {
+  const db = await new Promise((resolve) => {
+    const asked = indexedDB.open("kt-voice", 1)
+    asked.onsuccess = () => resolve(asked.result)
+  })
+  return new Promise((resolve) => {
+    const asked = db.transaction("recordings").objectStore("recordings").count()
+    asked.onsuccess = () => { db.close(); resolve(asked.result) }
+  })
+}"""
+
+
+def test_what_an_account_said_goes_with_its_login(tmp_path, browser):
+    kt = Kt(tmp_path / "home", [{"response": "Yes."}])
+    kt.env["KT_AUTH_MULTI_USER"] = "required"
+    (kt.home / "kt" / "api_keys.yaml").write_text("{}\n")
+    bob = {"username": "bob", "password": "of-bob-1"}
+    with kt.serve() as server:
+        server.post(
+            "/api/auth/first-admin", {"username": "ann", "password": "of-ann-1"}
+        )
+        server.post("/api/auth/users", bob)
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900}, locale="en-US"
+        )
+        context.add_init_script(DEVICE)
+        assert context.request.post(f"{server.url}/api/auth/login", data=bob).ok
+        helper = kt.home / "kt" / "users" / "2" / "work" / "helper"
+        helper.mkdir(parents=True)
+        (helper / "config.yaml").write_text(
+            "name: Karyo\nsystem_prompt: You help.\ninput: {type: none}\n"
+        )
+        started = context.request.post(
+            f"{server.url}/api/sessions/active/creature",
+            data={"config_path": str(helper), "pwd": str(helper)},
+        )
+        assert started.ok, started.text()
+        page = context.new_page()
+        page.goto(f"{server.url}/?open=session/{started.json()['session_id']}")
+        button = page.locator("[data-test=voice-button]:visible")
+        button.click(timeout=SHOWN)
+        page.wait_for_function(
+            "() => document.querySelector('[data-test=voice-time]')?.innerText > '0:00'"
+        )
+        button.click()
+        page.locator("[data-test=voice-retry]").wait_for(timeout=SHOWN)
+        assert page.evaluate(KEPT) == 1
+
+        # His own words are his to change; what is downloaded to the server, and which
+        # model hears, is not.
+        page.locator("[data-test=voice-choose]").click()
+        section = page.locator("[data-test=voice-section]")
+        section.locator("[data-test=voice-model-shown]").wait_for(timeout=SHOWN)
+        section.locator("textarea").first.fill("Quagga")
+        section.locator("textarea").first.blur()
+        mine = f"{server.url}/api/settings/voice"
+        wait_until_sync(
+            lambda: context.request.get(mine).json()["words"] == ["Quagga"],
+            what="his words to be kept",
+        )
+        assert server.get("/api/settings/voice")["words"] == []
+        for name, sent in (("local/qwen3-asr-0.6b", "post"), ("", "put")):
+            address = f"{server.url}/api/settings/voice/{name}".rstrip("/")
+            refused = getattr(context.request, sent)(address, data={"model": None})
+            assert refused.status == 403
+
+        page.goto(f"{server.url}/?open=settings/account")
+        page.get_by_role("button", name="Log out").first.click(timeout=SHOWN)
+        page.get_by_role("button", name="Log in").first.wait_for(timeout=SHOWN)
+        assert page.evaluate(KEPT) == 0

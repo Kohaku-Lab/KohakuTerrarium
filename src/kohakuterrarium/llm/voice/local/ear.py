@@ -2,13 +2,16 @@
 
 ``python ear.py ENGINE_FOLDER``. It imports nothing of KT. Each request is a line of
 JSON, ``{"model", "words", "language", "samples"}``, and behind it that many samples of
-32 bit; each answer is a line, ``{"text"}`` or ``{"error"}``. It ends when its input does.
+32 bit; each answer is a line, ``{"text"}`` or ``{"error"}``. It ends when its input does,
+also in the middle of a recording: KT is gone then, however it ended.
 """
 
 import array
 import json
 import os
+import queue
 import sys
+import threading
 
 
 class Ear:
@@ -52,19 +55,32 @@ class Ear:
         return self.session.run(samples, language=language, **said).text
 
 
+def read(asks, waiting):
+    """Put every request into ``waiting``; end the process when there is nobody to ask."""
+    while line := asks.readline():
+        asked = json.loads(line)
+        samples = array.array("f")
+        size = asked["samples"] * samples.itemsize
+        sound = asks.read(size)
+        if len(sound) < size:
+            break
+        samples.frombytes(sound)
+        waiting.put((asked, samples))
+    os._exit(0)
+
+
 def main():
     # In place of the folder of this file.
     sys.path[0] = sys.argv[1]
-    asks = sys.stdin.buffer
     # What the engine prints must not stand between the answers.
     tells = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
     engine = __import__("transcribe_cpp")
     ear = Ear(engine)
-    while line := asks.readline():
-        asked = json.loads(line)
-        samples = array.array("f")
-        samples.frombytes(asks.read(asked["samples"] * samples.itemsize))
+    waiting = queue.SimpleQueue()
+    threading.Thread(target=read, args=(sys.stdin.buffer, waiting), daemon=True).start()
+    while True:
+        asked, samples = waiting.get()
         try:
             answer = {"text": ear.hear(asked, samples)}
         except Exception as exc:

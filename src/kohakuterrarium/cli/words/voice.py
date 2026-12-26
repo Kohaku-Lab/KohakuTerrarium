@@ -65,7 +65,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Für diesen Computer gibt es kein Modell {name}",
     ),
     "no model for speech runs on this kind of computer": (
-        "這種電腦還不能自己跑語音輸入的模型",
+        "這類電腦還不能自己跑語音輸入的模型",
         "这种电脑还不能自己运行语音输入的模型",
         "この種類のコンピューターで動く音声入力用のモデルはありません",
         "이 종류의 컴퓨터에서 실행되는 음성 입력용 모델이 없습니다",

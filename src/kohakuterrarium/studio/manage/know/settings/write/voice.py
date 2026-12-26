@@ -28,26 +28,35 @@ def _names(given: Any) -> list[str]:
 
 
 def _save(here: Any, new: dict[str, Any]) -> None:
-    if "model" in new:
-        name = str(new["model"] or "").strip()
-        try:
-            change_model("" if name.lower() == "none" else name)
-        except ValueError as exc:
-            raise InvalidRequestError(str(exc)) from exc
     if "words" in new:
         change_words(new["words"] or [], here.reach.user_id)
     if "read" in new:
         save_prefs({READ_KEY: new["read"]}, user_id=here.reach.user_id, everywhere=True)
 
 
-VOICE = group(
+def _save_model(here: Any, new: dict[str, Any]) -> None:
+    name = str(new["model"] or "").strip()
+    try:
+        change_model("" if name.lower() == "none" else name)
+    except ValueError as exc:
+        raise InvalidRequestError(str(exc)) from exc
+
+
+MODEL = group(
     [
         Value(
             "model",
-            "a model for speech as provider/model from kt_look at='settings/voice', or "
+            "a model for speech as provider/model from kt_look at='settings/voice-model', or "
             "none: the first that is there",
             lambda here: get_voice_model(),
         ),
+    ],
+    _save_model,
+    "It holds from the next recording on. A model for this computer is downloaded in "
+    "Settings > Models, by the user.",
+)
+VOICE = group(
+    [
         Value(
             "words",
             "every name the user says often and that is misheard, as a list; it replaces "
@@ -64,8 +73,7 @@ VOICE = group(
         ),
     ],
     _save,
-    "It holds from the next recording on. A model for this computer is downloaded in "
-    "Settings > Models, by the user.",
+    "It holds from the next recording and the next answer on.",
 )
 
-__all__ = ["READ_KEY", "VOICE"]
+__all__ = ["MODEL", "READ_KEY", "VOICE"]
