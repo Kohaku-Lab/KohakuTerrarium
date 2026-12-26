@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-2 min-w-0" data-test="question-answer">
     <div v-if="spec.options?.length" class="flex flex-col gap-1.5">
       <div v-for="option in spec.options" :key="option.id">
-        <button type="button" class="kt-question-option kt-v2-line" :data-test="`question-option-${option.id}`" @click="guard(() => send('submit', { selected: option.id }))">
+        <button type="button" class="kt-question-option kt-v2-line" :class="{ 'is-picked': picked === option }" :aria-pressed="option.remark ? picked === option : undefined" :data-test="`question-option-${option.id}`" @click="guard(() => choose(option))">
           <span class="kt-question-number">{{ option.id }}</span>
           <span class="min-w-0">
             <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ option.label }}</span>
@@ -22,14 +22,14 @@
     </div>
     <!-- In a narrow card the button stands below the field, which keeps room for words. -->
     <div class="flex gap-2 items-end flex-wrap" data-kept-typing>
-      <AnswerField v-model="text" :aria-label="t(remarks.length ? 'question.andMore' : 'question.ownWords')" :placeholder="spec.placeholder || t(remarks.length ? 'question.andMore' : 'question.ownWords')" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
-      <el-button :type="spec.takes_yes || spec.options?.length ? '' : 'primary'" :disabled="!text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
+      <AnswerField ref="field" v-model="text" :aria-label="wanted" :placeholder="wanted" class="flex-1 !min-w-[min(100%,15rem)]" data-test="question-words" @send="submit" />
+      <el-button :type="!picked && (spec.takes_yes || spec.options?.length) ? '' : 'primary'" :disabled="!picked && !text.trim() && !remarks.length" data-test="question-send" @click="submit">{{ remarks.length ? t("question.sendRemarks", { n: remarks.length }) : t("chat.widget.send") }}</el-button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, ref, shallowRef, watch } from "vue"
 import { ElButton } from "element-plus"
 
 import AnswerField from "@/features/questions/AnswerField.vue"
@@ -42,7 +42,8 @@ import { useSettledTap } from "@/state/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The answers to one open question: its options or yes and no by one press, and always
+ * The answers to one open question: its options or yes and no by one press (an option that
+ * asks for a remark is picked first and sent with it), and always
  * words of one's own; where a folder is asked for, one that is picked. What is typed, and the remarks on places, go with any of them.
  * With `pictures`, `open(item)` asks to see what an option shows.
  */
@@ -66,6 +67,10 @@ const shownOf = (option) =>
     : []
 const choosing = ref(false)
 const text = ref(typedAnswer(props.id))
+const field = ref(null)
+// The option that waits for its remark.
+const picked = shallowRef(null)
+const wanted = computed(() => picked.value?.remark || props.spec.placeholder || t(remarks.value.length ? "question.andMore" : "question.ownWords"))
 const remarks = computed(() => remarksOf(props.id).map(({ place, text, out }) => ({ place, text, ...(out && { out }) })))
 
 watch(text, (now) => keepTypedAnswer(props.id, now))
@@ -79,6 +84,13 @@ function send(action, values = {}) {
   emit("answer", action, { ...values, ...(said && { text: said }), ...(remarks.value.length && { remarks: remarks.value }) })
 }
 
+/** An option by one press; one that asks for a remark is only picked, and let go by a second press. */
+function choose(option) {
+  if (!option.remark) return send("submit", { selected: option.id })
+  picked.value = picked.value === option ? null : option
+  if (picked.value) field.value?.focus()
+}
+
 /** The folder is the answer; what was typed stands below it. */
 function pick(folder) {
   text.value = [folder, text.value.trim()].filter(Boolean).join("\n")
@@ -86,6 +98,7 @@ function pick(folder) {
 }
 
 function submit() {
+  if (picked.value) return send("submit", { selected: picked.value.id })
   if (text.value.trim() || remarks.value.length) send("submit")
 }
 </script>
@@ -108,6 +121,10 @@ function submit() {
 .kt-question-option:hover {
   border-color: var(--kg-edge-iolite);
   background: color-mix(in srgb, var(--kg-mark-iolite) 6%, transparent);
+}
+.kt-question-option.is-picked {
+  border-color: var(--kg-edge-iolite);
+  background: color-mix(in srgb, var(--kg-mark-iolite) 12%, transparent);
 }
 @media (pointer: coarse) {
   .kt-question-option,

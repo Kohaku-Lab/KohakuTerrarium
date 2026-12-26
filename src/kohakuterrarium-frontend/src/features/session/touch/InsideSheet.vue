@@ -83,6 +83,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { isSessionBusy, rosterPending } from "@/state/sessions/members/creatures"
 import { useContextFill } from "@/features/session/model/status/useUsage"
+import { useLeftRunning } from "@/features/session/model/status/useLeftRunning"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { waitersOf } from "@/state/waiting/asks"
@@ -124,6 +125,7 @@ const live = useGraphLiveStore()
 const conversations = useConversationsStore()
 const { store: drives } = useSessionDrives(ctx)
 const { activeContext } = useContextFill(ctx)
+const leftBehind = useLeftRunning(ctx, { often: false })
 const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 
 const name = title.name
@@ -136,7 +138,7 @@ const graph = computed(() => buildSessions(live.model).find((s) => s.id === ctx.
 const tiles = computed(() => {
   const context = activeContext.value
   return [
-    { id: "jobs", label: t("touch.session.jobs"), value: pending.value ? "–" : Object.keys(chat.runningJobs || {}).length },
+    { id: "jobs", label: t("touch.session.jobs"), value: pending.value ? "–" : Object.keys(chat.runningJobs || {}).length + leftBehind.rows.value.length },
     { id: "drives", label: t("touch.session.drives"), value: drives.loaded ? drives.order.length : "–" },
     { id: "usage", label: t("touch.session.context"), value: context?.maxContext ? `${context.pct}%` : "–", tone: FULL_TONE[context?.tone] },
   ]

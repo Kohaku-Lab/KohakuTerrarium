@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candida
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     command_env,
+    job_of,
     start_process_tree,
     terminate_process_tree,
     with_note_on_failure,
@@ -37,6 +38,7 @@ from kohakuterrarium.utils.platform.mobile_sandbox import (
     sandbox_binary,
 )
 from kohakuterrarium.utils.process.command_output import output_text
+from kohakuterrarium.utils.process.left import left_in
 from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
@@ -259,6 +261,12 @@ async def run_recorded(
         except asyncio.TimeoutError:
             await terminate_process_tree(process)
             late = True
+        if (
+            not late
+            and (tell_left := getattr(context, "report_left", None)) is not None
+            and (left := left_in(job_of(process), process.pid)) is not None
+        ):
+            tell_left(argv[-1], left)
         text = await asyncio.to_thread(lambda: output_text(path.read_bytes()))
         return Ran(text, -1 if late else process.returncode or 0, late, path)
     except BaseException as error:

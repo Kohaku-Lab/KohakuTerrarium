@@ -589,6 +589,19 @@ export const terrariumAPI = {
     return data
   },
 
+  /** What commands left running, of creatures that are gone too. */
+  async listLeftRunning(id) {
+    const { data } = await api.get(`/sessions/${id}/left-running`)
+    return data
+  },
+
+  async endLeftRunning(id, leftId, node) {
+    const { data } = await api.post(`/sessions/${id}/left-running/${leftId}/end`, null, {
+      params: { node },
+    })
+    return data
+  },
+
   async promoteCreatureTask(id, name, jobId) {
     const { data } = await api.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/promote/${jobId}`,

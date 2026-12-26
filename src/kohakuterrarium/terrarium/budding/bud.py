@@ -35,7 +35,7 @@ from kohakuterrarium.terrarium.budding.folder import (
     tidy,
     why_not,
 )
-from kohakuterrarium.terrarium.budding.words import SOURCE, beginning
+from kohakuterrarium.terrarium.budding.words import SOURCE, became_two, beginning
 from kohakuterrarium.terrarium.child_model import caller_model
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
@@ -144,7 +144,9 @@ async def _bud(
         with _checkpoint.suppress(engine):
             made = await _add(engine, original, name, own, parent, adding)
             try:
-                await _bring_up(engine, original, made, taken, store, own, parent)
+                await _bring_up(
+                    engine, original, made, taken, store, own, parent, asked.word
+                )
             except BaseException:
                 await _take_back(engine, made)
                 raise
@@ -156,6 +158,16 @@ async def _bud(
         await engine.enroll_members(graph_id)
     _checkpoint.note_attendance(engine, time.time())
     await _checkpoint.checkpoint(engine, made.graph_id)
+    if parent is not original:
+        task = asked.task if parent is None else ""
+        original.agent.add_slip(
+            became_two(made.name, original.name, own, task),
+            source=SOURCE,
+            key=f"became:{record_key(made)}",
+            in_summary=True,
+            lasting=True,
+            any_branch=True,
+        )
     if parent is None:
         _say(engine, made, asked.task)
         _say(engine, original, asked.word)
@@ -308,6 +320,7 @@ async def _bring_up(
     store: Any,
     own: OwnFolder | None,
     parent: Creature | None,
+    word: str,
 ) -> None:
     """Give the bud its history, its ears and its folder, and start it."""
     if original.agent.session_store is not store:
@@ -337,8 +350,9 @@ async def _bring_up(
     _autosession.register_agents_in_meta(store, [bud_key])
     made.agent.attach_session_store(store)
     made.descent = descent
+    creator = parent.name if parent is not None else ""
     made.agent.add_slip(
-        beginning(made.name, original.name, own, parent.name if parent else ""),
+        beginning(made.name, original.name, own, creator, word),
         source=SOURCE,
         key="begun",
         in_summary=True,

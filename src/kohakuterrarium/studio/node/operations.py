@@ -16,7 +16,7 @@ from kohakuterrarium.studio.node.attach import (
     events,
     file_watch,
 )
-from kohakuterrarium.studio.node.creature import runtime, times
+from kohakuterrarium.studio.node.creature import left_running, runtime, times
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.files import undo
 from kohakuterrarium.studio.node.sessions import (
@@ -70,6 +70,7 @@ _MODULES: tuple[ModuleType, ...] = (
     recipe,
     said,
     stopping,
+    left_running,
     runtime,
     times,
     group_parts,
