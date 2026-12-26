@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 WHEEL_ICONS = REPO / "src" / "kohakuterrarium" / "app_icons"
 WEB_PUBLIC = REPO / "src" / "kohakuterrarium-frontend" / "public"
+WEB_MARKS = REPO / "src" / "kohakuterrarium-frontend" / "src" / "design" / "marks"
 DOCS_ASSETS = REPO / "docs" / "docs-assets"
 VSCODE_MEDIA = REPO / "extensions" / "vscode" / "media"
 # The website and the pictures of the README are not on every branch.
@@ -33,6 +34,8 @@ FAVICON_SIZES = (16, 32, 48)
 # The page as an app: on a home screen of Android, or a window of Chrome or Edge.
 INSTALLED_SIZES = (192, 512)
 IPHONE_SIZE = 180
+# The mark in the page: the rail at 100 % and at 200 %, and the largest place at 300 %.
+PAGE_MARK_SIZES = (28, 56, 168)
 TRAY_SIZES = (16, 20, 24, 32, 40, 48, 64)
 # The entry types of an icns file: (type, pixels). The first two hold raw channels, the rest PNG.
 ICNS_ARGB = (("ic04", 16), ("ic05", 32))
@@ -504,8 +507,13 @@ def icon_files() -> dict[Path, bytes]:
     one_colour = mark_icon(max(ADAPTIVE_SIZES), MARK_THEMED)
     made[ANDROID_RES / "drawable-xxxhdpi" / "kt_icon_mark.png"] = one_colour
     files = {path: png_bytes(image) for path, image in made.items()}
+    marks = {
+        WEB_MARKS / f"kt-mark-{size}.webp": webp_bytes(tray_icon(size))
+        for size in PAGE_MARK_SIZES
+    }
     return (
         files
+        | marks
         | _site_files()
         | {
             HERE / "app.icns": icns_bytes(),

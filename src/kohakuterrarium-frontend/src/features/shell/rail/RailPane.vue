@@ -1,8 +1,8 @@
 <template>
   <div class="relative h-full shrink-0" :style="shownWidth">
     <nav v-if="isCollapsed" data-region :aria-label="t('keys.rail')" class="kt-tap kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
-      <button class="kt-tap-around shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
-        <BrandMark class="w-7 h-7 rounded-full" />
+      <button class="kt-tap-around shrink-0 rounded-lg" :title="t('shell.rail.expand')" @click="toggleCollapsed">
+        <BrandMark />
       </button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.rail.expand')" data-test="rail-expand" @click="toggleCollapsed"><span class="i-carbon-side-panel-open" /></button>
       <div class="w-6 my-1 shrink-0 border-t border-warm-300 dark:border-warm-700" />
@@ -21,7 +21,7 @@
     <nav v-else data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
       <!-- Brand + cluster pill + command palette trigger -->
       <div class="kt-tap relative flex shrink-0 items-center gap-2 px-3 py-3">
-        <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
+        <BrandMark />
         <!-- The name is there as a whole or not at all. -->
         <span class="kt-text-body flex-1 min-w-0 h-6 -mr-2 leading-6 overflow-hidden flex flex-wrap"
           ><span class="w-0 h-6" /><span class="whitespace-nowrap pr-2" data-test="rail-brand"><span class="font-bold text-[var(--kt-color-amber)]">Kohaku</span><span class="font-light text-iolite dark:text-iolite-light">Terrarium</span></span></span
