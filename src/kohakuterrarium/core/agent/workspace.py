@@ -14,13 +14,13 @@ Refresh checklist (kept in lockstep with ``bootstrap/agent_init``):
   paths inside the new tree would still trip the warn-once guard.
 * ``agent.known_files`` takes in the paths named so far, which start in the
   old folder, and the model hears of the new one beside its next message.
-* ``agent._file_read_state`` is cleared. Read-before-write tracking
-  is path-keyed; stale entries from the old tree could mislead
-  subsequent ``edit`` / ``write`` calls.
+* ``agent._file_read_state`` is replaced: what was read in the old folder
+  counts for the file at the same place in the new one, if it holds the same.
 * Sub-agents share the parent's executor reference
   (``subagent_manager._parent_executor``), so their tool contexts
   pick up the new cwd automatically.
-* ``agent.session_store.meta["pwd"]`` is updated so resume restores
+* ``agent.session_store.meta["pwd"]`` is updated, except by a bud with a copy
+  of the project for itself, so resume restores
   the latest cwd, not the initial one.
 
 Constraints:
@@ -40,13 +40,14 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.conversation.sent_prompt import sent_prompt
 from kohakuterrarium.core.conversation.slips import placed_slips
+from kohakuterrarium.core.known_files.reads import moved_file_reads
 from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.prompt.aggregator import names_folder, works_in_folder
 from kohakuterrarium.prompt.framework_hints import working_folder_line
-from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
@@ -120,6 +121,14 @@ class WorkspaceController:
         if wd is None:
             return str(default_workdir())
         return str(Path(wd).resolve())
+
+    def _has_own_copy(self, store: Any, folder: Any) -> bool:
+        """Whether the agent is a bud that worked apart from the folder of its session."""
+        begun = getattr(store, "beginning_of", lambda _name: None)
+        if begun(self._agent.config.name) is None or folder is None:
+            return False
+        session = str(store.meta.get("pwd") or "")
+        return Path(session).resolve() != Path(folder).resolve()
 
     def _tell(self, folder: Path) -> None:
         """Let the model hear of its new folder.
@@ -215,16 +224,15 @@ class WorkspaceController:
         new_guard = PathBoundaryGuard(resolved, mode, limits=limits_of(agent))
         for path in getattr(previous_guard, "session_allowed_paths", ()):
             new_guard.allow_session_path(path)
-        new_state = FileReadState()
+        new_state = moved_file_reads(agent, resolved)
+        former = executor._working_dir
         # Paths named so far start in the folder that is left now.
         keep_known_files(agent)
         executor._working_dir = resolved
         agent._path_guard = new_guard
         executor._path_guard = new_guard
 
-        # Read-before-write tracking is path-keyed — entries under the old
-        # tree are misleading after a switch. Replace, don't .clear(), so
-        # any tool holding a stale reference doesn't keep mutating it.
+        # Replaced, not changed: a tool may still hold the former one.
         agent._file_read_state = new_state
         executor._file_read_state = new_state
 
@@ -237,7 +245,7 @@ class WorkspaceController:
         # Persist via session-store meta. Resume reads ``meta["pwd"]`` and
         # process-cwds into it before reconstructing the agent.
         store = getattr(agent, "session_store", None)
-        if persist and store is not None:
+        if persist and store is not None and not self._has_own_copy(store, former):
             try:
                 store.meta["pwd"] = str(resolved)
                 touch = getattr(store, "touch", None)
