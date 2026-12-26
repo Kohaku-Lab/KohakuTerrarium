@@ -2,7 +2,7 @@
 
 Whatever one window does, the other shows without a reload: a new session on the other
 machine, new names of a session and of a creature whose chat is open on the phone, a
-project a saved session is put into, a pearl that is made, changed and deleted, a session
+project a saved session is dragged into, a pearl that is made, changed and deleted, a session
 that is deleted while the other window has it open, and a new name of a channel that both
 machines share. What is said in that channel while a window still reads it is not lost.
 
@@ -156,9 +156,15 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
             "/api/projects", {"path": str(harbour), "name": "Harbour"}
         )
         shows(wide, "Harbour")
-        server.http.put(
-            f"/api/sessions/{kept}/project", json={"project_id": project["id"]}
-        ).raise_for_status()
+        its_row = f"[data-test='project-session-{kept}']:visible"
+        if not wide.locator(its_row).count():
+            here = wide.locator("[data-test=project-row]", has_not_text="desk")
+            here.get_by_text(host.work.name, exact=True).click()
+        into = wide.locator(f"[data-test='project-{project['id']}']")
+        wide.locator(its_row).drag_to(into.locator("[data-test=project-row]"))
+        into.locator("[data-test=project-name]").click()
+        into.locator(its_row).wait_for(timeout=SHOWN)
+        assert wide.locator(its_row).count() == 1
         row = phone.locator(f"[data-test='history-row-{kept}']")
         row.get_by_text("Harbour").first.wait_for(timeout=SHOWN)
 

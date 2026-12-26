@@ -625,6 +625,40 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         its_row = phone.locator("[data-test=lab-headline]")
         its_row.wait_for(timeout=SHOWN)
         assert its_row.inner_text() == "Draw us a map"
+        # Its own drawing of the graph: a tap on a creature leads to its connections and its chat.
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+
+        def tap(name):
+            phone.locator(f"[data-test={name}]:visible").tap(timeout=SHOWN)
+
+        def linked():
+            """Whether Ren listens in the channel, and all connections there are."""
+            return "plan" in creature("Ren")["listen_channels"], _has(graph())
+
+        for name in ("lab-headline", "strip-jar", "inside-graph", "graph-creature-Ren"):
+            tap(name)
+        assert phone.locator("[data-test^=graph-creature-]:visible").count() == 3
+        assert "Ren" in phone.locator("[data-test=graph-picked]").inner_text()
+        tap("graph-links")
+        with_answer = {*now, answer("Ren", "Mika")}
+        for name, expected in (
+            ("links-listen-plan", (False, now)),
+            ("links-listen-plan", (True, now)),
+            ("links-wire-Mika", (True, with_answer)),
+            ("links-wire-Mika", (True, now)),
+        ):
+            tap(name)
+            wait_until_sync(
+                lambda: linked() == expected, what=f"{name}: {expected}", timeout=20
+            )
+        phone.go_back()
+        tap("graph-view-list")
+        assert "Mika → Otto" in phone.locator("[data-test=graph-words]").inner_text()
+        tap("graph-view-map")
+        tap("graph-chat")
+        field = phone.locator("[data-test=touch-main] textarea:visible")
+        field.wait_for(timeout=SHOWN)
+        assert "Ren" in phone.locator("[data-test=phone-model-chip]").inner_text()
         phone.close()
         # A tablet has room for the graph itself: a tap opens a creature's own chat in it,
         # whose model button is about that creature.
