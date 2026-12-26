@@ -2078,6 +2078,17 @@ class TestApiIntegration:
         )
         assert resp.status_code == 404
 
+        # The user gives the running session a name; its creature keeps its own.
+        named = client.put(
+            f"/api/sessions/{session_id}/title", json={"title": " Front  desk "}
+        )
+        assert named.json() == {"title": "Front desk"}
+        shown = client.get(f"/api/sessions/active/{session_id}").json()
+        assert (shown["name"], shown["creatures"][0]["name"]) == (
+            "Front desk",
+            "alice-renamed",
+        )
+
         # 5c. The canonical + legacy creation aliases the frontend still
         #     calls. ``/creature`` is the new canonical solo-session
         #     route; ``/agents/{id}/rename`` + ``DELETE /agents/{id}``
