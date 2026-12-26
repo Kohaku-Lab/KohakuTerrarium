@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { optionLine, optionWords } from "@/features/models/named/optionWords"
+import { optionLine, optionWords, sameChoice } from "@/features/models/named/optionWords"
 import { translate } from "@/platform/i18n/i18n"
 
 const t = (key) => translate("en", key)
@@ -33,4 +33,16 @@ it("says every option of a model it does not know, and their values alone where 
   const words = optionWords({ mode: "auto", reasoning: "high" }, null, t)
   expect(optionLine(words)).toBe("Mode auto · Reasoning high")
   expect(optionLine(words, true)).toBe("auto · high")
+})
+
+it.each([
+  ["agy/helium@mode=auto", "agy/helium", true],
+  ["agy/helium@reasoning=high,context=400k", "agy/helium@context=400000,reasoning=high", true],
+  ["agy/helium@mode=plan", "agy/helium", false],
+  ["agy/helium@context=400k", "agy/helium", false],
+  ["openai/helium", "agy/helium", false],
+  ["", "", false],
+])("%s means the same as %s: %s", (one, other, same) => {
+  const models = [{ ...ROW, provider: "agy", name: "helium" }]
+  expect(sameChoice(one, other, models)).toBe(same)
 })

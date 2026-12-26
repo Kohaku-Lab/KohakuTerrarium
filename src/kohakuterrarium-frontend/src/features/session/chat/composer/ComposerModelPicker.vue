@@ -71,7 +71,7 @@ provideModelSwitcherContext({
     () => session.sessionId.value,
     () => (creature.value ? creatureName.value : ""),
   ),
-  saveForNew: useForNewCreatures(),
+  forNew: useForNewCreatures,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
   onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => asksForMe(event) && callback(event)),
