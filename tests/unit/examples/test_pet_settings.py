@@ -30,6 +30,7 @@ from examples.packages.virtual_pet.kt_virtual_pet.store import (
 )
 from examples.packages.virtual_pet.kt_virtual_pet.scope import user_root
 from tests.helpers.packages.pet_archive import pet_archive
+from tests.helpers.waiting import wait_until
 
 USER = UICallContext(
     user_id=7,
@@ -173,8 +174,10 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
     tracked = weakref.ref(shared_library(user_root(user)[1]))
     await reopened.aclose()
     del disk, reopened
-    gc.collect()
-    assert tracked() is None
+    # A thread that has just read the files lets go of it a moment later.
+    await wait_until(
+        lambda: gc.collect() >= 0 and tracked() is None, what="the library is freed"
+    )
 
     loading, loading_release = threading.Event(), threading.Event()
     original_read = PetLibrary._read
