@@ -9,6 +9,7 @@ from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.locator import is_summary
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
+from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import (
@@ -521,11 +522,11 @@ def _missing_inbound(record: dict, events: list[dict]) -> int | None:
         return None
     text = last.get("content")
     read = [
-        message.get("content")
+        render_content_text(message.get("content"))
         for message in record["messages"][_last_reply(record["messages"]) :]
         if message["role"] == "user"
     ]
-    if not isinstance(text, str) or not all(isinstance(one, str) for one in read):
+    if not isinstance(text, str):
         return None
     came = _inputs_since_reply(record, events)
     held = sum(one.count(text) for one in read)
@@ -543,11 +544,11 @@ def _inputs_since_reply(record: dict, events: list[dict]) -> list[str]:
             or (event.get("turn_index"), event.get("branch_id")) not in path
         ):
             continue
-        kind, content = event.get("type"), event.get("content")
+        kind = event.get("type")
         if kind in _CONTENT_EVENTS and kind != "user_message":
             break
-        if kind in _MESSAGE_EVENTS and isinstance(content, str):
-            texts.append(content)
+        if kind in _MESSAGE_EVENTS:
+            texts.append(render_content_text(event.get("content")))
     return texts
 
 

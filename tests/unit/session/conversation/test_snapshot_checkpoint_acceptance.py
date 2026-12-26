@@ -985,7 +985,9 @@ def test_a_slip_recorded_after_the_checkpoint_joins_the_saved_message(store):
 
 @pytest.mark.parametrize("answered", [True, False])
 @pytest.mark.parametrize("held", [True, False])
-@pytest.mark.parametrize("beside", ["nothing", "a killed job", "the same before"])
+@pytest.mark.parametrize(
+    "beside", ["nothing", "a killed job", "the same before", "a picture before"]
+)
 def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
     store, answered, held, beside
 ):
@@ -995,7 +997,9 @@ def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
     """
     text = "[direct from lead] look at this"
     events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
-    before = [text] if beside == "the same before" else []
+    picture = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}}
+    seen = [{"type": "text", "text": "see"}, picture]
+    before = {"the same before": [text], "a picture before": [seen]}.get(beside, [])
     behind = ["[Tool bash_1 cancelled]"] if beside == "a killed job" and held else []
     for number, one in enumerate([*before, text], 21 - len([*before, text])):
         events.append(
@@ -1019,5 +1023,6 @@ def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
 
     asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
     assert asked[0] == "go"
-    assert "".join(asked).count(text) == len([*before, text])
+    assert str(asked).count(text) == [*before, text].count(text)
+    assert str(asked).count("data:image") == before.count(seen)
     assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])
