@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { setPageZoom } from "./pageZoom"
 import { useDensity } from "./useDensity"
 import { _resetShellKindForTests, shellFor, useShellKind } from "./useShellKind"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 describe("shellFor", () => {
   it.each([
@@ -37,6 +38,7 @@ describe("useShellKind", () => {
   }
 
   beforeEach(() => {
+    _resetUIPrefsForTests()
     stored = new Map()
     vi.stubGlobal("localStorage", {
       getItem: (key) => stored.get(key) ?? null,

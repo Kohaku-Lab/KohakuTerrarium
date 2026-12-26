@@ -2066,8 +2066,9 @@ export const settingsAPI = {
     const { data } = await api.get("/settings/ui-prefs", { params: known ? { known } : {} })
     return data
   },
-  async updateUIPrefs(values) {
-    const { data } = await api.post("/settings/ui-prefs", { values })
+  /** `told`: this browser has these values, and nobody chose them now. */
+  async updateUIPrefs(values, { told = false } = {}) {
+    const { data } = await api.post("/settings/ui-prefs", told ? { values, told } : { values })
     return data
   },
 }

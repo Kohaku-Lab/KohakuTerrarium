@@ -552,7 +552,7 @@ server shows the types.
 | `GET /api/settings/spawn` |  |  |
 | `PUT /api/settings/spawn` | Store `first` and/or `ratio`; null brings a default back. |  |
 | `GET /api/settings/ui-prefs` | Return the preferences as the device that asks has them. | `?known` |
-| `POST /api/settings/ui-prefs` | Keep preferences, those of a device for the device that asks. | `{values}` |
+| `POST /api/settings/ui-prefs` | Keep preferences, those of a device for the device that asks. | `{values, told}` |
 | `GET /api/settings/voice` | The chosen model, empty while the `usual` one hears, every model there is, those for this computer with their downloads, and the user's own `words`. |  |
 | `PUT /api/settings/voice` | Choose the model; null for the usual one. | `{model}` |
 | `GET /api/settings/voice/local` | The models for this computer, and how far a download is. |  |

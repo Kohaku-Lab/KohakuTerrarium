@@ -69,6 +69,18 @@ def test_a_device_gets_its_own_back_and_no_other_one():
     assert devices_path().read_text(encoding="utf-8") == kept
 
 
+def test_a_browser_that_tells_what_it_has_chooses_nothing_for_the_computer():
+    save_for((THIS_COMPUTER,), {"theme": "dark"})
+    save_for(CHROME, {"theme": "system", SIZE: "larger"}, told=True)
+    assert seen((THIS_COMPUTER,), "theme", SIZE) == ["dark", None]
+    assert seen(APP, "theme", SIZE) == ["dark", None]
+    assert seen(CHROME, "theme", SIZE) == ["system", "larger"]
+    # What the user chose there meanwhile stays, and does count for the computer.
+    save_for(CHROME, {"theme": "light"})
+    save_for(CHROME, {"theme": "system"}, told=True)
+    assert seen(CHROME, "theme") == seen((THIS_COMPUTER,), "theme") == ["light"]
+
+
 def test_what_is_set_for_all_devices_counts_until_one_chooses_again():
     save_for(PHONE, {"theme": "light", SIZE: "smaller"})
     save_prefs({"theme": "dark"}, everywhere=True)

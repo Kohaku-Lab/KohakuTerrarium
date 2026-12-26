@@ -5,7 +5,8 @@ or the address of the page changed. A value that was set for every device stands
 user's own preferences and counts until something newer is chosen on the device.
 
 A device has one name or several: the first is its own, and the next ones say where to look
-for what was not chosen under it. What it chooses is kept under all of them.
+for what was not chosen under it. What it chooses is kept under all of them; what it only
+tells of itself, because nothing is known of it yet, is no choice of the computer it is on.
 """
 
 import json
@@ -70,11 +71,17 @@ def here(user_id: int | None = None) -> dict[str, Any]:
 
 
 def save_for(
-    names: Sequence[str], values: dict[str, Any], user_id: int | None = None
+    names: Sequence[str],
+    values: dict[str, Any],
+    user_id: int | None = None,
+    *,
+    told: bool = False,
 ) -> dict[str, Any]:
     """Keep ``values``, each where it belongs; returns all preferences of the device.
 
     None drops a choice. What belongs to a device without a name is only given back.
+    ``told``: the browser has these and nobody chose them now, so they only fill what is
+    missing under its own name.
     """
     now = time.time_ns() // 1_000_000
     own = {k: [v, now] for k, v in values.items() if is_of_the_device(k)}
@@ -82,8 +89,9 @@ def save_for(
         save_prefs(rest, user_id=user_id)
     if not names:
         return _seen(load_prefs(user_id), own)
-    if own:
-        _change(user_id, dict.fromkeys(names, own))
+    keep = [name for name in names if not (told and name == THIS_COMPUTER)]
+    if own and keep:
+        _change(user_id, dict.fromkeys(keep, own), only_missing=told)
     return load_for(names, user_id).values
 
 
@@ -94,8 +102,10 @@ def merge_devices(source: int | None, target: int | None) -> None:
         _change(target, theirs)
 
 
-def _change(user_id: int | None, news: dict[str, _Choices]) -> None:
-    """Add ``news``; of two choices the newer one stays."""
+def _change(
+    user_id: int | None, news: dict[str, _Choices], *, only_missing: bool = False
+) -> None:
+    """Add ``news``; of two choices the newer one stays, or the one that is there."""
     path = devices_path(user_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     with alone(path):
@@ -105,7 +115,8 @@ def _change(user_id: int | None, news: dict[str, _Choices]) -> None:
                 devices[device] = _in_common(load_prefs(user_id))
             kept = devices.setdefault(device, {})
             for key, choice in choices.items():
-                if key not in kept or choice[1] >= kept[key][1]:
+                is_newer = key in kept and choice[1] >= kept[key][1]
+                if key not in kept or (is_newer and not only_missing):
                     kept[key] = choice
         text = json.dumps(_last_ones(devices), ensure_ascii=False, sort_keys=True)
         write_atomic(path, text.encode("utf-8"), keep_access=True)
