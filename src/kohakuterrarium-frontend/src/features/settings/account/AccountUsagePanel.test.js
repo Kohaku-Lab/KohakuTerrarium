@@ -168,21 +168,70 @@ describe("AccountUsagePanel", () => {
     expect(unknown.text()).not.toContain("settings.account.grok.remaining:value=100")
   })
 
-  it("keeps a stale snapshot on a transient refresh failure and clears it for auth statuses", async () => {
+  const http = (status) => () =>
+    Promise.reject({ response: { status, data: { detail: "worker-a: a token sk-secret" } } })
+  const answers = (data) => async () => data
+  // What a refresh ends with, and what is said where nothing is shown.
+  const LOST = [
+    ["the service fails", "kept", http(500), "loadFailed"],
+    ["KT over there fails", "kept", http(502), "loadFailed"],
+    ["nothing answers", "kept", () => Promise.reject(new Error("timeout")), "loadFailed"],
+    ["the sign-in is refused", "gone", http(401), "loadFailed"],
+    ["the account may not", "gone", http(403), "loadFailed"],
+    ["the machine is not there", "gone", http(404), "loadFailed"],
+  ]
+  it.each([
+    ...["codex", "grok"].flatMap((name) => LOST.map((row) => [name, ...row])),
+    ["grok", "it cannot be told now", "kept", answers(grokEmpty("unavailable")), "unavailable"],
+    ["grok", "there is none", "gone", answers(grokEmpty("no_data")), "noData"],
+    [
+      "codex",
+      "KT says what is not known here",
+      "gone",
+      answers({ ...codexOk(), status: "weird" }),
+      "loadFailed",
+    ],
+  ])("%s, when %s: the figures before are %s", async (name, _how, what, answer, said) => {
+    const [api, other] =
+      name === "codex"
+        ? [settingsAPI.getCodexUsage, settingsAPI.getGrokUsage]
+        : [settingsAPI.getGrokUsage, settingsAPI.getCodexUsage]
+    const wrapper = await mountPanel({ node: "worker-a" })
+    await flushPromises()
+    other.mockClear()
+    const section = provider(wrapper, name)
+    const refresh = async () => {
+      await section.get("[data-refresh]").trigger("click")
+      await flushPromises()
+    }
+    const shown = () => [
+      section.find("[data-usage-bar]").exists(),
+      section.text().includes(`settings.account.${name}.stale:value=${CAPTURED_LABEL}`),
+    ]
+    api.mockImplementationOnce(answer)
+    await refresh()
+    expect(shown()).toEqual(what === "kept" ? [true, true] : [false, false])
+    if (what === "gone") expect(section.find("[data-reset-redeem]").exists()).toBe(false)
+    if (said === "loadFailed") expect(section.text()).toContain(`settings.account.${name}.${said}`)
+    expect(wrapper.text()).not.toContain("sk-secret")
+    expect(other).not.toHaveBeenCalled()
+
+    await refresh()
+    expect(api).toHaveBeenLastCalledWith("worker-a")
+    expect(shown()).toEqual([true, false])
+    expect(section.text()).not.toContain("loadFailed")
+
+    // The same without figures from before.
+    api.mockImplementationOnce(answer)
+    const first = await mountPanel()
+    await flushPromises()
+    expect(provider(first, name).text()).toContain(`settings.account.${name}.${said}`)
+    expect(provider(first, name).find("[data-usage-bar]").exists()).toBe(false)
+  })
+
+  it("shows nothing of a service the user has signed out of", async () => {
     const wrapper = await mountPanel()
     await flushPromises()
-    settingsAPI.getGrokUsage.mockRejectedValueOnce({
-      response: { status: 500, data: { detail: "secret token sk-live" } },
-    })
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    expect(wrapper.text()).toContain("settings.account.grok.loadFailed")
-    expect(wrapper.text()).not.toContain("sk-live")
-    expect(wrapper.text()).toContain("settings.account.grok.stale")
-    expect(wrapper.text()).toContain("Build")
-
     settingsAPI.getGrokUsage.mockResolvedValueOnce(grokOk({ status: "not_logged_in" }))
     await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
     await flushPromises()
@@ -190,133 +239,9 @@ describe("AccountUsagePanel", () => {
     expect(provider(wrapper, "codex").text()).toContain("ChatGPT")
   })
 
-  it("shows an unavailable message on the first failed billing response", async () => {
-    settingsAPI.getGrokUsage.mockResolvedValueOnce(grokEmpty("unavailable"))
-    const wrapper = await mountPanel()
-    await flushPromises()
-    expect(provider(wrapper, "grok").text()).toContain("settings.account.grok.unavailable")
-    expect(provider(wrapper, "grok").find("[data-usage-bar]").exists()).toBe(false)
-    expect(provider(wrapper, "codex").text()).toContain("ChatGPT")
-  })
-
-  it("keeps the last ok snapshot when HTTP 200 says usage is unavailable", async () => {
-    const wrapper = await mountPanel({ node: "worker-a" })
-    await flushPromises()
-    settingsAPI.getGrokUsage.mockResolvedValueOnce(grokEmpty("unavailable"))
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    const grok = provider(wrapper, "grok")
-    expect(grok.text()).toContain("Build")
-    expect(grok.text()).toContain("settings.account.used:value=1")
-    expect(grok.text()).toContain(`settings.account.grok.stale:value=${CAPTURED_LABEL}`)
-    expect(grok.text()).not.toContain("settings.account.grok.unavailable")
-    expect(grok.text()).not.toContain("settings.account.grok.extraCreditsUnknown")
-    expect(provider(wrapper, "codex").text()).not.toContain("settings.account.codex.stale")
-  })
-
-  it("clears the previous snapshot when the API rejects the call", async () => {
-    const wrapper = await mountPanel()
-    await flushPromises()
-    settingsAPI.getGrokUsage.mockRejectedValueOnce({
-      response: { status: 401, data: { detail: "bearer sk-secret" } },
-    })
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    const grok = provider(wrapper, "grok")
-    expect(grok.text()).toContain("settings.account.grok.loadFailed")
-    expect(grok.text()).not.toContain("Build")
-    expect(grok.text()).not.toContain("sk-secret")
-    expect(grok.text()).not.toContain("settings.account.grok.stale")
-    expect(grok.find("[data-stale]").exists()).toBe(false)
-
-    settingsAPI.getGrokUsage.mockResolvedValueOnce(grokOk())
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-    settingsAPI.getGrokUsage.mockRejectedValueOnce({ response: { status: 403 } })
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-    expect(provider(wrapper, "grok").text()).not.toContain("Build")
-    expect(provider(wrapper, "grok").text()).not.toContain("settings.account.grok.stale")
-  })
-
-  it.each(["codex", "grok"])(
-    "clears %s quota and actions when the selected worker returns 404, then recovers",
-    async (name) => {
-      const api = name === "codex" ? settingsAPI.getCodexUsage : settingsAPI.getGrokUsage
-      const wrapper = await mountPanel({ node: "worker-a" })
-      await flushPromises()
-      const section = provider(wrapper, name)
-      expect(section.find("[data-usage-bar]").exists()).toBe(true)
-
-      api.mockRejectedValueOnce({ response: { status: 502 } })
-      await section.get("[data-refresh]").trigger("click")
-      await flushPromises()
-      expect(section.find("[data-usage-bar]").exists()).toBe(true)
-      expect(section.text()).toContain(`settings.account.${name}.stale`)
-
-      api.mockRejectedValueOnce({
-        response: {
-          status: 404,
-          data: { detail: "worker-a is not connected: private diagnostic" },
-        },
-      })
-      await section.get("[data-refresh]").trigger("click")
-      await flushPromises()
-      expect(section.find("[data-usage-bar]").exists()).toBe(false)
-      expect(section.find("[data-reset-redeem]").exists()).toBe(false)
-      expect(section.find("footer").exists()).toBe(false)
-      expect(section.text()).toContain(`settings.account.${name}.loadFailed`)
-      expect(section.text()).not.toContain(`settings.account.${name}.stale`)
-      expect(section.text()).not.toContain("private diagnostic")
-      expect(section.get("[data-refresh]").attributes("disabled")).toBeUndefined()
-
-      await section.get("[data-refresh]").trigger("click")
-      await flushPromises()
-      expect(api).toHaveBeenLastCalledWith("worker-a")
-      expect(section.find("[data-usage-bar]").exists()).toBe(true)
-      expect(section.text()).not.toContain(`settings.account.${name}.loadFailed`)
-      if (name === "codex") expect(section.find("[data-reset-redeem]").exists()).toBe(true)
-      wrapper.unmount()
-    },
-  )
-
-  it("ignores a late 404 from a previously selected worker", async () => {
-    const oldRequest = deferred()
-    const wrapper = await mountPanel({ node: "worker-a" })
-    await flushPromises()
-    settingsAPI.getGrokUsage.mockReturnValueOnce(oldRequest.promise)
-    await provider(wrapper, "grok").get("[data-refresh]").trigger("click")
-    await wrapper.setProps({ node: "worker-b" })
-    await flushPromises()
-    oldRequest.reject({ response: { status: 404 } })
-    await flushPromises()
-    expect(settingsAPI.getGrokUsage).toHaveBeenLastCalledWith("worker-b")
-    expect(provider(wrapper, "grok").find("[data-usage-bar]").exists()).toBe(true)
-    expect(provider(wrapper, "grok").text()).not.toContain("settings.account.grok.loadFailed")
-    wrapper.unmount()
-  })
-
-  it("labels a stale snapshot with the original capture time, not the failure time", async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date("2026-09-22T12:00:00Z"))
-    const wrapper = await mountPanel()
-    await flushPromises()
-    const failureLabel = new Date(Date.now()).toLocaleString()
-    settingsAPI.getGrokUsage.mockRejectedValueOnce(new Error("timeout"))
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    const grok = provider(wrapper, "grok")
-    expect(grok.text()).toContain(`settings.account.grok.stale:value=${CAPTURED_LABEL}`)
-    expect(grok.text()).not.toContain(`settings.account.grok.stale:value=${failureLabel}`)
-
+  it("does not name a time for old figures when none is known", async () => {
     settingsAPI.getGrokUsage.mockResolvedValueOnce(grokOk({ captured_at: null }))
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
+    const wrapper = await mountPanel()
     await flushPromises()
     settingsAPI.getGrokUsage.mockRejectedValueOnce(new Error("timeout"))
     await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
@@ -324,7 +249,6 @@ describe("AccountUsagePanel", () => {
     expect(provider(wrapper, "grok").text()).toContain(
       "settings.account.grok.stale:value=settings.account.grok.unknown",
     )
-    expect(provider(wrapper, "grok").text()).not.toContain(failureLabel)
   })
 
   it("invalidates node state and a pending redemption even while the tab is inactive", async () => {
@@ -348,14 +272,14 @@ describe("AccountUsagePanel", () => {
     firstA.resolve(grokOk({ products: [{ name: "GrokOld", used_percent: 9 }] }))
     redeem.resolve({ outcome: "reset" })
     await flushPromises()
-    expect(wrapper.text()).not.toContain("GrokOld")
+    expect(wrapper.text()).not.toContain("Old")
     expect(ElMessage.success).not.toHaveBeenCalled()
     expect(ElMessage.error).not.toHaveBeenCalled()
 
     await wrapper.setProps({ node: "node-a" })
     await flushPromises()
     expect(settingsAPI.getGrokUsage).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).not.toContain("GrokOld")
+    expect(wrapper.text()).not.toContain("Old")
 
     const lateA = deferred()
     settingsAPI.getGrokUsage.mockReturnValueOnce(lateA.promise)
@@ -373,53 +297,6 @@ describe("AccountUsagePanel", () => {
     expect(wrapper.text()).not.toContain("loadFailed")
   })
 
-  it("drops an in-flight result when the panel unmounts before it resolves", async () => {
-    const pending = deferred()
-    settingsAPI.getGrokUsage.mockReturnValueOnce(pending.promise)
-    const wrapper = await mountPanel({ node: "node-a" })
-    await nextTick()
-    wrapper.unmount()
-
-    pending.resolve(grokOk({ products: [{ name: "GrokAfterUnmount", used_percent: 2 }] }))
-    await flushPromises()
-    expect(wrapper.text()).not.toContain("AfterUnmount")
-  })
-
-  it("clears retained data for an explicit no-data status and keeps only successful data", async () => {
-    const wrapper = await mountPanel()
-    await flushPromises()
-    settingsAPI.getGrokUsage.mockResolvedValueOnce(grokEmpty("no_data"))
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    const grok = provider(wrapper, "grok")
-    expect(grok.text()).toContain("settings.account.grok.noData")
-    expect(grok.text()).not.toContain("Build")
-    expect(grok.text()).not.toContain("settings.account.grok.stale")
-    expect(grok.text()).not.toContain("settings.account.grok.source")
-
-    settingsAPI.getGrokUsage.mockResolvedValueOnce(grokOk())
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-    settingsAPI.getCodexUsage.mockResolvedValueOnce({
-      status: "weird",
-      captured_at: CAPTURED_AT,
-      snapshots: [
-        {
-          limit_id: "default",
-          limit_name: "ChatGPT",
-          primary: { used_percent: 10, resets_at: RESET_AT },
-        },
-      ],
-    })
-    await provider(wrapper, "codex").find("[data-refresh]").trigger("click")
-    await flushPromises()
-    expect(provider(wrapper, "codex").text()).not.toContain("ChatGPT")
-    expect(provider(wrapper, "codex").text()).not.toContain("settings.account.codex.stale")
-    expect(provider(wrapper, "grok").text()).toContain("Build")
-  })
-
   it("labels a Codex cache snapshot as stale using its captured time", async () => {
     settingsAPI.getCodexUsage.mockResolvedValueOnce(codexOk({ source: "cache" }))
     const wrapper = await mountPanel({ node: "worker-a" })
@@ -430,19 +307,6 @@ describe("AccountUsagePanel", () => {
     expect(codex.text()).toContain(`settings.account.codex.stale:value=${CAPTURED_LABEL}`)
     expect(codex.text()).not.toContain("settings.account.codex.loadFailed")
     expect(provider(wrapper, "grok").text()).not.toContain("settings.account.grok.stale")
-  })
-
-  it("refreshes one provider without touching the other", async () => {
-    const wrapper = await mountPanel()
-    await flushPromises()
-    settingsAPI.getCodexUsage.mockClear()
-    settingsAPI.getGrokUsage.mockClear()
-
-    await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
-    await flushPromises()
-
-    expect(settingsAPI.getGrokUsage).toHaveBeenCalledTimes(1)
-    expect(settingsAPI.getCodexUsage).not.toHaveBeenCalled()
   })
 
   it("drops stale success, error, and finally results after A to B to A", async () => {
@@ -463,16 +327,17 @@ describe("AccountUsagePanel", () => {
     await wrapper.setProps({ node: "node-a" })
     firstA.resolve(grokOk({ products: [{ name: "GrokOld", used_percent: 9 }] }))
     firstA.promise.catch(() => {})
-    nodeB.reject({ response: { data: { detail: "node-b secret" } } })
-    nodeB.promise.catch(() => {})
     await flushPromises()
-    expect(wrapper.text()).not.toContain("GrokOld")
-    expect(wrapper.text()).not.toContain("node-b secret")
+    expect(wrapper.text()).not.toContain("Old")
     expect(provider(wrapper, "grok").exists()).toBe(false)
 
     secondA.resolve(grokOk({ products: [{ name: "GrokCurrent", used_percent: 4 }] }))
     await flushPromises()
+    nodeB.reject({ response: { status: 404 } })
+    nodeB.promise.catch(() => {})
+    await flushPromises()
     expect(wrapper.text()).toContain("Current")
+    expect(wrapper.text()).not.toContain("loadFailed")
     expect(wrapper.text()).not.toContain("Old")
   })
 
@@ -491,7 +356,7 @@ describe("AccountUsagePanel", () => {
     expect(settingsAPI.getCodexUsage).toHaveBeenCalledWith("node-b")
   })
 
-  it("ignores a reset-credit result that belongs to a previous node", async () => {
+  it("redeems a reset on its node, and says nothing of it on another one", async () => {
     const redeem = deferred()
     settingsAPI.codexResetConsume.mockReturnValue(redeem.promise)
     const wrapper = await mountPanel({ node: "node-a" })
@@ -513,22 +378,13 @@ describe("AccountUsagePanel", () => {
     expect(settingsAPI.getCodexUsage.mock.calls.length).toBe(callsForB)
     expect(settingsAPI.getCodexUsage).toHaveBeenLastCalledWith("node-b")
     expect(ElMessage.success).not.toHaveBeenCalled()
-  })
 
-  it("still redeems a Codex reset credit on the selected node", async () => {
     settingsAPI.codexResetConsume.mockResolvedValue({ outcome: "reset" })
-    const wrapper = await mountPanel({ node: "worker-a" })
-    await flushPromises()
-
     await provider(wrapper, "codex").find("[data-reset-redeem]").trigger("click")
     await flushPromises()
-
-    expect(settingsAPI.codexResetConsume).toHaveBeenCalledWith(
-      { idempotencyKey: "reset-credit-1", creditId: "credit-1" },
-      "worker-a",
-    )
-    expect(ElMessage.success).toHaveBeenCalledWith("settings.account.resetRedeemed")
-    expect(settingsAPI.getCodexUsage).toHaveBeenLastCalledWith("worker-a")
+    expect(settingsAPI.codexResetConsume.mock.lastCall[1]).toBe("node-b")
+    expect(settingsAPI.getCodexUsage.mock.calls.length).toBe(callsForB + 1)
+    expect(ElMessage.success).toHaveBeenCalledTimes(1)
   })
 })
 

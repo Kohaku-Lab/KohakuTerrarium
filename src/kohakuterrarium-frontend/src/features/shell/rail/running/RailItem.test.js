@@ -42,6 +42,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it.each([
+  [0, "chat"],
+  [1, "inspector"],
+])("its button %i opens the tab of the %s, and closes it again", async (which, surface) => {
+  useConversationsStore().rows = [liveInstance]
+  wrapper = mount(RailItem, { props: { instance: liveInstance } })
+  const opened = () => !!useTabsStore().surfaceTabsForTarget("graph-1")[surface]
+  for (const now of [true, false]) {
+    await wrapper.findAll(".rail-item__surface")[which].trigger("click")
+    await flushPromises()
+    expect(opened()).toBe(now)
+  }
+})
+
 describe("RailItem endConversation", () => {
   it("renames a live saved title and disables unsaved rename", async () => {
     vi.spyOn(sessionAPI, "setTitle").mockResolvedValue({})

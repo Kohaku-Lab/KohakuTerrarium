@@ -1,10 +1,34 @@
 import { mount } from "@vue/test-utils"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { KeepAlive, computed, defineComponent, h, nextTick, reactive, ref } from "vue"
 
 import { createSessionV2 } from "@/features/session/model/sessionContext"
 
 import { useTranscriptViewport } from "./useTranscriptViewport"
+
+// Frames come one after the other without waiting, and the clock moves on with them.
+let clock, waiting, cancelled
+beforeEach(() => {
+  ;[clock, waiting, cancelled] = [performance.now(), [], new Set()]
+  let last = 0
+  vi.spyOn(performance, "now").mockImplementation(() => clock)
+  const draw = () => {
+    const due = waiting
+    waiting = []
+    clock += 16
+    for (const [id, callback] of due) if (!cancelled.has(id)) callback(clock)
+  }
+  vi.stubGlobal("requestAnimationFrame", (callback) => {
+    if (!waiting.length) setImmediate(draw)
+    waiting.push([++last, callback])
+    return last
+  })
+  vi.stubGlobal("cancelAnimationFrame", (id) => cancelled.add(id))
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 const settle = async () => {

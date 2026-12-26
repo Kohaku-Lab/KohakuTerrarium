@@ -14,7 +14,6 @@ import { ElMessage } from "element-plus"
 
 import MachineNotice from "./MachineNotice.vue"
 import { momentLabel } from "@/state/machines/useMachineTexts"
-import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"

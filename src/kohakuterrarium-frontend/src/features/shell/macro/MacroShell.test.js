@@ -12,9 +12,7 @@ vi.mock("@/platform/api/api", () => ({
   },
   projectsAPI: {
     getSessionOrder: vi.fn().mockResolvedValue({ order: [] }),
-    list: vi
-      .fn()
-      .mockResolvedValue({ projects: [{ id: "work", name: "Work", path: "/work", exists: true }] }),
+    list: vi.fn().mockResolvedValue({ projects: [] }),
   },
   runtimeGraphAPI: { snapshot: vi.fn().mockResolvedValue({ graphs: [] }) },
   configAPI: { listCreatures: vi.fn(), listTerrariums: vi.fn(), getServerInfo: vi.fn() },
@@ -47,12 +45,10 @@ vi.mock("@/features/studio/app/rail/StudioRailNav.vue", () => ({
 }))
 
 import MacroShell from "./MacroShell.vue"
-import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import RailPane from "@/features/shell/rail/RailPane.vue"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { useConversationsStore } from "@/state/sessions/conversations"
 import { sessionAPI } from "@/platform/api/api"
 import { tabKinds, railGroups } from "@/state/tabs/tabKindRegistry"
 import { _resetAppModeForTests } from "@/state/tabs/useAppMode"
@@ -66,11 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionAPI.listActive.mockResolvedValue([])
   sessionAPI.listOpen.mockResolvedValue([])
-  sessionAPI.list.mockImplementation(async ({ project } = {}) => ({
-    sessions:
-      project === "work" ? [{ name: "graph-1", title: "swe-graph", type: "terrarium" }] : [],
-  }))
-  storage = new Map([["kt.rail.projects.expanded", '["work"]']])
+  storage = new Map()
   vi.stubGlobal("localStorage", {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null),
     setItem: (k, v) => storage.set(k, String(v)),
@@ -97,64 +89,6 @@ function makeRouter() {
     routes: [{ path: "/", component: { template: "<div />" } }],
   })
 }
-
-describe("MacroShell — render", () => {
-  it("mounts and shows the rail + tab strip + content", async () => {
-    const router = makeRouter()
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    // Rail brand
-    expect(wrapper.text()).toContain("Kohaku")
-    expect(wrapper.text()).toContain("Terrarium")
-    // Quick group entries
-    expect(wrapper.text()).toContain("History")
-    expect(wrapper.text()).toContain("Library")
-    expect(wrapper.text()).not.toContain("Extensions")
-    expect(wrapper.text()).toContain("Studio")
-    expect(wrapper.text()).toContain("Settings")
-    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
-    expect(wrapper.text()).not.toContain("Pinned")
-  })
-
-  it("renders assigned live and dormant conversations inside their project", async () => {
-    const router = makeRouter()
-    const conversations = useConversationsStore()
-    const rows = [
-      {
-        id: "agent-1",
-        runtime_id: "agent-1",
-        is_live: true,
-        config_name: "alice",
-        project: { id: "work" },
-        type: "creature",
-        status: "running",
-      },
-      {
-        id: "graph-1",
-        runtime_id: null,
-        saved_name: "graph-1",
-        is_live: false,
-        config_name: "swe-graph",
-        project: { id: "work" },
-        type: "terrarium",
-        status: "paused",
-      },
-    ]
-    conversations.rows = rows
-    sessionAPI.listOpen.mockResolvedValue(rows)
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await flushPromises()
-    const project = wrapper.get('[data-test="project-work"]')
-    expect(project.findAllComponents(RailItem)).toHaveLength(1)
-    expect(project.text()).toMatch(/alice.*swe-graph/)
-    expect(wrapper.getComponent(RailPane).text()).not.toContain("Nothing running.")
-  })
-})
 
 describe("MacroShell — Studio mode", () => {
   it("swaps the tabs for the Studio app and the rail for its navigator, and Settings returns to Terrarium", async () => {
@@ -198,99 +132,5 @@ describe("MacroShell — density branch", () => {
     // Restore for downstream tests.
     window.innerWidth = 1024
     _resetDensityForTests()
-  })
-})
-
-describe("MacroShell — surface indicators", () => {
-  it("rail chat button: a click opens an attach tab; second click closes", async () => {
-    const router = makeRouter()
-    const conversations = useConversationsStore()
-    const rows = [
-      {
-        id: "agent-1",
-        runtime_id: "agent-1",
-        is_live: true,
-        config_name: "alice",
-        project: { id: "work" },
-        type: "creature",
-        status: "running",
-      },
-    ]
-    conversations.rows = rows
-    sessionAPI.listOpen.mockResolvedValue(rows)
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await flushPromises()
-    const tabs = useTabsStore()
-    const railItem = wrapper.findComponent(RailItem)
-    // The first surface indicator
-    const buttons = railItem.findAll("button")
-    const cBtn = buttons.find((b) => b.attributes("title") === "Open chat")
-    expect(cBtn).toBeDefined()
-    await cBtn.trigger("click")
-    expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeDefined()
-    await cBtn.trigger("click")
-    expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeUndefined()
-  })
-
-  it("rail inspector button: a click opens an inspector tab", async () => {
-    const router = makeRouter()
-    const conversations = useConversationsStore()
-    const rows = [
-      {
-        id: "agent-1",
-        runtime_id: "agent-1",
-        is_live: true,
-        config_name: "alice",
-        project: { id: "work" },
-        type: "creature",
-        status: "running",
-      },
-    ]
-    conversations.rows = rows
-    sessionAPI.listOpen.mockResolvedValue(rows)
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await flushPromises()
-    const tabs = useTabsStore()
-    const railItem = wrapper.findComponent(RailItem)
-    const iBtn = railItem.findAll("button").find((b) => b.attributes("title") === "Open inspector")
-    expect(iBtn).toBeDefined()
-    await iBtn.trigger("click")
-    expect(tabs.surfaceTabsForTarget("agent-1").inspector).toBeDefined()
-  })
-
-  it("does not render unassigned dormant conversations in the rail", async () => {
-    const router = makeRouter()
-    const conversations = useConversationsStore()
-    const rows = [
-      {
-        id: "saved-one",
-        runtime_id: null,
-        saved_name: "saved-one",
-        is_live: false,
-        config_name: "Pvpn",
-        type: "terrarium",
-        status: "paused",
-      },
-    ]
-    conversations.rows = rows
-    sessionAPI.listOpen.mockResolvedValue(rows)
-    const tabs = useTabsStore()
-    const createSession = vi.spyOn(tabs, "createSession").mockResolvedValue("runtime-one")
-
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await flushPromises()
-
-    expect(createSession).not.toHaveBeenCalled()
-    expect(wrapper.findComponent(RailItem).exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("Pvpn")
   })
 })

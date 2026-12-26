@@ -6,7 +6,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { computed, defineComponent, h, nextTick, reactive, ref } from "vue"
+import { computed, defineComponent, h, reactive, ref } from "vue"
 
 const density = ref("regular")
 vi.mock("@/platform/device/useDensity", () => ({

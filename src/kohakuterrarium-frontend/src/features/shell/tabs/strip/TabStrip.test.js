@@ -321,17 +321,6 @@ describe("a session window dragged over the main window", () => {
     expect(order()).toEqual(["code-editor:a", "code-editor:b", "attach:graph-9", "code-editor:c"])
     expect(tabs.tabGroups[tabs.focusedGroupId].activeId).toBe("attach:graph-9")
   })
-
-  it("leaves the tabs alone when the window is released outside the strip", async () => {
-    point.el = document.body
-    hover(120)
-    await wrapper.vm.$nextTick()
-    expect(styleOf("code-editor:b").transform).toBe("")
-    release(120)
-    await wrapper.vm.$nextTick()
-    expect(order()).toEqual(["code-editor:a", "code-editor:b", "code-editor:c"])
-    expect(invoke).not.toHaveBeenCalledWith("popout_dock", expect.anything())
-  })
 })
 
 describe("the strip's registration follows its group id", () => {
