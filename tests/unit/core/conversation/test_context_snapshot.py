@@ -30,30 +30,29 @@ def test_snapshot_is_detached_and_roundtrips_provider_fields():
     assert ContextSnapshot.from_dict(snapshot.to_dict()) == snapshot
 
 
-def test_pending_native_group_and_later_context_are_excluded():
+def _calls(conversation, text, *ids):
+    function = {"name": "bake", "arguments": "{}"}
+    calls = [{"id": one, "type": "function", "function": function} for one in ids]
+    conversation.append("assistant", text, tool_calls=calls)
+
+
+def test_a_call_that_runs_in_the_background_is_answered_and_an_open_one_is_not():
+    """A provider takes no call without a result right behind it."""
     conversation = Conversation()
     conversation.append("system", "system")
     conversation.append("user", "question")
-    conversation.append(
-        "assistant",
-        "dispatch",
-        tool_calls=[
-            {
-                "id": "fork-call",
-                "type": "function",
-                "function": {"name": "fork", "arguments": "{}"},
-            }
-        ],
-    )
-    message = conversation.append("tool", "pending", tool_call_id="fork-call")
-    message.metadata = {"tool_result_phase": "pending"}
+    _calls(conversation, "both", "slow", "quick")
+    running = conversation.append("tool", "runs", tool_call_id="slow")
+    running.metadata = {"tool_result_phase": "pending"}
+    conversation.append("tool", "result", tool_call_id="quick")
     conversation.append("user", "later")
-    snapshot = capture_context(conversation)
-    assert [message["content"] for message in snapshot.messages] == [
-        "system",
-        "question",
-    ]
-    assert len(conversation.get_messages()) == 5
+    before = len(conversation.get_messages())
+    _calls(conversation, "now", "running", "fork-call")
+    running = conversation.append("tool", "runs too", tool_call_id="running")
+    running.metadata = {"tool_result_phase": "pending"}
+    captured = capture_context(conversation).conversation()
+    assert captured.to_messages() == conversation.to_messages()[:before]
+    assert len(conversation.get_messages()) == before + 2
 
 
 def test_settled_tool_pairs_and_multimodal_references_survive():
