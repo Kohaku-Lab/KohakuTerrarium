@@ -184,6 +184,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert await ask("sessions.questions_since", name=sid) == {}
     await ask("sessions.decline_question", name=sid, question="gone")
+    answer = {"action": "submit", "values": {"text": "yes"}, "ts": 1.0}
+    late = await ask("sessions.answer_question", name=sid, question="gone", **answer)
+    assert late is False
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
