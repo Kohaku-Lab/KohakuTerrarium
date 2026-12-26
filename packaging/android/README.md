@@ -27,6 +27,7 @@ generated APK / AAB / Briefcase build outputs live under
 | `template/` | The Java of the app and the resources it needs: the WebView activity with what a WebView leaves to its app (choosing and saving files, Back, the colour of the bars), which KohakuTerrarium it shows (the one on the phone, or the page of a computer), the foreground service, the one that makes the phone a machine of a computer in a process of its own (`Member*.java`), what happens at the phone (`Happenings.java`, `ChargeJob.java`, `Tag*.java`), and `CodeHost` with `CodeService`: eight processes of their own for the code of the tool `python`, which the manifest names (`pyproject.toml`) and KT starts and ends (`utils/process/in_app`).  KohakuTerrarium outside of its page (notifications, sharing, home screen, quick settings) is there too: `template/README.md`.  `postcreate.py` copies them in. |
 | `libraries/` | The licences of the Java libraries of others, which the app shows. |
 | `trial.py` | Makes the app "KT 測試": an id, a name and a version code of its own, so that it stands beside an installed KT, and an icon on green instead of blue. |
+| `registration.py` | Makes the empty app that proves to Google who holds the key of a package name; see "CI". |
 | `device-checks.md` | What to try on a real phone before an APK is released. |
 
 ## Bumping a binary version
@@ -122,6 +123,17 @@ is installed only after the one on the phone is removed.
 
 ```bash
 gh workflow run android.yml --ref main -f trial=true
+```
+
+`.github/workflows/android-registration.yml` makes the APK that the Android Developer
+Console asks for when a package name is registered: an empty app, not KT, with that
+name, the snippet the console shows and the key of the release.  It is started by hand
+from `main` only, fails unless the name, the certificate and the snippet in the APK are
+right, and offers the APK for three days:
+
+```bash
+gh workflow run android-registration.yml --ref main \
+  -f package=com.kohaku.terrarium.kohakuterrarium -f snippet=THE_SNIPPET
 ```
 
 A separate fast `validate-manifest` job runs the fetcher's unit

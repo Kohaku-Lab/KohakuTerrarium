@@ -44,6 +44,7 @@ kt.__version__    # the version of KT
 模組：`kohakuterrarium.errors`。框架在程式化介面上拋出的每個錯誤都繼承自 `KTError`，所以一個 `except` 就能全部接住。許多子類別同時也繼承同一種失敗過去拋出的內建例外 (`FileNotFoundError` / `ValueError` / `TimeoutError`)，既有的 `except` 寫法不用改。
 
 - `KTError`：所有 KohakuTerrarium 錯誤的基底類別。
+- `InstallNotWholeError(KTError, ImportError)`：KT 需要的函式庫缺少或版本不合；訊息會寫出是哪一個，以及修復安裝的指令。從 `kohakuterrarium` 本身取用名稱時（`from kohakuterrarium import Agent`）才會拋出。
 - 設定：
   - `ConfigError(KTError, ValueError)`：agent / 生態瓶設定內容無效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：設定路徑或 `@pkg` 參照找不到。

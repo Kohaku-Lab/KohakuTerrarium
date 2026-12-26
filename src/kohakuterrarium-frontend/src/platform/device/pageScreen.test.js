@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** What is written for the screen is measured by the page, which the user may have made larger. */
 
 import { readdirSync, readFileSync } from "node:fs"

@@ -620,8 +620,10 @@ class TestServingIntegration:
         # Occupy a port so find_free_port has to skip past it.
         host = "127.0.0.1"
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupied:
-            occupied.bind((host, 0))
-            busy_port = occupied.getsockname()[1]
+            # Below the ports that a system gives to connections by itself, and beside
+            # those of the same test in another process.
+            busy_port = find_free_port(start=20000 + os.getpid() % 9000, host=host)
+            occupied.bind((host, busy_port))
 
             # Asked to start at the busy port -> it returns a *different*,
             # bindable port (and it is genuinely bindable).

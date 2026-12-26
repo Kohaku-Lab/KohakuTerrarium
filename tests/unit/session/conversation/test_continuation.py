@@ -695,7 +695,9 @@ async def test_same_branch_paused_input_runs_after_resume(
             ("assistant", "A2"),
             ("user", "queued-same"),
         ]
-        assert ("assistant", "queued") in _non_system(agent)
+        await wait_until(
+            lambda: ("assistant", "queued") in _non_system(agent), what="the answer"
+        )
         assert reads == []
     finally:
         await engine.__aexit__(None, None, None)

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.launcher.paths import package_releases_dir
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.install.checkout import asks_anew
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     disable_stderr_logging,
@@ -19,6 +20,7 @@ from kohakuterrarium.utils.logging import (
 )
 
 explained = deferred("kohakuterrarium.utils.install.trouble:explained")
+outdated_lines = deferred("kohakuterrarium.utils.install.trouble:outdated_lines")
 translated = deferred("kohakuterrarium.core.config.words:translated")
 note_start = deferred("kohakuterrarium.launcher.keeping:note_start")
 tidy = deferred("kohakuterrarium.launcher.keeping:tidy")
@@ -29,6 +31,11 @@ leave_older_copies = deferred(
 logger = get_logger(__name__)
 
 
+def _tell(lines: list[str]) -> None:
+    configure_utf8_stdio(log=False)
+    print("\n".join(lines), file=sys.stderr)
+
+
 def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
     """``command``, saying in sentences when it cannot run for an install not whole, or
     for a user without a home folder."""
@@ -36,6 +43,8 @@ def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
     @functools.wraps(command, updated=())
     def run(*args, **kwargs) -> int:
         try:
+            if asks_anew() and (lines := outdated_lines()):
+                _tell(lines)
             return command(*args, **kwargs)
         except NoHomeError as error:
             print(translated(str(error)), file=sys.stderr)
@@ -45,8 +54,7 @@ def told_of_install(command: Callable[..., int]) -> Callable[..., int]:
                 raise
             disable_stderr_logging()
             logger.info("the install is not whole", error=str(error), exc_info=True)
-            configure_utf8_stdio(log=False)
-            print("\n".join(lines), file=sys.stderr)
+            _tell(lines)
             return 1
 
     return run

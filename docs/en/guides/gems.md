@@ -61,6 +61,8 @@ picture; what it does, its rhythm with what that uses in a month, and its model;
 Everything else is in its settings and has a value that works. Where KT knows no project
 yet, give it a folder to begin with.
 
+What it is for is also the place for its character: who it is and how it speaks.
+
 It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
 says what it found and what comes next. What you write into its list, it begins within a
 minute or two. An entry of the diary opens to what that wake took: minutes, money where the
@@ -440,6 +442,16 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. It is told at each wake which ones you have not opened, so that it does not tell them again. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
+
+## When you change it
+
+- **A new name** goes to its conversation and its creature too, and the sessions it started
+  show it.
+- **The creature it is made of** is KT's own or the one you chose. When that one gets other
+  tools or another prompt, by an update of KT or by you in Studio, your Gems takes them over by
+  itself: when KT starts, or when it wakes after an hour's pause. What you chose for it stays:
+  name, picture, model, what it is for, the tools and plugins you switched, its conversation and
+  its notes. When the files of the creature cannot be used, it goes on as it was and tells you why.
 
 ## Where it is kept
 

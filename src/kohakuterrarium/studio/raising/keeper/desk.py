@@ -13,7 +13,7 @@ from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.studio.editors.creature_files import own_files
 from kohakuterrarium.studio.manage.know import guide
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.raising.keeper.offers import offers
 from kohakuterrarium.studio.raising.needs import needs_of
 from kohakuterrarium.studio.raising.record import ONE_AGAIN

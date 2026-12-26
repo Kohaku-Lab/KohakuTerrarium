@@ -1,11 +1,14 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, expect, it, vi } from "vitest"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import api from "@/platform/api/api"
 import { readRefusal, toPairing, unansweredFrom } from "./refusals"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(["de", "ko"].map(loadLocale)))
 
 const refusal = (error) => ({ response: { data: { detail: { error, message: "raw" } } } })
 

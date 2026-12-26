@@ -20,6 +20,7 @@ from kohakuterrarium.session.pearls.deletion import (
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import once_closed
 from kohakuterrarium.studio.sessions.deleting import is_connected, mirror_of
 from kohakuterrarium.studio.sessions.summary.edit import reindex
 from kohakuterrarium.utils.logging import get_logger
@@ -123,7 +124,7 @@ async def writer_of(
         finally:
             mirror.release(mirrored[0])
         return
-    store = await asyncio.to_thread(SessionStore, path, writer_lock=True)
+    store = await once_closed(SessionStore, path, writer_lock=True)
     try:
         yield store
     finally:

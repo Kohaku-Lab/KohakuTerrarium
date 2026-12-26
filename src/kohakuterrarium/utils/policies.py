@@ -2,12 +2,36 @@
 
 ``ToolContext.runtime_services["network_policy"]`` and ``["write_policy"]``
 satisfy these; consumers depend on them rather than on a sandbox class.
+``switched_at`` says where the user changes what a sandbox refuses.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
+
+# Why a sandbox refuses a host.
+NETWORK_DENIED = "network access denied"
+HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
+NOT_LISTED = "not allowlisted"
+
+# What the page calls the options of the sandbox plugin that refuse something.
+SWITCHES = {
+    "network": "Network access",
+    "network_allowlist": "Allowed hosts",
+    "host_api": "Reach KT itself",
+    "fs_read": "File reading",
+    "fs_write": "File writing",
+    "fs_deny": "Blocked paths",
+    "syscall": "Running commands",
+    "os_enforce": "OS write isolation",
+    "blocked_tools": "Blocked tools",
+}
+_NETWORK = {
+    NETWORK_DENIED: "network",
+    NOT_LISTED: "network_allowlist",
+    HOST_API_DENIED: "host_api",
+}
 
 
 @dataclass(frozen=True)
@@ -76,3 +100,19 @@ class WritePolicy(Protocol):
 
     def check(self, path: str | Path) -> str | None:
         """``None`` to allow writing ``path``, or why it is refused."""
+
+
+def switched_at(option: str) -> str:
+    """The sentence that follows a refusal by ``option`` of the sandbox plugin."""
+    return (
+        " The sandbox plugin refuses it. The user can change that for this session: its "
+        f'tab Settings, Tools & Plugins, Plugins, sandbox, "{SWITCHES[option]}" '
+        f"(option {option})."
+    )
+
+
+def host_switched_at(reason: str) -> str:
+    """The same for the ``reason`` why a host is refused; empty for one of others."""
+    found = (option for said, option in _NETWORK.items() if said in reason)
+    option = next(found, "")
+    return switched_at(option) if option else ""

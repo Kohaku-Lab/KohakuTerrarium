@@ -50,7 +50,7 @@ from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.wording.sentences import LANGUAGES, Table, speaker
 
 said_reason = deferred("kohakuterrarium.builtins.command_words.turn_error:said_reason")
-
+explained_text = deferred("kohakuterrarium.utils.install.trouble:explained_text")
 
 HELP: Table = (
     admin_help.WORDS
@@ -115,6 +115,8 @@ def reason(error: object) -> str:
     """Why a command did not work, in the language of the user where a table has it,
     and the package whose code raised it."""
     raised = error
+    if isinstance(error, ImportError) and (said := explained_text(error)):
+        return said
     if isinstance(error, OSError):
         error = computer_refusal(error) or error
     text = str(error)

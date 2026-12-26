@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.studio.node.attach.event_stream import is_shown
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.raising.sessions.growing import Growing
 from kohakuterrarium.studio.raising.sessions.place import KEEPER, TRIAL, Place, facts
 

@@ -862,13 +862,13 @@ class TestModulesIntegration:
             assert probed.output.startswith("probed https://ok.test/a")
             for name, key in (("net_probe", "target"), ("web_fetch", "url")):
                 refused = await run(name, {key: "https://evil.test/a"})
-                assert refused.error == (
+                assert refused.error.startswith(
                     f"SandboxViolation[network]: {name}: host 'evil.test' not "
                     "allowlisted (https://evil.test/a)"
                 )
             assert policy.check("evil.test", 443) == "host 'evil.test' not allowlisted"
             unparseable = await run("net_probe", {"target": "http://[::1"})
-            assert unparseable.error == (
+            assert unparseable.error.startswith(
                 "SandboxViolation[network]: net_probe: unparseable URL (http://[::1)"
             )
             mgr.set_plugin_options("sandbox", {"network": "deny"})

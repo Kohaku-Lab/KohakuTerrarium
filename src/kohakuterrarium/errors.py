@@ -21,6 +21,13 @@ class KTError(Exception):
     """Base class for every KohakuTerrarium error."""
 
 
+class InstallNotWholeError(KTError, ImportError):
+    """A library that KohakuTerrarium needs is missing or does not fit.
+
+    The message names it and the command that repairs the install.
+    """
+
+
 def error_text(exc: BaseException) -> str:
     """What an error says, for a person; ``str`` of a ``KeyError`` is its repr."""
     if type(exc).__str__ is KeyError.__str__ and len(exc.args) == 1:

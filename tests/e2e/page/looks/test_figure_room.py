@@ -215,6 +215,7 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
         figure.wait_for(timeout=SHOWN)
         page.evaluate(WATCH)
         seat = figure.locator(".edge-figure__seat")
+        taken = page.locator("[data-test=edge-figure].is-carried")
         text = page.get_by_text("Paragraph 29.")
         composer = page.locator("[data-test=v2-composer-area] textarea").last
 
@@ -224,12 +225,21 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
             return seat.bounding_box()["x"], text.bounding_box()["y"]
 
         def carry(to: float) -> None:
-            """Take her at the chest, and let her go with the middle of her at ``to``."""
-            box = seat.bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
-            page.mouse.move(x, y)
-            page.mouse.down()
-            page.mouse.move((x + to) / 2, y - 20, steps=5)
+            """Take her at the chest and carry the middle of her to ``to``.
+
+            She answers the pointer with a movement, and a hand that misses her in it
+            takes her again.
+            """
+            for _ in range(20):
+                box = seat.bounding_box()
+                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move((x + to) / 2, y - 20, steps=5)
+                page.wait_for_timeout(100)
+                if taken.count():
+                    break
+                page.mouse.up()
             page.mouse.move(to, y - 20, steps=5)
 
         home, line = place()

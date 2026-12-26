@@ -12,7 +12,7 @@ from kohakuterrarium.core.jobs.job import WAITS_FOR_USER
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
 from kohakuterrarium.looks import named, pick
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.studio.raising.compare import Pair
 from kohakuterrarium.studio.raising.faces import change_faces, records_of
 from kohakuterrarium.studio.raising.files import CreatureFiles, files_of

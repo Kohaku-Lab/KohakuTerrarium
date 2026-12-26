@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 import { V2_STRINGS, translate } from "./sessionTexts"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 const SOURCES = Object.entries({
   ...import.meta.glob(["/src/features/**/*.{vue,js}", "/src/state/**/*.js"], {

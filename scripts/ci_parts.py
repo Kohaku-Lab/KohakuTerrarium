@@ -19,6 +19,28 @@ def files_of(folders: list[Path], without: list[Path]) -> list[Path]:
     return sorted(file for file in found if not left_out & {file, *file.parents})
 
 
+def reads(file: Path, folders: list[str]) -> bool:
+    """Whether a test is about ``folders`` of the checkout.
+
+    It lies in a folder of that name, or it or a module beside it names a path that is
+    there, or one of the folders right behind a root.
+    """
+    if set(folders) & set(file.parts):
+        return True
+    names = "|".join(map(re.escape, folders))
+    root = re.compile(rf"""(?:ROOT|root|parents\[\d+\]\)?) ?/ ?["'](?:{names})["'/]""")
+    path = re.compile(rf"""["']((?:{names})/[^"'\n]*)["']""")
+    for one in (file, *file.parent.glob("*.py")):
+        if one != file and one.name.startswith("test_"):
+            continue
+        text = one.read_text("utf-8")
+        if root.search(text) or any(
+            Path(found).exists() for found in path.findall(text)
+        ):
+            return True
+    return False
+
+
 def weight(file: Path) -> int:
     factor = max(WEIGHTS.get(name, 1) for name in file.parts)
     return file.stat().st_size * factor
@@ -49,12 +71,20 @@ def main() -> None:
     parser.add_argument("folders", type=Path, nargs="+")
     parser.add_argument("--without", type=Path, nargs="+", default=[])
     parser.add_argument(
+        "--reading",
+        nargs="+",
+        metavar="FOLDER",
+        help="Only tests that read one of them.",
+    )
+    parser.add_argument(
         "--to", type=Path, required=True, help="The list; pytest reads it as @FILE."
     )
     args = parser.parse_args()
 
     number, count = args.part
     files = files_of(args.folders, args.without)
+    if args.reading:
+        files = [file for file in files if reads(file, args.reading)]
     mine = split(files, count)[number - 1]
     if not mine:
         parser.error(f"part {number} of {count} has none of the {len(files)} files")

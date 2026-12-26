@@ -194,7 +194,8 @@ room?.useComposer(box)
 onBeforeUnmount(() => room?.useComposer(null))
 /** What a queued message answers; one that this page did not send brings it from the server. */
 const answeredBy = (qm) => qm.quote || splitAnswered(qm.rawContent).quote
-const TOOL = "w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10"
+// The grey and the hover of the buttons beside it; in the dark one that is on is lighter under the pointer.
+const TOOL = "w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-[var(--kc-idle)] hover:text-[var(--kc-iolite)] dark:[&.is-on]:hover:text-iolite-light hover:bg-iolite/10"
 const hears = !!props.composer.writeSpoken
 const voice = hears && useVoiceInput({ place: props.composer.draftKey, names: props.composer.spokenOf, write: props.composer.writeSpoken })
 const talk = hears && useTalking(props)

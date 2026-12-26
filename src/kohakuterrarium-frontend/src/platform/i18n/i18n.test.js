@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
-import { messages } from "@/platform/i18n/locales"
+import { loadLocale, messages } from "@/platform/i18n/locales"
 
 import { translate, translateDescription, translateStarterText } from "./i18n"
+import { LANGUAGES } from "@/platform/i18n/languages"
+
+beforeAll(() => Promise.all(LANGUAGES.map(loadLocale)))
 
 describe("i18n helpers", () => {
   it("translates plain string keys", () => {

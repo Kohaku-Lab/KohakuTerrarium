@@ -14,24 +14,27 @@ from starlette.responses import Response
 from kohakuterrarium.api.auth.gates.caller import is_at_the_computer
 from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.auth.gates.page_mark import page_of
-from kohakuterrarium.studio.identity.ui_prefs import THIS_COMPUTER
+from kohakuterrarium.studio.identity.ui_prefs import at_this_computer
 
 COOKIE = "kt_browser"
 _SECONDS = 400 * 24 * 3600
 _VALUE = re.compile(r"[\w-]{22}", re.ASCII)
 
 
-def known_device(conn: HTTPConnection, answer: Response) -> tuple[str, ...]:
+def known_device(
+    conn: HTTPConnection, answer: Response, screen: str = "desktop"
+) -> tuple[str, ...]:
     """The names of the device, its own first; none for a page of another address.
 
     A browser is known by a cookie, which ``answer`` gives it for a long time from now;
-    the port of the address does not matter to it. One on this computer is this computer too.
+    the port of the address does not matter to it. One on this computer is this computer too,
+    apart by its ``screen``.
     """
     if (paired := device_of(conn.scope)) is not None:
         return (f"paired:{paired.id}",)
     if (page := page_of(conn.scope)) is not None:
         return (f"page:{page.id}",)
-    here = (THIS_COMPUTER,) if is_at_the_computer(conn) else ()
+    here = (at_this_computer(screen),) if is_at_the_computer(conn) else ()
     sent = conn.cookies.get(COOKIE, "")
     is_sent = _VALUE.fullmatch(sent) is not None
     host = conn.headers.get("host", "")

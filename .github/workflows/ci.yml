@@ -29,11 +29,13 @@ permissions:
   pull-requests: read
 
 jobs:
-  # One macOS test job on pull requests and main, all of them on the schedule;
-  # see scripts/ci_matrix.py.
+  # One macOS test job on pull requests and main, all of them on the schedule. What
+  # changes only the docs, the website or the drawings runs what reads them, and
+  # nothing of that for a push that is not the newest one; see scripts/ci_matrix.py.
   plan:
     runs-on: ubuntu-latest
     outputs:
+      runs: ${{ steps.matrix.outputs.runs }}
       tests: ${{ steps.matrix.outputs.tests }}
       shells: ${{ steps.matrix.outputs.shells }}
       site: ${{ steps.matrix.outputs.site }}
@@ -47,18 +49,36 @@ jobs:
         run: |
           gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" \
             --jq '.[].filename' > changed.txt || rm -f changed.txt
+      - name: List the files a push changes
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        # GitHub names at most 300 files; without the whole list everything runs.
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/compare/${BEFORE}...${GITHUB_SHA}" --jq '
+            if .status == "ahead" and (.files | length) < 300
+            then .files[] | .filename, .previous_filename // empty
+            else error("the files of this push are not known") end
+          ' > changed.txt || rm -f changed.txt
+          newest=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}" --jq .sha) || newest=""
+          if [ -n "${newest}" ] && [ "${newest}" != "${GITHUB_SHA}" ]; then
+            echo "SUPERSEDED=--superseded" >> "${GITHUB_ENV}"
+          fi
       - name: Choose the matrices
         id: matrix
         run: >-
           python3 scripts/ci_matrix.py
           --event "${GITHUB_EVENT_NAME}"
           ${{ inputs.mac && '--macos-only' || '' }}
+          ${SUPERSEDED:-}
           --changed-files changed.txt
           --github-output "${GITHUB_OUTPUT}"
 
   # Checks of the source that run nothing of KT. Each runs also after a failed one.
   guards:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs != 'nothing' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,8 +101,37 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/check_calls.py
 
+  # The tests that read the docs, the website or the drawings, for a commit that
+  # changes nothing else; in every other run they are among all tests.
+  docs-check:
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'docs' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: ./.github/actions/install-kt
+        with:
+          extras: dev,ktui
+      - name: Install kt-biome (the creatures of some pages come from it)
+        run: |
+          git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+      - name: Choose the test files that read them
+        run: >-
+          python scripts/ci_parts.py 1-of-1 tests/unit tests/integration tests/e2e/command
+          --reading docs site art
+          --to "${{ runner.temp }}/part.txt"
+      - run: pytest "@${{ runner.temp }}/part.txt" --tb=short --durations=15
+      - name: Bundle the documentation
+        if: ${{ !cancelled() }}
+        run: python scripts/bundle_docs.py
+
   test:
     needs: [plan]
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
     runs-on: ${{ startsWith(matrix.os, 'macos') && inputs.mac || matrix.os }}
     # Twice what the slowest one takes. A test that stands still ends before that
     # and says where (tests/helpers/system/standstill.py).
@@ -156,7 +205,8 @@ jobs:
           retention-days: 30
 
   test-browser:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
@@ -176,7 +226,8 @@ jobs:
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
 
   test-e2e:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
     # worker processes.
     name: test-e2e (${{ matrix.machines }}, ${{ matrix.part }})
@@ -257,6 +308,7 @@ jobs:
 
   desktop-shell:
     needs: [plan]
+    if: ${{ needs.plan.outputs.runs == 'everything' }}
     strategy:
       fail-fast: false
       matrix:
@@ -298,7 +350,8 @@ jobs:
           $run cargo test --features source-dev --locked
 
   frontend-check:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -353,7 +406,8 @@ jobs:
         run: test -f src/kohakuterrarium/web_dist/index.html
 
   vscode-extension-check:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -419,7 +473,8 @@ jobs:
           npm test
 
   package-check:
-    if: ${{ !inputs.mac }}
+    needs: [plan]
+    if: ${{ !inputs.mac && needs.plan.outputs.runs == 'everything' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

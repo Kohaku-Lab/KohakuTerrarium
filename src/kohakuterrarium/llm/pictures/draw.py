@@ -21,6 +21,7 @@ from kohakuterrarium.llm.pictures.order import (
 )
 from kohakuterrarium.llm.profiles.api_keys import usable_key
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.policies import host_switched_at
 
 # How many requests run beside each other for a model that draws one picture each.
 _AT_ONCE = 4
@@ -41,6 +42,7 @@ async def draw(
     """
     order, notes = fitted(order, choice.can, choice.name)
     if reason := refuses(_address(choice, endpoint)):
+        reason += host_switched_at(reason)
         raise PictureError(f"SandboxViolation[network]: image_gen: {reason}")
     if order.count <= choice.can.many:
         return [await _one(choice, order, refuses, endpoint)], notes
