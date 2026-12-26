@@ -63,6 +63,28 @@ describe("InvitePanel", () => {
     wrapper.unmount()
   })
 
+  it("keeps the text when a list that was asked for before comes after it", async () => {
+    const wrapper = await open()
+    let answer
+    guestsAPI.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    await vi.advanceTimersByTimeAsync(3000)
+    await by(wrapper, "invite-create").trigger("click")
+    answer({ guests: [], invitations: [] })
+    await flushPromises()
+    expect(by(wrapper, "invite-text").exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("makes the next one while the list is still asked for", async () => {
+    const wrapper = await open()
+    guestsAPI.list.mockReturnValue(new Promise(() => {}))
+    await by(wrapper, "invite-create").trigger("click")
+    await flushPromises()
+    await by(wrapper, "invite-create").trigger("click")
+    expect(guestsAPI.invite).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it("starts with the rights of a normal creature", async () => {
     const wrapper = await open()
     await by(wrapper, "invite-create").trigger("click")

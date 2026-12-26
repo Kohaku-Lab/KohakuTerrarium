@@ -21,6 +21,7 @@ from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.terrarium.multi_node.cluster import is_absent
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.deferred import deferred_module
 
 if TYPE_CHECKING:
@@ -68,9 +69,21 @@ class OpenSession:
     known_guests: tuple[str, ...] = ()
 
 
-async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
-    """Every live graph the service hosts."""
-    snapshot = await service.runtime_graph_snapshot()
+async def find_among_open(
+    service: "TerrariumService", pick: Callable[[list[OpenSession]], OpenSession | None]
+) -> OpenSession | None:
+    """What ``pick`` takes of the sessions that are open and have a creature.
+
+    Before it is said that there is none, machines that answer late are waited for.
+    """
+    found = pick(_with_residents(await service.runtime_graph_snapshot()))
+    if found is None and isinstance(service, MultiNodeTerrariumService):
+        now = await service.runtime_graph_snapshot(now=True)
+        found = pick(_with_residents(now))
+    return found
+
+
+def _with_residents(snapshot: dict[str, Any]) -> list[OpenSession]:
     found = []
     for graph in snapshot.get("graphs", []):
         creatures = [c for c in graph.get("creatures") or () if not is_absent(c)]
@@ -86,7 +99,7 @@ async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
                 known_guests=tuple(graph.get("known_guests") or ()),
             )
         )
-    return found
+    return [session for session in found if session.residents]
 
 
 class Inviter(NamedTuple):
@@ -98,7 +111,10 @@ class Inviter(NamedTuple):
 
 async def find_open(service: "TerrariumService", link: Link) -> OpenSession | None:
     """The live graph of the session ``link`` belongs to, if it is open."""
-    sessions = [s for s in await open_sessions(service) if s.residents]
+    return await find_among_open(service, lambda sessions: _place_of(link, sessions))
+
+
+def _place_of(link: Link, sessions: list[OpenSession]) -> OpenSession | None:
     for session in sessions:
         if any(g["creature_id"] == link.guest_id for g in session.guests):
             return session

@@ -569,7 +569,7 @@ async def _graphs_of(remote: Any) -> _Graphs:
 
 
 async def runtime_graph_snapshot_fanout(
-    service: "MultiNodeTerrariumService",
+    service: "MultiNodeTerrariumService", *, now: bool = False
 ) -> tuple[list[dict[str, Any]], int]:
     """Collect each worker's runtime-graph snapshot.
 
@@ -577,18 +577,28 @@ async def runtime_graph_snapshot_fanout(
     union of every worker's ``graphs`` list and ``version`` is the max
     reported version. Workers that are away or do not answer have their
     graphs in it as they were known last, see :func:`absent_graphs`; a late one has
-    them as it told them last.
+    them as it told them last. ``now`` is for who decides something: a late one is
+    waited for.
     """
     snaps: list[_Graphs] = []
-    silent: list[str] = []
-    answers = await ask_soon(
-        service,
-        [
-            (node_id, "runtime graph", partial(_graphs_of, svc))
+    if now:
+        behind = set(service._unanswered)
+        silent = [node_id for node_id in service._remotes if node_id in behind]
+        answers = await ask_each(
+            (node_id, _graphs_of(svc))
             for node_id, svc in service._remotes.items()
-        ],
-    )
-    behind = known_last(service)
+            if node_id not in behind
+        )
+    else:
+        silent = []
+        answers = await ask_soon(
+            service,
+            [
+                (node_id, "runtime graph", partial(_graphs_of, svc))
+                for node_id, svc in service._remotes.items()
+            ],
+        )
+        behind = known_last(service)
     for node_id, answer in answers:
         if isinstance(answer, BaseException) or node_id in behind:
             if not isinstance(answer, (NotYetError, _Graphs)):
