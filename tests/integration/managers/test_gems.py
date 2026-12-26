@@ -24,7 +24,11 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.llm.profiles.api_keys import (
+    list_api_keys,
+    save_api_key,
+    stored_key,
+)
 from kohakuterrarium.llm.profiles.resolve import save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.looks import own_looks
@@ -356,7 +360,9 @@ class TestGemsIntegration:
         change = folder / "changes" / "notes" / "plan.md"
         change.parent.mkdir(parents=True)
         change.write_text("better", encoding="utf-8")
+        assert any(name.startswith("chat:") for name in list_api_keys())
         await life.host.remove("Ruby")
+        assert not any(name.startswith("chat:") for name in list_api_keys())
         assert Path(kept).exists()
         assert [one.name for one in folder.iterdir()] == ["changes"]
         assert change.read_text(encoding="utf-8") == "better"
@@ -944,7 +950,7 @@ class TestGemsIntegration:
         await until(lambda: life.ruby.places.door.record.heard)
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))
-        assert "late one" in said[-1] and said[-1].startswith("[")
+        assert re.search(r"\[\w{3} \d\d:\d\d\] late one$", said[-1]), said[-1]
         assert _file_in_use(life).endswith(f"-v{FORMAT_VERSION}")
         texts = chat.texts("dm")
         assert texts.count("Ruby: Yes, once.") == 1
