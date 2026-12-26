@@ -236,7 +236,8 @@ export default {
     "phone.member.connected": "{name} としてつながっています。",
     "phone.member.tries": "つながっていません: {why}。自動でもう一度試します。",
     "phone.member.failed": "停止しました: {why}。オフにしてからオンにすると、もう一度試します。",
-    "phone.member.parted": "コンピューター側で切断されました。オフにしてからオンにすると、もう一度つながります。",
+    "phone.member.parted":
+      "コンピューター側で切断されました。オフにしてからオンにすると、もう一度つながります。",
     "phone.member.refused":
       "コンピューターから参加コードをもらえませんでした。オンにできるのは、そこの KT を管理している人だけです。",
     "phone.tag": "NFC タグに書き込む（実験的）",
@@ -370,7 +371,8 @@ export default {
     "phone.member.tries": "Nicht verbunden: {why}. Es wird von selbst wieder versucht.",
     "phone.member.failed":
       "Angehalten: {why}. Schalte es aus und wieder ein, um es noch einmal zu versuchen.",
-    "phone.member.parted": "Am Computer getrennt. Schalte es aus und wieder ein, um es wieder zu verbinden.",
+    "phone.member.parted":
+      "Am Computer getrennt. Schalte es aus und wieder ein, um es wieder zu verbinden.",
     "phone.member.refused":
       "Der Computer hat keinen Beitrittscode gegeben. Einschalten kann das nur, wer KT dort verwaltet.",
     "phone.tag": "NFC-Tag beschreiben (experimentell)",
