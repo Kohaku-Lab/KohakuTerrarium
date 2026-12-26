@@ -258,8 +258,9 @@ config is left out. See [Proposals](../guides/proposals.md).
 - Args: `title`, `text`, `show`, `options`, `wait`, `yes`, `then`, `ran`, `undo`,
   `until`, `id`, `close`, `folder`.
 
-**`memory`**: The creature's memory: named notes that return word for word
-after older messages are summarized. Every creature has it unless its config
+**`memory`**: The creature's memory: named notes that a summary of older
+messages does not change. About 2,000 tokens of them return by themselves after it, the others
+by their beginning, or by name and first line. Every creature has it unless its config
 says `memory: false`. `scratchpad` is its former name; a config that lists it
 gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
 `value`) on the same notes.

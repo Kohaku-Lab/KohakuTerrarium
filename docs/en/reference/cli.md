@@ -1107,7 +1107,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `remove <id>` | Remove a paired device and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
-| `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
+| `allow-public`, `refuse-public` | Let requests that come through a tunnel or under a public host name reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 

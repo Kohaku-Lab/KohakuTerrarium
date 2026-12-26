@@ -15,7 +15,7 @@ Drive 是让生物跨很多轮一直做下去、直到目标达成的一件事�
 /goal make every test in this folder pass
 ```
 
-它就会自己一轮接一轮地做，直到目标达成。按**停止**，它停到你下次发消息为止；用 `/goal pause`，它停到你让它继续为止。
+它就会自己一轮接一轮地做，直到它认为目标达成（[由谁决定](#什么时候算完成由策略说了算)）。按**停止**，它停到你下次发消息为止；用 `/goal pause`，它停到你让它继续为止。
 
 `/goal` 不用做任何设置：网页、桌面应用、ktui、`kt run` 和你自己写的 `Terrarium` 里都能直接用。它是搭在通用的 [Drive](../concepts/multi-agent/drive.md) 运行时上面的一层：`GoalPlugin`（`kohakuterrarium.terrarium.drive.goal_plugin`）负责添加命令，`GoalDriveRegistration`（`kohakuterrarium.terrarium.drive.goal`）负责添加名叫 `goal` 的这种 Drive。`/goal` 能做的事，用 Drive 工具和[编程接口](programmatic-drive.md)也都能做。
 
@@ -93,7 +93,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 `/goal` 永远以**已认证用户**的身份操作，绝不用插件或生物的身份。`TerrariumService` 和当前聚焦的生物，它从受信任的命令上下文里取。命令文字里写什么身份它都不认。它自己也不存任何状态：每次 `show` / `list` 读的都是 Drive 的实时状态。不带 id 的命令，作用于这只生物最近一个适用该命令的 Drive；要选别的就给 id。`/goal set` 一定新建一个 Drive，直接写一句话、不带动作也一样：`/goal make every test pass`。
 
-`/goal set` 默认 `autonomy=continue_when_ready`：生物自己一直做，直到目标达成。`autonomy=manual` 时，它现在做一轮，之后用 `/goal resume` 叫它做下一轮。`/goal list` 列出当前聚焦生物所在团队里所有还活着的带目标 Drive，连负责人一起列，所以交给别的生物的 Drive 也看得到。`/goal resume` 让暂停、等待或受阻的 Drive 重新跑起来，并给它一轮；对本来就在进行中的 manual Drive，就是单纯叫醒一次。带 id 时，已取消的 Drive 也能重新启动，原有内容都还在。已经有别的 Drive 活着时又新建一个，命令会把那些也报给你；每只生物同时进行的 Drive 数量由运行时限制，到上限时，命令会让你先暂停或取消一个。
+`/goal set` 默认 `autonomy=continue_when_ready`：生物自己一直做，直到它认为目标达成。`autonomy=manual` 时，它现在做一轮，之后用 `/goal resume` 叫它做下一轮。`/goal list` 列出当前聚焦生物所在团队里所有还活着的带目标 Drive，连负责人一起列，所以交给别的生物的 Drive 也看得到。`/goal resume` 让暂停、等待或受阻的 Drive 重新跑起来，并给它一轮；对本来就在进行中的 manual Drive，就是单纯叫醒一次。带 id 时，已取消的 Drive 也能重新启动，原有内容都还在。已经有别的 Drive 活着时又新建一个，命令会把那些也报给你；每只生物同时进行的 Drive 数量由运行时限制，到上限时，命令会让你先暂停或取消一个。
 
 这个命令只是个界面。它调用的 `TerrariumService` 方法，和 Python、HTTP、网页面板、通用 Drive 工具调用的是同一套，所以用 `/goal` 建的 Drive，跟用别的方式建的没有任何区别。
 

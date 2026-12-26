@@ -48,6 +48,10 @@ Let other machines join when:
 For everything else (single-user, single-machine), stay on
 `kt serve` / `kt web` / `kt app`; they're simpler.
 
+> **Not yet tried with two real computers.** It was tried between two containers with a router
+> between them: encrypted and not, slow, cut off for up to an hour, with a new address and with a
+> full disk.
+
 ## Let machines join, from the page
 
 Settings → **Machines** → **Let other machines join** opens an address where other

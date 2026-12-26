@@ -691,10 +691,15 @@ file read-only, so inspection never touches `status` or `last_active`.
 
 ### Keys and passwords in a session
 
-A session file does not hold the keys of its creatures, so it can be copied, exported
-or attached to a bug report. Where the settings of a creature have a key, a password,
-a login in an address, or a value of the `env` or `headers` of an MCP server, the file
-has the words `[kept out of this file]`. When the session is opened again:
+KT takes the secrets in the **settings** of the creatures out of a session file, and nothing
+else. Before you give a file away, or attach it to a bug report, read through the conversation:
+
+| Taken out | Still in the file |
+|---|---|
+| A key or password in the settings of a creature, a login in an address there, and the values of `env` and `headers` of an MCP server | Everything in the conversation: a key you pasted, what a command printed or a tool read from a file, messages, pictures and Pearls |
+
+In the place of what is taken out the file has the words `[kept out of this file]`. When the
+session is opened again:
 
 - a value that the config file of the creature gives is read from there, as it is now;
 - any other value, such as one that a program or the page gave, is taken from the
