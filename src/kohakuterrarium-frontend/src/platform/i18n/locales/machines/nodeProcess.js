@@ -52,6 +52,8 @@ export default {
     "node.newCode.now": "Now",
     "node.newCode.nowEnds":
       "“Now” does not wait: all of that ends, and a creature that was at work goes on afterwards.",
+    "node.newCode.program":
+      "{name} runs for as long as its creature is open, and may be keeping something in its memory. Press “Now” when you no longer need that.",
     "node.loss.more": "{n} more",
     "node.loss.turn": "the work of {creature}",
     "node.loss.command": "the background work of {creature}",
@@ -59,7 +61,7 @@ export default {
     "node.loss.line": "the command {name}",
     "node.loss.browser": "the browser of {creature}",
     "node.loss.computer": "the open programs of {creature}",
-    "node.loss.mcp": "what the MCP server {name} keeps for {creature}",
+    "node.loss.mcp": "the program {name} that {creature} uses",
     "node.loss.plugin": "the plugin {name} of {creature}",
     "node.loss.unsaved": "the session of {creature}, which is not saved",
     "node.loss.time": "the timer of {creature} that is about to go off",
@@ -111,6 +113,8 @@ export default {
     "node.newCode.now": "現在就換",
     "node.newCode.nowEnds":
       "按「現在就換」就不等了：上面這些會馬上結束，做到一半的生物之後會接著做。",
+    "node.newCode.program":
+      "{name} 不會自己結束，再等也沒用。程式裡可能還記著東西，確定用不到了，就按「現在就換」。",
     "node.loss.more": "另外 {n} 項",
     "node.loss.turn": "{creature} 手上的工作",
     "node.loss.command": "{creature} 的背景工作",
@@ -118,7 +122,7 @@ export default {
     "node.loss.line": "指令 {name}",
     "node.loss.browser": "{creature} 的瀏覽器",
     "node.loss.computer": "{creature} 開著的程式",
-    "node.loss.mcp": "MCP 伺服器 {name} 替 {creature} 保留的狀態",
+    "node.loss.mcp": "{creature} 在用的程式 {name}",
     "node.loss.plugin": "{creature} 的外掛 {name}",
     "node.loss.unsaved": "{creature} 沒有存檔的對話",
     "node.loss.time": "{creature} 馬上要響的計時器",
@@ -170,6 +174,8 @@ export default {
     "node.newCode.now": "现在就换",
     "node.newCode.nowEnds":
       "点“现在就换”就不等了：上面这些会立刻结束，做到一半的生物之后会接着做。",
+    "node.newCode.program":
+      "{name} 不会自己结束，再等也没用。程序里可能还记着东西，确定用不到了，就点“现在就换”。",
     "node.loss.more": "另外 {n} 项",
     "node.loss.turn": "{creature} 手头的工作",
     "node.loss.command": "{creature} 的后台任务",
@@ -177,7 +183,7 @@ export default {
     "node.loss.line": "命令 {name}",
     "node.loss.browser": "{creature} 的浏览器",
     "node.loss.computer": "{creature} 打开的程序",
-    "node.loss.mcp": "MCP 服务器 {name} 为 {creature} 保留的状态",
+    "node.loss.mcp": "{creature} 在用的程序 {name}",
     "node.loss.plugin": "{creature} 的插件 {name}",
     "node.loss.unsaved": "{creature} 还没保存的对话",
     "node.loss.time": "{creature} 马上要到点的定时器",
@@ -238,6 +244,8 @@ export default {
     "node.newCode.now": "いますぐ",
     "node.newCode.nowEnds":
       "「いますぐ」は待ちません。上のものはすべて終わり、作業中だったクリーチャーはあとで続きをします。",
+    "node.newCode.program":
+      "{name} はクリーチャーが開いているあいだ動き続け、何かを覚えていることがあります。それが要らなくなったら「いますぐ」を押してください。",
     "node.loss.more": "ほか {n} 件",
     "node.loss.turn": "{creature} の作業",
     "node.loss.command": "{creature} のバックグラウンド作業",
@@ -245,7 +253,7 @@ export default {
     "node.loss.line": "コマンド {name}",
     "node.loss.browser": "{creature} のブラウザ",
     "node.loss.computer": "{creature} が開いているプログラム",
-    "node.loss.mcp": "MCP サーバー {name} が {creature} のために覚えている内容",
+    "node.loss.mcp": "{creature} が使っているプログラム {name}",
     "node.loss.plugin": "{creature} のプラグイン {name}",
     "node.loss.unsaved": "保存されていない {creature} のセッション",
     "node.loss.time": "まもなく鳴る {creature} のタイマー",
@@ -303,6 +311,8 @@ export default {
     "node.newCode.now": "지금 바로",
     "node.newCode.nowEnds":
       "‘지금 바로’는 기다리지 않습니다. 위의 것은 모두 끝나고, 작업 중이던 크리처는 이후에 이어서 합니다.",
+    "node.newCode.program":
+      "{name}은(는) 크리처가 열려 있는 동안 계속 실행되며 무언가를 기억하고 있을 수 있습니다. 더 필요 없으면 ‘지금 바로’를 누르세요.",
     "node.loss.more": "그 외 {n}개",
     "node.loss.turn": "{creature}의 작업",
     "node.loss.command": "{creature}의 백그라운드 작업",
@@ -310,7 +320,7 @@ export default {
     "node.loss.line": "명령 {name}",
     "node.loss.browser": "{creature}의 브라우저",
     "node.loss.computer": "{creature}이(가) 열어 둔 프로그램",
-    "node.loss.mcp": "MCP 서버 {name}이(가) {creature}을(를) 위해 기억하는 내용",
+    "node.loss.mcp": "{creature}이(가) 쓰고 있는 프로그램 {name}",
     "node.loss.plugin": "{creature}의 플러그인 {name}",
     "node.loss.unsaved": "저장되지 않은 {creature}의 세션",
     "node.loss.time": "곧 울릴 {creature}의 타이머",
@@ -374,6 +384,8 @@ export default {
     "node.newCode.now": "Jetzt",
     "node.newCode.nowEnds":
       "„Jetzt“ wartet nicht: All das endet, und eine Kreatur, die gerade arbeitete, macht danach weiter.",
+    "node.newCode.program":
+      "{name} läuft, solange die Kreatur offen ist, und merkt sich vielleicht etwas. Drücke „Jetzt“, wenn du das nicht mehr brauchst.",
     "node.loss.more": "{n} weitere",
     "node.loss.turn": "die Arbeit von {creature}",
     "node.loss.command": "die Arbeit von {creature} im Hintergrund",
@@ -381,7 +393,7 @@ export default {
     "node.loss.line": "der Befehl {name}",
     "node.loss.browser": "der Browser von {creature}",
     "node.loss.computer": "die offenen Programme von {creature}",
-    "node.loss.mcp": "was sich der MCP-Server {name} für {creature} merkt",
+    "node.loss.mcp": "das Programm {name}, das {creature} benutzt",
     "node.loss.plugin": "das Plugin {name} von {creature}",
     "node.loss.unsaved": "die nicht gespeicherte Sitzung von {creature}",
     "node.loss.time": "der Timer von {creature}, der gleich abläuft",
