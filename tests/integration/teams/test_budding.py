@@ -145,9 +145,10 @@ async def test_each_knows_the_way_of_the_other_and_the_original_what_was_taken(
     llm = ScriptedLLM(
         [
             ScriptEntry("a list"),
-            ScriptEntry("warm it is", match="make it warm", calls=hands_in),
-            ScriptEntry("calm it is", match="make it calm"),
-            ScriptEntry("handed in", match="make it warm"),
+            # Both hear both requests; each is told that only the other got its own.
+            ScriptEntry("warm it is", match="`ann` was asked", calls=hands_in),
+            ScriptEntry("calm it is", match="`bee` was asked"),
+            ScriptEntry("handed in", match="`ann` was asked"),
             *["fine"] * 6,
         ]
     )

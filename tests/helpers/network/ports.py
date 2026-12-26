@@ -5,16 +5,17 @@ import socket
 import sys
 
 # Below what Linux, macOS and Windows give to outgoing connections.
-_PORTS = range(20_000, 26_000)
+_PORTS = range(22_000, 27_000)
 # A port is taken by the test process that holds the one this much above it.
-_HELD_ABOVE = 6_000
+_HELD_ABOVE = 5_000
 _random = random.SystemRandom()
 _held: list[socket.socket] = []
 # The phones of the tests: each block is taken by the process that holds one port.
-_PHONES_FROM, _PHONES_HELD_FROM = 10_000, 19_000
+_PHONES_HELD_FROM = 32_000
 # On Windows a port is free again at once, so that few do for one process.
 _BLOCK = 40 if sys.platform == "win32" else 200
-_BLOCKS = 3_000 // _BLOCK
+# After each range as many ports are free: a phone also has the one 3000 above its own.
+_BLOCKS = [*range(10_000, 13_000, _BLOCK), *range(16_000, 19_000, _BLOCK)]
 
 
 def free_port(host: str = "127.0.0.1") -> int:
@@ -42,12 +43,11 @@ def phone_ports() -> range:
     There are many: on Linux and macOS one rests for a minute after its phone. A phone
     also has the next port, and one 3000 above.
     """
-    for number in _random.sample(range(_BLOCKS), _BLOCKS):
+    for number in _random.sample(range(len(_BLOCKS)), len(_BLOCKS)):
         holder = _bound("127.0.0.1", _PHONES_HELD_FROM + number)
         if holder is not None:
             _held.append(holder)
-            first = _PHONES_FROM + _BLOCK * number
-            return range(first, first + _BLOCK, 2)
+            return range(_BLOCKS[number], _BLOCKS[number] + _BLOCK, 2)
     raise RuntimeError("Too many processes with tests of phones run at the same time")
 
 
