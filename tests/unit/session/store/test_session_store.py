@@ -125,7 +125,7 @@ class TestEventIdWatermark:
 
     def test_failed_final_commit_leaves_no_clean_marker(self, store, open_store):
         store.close()
-        failing = open_store(flush_every_n_events=1000)
+        failing = open_store(flush_every_n_events=1000, flush_every_n_seconds=0)
         _say(failing, "lost in cache")
 
         run_elsewhere(REFUSE_EVENTS, failing.path)
