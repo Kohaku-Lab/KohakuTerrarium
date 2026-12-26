@@ -42,6 +42,19 @@ describe("useSoftKeyboard", () => {
     expect(isOpen.value).toBe(false)
   })
 
+  it("does not take a window of Windows that was made lower for one with a keyboard", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32")
+    const outer = vi.spyOn(window, "outerHeight", "get").mockReturnValue(900)
+    const { isOpen } = useSoftKeyboard()
+    field.focus()
+    outer.mockReturnValue(600)
+    screen(500)
+    expect(isOpen.value).toBe(false)
+    screen(500, 250)
+    expect(isOpen.value).toBe(true)
+    vi.restoreAllMocks()
+  })
+
   it("ends the focus of a field at a tap beside it once its keyboard was put away, and not before", () => {
     useSoftKeyboard()
     const tap = (el) => el.dispatchEvent(new Event("pointerdown", { bubbles: true }))

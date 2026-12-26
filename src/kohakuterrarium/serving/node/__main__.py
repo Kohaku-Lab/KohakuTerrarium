@@ -16,7 +16,7 @@ from kohakuterrarium.hosting.interpreter import (
     tune_server_interpreter,
 )
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
-from kohakuterrarium.machines.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.apart.order import END, NodeOrder
 from kohakuterrarium.machines.node.apart.process import VENV_LAUNCHER
 from kohakuterrarium.serving.node.run import run_node
 from kohakuterrarium.utils.config_dir import speaks_from
@@ -56,11 +56,15 @@ def _take_order() -> tuple[NodeOrder, int] | None:
 
 
 def _watch_host(pipe: int, gone: Callable[[], None]) -> None:
+    said = b""
     try:
-        while os.read(pipe, 1024):
-            pass
+        while part := os.read(pipe, 1024):
+            said += part
     except OSError:
         pass
+    if END not in said:
+        logger.warning("the server is gone without a word")
+        run_state.leave_alone()
     gone()
     # Nobody is left to end a process that does not close its sessions.
     last = threading.Timer(CLOSE_SECONDS, os._exit, args=(1,))

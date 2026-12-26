@@ -1,0 +1,64 @@
+"""What remembers where KT lies goes over to the KT that took its place.
+
+The Python of the terminal install and the release that runs are folders of their own for
+each version, and the older ones are deleted. What starts at login and the hooks of
+outside agents name them.
+"""
+
+from pathlib import Path
+
+from kohakuterrarium.hosting.at_login.moved import refresh_starts
+from kohakuterrarium.hosting.installs.shims import (
+    SHIM_SUBCOMMANDS,
+    build_plan,
+    is_ours,
+    shim_path,
+)
+from kohakuterrarium.launcher.keeping import running_release, tidy_runtimes
+from kohakuterrarium.launcher.paths import versions_dir
+from kohakuterrarium.launcher.runtimes import current_runtime, is_replaced, runtime_of
+from kohakuterrarium.link.client.waking import renew_hooks
+from kohakuterrarium.utils.install.kind import started_by
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def follow_this_kt() -> None:
+    """Point both at the KT that runs, where they name one that is gone or that it
+    replaced. Those of another KT that is still there stay."""
+    try:
+        for title in refresh_starts():
+            logger.info("The start at login follows KT", start=title)
+        renew_hooks(_is_past)
+    except OSError as exc:
+        logger.warning("What starts KT could not be renewed", error=str(exc))
+
+
+def leave_older_runtimes() -> bool:
+    """Delete the runtimes of the terminal install that nothing needs any more; False,
+    and nothing is deleted, while a command starts another than the current one, as
+    after an installer that was ended halfway."""
+    current, plan = current_runtime(), build_plan()
+    if current is None:
+        return True
+    for name in SHIM_SUBCOMMANDS:
+        command = shim_path(plan, name)
+        python = started_by(command)[0] if is_ours(command) else None
+        if python and runtime_of(python) not in (None, current.resolve()):
+            return False
+    tidy_runtimes()
+    return True
+
+
+def _is_past(program: str) -> bool:
+    path = Path(program)
+    if not path.exists() or is_replaced(path):
+        return True
+    running, releases = running_release(), versions_dir().resolve()
+    if running is None or not path.resolve().is_relative_to(releases):
+        return False
+    return path.resolve().relative_to(releases).parts[0] != running
+
+
+__all__ = ["follow_this_kt", "leave_older_runtimes"]

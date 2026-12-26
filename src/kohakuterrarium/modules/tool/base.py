@@ -108,6 +108,8 @@ class ToolContext:
     report_output_file: Callable[[Path], None] | None = None
     # and which process runs it
     report_process: Callable[[Any], None] | None = None
+    # and, once its command has ended, what that left running
+    report_left: Callable[[str, Any], None] | None = None
 
     @property
     def channels(self) -> Any:

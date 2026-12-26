@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.names import is_here
-from kohakuterrarium.terrarium.multi_node.routing import holder_of_graph
+from kohakuterrarium.terrarium.multi_node.routing import resolve_graph_home
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -29,7 +29,7 @@ async def learn_start(service: "TerrariumService", session_id: str) -> None:
     if is_here(service, graph_id=session_id):
         return
     try:
-        node = await holder_of_graph(service, session_id)
+        node = await resolve_graph_home(service, session_id)
         graph = await service.service_for(node).get_graph(session_id)
     except (KeyError, TimeoutError):
         return

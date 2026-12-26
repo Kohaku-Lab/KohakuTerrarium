@@ -81,7 +81,7 @@ async def test_the_terminal_reads_the_history_again_when_the_line_comes():
     session = FrameDispatch()
     output = SimpleNamespace(on_activity_with_metadata=None)
     router = SimpleNamespace(default_output=output)
-    agent = SimpleNamespace(output_router=router)
+    agent = SimpleNamespace(output_router=router, shown_up_to=0)
     session.creatures = {"c": SimpleNamespace(name="far", agent=agent)}
     noted, read = [], []
     session.on_state = lambda level, text: noted.append(text)
@@ -98,7 +98,8 @@ async def test_a_session_that_is_not_saved_says_on_which_machine(home, named):
     output = SimpleNamespace(
         on_activity_with_metadata=lambda kind, detail, md: told.append(md["note"])
     )
-    agent = SimpleNamespace(output_router=SimpleNamespace(default_output=output))
+    router = SimpleNamespace(default_output=output)
+    agent = SimpleNamespace(output_router=router, shown_up_to=0)
     session = FrameDispatch()
     session.creatures = {"c": SimpleNamespace(name="far", agent=agent, home=home)}
     note = {"kind": "not_saved", "error": "disk full"}

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import time
 import sys
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candida
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     command_env,
+    job_of,
     start_process_tree,
     terminate_process_tree,
     with_note_on_failure,
@@ -37,6 +39,7 @@ from kohakuterrarium.utils.platform.mobile_sandbox import (
     sandbox_binary,
 )
 from kohakuterrarium.utils.process.command_output import output_text
+from kohakuterrarium.utils.process.left import left_in
 from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
@@ -232,15 +235,25 @@ class Ran:
     exit_code: int
     timed_out: bool = False
     path: Path | None = None
+    # Why it ended, where the system tells more than the exit code.
+    note: str = ""
 
 
 async def run_recorded(
-    argv: list[str], *, context: Any, timeout: float, **options: Any
+    argv: list[str],
+    *,
+    context: Any,
+    timeout: float,
+    start: Callable[..., Awaitable[Any]] | None = None,
+    end: Callable[[Any], Awaitable[None]] | None = None,
+    **options: Any,
 ) -> Ran:
     """Run a program that writes to a file, which can be read meanwhile.
 
-    The file is gone when the program is stopped, unless its job knows it.
+    The file is gone when the program is stopped, unless its job knows it. ``start`` and
+    ``end`` are for what is not started as a program.
     """
+    start, end = start or start_process_tree, end or terminate_process_tree
     path, handle = await _open_output_file()
     report = getattr(context, "report_output_file", None)
     if report is not None:
@@ -249,7 +262,7 @@ async def run_recorded(
     late = False
     try:
         with handle:
-            process = await start_process_tree(
+            process = await start(
                 *argv, stdout=handle, stderr=subprocess.STDOUT, **options
             )
         if (tell := getattr(context, "report_process", None)) is not None:
@@ -257,13 +270,20 @@ async def run_recorded(
         try:
             await asyncio.wait_for(process.wait(), timeout=_wait_timeout(timeout))
         except asyncio.TimeoutError:
-            await terminate_process_tree(process)
+            await end(process)
             late = True
+        if (
+            not late
+            and (tell_left := getattr(context, "report_left", None)) is not None
+            and (left := left_in(job_of(process), process.pid)) is not None
+        ):
+            tell_left(argv[-1], left)
         text = await asyncio.to_thread(lambda: output_text(path.read_bytes()))
-        return Ran(text, -1 if late else process.returncode or 0, late, path)
+        code = -1 if late else process.returncode or 0
+        return Ran(text, code, late, path, getattr(process, "note", ""))
     except BaseException as error:
         if process is not None:
-            await terminate_process_tree(process)
+            await end(process)
         stopped = isinstance(error, asyncio.CancelledError)
         if not (stopped and report is not None and _has_output(path)):
             _remove_output_file(path)

@@ -175,7 +175,7 @@
       "reason": "One command per file, that of /model with a second one for pictures."
     },
     "launcher": {
-      "files": 24,
+      "files": 26,
       "reason": "Shells already installed start these modules by name."
     },
     "utils": {

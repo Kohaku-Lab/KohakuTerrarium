@@ -64,15 +64,24 @@ Needs a subscription of the tester.  Claude Code once, Antigravity once.
 
 Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
+## 0b. Python of a creature
+
+| Ask the creature to run with its tool `python` | You must see |
+|---|---|
+| `import numpy, os; print(numpy.__version__, os.getpid())`, twice | The version, and another number each time |
+| The number of sensors of the phone, through the application context | A number above 0 |
+| `while True: pass`; then press Stop | The turn ends, and the phone does not get warm |
+| `import os; os.abort()` | "Python exited with code -6" in the result (before Android 11 "code -1"); KT is still there, and Android says nothing about an app that stopped |
+
 ## 1. Swipe the app away during a turn
 
 | Do | You must see |
 |---|---|
-| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving the sessions.  Stops by itself." and is gone a few seconds later |
+| Start the long turn, open the recent apps, swipe KT away | The notification of KT changes to "Saving your sessions, then it stops by itself." (in the language of the phone) and is gone a few seconds later |
 | Read the log | `task removed; ending the host`, then `the host has saved and returned`, at most about 5 seconds apart; no `FATAL EXCEPTION` |
 | Open KT again | As under "After every check" |
 
-Wrong: the notification stays, "Host running" is there again without you opening KT, or the
+Wrong: the notification stays, "Runs on this phone" is there again without you opening KT, or the
 second line is missing in the log.
 
 ## 2. Swipe it away and open it at once

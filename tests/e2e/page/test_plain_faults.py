@@ -337,6 +337,72 @@ def test_the_layout_of_a_tablet_can_be_chosen_everywhere(tmp_path, browser):
     assert errors == []
 
 
+def test_enter_does_what_its_keyboard_and_the_settings_say(tmp_path, browser):
+    creature = tmp_path / "clerk"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: clerk\nsystem_prompt: You help.\n", encoding="utf-8"
+    )
+    answers = [{"response": f"Answer number {n}."} for n in range(1, 6)]
+    with Kt(tmp_path, answers).serve() as server:
+        started = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(creature)},
+        )
+        context = browser.new_context(
+            viewport={"width": 1100, "height": 720},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = context.new_page()
+        page.set_default_timeout(SHOWN)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        words = page.locator("textarea:visible")
+
+        def write(text: str, held: int) -> None:
+            for letter in text:
+                page.keyboard.press(letter, delay=held)
+
+        # The layout for a finger, with a real keyboard: its keys stay down for a moment.
+        page.goto(f"{server.url}/?open=session/{started['session_id']}")
+        page.locator("[data-test=touch-list]").wait_for()
+        words.tap()
+        write("ab", 60)
+        page.keyboard.press("Shift+Enter", delay=60)
+        write("c", 60)
+        assert words.input_value() == "ab\nc"
+        page.keyboard.press("Enter", delay=60)
+        page.get_by_text("Answer number 1.").first.wait_for()
+        assert words.input_value() == ""
+
+        # Keys that are down and up at once are those of a keyboard on the screen.
+        write("de", 0)
+        page.keyboard.press("Enter")
+        write("f", 0)
+        assert words.input_value() == "de\nf"
+        page.keyboard.press("Control+Enter")
+        page.get_by_text("Answer number 2.").first.wait_for()
+        assert words.input_value() == ""
+
+        page.goto(f"{server.url}/?open=settings/appearance")
+        enter = page.locator("[data-test=settings-enter]")
+        enter.get_by_role("button", name="New line").tap()
+        page.goto(f"{server.url}/?open=session/{started['session_id']}")
+        page.get_by_text("Answer number 2.").first.wait_for()
+        words.tap()
+        write("g", 60)
+        page.keyboard.press("Enter", delay=60)
+        write("h", 60)
+        assert words.input_value() == "g\nh"
+        page.keyboard.press("Control+Enter", delay=60)
+        page.get_by_text("Answer number 3.").first.wait_for()
+        assert not page.get_by_text("Answer number 4.").count()
+        context.close()
+    assert errors == []
+
+
 def test_the_desktop_layout_is_made_for_a_finger_too(tmp_path, browser):
     script = [
         {"match": "Read it", "response": "[/read]\n@@path=config.yaml\n[read/]"},

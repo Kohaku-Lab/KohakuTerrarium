@@ -118,6 +118,28 @@ def test_mark_shutdown_records_the_reason_and_freezes_the_records(store):
     assert rs.write_run(store, "alice", rs.IDLE)["state"] == rs.IDLE
 
 
+def test_whoever_was_left_alone_closed_in_order_but_was_not_told_to_end(
+    store, monkeypatch
+):
+    monkeypatch.setattr(rs, "_left_alone", False)
+    rs.set_lifecycle(store, live=True)
+    rs.write_run(store, "alice", rs.STARTED)
+    rs.mark_shutdown(store)
+    told = rs.read_lifecycle(store)
+    assert rs.ended_in_order(told) and rs.told_to_end(told)
+    assert not rs.cut_off_in(rs.read_run(store, "alice"), told).get("unexpected")
+
+    rs.leave_alone()
+    rs.mark_shutdown(store)
+    alone = rs.read_lifecycle(store)
+    assert rs.ended_in_order(alone) and not rs.told_to_end(alone)
+    assert rs.stop_reason(alone, boot_id="later") == rs.STOP_CRASH
+    assert rs.cut_off_in(rs.read_run(store, "alice"), alone)["unexpected"]
+    # The next process that hosts it begins anew.
+    rs.set_lifecycle(store, live=True)
+    assert "left_alone" not in rs.read_lifecycle(store)
+
+
 def test_mark_shutdown_leaves_a_session_that_is_not_live_alone(store):
     rs.set_lifecycle(store, live=False, stop_reason=rs.STOP_USER)
     rs.mark_shutdown(store)

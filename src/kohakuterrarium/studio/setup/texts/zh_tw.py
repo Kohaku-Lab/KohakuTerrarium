@@ -154,6 +154,7 @@ TEXTS: dict[str, str] = {
     "action.sign_in": "登入",
     "problem.package_version.title": "{package} 還不支援這個版本的 KT",
     "problem.package_version.cause": "這個套件目前發布的版本都不允許搭配這個版本的 KT。",
+    "problem.package_version.library": "它需要的 Python 函式庫版本，跟這個 KT 內建的不合。",
     "problem.package_install.title": "{package} 安裝失敗",
     "problem.package_install.cause": "下載失敗，或其中一部分裝不起來。",
     "problem.signed_out.title": "{program} 還沒登入",

@@ -78,7 +78,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
 middle of a turn goes on with it. When KT did not end in order (a crash, a power cut, its processes
 ended by force), that turn is marked as cut off and goes on only when you press **Continue** or send a
-message, as nobody knows what it had done already; it is in **For you to decide** until then. Gems, goals
+message; it is in **For you to decide** until then. Whoever ends KT by force may have done it to stop
+just that work, so KT asks first. An orderly stop or restart needs no question. Gems, goals
 and timers go on by their own clock. One that you had paused or stopped stays so. Each is told once which of
 its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 

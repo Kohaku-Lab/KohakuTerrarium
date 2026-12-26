@@ -36,6 +36,11 @@ from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 release_started = deferred("kohakuterrarium.launcher.keeping:release_started")
+is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
+follow_this_kt = deferred("kohakuterrarium.hosting.installs.follow:follow_this_kt")
+leave_older_runtimes = deferred(
+    "kohakuterrarium.hosting.installs.follow:leave_older_runtimes"
+)
 
 logger = get_logger(__name__)
 
@@ -145,8 +150,18 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.ends("new code", asyncio.create_task(app.state.new_code.follow()))
     # The server does not wait for the deletion of older releases, not at its end either.
     threading.Thread(
-        target=release_started, name="kt-old-releases", daemon=True
+        target=_leave_older_releases, name="kt-old-releases", daemon=True
     ).start()
+
+
+def _leave_older_releases() -> None:
+    """Delete them once nothing remembers them any more."""
+    managed = is_launcher_install()
+    if managed:
+        follow_this_kt()
+    release_started()
+    if managed:
+        leave_older_runtimes()
 
 
 async def _is_busy(app: FastAPI) -> bool:

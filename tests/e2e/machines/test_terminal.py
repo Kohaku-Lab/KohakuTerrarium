@@ -27,6 +27,7 @@ from kohakutui import App  # noqa: E402
 
 from kohakuterrarium.cli.resume.resume import resume_cli  # noqa: E402
 from kohakuterrarium.terminal.ktui.start import launcher  # noqa: E402
+from kohakuterrarium.terminal.launch import ktui_remote  # noqa: E402
 from kohakuterrarium.terminal.launch.ktui_remote import attach_cli  # noqa: E402
 from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 from tests.e2e.machines.test_comes_back import Cable  # noqa: E402
@@ -467,6 +468,9 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             at = f"/api/sessions/active/{session()['session_id']}/creatures"
             return {one["name"]: one for one in server.get(at)}
 
+        def states() -> list[str]:
+            return [one["status"] for one in server.get("/api/nodes")["nodes"]]
+
         async def sees(seen: Callable[[], bool], what: str) -> None:
             await wait_until(seen, what=what, timeout=60)
 
@@ -483,8 +487,10 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             screen.app.inject({"key": "f2"})
             await allows_once(screen)
 
-        async def allows_once(screen: Screen) -> None:
-            """At the open question, which takes no key in its first moment."""
+        async def allows_once(screen: Screen, who: str = "bay · desk") -> None:
+            """At the open question, which says who asks and on which machine, and takes
+            no key in its first moment."""
+            await screen.shows(f"?  ({who})")
             await screen.shows("Allow once")
             await asyncio.sleep(0.5)
             screen.app.inject({"key": "down"}, {"key": "enter"})
@@ -565,6 +571,31 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await sees(lambda: gone_from(screen, "esc esc"), "the answer")
             assert not (berth / "two.txt").exists()
 
+        async def while_it_does_not_answer(screen: Screen) -> None:
+            """What stands there stays, though the history cannot be read, and so do the
+            channels of the team."""
+            graphs = {one["graph_id"] for one in rows().values()}
+            cable.passes.clear()
+            await sees(lambda: "unreachable" in states(), "the silence")
+            for graph in graphs:
+                at = f"/api/sessions/topology/{graph}/channels"
+                there = await asyncio.to_thread(server.get, at)
+                assert "tasks" in [one["name"] for one in there]
+            # As when the line of the terminal breaks at such a moment.
+            await links[-1].drop()
+            await screen.shows("history of bay not read")
+            await to(screen, "lead")
+            await screen.type("And you?")
+            await screen.shows("› And you?")
+            await sees(lambda: gone_from(screen, "esc esc"), "lead to answer")
+            await to(screen, "bay")
+            assert not gone_from(screen, "two.txt? · cancelled")
+            cable.passes.set()
+            await sees(lambda: "unreachable" not in states(), "desk to answer")
+            await screen.type("Are you there again?")
+            await screen.shows("› Are you there again?")
+            await sees(lambda: gone_from(screen, "esc esc"), "the answer")
+
         async def answers_across_sessions(screen: Screen) -> None:
             """What another device answers leaves the queue; what a session asks of which
             nothing runs is answered from this one."""
@@ -605,8 +636,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.shows("three.txt? · answered elsewhere")
             # With nothing left to answer here, the same key opens the one elsewhere.
             screen.app.inject({"key": "f2"})
-            await screen.shows("Allow it to write four.txt?  (Harbour)")
-            await allows_once(screen)
+            await screen.shows("Allow it to write four.txt?")
+            await allows_once(screen, "Harbour")
             await sees(lambda: not asked(), "nothing to wait for an answer")
             await sees(lambda: gone_from(screen, "in another session"), "the count")
             cable.plugged = True
@@ -614,6 +645,27 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
                 await sees((berth / name).exists, name)
             row = next(r for r in server.get("/api/sessions/open") if not lead_in(r))
             server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})
+
+        async def parts_from_it(screen: Screen) -> None:
+            """The user disconnects the other machine and takes it back."""
+
+            def is_there() -> bool:
+                return bool(server.get("/api/lab/status")["clients"])
+
+            await screen.type("/machines")
+            await screen.shows("desk: connected", "m change one")
+            screen.app.inject({"text": "m"})
+            await screen.shows("Disconnect desk", "its creatures go on there")
+            screen.app.inject({"key": "enter"})
+            await screen.shows("desk: disconnected since")
+            assert not is_there()
+            screen.app.inject({"text": "m"})
+            await screen.shows("Connect desk again", "Take desk off this list")
+            screen.app.inject({"key": "enter"})
+            await sees(is_there, "desk to be back")
+            await sees(lambda: not gone_from(screen, "m change one"), "the panel")
+            screen.app.inject({"key": "esc"})
+            await sees(lambda: not gone_from(screen, "> message bay"), "the input")
 
         def lead_in(row: dict) -> bool:
             return "lead" in [one["name"] for one in row["creatures"]]
@@ -629,7 +681,9 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await adds(screen)
             await while_it_is_away(screen)
             await when_it_is_started_again(screen)
+            await while_it_does_not_answer(screen)
             await answers_across_sessions(screen)
+            await parts_from_it(screen)
             screen.enter("/exit")
 
         async def loses_its_folder(screen: Screen) -> None:
@@ -650,6 +704,16 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.shows("› Then without it")
             screen.enter("/exit")
 
+        links = []
+
+        class Link(ktui_remote.RemoteSession):
+            """The line of a terminal to the server, which this test can break."""
+
+            def __init__(self, *args) -> None:
+                super().__init__(*args)
+                links.append(self)
+
+        monkeypatch.setattr(ktui_remote, "RemoteSession", Link)
         for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
             monkeypatch.setenv(name, host.env[name])
         monkeypatch.setenv("KT_SERVER_URL", server.url)

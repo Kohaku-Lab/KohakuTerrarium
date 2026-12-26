@@ -12,6 +12,9 @@ npm run lint
 npm run build
 ```
 
+The dev server listens on this computer only. For a phone on your network: `npm run dev -- --host`. That
+opens the API with it, because the page passes `/api` and `/ws` on.
+
 How the parts work (session layout, sockets, theme): [docs/en/dev/frontend.md](../../docs/en/dev/frontend.md).
 
 ## Tree

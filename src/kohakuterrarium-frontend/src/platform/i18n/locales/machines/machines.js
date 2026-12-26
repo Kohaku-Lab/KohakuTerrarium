@@ -58,6 +58,10 @@ export default {
     "machine.awaySince": "{machine} is away since {time}.",
     "machine.sinceShort": "away since {time}",
     "machine.awayShort": "away",
+    "machine.parted": "disconnected since {time}",
+    "machine.partedSentence": "{machine} is disconnected since {time}.",
+    "machine.partedHint":
+      "It stays off until you connect it again under Settings > Machines, or on that computer.",
     "machine.newer": "Has a newer KohakuTerrarium. Update the one here, then start it there again.",
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
@@ -151,6 +155,9 @@ export default {
     "machine.awaySince": "{machine} 從 {time} 起離線。",
     "machine.sinceShort": "{time} 起離線",
     "machine.awayShort": "離線",
+    "machine.parted": "{time} 中斷連線",
+    "machine.partedSentence": "{machine} 已在 {time} 中斷連線。",
+    "machine.partedHint": "它會一直離線，直到你在「設定」>「電腦」或那台電腦上重新連線。",
     "machine.newer": "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
     "machine.awayTitle": "離線",
     "machine.noSessions": "沒有對話在等它。",
@@ -243,6 +250,9 @@ export default {
     "machine.awaySince": "{machine} 从 {time} 起离线。",
     "machine.sinceShort": "{time} 起离线",
     "machine.awayShort": "离线",
+    "machine.parted": "{time} 已断开",
+    "machine.partedSentence": "{machine} 已在 {time} 断开连接。",
+    "machine.partedHint": "它会一直离线，直到你在“设置”>“机器”或那台机器上重新连接。",
     "machine.newer": "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
     "machine.awayTitle": "离线",
     "machine.noSessions": "没有对话在等它。",
@@ -346,6 +356,10 @@ export default {
     "machine.awaySince": "{machine} は {time} から接続されていません。",
     "machine.sinceShort": "{time} から未接続",
     "machine.awayShort": "未接続",
+    "machine.parted": "{time} に切断",
+    "machine.partedSentence": "{machine} は {time} に切断しました。",
+    "machine.partedHint":
+      "「設定」>「マシン」か、そのマシンでもう一度接続するまで、切れたままです。",
     "machine.newer":
       "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
     "machine.awayTitle": "未接続のマシン",
@@ -454,6 +468,9 @@ export default {
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
     "machine.sinceShort": "{time}부터 연결 끊김",
     "machine.awayShort": "연결 끊김",
+    "machine.parted": "{time}에 연결을 끊음",
+    "machine.partedSentence": "{time}에 {machine}의 연결을 끊었습니다.",
+    "machine.partedHint": "설정 > 컴퓨터나 그 컴퓨터에서 다시 연결할 때까지 끊긴 채로 있습니다.",
     "machine.newer":
       "그쪽 KohakuTerrarium이 더 최신 버전입니다. 이쪽을 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
@@ -563,6 +580,10 @@ export default {
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",
     "machine.sinceShort": "getrennt seit {time}",
     "machine.awayShort": "getrennt",
+    "machine.parted": "hier getrennt um {time}",
+    "machine.partedSentence": "{machine} wurde um {time} hier getrennt.",
+    "machine.partedHint":
+      "Sie bleibt getrennt, bis du sie unter Einstellungen > Maschinen oder auf jenem Computer wieder verbindest.",
     "machine.newer":
       "Hat ein neueres KohakuTerrarium. Aktualisiere erst das hier, dann starte es dort neu.",
     "machine.awayTitle": "Nicht verbunden",

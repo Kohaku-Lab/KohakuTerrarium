@@ -3,15 +3,19 @@
 import argparse
 import os
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.hosting.at_login.parted import Parted
 from kohakuterrarium.hosting.at_login.worker import SETTINGS, LoginStart, installed
 from kohakuterrarium.utils.config_dir import config_path, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+TO_JOIN = "To join again: {command}"
 
 
 def login_service_cli(args: argparse.Namespace) -> int:
@@ -29,6 +33,38 @@ def login_service_cli(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
+
+
+def join_cli(name: str | None, others: Iterable[Path] = ()) -> int:
+    """``kt service join``: a worker that was disconnected at its host joins again.
+
+    It is one that starts at login, the one of KT's own folder or of ``others``.
+    """
+    found = [one for one in _parted(others) if name in (None, one.read()["name"])]
+    if len(found) > 1:
+        print(say("Several are disconnected; name one with --name:"), file=sys.stderr)
+        for one in found:
+            print(f"  {one.read()['name']}  ({one.path.parent})", file=sys.stderr)
+        return 2
+    if not found:
+        print(say("No worker of this computer was disconnected at its host."))
+        return 1
+    said = found[0].read()
+    try:
+        found[0].ask_back()
+    except OSError as exc:
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
+        return 1
+    joins = "Worker '{name}' joins {host} again within a few seconds, or once it runs."
+    print(say(joins, name=said["name"], host=said["host"]))
+    return 0
+
+
+def _parted(others: Iterable[Path]) -> list[Parted]:
+    """The workers on this computer that their hosts disconnected."""
+    homes = [*(one.home for one in installed()), config_path(), *others]
+    folders = dict.fromkeys(Path(os.path.realpath(home)) for home in homes)
+    return [one for home in folders if (one := Parted(home)).read()]
 
 
 def starts_at_login(name: str | None) -> bool:
@@ -123,7 +159,13 @@ def _status(name: str | None) -> int:
     for start in found:
         print(f"{start.worker}: {_describe(start)}")
         print(f"  {say('folder')}: {start.home}")
-    if not found:
+    parted = [one.read() for one in _parted(())]
+    parted = [one for one in parted if name in (None, one["name"])]
+    for one in parted:
+        off = say("Disconnected at {host} by its user.", host=one["host"])
+        command = f"kt service join --name {one['name']}"
+        print(f"{one['name']}: {off} {say(TO_JOIN, command=command)}")
+    if not found and not parted:
         none = (
             "No worker '{name}' of this user starts at login."
             if name
@@ -188,4 +230,4 @@ def login_note(name: str, home_given: bool = False) -> str:
     return f"{offer}\n{say('Or here with: {command}', command=command)}"
 
 
-__all__ = ["login_note", "login_service_cli", "starts_at_login"]
+__all__ = ["TO_JOIN", "join_cli", "login_note", "login_service_cli", "starts_at_login"]

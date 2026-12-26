@@ -45,8 +45,11 @@ def test_a_file_must_be_read_before_it_is_written(tmp_path):
         assert "has not been read yet" in refused
     _read(state, path)
     assert check_read_before_write(state, str(path)) is None
-    changed = os.stat(path).st_mtime_ns + 10_000_000
-    os.utime(path, ns=(changed, changed))
+    later = os.stat(path).st_mtime_ns + 10_000_000
+    os.utime(path, ns=(later, later))
+    # Another time alone, as of a copy, is no other file.
+    assert check_read_before_write(state, str(path)) is None
+    path.write_text("another")
     refused = check_read_before_write(state, str(path))
     assert "modified since last read" in refused
 

@@ -33,7 +33,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 | 装了什么 | 装在哪 |
 |---|---|
-| 终端用的 Python 和启动器 | `~/.kohakuterrarium/runtime/terminal/` |
+| 终端用的一份 Python 和启动器；每个版本各在自己的文件夹里 | `~/.kohakuterrarium/runtime/terminal/` |
 | 发布版本本身（桌面应用用的也是这些） | `~/.kohakuterrarium/runtime/versions/` |
 | `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` | `~/.local/bin/`（Windows：`%LOCALAPPDATA%\KohakuTerrarium\bin\`） |
 
@@ -162,6 +162,6 @@ kt shims uninstall   # remove the ones it created
 <a id="安装桌面应用时"></a>
 ### 装的是桌面应用时
 
-打开 **设置 → 桌面应用 → 终端命令**。这个开关会把包装脚本写进一个当前用户的目录，并把该目录加进 PATH（Windows 上写用户级的注册表值，macOS 上是在 `~/.zprofile` 里加一段带标记的内容），不需要管理员权限；关掉开关，两样都删掉。这些脚本用的是应用自带的解释器和版本，所以应用更新，命令也跟着更新。在 Windows 上卸载应用时，这些脚本、对应的 PATH 项，以及应用设置为登录时启动的 worker 会一起移除；一行安装装的命令保持原样。`kt shims install` / `uninstall` 做同样的事，只是不动 PATH。
+打开 **设置 → 桌面应用 → 终端命令**。这个开关会把包装脚本写进一个当前用户的目录，并把该目录加进 PATH（Windows 上写用户级的注册表值，macOS 上是在 `~/.zprofile` 里加一段带标记的内容），不需要管理员权限；关掉开关，两样都删掉。这些脚本用的是应用自带的解释器和版本，所以应用更新，命令也跟着更新。在 Windows 上卸载应用时，这些脚本、对应的 PATH 项，以及应用设置为登录时启动的 worker 会一起移除；一行安装装的命令保持原样。`kt shims install` / `uninstall` 做同样的事，但不动 PATH；`kt shims install --add-to-path` 会把它加进 PATH。
 
 `kt doctor` 做各项检查时，也会报告这些命令的状态。

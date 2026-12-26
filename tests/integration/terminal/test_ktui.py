@@ -301,7 +301,7 @@ async def _go_on_there(url: str, session_id: str) -> None:
         await shell.mounted.wait()
         with app.batch():
             await _until(lambda: len(drawn) == 1, "the link")
-            await session.drop()
+            await _drop(session)
             await _until(lambda: len(drawn) == 2, "the link again")
         app.sync()
         shown = [line for line in app.history() if line.strip()]
@@ -849,6 +849,12 @@ def _creature(monkeypatch, tmp_path, script, name: str = "solo") -> Creature:
     )
     agent = Agent(cfg)
     return Creature(creature_id=name, name=name, agent=agent)
+
+
+async def _drop(session: RemoteSession) -> None:
+    """Break the link as a network would; one that is still being opened cannot break."""
+    await _until(lambda: session.line.up, "an open link")
+    await session.drop()
 
 
 async def _until(
@@ -3183,7 +3189,7 @@ class TestKtuiWorkflow:
 
         # what another client says while the connection is gone is all that is drawn after it
         shown = shell.focused.view.doc
-        await session.drop()
+        await _drop(session)
         chat = f"/api/sessions/{session_id}/creatures/{focus.creature_id}/chat"
         await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
@@ -3210,7 +3216,7 @@ class TestKtuiWorkflow:
 
         monkeypatch.setattr(ktui_remote, "ws_connect", late)
         redrawn.clear()
-        await session.drop()
+        await _drop(session)
         await _until(lambda: bool(redrawn) and session.connected, "the late link")
         monkeypatch.setattr(ktui_remote, "ws_connect", connect)
         await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
@@ -3229,7 +3235,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "word by word" in screen(), "the first words")
         monkeypatch.setattr(session, "history", late_history)
         redrawn.clear()
-        await session.drop()
+        await _drop(session)
         await _until(lambda: bool(redrawn), "the history read late")
         monkeypatch.setattr(session, "history", history)
         await _until(lambda: not shell.is_busy(shell.focused), "the end of that turn")
@@ -3310,7 +3316,7 @@ class TestKtuiWorkflow:
         assert "ops" in wired()[0]
         await _until(lambda: "alice sends to #ops" in screen(), "and here")
         redrawn.clear()
-        await session.drop()
+        await _drop(session)
         await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
         assert "# ops" in _left(app) and "back again" not in screen(), "the page stays"
         engine, cid = session.engine, focus.creature_id
@@ -3369,7 +3375,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "[✓] budget" in screen(), "the plugin on")
         # a connection lost while a page is shown: its transcript is redrawn behind the page
         redrawn.clear()
-        await session.drop()
+        await _drop(session)
         await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
         await asyncio.sleep(0.3)
         assert "[✓] budget" in screen() and "back again" not in screen()
@@ -3885,7 +3891,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await _until(lambda: "Another way." in screen(), "the end of the session")
         first = (await _up_to(app, "older turns not shown"))[0]
         assert first > 0
-        await session.drop()
+        await _drop(session)
         await _until(lambda: "reconnected" in screen(), "that the link is back")
         assert "connection lost" not in screen()
         await _until(lambda: len(drawn) == 2, "the link again")
@@ -3899,7 +3905,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await _until(lambda: "Another way." in screen(), "the end")
         assert await _up_to(app, "Question 0.") == list(range(61))
 
-        await session.drop()
+        await _drop(session)
         await _until(lambda: len(drawn) == 3, "the link once more")
         assert drawn[0] is drawn[1] is drawn[2], "it was drawn anew"
         app.inject({"key": "ctrl+end"})
@@ -3949,7 +3955,7 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         await _read_channel_back(app, shell)
         send = f"/api/sessions/topology/{session_id}/channels/news/send"
         links = len(drawn)
-        await session.drop()
+        await _drop(session)
         await session.post(send, {"content": "Said while away.", "sender": "human"})
         await _until(lambda: len(drawn) > links, "the link after that")
         await session.post(send, {"content": "And back.", "sender": "human"})

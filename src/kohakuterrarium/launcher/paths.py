@@ -26,14 +26,20 @@ def runtime_dir() -> Path:
     configuration directory.
     """
     match Path(os.environ.get("KT_BOOTSTRAP_DIR", "")).parts:
-        case (*above, "runtime", "terminal", "bootstrap"):
+        case (*above, "runtime", "terminal", "bootstrap") | (
+            *above,
+            "runtime",
+            "terminal",
+            _,
+            "bootstrap",
+        ):
             return Path(*above, "runtime")
     return config_home() / "runtime"
 
 
 def terminal_dir() -> Path:
-    """The terminal install's own interpreter (``python/``) and launcher (``bootstrap/``),
-    put there by the one-line installers; release trees are shared with the desktop app.
+    """What the one-line installers and the setup program for the terminal put here: the
+    ``runtimes``; release trees are shared with the desktop app.
     """
     return runtime_dir() / "terminal"
 

@@ -188,11 +188,15 @@ class TestAddressLines:
         everywhere = host in ("0.0.0.0", "", "::")
         for app, warned in ((_app(), reaches_out), (_app(host_token="t"), False)):
             first, *notes = web_mod.server_address_lines(app, host, 8001)
-            assert first == url and len(notes) == everywhere + warned
+            assert first == url and len(notes) == everywhere + warned + (
+                not reaches_out
+            )
+            # Whoever reads that only this computer gets in learns how to open it.
+            assert reaches_out or "--host 0.0.0.0" in notes[0]
             assert not everywhere or notes[0].endswith("http://192.168.1.5:8001")
             assert not warned or any("no login" in one for one in notes)
         monkeypatch.setattr(started, "lan_address", lambda: None)
-        assert len(web_mod.server_address_lines(app, host, 8001)) == 1
+        assert len(web_mod.server_address_lines(app, host, 8001)) == 2 - reaches_out
 
     @pytest.mark.parametrize(
         ("settings", "warned"),

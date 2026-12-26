@@ -15,6 +15,7 @@ from kohakuterrarium.terminal.ktui.pages.work.detail import (
     Detail,
     Gone,
     Media,
+    Program,
     Question,
     TraceDetail,
 )
@@ -53,6 +54,7 @@ class WorkPage:
         self.memory = Memory(shell)
         self.frame = ListDetail(shell, WORK)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
+        # program:<id>,
         # note:<creature>:<name>, team: and kept: the same, art:<creature>:<number>, or none: while there is nothing
         self.at = ""
         self._groups: Groups = []
@@ -176,6 +178,10 @@ class WorkPage:
                 if job is not None:
                     self._call = (item, job)
                     return JobDetail(shell, job, entry.view.name, cid)
+            case "program":
+                row = shell.left_running.find(rest)
+                if row is not None:
+                    return Program(shell, row)
             case "art" if entry is not None and job_id.isdigit():
                 art = entry.view.artifacts
                 if int(job_id) < len(art):
@@ -219,6 +225,8 @@ class WorkPage:
             can.add("edit")
         if entry is not None:
             can.add("chat")
+        if kind == "program" and self.shell.left_running.find(rest):
+            can.add("stop")
         job = self._job()
         if job is not None:
             can.add("stop")
@@ -271,6 +279,8 @@ class WorkPage:
                 actions = self._actions()
                 at = actions.index(self.at) if self.at in actions else 0
                 self._go(actions[max(0, min(at + STEPS[name], len(actions) - 1))])
+            case "stop" if "stop" in can and kind == "program":
+                self._start(shell.left_running.end(rest))
             case "stop" if "stop" in can:
                 self._stop(cid, self._job().job_id)
             case "stop_holder" if "stop_holder" in can:

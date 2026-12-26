@@ -99,6 +99,25 @@ async def test_what_waits_goes_on_in_the_next_process(tmp_path):
         assert messages.waiting() == []
 
 
+async def test_what_waited_arrives_in_the_order_it_was_typed(tmp_path):
+    """Whoever it is for; only what its worker does not take is passed."""
+    workers = {}
+    async with _process(tmp_path, workers) as messages:
+        for text, target in (
+            ("to all", ("s1", "news")),
+            ("to nobody", "gone"),
+            ("one", "alice"),
+            ("to all again", ("s1", "news")),
+            ("two", "alice"),
+            ("to bob", "bob"),
+        ):
+            await messages.put(_note(text, target))
+        worker = workers["w1"] = _Worker("alice", "bob", ("s1", "news"))
+        await wait_until(lambda: len(worker.got) == 5)
+        assert worker.texts() == ["to all", "one", "to all again", "two", "to bob"]
+        assert await messages.put(_note("three")) is Delivery.ARRIVED
+
+
 async def test_what_is_told_to_wait_outlasts_a_power_cut(tmp_path, monkeypatch):
     """The first message finds its machine away, the second one waits behind it."""
     disk = Disk(tmp_path / "waiting.db", monkeypatch)

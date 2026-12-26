@@ -78,7 +78,7 @@ async def test_the_token_of_a_worker_says_whose_it_is(tmp_path):
             workers.append(await join(door, "laptop", token))
         for node in nodes.values():
             await wait_until(lambda: node.service.connected_nodes() == ("laptop",))
-        with pytest.raises(Exception, match="(?i)token"):
+        with pytest.raises(Exception, match="pass code"):
             await join(door, "laptop", "nobody")
 
         # Who goes away is missed by its own node only.

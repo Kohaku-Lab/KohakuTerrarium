@@ -15,6 +15,7 @@ tags:
 
 ```bash
 # Dev server (hot reload, points at the Python API via proxy)
+# 最后加上 `-- --host 0.0.0.0`，同一网络里的手机也能打开，API 也一起开放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (writes into src/kohakuterrarium/web_dist)
@@ -98,6 +99,8 @@ src/kohakuterrarium-frontend/src/
 
 一个对话连续跑了几个小时后，页面只留最新的一段（`features/chat/store/history/held.js`）；更早的内容等有人往上滚时再读回来。读者停在末尾上方时，或者离开时停在那里，什么都不会被丢掉。所以 `messagesByTab` 从来不保证是完整的聊天记录：要完整的就问服务器。
 
+对话还在进行时读历史，读到的可能是旧的。以什么为准，看的是日志里的顺序，而不是哪个响应最后到：实时帧带着自己在日志里的位置（`log_position`），一次读取会说明它读到了哪个位置（`live.position`）；没读到页面上最后显示的那一帧的，不采用，重新请求一次（`features/chat/store/history/upToDate.js`）。页面自己做的、日志里没有位置的改动，用 `_changedHere(tab)` 记下来。在这里做过、日志里还没有的东西（一个回答、一条消息、某个小组件的状态），在服务器拿到之前一直盖在每一份历史上面。所以新增一种帧的处理函数不用自己操心；页面上新增一个会改动行的操作，要调用 `_changedHere`。
+
 一轮改了什么，在每个界面上都是同一张卡片 `features/chat/changes/TurnChanges.vue`：地方够就整张展开；带 `folded` 时（关系图节点、工作区侧边栏）收成一行，点开就是整张；手机有单独看一个改动的页面，所以传 `show`。用户输入命令后得到的回答，是日志里的一行（`session/command_answers.py`），重新加载的对话和已保存的对话都能看到。它还会发给所有打开着这个对话的窗口，窗口靠 `answer_id` 认出自己已经有的那一份；日志读到之前，页面先显示自己手里的副本（`features/chat/store/commandResults.js`）。
 
 工具失败时，如果错误句子是 KT 自己写的，`features/chat/tools/saidErrors.js` 会找到它对应的文字，展开那次调用时，下面是工具的原话。这些句子和各语言的文字放在 Python 包的 `builtins/tool_words/` 里，终端界面读的也是这一份。测试会读工具源码：改了某个工具里的句子，也要在这个文件夹里改。外部程序或服务说的话一律不翻译。
@@ -169,7 +172,8 @@ src/kohakuterrarium-frontend/src/
 - `innerWidth`、`clientX`、`getBoundingClientRect()` 是屏幕的像素，样式是页面的像素：用 `ownPx()` 和 `ownRect()` 换算。
 - Vue Flow 把屏幕的一个像素当成画布的一个像素，所以它的元素不跟着页面放大，由它自己的缩放同时负责两者；`useOwnFlow`（`design/dom/ownFlow.js`）给出的是页面像素。要读取或设置画面位置时用它，不要用 `useVueFlow`。
 - `useShellKind` 按页面实际有的空间决定布局。手机和桌面各有一个大小，用哪一个（`phoneSized`）只看屏幕，否则这个选择会改变它自己。
-- 触控布局不等于用手指。用户在哪里都可以选它（`tablet`：640 px 起两栏，各 320；`compact`：一律一栏）。空间看 `columns`，屏幕上的键盘看 `byFinger`，可以点的东西要多大看 `pointer: coarse`。手指长按或下拉能做的事，鼠标也要能做：右键，或者一个按钮。
+- 触控布局不等于用手指。用户在哪里都可以选它（`tablet`：640 px 起两栏，各 320；`compact`：一律一栏）。空间看 `columns`，可以点的东西要多大看 `pointer: coarse`。手指长按或下拉能做的事，鼠标也要能做：右键，或者一个按钮。
+- 写给生物的输入框，按键一律交给 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判断 Enter。按键来自实体键盘还是屏幕键盘由 `realKeyboard.js` 判断：Android 看事件有没有 `code`，其他系统看屏幕键盘占了多少高度，以及按键按住多久。布局和这件事无关。
 - 手机放到 2 倍时只剩大约 190 px。行在那里会换行，底部那一栏则去掉名称，让所有按钮都看得到（`useWordsFit`）。
 - 输入框下面那一排，模型名称最后才截断：放不下时依次去掉模型的选项、其他按钮的文字、供应商（`useGiveWay`）。
 

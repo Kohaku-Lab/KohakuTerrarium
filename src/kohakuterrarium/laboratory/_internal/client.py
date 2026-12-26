@@ -2,12 +2,14 @@
 
 Manage a client's handshake, framed I/O, heartbeats, APP requests, and
 reconnection. A refusal of the first handshake stops the connector; after that
-every failure is followed by another attempt, with exponential backoff.
+every failure is followed by another attempt, with exponential backoff. One that the user
+disconnected at the host stays off, and asks now and then whether it may come back.
 """
 
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -84,6 +86,10 @@ class BlockedError(ClientError):
 
 class HostNotReadyError(ClientError):
     """Raised when the host rejects with ``reason='not_yet'``: it is not set up."""
+
+
+class PartedError(ClientError):
+    """Raised with the name of the host when its user disconnected this worker."""
 
 
 class RequestTimeoutError(TimeoutError):
@@ -163,6 +169,17 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
     return reply
 
 
+def _parting(env: Envelope) -> str | None:
+    """The host that says with ``env`` that its user disconnects this worker."""
+    if env.kind is not EnvelopeKind.CONTROL or env.from_node != HOST_NODE_ID:
+        return None
+    try:
+        said = parse_reject(env)
+    except ProtocolError:
+        return None
+    return said.detail if said.reason == "disconnected" else None
+
+
 InboundHandler = Callable[[Envelope], Awaitable[None]]
 
 
@@ -173,6 +190,9 @@ class LinkChange(Enum):
     LOST = "lost"
     # No connection is made, for a reason that was not told yet; it is tried on.
     NOT_YET = "not_yet"
+    # The user disconnected it at the host, whose name is the reason: it stays off, and
+    # only asks now and then whether it may come back.
+    PARTED = "parted"
 
 
 class ClientConnector:
@@ -185,8 +205,14 @@ class ClientConnector:
         *,
         framework_version: str = "",
         on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
+        wants_back: Callable[[], bool] = lambda: False,
     ) -> None:
         self._config = config
+        # Whether the user here wants it to join again after it was disconnected there.
+        self._wants_back = wants_back
+        self._soon = asyncio.Event()
+        # The host that said on this connection that its user disconnects this worker.
+        self._parted_by: str | None = None
         # Told when a connection is made or lost, and why none is made.
         self._on_change = on_change
         self._transport = transport
@@ -274,6 +300,10 @@ class ClientConnector:
             )
             await self.stop()
             raise err
+
+    def try_now(self) -> None:
+        """Try to connect at once instead of at the next time."""
+        self._soon.set()
 
     async def stop(self) -> None:
         if self._stopped:
@@ -463,6 +493,7 @@ class ClientConnector:
                 # Teardown tasks may set this event after cleanup; clear it for
                 # every attempt so a new connection waits for its own failure.
                 self._disconnect_event.clear()
+                self._parted_by = None
                 try:
                     await self._connect_once()
                     if reconnect_attempt > 0:
@@ -479,6 +510,8 @@ class ClientConnector:
                         self._first_connect_done.set()
                     self._on_change(LinkChange.CONNECTED, "")
                     await self._disconnect_event.wait()
+                    if self._parted_by is not None:
+                        raise PartedError(self._parted_by)
                     self._on_change(LinkChange.LOST, "")
                     _log.info(
                         "lab client connection dropped; will reconnect",
@@ -506,6 +539,14 @@ class ClientConnector:
                         return
                     if is_new_refusal:
                         self._on_change(LinkChange.NOT_YET, str(exc))
+                except PartedError as exc:
+                    if is_new(f"disconnected at {exc}"):
+                        _log.info(
+                            "the user disconnected this worker at the host",
+                            client_name=self._config.client_name,
+                            at=str(exc),
+                        )
+                        self._on_change(LinkChange.PARTED, str(exc))
                 except HostNotReadyError as exc:
                     if is_new(str(exc)):
                         _log.warning(
@@ -530,7 +571,9 @@ class ClientConnector:
                     attempt=reconnect_attempt,
                     backoff_seconds=backoff,
                 )
-                await asyncio.sleep(backoff)
+                with suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(self._soon.wait(), backoff)
+                self._soon.clear()
                 backoff = min(
                     backoff * 2,
                     self._config.reconnect_max_delay_seconds,
@@ -553,6 +596,7 @@ class ClientConnector:
             private=conn.is_private,
             machine=self._config.machine,
             now=time.time(),
+            again=self._wants_back(),
         )
         try:
             await conn.send_frame(build_hello(hello).encode())
@@ -611,8 +655,10 @@ class ClientConnector:
                     case "auth_failed":
                         raise AuthFailedError(
                             "the host does not take this pass code: copy the line in "
-                            f"Settings, Machines again ({reject.detail})"
+                            "Settings, Machines again"
                         )
+                    case "disconnected":
+                        raise PartedError(reject.detail or self._config.host_url)
                     case "not_yet":
                         raise HostNotReadyError(reject.detail or "not set up")
                     case "protocol_mismatch":
@@ -626,12 +672,12 @@ class ClientConnector:
                     case "blocked":
                         raise BlockedError(
                             "this machine is blocked on the host; it can be "
-                            f"unblocked in Settings, Machines ({reject.detail})"
+                            "unblocked in Settings, Machines"
                         )
                     case "name_conflict":
                         raise NameConflictError(
                             "another machine is connected under this name: choose one "
-                            f"with --name ({reject.detail})"
+                            "with --name"
                         )
                     case _:
                         raise ClientError(
@@ -707,6 +753,9 @@ class ClientConnector:
                 except EnvelopeDecodeError as exc:
                     _log.warning("client got malformed envelope: %s", exc)
                     continue
+                if (said := _parting(env)) is not None:
+                    self._parted_by = said or self._config.host_url
+                    break
                 await self._dispatch_inbound(env)
         except asyncio.CancelledError:
             pass
@@ -854,6 +903,7 @@ __all__ = [
     "HostNotReadyError",
     "InvalidNameError",
     "NameConflictError",
+    "PartedError",
     "ProtocolMismatchError",
     "RequestAbortedError",
     "OperationUnknownError",

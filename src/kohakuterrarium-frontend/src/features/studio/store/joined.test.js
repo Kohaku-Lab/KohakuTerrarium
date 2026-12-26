@@ -48,6 +48,14 @@ it.each([
     made({}, { "prompts/system.md": "y" }),
     false,
   ],
+  [
+    "an empty list that nobody touched here and the files have no more",
+    made({ name: "new", subagents: [] }),
+    made({ name: "new", subagents: [] }),
+    made({ name: "tea" }),
+    made({ name: "tea" }),
+    false,
+  ],
 ])("joins %s", (_what, base, mine, fresh, both, clash) => {
   expect(joined(base, mine, fresh)).toEqual({ ...both, clash })
 })

@@ -204,11 +204,13 @@ class HostNode:
             sender.keep_on(self._shelf)
 
     def _read_notes(self) -> None:
-        """Know what is on disk about machines that are away or blocked.
+        """Know what is on disk about machines that are away, blocked or disconnected.
 
         Again before the first worker joins: another process may have added to it.
         """
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.laboratory.parted.keep_on(self._shelf.line("parted"))
+        self.laboratory.unlisted.keep_on(self._shelf.line("unlisted"))
         self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))

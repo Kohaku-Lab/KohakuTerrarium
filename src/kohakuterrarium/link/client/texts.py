@@ -44,8 +44,9 @@ _BASICS = """\
   The card has Yes and No by itself: --yes says what you do after a yes, --then each
   command you run for it, which you run yourself, just as it stands there, and not
   before the yes. --undo says how to take that back later. --option is for other
-  choices; then --text says what you do next, which you read here if you come back in a
-  new conversation. --show takes "git diff main" for the change of this folder's
+  choices, "NAME: say in a remark who pays" for one that needs words with it; then
+  --text says what you do next, which you read here if you come back in a new
+  conversation. --show takes "git diff main" for the change of this folder's
   branch, a file or picture of yours, a link or a pearl; --until says when it is too
   late, --ran a command that proves it. It prints an id and ends at once: go on with the
   rest. The answer comes through `kt-link wait`, with remarks on lines and pictures.

@@ -10,7 +10,7 @@
       <ReplyBar v-if="room.replying.value" class="room-composer__reply" @drop="room.dropReply">
         <RoomQuote :id="messageId(room.replying.value)" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
       </ReplyBar>
-      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
+      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" allow-interrupt-when-disabled :processing="room.teamWorks.value" :compact-mode="isCompact" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder, stop: t('room.stopTeam') }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="send" @interrupt="stop" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
           <StickerButton v-model:open="choosing" :disabled="movePending" />
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
@@ -54,7 +54,6 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
-import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 
 /**
@@ -76,7 +75,7 @@ const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/Sti
 const t = useV2T()
 const { t: it } = useI18n()
 const room = useRoom()
-const { isCompact, byFinger } = useDensity()
+const { isCompact } = useDensity()
 const touch = room.touch
 const waiters = computed(() => waitersOf(room.asks.value))
 const { inputText, attachments, composerEl } = props.composer
@@ -110,11 +109,6 @@ function onKeydown(event) {
   if (event.key === "Escape" && room.replying.value) {
     event.preventDefault()
     room.dropReply()
-    return
-  }
-  if (shouldSendOnEnter(event, { isTouch: byFinger.value })) {
-    event.preventDefault()
-    send()
   }
 }
 

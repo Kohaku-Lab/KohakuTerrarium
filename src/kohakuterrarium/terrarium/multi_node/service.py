@@ -102,7 +102,6 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     GraphHomeIntegrityError,
     creature_graph_id,
     graph_homes,
-    holder_of_graph,
     is_here,
     purge_node_caches,
     resolve_cluster_target,
@@ -674,7 +673,7 @@ class MultiNodeTerrariumService(
         graph_id = await part_with_channel(self, graph_id, name)
         node_id = self._record.holder(graph_id)
         if node_id is None:
-            node_id = await holder_of_graph(self, graph_id)
+            node_id = await self._resolve_graph_home(graph_id)
             remote = self.service_for(node_id)
             if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(

@@ -30,7 +30,8 @@ from kohakuterrarium.launcher.feeds import (
 )
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
-from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
+from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.runtimes import BOOTSTRAP, current_runtime
 from kohakuterrarium.launcher.tree_ops import (
     knows_limited_accounts,
     read_active_pointer,
@@ -246,9 +247,11 @@ def _tell_of_others() -> None:
 def refresh_terminal_launcher() -> Path | None:
     """The terminal install's launcher copy brought up to the new active release (the
     desktop app's own copy is updated with the app); its directory, or None."""
-    bootstrap = terminal_dir() / "bootstrap"
-    ptr = read_active_pointer()
-    if ptr is None or not (bootstrap / "kohakuterrarium" / "launcher").is_dir():
+    runtime, ptr = current_runtime(), read_active_pointer()
+    if runtime is None or ptr is None:
+        return None
+    bootstrap = runtime / BOOTSTRAP
+    if not (bootstrap / "kohakuterrarium" / "launcher").is_dir():
         return None
     source = (
         site_packages_dir(version_dir(ptr.version)) / "kohakuterrarium" / "launcher"

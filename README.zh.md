@@ -427,11 +427,12 @@ GHCR 上提供三個官方 Docker 映像，依形狀選擇：
 
 ```bash
 # AIO：lab-host + 內嵌 worker 在同一容器
-docker run -d -p 8001:8001 -v kt:/home/kt/.kohakuterrarium \
+# (-p 8001:8001 會讓別的電腦也打得開網頁，請先設登入)
+docker run -d -p 127.0.0.1:8001:8001 -v kt:/home/kt/.kohakuterrarium \
   ghcr.io/kohaku-lab/kohakuterrarium:2.0.0
 
 # Host + workers (不同機器)：兩個映像、同一共享 token
-docker run -d -p 8001:8001 -p 8100:8100 \
+docker run -d -p 127.0.0.1:8001:8001 -p 8100:8100 \
   -e KT_HOST_TOKEN=$TOKEN ghcr.io/kohaku-lab/kohakuterrarium-host:2.0.0
 docker run -d -e KT_HOST_URL=ws://host:8100 -e KT_HOST_TOKEN=$TOKEN \
   -e KT_CLIENT_NAME=worker-a ghcr.io/kohaku-lab/kohakuterrarium-client:2.0.0

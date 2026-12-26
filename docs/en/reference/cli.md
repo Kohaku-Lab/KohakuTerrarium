@@ -401,7 +401,8 @@ Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that di
 kt shims {install | status | uninstall}
 ```
 
-- `install`: create the commands in a folder on PATH.
+- `install`: create the commands in a folder on PATH. `--add-to-path` also puts that
+  folder on the PATH of this user when it is not there.
 - `status`: where they are, and whether that folder is on PATH.
 - `uninstall`: remove the ones it created.
 
@@ -1120,7 +1121,8 @@ See [Laboratory](../guides/laboratory.md).
 ### `kt host`
 
 Run the lab host in the foreground: `kt serve start --mode lab-host
---foreground` with defaults that other machines can reach.
+--foreground` with a port for workers that other machines can reach. The page opens only on this
+computer until `--host` opens it.
 
 ```
 kt host [flags]
@@ -1128,7 +1130,7 @@ kt host [flags]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | HTTP bind host. |
+| `--host` | str | `127.0.0.1` | Where the page listens; `0.0.0.0` opens it to other computers. |
 | `--port` | int | `8001` | HTTP port. |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | Where workers connect. |
 | `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | Shared token that workers must present. |
@@ -1169,6 +1171,9 @@ Linux with `sudo`, install and manage systemd units of the whole computer: see
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` lets a worker of this computer join again after it was
+[disconnected at its host](../guides/laboratory.md#disconnect-a-machine). It takes no role.
+
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
 in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given; for
 `status` and `edit` of workers that start at login, all of them.
@@ -1179,7 +1184,7 @@ in one service). `--name` picks the worker of `--client`: `worker-1` when it is 
 | `--home-dir` | `/var/lib/kohakuterrarium…`; a worker that starts at login: `~/.kohakuterrarium` | Config folder. For `--client`: the parent of the workers' folders. |
 | `--host-url` | (none) | `--client`: the lab host's WebSocket URL. |
 | `--host-token` | generated for `--host` | Shared token. |
-| `--http-host`, `--http-port` | `0.0.0.0`, `8001` | `--host`: HTTP address. |
+| `--http-host`, `--http-port` | `127.0.0.1`, `8001` | `--host`, `--all`: where the page listens; `0.0.0.0` opens it to other computers. |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`, `--all`: where workers connect. |
 | `--no-install` | (none) | Write the files to the current directory instead of installing them; Windows, macOS: only say what would be done. |
 
@@ -1428,8 +1433,7 @@ The files are, a later one before an earlier one: `/etc/kohakuterrarium/<role>.y
 | `KT_LOG_LEVEL` | `log_level` | `client`: `--log-level`. |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`. |
 
-`kt host` has addresses of its own that other machines can reach, so it takes only the port,
-the token and the config folder from here.
+`kt host` has an address of its own for the workers, so it does not take `KT_LAB_BIND` from here.
 
 ## Exit codes
 

@@ -60,6 +60,7 @@ TOLD_ROWS = {
     "computer.place.": "computer-places",
     "converter.row": "computer-places",
     "density.layout": "display",
+    "enter.title": "display",
     "files.where.": "folders",
     "joining.": "machines-join",
     "lesson.": "lessons",

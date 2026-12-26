@@ -82,12 +82,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 기기에서: {url}",
         "von anderen Geräten: {url}",
     ),
-    "WARNING: no login is set. Anyone who can reach this address can run commands on this computer. See the authentication guide, or use --host 127.0.0.1.": (
-        "注意：沒有設定登入。能連到這個位址的人都能在這台電腦上執行指令。請看驗證說明，或改用 --host 127.0.0.1。",
-        "注意：没有设置登录。能连到这个地址的人都能在这台电脑上执行命令。请看认证说明，或改用 --host 127.0.0.1。",
-        "注意：ログインが設定されていません。このアドレスにつながる人は誰でも、このコンピューターでコマンドを実行できます。認証のガイドを読むか、--host 127.0.0.1 を使ってください。",
-        "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
-        "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
+    "Only this computer reaches this address. To let others in, start it with --host 0.0.0.0, or a service with KT_HTTP_HOST=0.0.0.0.": (
+        "只有這台電腦連得到這個位址。要讓別的電腦也能連，啟動時加上 --host 0.0.0.0；如果是系統服務，設定 KT_HTTP_HOST=0.0.0.0。",
+        "只有这台电脑能连到这个地址。要让别的电脑也能连，启动时加上 --host 0.0.0.0；如果是系统服务，设置 KT_HTTP_HOST=0.0.0.0。",
+        "このアドレスにつながるのはこのコンピューターだけです。ほかのコンピューターからも使うには --host 0.0.0.0 を付けて起動します。サービスの場合は KT_HTTP_HOST=0.0.0.0 を設定します。",
+        "이 주소에는 이 컴퓨터에서만 접속할 수 있습니다. 다른 컴퓨터에서도 쓰려면 --host 0.0.0.0을 붙여 시작하고, 서비스라면 KT_HTTP_HOST=0.0.0.0을 설정하세요.",
+        "Nur dieser Computer erreicht diese Adresse. Für andere starte KT mit --host 0.0.0.0, einen Dienst mit KT_HTTP_HOST=0.0.0.0.",
+    ),
+    "WARNING: no login is set. Anyone who can reach this address can run commands on this computer. If it has a public IP address, that is everyone on the internet: http://<IP address>:{port} asks for nothing. See the authentication guide, or use --host 127.0.0.1.": (
+        "注意：沒有設定登入。連得到這個位址的人，都能在這台電腦上執行指令。如果這台電腦有公開的 IP 位址，網路上任何人都算在內：打開 http://<IP 位址>:{port} 就進得來，什麼都不會問。請看驗證說明，或改用 --host 127.0.0.1。",
+        "注意：没有设置登录。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：打开 http://<IP 地址>:{port} 就能进来，什么都不会问。请看认证说明，或改用 --host 127.0.0.1。",
+        "注意：ログインが設定されていません。このアドレスにつながる人は誰でも、このコンピューターでコマンドを実行できます。グローバル IP アドレスがある場合は、インターネット上の誰でもです。http://<IP アドレス>:{port} を開くだけで、何も確認されずに入れます。認証のガイドを読むか、--host 127.0.0.1 を使ってください。",
+        "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 공인 IP 주소가 있다면 인터넷의 모든 사람이 해당됩니다. http://<IP 주소>:{port}을(를) 열면 아무것도 묻지 않고 들어올 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
+        "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Hat dieser Computer eine öffentliche IP-Adresse, sind das alle im Internet: http://<IP-Adresse>:{port} fragt nach nichts. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
     ),
     "Port {asked} is used by another program, so KT took port {port}.": (
         "連接埠 {asked} 被別的程式佔用，所以 KT 改用 {port}。",

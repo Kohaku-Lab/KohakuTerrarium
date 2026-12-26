@@ -38,6 +38,7 @@ function joinValue(base, mine, fresh) {
 }
 
 function joinEntry(key, base, mine, fresh) {
+  if (same(mine, base)) return { value: fresh, clash: false }
   const lists = NAMED.includes(key) ? [base, mine, fresh].map(byName) : [null]
   if (lists.some((one) => one === null)) return joinValue(base, mine, fresh)
   const { value, clash } = joinTables(...lists, (_name, ...three) => joinValue(...three))

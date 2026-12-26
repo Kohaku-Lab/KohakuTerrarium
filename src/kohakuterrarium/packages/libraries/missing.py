@@ -4,6 +4,7 @@ import importlib.metadata
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -24,24 +25,41 @@ def listed_in(file: Path) -> Iterator[str]:
             yield line
 
 
-def missing_among(needs: Iterable[str]) -> list[str]:
-    """The names of the ``needs`` that are not here.
-
-    What only pip can read, such as an address, is not among them.
-    """
-    found = []
+def wanted(needs: Iterable[str]) -> Iterator[Any]:
+    """The requirements among ``needs`` that hold on this computer, without what only pip
+    can read, such as an address."""
     for need in needs:
         try:
             one = requirements.Requirement(need)
         except requirements.InvalidRequirement:
             continue
-        if one.marker is not None and not one.marker.evaluate({"extra": ""}):
-            continue
-        try:
-            importlib.metadata.distribution(one.name)
-        except importlib.metadata.PackageNotFoundError:
-            found.append(one.name)
-    return found
+        if one.marker is None or one.marker.evaluate({"extra": ""}):
+            yield one
 
 
-__all__ = ["listed_in", "missing_among"]
+def distribution_of(name: str) -> importlib.metadata.Distribution | None:
+    """The library ``name`` as this Python would load it; None when it is not there."""
+    try:
+        return importlib.metadata.distribution(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def accepts(need: Any, found: importlib.metadata.Distribution) -> bool:
+    """Whether the requirement ``need`` is met by the version that was ``found``."""
+    return need.specifier.contains(found.version, prereleases=True)
+
+
+def missing_among(needs: Iterable[str]) -> list[str]:
+    """The names of the ``needs`` that are not here, or in a version they do not accept.
+
+    What only pip can read, such as an address, is not among them.
+    """
+    return [
+        need.name
+        for need in wanted(needs)
+        if (found := distribution_of(need.name)) is None or not accepts(need, found)
+    ]
+
+
+__all__ = ["accepts", "distribution_of", "listed_in", "missing_among", "wanted"]

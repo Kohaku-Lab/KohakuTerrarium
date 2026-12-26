@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { workFolders } from "@/features/files/workFolders"
 
+import { turnChanges } from "./changesOf"
 import { callHunks, endsTurn, folderRows, turnPaths, writtenFiles } from "./turnPaths"
 import { fullPath, pathBelow } from "@/features/files/paths"
 
@@ -67,6 +68,18 @@ describe("changes", () => {
       ["C:/work/app/b.py", ["lead"]],
       ["C:/work/app/a.py", ["lead", "worker"]],
     ])
+  })
+
+  it("names the commands of a turn whose changes are not known, not those the user refused", () => {
+    const denied = "permgate: tool bash blocked by user (deny)."
+    const turn = [
+      user(),
+      says(
+        call("bash", { command: "make" }, { result: "ok" }),
+        call("bash", { command: "rm x" }, { status: "error", result: denied }),
+      ),
+    ]
+    expect(turnChanges(turn, 1).commands).toEqual(["make"])
   })
 
   it("lists what was written first, also when no difference is left, and the rest after it", () => {

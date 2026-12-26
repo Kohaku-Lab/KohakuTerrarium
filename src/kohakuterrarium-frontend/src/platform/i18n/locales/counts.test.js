@@ -18,6 +18,7 @@ const NEVER_ONE = new Set([
   "graph.confirm.splits",
   "node.crashed.toldMany",
   "node.cutOff.toldMany",
+  "node.ended.toldMany",
   "pearl.delete.sessions",
   "sessionDelete.several.ask",
   "status.left.many",

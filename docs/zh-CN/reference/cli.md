@@ -305,7 +305,8 @@ Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、
 kt shims {install | status | uninstall}
 ```
 
-- `install`：在 PATH 上的某个文件夹里创建这些命令。
+- `install`：在 PATH 上的某个文件夹里创建这些命令。加上 `--add-to-path`，文件夹还不在 PATH 上时，
+  会一并加进当前用户的 PATH。
 - `status`：它们在哪里，那个文件夹在不在 PATH 上。
 - `uninstall`：删掉它创建的那些。
 
@@ -904,7 +905,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ### `kt host`
 
-在前台运行主机：即 `kt serve start --mode lab-host --foreground`，默认值让其他机器能连得上。
+在前台运行主机：即 `kt serve start --mode lab-host --foreground`，worker 用的端口其他机器连得上。网页只有这台电脑能打开，要用 `--host` 才会开放。
 
 ```
 kt host [flags]
@@ -912,7 +913,7 @@ kt host [flags]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | HTTP 监听地址。 |
+| `--host` | str | `127.0.0.1` | 网页开在哪个地址；`0.0.0.0` 让其他电脑也能连。 |
 | `--port` | int | `8001` | HTTP 端口。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 连接的地址。 |
 | `--lab-token` | str | `KT_HOST_TOKEN`、`<config dir>/host-token` | worker 必须出示的共享 Token。 |
@@ -948,6 +949,8 @@ kt lab-client --host <ws-url> --token <token> [flags]
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` 让这台电脑上[被主机断开](../guides/laboratory.md#断开一台机器)的 worker 重新加入，不需要指定角色。
+
 必须指定一种角色：`--host`（主机）、`--client`（worker）或 `--all`（两者放在一个服务里）。`--name` 用来选 `--client` 的哪个 worker：不给时是 `worker-1`；对登录时启动的 worker 执行 `status` 和 `edit` 时，不给则指全部。`install` 另外接受：
 
 | 选项 | 默认 | 说明 |
@@ -955,7 +958,7 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 | `--home-dir` | `/var/lib/kohakuterrarium…`；登录时启动的 worker：`~/.kohakuterrarium` | 配置文件夹。用于 `--client` 时，是各 worker 文件夹的上级目录。 |
 | `--host-url` | （无） | `--client`：主机的 WebSocket URL。 |
 | `--host-token` | `--host` 时自动生成 | 共享 Token。 |
-| `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 地址。 |
+| `--http-host`、`--http-port` | `127.0.0.1`、`8001` | `--host`、`--all`：网页开在哪个地址；`0.0.0.0` 让其他电脑也能连。 |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`、`--all`：worker 连接的地址。 |
 | `--no-install` | （无） | 只把文件写到当前目录，不安装；Windows、macOS 上只告诉你会做什么。 |
 
@@ -1178,7 +1181,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
 | `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
 
-`kt host` 有自己的一套能让其他机器连上的地址，所以从这里只读端口、Token 和配置文件夹。
+`kt host` 给 worker 用的地址是自己的，所以不会从这里读取 `KT_LAB_BIND`。
 
 <a id="exit-code"></a>
 

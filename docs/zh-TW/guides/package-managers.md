@@ -52,10 +52,11 @@ sudo dnf install kohakuterrarium
 適用 x64，只裝給目前使用者，不用管理員權限：
 
 ```powershell
+winget install KohakuLab.kt
 winget install KohakuLab.KohakuTerrarium
 ```
 
-這是桌面應用程式。要用 `kt`、`kt-ui` 等指令，在應用程式裡打開「設定」→ **桌面應用程式** → **終端機指令**，再開一個新的終端機。winget 沒有 `kt` 這個套件；只想用終端機、不裝應用程式的話，改用[一行指令安裝](terminal-commands.md)，它會自己更新。
+裝完開一個新的終端機就找得到 `kt`。它和[一行指令安裝](terminal-commands.md)裝的是同一套，只是 Windows 的應用程式清單裡多一個項目。第二行裝的是桌面應用程式，它也能提供這些指令：「設定」→ **桌面應用程式** → **終端機指令**。
 
 ## macOS
 
@@ -70,20 +71,20 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 `kt` 用哪個套件管理工具裝的，就用它更新；Linux 上的桌面應用程式也是。`kt self-update` 和「設定」→ **版本與更新** 會告訴你有沒有新版本、要下哪一行指令。
 
-用 winget 或 Homebrew 裝的桌面應用程式和發佈頁面上的是同一個，會[自己更新](app-update.md)；`winget upgrade` 和 `brew upgrade` 不會把它換回舊版。
+用 winget 或 Homebrew 裝的桌面應用程式，以及用 winget 裝的 `kt`，和發佈頁面上的是同一個，會[自己更新](app-update.md)；`winget upgrade` 和 `brew upgrade` 不會把它們換回舊版。
 
 | | 更新 | 移除 |
 |---|---|---|
 | apt | `sudo apt update && sudo apt install --only-upgrade kt` | `sudo apt remove kt` |
 | dnf | `sudo dnf upgrade --refresh kt` | `sudo dnf remove kt` |
-| winget | `winget upgrade --id KohakuLab.KohakuTerrarium` | `winget uninstall --id KohakuLab.KohakuTerrarium` |
+| winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-背景執行中的 KT 伺服器，更新完請馬上重新啟動：`kt serve restart`。重新啟動前它仍是舊版本，而它的檔案已經被更新換掉或刪掉，有些功能可能會失敗。
+背景執行中的 KT 伺服器要重新啟動（`kt serve restart`）才會換成新版本。用 apt、dnf 或 Homebrew 更新後請馬上做：更新已經換掉或刪掉執行中伺服器的檔案，有些功能可能會失敗。
 
-用 winget 的話不用做這件事：安裝程式會結束背景伺服器，再重新啟動它。在應用程式的終端機裡開著的 KT，它也會一併關掉。
+用 winget 的話不會有東西壞掉：開著的伺服器或 `kt` 會繼續用它那個版本的檔案，直到結束。桌面應用程式的安裝程式會自己重新啟動背景伺服器，也會關掉應用程式終端機裡開著的 KT。
 
-移除前請先跑 `kt self-uninstall`：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後列出這張表裡的指令。對話紀錄、設定和金鑰留在 `~/.kohakuterrarium`；加 `--purge` 連它們一起刪。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
+移除前請先跑 `kt self-uninstall`（`winget uninstall` 會自己做這件事）：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後列出這張表裡的指令。對話紀錄、設定和金鑰留在 `~/.kohakuterrarium`；加 `--purge` 連它們一起刪。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 
 發佈頁面下載的 `.deb` 或 `.rpm` 也能用，但要先加上面的來源才會收到更新。只要一行指令，之後 KT 就跟著系統一起更新。套件不會自己加來源：`kt self-update` 和「設定」→ **版本與更新** 會顯示這行指令。
 

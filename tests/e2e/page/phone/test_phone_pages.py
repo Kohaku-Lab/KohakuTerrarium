@@ -288,7 +288,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         page = context.new_page()
         page.goto(server.url)
         icons = page.evaluate(HOME_ICONS)
-        assert len(icons) == 4 and all(said == real for said, real in icons), icons
+        assert len(icons) == 5 and all(said == real for said, real in icons), icons
         page.locator("[data-test=lab-headline]:visible").first.click()
         page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         page.locator("[data-test=touch-main] textarea").tap()

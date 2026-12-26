@@ -48,6 +48,11 @@ _owner = [Depends(verify_admin_token)]
 _running: dict[str, "Attempt"] = {}
 
 
+def is_connecting() -> bool:
+    """Whether a model is being connected now, for which a package may come in."""
+    return bool(_running)
+
+
 class ConnectBody(BaseModel):
     """One choice of the user; ``key`` is used for the check and never returned."""
 

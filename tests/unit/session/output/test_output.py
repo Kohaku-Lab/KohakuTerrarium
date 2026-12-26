@@ -239,6 +239,8 @@ class TestLiveTail:
         for step in (
             lambda: out.write_stream("text"),
             lambda: out.emit(OutputEvent(type="custom", content="x")),
+            lambda: out.emit(OutputEvent(type="user_input", content="hi")),
+            lambda: out.emit(OutputEvent(type="workspace_moved")),
             out.on_processing_end,
         ):
             await step()

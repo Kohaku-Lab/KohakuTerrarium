@@ -3,22 +3,48 @@
 import os
 import shutil
 import sys
+from pathlib import Path
 
 from starlette.websockets import WebSocket
 
+if sys.platform != "win32":
+    import pwd
+
+# What an account has that nobody signs in to, or that chose no shell.
+_NO_CHOICE = {"nologin", "false", "true", "git-shell", "sh", "dash"}
+
 
 def _find_shell() -> str:
-    """Return the preferred available shell for the current platform."""
+    """The shell a terminal opens: on POSIX that of the account, if it has one."""
     if sys.platform == "win32":
         pwsh = shutil.which("pwsh") or shutil.which("powershell")
         if pwsh:
             return pwsh
         return os.environ.get("COMSPEC", "cmd.exe")
+    if own := _account_shell():
+        return own
     for sh in ("bash", "sh", "zsh"):
         path = shutil.which(sh)
         if path:
             return path
     return "sh"
+
+
+def _account_shell() -> str:
+    """What ``SHELL`` or the entry of the account names; empty when that is no choice of a person."""
+    named = [os.environ.get("SHELL", "")]
+    try:
+        named.append(pwd.getpwuid(os.getuid()).pw_shell)
+    except KeyError:
+        pass
+    return next(
+        (
+            one
+            for one in named
+            if shutil.which(one) and Path(one).name not in _NO_CHOICE
+        ),
+        "",
+    )
 
 
 def session_cwd(holder) -> str:

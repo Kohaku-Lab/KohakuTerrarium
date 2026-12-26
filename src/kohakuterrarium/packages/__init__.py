@@ -95,6 +95,7 @@ _EXPORTS = {
     "get_package_framework_hints": "kohakuterrarium.packages.manifest",
     # typed errors
     "PackageError": "kohakuterrarium.errors",
+    "LibraryVersionError": "kohakuterrarium.errors",
     "PackageLibrariesError": "kohakuterrarium.errors",
     "PackageRefError": "kohakuterrarium.errors",
     "PackageNotInstalledError": "kohakuterrarium.errors",

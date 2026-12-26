@@ -16,6 +16,7 @@ Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocke
 
 ```bash
 # Dev server (hot reload，透過 proxy 指到 Python API)
+# 最後加上 `-- --host 0.0.0.0`，同一個網路裡的手機也打得開，API 也一起開放
 npm run dev --prefix src/kohakuterrarium-frontend
 
 # Production build (寫入 src/kohakuterrarium/web_dist)
@@ -95,6 +96,8 @@ src/kohakuterrarium-frontend/src/
 
 對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
 
+對話還在進行時去讀的歷史，可能比較晚才回來。先後順序以紀錄裡的為準，不是看哪個回應最後到：即時的 frame 帶著自己在紀錄裡的位置（`log_position`），每次讀取會說自己讀到哪個位置（`live.position`）；讀到的位置還不到最後顯示的那個 frame，這份歷史就不放上畫面，而是重新要一次（`features/chat/store/history/upToDate.js`）。頁面自己做的、在紀錄裡沒有位置的改動，用 `_changedHere(tab)` 記下來。這裡做了、但紀錄裡還沒有的東西（回答、訊息、widget 的狀態），不管放上哪一份歷史，都蓋在它上面，直到伺服器有了為止。所以新增一種 frame 時，它的處理函式不用另外處理這件事；頁面上新增會改到列的動作，就要呼叫 `_changedHere`。
+
 一輪改了哪些檔案，在每個地方都是同一張卡片 `features/chat/changes/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`（圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`features/chat/store/commandResults.js`）。
 
 工具失敗時，如果那句話是 KT 自己寫的，`features/chat/tools/saidErrors.js` 會找到頁面語言的文字，打開那次呼叫，下面就是工具的原文。句子和各語言的文字都在 Python 套件的 `builtins/tool_words/`，終端機介面也讀這裡。測試會對照各工具的原始碼：在工具裡改了一句，這個資料夾也要改。程式或服務說的話不翻譯。
@@ -160,7 +163,8 @@ src/kohakuterrarium-frontend/src/
 - `innerWidth`、`clientX`、`getBoundingClientRect()` 是螢幕的像素，樣式是頁面的像素：用 `ownPx()` 和 `ownRect()` 換算。
 - Vue Flow 把螢幕的一個像素當成畫布的一個像素，所以它的元素不跟著頁面放大，改由它自己的縮放一起處理。`useOwnFlow`（`design/dom/ownFlow.js`）給的是頁面的像素：要讀取或設定畫布的位置時用它，不要用 `useVueFlow`。
 - `useShellKind` 依頁面實際有的空間決定版面。手機和電腦各存一個頁面大小；用哪一個（`phoneSized`）只看螢幕本身，否則套用大小之後，又會反過來改變該用哪一個。
-- 用觸控版面不代表在用手指。使用者在任何裝置上都能選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。版面空間看 `columns`，有沒有螢幕鍵盤看 `byFinger`，可點的東西要多大看 `pointer: coarse`。手指長按或下拉能做的事，滑鼠也要能做到：按右鍵，或給一個按鈕。
+- 用觸控版面不代表在用手指。使用者在任何裝置上都能選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。版面空間看 `columns`，可點的東西要多大看 `pointer: coarse`。手指長按或下拉能做的事，滑鼠也要能做到：按右鍵，或給一個按鈕。
+- 寫給生物的輸入框，按鍵一律交給 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判斷 Enter。按鍵來自實體鍵盤還是螢幕鍵盤由 `realKeyboard.js` 判斷：Android 看事件有沒有 `code`，其他系統看螢幕鍵盤佔了多少高度，以及按鍵按住多久。版面和這件事無關。
 - 手機放大到 2 倍時，頁面只剩大約 190 px 寬。這時排成一列的東西會換行，底部那排按鈕不顯示名稱，才能全部看得到（`useWordsFit`）。
 - 輸入框下面那一排，模型名稱最後才截斷：放不下時依序拿掉模型的選項、其他按鈕的文字、供應商（`useGiveWay`）。
 

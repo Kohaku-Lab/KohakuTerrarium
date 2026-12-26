@@ -2,6 +2,48 @@
 
 WORDS = {
     # the groups of the list
+    "left running by commands that ended": (
+        "指令結束後還在執行的程式",
+        "命令结束后还在运行的程序",
+        "コマンド終了後も動いているもの",
+        "명령이 끝난 뒤에도 실행 중",
+        "läuft nach dem Ende des Befehls weiter",
+    ),
+    "its command has ended": (
+        "啟動它的指令已經結束",
+        "启动它的命令已经结束",
+        "起動したコマンドは終了済み",
+        "시작한 명령은 끝남",
+        "sein Befehl ist zu Ende",
+    ),
+    "It goes on until it ends by itself or you stop it.": (
+        "它會一直執行，直到自己結束或你停止它。",
+        "它会一直运行，直到自己结束或你停止它。",
+        "自然に終わるか、停止するまで動き続けます。",
+        "스스로 끝나거나 직접 멈출 때까지 계속 실행됩니다.",
+        "Es läuft, bis es von selbst endet oder du es anhältst.",
+    ),
+    "it does not end": (
+        "它停不下來",
+        "它停不下来",
+        "終了しません",
+        "종료되지 않습니다",
+        "es endet nicht",
+    ),
+    "{name}, who is gone": (
+        "{name}（已離開）",
+        "{name}（已离开）",
+        "{name}（退出済み）",
+        "{name} (나감)",
+        "{name}, nicht mehr da",
+    ),
+    "{name}, conversation closed": (
+        "{name}（對話已關閉）",
+        "{name}（对话已关闭）",
+        "{name}（会話は終了）",
+        "{name} (대화 닫힘)",
+        "{name}, Gespräch geschlossen",
+    ),
     "drives": ("Drive", "Drive", "ドライブ", "드라이브", "Drives"),
     "memory": ("記憶", "记忆", "メモリ", "메모리", "Gedächtnis"),
     "memory, shared with the team": (

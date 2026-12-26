@@ -417,7 +417,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     configure_webview_settings(webview)
     icons_dir = Path(__file__).parents[2] / "app_icons"
     icon_ico = icons_dir / "app.ico"
-    icon_png = icons_dir / "app.png"
+    icon_png = icons_dir / ("app-mac.png" if sys.platform == "darwin" else "app.png")
     if sys.platform == "win32":
         _set_windows_app_id()
     own = _OwnServer()

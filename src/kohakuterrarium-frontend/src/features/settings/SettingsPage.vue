@@ -10,7 +10,7 @@
 
         <!-- ════════════════════════ Providers (custom backends) ════════════════════════ -->
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" /></template>
+          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" :hint="t('settings.providers.targetNodeHint')" /></template>
           <ConnectPart v-if="connecting" />
           <div v-else class="flex flex-col gap-6">
             <ConnectedGroup v-if="providerNode === '_host'" />

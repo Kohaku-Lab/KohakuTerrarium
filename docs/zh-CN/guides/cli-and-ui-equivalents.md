@@ -106,6 +106,7 @@ tags:
 | `kt client` / `kt lab-client` | 设置 → 机器 → **复制命令** | ⚠️（要你自己粘到 worker 机器的终端里） |
 | 断开一个 worker | 设置 → 机器 → 行菜单 → **断开连接** | ✅ |
 | 封禁一个 worker | 设置 → 机器 → 行菜单 → **封禁** | ✅ |
+| 重新连接已断开的 worker | 设置 → 机器 → 它那一行 → **重新连接**；或在那台机器上运行 `kt service join` | ✅ |
 | 解除封禁 | 设置 → 机器 → 被封禁 worker 那一行 → **解除封禁** | ✅ |
 | 换一个新的通行码 | 设置 → 机器 → 更多 → **换一个新的** | ✅ |
 
@@ -116,7 +117,7 @@ tags:
 | `kt admin users/invitations` | **管理** → **账号**、**邀请** | ✅ |
 | `kt admin set-host-token/set-admin-token` | 管理 → **安全** | ✅ |
 | `kt admin migrate` | 没有：执行期间 KT 不能运行 | 🔧 |
-| `kt service install/uninstall/status/edit` | 设置 → **机器**里某个 worker 的开关 | 🔧 其余部分是有意不做：安装 systemd 单元要在服务器上用 root 运行，运维用命令行或 Ansible / Docker。 |
+| `kt service install/uninstall/status/join/edit` | 设置 → **机器**里某个 worker 的开关 | 🔧 其余部分是有意不做：安装 systemd 单元要在服务器上用 root 运行，运维用命令行或 Ansible / Docker。 |
 
 ## 另见
 

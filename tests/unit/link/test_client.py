@@ -564,6 +564,31 @@ class TestHook:
         else:
             assert not settings.parent.exists()
 
+    def test_hooks_go_over_to_the_kt_that_took_the_place_of_theirs(
+        self, settings, monkeypatch
+    ):
+        """Each update brings a program, and some a Python, in a folder of their own."""
+        settings.parent.mkdir()
+        mine = {"hooks": [{"type": "command", "command": "old-python say"}]}
+        settings.write_text(json.dumps({"hooks": {"Stop": [mine]}}), encoding="utf-8")
+        monkeypatch.setattr(sys, "executable", "old-python")
+        monkeypatch.setattr(client, "itself", lambda: "old-program")
+        main(["join", "a"])
+        before = settings.read_text(encoding="utf-8")
+        monkeypatch.setattr(sys, "executable", "new-python")
+        monkeypatch.setattr(client, "itself", lambda: "new-program")
+        client.renew_hooks(lambda _program: False)
+        assert settings.read_text(encoding="utf-8") == before
+        client.renew_hooks({"old-python", "old-program"}.__contains__)
+        after = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+        assert after["Stop"].count(mine) == 1
+        runs = [
+            one for part in after.values() for group in part for one in group["hooks"]
+        ]
+        assert {(one["command"], one["args"][2]) for one in runs if "args" in one} == {
+            ("new-python", "new-program")
+        }
+
     @pytest.mark.parametrize("case", ["broken", "off", "old", "unwanted"])
     def test_where_it_cannot_be_the_agent_listens_itself(
         self, settings, claude, case, capsys

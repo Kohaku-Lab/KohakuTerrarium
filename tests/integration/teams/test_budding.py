@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium import Terrarium, tool
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -86,7 +87,9 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
         assert not turn.done()
         go_on.set()
         assert (await turn).text.endswith("ann is done")
-        assert "your half" not in json.dumps(llm.call_log[-1])
+        # The original reads whom it stands beside, and not the task as its own.
+        [told] = [m for m in llm.call_log[-1] if "your half" in str(m["content"])]
+        assert "`bee` was asked, and you were not" in str(told["content"])
 
         assert "team" in bee.listen_channels
         assert engine.list_output_wiring(ann)
@@ -112,6 +115,9 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
             "bee": "ann",
         }
         assert _folder(here["bee"]) == copy
+        # The session still belongs to the project it began in.
+        meta = here["ann"].agent.session_store.meta
+        assert Path(meta["pwd"]) == project.root
         (copy / "new.txt").write_text("new\n", newline="\n")
         with pytest.raises(InvalidRequestError):
             await engine.give_back(here["ann"])
@@ -128,6 +134,56 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
     with closing(SessionStore.open_readonly(saved)) as record:
         said = json.dumps([one.get("content") for one in record.get_events("bee")])
     assert "your half" in said
+
+
+async def test_each_knows_the_way_of_the_other_and_the_original_what_was_taken(
+    tmp_path,
+):
+    """Two versions of one thing: both hear both requests, and the first one, without
+    being woken, what the user said to the work of its bud."""
+    hands_in = [("ask", {"title": "Take the warm page?", "yes": "it is the page"})]
+    llm = ScriptedLLM(
+        [
+            ScriptEntry("a list"),
+            ScriptEntry("warm it is", match="make it warm", calls=hands_in),
+            ScriptEntry("calm it is", match="make it calm"),
+            ScriptEntry("handed in", match="make it warm"),
+            *["fine"] * 6,
+        ]
+    )
+    where = {"session_dir": str(tmp_path / "s"), "pwd": str(tmp_path)}
+    config = _config("ann")
+    config.tools = [ToolConfigItem(name="ask")]
+    async with Terrarium(**where) as engine:
+        ann = await engine.add_creature(config, llm=llm, io="none")
+        await ann.agent.run("a page")
+        bee = await engine.bud(
+            ann, name="bee", task="make it warm", word="make it calm"
+        )
+        desk = bee.agent.output_router.widgets.questions
+        await wait_until(
+            lambda: desk.open() and len(llm.call_log) >= 4, what="the card of the bud"
+        )
+        texts = [json.dumps(call) for call in llm.call_log[1:]]
+        [warm] = [t for t in texts if "`ann` was asked, and you were not" in t][:1]
+        [calm] = [t for t in texts if "`bee` was asked, and you were not" in t][:1]
+        assert "make it calm" in warm and "make it warm" in calm
+
+        await wait_until(
+            lambda: not ann.agent.is_processing and not bee.agent.is_processing,
+            what="both resting",
+        )
+        asked = len(llm.call_log)
+        [card] = desk.open()
+        router = bee.agent.output_router
+        assert router.submit_reply_with_status(UIReply(card.id, "yes"))[0]
+        await wait_until(lambda: len(llm.call_log) > asked, what="the bud reading it")
+        await wait_until(lambda: not bee.agent.is_processing, what="the bud resting")
+        assert "said yes to what your bud" not in json.dumps(llm.call_log[asked:])
+        await ann.agent.run("go on")
+        await ann.agent.run("and on")
+        for call in llm.call_log[-2:]:
+            assert json.dumps(call).count("said yes to what your bud `bee`") == 1
 
 
 async def test_a_bud_whose_original_left_keeps_the_whole_past(tmp_path):

@@ -51,7 +51,7 @@ function makeHarness(overrides = {}) {
     fetchPage,
     getSourceKey: overrides.getSourceKey || (() => "g:root"),
     getInstanceGeneration: overrides.getInstanceGeneration || (() => 1),
-    getMutationGeneration: overrides.getMutationGeneration || (() => 0),
+    getStand: () => ({ changes: 0 }),
     pageSize: overrides.pageSize || 400,
     onResetRequired: overrides.onResetRequired,
   })

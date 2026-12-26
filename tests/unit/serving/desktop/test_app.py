@@ -274,7 +274,9 @@ def test_the_mac_dock_gets_the_icon_of_the_app(window, waiting, monkeypatch):
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
     desktop.run_desktop_app()
     assert window.options == {"gui": "cocoa"}
-    assert [Path(path).suffix for path in dock] == [".png"]
+    # With the margins of the icons beside it in the Dock.
+    assert [Path(path).name for path in dock] == ["app-mac.png"]
+    assert Path(dock[0]).is_file()
 
 
 @pytest.mark.parametrize("fails", [False, True])

@@ -4,9 +4,12 @@ Operates on a workspace's creature directory. ``LocalWorkspace`` delegates
 filesystem mutation here and handles higher-level loading and response shaping.
 """
 
+import hashlib
+import json
 import shutil
 from pathlib import Path
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.catalog.packages.scan import package_ref
 from kohakuterrarium.studio.editors.starters import starter_form
 from kohakuterrarium.studio.editors.templates import (
@@ -127,13 +130,23 @@ def fork_creature(
     return creature_dir
 
 
-def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
+def state_of(config: bytes, prompts: dict[str, str]) -> str:
+    """What tells these files of a creature from those with any other content."""
+    said = json.dumps(prompts, sort_keys=True).encode()
+    return hashlib.sha256(b"%d:%b%b" % (len(config), config, said)).hexdigest()
+
+
+def save_creature(creatures_dir: Path, name: str, body: dict, now: str = "") -> Path:
     """Merge a creature config and write any supplied prompt files; one that is None goes.
 
     ``removed`` in ``body`` lists the settings that go, each as the keys that lead to it.
     Nothing is written when a prompt path leaves the creature directory. The creature
-    directory is returned after persistence.
+    directory is returned after persistence. ``seen`` is the :func:`state_of` the files
+    that ``body`` was made from; raises :class:`ConflictError` when ``now`` is another.
+    Without ``now`` there are no files yet.
     """
+    if now and body.get("seen") and body["seen"] != now:
+        raise ConflictError(f"The files of {name} were changed meanwhile")
     name = sanitize_name(name)
     creature_dir = creatures_dir / name
     prompts = {

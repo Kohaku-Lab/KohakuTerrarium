@@ -185,6 +185,15 @@ def answers(
     return found
 
 
+def words_with(spec: dict[str, Any], chosen: str) -> dict[str, Any] | None:
+    """The option ``chosen`` when it asks for words beside it."""
+    picked = chosen.removeprefix(_OPTION) if chosen.startswith(_OPTION) else None
+    options = spec.get("options") or ()
+    return next(
+        (o for o in options if str(o["id"]) == picked and o.get("remark")), None
+    )
+
+
 def only_words(spec: dict[str, Any]) -> bool:
     """Whether nothing but words can answer it."""
     return is_asked(spec) and not (spec.get("options") or spec.get("takes_yes"))

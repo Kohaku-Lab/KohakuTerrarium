@@ -14,6 +14,7 @@ from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import get_session_async
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import called_off
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -85,13 +86,24 @@ async def where_running(service: Any, path: Path) -> tuple[str, str] | None:
 async def running_session(service: Any, path: Path) -> Session | None:
     """The running session of a saved file, here or on a worker; ``None`` for none.
 
-    For a member of a team it is the session of the team.
+    For a member of a team it is the session of the team. One that was to stop once its
+    machine is back goes on.
     """
     await ask_workers(service, [path])
     found = await where_running(service, path)
+    if found is not None and found[1] != HOST_NODE:
+        if await called_off(service, found[0]):
+            await ask_workers(service, [path])
+            found = await where_running(service, path)
     if found is None or found[0] not in meta_for(service):
         return None
-    return await get_session_async(service, found[0])
+    try:
+        return await get_session_async(service, found[0])
+    except KeyError:
+        if await where_running(service, path) is not None:
+            raise
+        # It was stopped while its machine was asked.
+        return None
 
 
 __all__ = ["ask_workers", "running_session", "where_running"]

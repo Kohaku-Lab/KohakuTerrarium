@@ -10,8 +10,10 @@
             ><template v-if="machine.count"> · {{ machine.count }}</template>
           </div>
         </div>
-        <MachineMenu v-if="machine.connected" :node-id="machine.nodeId" @command="(command) => $emit('command', command, machine.site)" />
-        <KButton v-else-if="machine.blocked" size="sm" data-test="site-unblock" @click="$emit('unblock', machine.nodeId)">{{ t("cluster.settings.unblock") }}</KButton>
+        <MachineMenu v-if="machine.connected" :node-id="machine.nodeId" :older="cluster.older.includes(machine.nodeId)" @command="(command) => $emit('command', command, machine.site)" />
+        <KButton v-if="machine.blocked" size="sm" data-test="site-unblock" @click="$emit('unblock', machine.nodeId)">{{ t("cluster.settings.unblock") }}</KButton>
+        <KButton v-else-if="machine.disconnected" size="sm" data-test="site-connect-again" @click="$emit('command', 'connect', machine)">{{ t("cluster.settings.connectAgain") }}</KButton>
+        <MachineMenu v-if="machine.away && !machine.blocked" :node-id="machine.nodeId" away :disconnected="machine.disconnected" @command="(command) => $emit('command', command, machine)" />
       </div>
       <p v-if="machine.clock" class="m-0 pl-7 kt-text-caption text-warm-500" :data-test="`clock-note-${machine.nodeId}`">{{ machine.clock }}</p>
       <p v-if="machine.address" class="m-0 pl-7 kt-text-caption text-warm-500" :data-test="`address-note-${machine.nodeId}`">{{ machine.address }}</p>
@@ -90,6 +92,7 @@ const gone = computed(() =>
       nodeId: machine.nodeId,
       away: true,
       blocked: isBlocked,
+      disconnected: Boolean(machine.disconnectedAt),
       icon: "i-carbon-cloud-offline text-warm-500",
       status: isBlocked ? t("cluster.settings.isBlocked") : awayShort(machine),
       tone: "",

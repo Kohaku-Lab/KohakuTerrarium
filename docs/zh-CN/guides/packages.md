@@ -185,6 +185,8 @@ plugins:
 
 `kt install` 用 `sys.executable -m pip` 安装 `python_dependencies`（有 `requirements.txt` 的话一起装），也就是装进 KohakuTerrarium 运行所在的那个环境。在 launcher 管理的安装（桌面应用）里，如果解释器的 site-packages 只读，或者在 macOS 应用包里面，依赖会改装到 KohakuTerrarium 自己按 ABI 区分的目录（配置目录下的 `runtime/package-deps/<abi>`），并且以当前这一版 KT 自带的库版本作为约束。加 `--no-deps` 可以跳过依赖。某个库装不上时，包本身照样装好：`kt install` 会说缺什么，以退出码 1 结束；网页在那个包上标出来，点**安装它们**（或运行 `kt update <name>`）再试一次。在 Python 里，这个错误是 `PackageLibrariesError`。
 
+有些库 KT 没法为包换版本：包要的版本超出 KT 能用的范围；手机应用里只要版本不兼容就不行，因为那里什么都装不了。这时 `kt install` 和 `kt update` 不会改动任何东西，只提示哪个库、两边各要什么版本、可以怎么办；已经装好的旧版照常能用。Python 里会抛出 `LibraryVersionError`。
+
 自带 Python 的 KT 换上更新的 Python 后，第一次启动时会给所有没用 `--no-deps` 装的包重新装这些库。没网络也照常启动，会告诉你缺库，下次启动再试；`kt doctor` 则马上重试。
 
 ### 其他语言的选项
@@ -403,6 +405,7 @@ KT 运行期间，最多每天一次检查你的包是不是落后了：市场�
 - 生物的浏览器，还有它在电脑上打开着的程序（手机上的应用本来就一直开着，不算）；
 - 生物用过其中工具的 MCP 服务器，因为它可能还保留着状态；
 - 还没保存的对话，以及一分钟内就要到点的定时计划。
+- KT 正在准备的东西，例如正在连接的模型。
 
 等待期间，**资源库**里会有一行字写着在等什么；不想等就点旁边的**现在就换**，做到一半的生物之后会接着做。设置 → **行为** → **重新启动生物**那里列的也是这些。
 

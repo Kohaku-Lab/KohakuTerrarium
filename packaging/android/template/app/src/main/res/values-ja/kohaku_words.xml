@@ -10,4 +10,8 @@
     <string name="file_saving">%1$s を保存しています…</string>
     <string name="file_saved">ダウンロードに保存しました：%1$s</string>
     <string name="file_not_saved">%1$s を保存できませんでした。</string>
+    <string name="note_kind">KohakuTerrarium がこのスマホで動作中</string>
+    <string name="note_kind_about">バックグラウンドで動いている間、表示されます。</string>
+    <string name="note_running">このスマホで動いています。タップして開きます。</string>
+    <string name="note_saving">セッションを保存しています。終わると自動で停止します。</string>
 </resources>

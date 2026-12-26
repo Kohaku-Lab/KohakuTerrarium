@@ -14,6 +14,7 @@
         <span class="shrink-0 font-mono text-[13px] text-warm-600 dark:text-warm-400">{{ timeOf(job) }}</span>
       </button>
     </template>
+    <LeftRunning :left="left" />
     <p v-if="unread" class="px-4 pt-3 text-[13px] leading-[19px] text-warm-600 dark:text-warm-400" data-test="jobs-unread">{{ t("touch.jobs.unread") }}</p>
   </div>
 </template>
@@ -23,6 +24,8 @@ import { computed } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { useLeftRunning } from "@/features/session/model/status/useLeftRunning"
+import LeftRunning from "@/features/session/status/LeftRunning.vue"
 import JobMark from "@/features/session/touch/work/JobMark.vue"
 import { durationLabel, jobLine, jobList } from "@/features/session/touch/work/jobs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -30,10 +33,11 @@ import { waitingText } from "@/features/chat/tools/jobWaiting"
 import { silenceOf, silenceText } from "@/features/chat/tools/silence"
 import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
-/** What runs in the session and what finished, sub-agents included; a row opens the job. */
+/** What runs in the session and what finished, sub-agents included; a row opens the job. Below them what ended commands left running. */
 const ctx = useSessionV2()
 const chat = ctx.chat
 const { t } = useI18n()
+const left = useLeftRunning(ctx)
 
 const list = computed(() => jobList(chat))
 const groups = computed(() => [{ id: "running", jobs: list.value.running }, ...(list.value.finished.length ? [{ id: "finished", jobs: list.value.finished }] : [])])

@@ -2,7 +2,8 @@
 
 What a restart of KT cut off is one thing of a session for each restart, with the names of
 its creatures. Its ``id`` names only the restart, so what one restart did in several
-sessions is told once; ``crashed`` says that only the process of the creatures ended.
+sessions is told once; ``crashed`` says that only the process of the creatures ended,
+``unexpected`` that all of KT ended without being told to.
 """
 
 from collections.abc import Iterable, Sequence
@@ -24,16 +25,18 @@ _NOT_LEFT = (run_state.STOP_USER, run_state.STOP_ELSEWHERE)
 
 
 def by_restart(found: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """``[{id, creatures, at, crashed}]`` of the ``{creature, id, at, crashed}`` of one
-    session."""
+    """``[{id, creatures, at, crashed, unexpected}]`` of the ``{creature, id, at, crashed,
+    unexpected}`` of one session."""
     groups: dict[str, dict[str, Any]] = {}
     for one in found:
         group = groups.setdefault(
-            one["id"], {"creatures": [], "at": 0.0, "crashed": False}
+            one["id"],
+            {"creatures": [], "at": 0.0, "crashed": False, "unexpected": False},
         )
         group["creatures"].append(one["creature"])
         group["at"] = max(group["at"], one.get("at") or 0.0)
-        group["crashed"] |= bool(one.get("crashed"))
+        for how in ("crashed", "unexpected"):
+            group[how] |= bool(one.get(how))
     return [
         {"id": cut_off_id(restart), **group, "at": group["at"] or None}
         for restart, group in groups.items()
@@ -73,11 +76,17 @@ def left_in_files(rows: list[dict[str, Any]], *, away: Iterable[str] = ()) -> No
             stays = row.get("return_failed") or any(map(_stays_closed, own))
             crashed = {one.get("crashed") for one in own}
             found = [
-                one if one["noted"] else {**one, "crashed": one["id"] in crashed}
+                one if one["noted"] else _how(one, one["id"] in crashed)
                 for one in found
                 if one["noted"] or stays
             ]
         row["cut_off"] = by_restart(found)
+
+
+def _how(one: dict[str, Any], crashed: bool) -> dict[str, Any]:
+    """``one``, which cut a turn off, with whether only the creatures' process ended."""
+    unexpected = bool(one.get("unexpected")) and not crashed
+    return {**one, "crashed": crashed, "unexpected": unexpected}
 
 
 def _ran_last() -> dict[str, dict[str, Any]]:

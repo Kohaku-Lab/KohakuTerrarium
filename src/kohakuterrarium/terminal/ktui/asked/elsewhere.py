@@ -62,8 +62,8 @@ class Next(NamedTuple):
 class Asked:
     """One creature of another session that waits, one question it left open, a drive of it
     that stopped, or the creatures of a session that a restart cut off, with the id of that
-    as ``cut_off``, and ``crashed`` when only their process ended. ``away_at`` is its machine
-    while that is away."""
+    as ``cut_off``, ``crashed`` when only their process ended and ``unexpected`` when nobody
+    had told KT to end. ``away_at`` is its machine while that is away."""
 
     id: str
     creature: str
@@ -74,6 +74,7 @@ class Asked:
     away_at: str = ""
     cut_off: str = ""
     crashed: bool = False
+    unexpected: bool = False
 
     @property
     def session(self) -> str:
@@ -176,10 +177,13 @@ def _cut_off(row: dict[str, Any]) -> Iterator[Asked]:
     for one in row.get("cut_off") or ():
         names = ", ".join(called.get(name) or name for name in one["creatures"])
         crashed, item_id = bool(one.get("crashed")), f"{one['id']}@{row['id']}"
+        unexpected = bool(one.get("unexpected"))
         text = "cut off when KT restarted. Continue?"
         if crashed:
             text = "cut off when the creatures' process ended. Continue?"
-        by = {"cut_off": one["id"], "crashed": crashed}
+        elif unexpected:
+            text = "cut off when KT ended unexpectedly. Continue?"
+        by = {"cut_off": one["id"], "crashed": crashed, "unexpected": unexpected}
         yield Asked(item_id, names, say(text), True, one.get("at"), row, **by)
 
 
@@ -190,6 +194,8 @@ def _told_of(news: list[Asked]) -> str:
         text = "{n} sessions were cut off when KT restarted"
         if one.crashed:
             text = "{n} sessions were cut off when the creatures' process ended"
+        elif one.unexpected:
+            text = "{n} sessions were cut off when KT ended unexpectedly"
         return say(text, n=len(news))
     return " · ".join(filter(None, (one.session, one.side, one.text)))
 

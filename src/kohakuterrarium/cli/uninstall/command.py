@@ -37,9 +37,10 @@ from kohakuterrarium.cli.words import say
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import LoginStart, installed_from
 from kohakuterrarium.hosting.installs.shims import build_plan
+from kohakuterrarium.launcher.listing import unlist
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
-from kohakuterrarium.launcher.paths import config_home, runtime_dir
+from kohakuterrarium.launcher.paths import config_home, runtime_dir, terminal_dir
 from kohakuterrarium.link.client.files import home as link_home
 from kohakuterrarium.utils.install.kind import python_install
 from kohakuterrarium.utils.moved import here
@@ -203,6 +204,8 @@ def _remove(plan: Plan) -> None:
     asyncio.run(_delete_downloads(plan))
     if plan.data:
         forget_logins()
+    if is_inside(terminal_dir(), plan.files):
+        unlist()
     if os.name != "nt":
         for path in [*plan.commands, *plan.files]:
             _delete(path)

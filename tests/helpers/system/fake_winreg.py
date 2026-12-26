@@ -6,7 +6,7 @@ from contextlib import contextmanager
 class FakeWinreg:
     HKEY_CURRENT_USER = "HKCU"
     KEY_READ, KEY_SET_VALUE = "read", "write"
-    REG_SZ, REG_BINARY = 1, 3
+    REG_SZ, REG_BINARY, REG_DWORD = 1, 3, 4
 
     def __init__(self) -> None:
         self.keys: dict[str, dict[str, tuple]] = {}
@@ -22,6 +22,12 @@ class FakeWinreg:
     def CreateKeyEx(self, hive, path, _reserved=0, access=KEY_READ):
         assert hive == self.HKEY_CURRENT_USER
         yield self.keys.setdefault(path, {}), access
+
+    def DeleteKey(self, hive, path):
+        assert hive == self.HKEY_CURRENT_USER
+        if path not in self.keys:
+            raise FileNotFoundError(path)
+        del self.keys[path]
 
     def SetValueEx(self, key, name, _reserved, kind, value):
         assert key[1] == self.KEY_SET_VALUE

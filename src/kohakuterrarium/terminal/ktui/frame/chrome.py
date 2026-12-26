@@ -246,7 +246,7 @@ class Chrome:
         shell = self.shell
         kind, _, rest = value.partition(":")
         match kind:
-            case "job" | "trace" | "drive" | "ask" | "art" if (
+            case "job" | "trace" | "program" | "drive" | "ask" | "art" if (
                 shell.mode == "fullscreen"
             ):
                 self.go(Place(page=WORK, area=DETAIL, item=value))
@@ -256,6 +256,8 @@ class Chrome:
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.trace(cid, job_id))
+            case "program":
+                shell.spawn(shell.board.program(rest))
             case "creature" | "channel":
                 self.open(value)
             case "cfg":

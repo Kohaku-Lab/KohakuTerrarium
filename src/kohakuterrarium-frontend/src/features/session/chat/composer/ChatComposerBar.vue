@@ -115,7 +115,6 @@ import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
-import { shouldSendOnEnter } from "@/platform/keyboard/sendOnEnter"
 import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -148,7 +147,7 @@ const speaker = useSpeaker()
 /** A guide in Studio waits with the box until all that was said is answered. */
 const isAtWork = computed(() => !!speaker?.value && (speaker.value.works || !!firstMessageOf(props.chat) || props.composer.sending.value || props.composer.processing.value))
 const t = useV2T()
-const { isCompact, byFinger } = useDensity()
+const { isCompact } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
 const sessionId = () => props.chat._instanceGraphId || props.chat._instanceId
 const { row: guestRow, look: lookAtGuest } = useGuest(sessionId, () => guest.value?.creature_id)
@@ -292,11 +291,6 @@ function onKeydown(e) {
   if (e.key === "Escape" && room?.replying.value) {
     e.preventDefault()
     room.dropReply()
-    return
-  }
-  if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
-    e.preventDefault()
-    send()
   }
 }
 

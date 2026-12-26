@@ -13,6 +13,7 @@ BUILDS = {
     "build-wheel",
     "build-release-tree",
     "build-terminal-runtime",
+    "build-terminal-setup",
     "build-desktop-tauri",
     "build-linux-packages",
     "package-indexes",

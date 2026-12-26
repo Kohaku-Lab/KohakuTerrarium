@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable, Collection, Hashable, Iterable
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
 from kohakuterrarium.terrarium.multi_node.asking import ask_each, first_fit
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
@@ -29,6 +30,9 @@ from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# From a machine that is there and may answer later.
+_LATER = (NotYetError, NodeSilentError)
 
 
 def cluster_members_for(service, graph_id: str) -> list[tuple[str, str]]:
@@ -134,7 +138,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     worker-B's side — the replica is registered on worker-A's engine but
     per-member channel state can diverge in principle).  Fan out across
     all cluster members and union by channel name; for a non-cluster
-    graph this degenerates to the single-worker case. A late machine that never told
+    graph this degenerates to the single-worker case. A late or silent machine that never told
     its channels has those that its creatures are known to be on.
     """
     members = cluster_members_for(service, graph_id)
@@ -143,7 +147,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
         for member, chans in await ask_members(
             service, members, "channels", lambda svc, sid: svc.list_channels(sid)
         ):
-            if isinstance(chans, NotYetError):
+            if isinstance(chans, _LATER):
                 chans = _known_channels(service, *member)
             if isinstance(chans, BaseException):
                 logger.warning("list_channels failed on %s", member, exc_info=chans)
@@ -219,7 +223,7 @@ async def channel_history(
         ("history", name, limit, recorded),
         lambda svc, sid: svc.channel_history(sid, name, limit=limit, recorded=recorded),
     ):
-        if isinstance(hist, (KeyError, NotYetError)):
+        if isinstance(hist, (KeyError, *_LATER)):
             continue
         if isinstance(hist, BaseException):
             logger.warning(

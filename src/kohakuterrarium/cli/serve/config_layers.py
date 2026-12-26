@@ -29,6 +29,7 @@ Earlier files are overridden by later files in the search order.
 
 import argparse
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +55,7 @@ _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
         "log_level": "",
     },
     "all": {
-        "http": {"host": "0.0.0.0", "port": 8001},
+        "http": {"host": "127.0.0.1", "port": 8001},
         "lab": {"bind": "0.0.0.0:8100", "token": ""},
         "client_name": "local-1",
         "home_dir": "",
@@ -138,16 +139,18 @@ def _coerce(path: tuple[str, ...], value: str) -> Any:
     return value
 
 
-def _candidate_yaml_paths(role: str) -> list[Path]:
+def _candidate_yaml_paths(
+    role: str, environ: Mapping[str, str] = os.environ
+) -> list[Path]:
     """Filesystem locations the loader scans, lowest precedence first."""
     out: list[Path] = []
     out.append(Path("/etc/kohakuterrarium") / f"{role}.yaml")
-    config_dir = os.environ.get("KT_CONFIG_DIR")
+    config_dir = environ.get("KT_CONFIG_DIR")
     if config_dir:
         out.append(Path(config_dir).expanduser() / f"{role}.yaml")
     else:
         out.append(Path("~/.kohakuterrarium").expanduser() / f"{role}.yaml")
-    explicit = os.environ.get("KT_CONFIG_FILE")
+    explicit = environ.get("KT_CONFIG_FILE")
     if explicit:
         out.append(Path(explicit).expanduser())
     return out
@@ -167,6 +170,15 @@ def _load_yaml_layer(path: Path) -> dict[str, Any]:
             f"top-level YAML in {path} must be a mapping, got {type(data).__name__}"
         )
     return data
+
+
+def page_host_in_files(role: str, environ: Mapping[str, str]) -> tuple[Path, str]:
+    """The file that sets the page's address for a server with ``environ``, and the address."""
+    for path in reversed(_candidate_yaml_paths(role, environ)):
+        http = _load_yaml_layer(path).get("http")
+        if isinstance(http, dict) and http.get("host"):
+            return path, str(http["host"])
+    return Path(), ""
 
 
 def _env_overlay(role: str) -> dict[str, Any]:
@@ -248,4 +260,5 @@ def apply_cli_to_overrides(
 __all__ = [
     "load_layered_config",
     "apply_cli_to_overrides",
+    "page_host_in_files",
 ]

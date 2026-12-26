@@ -16,8 +16,8 @@ Contract:
   backend otherwise.
 """
 
-import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,10 +27,22 @@ from kohakuterrarium.studio.node.attach.pty import router as pty_router
 class TestFindShell:
 
     @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell lookup")
-    def test_posix_prefers_a_real_shell_on_path(self):
-        shell = pty_router._find_shell()
-        # On POSIX one of bash/sh/zsh must exist and be returned.
-        assert os.path.basename(shell) in ("bash", "sh", "zsh")
+    @pytest.mark.parametrize(
+        ("account", "opens"), [("fish", "fish"), ("nologin", "bash"), ("sh", "bash")]
+    )
+    def test_posix_opens_the_shell_of_the_account(
+        self, tmp_path, monkeypatch, account, opens
+    ):
+        for name in {account, "bash"}:
+            (tmp_path / name).write_text("#!/bin/sh\n")
+            (tmp_path / name).chmod(0o755)
+        # The entry of the account that runs the tests has no say here.
+        monkeypatch.setattr(
+            "pwd.getpwuid", lambda _uid: SimpleNamespace(pw_shell="/none/zsh")
+        )
+        monkeypatch.setenv("PATH", str(tmp_path))
+        monkeypatch.setenv("SHELL", str(tmp_path / account))
+        assert pty_router._find_shell() == str(tmp_path / opens)
 
     @pytest.mark.skipif(sys.platform == "win32", reason="POSIX-only fallback path")
     def test_posix_falls_back_to_sh_when_path_empty(self, monkeypatch):

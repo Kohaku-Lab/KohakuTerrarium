@@ -132,7 +132,7 @@ async def pty_session(
     import fcntl
     import termios
 
-    command = list(command) or [_find_shell(), "--login"]
+    command = list(command) or [_find_shell(), "-l"]
 
     if not os.path.isdir(cwd):
         logger.warning("Terminal cwd does not exist, falling back to home", cwd=cwd)

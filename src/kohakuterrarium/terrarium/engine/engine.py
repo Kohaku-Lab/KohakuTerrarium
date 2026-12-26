@@ -52,6 +52,7 @@ from kohakuterrarium.core.config.attention import (
 )
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.jobs.left_running import LeftRunning
 from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictError
 from kohakuterrarium.llm.profiles.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
@@ -199,6 +200,8 @@ class Terrarium:
         # Saved sessions of graphs whose creatures are still being restored.
         self._restoring_stores = RestoringStores()
         self.arrivals = Arrivals()
+        # What commands of its creatures left running, also of those that are gone.
+        self.left_running = LeftRunning()
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
@@ -722,6 +725,7 @@ class Terrarium:
             if self._creatures.get(cid) is not c:
                 return
             old_gid = c.graph_id
+            self.left_running.moved(cid, old_gid)
             graph = self._topology.graphs[old_gid]
             orphans = children_of(graph, cid)
             heir = graph.parent_links.get(cid) or parent_elsewhere(self, c)

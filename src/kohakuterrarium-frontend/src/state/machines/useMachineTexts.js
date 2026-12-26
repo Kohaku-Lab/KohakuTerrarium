@@ -18,7 +18,7 @@ const LATER = {
 
 /**
  * What the page says about a machine that is away, `{nodeId, since}` with `since` null when
- * unknown, or that is `returning`: there, and starting the session again.
+ * unknown and `disconnectedAt` when the user disconnected it here, or that is `returning`: there, and starting the session again.
  */
 export function useMachineTexts() {
   const { t, locale } = useI18n()
@@ -28,6 +28,11 @@ export function useMachineTexts() {
   function awaySentence(machine) {
     if (machine.returning && machine.nodeId === "_host") return t("lab.history.status.comingHint")
     if (machine.returning) return t("machine.returning", { machine: machine.nodeId })
+    if (machine.disconnectedAt)
+      return t("machine.partedSentence", {
+        machine: machine.nodeId,
+        time: momentLabel(machine.disconnectedAt, locale.value),
+      })
     if (!machine.since) return t("machine.away", { machine: machine.nodeId })
     return t("machine.awaySince", { machine: machine.nodeId, time: time(machine) })
   }
@@ -36,6 +41,8 @@ export function useMachineTexts() {
   function awayShort(machine) {
     if (machine.returning) return t("lab.history.status.coming")
     if (machine.newer) return t("machine.newer")
+    if (machine.disconnectedAt)
+      return t("machine.parted", { time: momentLabel(machine.disconnectedAt, locale.value) })
     return machine.since ? t("machine.sinceShort", { time: time(machine) }) : t("machine.awayShort")
   }
 

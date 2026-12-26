@@ -258,11 +258,14 @@ class LocalWorkspace:
         cfg_path = find_config_file(creature_dir)
         if cfg_path is None:
             raise FileNotFoundError(name)
+        # Before the rest is read: what changes meanwhile then counts as not seen.
+        state = self._state_of(name)
         data = load_creature_file(cfg_path)
         prompts, files = _collect_prompts(creature_dir), own_files(creature_dir)
         return {
             "name": name,
             "path": str(creature_dir),
+            "state": state,
             "config": _coerce_plain(data),
             "prompts": prompts,
             "files": [one.relative_to(creature_dir).as_posix() for one in files],
@@ -296,8 +299,17 @@ class LocalWorkspace:
         free = free_name(name, lambda new: (self.creatures_dir / new).exists())
         return self.fork_creature(free, folder)
 
+    def _state_of(self, name: str) -> str:
+        """Another text for every content of the files of a creature, empty for none."""
+        folder = self.creatures_dir / sanitize_name(name)
+        if (config := find_config_file(folder)) is None:
+            return ""
+        return creatures_crud.state_of(config.read_bytes(), _collect_prompts(folder))
+
     def save_creature(self, name: str, body: dict) -> dict:
-        creatures_crud.save_creature(self.creatures_dir, name, body)
+        creatures_crud.save_creature(
+            self.creatures_dir, name, body, now=self._state_of(name)
+        )
         invalidate_scan_caches()
         return self.load_creature(name)
 

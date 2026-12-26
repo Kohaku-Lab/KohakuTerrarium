@@ -133,8 +133,9 @@ def _runtime_wrapper_content(
             f'set "PYTHONPATH={bootstrap}"\nset "PYTHONNOUSERSITE=1"\n'
             f'set "KT_PYTHON={python}"\nset "KT_BOOTSTRAP_DIR={bootstrap}"\n'
             f'set "{TERMINAL_ENV}=1"\n'
-            f'"{python}" -m kohakuterrarium.launcher{sub} %*\n'
-            "exit /b %ERRORLEVEL%\n"
+            # on one line: cmd reads on in this file, which may be another one by then
+            f'"{python}" -m kohakuterrarium.launcher{sub} %* '
+            "& call exit /b %%ERRORLEVEL%%\n"
         )
     # the runtime is named again so `kt shims` / `kt self-update` from here know it
     return (
@@ -263,21 +264,38 @@ def apply_plan(plan: ShimPlan) -> list[str]:
                     say("{path} stays: it is not a command of KT", path=item.dest)
                 )
                 continue
-            try:
-                item.dest.unlink()
-            except OSError as exc:
-                failed = "{path} could not be replaced: {reason}"
-                messages.append(say(failed, path=item.dest, reason=exc))
+            if item.content is not None and _reads(item.dest, item.content):
+                messages.append(say("{path} is written", path=item.dest))
                 continue
-        if item.action == "symlink" and item.source is not None:
-            os.symlink(item.source, item.dest)
-            leads = "{path} leads to {target}"
-            messages.append(say(leads, path=item.dest, target=item.source))
-        elif item.action == "wrapper" and item.content is not None:
-            item.dest.write_text(item.content, encoding="utf-8")
-            os.chmod(item.dest, 0o755)
-            messages.append(say("{path} is written", path=item.dest))
+        try:
+            messages.append(_make(item))
+        except OSError as exc:
+            failed = "{path} could not be replaced: {reason}"
+            messages.append(say(failed, path=item.dest, reason=exc))
     return messages
+
+
+def _make(item: ShimItem) -> str:
+    """Put one shim in the place of whatever is there, in one step."""
+    fresh = item.dest.with_name(f"{item.dest.name}.new")
+    fresh.unlink(missing_ok=True)
+    if item.content is not None:
+        fresh.write_text(item.content, encoding="utf-8")
+        os.chmod(fresh, 0o755)
+        said = say("{path} is written", path=item.dest)
+    else:
+        os.symlink(item.source, fresh)
+        said = say("{path} leads to {target}", path=item.dest, target=item.source)
+    os.replace(fresh, item.dest)
+    return said
+
+
+def _reads(dest: Path, content: str) -> bool:
+    """Whether the wrapper ``dest`` already has this ``content``."""
+    try:
+        return not dest.is_symlink() and dest.read_text(encoding="utf-8") == content
+    except OSError:
+        return False
 
 
 def shim_path(plan: ShimPlan, name: str) -> Path:

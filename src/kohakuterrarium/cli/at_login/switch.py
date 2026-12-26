@@ -89,9 +89,8 @@ def can_be_switched_on() -> bool:
 
 def _options(args: argparse.Namespace) -> list[str]:
     """What was asked for on the command line, as options of ``kt serve start``."""
-    options = start_options(
-        args.host, args.port, args.log_level, args.mode, args.lab_bind
-    )
+    host = args.host or "127.0.0.1"
+    options = start_options(host, args.port, args.log_level, args.mode, args.lab_bind)
     return [*options, "--no-resume"] if args.no_resume else options
 
 

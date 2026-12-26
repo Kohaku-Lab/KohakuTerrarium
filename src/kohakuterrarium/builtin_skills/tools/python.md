@@ -7,7 +7,7 @@ tags: [shell, system]
 
 # python
 
-Executes a Python snippet in a subprocess and returns whatever it prints.
+Executes a Python snippet in a process of its own and returns whatever it prints.
 
 ## Arguments
 
@@ -28,3 +28,19 @@ Executes a Python snippet in a subprocess and returns whatever it prints.
   that holds all of it.
 - There is no input: `input()` raises `EOFError`.
 - Each call is a fresh process; nothing persists between calls.
+
+## Reference
+
+### In the app on a phone
+
+- A call is a process of its own there too; code that crashes or never ends leaves KT and
+  the other calls alone. Up to eight run at once, further ones wait for one of them.
+- NumPy and the other libraries of the app are there. There is no `pip` and no `python`
+  program, so `subprocess` cannot start another Python.
+- `from java import jclass` reaches the classes of Android. The application context, and
+  through it sensors and system services, is
+  `jclass("com.chaquo.python.Python").getPlatform().getApplication()`.
+- A callback of Android comes on the main thread, which is free while the code waits.
+  The code itself runs on a thread of its own.
+- When Android gives the app no process, for example without memory, the result says so
+  and the code was not run.

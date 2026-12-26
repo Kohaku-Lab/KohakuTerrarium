@@ -9,6 +9,8 @@ const lab = vi.hoisted(() => ({
   unblockClient: vi.fn(),
   blockClient: vi.fn(async () => ({})),
   disconnectClient: vi.fn(async () => ({})),
+  connectAgain: vi.fn(async () => ({})),
+  takeOffList: vi.fn(async () => ({})),
   startsAtLogin: vi.fn(),
   setStartAtLogin: vi.fn(),
 }))
@@ -117,6 +119,60 @@ it("asks before a machine leaves only while a creature works there, and never be
   expect(lab.disconnectClient.mock.calls).toEqual([["nas"]])
   expect(lab.blockClient.mock.calls[0][0]).toBe("gpu")
   confirm.mockRestore()
+})
+
+it("offers a disconnected machine back, and takes one that is away off the list", async () => {
+  const status = { mode: "lab-host", clients: [{ node_id: "old", stays_off: false }] }
+  const gone = [
+    { node_id: "desk", last_seen: 1, sessions: ["s1"] },
+    { node_id: "gone", last_seen: 1 },
+  ]
+  const parted = [
+    { node_id: "desk", at: 1 },
+    { node_id: "idle", at: 1 },
+  ]
+  nodes.list.mockResolvedValue({ nodes: [{ node_id: "old", status: "online" }] })
+  for (const layout of ["regular", "compact"]) {
+    vi.clearAllMocks()
+    nodes.labStatus.mockResolvedValue({ ...status, away: gone, disconnected: parted })
+    useDensity().setOverride(layout)
+    await useClusterStore().hydrate()
+    const wrapper = await show()
+    const said = (name) => row(wrapper, name).find("[data-test='site-absent-status']").text()
+    const back = (name) => row(wrapper, name).find("[data-test='site-connect-again']")
+    expect([said("desk"), said("idle")].every((one) => one.startsWith("disconnected since"))).toBe(
+      true,
+    )
+    expect(said("gone")).toMatch(/^away since/)
+    expect([back("desk").exists(), back("idle").exists(), back("gone").exists()]).toEqual([
+      true,
+      true,
+      false,
+    ])
+    expect(wrapper.findAllComponents(MachineMenu)[0].props()).toMatchObject({
+      nodeId: "old",
+      older: true,
+      away: false,
+    })
+
+    await back("desk").trigger("click")
+    expect(lab.connectAgain).toHaveBeenCalledWith("desk")
+    nodes.labStatus.mockResolvedValue({
+      ...status,
+      away: gone,
+      disconnected: parted,
+      unlisted: ["gone", "idle"],
+    })
+    row(wrapper, "gone").findComponent(MachineMenu).vm.$emit("command", "remove")
+    await flushPromises()
+    expect(lab.takeOffList).toHaveBeenCalledWith("gone")
+    expect([
+      row(wrapper, "desk").exists(),
+      row(wrapper, "gone").exists(),
+      row(wrapper, "idle").exists(),
+    ]).toEqual([true, false, false])
+    wrapper.unmount()
+  }
 })
 
 it("says of a machine with a newer KohakuTerrarium that this one has to be updated", async () => {

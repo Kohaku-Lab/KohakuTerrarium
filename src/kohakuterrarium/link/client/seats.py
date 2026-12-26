@@ -37,6 +37,8 @@ class Place:
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        # Whether KT ended the seat because the agent gave it up.
+        self.left = False
 
     @property
     def label(self) -> str:
@@ -59,6 +61,13 @@ class Place:
             json.dump(data, file, indent=1)
         replace_file(temp, self.path)
         return data
+
+    def was_left(self) -> bool:
+        """Whether the agent itself gives up the seat, or nothing of it is left."""
+        try:
+            return bool(self.load().get("leaving"))
+        except LinkError:
+            return True
 
     def forget(self) -> None:
         """Give up the seat, with what was set up to wake the agent."""
@@ -143,6 +152,7 @@ class Place:
             return post(data["url"], "call", {"verb": verb, "body": body}, data["key"])
         except LinkError as exc:
             if exc.code == "link_void":
+                self.left = self.was_left()
                 self.forget()
             raise
 

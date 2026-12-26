@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.errors import PackageLibrariesError
+from kohakuterrarium.errors import LibraryVersionError, PackageLibrariesError
 from kohakuterrarium.packages.in_use import old_code
 from kohakuterrarium.packages.installed.needed import notes_on_use
 from kohakuterrarium.packages.installed.report import Report
@@ -187,7 +187,9 @@ def install_and_tell(
 def install_failed(error: Exception) -> str:
     """What to tell of a failed install; one that a server refused says so itself."""
     text = hide_logins(str(error))
-    return text if told_apart(text) else f"Install failed: {text}"
+    if isinstance(error, LibraryVersionError) or told_apart(text):
+        return text
+    return f"Install failed: {text}"
 
 
 def uninstall_package_op(name: str, *, report: Report | None = None) -> bool:
@@ -250,6 +252,8 @@ def update_and_tell(name: str) -> tuple[int, str, Installed]:
             complete_package(name, report=report)
     except PackageLibrariesError as error:
         missing = [str(error)]
+    except LibraryVersionError as error:
+        return 1, str(error), Installed(name)
     except Exception as e:
         return 1, f"Failed to update {name}: {e}", Installed(name)
     finally:

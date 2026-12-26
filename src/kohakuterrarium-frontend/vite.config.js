@@ -109,7 +109,7 @@ export default defineConfig({
   server: {
     // The names of the controls and the looks come from the Python package beside this folder.
     fs: { allow: [".", "../kohakuterrarium/studio/manage/point", "../kohakuterrarium/looks"] },
-    host: "0.0.0.0",
+    host: "127.0.0.1",
     port: 5173,
     proxy: {
       "/api": {

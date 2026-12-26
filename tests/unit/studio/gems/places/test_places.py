@@ -466,7 +466,18 @@ async def test_an_answer_is_seen_while_it_is_written(
     """In every round of a turn with the user, and nothing of a wake."""
     monkeypatch.setattr(FakeChatApp, "can", FakeChatApp.can | {STREAM})
     monkeypatch.setattr(places_module, "WRITES_EVERY_S", 0.01)
-    talk.minds.pace = 0.01
+    looks, read = [], places_module.open_text
+
+    def look(agent):
+        looks.append(read(agent))
+        return looks[-1]
+
+    async def looked_at():
+        before = len(looks)
+        await until(lambda: len(looks) > before)
+
+    monkeypatch.setattr(places_module, "open_text", look)
+    talk.minds.after_piece = looked_at
     first = "I look at [my days](/?open=gems/ruby) first. " * 3
     answer = "It was a **quiet** week, with one letter from the shop. " * 3
     talk.write("dm", "ann", "what is new?")
@@ -477,6 +488,7 @@ async def test_an_answer_is_seen_while_it_is_written(
     for message in said:
         assert len(talk.chat.grown[message.id]) > 2, "it grew"
     grown, before = dict(talk.chat.grown), talk.chat.texts("dm")
+    talk.minds.after_piece = lambda: asyncio.sleep(0.01)
     talk.minds.gem = ["Nobody needs to hear about this at all. " * 4]
     life.ruby.wake_now()
     await life.settled()

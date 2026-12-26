@@ -66,7 +66,7 @@ START_LOCK_SECONDS = 90.0
 
 # The options of ``kt serve start`` that a restart keeps, as they are when not given.
 KEPT_OPTIONS = {
-    "host": "127.0.0.1",
+    "host": None,
     "port": 8001,
     "dev": False,
     "log_level": "INFO",
@@ -440,10 +440,7 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
             "log_level": ("log_level",),
         },
     )
-    # Parser defaults are not explicit operator choices, so lower config layers
-    # may replace them.
-    if args.host == "127.0.0.1":
-        overrides.get("http", {}).pop("host", None)
+    # The default of the parser is no choice, so lower config layers may replace it.
     if args.port == 8001:
         overrides.get("http", {}).pop("port", None)
     cfg = load_layered_config("host", overrides)

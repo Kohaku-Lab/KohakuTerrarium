@@ -18,7 +18,9 @@ services:
     container_name: kt-host
     restart: unless-stopped
     ports:
-      - "8001:8001"        # frontend + HTTP API + chat WS
+      # Only this computer can open the page. "8001:8001" opens it to
+      # others; set a login first (docs/en/guides/authentication.md).
+      - "127.0.0.1:8001:8001"
       # Lab port not exposed to the host machine — only the docker
       # network. Uncomment to allow workers from OTHER machines.
       # - "8100:8100"

@@ -16,7 +16,7 @@ A card the user answers.
 | title | string | no | What the user decides, as a question |
 | text | string | no | For a reader new to it: what was wanted, what is new, what is uncertain |
 | show | array | no | Files, pearl ids, links, `git diff main` |
-| options | array | no | Versions to pick from, `{name, note?, show?}`, not yes and no |
+| options | array | no | Versions to pick from, `{name, note?, show?, remark?}`, not yes and no |
 | wait | boolean | no | `true`: the result is the answer |
 | folder | boolean | no | The answer is a folder they pick |
 | yes | string | no | What a yes does, in plain words |
@@ -62,6 +62,12 @@ to differ for it is asked about like any other.
 
 A command counts for the same working folder. A new version ends what the yes to an
 earlier one allowed.
+
+### A remark with an option
+
+`"remark": "who pays the postage"` on an option: picking it sends nothing yet, the user is
+asked for these words and then sends both. A note such as "say in a remark who pays" does
+the same. The words may be left out.
 
 ### The next version
 

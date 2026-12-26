@@ -71,7 +71,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
             raise RuntimeError(explain_mismatch(runtime["pid"], runtime["found"]))
         if runtime["pid"]:
             _remove_runtime_files()
-        args = argparse.Namespace(host="127.0.0.1", port=8001)
+        args = argparse.Namespace(host=None, port=8001)
         _apply_host_layered_config(args)
         pid = _spawn_server_process(
             args.host, args.port, False, "INFO", idle_exit=idle_exit

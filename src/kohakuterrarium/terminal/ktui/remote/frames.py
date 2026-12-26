@@ -35,8 +35,37 @@ logger = get_logger(__name__)
 
 # the frames of widgets, by what their answer calls them
 OF_WIDGETS = {"message": CLICK, "state": STATE, "inline_ui_state": BLOCK_STATE}
+# activities that the history draws as well
+RECORDED = {
+    "background_result",
+    "compact_complete",
+    "context_cleared",
+    "drive_turn",
+    "file_note",
+    "interrupt",
+    "page_message",
+    "processing_error",
+    "subagent_done",
+    "subagent_error",
+    "subagent_start",
+    "token_usage",
+    "tool_done",
+    "tool_error",
+    "tool_start",
+    "trigger_fired",
+    "user_input_injected",
+    "wire_inbound",
+}
 # frame fields that are not activity metadata
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
+
+
+def _is_drawn(frame: dict, shown_up_to: int) -> bool:
+    """Whether the history drawn last, which reaches to ``shown_up_to``, has this frame."""
+    recorded = frame.get("activity_type") in RECORDED
+    if not recorded and frame.get("type") not in ("text", "image"):
+        return False
+    return frame.get("log_position", inf) <= shown_up_to
 
 
 def _waits_for_turn(frame: dict) -> bool:
@@ -260,11 +289,9 @@ class FrameDispatch:
             frame.get("activity_type") == CHANGED_EVENT
         ):
             self.spawn(agent.load_memory())
+        if _is_drawn(frame, agent.shown_up_to):
+            return
         match kind:
-            case "text" | "image" if (
-                frame.get("log_position", inf) <= agent.shown_up_to
-            ):
-                return
             case "inline_ui_state":
                 key = (frame.get("ui_turn"), frame.get("ui_branch"), frame.get("block"))
                 agent.output_router.inline_ui.saved[key] = dict(

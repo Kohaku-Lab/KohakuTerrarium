@@ -1,6 +1,7 @@
 /** The changes a conversation holds: whose they are, in which files, and by which turn. Pure functions. */
 
 import { changeCounts } from "@/features/chat/tools/change/changeHunks"
+import { wasRefused } from "@/features/chat/tools/callEnd"
 import { startsTurn } from "@/features/chat/message/answers"
 import { fullPath, pathKey } from "@/features/files/paths"
 import { toolCommand } from "@/features/chat/changes/touchedFiles"
@@ -65,7 +66,7 @@ export function turnChanges(messages, index, isUndone) {
   }
   const commands = []
   eachCall(turn, (call) => {
-    if (!COMMANDS.has(call.name)) return
+    if (!COMMANDS.has(call.name) || wasRefused(call.result)) return
     const said = toolCommand(call) || call.name
     if (!commands.includes(said)) commands.push(said)
   })

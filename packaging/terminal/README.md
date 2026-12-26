@@ -7,6 +7,7 @@ The one-line installers and what they download.
 | `install.sh` | Linux / macOS: `curl -fsSL .../manifests-stable/install.sh \| sh` |
 | `install.ps1` | Windows: `irm .../manifests-stable/install.ps1 \| iex` |
 | `build_runtime.py` | Builds `kt-runtime-<platform>.tar.gz` (`.zip` on Windows) + `.sha256`: the pinned Python (`../desktop/python-runtime.json`) and the launcher package, staged with the desktop app's helpers (`../desktop/stage_runtime.py`) |
+| `build_setup.py`, `setup.nsi` | Builds `kt-<version>-win-x64-setup.exe`: that runtime with one packed release in a setup program, for winget |
 | `build_portable.py` | Builds `kt-<version>-macos-arm64.tar.gz`: that runtime with one packed release, for Homebrew |
 
 ## How an install goes
@@ -15,16 +16,19 @@ The one-line installers and what they download.
    the same as `GLIBC_FLOOR` in `scripts/build_release_tree.py`) and names the pip way.
    The installer downloads `kt-runtime-<platform>` from the channel's fixed release
    (`manifests-<channel>`), checks its sha256, and unpacks it into
-   `~/.kohakuterrarium/runtime/terminal/` (`python/`, `bootstrap/`, and `archive.sha256`,
-   the checksum of the archive). When the published checksum is the recorded one and the
-   runtime starts, this step is skipped.
+   `~/.kohakuterrarium/runtime/terminal/<first 12 of the checksum>/` (`python/`,
+   `bootstrap/`, and `archive.sha256`, the checksum of the archive). When a runtime with
+   the published checksum is there and starts, this step is skipped.
 2. It runs `python -m kohakuterrarium.launcher --install --channel <channel>`: the launcher
    reads the channel manifest, downloads the release tree for the platform, checks and
    activates it in `~/.kohakuterrarium/runtime/versions/` (shared with the desktop app),
    with progress on stderr (`KT_LAUNCHER_TERMINAL=1`).
-3. It runs `kt shims install` through the launcher, with `KT_PYTHON` / `KT_BOOTSTRAP_DIR`
-   naming the runtime, which writes `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link` wrappers into
-   `~/.local/bin` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin`, added to the user PATH).
+   The launcher also names the runtime in `runtime/terminal/current`.
+3. `kt shims install` runs through the launcher, with `KT_PYTHON` / `KT_BOOTSTRAP_DIR`
+   naming the runtime, and writes `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link` wrappers into
+   `~/.local/bin` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin`, added to the user PATH;
+   there `--install --add-commands` of step 2 runs it). It then points what starts at login
+   and the hooks of outside agents at this runtime.
 4. When `~/.local/bin` is not on PATH, `install.sh` adds one marked line to the start file
    of the user's shell. `KT_NO_MODIFY_PATH` prints the line instead.
 5. In a terminal it opens `kt setup --if-needed` (`install.sh` through `/dev/tty`, since
@@ -32,7 +36,33 @@ The one-line installers and what they download.
    installer's, whatever the user does in the setup.
 
 Afterwards `kt self-update` installs newer trees (and refreshes the launcher copy in
-`runtime/terminal/bootstrap`); `kt self-uninstall` removes the wrappers, their PATH entry and the runtime.
+the current runtime); `kt self-uninstall` removes the wrappers, their PATH entry and the runtimes.
+
+## Several runtimes side by side
+
+No installer touches a runtime that is there: a KT that is open goes on with the Python and
+the standard library it was started with. The commands start the newest one, and an older one is
+deleted at the next install or start of a server when no program runs from it
+(`launcher/runtimes.py`, `hosting/installs/follow.py`). While the commands and `current` name
+different ones, as after an installer that was ended halfway, nothing is deleted. An install of KT 2 has one runtime directly
+in `runtime/terminal/`; it is treated as an older one.
+
+On Windows a `kt` that is open reads on in `kt.cmd` when it ends, so everything that comes
+after the start of Python stands on that same line.
+
+## The setup program for winget
+
+`setup.nsi` does what `install.ps1` does, with the runtime and the release inside instead of
+downloaded: it puts the runtime into its folder and runs the same last step,
+`--install --bundled --add-commands`. `/S` asks and shows nothing. It ends with 3 on another
+processor, 4 when files cannot be written and 5 when the launcher fails; its reason is then in
+`~/.kohakuterrarium/logs/launcher.log`.
+
+It adds `uninstall.exe` in `runtime/terminal/`, which runs `kt self-uninstall --yes`. As long
+as that file is there, the launcher keeps the entry `KohakuTerrarium-terminal` in the list of
+apps of Windows and writes the version that is active into it, also after `kt self-update`:
+winget compares with that and offers nothing older. A setup with an older release than the
+active one leaves the active one.
 
 ## Releases
 

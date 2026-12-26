@@ -52,10 +52,11 @@ sudo dnf install kohakuterrarium
 x64，只装给当前用户，不需要管理员权限：
 
 ```powershell
+winget install KohakuLab.kt
 winget install KohakuLab.KohakuTerrarium
 ```
 
-装的是桌面应用。想用 `kt`、`kt-ui` 这些命令，在应用里开启**设置 → 桌面应用 → 终端命令**，然后开一个新终端。winget 上没有 `kt` 包：只想要终端版、不装应用，就用[一行命令安装](terminal-commands.md)，它会自己更新。
+开一个新终端就能找到 `kt`。它和[一行命令安装](terminal-commands.md)装的是同一个，只是在 Windows 的应用列表里多了一项。第二行装的是桌面应用，它也能带来这些命令：**设置 → 桌面应用 → 终端命令**。
 
 ## macOS
 
@@ -72,20 +73,20 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 `kt` 是哪个包管理器装的，就由哪个更新；Linux 上桌面应用也一样。`kt self-update` 和设置 → **版本与更新** 会告诉你有没有新版本、用哪条命令装。
 
-winget 或 Homebrew 装的桌面应用和发布页上的是同一个：它[自己更新](app-update.md)，`winget upgrade` 或 `brew upgrade` 不会把它退回旧版本。
+winget 或 Homebrew 装的桌面应用，以及 winget 装的 `kt`，和发布页上的是同一个：它们[自己更新](app-update.md)，`winget upgrade` 或 `brew upgrade` 不会把它们退回旧版本。
 
 | | 更新 | 卸载 |
 |---|---|---|
 | apt | `sudo apt update && sudo apt install --only-upgrade kt` | `sudo apt remove kt` |
 | dnf | `sudo dnf upgrade --refresh kt` | `sudo dnf remove kt` |
-| winget | `winget upgrade --id KohakuLab.KohakuTerrarium` | `winget uninstall --id KohakuLab.KohakuTerrarium` |
+| winget | `winget upgrade --id KohakuLab.kt` | `winget uninstall --id KohakuLab.kt` |
 | Homebrew | `brew update && brew upgrade kt` | `brew uninstall kt` |
 
-更新完马上重启在后台运行的 KT 服务器：`kt serve restart`。重启前它还是旧版本，而且更新已经换掉或删掉了它的文件，里面有些功能可能出错。
+在后台运行的 KT 服务器，重启之前一直是旧版本：`kt serve restart`。用 apt、dnf 或 Homebrew 的，更新完马上重启：正在运行的服务器的文件已经被换掉或删掉，里面有些功能可能出错。
 
-用 winget 的话不用这一步：安装程序会结束后台服务器，再把它启动起来；在应用的终端里开着的 KT，它也会一并关掉。
+用 winget 则不会出错：开着的服务器或 `kt` 在结束之前，一直保留着自己那个版本的文件。桌面应用的安装程序会自己重启后台服务器，在应用的终端里开着的 KT，它也会一并关掉。
 
-卸载前先运行 `kt self-uninstall`：它去掉后台服务器、登录时启动项和 KT 下载过的东西，最后执行这张表里的命令。对话记录、设置和密钥仍留在 `~/.kohakuterrarium`；加 `--purge` 才一并删掉。[详细说明](terminal-commands.md#卸载-kt以后再回来)。
+卸载前先运行 `kt self-uninstall`（`winget uninstall` 会自己运行它）：它去掉后台服务器、登录时启动项和 KT 下载过的东西，最后执行这张表里的命令。对话记录、设置和密钥仍留在 `~/.kohakuterrarium`；加 `--purge` 才一并删掉。[详细说明](terminal-commands.md#卸载-kt以后再回来)。
 
 从发布页下载的 `.deb` 或 `.rpm` 也能用。在你添加上面的软件源之前没有东西会更新它；添加只要一条命令，之后 KT 随系统一起更新。包不会自己添加软件源：`kt self-update` 和设置 → **版本与更新** 会给出这条命令。
 

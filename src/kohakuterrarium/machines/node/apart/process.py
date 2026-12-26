@@ -8,7 +8,8 @@ import threading
 from dataclasses import dataclass, replace
 
 from kohakuterrarium.hosting.desktop_launch import LAUNCH_ENV
-from kohakuterrarium.machines.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.apart.order import END, NodeOrder
+from kohakuterrarium.session.run_state import is_left_alone
 from kohakuterrarium.studio.identity.node_settings import runs_separate
 from kohakuterrarium.utils.logging import get_logger, log_dir, log_file_name
 from kohakuterrarium.utils.process.interpreter import python_command
@@ -122,8 +123,13 @@ class NodeProcess:
             self.ended.set_result(code)
 
     async def stop(self, patience: float) -> int:
-        """Ask it to end, and end it after ``patience`` seconds."""
+        """Ask it to end, and end it after ``patience`` seconds.
+
+        One whose host was left alone itself is left alone too.
+        """
         try:
+            if not is_left_alone():
+                self._process.stdin.write(END)
             self._process.stdin.close()
         except OSError:
             pass

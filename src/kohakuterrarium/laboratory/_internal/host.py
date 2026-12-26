@@ -8,6 +8,7 @@ are resolved to creatures, channel listeners, or client IDs.
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -61,10 +62,13 @@ from kohakuterrarium.laboratory._internal.envelope import (
 from kohakuterrarium.laboratory._internal.handshake import (
     read_hello,
     refuse,
+    refuse_disconnected,
     refuse_newer,
     refuse_token,
+    tell_disconnected,
 )
 from kohakuterrarium.laboratory._internal.membership import Membership
+from kohakuterrarium.laboratory._internal.parted import NamedMachines
 from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
@@ -75,6 +79,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     host_can_serve,
     is_node_name,
     may_answer,
+    stays_off,
     too_old,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
@@ -98,6 +103,8 @@ LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
 
 # Heartbeats a node may be late before reads do not wait for it any more.
 _SILENT_AFTER_HEARTBEATS = 1.5
+# How long a client may take to hear that it is disconnected.
+_TELL_SECONDS = 2.0
 
 # How many open requests to other clients are remembered for each client.
 MAX_FORWARDED_REQUESTS = 1024
@@ -147,6 +154,10 @@ class HostEngine:
         self._framework_version = framework_version
         self._auth = TokenAuth(config.token)
         self.blocked = BlockedMachines()
+        # Those the user disconnected, which stay off, and those taken off the list of
+        # machines until they join again.
+        self.parted = NamedMachines()
+        self.unlisted = NamedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -319,6 +330,26 @@ class HostEngine:
         return sorted(
             name for name, client in self._clients.items() if not client.is_private
         )
+
+    async def part_client(self, client_id: str) -> bool:
+        """Disconnect a client because the user says so; ``KeyError`` for an unknown one.
+
+        It stays off, over restarts of both sides, until the user of either computer
+        wants it back. False for one that is too old for that and joins again.
+        """
+        client = self._clients[client_id]
+        stays = stays_off(client.lab_version)
+        if stays:
+            self.parted.add(client_id, client.machine)
+            with suppress(ConnectionClosed, asyncio.TimeoutError):
+                telling = tell_disconnected(client.connection, client_id)
+                await asyncio.wait_for(telling, _TELL_SECONDS)
+        await self._disconnect_client(client, reason="operator-disconnect")
+        return stays
+
+    def take_back(self, client_id: str) -> bool:
+        """Let a client that was disconnected join at its next try; False for another."""
+        return self.parted.remove(client_id)
 
     async def block_client(self, client_id: str) -> None:
         """Part from the client ``client_id``, and keep its computer out."""
@@ -648,6 +679,11 @@ class HostEngine:
                 detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
             return False
+        if self.parted.holds(client_id, hello.machine):
+            if stays_off(hello.protocol_version) and not hello.again:
+                await refuse_disconnected(conn, hello)
+                return False
+            self.parted.remove(client_id)
         if not host_can_serve(hello.protocol_version):
             self._newer[client_id] = hello.framework_version
             await refuse_newer(conn, hello)
@@ -710,6 +746,7 @@ class HostEngine:
         client.clock.said(hello.now)
         self._clients[client.client_id] = client
         self._newer.pop(client_id, None)
+        self.unlisted.remove(client_id)
         if client_id == HOST_NODE_ID:
             self._own_node_joined.set()
         is_new = client_id != HOST_NODE_ID and self._membership.join(

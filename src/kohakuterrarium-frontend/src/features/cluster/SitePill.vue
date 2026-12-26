@@ -8,20 +8,22 @@
 <script setup>
 import { computed } from "vue"
 
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useClusterStore } from "@/state/machines/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 defineEmits(["click"])
 
 const cluster = useClusterStore()
+const { awaySentence } = useMachineTexts()
 const { t } = useI18n()
 
 /** Only while there is a machine besides this one, or its work waits for it. */
 const show = computed(() => cluster.isCluster && (cluster.siteCount > 1 || gone.value > 0))
-const gone = computed(() => cluster.away.length)
+const gone = computed(() => cluster.listed.length)
 const siteCount = computed(() => cluster.siteCount)
 const title = computed(() => {
   const here = t("cluster.pill.tooltip", { n: siteCount.value })
-  return [...cluster.away.map(({ nodeId }) => t("machine.away", { machine: nodeId })), here].join("\n")
+  return [...cluster.listed.map(awaySentence), here].join("\n")
 })
 </script>

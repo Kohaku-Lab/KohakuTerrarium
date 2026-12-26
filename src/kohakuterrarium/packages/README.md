@@ -15,7 +15,7 @@ gives what user code needs; `packages.ensure()` installs a package if it is not 
 | `fingerprint.py` | whether the files are still those the package came with |
 | `bundled.py`, `as_installed.py` | packages that ship inside a build; a folder that counts as installed for a while |
 | `in_use.py` | which packages and libraries this process still runs in a version that was replaced, and forgetting their modules |
-| `libraries/` | the Python libraries packages need, put back when the Python that runs KT changes; `place.py` lets a process find what another one installed |
+| `libraries/` | the Python libraries packages need, put back when the Python that runs KT changes; `fitting.py` says before anything is put in place whether this KT can have them; `place.py` lets a process find what another one installed |
 | `marketplace/` | the lists of the marketplace: fetch, cache, search |
 
 Whether a package is right is the question of `package_check/`.

@@ -33,7 +33,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 | 內容 | 位置 |
 |---|---|
-| 終端機用的 Python 和啟動器 | `~/.kohakuterrarium/runtime/terminal/` |
+| 終端機用的 Python 和啟動器，每個版本各放一個資料夾 | `~/.kohakuterrarium/runtime/terminal/` |
 | 發佈版本本身（桌面應用程式用同一份） | `~/.kohakuterrarium/runtime/versions/` |
 | `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` | `~/.local/bin/`（Windows：`%LOCALAPPDATA%\KohakuTerrarium\bin\`） |
 
@@ -161,6 +161,6 @@ kt shims uninstall   # 移除它建立的那些
 
 ### 安裝桌面應用程式時
 
-打開「設定」→ **桌面應用程式** → **終端機指令**。開關會把指令寫進使用者資料夾並加進 PATH（Windows 是使用者的登入值，macOS 是 `~/.zprofile` 裡一段有標記的設定），不用管理員權限；關掉就兩個都移除。這些指令用應用程式內建的直譯器和版本，所以跟著應用程式更新。Windows 上解除安裝應用程式時，這些指令、PATH 設定和應用程式在登入時啟動的 worker 一起移除；一行安裝的指令不變。`kt shims install` / `uninstall` 做同樣的事，但不動 PATH。
+打開「設定」→ **桌面應用程式** → **終端機指令**。開關會把指令寫進使用者資料夾並加進 PATH（Windows 是使用者的登入值，macOS 是 `~/.zprofile` 裡一段有標記的設定），不用管理員權限；關掉就兩個都移除。這些指令用應用程式內建的直譯器和版本，所以跟著應用程式更新。Windows 上解除安裝應用程式時，這些指令、PATH 設定和應用程式在登入時啟動的 worker 一起移除；一行安裝的指令不變。`kt shims install` / `uninstall` 做同樣的事，但不動 PATH；`kt shims install --add-to-path` 才會加進 PATH。
 
 `kt doctor` 在其他檢查之外，也會列出這些指令的狀態。

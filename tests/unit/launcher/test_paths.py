@@ -21,11 +21,13 @@ def test_the_places_an_installed_app_finds_again(monkeypatch, tmp_path):
     assert paths.settings_path() == tmp_path / "app-settings.json"
 
 
-def test_a_terminal_install_uses_the_runtime_it_lies_in(monkeypatch, tmp_path):
+@pytest.mark.parametrize("folder", ["terminal", "terminal/0123456789ab"])
+def test_a_terminal_install_uses_the_runtime_it_lies_in(monkeypatch, tmp_path, folder):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "other"))
     own = tmp_path / "home" / "runtime"
-    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(own / "terminal" / "bootstrap"))
+    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(own / folder / "bootstrap"))
     assert paths.version_dir("1.5.1") == own / "versions" / "1.5.1"
+    assert paths.terminal_dir() == own / "terminal"
     assert paths.settings_path() == tmp_path / "other" / "app-settings.json"
     monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "app" / "bootstrap"))
     assert paths.runtime_dir() == tmp_path / "other" / "runtime"

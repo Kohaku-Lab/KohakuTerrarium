@@ -8,12 +8,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
         "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
     ),
-    "It listens on {address}. Anyone who can reach this address can run commands on this computer.": (
-        "它在 {address} 聽連線。連得到這個位址的人，都能在這台電腦上執行指令。",
-        "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。",
-        "{address} で待ち受けています。このアドレスに届く人は誰でも、このコンピューターでコマンドを実行できます。",
-        "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
-        "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen.",
+    "It listens on {address}. Anyone who can reach this address can run commands on this computer. If this computer has a public IP address, that is everyone on the internet: typing the address is enough.": (
+        "它在 {address} 等候連線。連得到這個位址的人，都能在這台電腦上執行指令。如果這台電腦有公開的 IP 位址，網路上任何人都算在內：輸入位址就進得來。",
+        "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。如果这台电脑有公网 IP 地址，那就是互联网上的所有人：输入地址就能进来。",
+        "{address} で待ち受けています。このアドレスに届く人は誰でも、このコンピューターでコマンドを実行できます。グローバル IP アドレスがある場合は、インターネット上の誰でもです。アドレスを入力するだけで入れます。",
+        "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 공인 IP 주소가 있다면 인터넷의 모든 사람이 해당됩니다. 주소만 입력하면 들어올 수 있습니다.",
+        "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Hat dieser Computer eine öffentliche IP-Adresse, sind das alle im Internet: Es reicht, die Adresse einzugeben.",
     ),
     "A tunnel is open: this computer can be reached from the internet": (
         "tunnel 開著：網際網路上連得到這台電腦",

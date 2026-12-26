@@ -6,10 +6,10 @@ import subprocess
 import sys
 
 STARTS = {
-    "open": ([], {}),
-    "reload": (["--reload"], {}),
+    "open": (["--host", "0.0.0.0"], {}),
+    "reload": (["--host", "0.0.0.0", "--reload"], {}),
     "protected": (["--port", "8080"], {"KT_AUTH_HOST_TOKEN": "a-token"}),
-    "local": (["--host", "127.0.0.1", "--port", "8080"], {}),
+    "local": (["--port", "8080"], {}),
 }
 _RUN = """
 import contextlib, io, json, os, runpy, sys, uvicorn
@@ -44,7 +44,6 @@ def test_it_names_its_address_and_warns_only_when_anybody_may_come_in():
         assert bound == "bound to 0.0.0.0 8001"
     assert printed["protected"][0].endswith("http://127.0.0.1:8080")
     assert "WARNING" not in "\n".join(printed["protected"])
-    assert printed["local"] == [
-        "KohakuTerrarium API server: http://127.0.0.1:8080",
-        "bound to 127.0.0.1 8080",
-    ]
+    url, how, bound = printed["local"]
+    assert url == "KohakuTerrarium API server: http://127.0.0.1:8080"
+    assert "--host 0.0.0.0" in how and bound == "bound to 127.0.0.1 8080"

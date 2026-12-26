@@ -1,6 +1,6 @@
 <template>
   <template v-if="why !== 'desktop'">
-    <SettingsRow data-push-row :title="t('settings.push.title')" :hint="hint" :status="status" :tone="tone" :inline="!why && !push.failed">
+    <SettingsRow v-if="why !== 'app'" data-push-row :title="t('settings.push.title')" :hint="hint" :status="status" :tone="tone" :inline="!why && !push.failed">
       <KButton v-if="leadsToRemote" size="sm" data-push-remote @click="openSettingsSection('remote')">{{ t("settings.push.openRemote") }}</KButton>
       <el-switch v-else-if="!why" data-push-switch :model-value="push.on" :loading="push.busy" @change="turn" />
     </SettingsRow>

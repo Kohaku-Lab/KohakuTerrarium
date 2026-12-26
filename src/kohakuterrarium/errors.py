@@ -191,6 +191,10 @@ class PackageLibrariesError(PackageError):
         self.package = package
 
 
+class LibraryVersionError(PackageError):
+    """A package needs a Python library in a version that this KT cannot have."""
+
+
 class PackageRefError(PackageError, ValueError):
     """A package reference is malformed or escapes its package root."""
 

@@ -502,6 +502,10 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     schedulePersist()
   }
 
+  /**
+   * Write what is here. `changed` in the answer: others wrote into the files since they were
+   * read here, and nothing was saved.
+   */
   async function save() {
     if (!draft.value || !name.value) return { ok: false, errors: [] }
     saving.value = true
@@ -523,7 +527,9 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
         return { ok: false, errors: validationErrors.value }
       }
       unanswered.push(sent)
-      const fresh = withNamedEntries(await creatureAPI.save(of, { ...sent, prompts, removed }))
+      const seen = saved.value?.state
+      const body = { ...sent, prompts, removed, seen }
+      const fresh = withNamedEntries(await creatureAPI.save(of, body))
       if (elsewhere()) return { ok: true }
       forgetSaves()
       const typed = !equalDeep(sent, contentOf(draft.value))
@@ -536,6 +542,10 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
       }
       return { ok: true }
     } catch (e) {
+      if (e.code === "changed_meanwhile") {
+        unanswered = unanswered.filter((one) => one !== sent)
+        return { ok: false, changed: true }
+      }
       if (!elsewhere()) failure.value = e
       return { ok: false, error: e }
     } finally {

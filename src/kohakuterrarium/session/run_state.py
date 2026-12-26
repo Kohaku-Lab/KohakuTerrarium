@@ -6,8 +6,9 @@ failure_told?, answer_heard?, waits_with?}; ``state`` is
 ``started`` / ``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. It
 is in the file with the events around it, that of a stopped creature at once, so the last
 record survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id,
-updated_at, hosted_at, owed?} is the session's own record; ``owed`` names the process before
-this one until its creatures were told what became of their work. A graceful shutdown
+updated_at, hosted_at, left_alone?, owed?} is the session's own record; ``owed`` names the
+process before this one until its creatures were told what became of their work, and
+``left_alone`` says that nobody told that process to end. A graceful shutdown
 :func:`freeze`\\ s the store before its creatures stop, so records keep what was happening
 at shutdown rather than the teardown's ``idle`` / ``stopped``.
 """
@@ -57,13 +58,26 @@ STOP_COMING = "coming"
 STOP_ELSEWHERE = "elsewhere"
 
 _frozen: set[str] = set()
+# Whether the program that kept this process went without a word.
+_left_alone = False
 
 
 def begin_boot() -> None:
     """Begin anew in a process whose last server has ended (the Android app)."""
-    global BOOT_ID, BOOT_AT
-    BOOT_ID, BOOT_AT = uuid.uuid4().hex[:16], time.time()
+    global BOOT_ID, BOOT_AT, _left_alone
+    BOOT_ID, BOOT_AT, _left_alone = uuid.uuid4().hex[:16], time.time(), False
     _frozen.clear()
+
+
+def leave_alone() -> None:
+    """Note that this process ends because the program that kept it is gone, and that
+    nobody told it to: it still closes its sessions, and no turn goes on by itself."""
+    global _left_alone
+    _left_alone = True
+
+
+def is_left_alone() -> bool:
+    return _left_alone
 
 
 def new_node_boot() -> str:
@@ -165,7 +179,8 @@ def leave_to_user(store: Any, agent: str, cut_by: dict[str, Any] | None = None) 
     """Note that the turn of ``agent`` that was cut off goes on only when asked to.
 
     ``cut_by`` = {id, at} names the restart that did it, if the user is to hear of it, with
-    ``crashed`` when only the process of the creatures ended.
+    ``crashed`` when only the process of the creatures ended and ``unexpected`` when all of
+    KT ended without being told to.
     The next turn starts a new record without the note.
     """
     if is_frozen(store):
@@ -190,9 +205,15 @@ def ended_in_order(lifecycle: Mapping[str, Any]) -> bool:
     return lifecycle.get("stop_reason") == STOP_SHUTDOWN
 
 
+def told_to_end(lifecycle: Mapping[str, Any]) -> bool:
+    """Whether whoever ran a session was told to end, and closed it. Only then does a turn
+    that this cut off go on by itself."""
+    return ended_in_order(lifecycle) and not lifecycle.get("left_alone")
+
+
 def cut_off_in(record: Any, lifecycle: Mapping[str, Any]) -> dict[str, Any] | None:
-    """What cut off the turn of a saved run ``record``: {id, at, noted}, ``crashed`` as
-    :func:`leave_to_user` noted it.
+    """What cut off the turn of a saved run ``record``: {id, at, noted}, ``crashed`` and
+    ``unexpected`` as :func:`leave_to_user` notes them.
 
     ``noted`` when it is known to wait for the user; else whoever brings the session back
     decides that.
@@ -204,7 +225,8 @@ def cut_off_in(record: Any, lifecycle: Mapping[str, Any]) -> dict[str, Any] | No
         return {**noted, "noted": True}
     if not is_open(record) or record.get("left_to_user"):
         return None
-    return {"id": restart, "at": record.get("last_beat"), "noted": False}
+    how = {} if told_to_end(lifecycle) else {"unexpected": True}
+    return {"id": restart, "at": record.get("last_beat"), "noted": False, **how}
 
 
 def leave_standing(store: Any, agent: str) -> None:
@@ -295,6 +317,9 @@ def set_lifecycle(store: Any, *, live: bool, stop_reason: str | None = None) -> 
         "boot_id": BOOT_ID,
         "updated_at": now,
         "hosted_at": prev["hosted_at"] if same_boot else now,
+        **(
+            {"left_alone": True} if stop_reason == STOP_SHUTDOWN and _left_alone else {}
+        ),
         **({"owed": owed} if owed else {}),
     }
     store.meta[LIFECYCLE_KEY] = record
@@ -321,8 +346,8 @@ def stop_reason(lifecycle: dict, boot_id: str | None = None) -> str | None:
         return None
     if not lifecycle.get("live"):
         return lifecycle.get("stop_reason") or STOP_USER
-    if lifecycle.get("stop_reason") == STOP_SHUTDOWN:
-        return STOP_SHUTDOWN
+    if ended_in_order(lifecycle):
+        return STOP_SHUTDOWN if told_to_end(lifecycle) else STOP_CRASH
     if lifecycle.get("boot_id") not in ({boot_id} if boot_id else _running_boots()):
         return STOP_CRASH
     return None

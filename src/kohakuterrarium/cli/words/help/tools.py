@@ -1060,4 +1060,11 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설치되었는지, 실행 중인지",
         "Ob er eingerichtet ist und läuft",
     ),
+    "Join again after this computer was disconnected at the host": (
+        "在主機上被中斷連線之後，重新加入",
+        "在主机上被断开之后，重新加入",
+        "ホストで切断されたあと、もう一度参加する",
+        "호스트에서 연결이 끊긴 뒤 다시 참여합니다",
+        "Wieder beitreten, nachdem dieser Computer am Host getrennt wurde",
+    ),
 }

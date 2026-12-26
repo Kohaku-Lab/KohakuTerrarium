@@ -9,6 +9,23 @@ and you go on from it on your own. `{of}` works on by itself and does not see wh
 - What still ran, waited or was open above (jobs, sub-agents, timers, questions, Drives) \
 stayed with `{of}`: nothing of it comes back to you, and none of it is yours to do unless \
 you are asked."""
+_ORIGINAL = """You became two: `{name}`, your bud, knows this conversation up to here and \
+goes on from it on its own. You are `{of}` as before, and all that ran or was open stays \
+yours.{where}"""
+_BESIDE = " It works in the same folder: you both change the same files."
+_APART = """ It works in a copy of its own, on the branch `{branch}`; its changes are not in \
+your folder until they are merged."""
+_OTHER_ASKED = """
+- `{other}` was asked, and you were not:
+{asked}
+- That is `{other}`'s, and what you are asked is yours. What is wanted in two ways, as two \
+versions to choose from, each of you does in one way: you yours, `{other}` the other."""
+_TAKEN = """The user said yes to what your bud `{name}` handed in: "{title}". `{name}` brings \
+it in itself{where}. This is only for you to know."""
+_TAKEN_WHERE = ", from the branch `{branch}` into `{source}`: files there may change"
+_TURNED_DOWN = """The user said no, or not now, to what your bud `{name}` handed in: \
+"{title}".{where} This is only for you to know."""
+_NOT_THERE = " It is not in your folder."
 _SAME = "- `{of}` works in the same folder: you both change the same files."
 _OWN = """- You work in a copy of your own, `{folder}`, on the branch `{branch}`. The paths \
 above that begin with `{source}` are `{of}`'s: use the same file below `{root}`. Files that \
@@ -33,14 +50,18 @@ _FOLDER_STAYS = (
 )
 
 
-def beginning(name: str, of: str, own: OwnFolder | None, to: str = "") -> str:
+def beginning(
+    name: str, of: str, own: OwnFolder | None, to: str = "", word: str = ""
+) -> str:
     """The slip that tells a bud who it is.
 
-    ``to`` is the creature that wanted it; the user did when it is empty.
+    ``to`` is the creature that wanted it; the user did when it is empty. ``word`` is
+    what the original was asked at the same time.
     """
     text = _BEGIN.format(name=name, of=of)
+    other = _other_asked(of, word)
     if own is None:
-        return f"{text}\n{_SAME.format(of=of)}"
+        return f"{text}\n{_SAME.format(of=of)}{other}"
     carried = _CARRIED.format(number=own.carried, of=of) if own.carried else ""
     if own.left:
         carried += _LEFT.format(number=own.left)
@@ -55,7 +76,29 @@ def beginning(name: str, of: str, own: OwnFolder | None, to: str = "") -> str:
     }
     hand_in = (_TO_CREATURE if to else _TO_USER).format(**facts)
     told = _OWN.format(**facts, carried=carried, hand_in=hand_in)
-    return f"{text}\n{told}"
+    return f"{text}\n{told}{other}"
+
+
+def became_two(name: str, of: str, own: OwnFolder | None, task: str = "") -> str:
+    """The slip that tells ``of`` that ``name`` came out of it, and what that was asked."""
+    where = _BESIDE if own is None else _APART.format(branch=own.branch)
+    return _ORIGINAL.format(name=name, of=of, where=where) + _other_asked(name, task)
+
+
+def _other_asked(other: str, asked: str) -> str:
+    if not (asked := asked.strip()):
+        return ""
+    quoted = "\n".join(f"  > {line}" for line in asked.splitlines())
+    return _OTHER_ASKED.format(other=other, asked=quoted)
+
+
+def decided(name: str, title: str, own: OwnFolder | None, *, taken: bool) -> str:
+    """The slip that tells the original what the user said to the work of its bud."""
+    if not taken:
+        where = "" if own is None else _NOT_THERE
+        return _TURNED_DOWN.format(name=name, title=title, where=where)
+    where = "" if own is None else _TAKEN_WHERE.format(**own.record())
+    return _TAKEN.format(name=name, title=title, where=where)
 
 
 def give_back(of: str) -> str:
@@ -71,4 +114,11 @@ def given_back(text: str, own: OwnFolder | None) -> str:
     return f"{text}\n\n[{stays}]"
 
 
-__all__ = ["SOURCE", "beginning", "give_back", "given_back"]
+__all__ = [
+    "SOURCE",
+    "beginning",
+    "became_two",
+    "decided",
+    "give_back",
+    "given_back",
+]

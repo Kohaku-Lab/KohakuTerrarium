@@ -4,6 +4,10 @@ import argparse
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.hosting.installs.follow import (
+    follow_this_kt,
+    leave_older_runtimes,
+)
 from kohakuterrarium.hosting.installs.installs import kt_commands
 from kohakuterrarium.hosting.installs.shims import (
     MODE_DEFER_PIPX,
@@ -14,14 +18,18 @@ from kohakuterrarium.hosting.installs.shims import (
     shim_path,
 )
 from kohakuterrarium.launcher.package_install import package_install
+from kohakuterrarium.utils.platform.user_path import add_to_user_path
 
 
-def install_shims() -> int:
-    """Install terminal shims for the current runtime."""
+def install_shims(add_to_path: bool = False) -> int:
+    """Install terminal shims for the current runtime, which then takes the place of
+    older ones; 1 when a command still starts one of those."""
     plan = build_plan()
     for line in apply_plan(plan):
         print(line)
-    if plan.mode != MODE_DEFER_PIPX and not plan.on_path:
+    if add_to_path and plan.items:
+        add_to_user_path(plan.target_dir)
+    elif plan.mode != MODE_DEFER_PIPX and not plan.on_path:
         print()
         missing = "{folder} is not on your PATH. To add it:"
         print(say(missing, folder=plan.target_dir))
@@ -35,7 +43,8 @@ def install_shims() -> int:
             startup = "in the startup file of your shell (~/.bashrc, ~/.zshrc, ...):"
             print(f"  {say(startup)}")
             print(f'  export PATH="{plan.target_dir}:$PATH"')
-    return 0
+    follow_this_kt()
+    return 0 if leave_older_runtimes() else 1
 
 
 def shims_status() -> int:
@@ -106,7 +115,7 @@ def shims_cli(args: argparse.Namespace) -> int:
     """Dispatch shim management commands."""
     command = getattr(args, "shims_command", None)
     if command == "install":
-        return install_shims()
+        return install_shims(getattr(args, "add_to_path", False))
     if command == "uninstall":
         return shims_uninstall()
     return shims_status()

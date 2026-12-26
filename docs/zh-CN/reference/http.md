@@ -15,9 +15,9 @@ tags:
 
 ## 服务器配置
 
-- 默认主机：`kt web` 和 `kt serve` 用 `127.0.0.1`；`python -m kohakuterrarium.api.main` 用 `0.0.0.0`（所有网络接口），没设登录时会发出警告。
+- 默认主机：不管怎么启动都是 `127.0.0.1`。`--host 0.0.0.0` 开放给所有网络接口，没设登录时启动会发出警告。
 - 默认端口：`8001`（`kt web` 下如果被占用，会自动往后加）。
-- 要改的话：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
+- 要改的话：`python -m kohakuterrarium.api.main --host 0.0.0.0 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 改默认的记录目录。
 - CORS 完全放开：`allow_origins=["*"]`，所有方法、所有请求头。
 - 默认不要求登录：能连到服务器的人都能在它那台电脑上执行命令。见[登录与 Token](../guides/authentication.md)。
@@ -184,6 +184,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/subagents/{name}/send` | 给运行中的子代理发话：`{content, job_id?}`。 |
 | `GET {creature}/jobs` | 正在跑的任务。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停掉一个任务。 |
+| `GET /api/sessions/{id}/left-running` | 命令结束后还在运行的程序，比如测试用的服务器：`id`、`node`、`command`、`creature`、`since`，生物是否还在（`here`）、对话是否开着（`open`）。对话已关闭的会出现在每一份列表里。 |
+| `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | 停掉其中一个。 |
 | `POST {creature}/promote/{job_id}` | 让正在跑的调用转到后台继续。 |
 | `POST {creature}/shell-lines` | 在生物的目录里、它所在的机器上执行用户敲的一行 shell 命令：`{id, line}`，`id` 由你自己起，同一个 `id` 再发一次什么也不会执行。返回 `machine` 和 `folder`。受限账号不能用，下面两条也一样。 |
 | `GET {creature}/shell-lines/{id}?after=` | 从第 `after` 个字符起的输出：`{start, text, cursor, running}`，结束时还有 `code`、`stopped` 或 `error`。会等几秒看有没有新内容。十分钟没人来问的命令会被结束。 |
@@ -633,7 +635,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### `POST /api/sessions/{session_id}/go-on`
 
-让对话里被某一次 KT 重启中断的所有生物接着做。请求体 `{"id"}`：`GET /api/sessions/open` 里 `cut_off` 某一项的 id（`{id, creatures, at, crashed}`，只有运行生物的进程退出时 `crashed` 为真）。响应：`{"going": [names]}`，已经没有等着的时为空。
+让对话里被某一次 KT 重启中断的所有生物接着做。请求体 `{"id"}`：`GET /api/sessions/open` 里 `cut_off` 某一项的 id（`{id, creatures, at, crashed, unexpected}`，只有运行生物的进程退出时 `crashed` 为真，整个 KT 没有被通知就结束时 `unexpected` 为真）。响应：`{"going": [names]}`，已经没有等着的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
