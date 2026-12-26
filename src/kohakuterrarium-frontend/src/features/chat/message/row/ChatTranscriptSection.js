@@ -8,6 +8,7 @@ import { keptRows } from "./keptRows"
 import { provideLaterParts } from "./laterParts"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import { rowFacts } from "./rowFacts"
+import { SteadyText } from "./SteadyText"
 import { inboundGrouper, inboundRuns } from "@/features/chat/store/inbound/inboundGroups.js"
 
 const objectKeys = new WeakMap()
@@ -317,7 +318,9 @@ export default defineComponent({
                 class: props.processingAsks ? ASKS_SIGN : "kt-transcript-processing__dot",
                 "aria-hidden": "true",
               }),
-              h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
+              h("span", { class: "kt-transcript-processing__label" }, [
+                h(SteadyText, { text: props.processingLabel }),
+              ]),
               h(
                 "span",
                 { class: "kt-transcript-processing__actions" },
