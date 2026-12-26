@@ -56,7 +56,7 @@ export async function showNotice(title, body, event) {
     body,
     icon,
     tag: id,
-    data: { id, scope, tab, page, asks },
+    data: { id, scope, tab, page, asks, at: Date.now() },
   })
 }
 
@@ -73,7 +73,8 @@ async function closeThose(isMeant) {
 }
 
 /** Take away the notifications of questions that are over, also those of an earlier page. */
-export const clearNotices = (isOver) => closeThose(({ asks, scope }) => asks && isOver(asks, scope))
+export const clearNotices = (isOver) =>
+  closeThose(({ asks, scope, at }) => asks && isOver(asks, scope, at))
 
 /** Take away the notifications of copies that somebody gave, but for the `unseen` ones. */
 export const clearGiven = (unseen) =>

@@ -135,7 +135,8 @@ public final class Notices {
             found.put(new JSONObject()
                 .put("id", message.optString("id"))
                 .put("scope", message.optString("scope"))
-                .put("asks", message.optString("asks")));
+                .put("asks", message.optString("asks"))
+                .put("at", shown.getPostTime()));
         }
         return found;
     }

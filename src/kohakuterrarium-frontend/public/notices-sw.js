@@ -33,7 +33,7 @@ async function close({ id, title }) {
 
 async function open({ id, title, body, scope, asks, place }) {
   const page = at(place.length ? `?open=${place.map(encodeURIComponent).join("/")}` : "")
-  const data = { id, scope, tab: "", page, asks }
+  const data = { id, scope, tab: "", page, asks, at: Date.now() }
   const icon = at("favicon.png")
   return self.registration.showNotification(title, { body, icon, tag: id, data })
 }
