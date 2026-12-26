@@ -17,8 +17,14 @@ from pathlib import Path
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.log import get_logger
-from kohakuterrarium.launcher.paths import lock_path, version_dir, versions_dir
+from kohakuterrarium.launcher.paths import (
+    lock_path,
+    terminal_dir,
+    version_dir,
+    versions_dir,
+)
 from kohakuterrarium.launcher.pointer import read_active_pointer
+from kohakuterrarium.launcher.runtimes import older_runtimes
 from kohakuterrarium.launcher.tree_ops import read_manifest, runs_here
 
 # A file in a release; its time is when that release last started well.
@@ -93,6 +99,16 @@ def tidy() -> None:
             if remove_folder(spare.path, lambda gone=spare: gone in _surplus()):
                 get_logger().info("keeping: removed %s", spare.path)
     for rest in versions_dir().glob(f"*{REMOVED}"):
+        shutil.rmtree(rest, ignore_errors=True)
+
+
+def tidy_runtimes() -> None:
+    """Delete the runtimes of the terminal install that nothing runs from; for who knows
+    that the commands start the current one (``hosting/installs/follow.py``)."""
+    for folder in older_runtimes():
+        if remove_folder(folder, lambda gone=folder: gone in older_runtimes()):
+            get_logger().info("keeping: removed %s", folder)
+    for rest in terminal_dir().glob(f"*{REMOVED}"):
         shutil.rmtree(rest, ignore_errors=True)
 
 
@@ -200,4 +216,5 @@ __all__ = [
     "running_release",
     "spare_releases",
     "tidy",
+    "tidy_runtimes",
 ]

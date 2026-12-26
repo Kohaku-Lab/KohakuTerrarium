@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -20,7 +21,12 @@ from kohakuterrarium.hosting.at_login.worker import (
     installed,
     installed_from,
 )
-from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.paths import (
+    site_packages_dir,
+    terminal_dir,
+    version_dir,
+)
+from kohakuterrarium.launcher.runtimes import make_current
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
 from tests.helpers.system.login_starts import SYSTEMS, use_system
 
@@ -131,6 +137,33 @@ def test_a_start_goes_over_to_the_kt_that_took_the_place_of_its_own(
     assert start.programs() == [str(now)] * 2 and start.missing() == ""
     assert start.order()["command"][1:] == words
     assert start.order()["env"]["KT_CONFIG_DIR"] == str(tmp_path)
+    assert refresh_starts() == []
+
+
+def test_a_start_goes_over_to_the_newer_runtime_of_the_same_install(
+    system, tmp_path, monkeypatch
+):
+    """The older one is still there, but is deleted as soon as nothing runs from it."""
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    pythons = [terminal_dir() / name / "python" / "python.exe" for name in ("a", "b")]
+    for python in pythons:
+        (python.parents[1] / "bootstrap").mkdir(parents=True)
+        python.parent.mkdir()
+        python.touch()
+    start = ServerStart(tmp_path / "w")
+    for python in pythons:
+        monkeypatch.setenv("KT_PYTHON", str(python))
+        monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(python.parents[1] / "bootstrap"))
+        monkeypatch.setattr(sys, "executable", str(python))
+        make_current()
+        if python == pythons[0]:
+            start.on(["--port", "9000"], {})
+    assert start.programs() == [str(pythons[0])] * 2
+    assert refresh_starts() == [start.title]
+    assert start.programs() == [str(pythons[1])] * 2
+    assert start.options() == ["--port", "9000"]
+    assert start.order()["env"]["KT_BOOTSTRAP_DIR"].endswith("bootstrap")
+    assert str(pythons[0].parents[1]) not in json.dumps(start.order())
     assert refresh_starts() == []
 
 
