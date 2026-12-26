@@ -153,6 +153,7 @@ TEXTS: dict[str, str] = {
     "action.sign_in": "登录",
     "problem.package_version.title": "{package} 还不支持这个版本的 KT",
     "problem.package_version.cause": "这个包目前发布的版本都不允许搭配这个版本的 KT。",
+    "problem.package_version.library": "它要的 Python 库版本，和这个 KT 内置的不兼容。",
     "problem.package_install.title": "{package} 安装失败",
     "problem.package_install.cause": "下载失败，或其中一部分装不起来。",
     "problem.signed_out.title": "{program} 还没登录",

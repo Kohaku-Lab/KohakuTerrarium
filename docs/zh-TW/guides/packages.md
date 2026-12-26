@@ -185,6 +185,8 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 
 `python_dependencies`（加上 `requirements.txt`，有的話）由 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進 KohakuTerrarium 自己的環境。launcher 管理的安裝（桌面應用程式）裡，直譯器的 site-packages 不可寫或屬於 macOS 應用程式時，改裝進 KohakuTerrarium 私有的按 ABI 分的資料夾（設定資料夾下的 `runtime/package-deps/<abi>`），並用目前 release 自帶的函式庫版本當約束。傳 `--no-deps` 可跳過。有函式庫裝不起來時套件本身仍放好：`kt install` 說缺什麼、用代碼 1 結束，網頁在套件上標出來，按**安裝它們**（或 `kt update <name>`）再試。Python 裡這錯誤是 `PackageLibrariesError`。
 
+有些函式庫，KT 沒辦法配合套件換版本：套件要的版本超出 KT 能用的範圍；手機 App 則是只要版本不合就換不了，因為上面什麼都裝不了。這時 `kt install` 和 `kt update` 不會動任何東西，只說是哪個函式庫、兩邊各要什麼版本、可以怎麼辦；已經裝好的舊版照常能用。Python 裡會丟出 `LibraryVersionError`。
+
 自帶 Python 的 KT 換新 Python 時，第一次啟動會重裝這些函式庫，`--no-deps` 裝的除外。沒網路時照常啟動，說缺哪些套件的函式庫、下次啟動再試；`kt doctor` 立刻再試一次。
 
 ### 其他語言的選項

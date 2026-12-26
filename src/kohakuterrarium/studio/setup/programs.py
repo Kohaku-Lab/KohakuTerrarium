@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 
+from kohakuterrarium.errors import LibraryVersionError
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     bound_backend,
@@ -19,6 +20,7 @@ from kohakuterrarium.packages.marketplace.types import (
 from kohakuterrarium.studio.setup.kept import kept_program, signed_out
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.problems import (
+    Problem,
     SetupProblem,
     action,
     explain,
@@ -90,7 +92,13 @@ async def install(program: Program) -> None:
 
 
 def not_installed(package: str, error: Exception) -> SetupProblem:
-    """The problem of a package that could not be fetched, with what to do about it."""
+    """The problem of a package that could not be fetched, or whose libraries this KT
+    cannot have, with what to do about it."""
+    if any(isinstance(one, LibraryVersionError) for one in (error, error.__cause__)):
+        values, ways = {"package": package}, (action("other_way"),)
+        return SetupProblem(
+            Problem("package_version", values, ways, str(error), "library")
+        )
     return problem(
         "package_install",
         "retry",
