@@ -9,6 +9,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.api.deps import live_nodes, live_services
+from kohakuterrarium.api.routes.setup import is_connecting
 from kohakuterrarium.machines.node.apart.keeper import READY
 from kohakuterrarium.machines.node.apart.node import ApartNode
 from kohakuterrarium.machines.node.host import HostNode
@@ -21,7 +22,9 @@ from kohakuterrarium.packages.in_use import (
 )
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.identity.node_settings import can_separate
+from kohakuterrarium.studio.node.losses import JOB
 from kohakuterrarium.studio.node.sessions.here import ask_here
+from kohakuterrarium.studio.setup.kept import is_at_work
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.timing.together import until_next
 
@@ -105,18 +108,18 @@ class NewCode:
             found = await ask_here(node.service, "node.old_code")
             old = [*found["packages"], *found["libraries"]]
             # What is old again after it started for that writes its own code.
-            is_new = self._started.get(user) != changed
-            node.old_code = OldCode(old if is_new else [])
-            self._asked[user] = asked
-        node.old_code.at_next_start = self._here["libraries"]
-        if node.old_code.packages:
-            node.old_code.losses = await self.losses(node)
-            if self._may_start(user, not node.old_code.losses, changed):
-                logger.info(
-                    "the creatures start again with the new code of packages",
-                    packages=node.old_code.packages,
-                )
-                await self.restart(node)
+            packages = old if self._started.get(user) != changed else []
+        else:
+            packages = node.old_code.packages
+        lost = await self.losses(node) if packages else []
+        node.old_code = OldCode(packages, lost, self._here["libraries"])
+        self._asked[user] = asked
+        if packages and self._may_start(user, not lost, changed):
+            logger.info(
+                "the creatures start again with the new code of packages",
+                packages=packages,
+            )
+            await self.restart(node)
 
     async def _look_here(self, nodes: dict[int | None, HostNode], changed: Any) -> None:
         """Look at this process, and at the creatures that run in it."""
@@ -124,7 +127,7 @@ class NewCode:
             self._here = await asyncio.to_thread(old_code)
         packages, libraries = self._here["packages"], self._here["libraries"]
         if packages and not nodes:
-            if any(map(local_service, live_services(self._state))):
+            if any(map(local_service, live_services(self._state))) or _sets_up():
                 return
             await asyncio.to_thread(forget_code)
             self._here["packages"] = []
@@ -150,8 +153,10 @@ class NewCode:
         self, nodes: dict[int | None, HostNode]
     ) -> dict[int, list[dict[str, Any]]]:
         """By node, what ends when the creatures in this process start again."""
+        own = [{"kind": JOB, "creature": "", "name": "", "why": "a setup"}]
+        setup = own if _sets_up() else []
         found = {
-            id(node): await ask_here(node.service, "node.losses")
+            id(node): [*await ask_here(node.service, "node.losses"), *setup]
             for node in nodes.values()
             if not isinstance(node, ApartNode)
         }
@@ -171,6 +176,11 @@ class NewCode:
         self._quiet.discard(user)
         self._started[user] = changed
         return True
+
+
+def _sets_up() -> bool:
+    """Whether this process connects a model, or installs a program for one."""
+    return is_connecting() or is_at_work()
 
 
 __all__ = ["LOOK_SECONDS", "OTHERS", "NewCode"]

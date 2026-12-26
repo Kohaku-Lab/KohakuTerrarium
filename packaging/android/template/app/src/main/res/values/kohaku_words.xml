@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the app itself says: while it has no page to show, and of a file it saves. -->
+<!-- What the app itself says: while it has no page to show, of a file it saves, and in its notification. -->
 <resources>
     <string name="host_starting">Starting KohakuTerrarium…</string>
     <string name="host_late">Starting KohakuTerrarium… This takes longer than usual.</string>
@@ -10,4 +10,8 @@
     <string name="file_saving">Saving %1$s…</string>
     <string name="file_saved">Saved in Downloads: %1$s</string>
     <string name="file_not_saved">%1$s could not be saved.</string>
+    <string name="note_kind">KohakuTerrarium runs on this phone</string>
+    <string name="note_kind_about">Shown as long as it works in the background.</string>
+    <string name="note_running">Runs on this phone. Tap to open.</string>
+    <string name="note_saving">Saving your sessions, then it stops by itself.</string>
 </resources>

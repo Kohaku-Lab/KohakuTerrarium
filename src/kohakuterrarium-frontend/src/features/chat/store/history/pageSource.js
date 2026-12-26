@@ -1,11 +1,13 @@
 import { mergeRawRecords, physicalKey } from "./projection"
+import { isUpToDate } from "./upToDate"
 
 export function createHistoryPageSource({
   fetchPage,
   fetchDetail,
   getSourceKey,
   getInstanceGeneration,
-  getMutationGeneration,
+  // Where the conversation on screen stands, as `upToDate.js` compares it.
+  getStand,
   pageSize = 400,
   onResetRequired,
   // How many records may be held, as `{ most, keep }`, or null for all.
@@ -30,13 +32,19 @@ export function createHistoryPageSource({
   const pendingOlder = new Map()
 
   function capture() {
-    return [generation, getSourceKey(), getInstanceGeneration(), getMutationGeneration()]
+    return { of: [generation, getSourceKey(), getInstanceGeneration()], stood: getStand() }
   }
-  function isCurrent(fence, includeMutation = true) {
+  /** Whether what was asked for at `fence` still belongs here and, if `strict`, shows the newest. */
+  function isCurrent(fence, strict = true, payload = null) {
     return (
       !!fence &&
-      capture().every((value, index) => (!includeMutation && index === 3) || value === fence[index])
+      capture().of.every((value, index) => value === fence.of[index]) &&
+      (!strict || isUpToDate(payload, fence.stood, getStand()))
     )
+  }
+  /** The same of the records held, whose end came with the head read last. */
+  function isHeadCurrent(strict = true) {
+    return isCurrent(suffixFence, strict, metadata?.payload)
   }
   function reset() {
     generation += 1
@@ -66,7 +74,7 @@ export function createHistoryPageSource({
     inFlight += 1
     try {
       const payload = initialPayload ?? (await fetchPage({ limit: pageSize, ...options }))
-      if (!isCurrent(fence, strict)) return { discarded: true, resetRequired: false }
+      if (!isCurrent(fence, strict, payload)) return { discarded: true, resetRequired: false }
       const page = payload?.history_page
       if (!page) return { discarded: false, legacy: true, payload, fetchedAt, fence }
       if (page.reset_required) return invalidate()
@@ -129,7 +137,7 @@ export function createHistoryPageSource({
   const source = {
     getWindow: () => (window ? { ...window } : null),
     getRecords: () => [...suffix],
-    isCurrent: () => isCurrent(suffixFence),
+    isCurrent: () => isHeadCurrent(),
     getState: () => ({
       pending: inFlight > 0,
       resetRequired,
@@ -170,12 +178,12 @@ export function createHistoryPageSource({
     // ``until`` reads on, as one page, to the one with a record of which it is true.
     async prefetchOlder({ live = false, until = null } = {}) {
       const strict = !live
-      if (strict && window && isCurrent(suffixFence, false) && !isCurrent(suffixFence)) {
+      if (strict && window && isHeadCurrent(false) && !isHeadCurrent()) {
         const refreshed = await source.refreshHead()
         if (refreshed.discarded) return refreshed
       }
       const before = window?.before
-      if (before == null || !window.hasOlder || !isCurrent(suffixFence, strict))
+      if (before == null || !window.hasOlder || !isHeadCurrent(strict))
         return { discarded: false, cached: false }
       if (cache.has(before)) return { discarded: false, cached: true, boundary: before }
       const pendingKey = `${live}:${before}`
@@ -210,12 +218,7 @@ export function createHistoryPageSource({
     },
     materializeCachedOlder(beforeApply, { live = false } = {}) {
       const cached = cache.get(window?.before)
-      if (
-        !cached ||
-        window?.hasNewer ||
-        !isCurrent(cached.fence, false) ||
-        !isCurrent(suffixFence, !live)
-      )
+      if (!cached || window?.hasNewer || !isCurrent(cached.fence, false) || !isHeadCurrent(!live))
         return { discarded: true, merged: false }
       beforeApply?.()
       cache.delete(window.before)
@@ -249,7 +252,7 @@ export function createHistoryPageSource({
     },
     async refreshHead() {
       if (pendingHead) return pendingHead
-      if (!window || !isCurrent(suffixFence, false)) return { discarded: true, applied: false }
+      if (!window || !isHeadCurrent(false)) return { discarded: true, applied: false }
       // A session that started empty has events once a turn ran: read those, with their turn ids.
       if (snapshotFallback) return source.initialize()
       const sequence = ++headSequence
@@ -265,7 +268,11 @@ export function createHistoryPageSource({
             history_id: window.historyId,
             stream: window.stream,
           })
-          if (result.discarded || sequence !== headSequence || !isCurrent(fence))
+          if (
+            result.discarded ||
+            sequence !== headSequence ||
+            !isCurrent(fence, true, result.payload)
+          )
             return { discarded: true, resetRequired: result.resetRequired }
           if (result.legacy) return invalidate()
           records = mergeRawRecords(records, result.records)
@@ -296,7 +303,7 @@ export function createHistoryPageSource({
     },
     async loadRecord(key) {
       const record = suffix.find((item) => item._history_key === key)
-      if (!record?._history_truncated || !record._history_detail || !isCurrent(suffixFence))
+      if (!record?._history_truncated || !record._history_detail || !isHeadCurrent())
         return { discarded: true }
       const fence = capture()
       const { stream, historyId } = window
@@ -305,7 +312,7 @@ export function createHistoryPageSource({
         history_id: historyId,
         ref: record._history_detail,
       })
-      if (!isCurrent(fence) || !isCurrent(suffixFence)) return { discarded: true }
+      if (!isCurrent(fence) || !isHeadCurrent()) return { discarded: true }
       if (
         detail.history_page?.history_id !== historyId ||
         detail.history_page?.stream !== stream ||

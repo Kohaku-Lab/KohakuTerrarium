@@ -95,7 +95,7 @@ kt serve start --mode lab-host \
 
 网页界面仍然在 `--host:--port`（默认 `127.0.0.1:8001`）提供，和单机模式完全一样；`--lab-bind` 是给 worker 连接用的*第二个*监听端口。
 
-`kt host` 是简写，用于一启动就要让其他机器访问的服务器：它在前台运行，网页在 `0.0.0.0:8001`，worker 端口在 `0.0.0.0:8100`。`kt serve start` 的参数，以及 `kt host` 的端口、Token 和配置目录，也可以写在环境变量或 `host.yaml` 里，见[不靠命令行参数给服务器做设置](../reference/cli.md#不用旗标的服务器设置)。
+`kt host` 是简写，用于一启动就要让 worker 连进来的服务器：它在前台运行，worker 端口在 `0.0.0.0:8100`。网页在 `127.0.0.1:8001`，只有这台电脑能打开；加上 `--host 0.0.0.0` 才会开放。`kt serve start` 的参数，以及 `kt host` 的地址、端口、Token 和配置目录，也可以写在环境变量或 `host.yaml` 里，见[不靠命令行参数给服务器做设置](../reference/cli.md#不用旗标的服务器设置)。
 
 ## 连接一台 worker
 

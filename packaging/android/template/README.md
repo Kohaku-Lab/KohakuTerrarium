@@ -9,6 +9,12 @@ Briefcase-generated tree between ``briefcase create android`` and
 
 ## What we drop in
 
+- ``app/src/main/res/mipmap-anydpi-v26/``, ``drawable*/kt_*`` — the
+  launcher icon with its blue ground and the shape in one colour for
+  themed icons, and the mark of the notification.  All but the two
+  small XML files of the launcher icon are written by
+  ``packaging/icons/make_icons.py``.
+
 - ``app/src/main/java/org/kohaku/terrarium/MainActivity.java`` —
   UI-only activity.  Opens the page of a computer when one was
   used last; otherwise a WebView host that polls
@@ -48,8 +54,8 @@ Briefcase-generated tree between ``briefcase create android`` and
   file Briefcase generates permits only the phone itself.
 
 - ``app/src/main/res/values*/kohaku_words.xml`` — what the activity
-  says while it has no page to show, and of files it saves, in the
-  languages of the page.
+  says while it has no page to show, of files it saves, and in the
+  notification of the service, in the languages of the page.
 
 - ``app/src/main/java/org/kohaku/terrarium/KohakuHostService.java`` —
   foreground service that owns Python's lifecycle.  Copies

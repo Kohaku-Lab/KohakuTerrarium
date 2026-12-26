@@ -305,12 +305,15 @@ export default {
   "settings.prefs.notificationPermission.denied": "已阻止",
   "settings.prefs.notificationPermission.unsupported": "不可用",
   "settings.prefs.notificationPermission.homescreen": "需添加到主屏幕",
+  "settings.prefs.notificationPermission.app": "应用里还没有",
   "settings.prefs.notificationPermissionHint.default": "浏览器需要你的明确许可才能发送系统通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被阻止，请在浏览器的网站设置中重新允许。",
   "settings.prefs.notificationPermissionHint.unsupported": "当前环境不支持系统通知。",
   "settings.prefs.notificationPermissionHint.homescreen":
     "iPhone 和 iPad 的 Safari 只允许主屏幕上的网页发送通知：点“共享”，选“添加到主屏幕”，再从那里打开 KT。",
+  "settings.prefs.notificationPermissionHint.app":
+    "Android 应用还不会显示通知。KT 在电脑上运行并且有 https 地址时，用这部手机的 Chrome 打开那个地址，在那里开启通知。",
   "settings.prefs.notificationPermissionHint.desktop":
     "KT 应用里不支持浏览器的系统通知，请用下方的桌面窗口提醒。",
   "settings.prefs.dynamicTitle": "窗口标题上的数字",

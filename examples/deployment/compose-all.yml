@@ -16,7 +16,9 @@ services:
     container_name: kt
     restart: unless-stopped
     ports:
-      - "8001:8001"        # frontend + HTTP API + chat WS
+      # Only this computer can open the page. "8001:8001" opens it to
+      # others; set a login first (docs/en/guides/authentication.md).
+      - "127.0.0.1:8001:8001"
       # - "8100:8100"      # uncomment to allow external workers
     environment:
       KT_CLIENT_NAME: "local-1"

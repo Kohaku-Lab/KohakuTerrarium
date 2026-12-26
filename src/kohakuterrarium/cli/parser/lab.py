@@ -67,8 +67,8 @@ def add_host_alias(subparsers) -> None:
 
     Adds the most common flags inline (so ``kt host --help`` is
     self-contained) and forwards to ``serve_cli`` with the equivalent
-    Namespace.  Defaults match the systemd unit + the kohaku/host
-    Docker image so the same operator commands work in either context.
+    Namespace.  The page is for this computer until ``--host`` opens it; the
+    port of the workers, which has a token, is open to other machines.
     """
     parser = subparsers.add_parser(
         "host",
@@ -81,7 +81,9 @@ def add_host_alias(subparsers) -> None:
         ),
     )
     parser.add_argument(
-        "--host", default="0.0.0.0", help="HTTP bind host (default 0.0.0.0)"
+        "--host",
+        help="where the page listens (default 127.0.0.1: only this computer; "
+        "0.0.0.0 opens it to others)",
     )
     parser.add_argument(
         "--port", type=int, default=8001, help="HTTP port (default 8001)"
@@ -140,9 +142,14 @@ def add_service_subparser(subparsers) -> None:
     inst.add_argument("--home-dir", default="", help=_SERVICE_HOME)
     inst.add_argument("--host-url", default="", help="for --client: lab WS URL")
     inst.add_argument("--host-token", default="", help="shared token")
-    inst.add_argument("--http-port", type=int, default=0, help="for --host: HTTP port")
     inst.add_argument(
-        "--http-host", default="", help="for --host: HTTP bind (default 0.0.0.0)"
+        "--http-port", type=int, default=0, help="for --host / --all: HTTP port"
+    )
+    inst.add_argument(
+        "--http-host",
+        default="",
+        help="for --host / --all: where the page listens (default 127.0.0.1: only "
+        "this computer; 0.0.0.0 opens it to others)",
     )
     inst.add_argument("--lab-bind", default="", help="for --host / --all: lab WS bind")
     inst.add_argument(

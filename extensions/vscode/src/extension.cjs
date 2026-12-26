@@ -54,7 +54,7 @@ function activate(context) {
         ...KEPT,
         ...pages.options(),
       })
-      panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'kohaku-icon.png')
+      panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'kohaku-tab.png')
       pages.attach(panel)
     }),
     command('ask', () => editor.ask()),

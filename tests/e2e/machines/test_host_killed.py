@@ -583,6 +583,9 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             here(server, "bay")
             wait_until_sync(lambda: is_here(server, "tom"), what="tom")
             assert told(server) == before
+            # Whether it goes on there cannot be known here.
+            at = f"/api/sessions/{tom[0]}/creatures/{lea[1]}/history?limit=400"
+            assert server.get(at)["is_processing"] is None
             opened = server.post(f"/api/sessions/{lea[0]}/resume", {})
             assert opened["already_running"]
             assert [one["name"] for one in opened["absent"]] == ["lea"]

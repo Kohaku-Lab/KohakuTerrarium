@@ -41,7 +41,7 @@ services:
   kt:
     image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
-      - "8001:8001"   # Studio web UI + API
+      - "127.0.0.1:8001:8001"   # Studio web UI + API
       - "8100:8100"   # Lab; optional, only needed for external workers
     environment:
       # If omitted, the entrypoint generates one and logs it to stderr.
@@ -72,6 +72,9 @@ The log begins with the token:
 Visit `http://localhost:8001`; the Studio UI shows one connected
 worker named `local-1`.
 
+Only this computer can open the page. `"8001:8001"` instead of `"127.0.0.1:8001:8001"` opens
+it on every network of this computer; set a [login](authentication.md) first.
+
 ### When to use AIO
 
 - Single-machine dev / staging, with no cluster planning needed.
@@ -95,7 +98,7 @@ Use Docker secrets so the shared token is never in `docker inspect`.
 services:
   host:
     image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
-    ports: ["8001:8001"]
+    ports: ["127.0.0.1:8001:8001"]
     secrets: [kt_host_token]
     environment:
       KT_HOST_TOKEN_FILE: /run/secrets/kt_host_token

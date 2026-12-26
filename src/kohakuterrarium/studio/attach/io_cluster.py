@@ -17,6 +17,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.studio.attach.bridge import (
     FRAMES_PER_GROUP,
     NODE_LOST,
@@ -36,7 +37,7 @@ from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_member
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import creatures_in
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in, unheard_in
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -145,6 +146,22 @@ def _open(
     )
 
 
+async def _roster(
+    service: Any, graph_ids: set[str], is_there: Callable[[Any], Any] = bool
+) -> list[Any]:
+    """The creatures of a team; those of a silent machine as it listed them last."""
+    found = await creatures_in(service, graph_ids, is_there)
+    listed = {info.creature_id for info in found}
+    return [
+        *found,
+        *(
+            info
+            for info in unheard_in(service, graph_ids)
+            if info.creature_id not in listed
+        ),
+    ]
+
+
 async def _open_at_last(
     service: Any, one: _Coming, authority: CommandAuthority
 ) -> _Member | None:
@@ -160,7 +177,7 @@ async def _open_at_last(
             return None
         await asyncio.sleep(pause)
         pause = min(2 * pause, OPEN_AGAIN_MOST_SECONDS)
-        there = await creatures_in(service, {one.graph_id})
+        there = await _roster(service, {one.graph_id})
         members = cluster_members_for(service, one.graph_id)
         if not there or (one.node_id, one.graph_id) not in members:
             return None
@@ -182,7 +199,8 @@ async def _open_members(
 ) -> tuple[list[_Member], list[_Coming]]:
     """Open the stream of every member graph that has an ``entry`` creature.
 
-    That of the graph ``bound`` is waited for; the others that open late come second.
+    That of the graph ``bound`` is waited for; the others that open late, or whose
+    machine is silent, come second.
     """
     late = record_of(service).late
     places = [
@@ -201,6 +219,10 @@ async def _open_members(
     for (node_id, place), result in results:
         if isinstance(result, NotYetError):
             coming.append(_Coming(node_id, place, result.going_on))
+        elif isinstance(result, NodeSilentError):
+            missed = asyncio.get_running_loop().create_future()
+            missed.set_exception(result)
+            coming.append(_Coming(node_id, place, missed))
         elif isinstance(result, BaseException):
             _note_failed(node_id, result)
         else:
@@ -270,7 +292,7 @@ async def attach_io_cluster(
 
     graph_ids = {graph_id for _, graph_id in members}
     called = partial(pick_creature, name_or_id=bound_creature_id)
-    roster = await creatures_in(service, graph_ids, called)
+    roster = await _roster(service, graph_ids, called)
     bound = called(roster)
     if bound is None:
         raise KeyError(bound_creature_id)
@@ -347,7 +369,7 @@ async def attach_io_cluster(
             if frame.get("type") in _INPUTS and _target(frame) not in {"", *routes}:
                 # It may have been added since.
                 called = partial(pick_creature, name_or_id=_target(frame))
-                roster = await creatures_in(service, graph_ids, called)
+                roster = await _roster(service, graph_ids, called)
                 routes = _routes(roster, [*opened, *coming])
             for member in _receivers(frame, routes, default, opened, queue):
                 if isinstance(member, _Member):

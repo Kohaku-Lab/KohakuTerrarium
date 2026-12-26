@@ -30,6 +30,9 @@ def project(tmp_path):
         "app/src/main/res/xml/network_security_config.xml": "only the phone",
         "app/src/main/res/xml/file_paths.xml": "theirs",
         "template/app/src/main/res/xml/network_security_config.xml": "every address",
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "one colour",
+        "template/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "amber",
+        "template/app/src/main/res/drawable-mdpi/kt_notice.png": "mark",
         "app/src/main/assets/sandbox/bin/arm64-v8a/old": "old",
         "app/src/main/jniLibs/arm64-v8a/libold.so": "old",
         "template/app/src/main/java/org/kohaku/terrarium/MainActivity.java": "ours",
@@ -69,6 +72,9 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
     rules = main / "res" / "xml"
     assert (rules / "network_security_config.xml").read_text() == "every address"
     assert (rules / "file_paths.xml").read_text() == "theirs"
+    icon = rules.parent / "mipmap-anydpi-v26" / "ic_launcher.xml"
+    assert icon.read_text() == "amber"
+    assert (rules.parent / "drawable-mdpi" / "kt_notice.png").read_text() == "mark"
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert 'android:name="org.kohaku.terrarium.MainActivity"' in manifest
     assert '".MainActivity"' not in manifest

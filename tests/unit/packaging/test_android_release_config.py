@@ -54,6 +54,25 @@ def test_the_service_waits_longer_than_open_requests_alone():
     assert len(waits) == 2 and min(waits) >= (PHONE_REQUESTS_SECONDS + 2) * 1000
 
 
+def test_the_app_has_every_word_it_says_in_each_language():
+    """A name that is nowhere ends the app; one that a language lacks comes in English."""
+    said = set()
+    for source in JAVA.glob("*.java"):
+        code = source.read_text(encoding="utf-8")
+        for call in re.findall(r"\b(?:Words\.of|words)\((.*)", code):
+            said |= set(re.findall(r'"(\w+)"', call))
+    files = list(JAVA.parents[2].parent.glob("res/values*/kohaku_words.xml"))
+    known = {
+        file.parent.name: set(
+            re.findall(r'<string name="(\w+)"', file.read_text(encoding="utf-8"))
+        )
+        for file in files
+    }
+    assert len(known) == 6 and {"note_running", "host_starting"} <= said
+    assert said <= known["values"]
+    assert all(names == known["values"] for names in known.values()), known
+
+
 def test_a_destroyed_activity_takes_no_late_callback():
     """Android reuses the process: a probe that answered late crashed the next start."""
     source = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
@@ -71,7 +90,12 @@ def test_a_trial_shares_nothing_with_the_installed_app(tmp_path):
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
     words = "packaging/android/template/app/src/main/res"
     shutil.copytree(ROOT / words, tmp_path / words)
+    ground = tmp_path / words / "drawable" / "kt_icon_ground.xml"
+    blue = ground.read_text(encoding="utf-8")
     trial.rename(tmp_path)
+    # Side by side on one home screen, the two are told apart by their colour.
+    colours = [re.findall("#[0-9A-F]{6}", text) for text in (blue, ground.read_text())]
+    assert len(colours[1]) == 2 and not set(colours[0]) & set(colours[1])
 
     text = (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
     made = tomllib.loads(text)["tool"]["briefcase"]
