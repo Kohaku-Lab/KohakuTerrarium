@@ -103,6 +103,11 @@ class TestWriting:
             assert texts(notes)[name] == "the user's"
             act()
             assert texts(notes).get(name) == left
+        # Words it remembers, and the user has replaced: it is shown the new ones.
+        notes.write("d", "mine", CREATURE)
+        notes.write("d", "the user's", USER)
+        with pytest.raises(NoteConflict):
+            notes.edit("d", "mine", "x", CREATURE)
 
     def test_an_edit_replaces_exactly_one_place(self, notes):
         notes.write("plan", "a b a", CREATURE)
@@ -121,6 +126,12 @@ class TestWriting:
         talk.live = [(1, 1), (2, 2)]
         with pytest.raises(NoteConflict):
             notes.write("plan", "x", CREATURE)
+
+    def test_clear_deletes_every_note(self, notes):
+        notes.write("a", "x", CREATURE)
+        notes.write("b", "x", USER)
+        assert notes.clear(USER) == 2
+        assert texts(notes) == {}
 
     def test_deleting_what_is_not_there_records_nothing(self, notes, talk):
         assert notes.delete("a", CREATURE) is False
