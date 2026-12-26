@@ -188,6 +188,13 @@
   }
 }
 
+/* With six names the bar just fits at this width. */
+@media (min-width: 900px) and (max-width: 939px) {
+  .top-nav a {
+    padding-inline: 7px;
+  }
+}
+
 /* The package managers stay folded, and look like a second way. */
 .managers {
   margin-top: 10px;

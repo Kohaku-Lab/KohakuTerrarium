@@ -1,7 +1,7 @@
 /** The words of the examples, and of their short version on the front page: English, Traditional Chinese, Simplified Chinese. */
 export default {
   'ex.title': ['Examples', '範例', '示例'],
-  'ex.h': ['Eight to run today', '今天就能養的八種', '今天就能养的八种'],
+  'ex.h': ['Eight to run', '可以養的八種', '可以养的八种'],
   'ex.p': [
     'Five teams and three creatures that work alone, each drawn from its real config. Six of them replay a recorded session.',
     '五個團隊，和三隻獨自做事的生物。圖都是照真的設定畫的，其中六個會重播一段錄下來的工作。',
