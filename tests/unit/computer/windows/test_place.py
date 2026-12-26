@@ -182,12 +182,6 @@ async def test_programs_see_no_keys_and_the_driver_tells_nobody(
     await place.stop(desk)
 
 
-async def test_it_cannot_keep_programs_from_the_network(place, started, tmp_path):
-    with pytest.raises(PlaceUnavailableError, match="network"):
-        await place.open(Desk("s", "painter", tmp_path, network=False))
-    assert not started
-
-
 class Browser:
     """KohakuTerrarium's own, and its windows as ``address: open``."""
 
@@ -256,15 +250,16 @@ async def test_the_real_hand_answers_its_first_reading(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("limits", "why"),
+    ("asked", "why"),
     [
-        (FolderLimits(network=False), "from the network"),
-        (FolderLimits(confined=True), "what programs write"),
+        ({"network": False}, "from the network"),
+        ({"limits": FolderLimits(network=False)}, "from the network"),
+        ({"limits": FolderLimits(confined=True)}, "what programs write"),
     ],
 )
 async def test_what_it_cannot_hold_is_refused_before_it_starts(
-    place, started, limits, why
+    place, started, asked, why
 ):
     with pytest.raises(PlaceUnavailableError, match=why):
-        await place.open(Desk("s1", "alice", limits=limits))
+        await place.open(Desk("s1", "alice", **asked))
     assert started == []

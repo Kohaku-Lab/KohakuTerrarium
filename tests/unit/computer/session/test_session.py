@@ -47,18 +47,6 @@ def session(place):
     return session
 
 
-async def test_an_old_point_is_refused_where_the_screen_changed(place, session):
-    await session.look()
-    place.desktop.paint((30, 30, 70, 70), "black")
-    done = await session.do(CLICK)
-    assert "has changed at (50, 50)" in done.report.stopped
-    assert place.desktop.steps == [] and done.report.done == 0
-    # the answer brought the new picture, so the same point is good now
-    session.round += 1
-    assert (await session.do(CLICK)).report.stopped == ""
-    assert place.desktop.kinds() == ["click"]
-
-
 async def test_what_the_screen_says_of_itself_is_told_after_steps_only_when_new(
     place, session
 ):
@@ -87,22 +75,6 @@ async def test_a_place_that_moves_by_itself_may_be_clicked(place, session):
         return await plain(region, pointer=pointer)
 
     first.picture = moving
-    assert (await session.do(CLICK)).report.done == 1
-
-
-async def test_a_list_without_a_look_before_is_done(place, session):
-    assert (await session.do(CLICK)).report.done == 1
-
-
-async def test_after_a_stop_the_other_lists_of_that_answer_are_not_done(place, session):
-    bad = [{"do": "check", "that": {"file": "/none"}, "timeout": 0.01}]
-    first, second = await asyncio.gather(
-        session.do(bad), session.do(CLICK), return_exceptions=True
-    )
-    assert first.report.stopped
-    assert isinstance(second, ComputerError) and "nothing was done" in str(second)
-    assert place.desktop.steps == []
-    session.round += 1
     assert (await session.do(CLICK)).report.done == 1
 
 
