@@ -321,7 +321,8 @@ test('every page of the docs says which version it describes, and leads to the d
 test('a shared link brings a picture in the language of the page', async () => {
   const picture = async (name) => pick(await read(name), /<meta property="og:image" content="https:\/\/terrarium\.kohaku-lab\.org\/([^"]+)">/)
   for (const code of LANGUAGES) {
-    for (const [page, card] of [[`${code}.html`, 'home'], [`${code}/docs.html`, 'home']]) {
+    const news = NEWS.codes.includes(code) ? [[`${code}${NEWS.page}.html`, 'whats-new']] : []
+    for (const [page, card] of [[`${code}.html`, 'home'], [`${code}/docs.html`, 'home'], [`${code}/download.html`, 'home'], ...news]) {
       const name = await picture(page)
       assert.match(name, new RegExp(`${card}-${code}\\.png$`), page)
       const file = await fs.readFile(path.join(out, name))

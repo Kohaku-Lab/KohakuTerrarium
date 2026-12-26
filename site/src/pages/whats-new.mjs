@@ -71,5 +71,5 @@ ${areas.join('\n')}
 ${table}
 ${changed}
 ${foot(t, code, NEWS.page)}</div>`
-  return { route: NEWS.page, title: words.title, description: plain(words.description), html, script: './client/whats-new.js' }
+  return { route: NEWS.page, title: words.title, description: plain(words.description), image: asset(`./assets/cards/whats-new-${code}.png`), html, script: './client/whats-new.js' }
 }

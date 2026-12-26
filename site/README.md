@@ -34,7 +34,7 @@ the same pages without their dates and says so.
 | `tools/looks/make.py` | makes those from the pictures KT itself uses |
 | `../art/creatures/` | the drawing in the README of the repository; no page uses it |
 | `tools/snippets/` | runs that code |
-| `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them |
+| `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them; a page without one of its own shows `home-*.png`, and `whats-new-*.png` is made together with the text of that page |
 | `tools/history.mjs` | first step of `npm run build`: completes the history of a shallow clone, for the dates of the pages |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
