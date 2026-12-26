@@ -6,6 +6,10 @@ from typing import Any, NamedTuple
 UNREAD = "unread"
 # How many messages at the start of a run are those of its creature.
 INHERITED_COUNT = "inherited_message_count"
+# Who wrote a message with the role ``user`` in a run, in its metadata; without it that
+# is not known.
+WRITER = "writer"
+BY_CREATURE, BY_USER, BY_KT = "creature", "user", "kt"
 
 
 class RunKey(NamedTuple):
@@ -38,8 +42,12 @@ def with_line(meta: dict, line: str) -> dict:
 
 
 __all__ = [
+    "BY_CREATURE",
+    "BY_KT",
+    "BY_USER",
     "INHERITED_COUNT",
     "UNREAD",
+    "WRITER",
     "RunKey",
     "line_of",
     "with_line",

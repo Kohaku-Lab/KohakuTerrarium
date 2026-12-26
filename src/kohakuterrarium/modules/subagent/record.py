@@ -8,10 +8,13 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.jobs.durable import commit_records
-from kohakuterrarium.llm.message import Message, saved_message
+from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.message import Message, create_message, saved_message
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from kohakuterrarium.session.conversation.line import LOST
+from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.output.line import pieces_of, saved_row
 from kohakuterrarium.session.store.records.conversation.lines import (
     LineRow,
@@ -19,7 +22,14 @@ from kohakuterrarium.session.store.records.conversation.lines import (
 )
 from kohakuterrarium.session.store.records.conversation.runs import NOT_COMPACTED
 from kohakuterrarium.session.store.records.conversation.snapshot import compact_state
-from kohakuterrarium.session.store.records.run_facts import UNREAD, line_of, with_line
+from kohakuterrarium.session.store.records.run_facts import (
+    BY_USER,
+    INHERITED_COUNT,
+    UNREAD,
+    WRITER,
+    line_of,
+    with_line,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -83,6 +93,38 @@ def as_said(messages: list[dict[str, Any]], meta: Any, *, runs: bool) -> Convers
             calls = [call["id"] for call in message.get("tool_calls") or ()]
             waiting += [call for call in calls if call not in answered]
     return Conversation.of([saved_message(one) for one in whole])
+
+
+def as_shown(
+    conversation: Conversation, inherited: int, *, open_calls: bool = False
+) -> list[dict[str, Any]]:
+    """The messages of a run for the user, where ``by`` is who wrote one with the role
+    ``user``; it is missing where nobody knows.
+
+    ``inherited`` is how many are of its creature. ``open_calls`` keeps calls that have
+    no answer yet.
+    """
+    rows = conversation.to_messages(
+        preserve_pending_tail=open_calls, include_metadata=True
+    )
+    for at, row in enumerate(rows):
+        known = row.pop("metadata", {})
+        if row["role"] != "user":
+            continue
+        by = known.get(WRITER)
+        if at < inherited:
+            by = BY_USER if _is_typed(row["content"], known) else None
+        if by:
+            row["by"] = by
+    return rows
+
+
+def _is_typed(content: Any, metadata: dict[str, Any]) -> bool:
+    """Whether the user wrote this message of a creature."""
+    message = create_message("user", content, metadata=metadata)
+    return (
+        is_user_turn_message(message) and said_in(render_content_text(content)).by_user
+    )
 
 
 class RunRecord:
@@ -274,7 +316,7 @@ class RunRecord:
             "run": self.run,
             "task": child.task_text,
             "audience": child.audience,
-            "inherited_message_count": child.inherited_message_count,
+            INHERITED_COUNT: child.inherited_message_count,
             "source": source,
             **so_far.facts(),
             **child.runs_on(),
@@ -300,4 +342,4 @@ class RunRecord:
         return side.total(meta) | title | about
 
 
-__all__ = ["RUNNING", "RunRecord", "as_read", "as_said", "way_on"]
+__all__ = ["RUNNING", "RunRecord", "as_read", "as_said", "as_shown", "way_on"]

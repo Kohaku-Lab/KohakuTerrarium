@@ -10,8 +10,10 @@ from typing import Any
 from kohakuterrarium.session.store.events.counters import restore_subagent_counters
 from kohakuterrarium.session.store.records.conversation.runs import RunLines
 from kohakuterrarium.session.store.records.run_facts import (
+    BY_USER,
     INHERITED_COUNT,
     UNREAD,
+    WRITER,
     RunKey,
     line_of,
 )
@@ -152,7 +154,10 @@ class SubagentRecordsMixin:
             shared = meta.get(INHERITED_COUNT) or 0
             meta = {**meta, INHERITED_COUNT: max(0, shared - line.lost)}
         if unread := meta.get(UNREAD):
-            waiting = [{"role": "user", "content": text} for text in unread]
+            waiting = [
+                {"role": "user", "content": text, "metadata": {WRITER: BY_USER}}
+                for text in unread
+            ]
             said = [*(said or ()), *waiting]
         return meta, said
 

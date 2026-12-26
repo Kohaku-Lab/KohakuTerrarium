@@ -5,6 +5,7 @@
  */
 
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import { runWriters } from "@/features/chat/subagent/runWriters"
 
 function messageText(message) {
   if (typeof message?.content === "string") return message.content
@@ -90,8 +91,9 @@ function assistantMessage(message, resultById, index) {
   return { role: "assistant", content, parts }
 }
 
-/** Blocks: {kind: "system", text} | {kind: "user" | "assistant", message}. Tool messages fold into their call. */
-export function subagentBlocks(messages = []) {
+/** Blocks: {kind: "system", text} | {kind: "user", by, message} | {kind: "assistant", message}, `by` as `runWriters` has it. Tool messages fold into their call. */
+export function subagentBlocks(messages = [], meta = null) {
+  const writerOf = runWriters(messages, meta)
   const resultById = {}
   for (const message of messages)
     if (message?.role === "tool" && message.tool_call_id != null)
@@ -104,6 +106,7 @@ export function subagentBlocks(messages = []) {
       const parts = contentParts(message)
       blocks.push({
         kind: "user",
+        by: writerOf(message),
         message: {
           role: "user",
           content: messageText(message),

@@ -153,6 +153,7 @@ except kt.errors.KTError as e:
 其他运行时控制：
 
 - `agent.post_event(event) -> asyncio.Future | None`：立即把一个 `TriggerEvent` 排进队列，Agent 事件循环里的任何任务都可以调用。接走这个事件的那一轮结束时，future 随之完成；Agent 不再接收事件时返回 `None`。
+- `agent.controller.conversation.change(message, **fields) -> Message`：把 `message` 换成改过这些字段（例如 `content`）的一条，并返回新的那条。`Message` 本身不会改变，直接给字段赋值会抛出 `FrozenInstanceError`。`get_messages()` 列出现有的消息。
 - `agent.waiting_events -> list[dict]`：等着运行中（或暂停中）的 Agent 处理的内容，从旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`；带文件的用户消息还有 `files`（文件名）和 `text`（文字内容）。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入输入，但不读取输出。如果它被正在跑的那一轮顺带处理，没有单独开一轮，返回 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丢掉一条还在等待的消息。

@@ -558,6 +558,7 @@ async def test_guard(tmp_path):
 - **外掛沒作用、對話說它出錯。** 那行寫 hook 和錯誤；traceback 在紀錄。
 - **丟了 `PluginBlockError` 呼叫還是跑了。** 你在 `post_*` 裡丟的。要擋用 `pre_tool_execute`。
 - **好幾個外掛先後不對。** 按 `priority` 跑。改數字；同數字改 `plugins:` 順序。
+- **寫給 2.2 的外掛，出現「A message never changes」或「has no attribute 'push_event_sync'」。** 對話裡的訊息要換成新的一則：`context.controller.conversation.change(message, content="…")`；事件改用 `context.inject_event(event)` 送。Hook 不用改。兩者的範例在[從 2.2 到 3.0](from-2-to-3.md#外掛或工具)。
 
 ## 延伸閱讀
 
