@@ -53,6 +53,7 @@ KT 有 71 張手繪貼圖，畫的是琥珀、KT、蜜蠟和寶石們。裝 KT �
 | `find` | 用來找到它的詞，最貼切的放前面。如果是 `words` 裡的鍵，就代表那裡的所有詞。 |
 | `names` | `who` 裡的 id 叫什麼名字，寫法和 `says` 一樣：`{"cat": {"zh-TW": "辦公室的貓"}}`。KT 自己的角色已經有名字。 |
 | `title`、`by`、`license`、`link` | 顯示在貼圖下方。 |
+| `licenses` | 某個角色的貼圖授權不同時才要寫：`{"cat": {"license": "CC0", "link": "https://..."}}`，用 `who` 裡的 id。 |
 
 把資料夾放進 `~/.kohakuterrarium/stickers/`。[套件](packages.md)則這樣附帶：
 
@@ -70,7 +71,7 @@ stickers:
 
 ## 授權
 
-KT 的貼圖採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+KT 的貼圖 © Kohaku-Lab，採用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。有琥珀的 21 張採用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：不能商用，改作後要用同樣的授權分享。上面的限制只適用於把這些貼圖單獨拿出來用；作為 KT 的一部分，誰都可以使用，公司也可以。
 
 ## 延伸閱讀
 

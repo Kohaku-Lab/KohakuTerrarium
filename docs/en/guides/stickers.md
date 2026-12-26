@@ -65,6 +65,7 @@ transparent ground) and one file, `stickers.json`:
 | `find` | Words it is found by, the best first. One that is a key of `words` stands for all words there. |
 | `names` | What an id in `who` is called, as in `says`: `{"cat": {"en": "The cat"}}`. KT's own characters have their names already. |
 | `title`, `by`, `license`, `link` | Shown below the stickers. |
+| `licenses` | Only when the stickers of somebody have another licence: `{"cat": {"license": "CC0", "link": "https://..."}}`, by the id in `who`. |
 
 Put the folder into `~/.kohakuterrarium/stickers/`. A [package](packages.md) brings one with
 
@@ -85,8 +86,10 @@ is the checksum when that place has a pack of its own.
 
 ## Licence
 
-The stickers of KT are under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The stickers of KT are © Kohaku-Lab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The 21 that show Kohaku are under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):
+not for commercial use, and what you make of them is shared under the same licence. That is about
+stickers taken out of KT: as a part of it everybody may use them, companies included.
 
 ## See also
 

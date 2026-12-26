@@ -601,7 +601,8 @@ Near-term directions include more reliable terrarium flow, richer UI output / in
 
 This license does not cover the pictures of the figures: they are © Kohaku-Lab under
 [CC BY 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md), those of Kohaku under
-[CC BY-NC-SA 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md).
+[CC BY-NC-SA 4.0](src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md) as
+soon as they are taken out of KohakuTerrarium. As a part of it everybody may use them, companies included.
 
 Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 
