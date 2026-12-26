@@ -7,6 +7,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+import kohakuterrarium.api.node as host_nodes
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
     get_session_folders,
@@ -26,8 +27,10 @@ from kohakuterrarium.machines.answers.terrarium.session import (
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.machines.lab_sockets import join, laboratory
 from tests.helpers.waiting import wait_until
 
@@ -60,7 +63,11 @@ async def end(worker, *, orderly):
 async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
     tmp_path, monkeypatch, written
 ):
-    """Also when it died before the last events it had sent were in its own file."""
+    """Also when it died before the last events it had sent were in its own file.
+
+    This host brings nothing back by itself.
+    """
+    monkeypatch.setenv("KT_AUTO_RESUME", "0")
     if not written:
         monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 0)
     async with laboratory() as (host,):
@@ -129,6 +136,41 @@ async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
             await worker.node.stop()
             await worker.engine.shutdown()
             mirror.close()
+
+
+async def test_what_a_host_failed_to_take_in_is_not_said_to_be_on_its_way(
+    tmp_path, monkeypatch
+):
+    """Nothing brings it back, so the user is told that it ended and can resume it."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        started = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="ann"), on_node="w1"
+        )
+        copy = one.service.mirror.path_of(started.session_id)
+        await wait_until(copy.exists, timeout=10)
+        failed = []
+
+        async def fails(_service, node_id):
+            failed.append(node_id)
+            raise OSError("a file of the team cannot be read")
+
+        monkeypatch.setattr(host_nodes, "bring_members_back", fails)
+        await one.leave()
+        # The process dies: nothing is recorded about the end.
+        one.engine._session_stores.clear()
+        monkeypatch.setattr(run_state, "BOOT_ID", "the next one")
+        await one.restart_worker()
+        await wait_until(lambda: failed == ["w1"], timeout=10)
+
+        async def says():
+            found = await one.http.get("/sessions?refresh=true&full_rescan=true")
+            [row] = found.json()["sessions"]
+            return row["stop_reason"]
+
+        deadline = asyncio.get_running_loop().time() + 10
+        while (now := await says()) != "crash":
+            assert asyncio.get_running_loop().time() < deadline, now
+            await asyncio.sleep(0.05)
 
 
 async def test_a_worker_that_ends_soon_after_a_crash_says_first_what_became_of_all(
