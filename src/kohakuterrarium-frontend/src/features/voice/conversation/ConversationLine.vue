@@ -7,7 +7,7 @@
     <span class="ml-auto shrink-0 flex items-center gap-1">
       <button v-if="reading" type="button" :class="LOUD" data-test="talk-hush" @mousedown.prevent @click="stopReading()">{{ t("talk.hush") }}</button>
       <button v-if="chooses" type="button" :class="LOUD" @click="chooseModel">{{ t("voice.choose") }}</button>
-      <button v-if="failed" type="button" :class="LOUD" data-test="talk-retry" @click="talk.retry()">{{ t("voice.retry") }}</button>
+      <button v-if="failed" type="button" :class="LOUD" data-test="talk-retry" @click="talk.open()">{{ t("voice.retry") }}</button>
       <button v-else-if="talk.state.value === 'paused'" type="button" :class="LOUD" data-test="talk-go-on" @click="talk.open()">{{ t("talk.goOn") }}</button>
       <button v-else type="button" :class="QUIET" data-test="talk-pause" @mousedown.prevent @click="talk.pause()">{{ t("talk.pause") }}</button>
       <button type="button" :class="QUIET" data-test="talk-end" @mousedown.prevent @click="talk.end()">{{ t("talk.endShort") }}</button>

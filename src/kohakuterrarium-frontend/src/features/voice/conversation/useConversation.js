@@ -29,12 +29,16 @@ const LEVELS = 28
 const SHOWN_FROM_S = 1.2
 const SHOWN_EVERY_MS = 2000
 
+/** Ends the conversation that goes on in this page. */
+let endCurrent = null
+
 /**
  * Talking with one conversation: what is said appears in its message box and is sent after a
  * pause; its answers are read (`useReadAnswers`), until somebody speaks.
  *
  * `place()` is the key of the conversation's draft, `at()` its `{ chat, tab }`, `names()` what
- * the user may say there; `write(place, text)` puts text into the box and gives `{ again, undo }`,
+ * the user may say there; `write(place, text)` puts text into the box and gives
+ * `{ again, stands, undo }`,
  * `send()` sends the box.
  *
  * `state` is `off`, `opening`, `open`, `paused` or `failed`; `reason` says why it is paused:
@@ -63,6 +67,8 @@ export function useConversation({ place, at, names, write, send }) {
   let overReading = false
   let echoes = 0
   let here = ""
+  /** Whether the browser keeps what could not be written down. */
+  let saved = false
   let lastWord = 0
   let watchman = null
 
@@ -72,6 +78,8 @@ export function useConversation({ place, at, names, write, send }) {
     if (["opening", "open"].includes(state.value)) return
     const key = place()
     if (!key) return
+    if (endCurrent !== end) endCurrent?.()
+    endCurrent = end
     const mine = ++round
     here = key
     problem.value = null
@@ -132,7 +140,7 @@ export function useConversation({ place, at, names, write, send }) {
     goOnReading()
   }
 
-  /** End it. What was said and not sent stays in the box. */
+  /** End it. What was said and not sent stays in the box, and a recording that waits in the browser. */
   function end() {
     if (!on.value) return
     state.value = "off"
@@ -142,10 +150,12 @@ export function useConversation({ place, at, names, write, send }) {
     waiting.value = []
     texts = []
     written = null
+    saved = false
+    problem.value = null
+    if (endCurrent !== end) return
+    endCurrent = null
     talking.value = null
     stopReading()
-    if (problem.value?.kept) void dropRecording(here)
-    problem.value = null
   }
 
   function hear(samples, level) {
@@ -166,6 +176,8 @@ export function useConversation({ place, at, names, write, send }) {
     try {
       const { text } = await voiceAPI.hear(toWav(samples), aboutIt(), mine.signal)
       if (mine.signal.aborted || !text.trim() || comesBack(text)) return
+      // The user types meanwhile: only the whole of it is added.
+      if (written && !written.stands()) return
       show([...texts, openEnded(text.trim())])
     } catch (error) {
       if (failureOf(error) === "too_many") looksAhead = false
@@ -214,13 +226,18 @@ export function useConversation({ place, at, names, write, send }) {
       }
       waiting.value = waiting.value.slice(1)
     }
+    if (saved && !waiting.value.length) {
+      saved = false
+      void dropRecording(here)
+    }
     await settle()
   }
 
   /** The pieces wait here and in the browser until they can be written down. */
   function keep(code, detail) {
-    const samples = joined(waiting.value.map((one) => one.samples))
     fail(code, { detail, kept: true })
+    saved = true
+    const samples = joined(waiting.value.map((one) => one.samples))
     void keepRecording(here, { place: here, samples, ...aboutIt(), at: Date.now() })
   }
 
@@ -254,11 +271,6 @@ export function useConversation({ place, at, names, write, send }) {
     await send()
   }
 
-  function retry() {
-    if (problem.value?.kept) void dropRecording(here)
-    void open()
-  }
-
   function look() {
     if (reading.value || waiting.value.length || speaks.value) lastWord = Date.now()
     if (Date.now() - lastWord > NOBODY_MS) pause("nobody")
@@ -289,6 +301,5 @@ export function useConversation({ place, at, names, write, send }) {
     open,
     pause,
     end,
-    retry,
   }
 }

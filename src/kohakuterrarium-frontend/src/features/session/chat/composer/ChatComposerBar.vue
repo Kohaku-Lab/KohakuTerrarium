@@ -41,7 +41,7 @@
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ReadingLine v-if="!talk || !talk.on.value || readingProblem" />
-    <VoiceLine v-if="hears" :voice="voice" />
+    <VoiceLine v-if="hears && !talk.on.value" :voice="voice" />
     <ConversationLine v-if="talk" :talk="talk" :name="creatureNameFor(tabKey || '', chat._rootSourceName)" :works="composer.processing.value" />
     <ReplyBar v-if="room?.replying.value" class="pl-2.5 pr-1.5" @drop="room.dropReply">
       <AnsweredQuote :quote="room.replying.value" :tab="tabKey || ''" jumps @jump="room.goToAnswered(room.replying.value)" />
@@ -198,6 +198,10 @@ const TOOL = "w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-
 const hears = !!props.composer.writeSpoken
 const voice = hears && useVoiceInput({ place: props.composer.draftKey, names: props.composer.spokenOf, write: props.composer.writeSpoken })
 const talk = hears && useTalking(props)
+watch(
+  () => talk && talk.on.value,
+  (on, before) => before && !on && voice.showKept(),
+)
 /** The keys go to the box that has the cursor, else to that of the conversation used last. */
 const takesKeys = () => (document.activeElement?.tagName === "TEXTAREA" ? document.activeElement === composerEl.value?.textarea : !!session?.focused.value && session.column.actions.value?.composer === props.composer)
 const attaching = ref(false)

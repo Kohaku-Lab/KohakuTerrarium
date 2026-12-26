@@ -206,6 +206,8 @@ export function useVoiceInput({ place, names, write }) {
     retry,
     dismiss,
     undo,
+    /** Show a recording that waits here since it could not be written down. */
+    showKept: () => (state.value === "idle" || problem.value?.code === "waits") && rest(),
     toggle: () => (["opening", "recording"].includes(state.value) ? stop() : start()),
   }
   return self

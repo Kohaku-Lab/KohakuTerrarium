@@ -25,7 +25,7 @@ import { talksWith } from "@/features/voice/conversation/talking"
 import { withSpoken } from "@/features/voice/hearing/withSpoken"
 import { whatIsRead } from "@/features/voice/prefs"
 import { awaitAnswer, noteStopped } from "@/features/voice/reading/awaited"
-import { canRead } from "@/features/voice/reading/reader"
+import { canRead, stopReading } from "@/features/voice/reading/reader"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
 import { partOfQuote, splitAnswered } from "@/state/message/answered"
@@ -589,6 +589,7 @@ export function useComposerSend({
     clear,
     interrupt() {
       noteStopped(chat, tabKey.value)
+      if (talksWith(chat, tabKey.value)) stopReading()
       return chat.interrupt(tabKey.value)
     },
     onInputChanged,

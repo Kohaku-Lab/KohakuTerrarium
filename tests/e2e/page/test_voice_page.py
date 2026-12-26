@@ -27,7 +27,8 @@ navigator.mediaDevices.getUserMedia = async () => {
   const out = context.createMediaStreamDestination()
   tone.connect(mouth).connect(out)
   tone.start()
-  window.speaks = (on) => { mouth.gain.value = on ? 1 : 0 }
+  window.speaks = (on) => { mouth.gain.value = window.loud = on ? 1 : 0 }
+  mouth.gain.value = window.loud ?? 1
   return out.stream
 }
 window.read = []
@@ -280,7 +281,6 @@ def test_somebody_talks_with_a_creature(tmp_path, browser):
         page.goto(f"{server.url}/?open=settings/voice")
         page.locator("[data-test=voice-talk] .el-switch").click(timeout=SHOWN)
         page.goto(f"{server.url}/?open=session/{sid}")
-        box = page.locator(".kt-chat-composer textarea:visible")
         page.locator("[data-test=talk-button]:visible").click(timeout=SHOWN)
 
         def is_now(state: str) -> None:
@@ -337,13 +337,24 @@ def test_somebody_talks_with_a_creature(tmp_path, browser):
 
         # A service that fails: nothing is lost, and nothing is sent by halves.
         is_now("listening")
-        service.refusal = (500, {"error": {"message": "out of tea"}})
-        say("Close the till", 0.3)
+        service.refusal, service.is_down = (500, {"error": {}}), True
+        say("Close the till")
         is_now("failed")
         assert "Close the till" not in said_by_user()
+        # Ending it leaves the recording where it is.
+        page.locator("[data-test=talk-end]").click()
+        page.locator("[data-test=voice-retry]").wait_for(timeout=SHOWN)
+        assert page.evaluate(KEPT) == 1
+        page.locator("[data-test=talk-button]:visible").click()
+        is_now("listening")
+        service.refusal, service.is_down = (500, {"error": {}}), True
+        say("Close the till")
+        is_now("failed")
+        service.refusal, service.is_down = None, False
         page.locator("[data-test=talk-retry]").click()
         page.wait_for_function("() => window.read.at(-1) === 'Closed.'")
         assert "Close the till" in said_by_user()
+        wait_until_sync(lambda: page.evaluate(KEPT) == 0, what="the copy to go")
 
         # Nobody is heard once KT is left; it goes on when the user says so.
         page.evaluate("""() => {
