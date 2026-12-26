@@ -1071,6 +1071,7 @@ export function useTranscriptViewport({
     scrollToBottom,
     scheduleScrollToBottom,
     followAfterSend,
+    notReading: gesture.drop,
     scrollToMessage,
     readBackTo,
     openAt,

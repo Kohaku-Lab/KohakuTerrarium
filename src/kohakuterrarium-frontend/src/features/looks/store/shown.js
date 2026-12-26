@@ -2,11 +2,18 @@
 
 import { computed, ref } from "vue"
 
-import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
+import {
+  getHybridPrefSync,
+  onPrefsReplaced,
+  readLocalJsonPref,
+  setHybridPref,
+  writeLocalJsonPref,
+} from "@/platform/prefs/uiPrefs"
 
 const SHOWN = "kt.looks"
 const FACES = "kt.looks.faces"
 const SIZE = "kt.looks.size"
+const PLACE = "kt.looks.place"
 /** The size of the figure on the composer of a phone, in px. */
 export const PHONE_PX = 120
 const PX = { none: 0, small: 160, medium: 200, large: 240 }
@@ -55,6 +62,23 @@ export const chatSize = computed({
   set(size) {
     chosen.value = { ...chosen.value, size }
     setHybridPref(SIZE, size)
+  },
+})
+const readPlace = () => {
+  const kept = readLocalJsonPref(PLACE, null)
+  return Number.isFinite(kept) ? Math.max(0, Math.min(1, kept)) : null
+}
+const place = ref(readPlace())
+if (typeof window !== "undefined")
+  window.addEventListener("storage", ({ key }) => {
+    if (key === PLACE || key === null) place.value = readPlace()
+  })
+/** Where the user has put it on this device, from 0 at the left end of the chat to 1 at the right one; null for its own place. */
+export const chatPlace = computed({
+  get: () => place.value,
+  set(at) {
+    place.value = at
+    writeLocalJsonPref(PLACE, at)
   },
 })
 /** Its size on a wide page in px, 0 for none on any page. */

@@ -1,0 +1,61 @@
+/** Where the figure of a conversation stands: on the composer, or beside it on the lower edge of the chat. */
+
+/** The air between her and what she stands beside. */
+export const MARGIN = 12
+const BESIDE = 8
+// The dock gets wider and narrower as jobs come and go; she moves only in steps of this.
+const DOCK_STEP = 200
+
+const within = (value, least, most) => Math.max(least, Math.min(most, value))
+const meets = (part, from, to) => part.left < to && part.right > from
+
+/**
+ * All in px from the upper left corner of the chat. `width` and `height` are those of the chat,
+ * `left`, `right` and `top` those of the composer, `size` is her width and `tall` the height she
+ * may take. `parts` lie over the chat (`{left, right, top, bottom, dock}`): she makes way for them.
+ * `at` is the left end the user gave her, or null for her own place at the right end.
+ * Returns `from` and `to`, the ends of what she stands on, its height `floor`, her left end `x`,
+ * whether she is `beside` the composer, and whether she has no room (`squeezed`).
+ */
+export function groundOf({ width, height, left, right, top, size, tall, parts = [] }, at = null) {
+  const middle = at + size / 2
+  if (at !== null && middle < left) {
+    const spot = besideComposer(0, left - BESIDE)
+    if (spot) return spot
+  }
+  if (at !== null && middle > right) {
+    const spot = besideComposer(right + BESIDE, width)
+    if (spot) return spot
+  }
+  return onComposer()
+
+  function besideComposer(from, to) {
+    if (to - from < size) return null
+    const x = within(at, from, to - size)
+    const over = parts.filter((part) => meets(part, x, x + size) && part.bottom > height - tall)
+    // On the dock she has a place as well; a window leaves none.
+    const floor = Math.min(height, ...over.map((part) => part.top))
+    if (over.some((part) => !part.dock) || floor < tall) return null
+    return { from, to, floor, x, beside: true, squeezed: false }
+  }
+
+  function onComposer() {
+    const wanted = at === null ? right - MARGIN - size : within(at, left, right - size)
+    const spot = { from: left, to: right, floor: top, beside: false, squeezed: false }
+    const near = parts.filter((part) => part.top < height && part.bottom > top - tall)
+    const over = near.filter((part) => meets(part, wanted, Math.min(wanted + size + MARGIN, right)))
+    if (!over.length) return { ...spot, x: wanted }
+    const ends = over.map((part) =>
+      part.dock ? right - Math.ceil((right - part.left) / DOCK_STEP) * DOCK_STEP : part.left,
+    )
+    const before = Math.min(...ends) - MARGIN - size
+    if (before >= left) return { ...spot, x: before }
+    const behind = Math.max(...over.map((part) => part.right)) + MARGIN
+    return {
+      ...spot,
+      x: Math.max(left, before),
+      squeezed: behind + size > right,
+      ...(behind + size <= right && { x: behind }),
+    }
+  }
+}
