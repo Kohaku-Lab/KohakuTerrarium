@@ -72,6 +72,20 @@ def test_a_mac_of_our_own_gets_no_secret_and_no_way_in(workflow, job):
     assert all(cache.get("save-if") == "${{ !inputs.mac }}" for cache in caches)
 
 
+@pytest.mark.parametrize("workflow, job", list(_macs("mac")))
+def test_what_the_tests_write_there_does_not_name_the_computer(workflow, job):
+    steps = job["steps"]
+    writes = [at for at, s in enumerate(steps) if "--junitxml" in str(s.get("run"))]
+    keeps = [
+        at for at, s in enumerate(steps) if "upload-artifact" in str(s.get("uses"))
+    ]
+    for at in writes:
+        between = steps[at + 1 : min(k for k in keeps if k > at)]
+        assert [s["if"] for s in between if "hostname" in s["run"]] == [
+            "always() && inputs.mac"
+        ]
+
+
 def test_two_jobs_alone_may_sign_there():
     """The owner allowed these two, by hand and in a dry run, each with nothing beside it."""
     found = [param.id for param in _macs("mac_sign")]
