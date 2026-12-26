@@ -390,7 +390,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "([x, y]) => !!document.elementFromPoint(x, y).closest('.kt-transcript-viewport')",
             [x, y],
         )
-        moves.wait_for(state="detached", timeout=SOON)
+        # An act of a single picture lasts three breaths, 9.9 s.
+        moves.wait_for(state="detached", timeout=SHOWN)
         page.mouse.move(x + 4, y)
         page.wait_for_timeout(600)
         assert moves.count() == 0

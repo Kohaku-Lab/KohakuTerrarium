@@ -4,7 +4,7 @@
  * line back at the top instead of keeping the old pixel offset.
  */
 
-import { cssZoom } from "@/platform/textSize/cssZoom"
+import { cssZoom, moveView } from "@/platform/textSize/cssZoom"
 
 const styleOf = (element) => element.ownerDocument?.defaultView?.getComputedStyle(element)
 
@@ -83,7 +83,7 @@ export function restorePrependAnchor(viewport, anchor) {
   if (same && restoreReadingAnchor(viewport, line)) return
   if (next?.element.isConnected && viewport.contains(next.element)) {
     const moved = next.element.getBoundingClientRect().top - next.top
-    viewport.scrollTop += moved / cssZoom(viewport)
+    moveView(viewport, moved / cssZoom(viewport))
     return
   }
   viewport.scrollTop = viewport.scrollHeight - fromEnd
@@ -95,6 +95,6 @@ export function restoreReadingAnchor(viewport, anchor) {
   const rect = anchor.element.getBoundingClientRect()
   const top = viewport.getBoundingClientRect().top
   const delta = rect.top + anchor.fraction * rect.height - (top + anchor.below)
-  if (Math.abs(delta) >= 0.5) viewport.scrollTop += delta / cssZoom(viewport)
+  if (Math.abs(delta) >= 0.5) moveView(viewport, delta / cssZoom(viewport))
   return true
 }
