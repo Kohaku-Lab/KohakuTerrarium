@@ -82,6 +82,13 @@ class BrowserProgram:
     def _uses(self) -> str:
         return next(iter(self.usable()), "") if self.playwright.usable() else ""
 
+    def can_be_here(self) -> bool:
+        """Whether this kind of computer can have a browser; a phone has none."""
+        return once(("browser-fits", id(self)), self._can_be_here)
+
+    def _can_be_here(self) -> bool:
+        return wheels_here() is not None or self.playwright.usable()
+
     def usable(self) -> list[str]:
         """The browsers that are there, the one to take first in front."""
         return [name for name in (CHROMIUM, *CHANNELS) if self.path_of(name)]

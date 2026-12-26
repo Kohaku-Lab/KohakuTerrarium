@@ -291,6 +291,7 @@
   "settings.moduleInfo.plugin.browser.standing.off": "이 크리처는 브라우저를 쓰지 않습니다. 옵션이 꺼짐으로 되어 있습니다.",
   "settings.moduleInfo.plugin.browser.standing.closed": "브라우저가 켜져 있지 않습니다.",
   "settings.moduleInfo.plugin.browser.standing.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
+  "settings.moduleInfo.plugin.browser.standing.never": "이 종류의 컴퓨터에서 쓸 수 있는 브라우저가 없습니다.",
   "settings.moduleInfo.plugin.computer.standing.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",
   "settings.moduleInfo.tool.add_schedule": "시계에 맞춰 스스로 깨어납니다: 매일, 매시간, 몇 분마다, 또는 정한 날에만.",
   "settings.moduleInfo.tool.add_timer": "정한 초마다 스스로 깨어나 같은 일을 되풀이해 살펴봅니다.",
