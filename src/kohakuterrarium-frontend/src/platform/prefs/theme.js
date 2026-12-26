@@ -53,7 +53,6 @@ export const useThemeStore = defineStore("theme", {
     ),
     readingSize: normalizeReadingSize(getHybridPrefSync("kt-reading-size", DEFAULT_READING_SIZE)),
     _isMobile: false,
-    _readingSizeChanged: false,
   }),
 
   getters: {
@@ -63,12 +62,11 @@ export const useThemeStore = defineStore("theme", {
   },
 
   actions: {
-    /** Switch light / dark; from then on the choice is kept instead of the system's. A phone keeps its own. */
+    /** Switch light / dark; from then on the choice is kept instead of the system's. */
     toggle() {
       this.dark = !this.dark
       const theme = this.dark ? "dark" : "light"
       if (inEditor()) writeLocalPref(EDITOR_THEME, theme)
-      else if (this._isMobile) writeLocalPref("theme", theme)
       else setHybridPref("theme", theme)
       this.apply()
     },
@@ -99,7 +97,6 @@ export const useThemeStore = defineStore("theme", {
     },
 
     setReadingSize(value) {
-      this._readingSizeChanged = true
       this.readingSize = normalizeReadingSize(value)
       setHybridPref("kt-reading-size", this.readingSize)
       this.applyReadingSize()
@@ -160,40 +157,10 @@ export const useThemeStore = defineStore("theme", {
     },
 
     init() {
-      this.dark = chosenTheme() === "dark"
-      this.desktopZoom = clampZoom(
-        getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
-        DEFAULT_DESKTOP_ZOOM,
-      )
-      this.mobileZoom = clampZoom(
-        getHybridPrefSync("kt-mobile-zoom", DEFAULT_MOBILE_ZOOM),
-        DEFAULT_MOBILE_ZOOM,
-      )
-      const localReadingSize = readLocalPref("kt-reading-size")
-      this.readingSize = normalizeReadingSize(
-        getHybridPrefSync("kt-reading-size", DEFAULT_READING_SIZE),
-      )
-      this._readingSizeChanged = false
-      setHybridPref("kt-desktop-zoom", this.desktopZoom)
-      setHybridPref("kt-mobile-zoom", this.mobileZoom)
-      if (localReadingSize != null) {
-        setHybridPref("kt-reading-size", this.readingSize)
-      } else {
-        void ensureUIPrefsLoaded().then(() => {
-          if (this._readingSizeChanged) return
-          const loadedReadingSize = getHybridPrefSync("kt-reading-size", null)
-          if (loadedReadingSize == null) return
-          this.readingSize = normalizeReadingSize(loadedReadingSize)
-          if (this.readingSize !== loadedReadingSize) {
-            setHybridPref("kt-reading-size", this.readingSize)
-          }
-          this.applyReadingSize()
-        })
-      }
-      this.apply()
+      this.readAgain()
       this.followSystem()
-      this.applyZoom()
-      this.applyReadingSize()
+      // What this device lost comes back with the preferences of the server.
+      void ensureUIPrefsLoaded().then(() => this.readAgain())
     },
   },
 })

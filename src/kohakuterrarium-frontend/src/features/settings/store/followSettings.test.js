@@ -82,7 +82,8 @@ it("shows what a Gem set in every open page, and keeps what is chosen here after
   await tell("prefs")
   for (const page of [first, second]) {
     expect(page.theme.dark).toBe(true)
-    expect(page.locale.locale).toBe("ja")
+    // The page changes to a language once its words are there.
+    await vi.waitFor(() => expect(page.locale.locale).toBe("ja"))
     expect(page.theme.desktopZoom).toBe(1.2)
   }
 

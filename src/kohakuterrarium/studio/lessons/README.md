@@ -17,7 +17,7 @@ does not have the lesson.
 
 A lesson opens by itself once, for somebody who had no saved session when KT first asked;
 that is decided once and kept, like all of it, in the preferences of the user
-(`studio/identity/ui_prefs.py`), so a second device and ktui go on from there. A manager
+(`studio/identity/ui_prefs/`), so a second device and ktui go on from there. A manager
 begins one with `kt_point(lesson=...)`.
 
 One with `asks` does not open by itself: its page asks first (`lesson.<id>.ask`), once, and

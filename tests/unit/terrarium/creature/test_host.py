@@ -17,7 +17,7 @@ from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.node.sessions.changing.rereading import is_at_work
+from kohakuterrarium.studio.node.sessions.changing.remaking import is_at_work
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature, build_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium

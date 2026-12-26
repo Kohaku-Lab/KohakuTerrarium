@@ -10,6 +10,7 @@ from kohakuterrarium.session.output.text_buffer import (
     record_cut_off_texts,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.sync.ask import mirror_ends
 from kohakuterrarium.session.sync.send import SessionAt, SessionEventTee
@@ -67,11 +68,8 @@ def _record_cut_off(path: str | Path) -> None:
     When the session runs again, its new program has done so.
     """
     try:
-        store = SessionStore(path, writer_lock=True)
-        try:
+        with opened_briefly(path) as store:
             record_cut_off_texts(store)
-        finally:
-            store.close(update_status=False)
     except SessionLockedError:
         return
     except Exception:

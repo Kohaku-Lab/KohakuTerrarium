@@ -181,7 +181,7 @@ src/kohakuterrarium-frontend/src/
 - 触控布局不等于用手指。用户在哪里都可以选它（`tablet`：640 px 起两栏，各 320；`compact`：一律一栏）。空间看 `columns`，可以点的东西要多大看 `pointer: coarse`。手指长按或下拉能做的事，鼠标也要能做：右键，或者一个按钮。
 - 写给生物的输入框，按键一律交给 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判断 Enter。按键来自实体键盘还是屏幕键盘由 `realKeyboard.js` 判断：Android 看事件有没有 `code`，其他系统看屏幕键盘占了多少高度，以及按键按住多久。布局和这件事无关。
 - 手机放到 2 倍时只剩大约 190 px。行在那里会换行，底部那一栏则去掉名称，让所有按钮都看得到（`useWordsFit`）。
-- 输入框下面那一排，模型名称最后才截断：放不下时依次去掉模型的选项、其他按钮的文字、供应商（`useGiveWay`）。
+- 输入框下面那一排，模型名称最后才截断：放不下时依次去掉模型的选项、其他按钮的文字、供应商（`useGiveWay`）。栏位窄的时候，这一排会移到其他按钮上面，按钮越多就越早移。名称还是放不下，就只留完整的词，例如“…sonnet-5.6”（`features/models/named/shortName.js`）。
 
 ## 页面的对齐线
 
@@ -279,6 +279,10 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 - `register.js` 注册渲染器。由 `main.js` 调用，所以网页界面会声明支持 `kt.view`，共享的 chat 包不会。渲染器在任何窗口里都是 `hidden`：视图上的提示条就是界面，工具调用块是聊天里留下的记录。
 
 目前只有一个这样的视图：轨迹分页（`features/history/viewer/trace/traceView.js`）。id 是 `session.trace:<owner>`，状态 `{errors_only, agent}`，target 是它的选择器当前显示的 Agent，action 是 `set_errors_only`。轨迹的任何筛选条件变化（包括选择器）或重新绑定，revision 都会前进。选择器的取值是 session namespace，和用作聊天分页名的生物名字相同；attach 上来的 Agent 的 namespace 永远对不上任何分页，所以从不提供。新视图照同样的形状做：setup 里注册，卸载时注销，通过视图自己的状态来应用修改，让用户和生物走同一条改法。
+
+## 用户的选择
+
+`getHybridPrefSync` 和 `setHybridPref`（`platform/prefs/uiPrefs.js`）把选择存在浏览器里，服务器上也留一份。这份归设备还是跟着用户走，都写在一张表 `studio/identity/ui_prefs/belongs.py` 里，每项附理由；表里没写的，会跟着用户带到新设备。所以新增一个关于大小、位置或外观的选择时，要在表里加一行。`writeLocalPref` 用于丢了也没关系的内容，比如草稿、哪一行是打开的。
 
 ## 主题
 

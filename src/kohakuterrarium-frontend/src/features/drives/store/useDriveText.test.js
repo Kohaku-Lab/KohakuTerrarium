@@ -1,9 +1,12 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 import { useDriveText } from "./useDriveText"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => loadLocale("de"))
 
 beforeEach(() => setActivePinia(createPinia()))
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { axisFormat, splitUnit, valueFormat, valueScale } from "./scale.js"

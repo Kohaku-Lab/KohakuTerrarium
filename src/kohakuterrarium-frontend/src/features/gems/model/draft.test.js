@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { branchOf, draftOf, emptyDraft, freeName } from "@/features/gems/model/draft"

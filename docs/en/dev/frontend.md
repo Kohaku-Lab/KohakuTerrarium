@@ -240,7 +240,9 @@ page (`scripts/postcss-page-screen.mjs`, over Element Plus and the classes too):
 - A phone at 2 has about 190 px for itself. A row wraps there, and the bar at the bottom keeps all its buttons in view
   without their names (`useWordsFit`).
 - In the row below the message the name of the model is cut last: the options of the model, the words of the other
-  buttons and the provider go first, in this order, one by one (`useGiveWay`).
+  buttons and the provider go first, in this order, one by one (`useGiveWay`). In a narrow column the row moves above
+  the other buttons, the earlier the more buttons it has. A name without room is shown in whole words, "…sonnet-5.6"
+  (`features/models/named/shortName.js`).
 
 ## Lines of a page
 
@@ -401,6 +403,15 @@ attached-agent namespaces never match a tab, so they are never offered. A new vi
 follows the same shape: register in setup, unregister on unmount, apply
 through the view's own state so the user and the creature change it the
 same way.
+
+## A choice of the user
+
+`getHybridPrefSync` and `setHybridPref` (`platform/prefs/uiPrefs.js`) keep a choice in the
+browser and a copy on the server. Whether the copy belongs to the device or goes with the user
+stands in one table, `studio/identity/ui_prefs/belongs.py`, each with its reason; what stands
+nowhere there goes with the user to a new device. So a new choice about sizes, places or looks
+gets a line there. `writeLocalPref` is for what may be lost, such as a draft or which row is
+open.
 
 ## Theme
 

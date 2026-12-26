@@ -31,6 +31,9 @@ from kohakuterrarium.modules.tool.base import ExecutionMode
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.guest.talk import answer_text
+from kohakuterrarium.terrarium.service.subagent_conversations import (
+    read_subagent_conversation,
+)
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
@@ -387,6 +390,10 @@ async def test_after_a_kill_what_the_user_said_to_a_sub_agent_and_beside_is_ther
         await asyncio.wait_for(asked.wait(), 30)
         [job] = [one for one in runs.get_running_jobs() if one.job_id != side]
         assert await runs.send_to_subagent("dig deeper", job_id=job.job_id)
+        # The user sees it there before the sub-agent has read it.
+        now = read_subagent_conversation(agent, "", "", job_id=job.job_id)
+        assert now["messages"][-1]["content"] == "dig deeper"
+        assert _writers(now) == ["creature", "user"]
         await runs.continue_side(side, "who says so?")
         copy_of_live(tmp_path / "sessions", copy)
         agent.interrupt()
@@ -406,13 +413,24 @@ async def test_after_a_kill_what_the_user_said_to_a_sub_agent_and_beside_is_ther
         _check_strictly(dug["messages"])
         assert dug["messages"][-1]["content"] == "dig deeper"
         assert "never" not in str(dug["messages"])
+        assert _writers(dug) == ["creature", "user"]
         runs = creature.agent.subagent_manager
         await runs.continue_side(side, "and now?")
         await runs.wait_for(side)
+        beside = await service.read_subagent_conversation(
+            creature.creature_id, job_id=side
+        )
+        # The question of the creature's own turn, KT's instructions, three beside it.
+        assert _writers(beside) == ["user", "kt", "user", "user", "user"]
     sent = [message["content"] for message in again.side.call_log[-1]]
     at = sent.index("made of what?")
     assert sent[1:3] == ["what is this", "It is about bees."]
     assert sent[at:] == ["made of what?", "Wax, mostly.", "who says so?", "and now?"]
+
+
+def _writers(conversation: dict) -> list[str]:
+    """Who wrote each line of a sub-agent's conversation that the model did not."""
+    return [m["by"] for m in conversation["messages"] if m["role"] == "user"]
 
 
 class _StopsAtOpening(BasePlugin):

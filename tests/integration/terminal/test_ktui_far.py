@@ -505,7 +505,11 @@ async def _story(
     assert _posted(url, session_id) == ["posted once"]
 
     # an edit that cannot go out is in the input again
-    await wait_until(lambda: "kohakUwUing" not in terminal.screen, what="the reply")
+    def answered() -> bool:
+        reply = terminal.screen.rpartition("› third words")[2]
+        return "● noted" in reply and "kohakUwUing" not in reply
+
+    await wait_until(answered, what="the reply")
     road.cut()
     terminal.keys("ctrl+up", "up")
     await terminal.shows("e edit")

@@ -44,6 +44,7 @@ kt.__version__    # the version of KT
 模块：`kohakuterrarium.errors`。框架在编程接口上抛出的错误全都继承自 `KTError`，一个 `except` 就能全部接住。很多子类同时还继承了同一种失败过去抛出的内置异常（`FileNotFoundError` / `ValueError` / `TimeoutError`），所以原来写的 `except` 照样有效。
 
 - `KTError`：所有 KohakuTerrarium 错误的基类。
+- `InstallNotWholeError(KTError, ImportError)`：KT 需要的库缺少或版本不合；消息会写出是哪一个，以及修复安装的命令。从 `kohakuterrarium` 本身取用名称时（`from kohakuterrarium import Agent`）才会抛出。
 - 配置：
   - `ConfigError(KTError, ValueError)`：Agent / 生态瓶的配置内容无效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：找不到配置路径或 `@pkg` 引用。
@@ -153,6 +154,7 @@ except kt.errors.KTError as e:
 其他运行时控制：
 
 - `agent.post_event(event) -> asyncio.Future | None`：立即把一个 `TriggerEvent` 排进队列，Agent 事件循环里的任何任务都可以调用。接走这个事件的那一轮结束时，future 随之完成；Agent 不再接收事件时返回 `None`。
+- `agent.controller.conversation.change(message, **fields) -> Message`：把 `message` 换成改过这些字段（例如 `content`）的一条，并返回新的那条。`Message` 本身不会改变，直接给字段赋值会抛出 `FrozenInstanceError`。`get_messages()` 列出现有的消息。
 - `agent.waiting_events -> list[dict]`：等着运行中（或暂停中）的 Agent 处理的内容，从旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`；带文件的用户消息还有 `files`（文件名）和 `text`（文字内容）。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入输入，但不读取输出。如果它被正在跑的那一轮顺带处理，没有单独开一轮，返回 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丢掉一条还在等待的消息。

@@ -263,10 +263,12 @@ curl -X POST http://你的主機:8001/api/auth/login \
 └── users/
     ├── 1/                  # operator
     │   ├── ui_prefs.json
+    │   ├── ui_prefs_devices.json
     │   └── sessions/
     │       └── *.kohakutr  # operator 的對話
     └── 2/                  # alice
         ├── ui_prefs.json
+        ├── ui_prefs_devices.json
         └── sessions/
             └── *.kohakutr  # alice 的對話，operator 看不到
 ```

@@ -52,12 +52,19 @@ from kohakuterrarium.modules.sandbox.profile import (
     SandboxProfile,
     current_syscall,
 )
-from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.network.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
 from kohakuterrarium.utils.file.walk import without_braces
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.policies import (
+    HOST_API_DENIED,
+    NETWORK_DENIED,
+    NOT_LISTED,
+    FolderLimits,
+    host_switched_at,
+    switched_at,
+)
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
@@ -89,8 +96,6 @@ URL_EDGE_CHARS = "".join(map(chr, range(33)))  # C0 controls and space
 # The commands of an agent outside, which its own program runs.
 COMMAND_ARGS = {"bash": "command"}
 
-NETWORK_DENIED = "network access denied"
-HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
 DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
 UNLOCK_ENV = SANDBOX_UNLOCK.name
@@ -634,7 +639,7 @@ class SandboxPlugin(BasePlugin):
         cwd: Path,
     ) -> None:
         for axis, reason in self._path_denials(path, operation, cwd):
-            self._violate(axis, str(path), f"{tool_name}: {reason}")
+            self._violate(axis, str(path), f"{tool_name}: {reason}", cwd)
 
     def _path_denials(
         self, path: Path, operation: str, cwd: Path
@@ -749,7 +754,7 @@ class SandboxPlugin(BasePlugin):
 
     def _allowlist_denial(self, host: str) -> str | None:
         if self._network_allowlist and host not in self._network_allowlist:
-            return f"host '{host}' not allowlisted"
+            return f"host '{host}' {NOT_LISTED}"
         return None
 
     def check_host(self, host: str, port: int) -> str | None:
@@ -800,12 +805,37 @@ class SandboxPlugin(BasePlugin):
             self._os_enforce == "require" or self.fault is not None
         )
 
-    def _violate(self, axis: str, requested: str, message: str) -> None:
+    def _violate(
+        self, axis: str, requested: str, message: str, cwd: Path | None = None
+    ) -> None:
         full = f"SandboxViolation[{axis}]: {message} ({hide_logins(requested)})"
         if self._audit:
             logger.warning(full)
             return
-        raise PluginBlockError(full)
+        raise PluginBlockError(full + self._way_out(axis, requested, message, cwd))
+
+    def _way_out(
+        self, axis: str, requested: str, message: str, cwd: Path | None
+    ) -> str:
+        """Where the user switches what was refused; empty for what KT itself keeps shut."""
+        if self._locked():
+            return (
+                " The sandbox plugin refuses it and is locked: that ends when KT is "
+                f"started with {UNLOCK_ENV}=1."
+            )
+        if message.endswith("path is denied"):
+            own = [str(p) for p in self.options.get("fs_deny") or []]
+            path = real_path(Path(requested))
+            option = "fs_deny" if cwd and self._under(path, own, cwd) else ""
+        elif said := host_switched_at(message):
+            return said
+        elif "unparseable" in message:
+            option = "network_allowlist"
+        elif message == NO_KERNEL_RULE:
+            option = "os_enforce"
+        else:
+            option = {"tool": "blocked_tools"}.get(axis, axis)
+        return switched_at(option) if option else ""
 
 
 @dataclass(slots=True)

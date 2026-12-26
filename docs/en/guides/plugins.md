@@ -708,6 +708,7 @@ last one shows what the model read after the block.
 - **The plugin does nothing, and the conversation says that it failed.** The line names the hook and the error; the traceback is in the log.
 - **`PluginBlockError` raised but call still executes.** The error was raised from a `post_*` hook. Use `pre_tool_execute` to block.
 - **Order-sensitive stacking misbehaves.** Hooks run by `priority`; change it, or for equal priorities the order of the `plugins:` list.
+- **It was written for 2.2 and fails with "A message never changes" or "has no attribute 'push_event_sync'".** A message in a conversation is replaced, `context.controller.conversation.change(message, content="…")`, and an event goes through `context.inject_event(event)`. Hooks need no change. [From 2.2 to 3.0](from-2-to-3.md#a-plugin-or-a-tool) has both with examples.
 
 ## See also
 

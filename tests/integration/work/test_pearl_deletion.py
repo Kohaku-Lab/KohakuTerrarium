@@ -39,6 +39,7 @@ from kohakuterrarium.studio.sessions.pearls.copies import writer_of
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from tests.helpers.machines.host_and_worker import another_worker, host_and_worker
 from tests.helpers.creatures.pearl_pages import pearl_pages
 from tests.helpers.waiting import wait_until
@@ -674,11 +675,12 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
 
 
 @pytest.mark.parametrize("away", [True, False], ids=["it was away", "asked at once"])
-@pytest.mark.parametrize("before", ["deletion_in", "delete_files"])
+@pytest.mark.parametrize("before", ["deletion_in", "delete_files", "closed"])
 async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
     tmp_path, monkeypatch, away, before
 ):
-    """Its machine stops it before the deletion is recorded, or before the file goes."""
+    """Its machine stops it before the deletion is recorded, before the file goes, or has
+    stopped it and not closed its file yet."""
     async with host_and_worker(tmp_path, monkeypatch) as one, pearl_pages(one) as http:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
@@ -694,23 +696,47 @@ async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
         path, folder = Path(store.path), store.artifacts_dir
         copy = one.sessions / "mirror" / f"{session}.artifacts"
         await wait_until(lambda: texts(copy) == {"# Old", "# Kept"})
-        run = store.run
+        run, acquire = store.run, FileLock.acquire
+        loop, closing_it, met = (
+            asyncio.get_running_loop(),
+            asyncio.Event(),
+            asyncio.Event(),
+        )
+
+        def stop():
+            away = LocalTerrariumService(one.engine)
+            return stop_session(away, session_id=session)
 
         async def stops_first(fn, *args, **kwargs):
             if fn.__name__ == before:
                 store.run = run
-                await stop_session(
-                    LocalTerrariumService(one.engine), session_id=session
-                )
+                await stop()
+            elif before == "closed" and fn.__name__ == "take_left_events":
+                closing_it.set()
+                await met.wait()
             return await run(fn, *args, **kwargs)
 
+        def told_when_busy(lock):
+            try:
+                acquire(lock)
+            except FileLockBusy:
+                if lock.path.name == f"{path.name}.lock":
+                    loop.call_soon_threadsafe(met.set)
+                raise
+
         store.run = stops_first
+        monkeypatch.setattr(FileLock, "acquire", told_when_busy)
         if away:
             await one.leave()
+        if before == "closed":
+            stopping = asyncio.create_task(stop())
+            await closing_it.wait()
         gone = await http.delete(f"/api/pearls/{session}/far/{ids['Old']}")
         assert gone.json() == {"node": "w1" if away else "", "node_waits": away}
         if away:
             await one.come_back()
+        if before == "closed":
+            await stopping
         gone_everywhere = [{"# Kept"}] * 2
         await wait_until(
             lambda: [texts(folder), texts(copy)] == gone_everywhere, timeout=10

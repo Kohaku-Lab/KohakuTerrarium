@@ -1,11 +1,14 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia } from "pinia"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { defineComponent } from "vue"
 
 import ModuleSettings from "./ModuleSettings.vue"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { moduleDefaultsAPI } from "@/platform/api/api"
+import { loadLocale } from "@/platform/i18n/locales"
+
+beforeAll(() => Promise.all(["zh-CN", "zh-TW", "de"].map(loadLocale)))
 
 vi.mock("@/platform/api/api", () => ({
   moduleAPI: {},

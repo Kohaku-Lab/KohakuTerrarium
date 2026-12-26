@@ -1232,6 +1232,8 @@ export default {
   "settings.section.runtime": "동작",
   "settings.section.software": "버전과 업데이트",
   "settings.section.storage": "파일",
+  "settings.thisDevice":
+    "여기서 고른 설정은 이 기기에만 적용됩니다. 모든 기기에 적용하려면 Gems에게 말하세요.",
   "settings.desc.appearance": "테마, 언어, 글자 크기, 확대/축소.",
   "settings.desc.notifications": "세션이 답을 기다리거나 끝났을 때 알리는 방식.",
   "settings.desc.desktop": "데스크톱 앱의 창, 시작, 단축키, 터미널 연동.",

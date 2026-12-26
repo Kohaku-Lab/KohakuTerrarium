@@ -172,7 +172,7 @@ src/kohakuterrarium-frontend/src/
 - 用觸控版面不代表在用手指。使用者在任何裝置上都能選它（`tablet`：640 px 起兩欄，各 320；`compact`：一律一欄）。版面空間看 `columns`，可點的東西要多大看 `pointer: coarse`。手指長按或下拉能做的事，滑鼠也要能做到：按右鍵，或給一個按鈕。
 - 寫給生物的輸入框，按鍵一律交給 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判斷 Enter。按鍵來自實體鍵盤還是螢幕鍵盤由 `realKeyboard.js` 判斷：Android 看事件有沒有 `code`，其他系統看螢幕鍵盤佔了多少高度，以及按鍵按住多久。版面和這件事無關。
 - 手機放大到 2 倍時，頁面只剩大約 190 px 寬。這時排成一列的東西會換行，底部那排按鈕不顯示名稱，才能全部看得到（`useWordsFit`）。
-- 輸入框下面那一排，模型名稱最後才截斷：放不下時依序拿掉模型的選項、其他按鈕的文字、供應商（`useGiveWay`）。
+- 輸入框下面那一排，模型名稱最後才截斷：放不下時依序拿掉模型的選項、其他按鈕的文字、供應商（`useGiveWay`）。欄位窄的時候，這一排會移到其他按鈕上面，按鈕越多就越早移。名稱還是放不下，就只留完整的詞，例如「…sonnet-5.6」（`features/models/named/shortName.js`）。
 
 ## 頁面的對齊線
 
@@ -261,6 +261,10 @@ agent 工作資料夾下的 PTY shell。訊息：
 - `register.js` 註冊 renderer。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
 目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定對話時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
+
+## 使用者的選擇
+
+`getHybridPrefSync` 和 `setHybridPref`（`platform/prefs/uiPrefs.js`）把選擇存在瀏覽器裡，伺服器上也留一份。這份是屬於裝置，還是跟著使用者走，都寫在同一張表 `studio/identity/ui_prefs/belongs.py`，每項附理由；表裡沒寫的，會跟著使用者帶到新裝置。所以新增關於大小、位置或外觀的選擇時，要在表裡加一行。`writeLocalPref` 用在掉了也沒關係的東西，例如草稿、哪一列是打開的。
 
 ## 主題
 

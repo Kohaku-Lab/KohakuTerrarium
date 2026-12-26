@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it } from "vitest"
 
 import { isEcho, joinPieces } from "@/features/voice/conversation/said"

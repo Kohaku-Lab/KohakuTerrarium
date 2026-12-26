@@ -5,6 +5,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 """
 
 import asyncio
+import json
 import os
 import re
 import time
@@ -13,6 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.bootstrap import agent_init
+from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.trigger import SchedulerTrigger
 from kohakuterrarium.session.pearls.record import new_version
@@ -614,6 +618,7 @@ async def test_managers_start_sessions_on_another_machine(
         await shop.open(helper)
         try:
             await _started_by_a_gems(shop, helper, there)
+            await _started_without_a_default_model(shop, monkeypatch)
             await _started_from_outside(shop)
             await _team_started(shop, tmp_path / "pair", there)
             await _not_started(shop, there)
@@ -656,6 +661,26 @@ async def _started_by_a_gems(shop, helper, there):
     assert "has it" in said, said
     await shop.gem("kt_change", action="stop", at=word)
     assert shop.there.list_graphs() == []
+
+
+async def _started_without_a_default_model(shop, monkeypatch):
+    """What a Gems starts or adds there gets its own model when nothing names one."""
+
+    def nothing_chosen(*_args):
+        raise LLMNotConfiguredError(NO_MODEL_CHOSEN)
+
+    model = "openai/gpt-5.4-nano"
+    shop.life.ruby.session.creature.agent.switch_model(model)
+    with monkeypatch.context() as patch:
+        patch.setattr(agent_init, "create_llm_provider", nothing_chosen)
+        task = {"task": "count them", "title": "Lent", "machine": "w1"}
+        word = _word(await shop.gem("kt_start", **task))
+        args = json.dumps({"with": str(shop.life.folder / "helper"), "name": "second"})
+        added = {"action": "add_creature", "at": word, "args": args}
+        assert "second has joined" in await shop.gem("kt_change", **added)
+    names = [one.agent.llm_identifier() for one in shop.there.list_creatures()]
+    assert names == [model, model]
+    await shop.gem("kt_change", action="stop", at=word)
 
 
 async def _started_from_outside(shop):

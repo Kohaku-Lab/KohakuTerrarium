@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it } from "vitest"
 import TouchSession from "./TouchSession.vue"
 import { awayInstance } from "@/state/sessions/members/creatures"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  _resetUIPrefsForTests()
 })
 
 const stubs = {

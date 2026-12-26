@@ -1133,6 +1133,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/api_keys.yaml` | 保存的 API 密钥。 |
 | `~/.kohakuterrarium/mcp_servers.yaml` | 全局 MCP 服务器目录。 |
 | `~/.kohakuterrarium/ui_prefs.json` | 界面偏好。 |
+| `~/.kohakuterrarium/ui_prefs_devices.json` | 每台设备自己的样子：主题、大小、布局、各栏的宽度。 |
 | `~/.kohakuterrarium/codex-auth.json` | Codex 的 OAuth Token。 |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 保存的记录文件（旧的 `*.kt` 也认）。 |
 | `~/.kohakuterrarium/packages/` | 已安装的包（复制的副本或 `.link` 指针）。 |

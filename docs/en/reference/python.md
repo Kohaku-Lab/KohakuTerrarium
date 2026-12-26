@@ -56,6 +56,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 `TimeoutError`), so existing `except` sites keep working.
 
 - `KTError`: base class for every KohakuTerrarium error.
+- `InstallNotWholeError(KTError, ImportError)`: a library KT needs is missing or does not fit; the message names it and the command that repairs the install. Raised where a name is taken from `kohakuterrarium` itself (`from kohakuterrarium import Agent`).
 - Configuration:
   - `ConfigError(KTError, ValueError)`: invalid agent / terrarium config content.
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`: config path or `@pkg` ref not found.
@@ -219,6 +220,7 @@ Runtime extension (the model knows of each from its next request on):
 Other runtime controls:
 
 - `agent.post_event(event) -> asyncio.Future | None`: queue a `TriggerEvent` at once, from any task of the agent's loop. The future ends with the turn that took the event; `None` when the agent takes no more events.
+- `agent.controller.conversation.change(message, **fields) -> Message`: put a message with these `fields`, such as `content`, in the place of `message`, and return it. A `Message` itself never changes; setting a field raises `FrozenInstanceError`. `get_messages()` lists what stands there.
 - `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`; of a user message with files also `files` (their names) and `text` (its words).
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`: push input without consuming output. `False` when the running turn takes it along instead of a turn of its own.
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`: change or drop a message that still waits.

@@ -12,6 +12,7 @@ from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp.connect.program import server_environment
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
 from kohakuterrarium.modules.plugin.base import PluginBlockError
+from kohakuterrarium.utils.policies import host_switched_at
 
 _PORTS = {"http": 80, "https": 443}
 
@@ -56,6 +57,7 @@ class ServerGuard:
         except ValueError:
             return
         if reason := self._hosts.check(host, port):
+            reason += host_switched_at(reason)
             raise MCPConfigError(
                 f"MCP server {server}: SandboxViolation[network]: {reason}"
             )

@@ -3,9 +3,10 @@
 from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.modules.subagent.record import as_read, as_said
+from kohakuterrarium.modules.subagent.record import as_read, as_said, as_shown
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.run_facts import INHERITED_COUNT
 
 
 def _meta(store: SessionStore, row: dict[str, Any]) -> dict[str, Any] | None:
@@ -119,7 +120,10 @@ def build_subagent_conversation_payload(
             f"sub-agent run {resolved_parent}:{resolved_name}:{resolved_run} not found"
         )
     goes_on = live_store_for(store.path) is not None
-    messages = as_said(said or [], known, runs=goes_on).to_messages()
+    messages = as_shown(
+        as_said(said or [], known, runs=goes_on),
+        (known or {}).get(INHERITED_COUNT) or 0,
+    )
     return {
         "session_id": store.session_id,
         "session_name": session_name,

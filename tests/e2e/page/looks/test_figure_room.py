@@ -215,6 +215,7 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
         figure.wait_for(timeout=SHOWN)
         page.evaluate(WATCH)
         seat = figure.locator(".edge-figure__seat")
+        taken = page.locator("[data-test=edge-figure].is-carried")
         text = page.get_by_text("Paragraph 29.")
         composer = page.locator("[data-test=v2-composer-area] textarea").last
 
@@ -224,12 +225,21 @@ def test_the_figure_stays_where_she_was_put(tmp_path, each_browser):
             return seat.bounding_box()["x"], text.bounding_box()["y"]
 
         def carry(to: float) -> None:
-            """Take her at the chest, and let her go with the middle of her at ``to``."""
-            box = seat.bounding_box()
-            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
-            page.mouse.move(x, y)
-            page.mouse.down()
-            page.mouse.move((x + to) / 2, y - 20, steps=5)
+            """Take her at the chest and carry the middle of her to ``to``.
+
+            She answers the pointer with a movement, and a hand that misses her in it
+            takes her again.
+            """
+            for _ in range(20):
+                box = seat.bounding_box()
+                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move((x + to) / 2, y - 20, steps=5)
+                page.wait_for_timeout(100)
+                if taken.count():
+                    break
+                page.mouse.up()
             page.mouse.move(to, y - 20, steps=5)
 
         home, line = place()
@@ -294,11 +304,14 @@ def test_a_phone_reaches_each_button_of_the_last_answer(tmp_path, browser, width
         phone.goto(address)
         phone.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         phone.wait_for_timeout(1000)
-        # The end of the model's name tells it from others; the stickers give way to it.
-        name = phone.locator("[data-test=phone-model-chip] [data-test=model-name-end]")
-        whole = "(e) => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth"
+        # Whole words of the model's name are there; the stickers give way to it.
+        name = phone.locator("[data-test=phone-model-chip] [data-test=model-name]")
+        said = "(e) => e.dataset.short || e.textContent"
         # On the smallest one the chip is only its sign.
-        assert name.evaluate(whole) if width / zoom > 260 else not name.is_visible()
+        if width / zoom > 260:
+            assert name.evaluate(said) in ("gpt-6.2-sol", "gpt-6.2…", "gpt…sol")
+        else:
+            assert not name.is_visible()
         phone.locator(".kt-transcript-viewport:visible").hover()
         # Up to where the last answer ends just above the bottom, with only empty room below.
         for _ in range(4):

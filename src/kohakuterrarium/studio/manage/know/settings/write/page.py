@@ -1,9 +1,10 @@
-"""How the page looks and what it tells, in every browser of the user."""
+"""How the page looks and what it tells, on every device of the user."""
 
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.studio.identity.ui_prefs import load_prefs, save_prefs
+from kohakuterrarium.studio.identity.ui_prefs import here as prefs_here
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     Value,
     Writer,
@@ -21,9 +22,11 @@ _UNSET = {
     "kt.attention.notificationPreview": True,
 }
 _HOLDS = (
-    "Every open page shows it within seconds, one opened later from the start; ktui "
-    "follows with the theme and the notifications."
+    "All devices of the user take it over their own, open pages within seconds, the others "
+    "when they are opened; ktui follows with the theme and the notifications. The value "
+    "before is that of the computer KT runs on. For one device alone the user chooses there."
 )
+_SAME = "The computer KT runs on has it so already; the other devices of the user take it now."
 # The name a manager uses, the stored key, and what it is about.
 _SWITCHES = {
     "notifications": ("systemNotifications", "notifications of the system"),
@@ -41,6 +44,10 @@ _SWITCHES = {
 }
 
 
+def _now(here: Any) -> dict[str, Any]:
+    return prefs_here(here.reach.user_id)
+
+
 def _zoom(given: Any) -> float:
     text = str(given).strip()
     factor = float(text.removesuffix("%")) / (100 if text.endswith("%") else 1)
@@ -55,7 +62,7 @@ def _group(
     """Preferences by name: the stored key, what it takes, and how it is parsed."""
 
     def reader(key: str) -> Callable[[Any], Any]:
-        return lambda here: load_prefs(here.reach.user_id).get(key, _UNSET.get(key))
+        return lambda here: _now(here).get(key, _UNSET.get(key))
 
     def save(here: Any, new: dict[str, Any]) -> None:
         save_prefs(
@@ -71,6 +78,7 @@ def _group(
         ],
         save,
         holds,
+        same=_SAME,
     )
 
 
@@ -99,7 +107,7 @@ OPEN_FILE = group(
         Value(
             "tell",
             "on or off",
-            lambda here: load_prefs(here.reach.user_id).get(OPEN_FILE_KEY, "1") != "0",
+            lambda here: _now(here).get(OPEN_FILE_KEY, "1") != "0",
             switch,
         )
     ],
@@ -132,21 +140,20 @@ PICTURES = group(
         Value(
             "shown",
             "all of them, on or off",
-            lambda here: load_prefs(here.reach.user_id).get(PICTURES_KEY, "1") != "0",
+            lambda here: _now(here).get(PICTURES_KEY, "1") != "0",
             switch,
         ),
         Value(
             "faces",
             "in lists, on tabs and beside messages, on or off",
-            lambda here: load_prefs(here.reach.user_id).get(PICTURES_FACES_KEY, "1")
-            != "0",
+            lambda here: _now(here).get(PICTURES_FACES_KEY, "1") != "0",
             switch,
         ),
         Value(
             "size",
             "the figure on the message box of every chat (the desk pet): none, small, "
             "medium or large; on a phone it is small unless it is none",
-            lambda here: load_prefs(here.reach.user_id).get(PICTURES_SIZE_KEY, "small"),
+            lambda here: _now(here).get(PICTURES_SIZE_KEY, "small"),
             one_of("none", "small", "medium", "large"),
         ),
         Value(
@@ -154,13 +161,13 @@ PICTURES = group(
             "whether the figures are animated, on or off: when off each shows one still "
             "picture that changes only with what the creature does; default follows the "
             "motion setting of each device",
-            lambda here: load_prefs(here.reach.user_id).get(PICTURES_MOVES_KEY, "1")
-            != "0",
+            lambda here: _now(here).get(PICTURES_MOVES_KEY, "1") != "0",
             switch,
         ),
     ],
     _save_pictures,
-    "Every open page follows within seconds.",
+    "All devices of the user take it over their own, open pages within seconds.",
+    same=_SAME,
 )
 DISPLAY = _group(
     {

@@ -17,7 +17,7 @@ def test_what_the_user_set_is_in_it_and_nothing_empty():
     gem = Gem(id="ruby", name="Ruby", purpose=" tidy ", looks_after=["C:/a", "C:/b"])
     gem.settings = GemSettings(own_ideas="in_place", rhythm="patrol")
     full = prompt(gem, "C:/own")
-    assert "What you are for: tidy\n" in full and "- C:/a\n- C:/b" in full
+    assert "in the words of your user: tidy\n" in full and "- C:/a\n- C:/b" in full
     assert "Look there first; it is no limit" in full
     assert "files anywhere on this machine" in full
     assert "gem/" not in full and RHYTHM["patrol"] in full

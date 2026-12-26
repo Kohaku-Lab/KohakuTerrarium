@@ -1,6 +1,7 @@
 """What is wrong with the libraries of a KT, from the files pip left behind."""
 
 import importlib
+import json
 import sys
 
 import pytest
@@ -12,6 +13,7 @@ from kohakuterrarium.utils.install.health import (
     NEWER,
     UNFIT,
     faults,
+    outdated,
 )
 from kohakuterrarium.utils.install.kind import started_by
 
@@ -61,6 +63,37 @@ def test_what_is_wrong(site_folder, needs, found):
     site_folder.lay("kt-parent", needs=more)
     importlib.invalidate_caches()
     assert _found() == found
+
+
+@pytest.mark.parametrize(
+    "needs, wrong, old",
+    [
+        ("kt-gone", {("kt-gone", MISSING)}, set()),
+        ("kt-lib>=2", {("kt-lib", UNFIT)}, {"kt-lib"}),
+        ("kt-lib>=0.5,<1", {("kt-lib", NEWER)}, set()),
+        ("kt-lib>=1", set(), set()),
+        ("kt-lib>=2; python_version < '3'", set(), set()),
+        # no list of its own that can be read: what the installer wrote down counts
+        (None, {("kt-was", MISSING)}, set()),
+    ],
+)
+def test_a_checkout_is_asked_what_it_needs_now(
+    site_folder, tmp_path, needs, wrong, old
+):
+    """An installer reads the list of a checkout once; the checkout goes on changing."""
+    site_folder.lay("kohakuterrarium", "9.0", "kt-was")
+    site_folder.lay("kt-lib")
+    site_folder.path("kt_lib.py").touch()
+    record = site_folder.path("kt_lib-1.0.dist-info/RECORD")
+    record.write_text("kt_lib.py,,0", encoding="utf-8")
+    importlib.invalidate_caches()
+    source = {"url": tmp_path.as_uri(), "dir_info": {"editable": True}}
+    origin = site_folder.path("kohakuterrarium-9.0.dist-info/direct_url.json")
+    origin.write_text(json.dumps(source), encoding="utf-8")
+    asks = f'[project]\ndependencies = ["{needs}"]\n' if needs else "[project]\n"
+    (tmp_path / "pyproject.toml").write_text(asks, encoding="utf-8")
+    assert _found() == wrong
+    assert {fault.package for fault in outdated()} == old
 
 
 def test_tests_left_out_and_signed_libraries_are_no_damage(site_folder):

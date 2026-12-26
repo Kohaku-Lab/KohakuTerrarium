@@ -411,8 +411,9 @@ textarea.st-forwhat {
 }
 .st-part > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   min-height: 28px;
   margin-bottom: 8px;
 }

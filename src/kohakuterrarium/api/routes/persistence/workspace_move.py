@@ -21,7 +21,7 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.brief import opened_briefly
 from kohakuterrarium.studio.persistence import workspace_move as move
 from kohakuterrarium.studio.persistence.live import (
     SessionNotLiveError,
@@ -69,12 +69,9 @@ def _resolve(service, folder, name, project_id, user_id, facts):
 
 
 def _move_stopped(path, index, pwd, node):
-    store = SessionStore(path, writer_lock=True)
-    try:
+    with opened_briefly(path) as store:
         move.clear_saved_error(store)
         move.move_saved(store, index, pwd, here=not node)
-    finally:
-        store.close(update_status=False)
 
 
 async def _target_elsewhere(

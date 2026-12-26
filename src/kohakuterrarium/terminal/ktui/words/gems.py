@@ -673,12 +673,19 @@ WORDS = {
         "최대 {n}K 토큰",
         "Bis zu {n}K Token",
     ),
-    "What it is for": (
-        "要它做什麼",
-        "要它做什么",
-        "してほしいこと",
-        "맡길 일",
-        "Wofür es da ist",
+    "What it is for, and who it is": (
+        "要它做什麼、它是誰",
+        "它的任务和个性",
+        "役目と性格",
+        "맡길 일과 성격",
+        "Aufgabe und Charakter",
+    ),
+    "What it is for, who it is and how it speaks": (
+        "它要做什麼、是誰、怎麼講話",
+        "它的任务、个性和说话方式",
+        "役目、性格、話し方",
+        "맡길 일, 성격, 말투",
+        "Aufgabe, Charakter und Sprechweise",
     ),
     "Rhythm": (
         "節奏",

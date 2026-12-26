@@ -1,5 +1,8 @@
 import { onBeforeUnmount, toValue, watch } from "vue"
 
+/** The width of `el` as it is laid out, whatever the graph around it is zoomed to. */
+const widthOf = (el) => parseFloat(getComputedStyle(el).width) || 0
+
 /**
  * What gives way in the row `el`, a ref or a getter, in the order of `parts`: each is named in the row's
  * `data-gone` once the row has no room for it, and its own style takes it out of sight.
@@ -18,7 +21,7 @@ export function useGiveWay(el, parts) {
     Object.assign(row.style, { position: "absolute", width: "max-content" })
     wants = Array.from({ length: parts.length + 1 }, (_, count) => {
       goes(row, count)
-      return row.getBoundingClientRect().width
+      return widthOf(row)
     })
     Object.assign(row.style, { position, width })
   }
@@ -27,7 +30,7 @@ export function useGiveWay(el, parts) {
     const row = toValue(el)
     if (!row?.clientWidth) return void (wants = [])
     if (anew || !wants.length || row.clientHeight !== height) measure(row)
-    const room = row.getBoundingClientRect().width
+    const room = widthOf(row)
     const count = wants.findIndex((want) => want <= room)
     goes(row, count < 0 ? parts.length : count)
     height = row.clientHeight

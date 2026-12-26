@@ -20,6 +20,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.lists.kept import (
     call_by_creature,
+    call_starters,
     kept_names,
 )
 from kohakuterrarium.api.routes.persistence.lists.of_away import (
@@ -424,6 +425,7 @@ def _open_rows(
 
     show_given(dormant_rows, "saved_name")
     rows = live_rows + dormant_rows
+    call_starters(rows, session_dir)
     rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
     return rows
 

@@ -148,8 +148,9 @@ agent.post_event(event)  # in a plugin: context.inject_event(event)
 
 The hooks get the messages as dictionaries of their own, as in 2.2, and nothing changes there.
 
-Two things act differently without an error:
+Three things act differently without an error:
 
+- `context.inject_event(event)` of a plugin wakes a creature that is at rest: it begins a turn. In 2.2 the event waited there for the next turn.
 - What your code puts into `context.session.scratchpad` is found by its name, but the model no
   longer sees it in the list of its notes. Say the name in the answer of the tool.
 - A `pre_llm_call` hook that puts changing text near the beginning, such as the time after the

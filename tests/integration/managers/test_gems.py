@@ -17,7 +17,12 @@ from PIL import Image
 
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.plugins.permgate import asking
-from kohakuterrarium.errors import LLMNotConfiguredError, NotFoundError
+from kohakuterrarium.errors import (
+    LLMNotConfiguredError,
+    NotFoundError,
+    SessionNotResumableError,
+)
+from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.llm.profiles.resolve import save_backend
@@ -32,8 +37,10 @@ from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems import view
+from kohakuterrarium.studio.gems.host import session as gem_session
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.gems.ops import month, used
+from kohakuterrarium.studio.gems.record.names import names_now
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.llm.voice import add_model, change_model
@@ -327,6 +334,8 @@ class TestGemsIntegration:
         await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
         await self._no_default_model(life, minds, monkeypatch)
+        await self._follows_its_files(life, minds, monkeypatch)
+        await self._gets_another_name(life)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
         await self._asked_what_it_costs(life, minds)
@@ -709,12 +718,23 @@ class TestGemsIntegration:
     async def _no_default_model(self, life: Life, minds: Minds, monkeypatch) -> None:
         """What it starts works with its own model where KT has none by default."""
 
-        def nothing_chosen(*_args: Any) -> None:
-            raise LLMNotConfiguredError("No LLM model configured")
+        build = agent_init.create_llm_provider
+
+        def nothing_chosen(config: Any, named: str | None = None) -> Any:
+            if named:
+                return build(config, named)
+            raise LLMNotConfiguredError(NO_MODEL_CHOSEN)
 
         life.ruby.session.creature.agent.switch_model(PRICED)
         known = {creature.creature_id for creature in life.engine.list_creatures()}
-        minds.gem = [call("kt_start", task="count it", title="Lent"), "It runs."]
+
+        def add(started: str) -> str:
+            word = re.search(r"helper_\w+", started)[0]
+            helper = {"with": str(life.folder / "helper"), "name": "second"}
+            args = json.dumps(helper)
+            return call("kt_change", action="add_creature", at=word, args=args)
+
+        minds.gem = [call("kt_start", task="count it", title="Lent"), add, "It runs."]
         with monkeypatch.context() as patch:
             patch.setattr(agent_init, "create_llm_provider", nothing_chosen)
             await life.ruby.session.creature.agent.inject_input("count", source="chat")
@@ -722,12 +742,81 @@ class TestGemsIntegration:
             await life.settled()
             # It hears that the work is finished.
             await life.pass_time(60)
-        (new,) = [
-            one for one in life.engine.list_creatures() if one.creature_id not in known
-        ]
-        assert new.agent.llm_identifier() == PRICED
-        said = new.agent.controller.conversation.snapshot_messages()
+        new = {
+            one.name: one.agent
+            for one in life.engine.list_creatures()
+            if one.creature_id not in known
+        }
+        assert {name: agent.llm_identifier() for name, agent in new.items()} == {
+            "Lent": PRICED,
+            "second": PRICED,
+        }
+        said = new["Lent"].controller.conversation.snapshot_messages()
         assert "Work finished: 42." in str(said[-1])
+
+    async def _follows_its_files(self, life: Life, minds: Minds, monkeypatch) -> None:
+        """What KT or the user changes in its creature reaches it; what was chosen stays."""
+        file = life.folder / "jewel" / "config.yaml"
+        first = file.read_text(encoding="utf-8")
+        session = life.ruby.session
+
+        def agent() -> Any:
+            return session.creature.agent
+
+        session_id, said = session.id, len(
+            agent().controller.conversation.get_messages()
+        )
+        await life.service.toggle_module(
+            session.creature.creature_id, "tool", "write", False
+        )
+        new = first.replace("You are jewel.", "You are jewel, and wise.")
+        new = new.replace("tools:\n", "tools:\n  - {name: glob, type: builtin}\n")
+        file.write_text(new, encoding="utf-8")
+        life.ruby.wake_now()
+        await life.settled()
+        assert "glob" not in agent().registry.list_tools(), "not while it is at it"
+        await life.pass_time(DAY)
+        assert "glob" in agent().registry.list_tools()
+        assert "and wise" in agent().get_system_prompt()
+        assert "and wise" in minds.prompts[-1]
+        assert not agent().registry.is_tool_enabled("write")
+        assert agent().llm_identifier() == PRICED
+        assert (session.id, session.creature.name) == (session_id, "Ruby")
+        assert len(agent().controller.conversation.get_messages()) > said
+
+        # Broken files: it goes on as it was, and says so once.
+        resume, refused = gem_session.resume_session, []
+
+        async def once_not(*args: Any, **how: Any) -> Any:
+            if not refused:
+                refused.append(args)
+                raise SessionNotResumableError("nothing can be made of this")
+            return await resume(*args, **how)
+
+        monkeypatch.setattr(gem_session, "resume_session", once_not)
+        for broken in ("tools: [", new.replace("and wise", "and odd")):
+            file.write_text(broken, encoding="utf-8")
+            read = len(minds.read)
+            await life.pass_time(2 * DAY)
+            told = [t for t in minds.read[read:] if "cannot be used as they are" in t]
+            assert len(told) == 1, broken
+            assert "and wise" in agent().get_system_prompt()
+        assert refused and session.id == session_id
+        assert len(agent().controller.conversation.get_messages()) > said
+        file.write_text(new.replace("and wise", "and old"), encoding="utf-8")
+        await life.pass_time(DAY)
+        assert "and old" in agent().get_system_prompt()
+
+    async def _gets_another_name(self, life: Life) -> None:
+        """Its session and its creature are called like it, and so is who started others."""
+        folder, ruby = life.folder / "sessions", life.ruby
+        for name in ("Carnelian", "Ruby"):
+            life.host.change("ruby", {"name": name})
+            await until(lambda: ruby.session.creature.name == name)
+            session = lifecycle.get_session(life.service, ruby.session.id)
+            assert session.name == name
+            assert ruby.gem.id == "ruby"
+        assert names_now(folder) == {"Carnelian": "Ruby"}
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
         """The user talks to it from a chat app; a group there is something else."""

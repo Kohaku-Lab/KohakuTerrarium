@@ -21,7 +21,7 @@
           <pre v-if="expanded.has(i)" class="mt-1 max-h-60 overflow-y-auto rounded bg-warm-100 dark:bg-warm-800/70 px-2 py-1 font-mono kt-text-caption text-warm-500 whitespace-pre-wrap break-words">{{ b.text }}</pre>
         </template>
         <div v-else-if="b.kind === 'user'" class="rounded-lg bg-warm-100 dark:bg-warm-800/80 px-3 py-2">
-          <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("side.subagent.user") }}</div>
+          <div v-if="b.by" class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5" data-test="said-by">{{ { creature: t("side.subagent.user"), user: tGlobal("chat.you"), kt: "KT" }[b.by] }}</div>
           <ConversationMessage :message="b.message" :render-text="renderText" bare />
         </div>
         <ConversationMessage v-else :message="b.message" :render-text="renderText" bare />
@@ -59,6 +59,7 @@ const t = useV2T()
 const { t: tGlobal } = useI18n()
 provideConversationFiles(ctx, () => props.payload.parent, { inSide: true })
 const messages = ref([])
+const meta = ref(null)
 const loading = ref(false)
 const error = ref("")
 const expanded = ref(new Set())
@@ -67,7 +68,7 @@ let inflight = null
 let timer = null
 let hidden = false
 
-const blocks = computed(() => subagentBlocks(messages.value))
+const blocks = computed(() => subagentBlocks(messages.value, meta.value))
 // Running while its job is still in the chat store's running list.
 const running = computed(() => !!(props.payload.jobId && ctx.chat.runningJobs?.[props.payload.jobId]))
 
@@ -118,6 +119,7 @@ async function fetchOnce(silent) {
     const data = props.payload.live ? await terrariumAPI.getSubagentConversation(sid, parent, identifier()) : await sessionAPI.getSubagentConversation(sid, { parent, ...identifier() })
     if (mine !== generation) return
     messages.value = data?.messages || []
+    meta.value = data?.meta || null
     error.value = ""
   } catch (err) {
     if (mine !== generation || silent) return

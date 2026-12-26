@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, onMounted, readonly, ref } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 const KEY = "kt.rail.width"
 const COLLAPSED_KEY = "kt.rail.collapsed"
@@ -19,41 +20,16 @@ export const DEFAULT_RAIL_WIDTH = 240
 /** The mark in its middle stands where it stands in the open rail. */
 export const COLLAPSED_RAIL_WIDTH = 51
 
-function loadCollapsed() {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1"
-  } catch {
-    return false
-  }
-}
-
-function saveCollapsed(value) {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0")
-  } catch {
-    /* swallow */
-  }
-}
+const loadCollapsed = () => getHybridPrefSync(COLLAPSED_KEY) === "1"
+const saveCollapsed = (value) => setHybridPref(COLLAPSED_KEY, value ? "1" : "0")
 
 function loadWidth() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return DEFAULT_RAIL_WIDTH
-    const n = parseInt(raw, 10)
-    if (Number.isNaN(n)) return DEFAULT_RAIL_WIDTH
-    return Math.max(MIN_RAIL_WIDTH, Math.min(MAX_RAIL_WIDTH, n))
-  } catch {
-    return DEFAULT_RAIL_WIDTH
-  }
+  const n = parseInt(getHybridPrefSync(KEY), 10)
+  if (Number.isNaN(n)) return DEFAULT_RAIL_WIDTH
+  return Math.max(MIN_RAIL_WIDTH, Math.min(MAX_RAIL_WIDTH, n))
 }
 
-function saveWidth(w) {
-  try {
-    localStorage.setItem(KEY, String(w))
-  } catch {
-    /* swallow */
-  }
-}
+const saveWidth = (w) => setHybridPref(KEY, String(w))
 
 const collapsed = ref(loadCollapsed())
 

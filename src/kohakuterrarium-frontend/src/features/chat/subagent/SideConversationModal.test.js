@@ -29,9 +29,9 @@ const transcript = {
   meta: { audience: "user", inherited_message_count: 2, source: { turn_index: 4, branch_id: 2 } },
   messages: [
     { role: "system", content: "parent system" },
-    { role: "user", content: "parent private question" },
-    { role: "user", content: "[Private context fork instructions]\nprivate policy" },
-    { role: "user", content: "side question" },
+    { role: "user", content: "parent private question", by: "user" },
+    { role: "user", content: "[Private context fork instructions]\nprivate policy", by: "kt" },
+    { role: "user", content: "side question", by: "user" },
     { role: "assistant", content: "side answer" },
   ],
 }

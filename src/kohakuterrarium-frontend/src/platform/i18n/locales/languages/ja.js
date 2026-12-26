@@ -1254,6 +1254,8 @@ export default {
   "settings.section.runtime": "動作",
   "settings.section.software": "バージョンと更新",
   "settings.section.storage": "ファイル",
+  "settings.thisDevice":
+    "ここで選んだ設定は、このデバイスだけに適用されます。すべてのデバイスで変えたいときは、Gems に頼んでください。",
   "settings.desc.appearance": "テーマ、言語、文字サイズ、拡大率。",
   "settings.desc.notifications": "セッションが返事を待っているときや終わったときの知らせ方。",
   "settings.desc.desktop": "デスクトップアプリのウィンドウ、起動、ショートカット、ターミナル連携。",

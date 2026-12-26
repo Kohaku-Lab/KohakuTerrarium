@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { h } from "vue"
 
 import { useResizableWidth } from "./useResizableWidth"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 let wrapper
 function mountWith(options) {
@@ -28,7 +29,10 @@ async function drag(toX) {
   }
 }
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  _resetUIPrefsForTests()
+})
 afterEach(() => wrapper?.unmount())
 
 describe("useResizableWidth", () => {

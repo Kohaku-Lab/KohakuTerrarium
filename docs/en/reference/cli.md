@@ -1387,6 +1387,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `~/.kohakuterrarium/api_keys.yaml` | Stored API keys. |
 | `~/.kohakuterrarium/mcp_servers.yaml` | Global MCP server catalog. |
 | `~/.kohakuterrarium/ui_prefs.json` | UI preferences. |
+| `~/.kohakuterrarium/ui_prefs_devices.json` | What each device has for itself: theme, sizes, layout, panels. |
 | `~/.kohakuterrarium/codex-auth.json` | Codex OAuth tokens. |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | Saved sessions (legacy `*.kt` also accepted). |
 | `~/.kohakuterrarium/packages/` | Installed packages (copies or `.link` pointers). |

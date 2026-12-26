@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.tools.web.page.markdown import (
 )
 from kohakuterrarium.core.tools.output_size import beginning
 from kohakuterrarium.llm.recovery.service import service_refusal
+from kohakuterrarium.utils.policies import host_switched_at
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -176,7 +177,8 @@ class WebFetchTool(BaseTool):
                 if shown is not None and len(shown.text) > len(plain.text):
                     return reading.done("browser", shown.text)
         except HopRefused as exc:
-            return ToolResult(error=f"SandboxViolation[network]: web_fetch: {exc}")
+            refused = f"SandboxViolation[network]: web_fetch: {exc}"
+            return ToolResult(error=refused + host_switched_at(refused))
         if plain.text:
             return reading.done("trafilatura", plain.text)
         if read := await reading.attempt("jina", ways.by_reader(url)):

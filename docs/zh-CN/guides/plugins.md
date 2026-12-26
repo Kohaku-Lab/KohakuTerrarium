@@ -558,6 +558,7 @@ async def test_guard(tmp_path):
 - **插件什么都没做，聊天里说它出错了。** 那一行写着是哪个 hook、什么错误；traceback 在日志里。
 - **抛了 `PluginBlockError`，调用还是执行了。** 错误是从 `post_*` hook 里抛的。要拦截请用 `pre_tool_execute`。
 - **有顺序依赖的插件叠在一起表现不对。** hook 按 `priority` 运行；改 priority，数字相同时改 `plugins:` 列表的顺序。
+- **为 2.2 写的插件报 “A message never changes” 或 “has no attribute 'push_event_sync'”。** 对话里的消息要换成新的一条：`context.controller.conversation.change(message, content="…")`；事件改用 `context.inject_event(event)` 发送。hook 不用改。两者的例子见[从 2.2 到 3.0](from-2-to-3.md#插件或工具)。
 
 ## 延伸阅读
 

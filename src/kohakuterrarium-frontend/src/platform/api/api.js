@@ -59,6 +59,7 @@ import { hostHeaders } from "@/platform/api/hostHeaders"
 import { requestBegins } from "@/platform/api/lineUse"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
+import { screenKind } from "@/platform/device/shellRule"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
@@ -2061,12 +2062,16 @@ export const settingsAPI = {
     })
     return data
   },
-  async getUIPrefs() {
-    const { data } = await api.get("/settings/ui-prefs")
+  /** `known`: this browser showed KT when all devices still had one look in common. */
+  async getUIPrefs({ known = false } = {}) {
+    const { data } = await api.get("/settings/ui-prefs", {
+      params: { screen: screenKind(), ...(known && { known }) },
+    })
     return data
   },
-  async updateUIPrefs(values) {
-    const { data } = await api.post("/settings/ui-prefs", { values })
+  /** `told`: this browser has these values, and nobody chose them now. */
+  async updateUIPrefs(values, { told = false } = {}) {
+    const { data } = await api.post("/settings/ui-prefs", { values, told, screen: screenKind() })
     return data
   },
 }

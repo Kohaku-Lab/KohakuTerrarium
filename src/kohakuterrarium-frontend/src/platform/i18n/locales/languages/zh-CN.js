@@ -217,6 +217,7 @@ export default {
   "settings.section.runtime": "行为",
   "settings.section.software": "版本与更新",
   "settings.section.storage": "文件",
+  "settings.thisDevice": "这里选的只在这台设备上生效。想让所有设备都一样，跟 Gems 说一声就行。",
   "settings.desc.appearance": "主题、语言、文字大小与缩放。",
   "settings.desc.notifications": "对话需要你处理或做完时，应用怎么提醒你。",
   "settings.desc.desktop": "桌面应用的窗口、启动、快捷键与终端集成。",

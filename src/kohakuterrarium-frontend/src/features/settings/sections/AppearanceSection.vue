@@ -1,5 +1,5 @@
 <template>
-  <SectionShell :title="t('settings.section.appearance')" :hint="t('settings.desc.appearance')" bare>
+  <SectionShell :title="t('settings.section.appearance')" :hint="`${t('settings.desc.appearance')} ${t('settings.thisDevice')}`" bare>
     <div class="flex flex-col gap-6" data-test="settings-appearance">
       <SettingsGroup data-place="look">
         <SettingsRow :title="t('common.theme')" inline>

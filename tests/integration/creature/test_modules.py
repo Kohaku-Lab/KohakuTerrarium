@@ -124,6 +124,9 @@ from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph import checkpoint as _checkpoint
+from kohakuterrarium.terrarium.service.subagent_conversations import (
+    read_subagent_conversation,
+)
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
@@ -859,13 +862,13 @@ class TestModulesIntegration:
             assert probed.output.startswith("probed https://ok.test/a")
             for name, key in (("net_probe", "target"), ("web_fetch", "url")):
                 refused = await run(name, {key: "https://evil.test/a"})
-                assert refused.error == (
+                assert refused.error.startswith(
                     f"SandboxViolation[network]: {name}: host 'evil.test' not "
                     "allowlisted (https://evil.test/a)"
                 )
             assert policy.check("evil.test", 443) == "host 'evil.test' not allowlisted"
             unparseable = await run("net_probe", {"target": "http://[::1"})
-            assert unparseable.error == (
+            assert unparseable.error.startswith(
                 "SandboxViolation[network]: net_probe: unparseable URL (http://[::1)"
             )
             mgr.set_plugin_options("sandbox", {"network": "deny"})
@@ -1411,6 +1414,11 @@ class TestModulesIntegration:
             agent.subagent_manager.get_live_subagent(typed).push_message("See 设计.py")
             await agent.subagent_manager.wait_for(typed)
             assert "the right one" in str(reader_llm.call_log[-1][-1]["content"])
+            # The page names who wrote each line; the model hears nothing of it.
+            shown = read_subagent_conversation(agent, "", "", job_id=typed)["messages"]
+            writers = [m["by"] for m in shown if m["role"] == "user"]
+            assert writers == ["creature", "user", "kt"]
+            assert not any("by" in m for m in reader_llm.call_log[-1])
 
             class MediaReferenceTool(BaseTool):
                 media_policy = MediaPolicy(persist=False, pinned=False)

@@ -60,6 +60,10 @@ DAY_S = 86400
 AGAIN_AFTER_ERROR_S = 60
 # For so long a provider may still have its conversation in the cache.
 CACHE_KEPT_S = HOUR_S
+FILES_FAULT = """
+
+The files of the creature you are made of cannot be used as they are now: {fault}
+You go on as you were before. Tell your user, in words they can act on."""
 # Tools whose results are words of its user or its own notes.
 NOTES = frozenset({"ask", "memory", "kt_work"})
 BUSY_LOOK_S = 5
@@ -462,8 +466,11 @@ class LivingGem:
         self.desk.wrote = {e["path"] for e in news if is_letter(e)}
         replaced, shortened, around = "", 0, Around()
         try:
+            paused = now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S
+            if paused:
+                await self.session.follow_files()
             creature = await self.session.ready()
-            if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
+            if paused:
                 shortened = creature.agent.shorten_old_results(NOTES, shorter)
             replaced = self.session.take_replaced()
             # News alone do not have it look at everything.
@@ -489,6 +496,8 @@ class LivingGem:
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
+            if fault := self.session.take_fault():
+                text += FILES_FAULT.format(fault=fault)
             store = self._engine._session_stores[self.session.id]
             if self._stopped:
                 # Its creature has read nothing, so the next wake tells the same.

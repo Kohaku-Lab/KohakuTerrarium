@@ -1,0 +1,100 @@
+name: Android registration
+
+# Makes the APK with which the Android Developer Console lets the owner of the
+# release key register a package name: an empty app, not KT
+# (``packaging/android/registration.py``).  By hand and from ``main`` only.
+#
+# No code of others runs in this job beside the actions: the app is made with
+# the JDK and the Android SDK of the machine.
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package name to register"
+        type: choice
+        required: true
+        options:
+          - com.kohaku.terrarium.kohakuterrarium
+          - org.kohaku.kttrial.kohakuterrarium
+      snippet:
+        description: "The snippet that the Android Developer Console shows"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Kohaku-Lab/KohakuTerrarium'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    steps:
+      # Before any step whose environment the log shows.
+      - name: Keep the snippet out of the log
+        run: echo "::add-mask::$(jq -r '.inputs.snippet' "${GITHUB_EVENT_PATH}")"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build the empty app
+        env:
+          PACKAGE: ${{ inputs.package }}
+          SNIPPET: ${{ inputs.snippet }}
+        run: python packaging/android/registration.py build unsigned.apk
+
+      # The secrets are in this step alone.
+      - name: Sign it
+        id: sign
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_B64}" ]; then
+            echo "::error::The environment release has no signing key."
+            exit 1
+          fi
+          trap 'rm -f "${RUNNER_TEMP}/release.jks"' EXIT
+          echo "${ANDROID_KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.jks"
+          BT="${ANDROID_HOME}/build-tools/$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -1)"
+          "${BT}/zipalign" -f -P 16 4 unsigned.apk aligned.apk
+          "${BT}/apksigner" sign \
+            --ks "${RUNNER_TEMP}/release.jks" \
+            --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+            --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
+            --key-pass "env:ANDROID_KEY_PASSWORD" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out KT-registration.apk \
+            aligned.apk
+
+      - name: Check the package name, the certificate and the snippet
+        env:
+          PACKAGE: ${{ inputs.package }}
+          SNIPPET: ${{ inputs.snippet }}
+        run: python packaging/android/registration.py check KT-registration.apk
+
+      - name: Upload the APK
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: KT-registration.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Say where it is
+        env:
+          PACKAGE: ${{ inputs.package }}
+          URL: ${{ steps.apk.outputs.artifact-url }}
+        run: echo "The proof for ${PACKAGE}, for the Android Developer Console, not for a phone. ${URL}" >> "$GITHUB_STEP_SUMMARY"

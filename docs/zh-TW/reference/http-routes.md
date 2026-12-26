@@ -548,8 +548,8 @@ tags:
 | `PUT /api/settings/session-summary` |  |  |
 | `GET /api/settings/spawn` |  |  |
 | `PUT /api/settings/spawn` | Store `first` and/or `ratio`; null brings a default back. |  |
-| `GET /api/settings/ui-prefs` | Return preferences from the current user or shared store. |  |
-| `POST /api/settings/ui-prefs` | Persist preferences to the current user or shared store. | `{values}` |
+| `GET /api/settings/ui-prefs` | Return the preferences as the device that asks has them. | `?known, screen` |
+| `POST /api/settings/ui-prefs` | Keep preferences, those of a device for the device that asks. | `{values, told, screen}` |
 | `GET /api/settings/voice` | The chosen model, empty while the `usual` one hears, every model there is, those for this computer with their downloads, and the user's own `words`. |  |
 | `PUT /api/settings/voice` | Choose the model; null for the usual one. | `{model}` |
 | `GET /api/settings/voice/local` | The models for this computer, and how far a download is. |  |

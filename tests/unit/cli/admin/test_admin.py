@@ -195,6 +195,7 @@ def test_an_invitation_shows_its_kind_and_is_taken_back(home, tmp_path_factory, 
 def test_a_shared_folder_becomes_that_of_an_account(home):
     (home / "ui_prefs.json").write_text('{"theme": "dark"}', encoding="utf-8")
     (home / "projects.json").write_text("[]", encoding="utf-8")
+    (home / "ui_prefs_devices.json").write_text("{}", encoding="utf-8")
     sessions = home / "sessions"
     (sessions / "alpha.kohakutr.artifacts").mkdir(parents=True)
     # A converted session has its new file, its Drives and its pictures too.
@@ -209,7 +210,7 @@ def test_a_shared_folder_becomes_that_of_an_account(home):
     assert (home / "ui_prefs.json").exists() and (sessions / "alpha.kohakutr").exists()
 
     assert kt(*move, "alice") == 0
-    for name in ("ui_prefs.json", "projects.json"):
+    for name in ("ui_prefs.json", "ui_prefs_devices.json", "projects.json"):
         assert (own / name).is_file() and not (home / name).exists()
     moved = {path.name for path in (own / "sessions").iterdir()}
     assert moved == whole | {"alpha.kohakutr.artifacts"}

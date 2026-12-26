@@ -149,6 +149,60 @@ describe("ToolCallBlock — sub-agent model identity", () => {
   })
 })
 
+describe("ToolCallBlock — a sub-agent that opens by itself", () => {
+  const running = (calls) => ({
+    ...subagentTc(),
+    status: "running",
+    children: Array.from({ length: calls }, (_, i) => ({ type: "tool", name: `call${i}` })),
+  })
+
+  /** A row whose `toggle` opens and closes it, and what the user can do with it. */
+  function row() {
+    const wrapper = mountBlock(running(0), false)
+    const settle = async () => {
+      await wrapper.setProps({ expanded: (wrapper.emitted("toggle")?.length || 0) % 2 === 1 })
+      return wrapper.props("expanded")
+    }
+    return {
+      calls: async (count) => {
+        await wrapper.setProps({ tc: running(count) })
+        return settle()
+      },
+      press: async () => {
+        await wrapper.get("[data-testid=tool-toggle]").trigger("click")
+        return settle()
+      },
+    }
+  }
+
+  afterEach(() => vi.useRealTimers())
+
+  it("stays open for a press that came as it opened, and closes at the next one", async () => {
+    vi.useFakeTimers()
+    const one = row()
+    expect(await one.calls(1)).toBe(true)
+    vi.advanceTimersByTime(300)
+    expect(await one.press()).toBe(true)
+    expect(await one.press()).toBe(false)
+    expect(await one.calls(2)).toBe(false)
+  })
+
+  it("closes at the first press once it has been open for a while", async () => {
+    vi.useFakeTimers()
+    const one = row()
+    expect(await one.calls(1)).toBe(true)
+    vi.advanceTimersByTime(1500)
+    expect(await one.press()).toBe(false)
+  })
+
+  it("does not open again after the user closed it before its first call", async () => {
+    const one = row()
+    expect(await one.press()).toBe(true)
+    expect(await one.press()).toBe(false)
+    expect(await one.calls(1)).toBe(false)
+  })
+})
+
 describe("ToolCallBlock — generated artifacts", () => {
   it("previews generated images while the tool details stay collapsed", () => {
     const imageUrl = "/api/sessions/s1/artifacts/generated_images/grok_123.jpeg"

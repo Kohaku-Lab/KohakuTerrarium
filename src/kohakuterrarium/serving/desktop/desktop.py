@@ -37,6 +37,7 @@ from kohakuterrarium.serving.desktop.webview_probe import (
 )
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
 from kohakuterrarium.utils.process.interpreter import (
@@ -51,6 +52,7 @@ _START_SECONDS = 180.0
 _STOP_SECONDS = 5.0
 
 logger = get_logger(__name__)
+install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 
 LOADING_HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><style>
@@ -301,7 +303,8 @@ def _wait_for_server(child, state_path: Path, timeout: float = _START_SECONDS) -
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             pass
         if child.poll() is not None:
-            return {"status": "error", "error": "Desktop server exited during startup."}
+            said = "\n".join(install_lines()) or "Desktop server exited during startup."
+            return {"status": "error", "error": said}
         time.sleep(0.05)
     return {"status": "error", "error": "Desktop server did not start in time."}
 

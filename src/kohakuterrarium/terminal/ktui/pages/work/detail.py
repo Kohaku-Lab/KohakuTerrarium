@@ -67,10 +67,19 @@ class Program(Detail):
         self._row = row
         self.doc.add(Code(value=row["command"]))
         self.doc.add(Text(say("its command has ended"), tone="muted"))
-        self.doc.add(Text(say("It goes on until it ends by itself or you stop it.")))
+        goes_on = say("It goes on until it ends by itself or you stop it.")
+        self._goes_on = self.doc.add(Text(goes_on))
+
+    @property
+    def _ended(self) -> bool:
+        return self.shell.left_running.find(self._row["id"]) is None
+
+    def refresh(self) -> None:
+        if self._ended:
+            self._goes_on.update(value=say("finished"))
 
     def facts(self) -> str:
-        return whose(self._row)
+        return self._row["creature"] if self._ended else whose(self._row)
 
 
 class FarQuestion(Detail):
