@@ -1,7 +1,7 @@
 /**
- * Notifications of this browser while KT is closed. The browser gives an address at the
- * push service of its maker, and the server sends there what waits for the user. It is
- * renewed whenever a page starts, for a login, a language or a key that changed since.
+ * Notifications of this browser, or of the app of a phone, while KT is closed. It has an
+ * address, of a push service or of the app (`way.js`), and the server sends there what
+ * waits for the user. It is renewed whenever a page starts, for a login, a language or a key that changed since.
  */
 
 import { reactive } from "vue"
@@ -9,9 +9,9 @@ import { reactive } from "vue"
 import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { pushAPI } from "@/features/attention/push/api"
 import { keepPush, keptPush } from "@/features/attention/push/kept"
-import { readyNotices } from "@/features/attention/store/noticeWorker"
+import { pushWay } from "@/features/attention/push/way"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
-import { inPhoneApp } from "@/platform/device/phoneApp"
+import { appHands, inPhoneApp } from "@/platform/device/phoneApp"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { translate } from "@/platform/i18n/i18n"
@@ -27,6 +27,7 @@ export const push = reactive({
   ended: true,
   told: true,
   given: true,
+  works: true,
   busy: false,
   failed: "",
   devices: [],
@@ -34,12 +35,13 @@ export const push = reactive({
 
 /**
  * Why this page cannot have them, "" when it can: `desktop` (the app shows its own),
- * `app` (that of a phone), `otherHost`, `insecure`, `homescreen`, `unsupported` or `denied`.
+ * `app` (that of a phone, from before it had them), `otherHost`, `insecure`, `homescreen`, `unsupported` or `denied`.
  */
 export function whyNoPush() {
   if (hasDesktopHost() || inEditor()) return "desktop"
-  if (inPhoneApp()) return "app"
+  if (inPhoneApp() && !appHands()) return "app"
   if (!useHostsStore().isSameOrigin) return "otherHost"
+  if (appHands()) return pushWay().permission() === "denied" ? "denied" : ""
   if (!window.isSecureContext) return "insecure"
   // Safari on an iPhone or iPad has them only for a page of the home screen.
   if (navigator.standalone === false) return "homescreen"
@@ -55,9 +57,6 @@ const HOLDERS = {
   n: "{n}",
   name: "{name}",
 }
-/** Where `public/notices-sw.js` finds it. */
-const RENEWAL = "/kt-push-renewal"
-
 const WORDS = {
   waitingTitle: "attention.notify.waitingTitle",
   waitingBody: "attention.notify.waitingBody",
@@ -78,6 +77,7 @@ const WORDS = {
   givenPearl: "give.got.pearl",
   answered: "attention.push.answered",
   now: "raise.compare.now",
+  worksBody: "attention.push.worksBody",
   testTitle: "attention.push.testTitle",
   testBody: "attention.push.testBody",
 }
@@ -91,30 +91,12 @@ async function words() {
   )
 }
 
-const bytesOf = (key) =>
-  Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))
-
-const sameKey = (subscription, key) => {
-  const held = subscription.options?.applicationServerKey
-  return !held || String(new Uint8Array(held)) === String(bytesOf(key))
-}
-
-/** The subscription of this browser for `key`, made anew when it has none or one for another key. */
-async function subscribed(key) {
-  const worker = await readyNotices()
-  const held = await worker.pushManager.getSubscription()
-  if (held && sameKey(held, key)) return held
-  await held?.unsubscribe()
-  const applicationServerKey = bytesOf(key)
-  return worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
-}
-
 function take({ devices }) {
   push.devices = devices
   const kept = keptPush()
   const mine = devices.find((one) => one.id === kept?.id)
   push.on = !!mine
-  if (mine) keepPush({ ...kept, works: !mine.trouble })
+  if (mine) keepPush({ ...kept, arrives: !mine.trouble })
 }
 
 /** The row of this browser at the server, `{id, name, since, trouble}`; null while it is off. */
@@ -123,35 +105,31 @@ export const thisDevice = () => push.devices.find((one) => one.id === keptPush()
 /** Tell the server of this browser; `was` is its id until now. */
 async function register(key, was = keptPush()?.id || "") {
   const { state } = useAttentionPrefs()
-  const { endpoint, keys } = (await subscribed(key)).toJSON()
-  const { ended, told, given } = push
-  const chosen = { ended, told, given }
+  const { endpoint, keys } = await pushWay().subscribe(key)
+  const { ended, told, given, works } = push
+  const chosen = { ended, told, given, works }
   const wants = { waiting: state.notifyWaiting, ...chosen, preview: state.notificationPreview }
-  const body = { key, words: await words(), ...wants }
+  const own = pushWay().wants(push)
+  const body = { key, words: await words(), ...wants, works: false, ...own }
   const device = await pushAPI.put({ endpoint, keys, ...body, was })
-  keepPush({ id: device.id, ...chosen, works: !device.trouble })
+  keepPush({ id: device.id, ...chosen, arrives: !device.trouble })
   await keepForWorker({ ...body, was: device.id })
 }
 
-/** Leave the worker what it renews a subscription with that the browser changes while KT is closed. */
+/** Leave what renews a subscription that changes while KT is closed. */
 async function keepForWorker(body) {
-  const cache = await caches.open(RENEWAL)
-  if (!body) return cache.delete(RENEWAL)
   const headers = { "Content-Type": "application/json", ...hostHeaders(useHostsStore().loginHost) }
-  await cache.put(RENEWAL, new Response(JSON.stringify({ headers, body })))
+  await pushWay().keep(body && { headers, body })
 }
 
-/** The id the worker gave this browser while KT was closed, or the one the page knows. */
-async function newestId(kept) {
-  const answer = await (await caches.open(RENEWAL)).match(RENEWAL)
-  return (await answer?.json())?.body.was || kept.id
-}
+/** The id this browser got while KT was closed, or the one the page knows. */
+const newestId = async (kept) => (await pushWay().renewedAs()) || kept.id
 
 /** Show what this browser remembers, until the server has said what it knows. */
 function takeWishes() {
   const kept = keptPush()
   push.on = !!kept
-  for (const what of ["ended", "told", "given"]) push[what] = kept?.[what] ?? push[what]
+  for (const what of ["ended", "told", "given", "works"]) push[what] = kept?.[what] ?? push[what]
 }
 
 /** What the server knows of the devices of this account. */
@@ -185,7 +163,7 @@ async function working(work) {
 /** Switch it on; `allow()` asks the user for the permission of the browser. */
 export async function switchPushOn(allow) {
   await allow()
-  if (Notification.permission !== "granted") return
+  if (pushWay().permission() !== "granted") return
   // A new wish, also after it was switched off from elsewhere.
   await working(async () => register((await pushAPI.read()).key, ""))
 }
@@ -195,14 +173,13 @@ async function leave() {
   const id = kept && (await newestId(kept))
   keepPush(null)
   await keepForWorker(null)
-  const worker = await readyNotices()
-  await (await worker?.pushManager.getSubscription())?.unsubscribe()
+  await pushWay().unsubscribe()
   if (id) await pushAPI.remove(id)
 }
 
 export const switchPushOff = () => working(leave)
 
-/** Whether it tells of `what`: `ended` for a turn the user asked for, `told` for a result of a Gems, `given` for a copy that somebody gave. */
+/** Whether it tells of `what`: `ended` for a turn the user asked for, `told` for a result of a Gems, `given` for a copy that somebody gave, `works` for a turn that goes on. */
 export async function choose(what, on) {
   push[what] = on
   await working(async () => register((await pushAPI.read()).key))
@@ -231,7 +208,7 @@ export function renewPush() {
     if ([kept.id, await newestId(kept)].some((id) => known.off.includes(id))) {
       keepPush(null)
       await keepForWorker(null)
-    } else if (Notification.permission === "granted") await register(known.key)
+    } else if (pushWay().permission() === "granted") await register(known.key)
     take(await pushAPI.read())
     sayHere()
   })

@@ -1,8 +1,11 @@
 /**
  * Notifications through a service worker (`public/notices-sw.js`): the only ones a browser
  * on a phone shows, and the only ones while no page is open. The worker tells the page which
- * one was tapped, or opens the page anew when the phone had closed it.
+ * one was tapped, or opens the page anew when the phone had closed it. The app of a phone
+ * shows its own.
  */
+
+import { appHands, hand } from "@/platform/device/phoneApp"
 
 const FILE = `${import.meta.env.BASE_URL}notices-sw.js`
 // Where a browser may still hold another worker of KT for notifications.
@@ -58,6 +61,11 @@ export async function showNotice(title, body, event) {
 }
 
 async function closeThose(isMeant) {
+  if (appHands()) {
+    const ids = (hand("shown").notices || []).filter(isMeant).map(({ id }) => id)
+    if (ids.length) hand("clear", { ids })
+    return
+  }
   const worker = await container()?.getRegistration?.()
   for (const notice of (await worker?.getNotifications?.()) || [])
     if (notice.data && isMeant(notice.data)) notice.close()

@@ -1,0 +1,26 @@
+/** The app of a phone and this page know of each other; once, for the page as a whole. */
+
+import { onScopeDispose, watch } from "vue"
+
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useHostsStore } from "@/platform/hosts/hosts"
+import { followPeople } from "@/features/atHand/people"
+import { followWanted } from "@/features/atHand/wanted"
+
+export function useAtHand() {
+  const auth = useAuthStore()
+  let stops = []
+  const stop = () => {
+    for (const one of stops) one()
+    stops = []
+  }
+  watch(
+    () => auth.ready && useHostsStore().isSameOrigin,
+    (ready) => {
+      stop()
+      if (ready) stops = [followPeople(), followWanted()]
+    },
+    { immediate: true },
+  )
+  onScopeDispose(stop)
+}

@@ -1,10 +1,22 @@
 <template>
   <template v-if="why !== 'desktop'">
-    <SettingsRow v-if="why !== 'app'" data-push-row :title="t('settings.push.title')" :hint="hint" :status="status" :tone="tone" :inline="!why && !push.failed">
-      <KButton v-if="leadsToRemote" size="sm" data-push-remote @click="openSettingsSection('remote')">{{ t("settings.push.openRemote") }}</KButton>
+    <SettingsRow v-if="why !== 'app'" data-push-row :title="t(app ? 'settings.prefs.systemNotifications' : 'settings.push.title')" :hint="hint" :status="status" :tone="tone" :inline="!why && !push.failed">
+      <KButton v-if="app && why === 'denied'" size="sm" data-push-allow @click="allowAgain">{{ t("settings.push.openPhone") }}</KButton>
+      <KButton v-else-if="leadsToRemote" size="sm" data-push-remote @click="openSettingsSection('remote')">{{ t("settings.push.openRemote") }}</KButton>
       <el-switch v-else-if="!why" data-push-switch :model-value="push.on" :loading="push.busy" @change="turn" />
     </SettingsRow>
     <template v-if="push.on && !why">
+      <template v-if="app">
+        <SettingsRow class="!pl-8" data-push-waiting :title="t('settings.prefs.notifyWaiting')" :hint="t('settings.push.answerHint')" inline>
+          <el-switch :model-value="prefs.state.notifyWaiting" @change="prefs.set('notifyWaiting', $event)" />
+        </SettingsRow>
+        <SettingsRow class="!pl-8" data-push-preview :title="t('settings.prefs.notificationPreview')" :hint="t('settings.push.previewHint')" inline>
+          <el-switch :model-value="prefs.state.notificationPreview" @change="prefs.set('notificationPreview', $event)" />
+        </SettingsRow>
+        <SettingsRow class="!pl-8" data-push-works :title="t('settings.push.works')" :hint="t('settings.push.worksHint')" inline>
+          <el-switch :model-value="push.works" :disabled="push.busy" @change="choose('works', $event)" />
+        </SettingsRow>
+      </template>
       <SettingsRow class="!pl-8" data-push-ended :title="t('settings.push.ended')" :hint="t('settings.push.endedHint')" inline>
         <el-switch :model-value="push.ended" :disabled="push.busy" @change="choose('ended', $event)" />
       </SettingsRow>
@@ -25,15 +37,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useGivenStore } from "@/features/canvas/giving/given"
 import { choose, push, readPush, removeDevice, switchPushOff, switchPushOn, thisDevice, tryPush, whyNoPush } from "@/features/attention/push/push"
 import { keepRenewed } from "@/features/attention/push/renew"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { openSettingsSection } from "@/state/settings/settingsNav"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { appHands } from "@/platform/device/phoneApp"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Notifications for this browser while KT is closed, and the other devices that get them. */
@@ -54,7 +68,11 @@ const leadsToRemote = computed(() => why.value === "insecure")
 // An address of Cloudflare that is another one after each opening.
 const isPassing = window.location.hostname.endsWith(".trycloudflare.com")
 
+const app = appHands()
+const prefs = useAttentionPrefs()
+
 const hint = computed(() => {
+  if (app) return t(why.value === "denied" ? "settings.push.appDenied" : "settings.push.appHint")
   if (why.value) return t(`settings.push.why.${why.value}`)
   return t(isPassing ? "settings.push.passing" : "settings.push.hint")
 })
@@ -78,6 +96,17 @@ async function turn(on) {
   didTry.value = false
   why.value = whyNoPush()
 }
+
+/** Android asks only once; from then on its own settings have the switch, and it opens them. */
+async function allowAgain() {
+  await props.allow()
+  why.value = whyNoPush()
+}
+
+/** The user comes back from those settings. */
+const lookAgain = () => (why.value = whyNoPush())
+onMounted(() => app && window.addEventListener("focus", lookAgain))
+onBeforeUnmount(() => window.removeEventListener("focus", lookAgain))
 
 async function tryIt() {
   trying.value = true

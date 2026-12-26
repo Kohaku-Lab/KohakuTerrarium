@@ -34,8 +34,8 @@ def _turn(state: str, ended: str = LATER, **more) -> dict:
     [
         (_turn("completed"), ASKED, "", "completed"),
         (_turn("failed"), ASKED, "", "failed"),
-        # It goes on, or was never asked for by a person.
-        (_turn("running", ""), ASKED, "", None),
+        # It runs, waits, or was never asked for by a person.
+        (_turn("running", ""), ASKED, "", "running"),
         (_turn("waiting", ""), ASKED, "", None),
         (_turn("completed"), None, "", None),
         # The end is that of an older turn; the new one has only just begun.
@@ -203,3 +203,51 @@ def test_a_notification_says_the_words_of_an_answer_without_its_marks():
     answer = "## Plan\n\n| Line | Stops |\n|---|---|\n| **North** | 6 |"
     text = opening(item, _device(words, preview=True), answer).decode()
     assert "Plan the line · ann: Plan Line Stops North 6" in text
+
+
+def _asked(**given) -> dict:
+    one = {"id": "q_0a1b2c-1", "creature": "ann", "text": "Which colour?", **given}
+    row = _row(questions=[one])
+    (item,) = read_items([row], {}).items.values()
+    return item
+
+
+def _message(item, **wants) -> dict:
+    device = _device({"allowTool": "Allow {tool}?"}, answers=True, **wants)
+    packed = opening(item, device)
+    # What a push service takes, less the seal.
+    assert len(packed) <= 3993
+    return json.loads(packed)
+
+
+def test_a_question_comes_with_its_options_and_where_the_answer_goes():
+    long = [{"id": str(n), "label": "\u8272" * 80} for n in range(1, 31)]
+    item = _asked(text="\u8272" * 400, choices=long)
+    message = _message(item, preview=True)
+    options, ask = message["ask"]["options"], message["ask"]
+    assert ask["to"] == "api/sessions/saved/questions/q_0a1b2c-1/answer"
+    assert ask["more"] and 5 < len(options) < 30 and options[0][0] == "1"
+    few = _message(_asked(choices=[{"id": "1", "label": "Blue"}]), preview=True)
+    assert few["ask"]["options"] == [["1", "Blue"]] and "more" not in few["ask"]
+    # A device that shows no words cannot offer them as buttons.
+    assert "says" not in _message(item) and "ask" not in _message(item)
+    # A browser gets the message it knows.
+    assert "ask" not in json.loads(opening(item, _device({}, preview=True)))
+
+
+@pytest.mark.parametrize("given", [{"tool": "bash"}, {}])
+def test_what_is_decided_in_kt_has_no_answer_on_a_notification(given):
+    assert "ask" not in _message(_asked(**given), preview=True)
+
+
+def test_the_end_of_a_turn_takes_the_place_of_that_it_runs():
+    def told(turn):
+        row = _row(turn=turn, asked_at=ASKED)
+        (item,) = read_items([row], {}).items.values()
+        return item, _message(item)
+
+    (runs, before), (ended, after) = told(_turn("running", "")), told(
+        _turn("completed")
+    )
+    assert runs.id != ended.id and before["tag"] == after["tag"]
+    assert before["at"] == datetime.fromisoformat(ASKED).timestamp()

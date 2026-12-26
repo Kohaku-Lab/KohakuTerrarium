@@ -27,6 +27,39 @@ export function appPlace() {
   }
 }
 
+/** Whether the app hands this page the rest of the phone, see `hand`; one of before does not. */
+export const appHands = () => typeof bridge()?.hand === "function"
+
+/**
+ * Ask the app for something of the phone (`AtHand.java` has the list): what it answers at
+ * once. What takes longer it tells with an event, see `onHand`.
+ */
+export function hand(what, values = {}) {
+  if (!appHands()) return {}
+  try {
+    return JSON.parse(bridge().hand(what, JSON.stringify(values))) || {}
+  } catch {
+    return {}
+  }
+}
+
+/** Call `heard(detail)` each time the app tells of `what`. Returns the end of it. */
+export function onHand(what, heard) {
+  const listen = ({ detail }) => detail?.what === what && heard(detail.detail || {})
+  window.addEventListener("kt-hand", listen)
+  return () => window.removeEventListener("kt-hand", listen)
+}
+
+/** Ask for `what` and wait for the event `answer`. */
+export const handAndHear = (what, values, answer) =>
+  new Promise((resolve) => {
+    const stop = onHand(answer, (detail) => {
+      stop()
+      resolve(detail)
+    })
+    hand(what, values)
+  })
+
 /** Whether KT and its creatures run on this very phone. */
 export const onThisPhone = () => inPhoneApp() && appPlace().phone === window.location.origin
 

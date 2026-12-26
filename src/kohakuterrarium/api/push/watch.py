@@ -16,6 +16,7 @@ from kohakuterrarium.api.push.items import (
     STOPPED_BY_USER,
     TOLD,
     WAITS,
+    WORKS,
     Item,
     Read,
     end_id,
@@ -53,8 +54,18 @@ SETTLE_SECONDS = 2.0
 # What only a file says may run in another server, which has so long to tell it first.
 OTHERS_SECONDS = 5.0
 _ANSWER_SECONDS = 5.0
+# So long a turn runs before a device is told that it does.
+WORKS_SECONDS = 20.0
 # By which switch of a device each kind goes.
-_WANTS = {WAITS: "waiting", ENDED: "ended", TOLD: "told", GIVEN: "given"}
+_WANTS = {
+    WAITS: "waiting",
+    ENDED: "ended",
+    TOLD: "told",
+    GIVEN: "given",
+    WORKS: "works",
+}
+# What does not end by being seen.
+_STAND = (WAITS, WORKS)
 # After these many seconds a message that did not go out is tried again.
 AGAIN_SECONDS = (5, 30, 120, 600)
 
@@ -287,14 +298,23 @@ class AccountWatch:
         return self._is_new or item.id in self._old
 
     def _note_seen(self, others: _Others) -> None:
-        """What asks nothing is over once somebody has its session before them."""
+        """What is news is over once somebody has its session before them.
+
+        That a turn runs is told a device again each time its page is left.
+        """
         for id, (_, theirs) in others.items():
             if id not in self._known and theirs.told and not theirs.over:
-                if theirs.item.kind != WAITS and self._is_read(theirs.item):
+                if theirs.item.kind not in _STAND and self._is_read(theirs.item):
                     self._known[id] = replace(theirs, told=[*theirs.told])
+        front = self._in_front()
         for known in self._known.values():
-            if known.item.kind != WAITS and self._is_read(known.item):
+            if known.item.kind == WORKS:
+                known.told = [id for id in known.told if id not in front]
+            elif known.item.kind != WAITS and self._is_read(known.item):
                 known.over = True
+
+    def _in_front(self) -> set[str]:
+        return {here.device for here in self._push.pages.now(self.user) if here.front}
 
     def _is_read(self, item: Item) -> bool:
         return any(here.is_read(item.names) for here in self._push.pages.now(self.user))
@@ -344,16 +364,18 @@ class AccountWatch:
     ) -> float:
         """Tell those devices that do not know yet; in how many seconds to look again."""
         due: list[tuple[Known, list[PushDevice]]] = []
-        wait = BEAT_SECONDS
+        wait, front = BEAT_SECONDS, self._in_front()
         for known in self._known.values():
             who = [device for device in devices if self._is_news(known, device)]
+            if known.item.kind == WORKS:
+                who = [device for device in who if device.id not in front]
             if known.over or known.item.id not in read.items or not who:
                 continue
             rests, needed = now - known.since, 0.0
             if not known.item.here:
                 needed = OTHERS_SECONDS
             elif known.item.kind != WAITS:
-                needed = SETTLE_SECONDS
+                needed = WORKS_SECONDS if known.item.kind == WORKS else SETTLE_SECONDS
             if rests < needed:
                 wait = min(wait, needed - rests)
             else:
@@ -364,25 +386,29 @@ class AccountWatch:
         for known, who in due:
             item = known.item
             at_it = any(here.is_read(item.names) for here in pages)
-            if at_it and item.kind != WAITS:
+            if at_it and item.kind not in _STAND:
                 known.over = True
                 continue
             in_front = {here.device for here in pages if here.front}
-            known.seen += [device.id for device in who if device.id in in_front]
+            if item.kind != WORKS:
+                known.seen += [device.id for device in who if device.id in in_front]
             # Somebody has the question before them; they may still leave without an answer.
-            others = [d for d in who if d.id not in in_front and not at_it]
+            held = at_it and item.kind == WAITS
+            others = [d for d in who if d.id not in in_front and not held]
             said = await self._said(service, item, others)
             for device in others:
                 known.told.append(device.id)
                 away = self._push.is_of_another(device)
                 text = opening(item, device, said, away=away)
-                self._send(item.id, device, text, urgent=True)
+                self._send(item.id, device, text, urgent=item.kind != WORKS)
         return wait
 
     @staticmethod
     def _is_news(known: Known, device: PushDevice) -> bool:
-        # A device of before does not say whether it wants what is new since.
-        wanted = device.wants.get(_WANTS[known.item.kind], True)
+        # A device of before does not say whether it wants what is new since; a browser
+        # rings for every message, so that a turn runs is told only who asks for it.
+        kind = known.item.kind
+        wanted = device.wants.get(_WANTS[kind], kind != WORKS)
         knows = device.id in known.told or device.id in known.seen
         return wanted and not knows and device.since <= known.since
 

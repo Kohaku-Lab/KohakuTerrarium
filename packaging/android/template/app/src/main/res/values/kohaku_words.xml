@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the app itself says: while it has no page to show, of a file it saves, and in its notification. -->
+<!-- What the app itself says: while it has no page to show, of a file it saves, in notifications and on the home screen. -->
 <resources>
     <string name="host_starting">Starting KohakuTerrarium…</string>
     <string name="host_late">Starting KohakuTerrarium… This takes longer than usual.</string>
@@ -14,4 +14,29 @@
     <string name="note_kind_about">Shown as long as it works in the background.</string>
     <string name="note_running">Runs on this phone. Tap to open.</string>
     <string name="note_saving">Saving your sessions, then it stops by itself.</string>
+    <string name="kind_asks">Questions for you</string>
+    <string name="kind_news">What is finished or was found</string>
+    <string name="kind_works">Work that goes on</string>
+    <string name="hidden_asks">KohakuTerrarium asks you something</string>
+    <string name="hidden_news">News from KohakuTerrarium</string>
+    <string name="you">You</string>
+    <string name="answer_write">Answer</string>
+    <string name="answer_label">Your answer</string>
+    <string name="answer_number">A number or your own words</string>
+    <string name="answer_sending">Sending…</string>
+    <string name="answer_given">Sent</string>
+    <string name="answer_held">%1$s gets it when it is back</string>
+    <string name="answer_open">Open KohakuTerrarium to go on</string>
+    <string name="answer_waits">Is sent as soon as your computer can be reached</string>
+    <string name="answer_over">Answered already. Yours was not used.</string>
+    <string name="computer_gone">This computer was removed from the app</string>
+    <string name="glance_none">Open KohakuTerrarium once, then this shows what waits for you</string>
+    <string name="glance_quiet">Nothing waits for you</string>
+    <string name="glance_waits">%1$s waits for you</string>
+    <string name="glance_works">%1$s is working</string>
+    <string name="glance_told">%1$s found something</string>
+    <string name="glance_tool">Wants to use %1$s</string>
+    <string name="tile">Write to KT</string>
+    <string name="give_to_kt">Give to KohakuTerrarium</string>
+    <string name="widget_about">Who waits for you and what goes on</string>
 </resources>

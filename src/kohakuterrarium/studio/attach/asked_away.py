@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.modules.output.questions.model import NO, split_version_id
+from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
@@ -120,17 +121,17 @@ async def find_asked_away(service: Any, question: str) -> AskedAway | None:
     return next((one for one in asked if one.question["id"] == question), None)
 
 
-async def decline_away(
-    service: Any, asked: AskedAway, authority: CommandAuthority
+async def answer_away(
+    service: Any, asked: AskedAway, authority: CommandAuthority, reply: UIReply
 ) -> None:
-    """Hold the user's "no, or not now" for the machine of the creature that asked."""
+    """Hold the user's answer for the machine of the creature that asked."""
     place = ChatPlace(asked.graph_id, asked.creature_id, asked.creature)
     said = {
         "type": "widget_msg",
         "target": asked.creature,
         "event_id": asked.question["id"],
-        "name": NO,
-        "data": {},
+        "name": reply.action_id,
+        "data": reply.values,
         "origin": "renderer",
     }
     frame = answers_alone([confirmed_as(said)], asked.creature)
@@ -204,7 +205,7 @@ def _calls(store: SessionStore, name: str) -> list[dict[str, Any]]:
 __all__ = [
     "AskedAway",
     "asked_away",
-    "decline_away",
+    "answer_away",
     "find_asked_away",
     "graphs_away",
 ]

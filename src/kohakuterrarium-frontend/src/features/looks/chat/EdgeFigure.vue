@@ -1,6 +1,6 @@
 <template>
   <div ref="edge" class="edge-figure" :class="{ 'is-carried': carried, 'is-put': !slides }" :style="{ ...ground, height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
-    <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ left: `${x}px`, width: `${size}px`, height: `${size}px` }">
+    <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ left: `${x}px`, width: `${size}px`, height: `${size}px`, rotate: lean ? `${lean}deg` : null }">
       <ActingFigure ref="figure" :look="look" :situation="situation" :stopped="stopped" :holds="holds" :rests="!up" :size="size" :free="MARGIN" @greeted="$emit('greeted')" />
     </span>
     <HelperAnimals v-if="up && animals" class="edge-figure__helpers" :style="animalsLeft ? { right: `${wide - x + BESIDE}px` } : { left: `${x + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
@@ -20,6 +20,7 @@ import { useFigureMenu } from "@/features/looks/chat/figureMenu"
 import { MARGIN, groundOf } from "@/features/looks/chat/ground"
 import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 import { chatPlace, chatSize } from "@/features/looks/store/shown"
+import { useTilt } from "@/features/looks/play/tilt"
 import { rowHeight, rowWidth } from "@/features/looks/helpers/animals"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -99,6 +100,8 @@ const further = ref(false)
 const clear = ref(false)
 const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || ((!further.value || clear.value) && !covers.value && !low.value)))
 const up = computed(() => !!carried.value || hasRoom.value)
+// In the app of a phone she feels how it is held.
+const lean = useTilt(() => up.value && !carried.value)
 // Whether she was on the page in a frame yet.
 let drawn = false
 onMounted(() => requestAnimationFrame(() => (drawn = true)))
