@@ -181,7 +181,7 @@ src/kohakuterrarium-frontend/src/
 - 触控布局不等于用手指。用户在哪里都可以选它（`tablet`：640 px 起两栏，各 320；`compact`：一律一栏）。空间看 `columns`，可以点的东西要多大看 `pointer: coarse`。手指长按或下拉能做的事，鼠标也要能做：右键，或者一个按钮。
 - 写给生物的输入框，按键一律交给 `platform/keyboard/send/useSendKey.js` 的 `isSendKey(event)`，不要自己判断 Enter。按键来自实体键盘还是屏幕键盘由 `realKeyboard.js` 判断：Android 看事件有没有 `code`，其他系统看屏幕键盘占了多少高度，以及按键按住多久。布局和这件事无关。
 - 手机放到 2 倍时只剩大约 190 px。行在那里会换行，底部那一栏则去掉名称，让所有按钮都看得到（`useWordsFit`）。
-- 输入框下面那一排，模型名称最后才截断：放不下时依次去掉模型的选项、其他按钮的文字、供应商（`useGiveWay`）。
+- 输入框下面那一排，模型名称最后才截断：放不下时依次去掉模型的选项、其他按钮的文字、供应商（`useGiveWay`）。栏位窄的时候，这一排会移到其他按钮上面，按钮越多就越早移。名称还是放不下，就只留完整的词，例如“…sonnet-5.6”（`features/models/named/shortName.js`）。
 
 ## 页面的对齐线
 

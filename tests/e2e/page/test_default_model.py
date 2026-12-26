@@ -31,8 +31,10 @@ EFFORTS = {
 OPTIONS_SHOWN = """(pill) => [...pill.querySelectorAll('.model-pill-options, .model-pill-options-short')]
     .filter((one) => one.getClientRects().length)
     .map((one) => one.textContent.trim()).join()"""
-NAME_CUT = """(pill) => [...pill.querySelectorAll('[data-test=model-pill-name] span')]
-    .some((one) => one.scrollWidth > one.clientWidth)"""
+TO_WIDTH = "(e, width) => Object.assign(e.style, {flex: 'none', width})"
+# What the button shows of the model's name.
+NAME_SHOWN = """(pill) => { const name = pill.querySelector('[data-test=model-pill-name]');
+    return name.dataset.short || name.textContent }"""
 
 
 def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, browser):
@@ -78,7 +80,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             "base_url": provider.base_url,
         }
         server.post("/api/settings/backends", backend)
-        for name in ("think", "small"):
+        for name in ("claude-think-5.6", "small"):
             model = {
                 "name": name,
                 "model": f"acme-{name}",
@@ -87,7 +89,9 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
                 "variation_groups": {"reasoning": EFFORTS},
             }
             server.post("/api/settings/profiles", model)
-        said = kt.run("model", "default", "acme/think@reasoning=high,context=64000")
+        said = kt.run(
+            "model", "default", "acme/claude-think-5.6@reasoning=high,context=64000"
+        )
         assert said.returncode == 0, said.stdout + said.stderr
         starts_with("high", 64_000)
 
@@ -100,7 +104,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         chosen.click()
         menu = choose("low", "32k")
         menu.get_by_role("button", name="Use this model").click()
-        is_default("acme/think@context=32k,reasoning=low")
+        is_default("acme/claude-think-5.6@context=32k,reasoning=low")
         starts_with("low", 32_000)
 
         # The model menu of a session keeps its choice for new ones where it is asked to.
@@ -110,29 +114,33 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         page.locator("[data-test=v2-composer-model] .model-pill").click(timeout=SHOWN)
         choose("medium").get_by_role("button", name="Switch", exact=True).click()
         menu.wait_for(state="hidden", timeout=SHOWN)
-        is_default("acme/think@context=32k,reasoning=low")
+        is_default("acme/claude-think-5.6@context=32k,reasoning=low")
         # In a narrow row first the titles of the options give way, then the options; the name of the model does not.
         pill = page.locator("[data-test=v2-composer-model] .model-pill")
+        column = page.locator("[data-test=v2-chat-column-host]:visible")
         for width, options in (
-            (760, "Reasoning medium · Context 32k"),
-            (700, "medium · 32k"),
+            (850, "Reasoning medium · Context 32k"),
+            (790, "medium · 32k"),
             (250, ""),
         ):
-            page.locator("[data-test=v2-chat-column-host]:visible").evaluate(
-                "(e, width) => Object.assign(e.style, {flex: 'none', width})",
-                f"{width}px",
-            )
+            column.evaluate(TO_WIDTH, f"{width}px")
             wait_until_sync(
                 lambda: pill.evaluate(OPTIONS_SHOWN) == options,
                 what=f"{options or 'no options'} at {width}",
             )
-            assert not pill.evaluate(NAME_CUT)
+            shown = pill.evaluate(NAME_SHOWN)
+            assert shown == "claude-think-5.6" or (width == 250 and "5.6" in shown)
+        # At no width between them the name is cut to a piece that says nothing.
+        for width in range(620, 310, -10):
+            column.evaluate(TO_WIDTH, f"{width}px")
+            page.wait_for_timeout(60)
+            assert "think-5.6" in pill.evaluate(NAME_SHOWN), width
         page.locator("[data-test=v2-composer-model] .model-pill").click()
         for_new = menu.locator("[data-test=model-for-new]").get_by_role("checkbox")
         expect(for_new).not_to_be_checked()
         menu.locator("[data-test=model-for-new]").click()
         menu.get_by_role("button", name="Save", exact=True).click()
-        is_default("acme/think@context=32k,reasoning=medium")
+        is_default("acme/claude-think-5.6@context=32k,reasoning=medium")
         starts_with("medium", 32_000)
         # Opened again it tells the truth, also of another choice; a press says why it stays.
         menu.wait_for(state="hidden", timeout=SHOWN)
@@ -145,7 +153,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         expect(for_new).not_to_be_checked()
         menu.get_by_role("button", name="Cancel", exact=True).click()
         menu.wait_for(state="hidden", timeout=SHOWN)
-        is_default("acme/think@context=32k,reasoning=medium")
+        is_default("acme/claude-think-5.6@context=32k,reasoning=medium")
 
         # Written by hand: the short form is read in full, a wrong option is told.
         file = kt.home / "kt" / "llm_profiles.yaml"
@@ -154,7 +162,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
             lines = file.read_text(encoding="utf-8").splitlines()
             lines = [
                 (
-                    f"default_model: acme/think@{options}"
+                    f"default_model: acme/claude-think-5.6@{options}"
                     if line.startswith("default_model:")
                     else line
                 )
@@ -173,7 +181,7 @@ def test_new_sessions_start_with_the_chosen_model_and_its_options(tmp_path, brow
         assert server.http.post("/api/sessions/active/agents", json=body).is_error
         chosen.click()
         choose("low").get_by_role("button", name="Use this model").click()
-        is_default("acme/think@reasoning=low")
+        is_default("acme/claude-think-5.6@reasoning=low")
         gone.wait_for(state="hidden", timeout=SHOWN)
         starts_with("low", 128_000)
 

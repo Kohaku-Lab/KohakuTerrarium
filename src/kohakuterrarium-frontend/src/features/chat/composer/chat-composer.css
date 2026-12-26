@@ -150,17 +150,52 @@
   }
 }
 
-/* In a narrow column the toolbar has a row of its own between the text and the buttons. */
-@container (max-width: 28rem) {
-  .kt-chat-composer__shell.is-stacked.is-desktop textarea {
-    order: -2;
+/* In a narrow column the toolbar has a row of its own between the text and the buttons: the
+ * earlier, the more buttons it has, so that a name in it keeps its room. */
+@container (max-width: 32rem) {
+  .kt-chat-composer__shell.is-stacked.is-desktop {
+    textarea {
+      order: -2;
+    }
+    > .kt-chat-composer__toolbar {
+      order: -1;
+      flex-basis: 100%;
+    }
+    > .kt-chat-composer__action--image {
+      margin-right: auto;
+    }
   }
-  .is-desktop > .kt-chat-composer__toolbar {
-    order: -1;
-    flex-basis: 100%;
+}
+@container (max-width: 34.5rem) {
+  .kt-chat-composer__shell.is-stacked.is-desktop:has(
+      > .kt-chat-composer__toolbar > button:nth-of-type(5)
+    ) {
+    textarea {
+      order: -2;
+    }
+    > .kt-chat-composer__toolbar {
+      order: -1;
+      flex-basis: 100%;
+    }
+    > .kt-chat-composer__action--image {
+      margin-right: auto;
+    }
   }
-  .is-desktop > .kt-chat-composer__action--image {
-    margin-right: auto;
+}
+@container (max-width: 37rem) {
+  .kt-chat-composer__shell.is-stacked.is-desktop:has(
+      > .kt-chat-composer__toolbar > button:nth-of-type(6)
+    ) {
+    textarea {
+      order: -2;
+    }
+    > .kt-chat-composer__toolbar {
+      order: -1;
+      flex-basis: 100%;
+    }
+    > .kt-chat-composer__action--image {
+      margin-right: auto;
+    }
   }
 }
 
