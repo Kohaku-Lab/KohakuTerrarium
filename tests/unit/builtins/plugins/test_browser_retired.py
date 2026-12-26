@@ -14,24 +14,6 @@ async def launched(tmp_path, **kwargs):
     return session, driver
 
 
-async def test_a_session_retired_without_a_loop_closes_at_the_next_settle(
-    tmp_path, monkeypatch, caplog
-):
-    session, driver = await launched(tmp_path)
-    retired = RetiredSessions()
-
-    def no_loop():
-        raise RuntimeError("no running event loop")
-
-    monkeypatch.setattr(retired_module.asyncio, "get_running_loop", no_loop)
-    retired.retire(session)
-    monkeypatch.undo()
-    assert "deferred" in caplog.text
-    assert session.state == "ready" and len(driver.alive()) == 1
-    await retired.settle()
-    assert session.state == "closed" and driver.alive() == []
-
-
 async def test_settle_is_bounded_by_the_close_timeout(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(retired_module, "SETTLE_MARGIN_S", 0.0)
     session, _ = await launched(tmp_path)

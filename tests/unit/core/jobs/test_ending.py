@@ -126,6 +126,7 @@ def test_a_failed_edit_still_shows_the_change_and_only_what_may_be_kept():
             error="half done",
             metadata={
                 "change": {"added": 1},
+                "canvas_preview": {"kind": "image"},
                 "secret": "no",
                 "session_metadata": {"backend": "one"},
             },
@@ -135,6 +136,7 @@ def test_a_failed_edit_still_shows_the_change_and_only_what_may_be_kept():
     assert data["change"] == {"added": 1}
     assert data["tool_metadata"] == {"backend": "one"}
     assert "secret" not in repr(data)
+    assert "canvas_preview" not in data, "a picture that was not made"
 
 
 def test_the_answer_of_a_sub_agent_is_kept_whole():

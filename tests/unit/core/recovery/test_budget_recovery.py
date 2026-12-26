@@ -163,9 +163,9 @@ def test_context_repair_strips_newest_media_and_keeps_every_identity():
 def test_context_repair_that_changes_nothing_leaves_the_conversation():
     conv = _media_conversation()
     assert apply_context_repair(conv, ContextRepair("strip_media", "all", "x")) == 2
-    stripped = conv._messages
+    stripped = conv.snapshot_messages()
     assert apply_context_repair(conv, ContextRepair("strip_media", "all", "x")) == 0
-    assert conv._messages is stripped
+    assert conv.snapshot_messages() == stripped
 
 
 def test_attached_hooks_route_drop_and_repair_to_the_agent_controller():

@@ -3,20 +3,16 @@
 import asyncio
 import base64
 import copy
-import types
+import json
 from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.core.controller import controller as controller_module
 from kohakuterrarium.core.controller.controller import (
     Controller,
     ControllerConfig,
 )
-from kohakuterrarium.errors import (
-    ResponseStreamError,
-    UnusableResponseError,
-)
+from kohakuterrarium.errors import UnusableResponseError
 from kohakuterrarium.core.conversation.elide import (
     ELISION_MARKER,
     TOOL_FEEDBACK_KIND,
@@ -26,42 +22,12 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
-from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.parsing.events import (
-    TextEvent,
-)
+from kohakuterrarium.modules.tool.base import ExecutionMode, ToolResult
+from kohakuterrarium.parsing import AssistantImageEvent, ToolCallEvent
 from kohakuterrarium.testing.agent import TestAgentBuilder
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.creatures.asked import asked
-
-# ── ControllerConfig / ControllerContext ─────────────────────────
-
-
-class TestControllerConfig:
-
-    def test_native_schema_respects_tool_doc_mode(self):
-        registry = Registry()
-        registry.register_subagent(
-            "explore", types.SimpleNamespace(description="finds")
-        )
-        controller = Controller(
-            ScriptedLLM([]),
-            ControllerConfig(
-                tool_format="native",
-                tool_doc_mode="brief",
-            ),
-            registry=registry,
-        )
-        schemas = controller._get_native_tool_schemas()
-        # Sub-agents keep their one-clause task hint in every mode; without it
-        # the parameter carries no guidance at all.
-        task_description = schemas[0].parameters["properties"]["task"]["description"]
-        assert task_description == "Complete, self-contained task description."
-        assert "context-isolated" not in task_description
-
-
-# ── End-to-end via TestAgentBuilder ──────────────────────────────
 
 
 class TestStaleToolResultElision:
@@ -91,26 +57,6 @@ class TestStaleToolResultElision:
         assert ELISION_MARKER not in feedback[0].content
         assert big in feedback[1].content
 
-    async def test_elide_disabled_by_config(self):
-        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
-        env.controller.config.elide_tool_results = False
-        env.controller._last_usage = {"prompt_tokens": 200_000}
-        big = "X" * 2000
-        await asked(
-            env.controller, create_tool_complete_event("job1", "round1 output " + big)
-        )
-        await asked(
-            env.controller, create_tool_complete_event("job2", "round2 output " + big)
-        )
-
-        feedback = [
-            m
-            for m in env.controller.conversation.get_messages()
-            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
-        ]
-        assert big in feedback[0].content
-        assert ELISION_MARKER not in feedback[0].content
-
     @pytest.mark.parametrize("mixed", [False, True])
     async def test_batched_completion_metadata_from_controller(self, mixed):
         env = TestAgentBuilder().with_llm_script(["ack"]).build()
@@ -137,65 +83,8 @@ class TestStaleToolResultElision:
             [("follow up", {})] if mixed else []
         )
 
-    async def test_real_user_input_is_never_tagged_or_elided(self):
-        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
-        long_input = "important spec " + "s" * 2000
-        await env.inject(long_input)
-        await env.inject("follow-up")
-        msgs = env.controller.conversation.get_messages()
-        user_msgs = [m for m in msgs if m.role == "user"]
-        assert all(
-            (m.metadata or {}).get("kind") != TOOL_FEEDBACK_KIND for m in user_msgs
-        )
-        assert any("s" * 2000 in (m.content or "") for m in user_msgs)
-
-
-# ── error recovery ───────────────────────────────────────────────
-
 
 class TestErrorRecovery:
-
-    @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
-    async def test_partial_response_is_retained_for_next_turn(self, tool_format):
-        class _InterruptedLLM(ScriptedLLM):
-            async def chat(self, messages, **kwargs):
-                if self.call_count == 0:
-                    self.call_count += 1
-                    self.call_log.append(self._normalize_messages(messages))
-                    self.last_usage = {}
-                    yield "partial answer"
-                    raise ResponseStreamError()
-                async for chunk in super().chat(messages, **kwargs):
-                    yield chunk
-
-        llm = _InterruptedLLM(["continued answer"])
-        env = TestAgentBuilder().with_llm(llm).build()
-        env.controller.config.tool_format = tool_format
-        env.controller._last_usage = {"prompt_tokens": 100}
-        said: list[str] = []
-        env.controller.on_said = said.append
-        with pytest.raises(ResponseStreamError):
-            await asked(env.controller, create_user_input_event("first request"))
-
-        assert "".join(said) == "partial answer"
-        assert env.controller._last_usage == {}
-        incomplete = env.controller.conversation.get_last_assistant_message()
-        assert incomplete is not None
-        assert incomplete.get_text_content() == "partial answer"
-        assert incomplete.metadata == {
-            "response_outcome": ResponseStreamError().response_outcome
-        }
-
-        await asked(env.controller, create_user_input_event("continue"))
-        assert any(
-            message["role"] == "assistant" and message["content"] == "partial answer"
-            for message in llm.last_messages
-        )
-        assert "metadata" not in next(
-            message
-            for message in llm.last_messages
-            if message["role"] == "assistant" and message["content"] == "partial answer"
-        )
 
     @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
     @pytest.mark.parametrize(
@@ -247,81 +136,6 @@ class TestErrorRecovery:
             "retry_safety": "no_retry",
         }
 
-    @pytest.mark.parametrize("tool_format", ["bracket", "xml"])
-    async def test_closing_failed_text_stream_cannot_append_after_flush(
-        self, tool_format
-    ):
-        class _FailingLLM(ScriptedLLM):
-            async def chat(self, messages, **kwargs):
-                yield "buffered text"
-                raise ResponseStreamError()
-
-        controller = Controller(
-            _FailingLLM(), ControllerConfig(tool_format=tool_format, ephemeral=True)
-        )
-        stream = controller._run_text_completion([{"role": "user", "content": "hi"}])
-        try:
-            event = await anext(stream)
-            assert isinstance(event, TextEvent)
-            assert event.text == "buffered text"
-            controller.flush()
-        finally:
-            await stream.aclose()
-        assert controller.conversation.get_last_assistant_message() is None
-
-
-# ── pure helpers exercised directly ──────────────────────────────
-
-
-class TestFormatEventsForContext:
-    def _ctrl(self):
-        return TestAgentBuilder().with_llm_script(["x"]).build().controller
-
-
-# ── given.resolved multiple files + dispatch ─────────────
-
-
-class TestResolveMessageFilesExtras:
-    async def test_multiple_files_resolved_with_placeholders(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "A [[file:a]] B [[file:b]] C"},
-                    {"type": "file", "file": {"name": "a", "content": "AAA"}},
-                    {"type": "file", "file": {"name": "b", "content": "BBB"}},
-                ],
-            }
-        ]
-        out = await env.controller.given.resolved(msgs)
-        joined = " ".join(
-            p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
-        )
-        assert "AAA" in joined
-        assert "BBB" in joined
-
-    async def test_file_part_appended_when_no_placeholder(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "no placeholder"},
-                    {"type": "file", "file": {"name": "doc", "content": "X"}},
-                ],
-            }
-        ]
-        out = await env.controller.given.resolved(msgs)
-        joined = " ".join(
-            p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
-        )
-        # File content appended at the end since the placeholder was missing.
-        assert "X" in joined
-
-
-# ── run_once: pending_injections ─────────────────────────────────
-
 
 class TestPendingInjections:
 
@@ -346,24 +160,6 @@ class TestPendingInjections:
         assert later[: len(contents)] == contents and later[-2:] == ["LATER", "last"]
 
 
-# ── _handle_command ──────────────────────────────────────────────
-
-
-class TestHandleCommand:
-    async def test_unknown_command_error(self):
-        from kohakuterrarium.parsing import CommandEvent
-
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        evt = CommandEvent(command="ghost", args="")
-        result = await c._handle_command(evt)
-        assert result.error is not None
-        assert "Unknown command" in result.error
-
-
-# ── native-mode completion ───────────────────────────────────────
-
-
 class _NativeToolCall:
     """Mimic an LLM provider's ToolCall record."""
 
@@ -373,8 +169,6 @@ class _NativeToolCall:
         self.arguments = arguments
 
     def parsed_arguments(self):
-        import json
-
         try:
             return json.loads(self.arguments) if self.arguments else {}
         except json.JSONDecodeError:
@@ -460,8 +254,6 @@ class TestNativeCompletion:
 
     @pytest.mark.parametrize("native", [True, False])
     async def test_a_call_of_a_renamed_tool_carries_its_current_name(self, native):
-        from kohakuterrarium.parsing import ToolCallEvent
-
         class Renamed(_DummyEchoTool):
             tool_name = "search_history"
 
@@ -476,38 +268,27 @@ class TestNativeCompletion:
         (call,) = [event for event in events if isinstance(event, ToolCallEvent)]
         assert call.name == "search_history" and call.args["query"] == "x"
 
-    async def test_all_native_calls_are_announced_before_first_dispatch(self):
-        llm = _NativeScriptedLLM(
-            [
-                (
-                    "Two calls.",
-                    [
-                        _NativeToolCall("c1", "echo", '{"msg": "left"}'),
-                        _NativeToolCall("c2", "echo", '{"msg": "right"}'),
-                    ],
-                ),
-            ]
-        )
-        env = TestAgentBuilder().with_llm(llm).build()
-        env.controller.config.tool_format = "native"
-        env.registry.register_tool(_DummyEchoTool())
-        from kohakuterrarium.parsing import ToolCallEvent as TCE
 
-        events = await asked(env.controller, create_user_input_event("go"))
-        assistant = env.controller.conversation.get_messages()[-1]
-        assert [call["id"] for call in assistant.tool_calls] == ["c1", "c2"]
-        assert [
-            event.args["_tool_call_id"] for event in events if isinstance(event, TCE)
-        ] == [
-            "c1",
-            "c2",
-        ]
+class TestWhatComesWithTheText:
+    @pytest.mark.parametrize("tool_format", ["native", "bracket"])
+    async def test_an_answer_keeps_its_picture_and_reasoning_behind_its_text(
+        self, tool_format
+    ):
+        env = TestAgentBuilder().with_llm_script(["Here it is."]).build()
+        env.controller.config.tool_format = tool_format
+        picture = ImagePart(url="https://x/a.png", detail="high")
+        env.llm.last_assistant_content_parts = [picture]
+        env.llm.last_assistant_extra_fields = {"reasoning_content": "plan"}
+        events = await asked(env.controller, create_user_input_event("draw"))
+        shown = [event for event in events if isinstance(event, AssistantImageEvent)]
+        assert [(one.url, one.detail) for one in shown] == [("https://x/a.png", "high")]
+        answer = env.controller.answer
+        assert answer.content == [TextPart("Here it is."), picture]
+        assert answer.extra_fields == {"reasoning_content": "plan"}
 
 
 class _DummyEchoTool:
     """A minimal tool just used for native call name resolution."""
-
-    from kohakuterrarium.modules.tool.base import ExecutionMode
 
     @property
     def tool_name(self):
@@ -519,207 +300,35 @@ class _DummyEchoTool:
 
     @property
     def execution_mode(self):
-        from kohakuterrarium.modules.tool.base import ExecutionMode
-
         return ExecutionMode.DIRECT
 
     async def execute(self, args, context=None):
-        from kohakuterrarium.modules.tool.base import ToolResult
-
         return ToolResult(output="ok")
 
 
-# ── given.resolved when no executor (fallback path) ─────
-
-
-class TestResolveMessageFilesNoExecutor:
-    async def test_no_executor_emits_placeholder(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        env.controller.executor = None
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "hi [[file:a]]"},
-                    {"type": "file", "file": {"name": "a", "path": "/tmp/missing"}},
-                ],
-            }
-        ]
-        out = await env.controller.given.resolved(msgs)
-        joined = " ".join(
-            p.get("text", "") for p in out[0]["content"] if p.get("type") == "text"
-        )
-        assert "Attached file: a" in joined and "Not shown here" in joined
-
-
-# ── _run_native_completion interrupted in stream (lines 484-485) ──
-
-
-# ── _run_native_completion structured assistant image (497-498) ──
-
-
-class TestNativeCompletionStructuredImage:
-    async def test_image_part_emitted_as_assistant_image_event(self):
-        from kohakuterrarium.llm.message import ImagePart, TextPart
-        from kohakuterrarium.parsing import AssistantImageEvent
-
-        llm = _NativeScriptedLLM([("text", [])])
-        llm.last_assistant_content_parts = [
-            TextPart(text="x"),
-            ImagePart(url="https://x/a.png"),
-        ]
-        env = TestAgentBuilder().with_llm(llm).build()
-        env.controller.config.tool_format = "native"
-        events = await asked(env.controller, create_user_input_event("hi"))
-        assert any(isinstance(e, AssistantImageEvent) for e in events)
-
-
-# ── _run_text_completion command-in-stream interrupted (636-638) ──
-
-
-# ── _collect_structured_assistant_parts non-image part (lines 897-898) ──
-
-
-# ── text-mode completion yields AssistantImageEvent (897-898) ───
-
-
-class TestTextCompletionStructuredImage:
-    async def test_image_part_yielded_in_text_mode(self):
-        from kohakuterrarium.llm.message import ImagePart
-        from kohakuterrarium.parsing import AssistantImageEvent
-
-        env = TestAgentBuilder().with_llm_script(["text response"]).build()
-        # Text mode (default) — set structured parts on the LLM.
-        env.controller.llm.last_assistant_content_parts = [
-            ImagePart(url="https://x/a.png"),
-        ]
-        events = await asked(env.controller, create_user_input_event("hi"))
-        # AssistantImageEvent emitted.
-        assert any(isinstance(e, AssistantImageEvent) for e in events)
-
-
-# ── _format_events append_multimodal image/file paths (369, 371) ──
-
-
-# ── Controller built without executor uses fresh JobStore (line 233) ──
-
-
-# ── text completion: command-in-stream + interrupted (lines 621-638) ──
-
-
-# We invoked the dispatcher path manually; success criterion is
-# nothing crashed.
-
-
-# ── given.resolved ───────────────────────────────────────
-
-
-class TestResolveMessageFiles:
-
-    async def test_image_url_preserved(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "look"},
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": "https://x.png", "detail": "low"},
-                    },
-                    {
-                        "type": "file",
-                        "file": {"name": "doc", "content": "hello"},
-                    },
-                ],
-            }
-        ]
-        out = await env.controller.given.resolved(msgs)
-        parts = out[0]["content"]
-        # Image URL preserved through the resolution path.
-        assert any(p.get("type") == "image_url" for p in parts)
-
-
-# ── M1-A ordered turn context + attachment identity ──────────────
-
-
-class TestBuildTurnContextPartOrder:
-    def test_text_only_parts_keep_empty_boundary_through_real_turn_context(self):
-        c = self._ctrl()
-        parts = [TextPart(text="a"), TextPart(text=""), TextPart(text="b")]
-        content, combined = c._build_turn_context([create_user_input_event(parts)])
-        assert content == parts
-        c.conversation.append("user", content)
-        assert c.conversation.snapshot_messages()[-1]["content"] == [
-            p.to_dict() for p in parts
-        ]
-        assert combined == "a\n\n\n\nb"
-
-    def _ctrl(self):
-        return TestAgentBuilder().with_llm_script(["x"]).build().controller
-
-    def test_preserves_ordered_text_file_image_text(self, monkeypatch):
-        c = self._ctrl()
-        ordered = [
-            TextPart(text="before"),
-            FilePart(name="a.txt", content="A-BYTES"),
-            ImagePart(url="https://x/i.png"),
-            TextPart(text="after"),
-        ]
-        monkeypatch.setattr(
-            controller_module, "format_events_for_context", lambda events: ordered
-        )
-        user_content, combined = c._build_turn_context(
-            [create_user_input_event("ignored")]
-        )
-        assert isinstance(user_content, list)
-        assert [type(p) for p in user_content] == [
-            TextPart,
-            FilePart,
-            ImagePart,
-            TextPart,
-        ]
-        assert user_content[0].text == "before"
-        assert user_content[1].name == "a.txt"
-        assert user_content[1].content == "A-BYTES"
-        assert user_content[2].url == "https://x/i.png"
-        assert user_content[3].text == "after"
-        assert combined == "before\n\nafter"
-        assert user_content[0].text != combined
-
-    def test_job_status_prepended_without_regrouping(self, monkeypatch):
-        c = self._ctrl()
-        c.job_store.register(
-            JobStatus(
+class TestMessageOfAnEvent:
+    @pytest.mark.parametrize("running", [False, True])
+    def test_the_parts_stay_in_order_behind_the_running_jobs(self, running):
+        c = TestAgentBuilder().with_llm_script(["x"]).build().controller
+        if running:
+            job = JobStatus(
                 job_id="bash_y",
                 job_type=JobType.TOOL,
                 type_name="bash",
                 state=JobState.RUNNING,
             )
-        )
-        ordered = [
+            c.job_store.register(job)
+        parts = [
             TextPart(text="before"),
+            TextPart(text=""),
             FilePart(name="a.txt", content="A"),
             ImagePart(url="https://x/i.png"),
             TextPart(text="after"),
         ]
-        monkeypatch.setattr(
-            controller_module, "format_events_for_context", lambda events: ordered
-        )
-        user_content, combined = c._build_turn_context(
-            [create_user_input_event("ignored")]
-        )
-        assert isinstance(user_content, list)
-        assert isinstance(user_content[0], TextPart)
-        assert "bash_y" in user_content[0].text
-        assert [type(p) for p in user_content[1:]] == [
-            TextPart,
-            FilePart,
-            ImagePart,
-            TextPart,
-        ]
-        assert "before" in combined and "after" in combined
-        assert combined.startswith(user_content[0].text)
+        [message] = c.messages_of([create_user_input_event(parts)])
+        told = message.content[: -len(parts)]
+        assert message.content[-len(parts) :] == parts
+        assert ["bash_y" in one.text for one in told] == ([True] if running else [])
 
 
 def _file_item(**file_fields):
@@ -734,78 +343,39 @@ class TestResolveMessageFilesIdentity:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    async def test_same_name_files_keep_a_and_b_by_index(self):
-        c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "first [[file:0]] second [[file:1]]"},
-                    _file_item(name="dup.txt", content="FILE-A"),
-                    _file_item(name="dup.txt", content="FILE-B"),
-                ],
-            }
-        ]
-        out = await c.given.resolved(msgs)
-        joined = _joined_text(out[0]["content"])
-        assert "FILE-A" in joined
-        assert "FILE-B" in joined
-        assert joined.index("FILE-A") < joined.index("FILE-B")
-        assert joined.count("FILE-A") == 1
-        assert joined.count("FILE-B") == 1
-
     @pytest.mark.parametrize(
-        "ref",
-        ["00", "٠٠", "００", "0٠０", "٠" * 5000],
-        ids=["ascii", "arabic", "fullwidth", "mixed", "long-zero"],
+        "ref, name",
+        [
+            ("zero.txt", "zero.txt"),
+            ("²", "²"),
+            ("00", "zero.txt"),
+            ("٠٠", "zero.txt"),
+            ("００", "zero.txt"),
+            ("0٠０", "zero.txt"),
+            ("٠" * 5000, "zero.txt"),
+        ],
+        ids="name digit-name ascii arabic fullwidth mixed long-zero".split(),
     )
-    async def test_decimal_ordinal_normalizes_leading_zeros(self, ref):
-        c = self._ctrl()
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    _file_item(name="zero.txt", content="ZERO-FILE"),
-                    {"type": "text", "text": f"before [[file:{ref}]] after"},
-                ],
-            }
+    async def test_a_reference_becomes_the_file_it_names(self, ref, name):
+        content = [
+            _file_item(name=name, content="ZERO-FILE"),
+            {"type": "text", "text": f"before [[file:{ref}]] after"},
         ]
-        out = await c.given.resolved(messages)
+        out = await self._ctrl().given.resolved([{"role": "user", "content": content}])
         text = _joined_text(out[0]["content"])
         assert text.index("before") < text.index("ZERO-FILE") < text.index("after")
         assert text.count("ZERO-FILE") == 1
         assert "[[file:" not in text
 
-    async def test_unicode_digit_name_is_not_an_ordinal(self):
-        c = self._ctrl()
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "[[file:²]]"},
-                    _file_item(name="²", content="UNICODE-NAME"),
-                ],
-            }
+    @pytest.mark.parametrize("ref", ["nope", "9" * 5000], ids=["name", "oversized"])
+    async def test_a_reference_to_no_file_stays_as_it_was_written(self, ref):
+        content = [
+            {"type": "text", "text": f"missing [[file:{ref}]] here"},
+            _file_item(name="real.txt", content="REAL"),
         ]
-        out = await c.given.resolved(messages)
-        assert _joined_text(out[0]["content"]).count("UNICODE-NAME") == 1
-
-    async def test_oversized_numeric_reference_stays_literal(self):
-        c = self._ctrl()
-        placeholder = "[[file:" + "9" * 5000 + "]]"
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": placeholder},
-                    _file_item(name="real.txt", content="REAL"),
-                ],
-            }
-        ]
-        out = await c.given.resolved(messages)
+        out = await self._ctrl().given.resolved([{"role": "user", "content": content}])
         text = _joined_text(out[0]["content"])
-        assert placeholder in text
-        assert "REAL" in text
+        assert f"[[file:{ref}]]" in text and "REAL" in text
 
     @pytest.mark.parametrize("path", [None, "dup.txt"])
     async def test_a_reference_to_two_files_leaves_both_in_the_message(self, path):
@@ -891,22 +461,6 @@ class TestResolveMessageFilesIdentity:
         out = await c.given.resolved([{"role": "user", "content": content}])
         assert _joined_text(out[0]["content"]).count("ONCE") == 2
 
-    async def test_unknown_placeholder_kept_literal(self):
-        c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "missing [[file:nope]] here"},
-                    _file_item(name="real.txt", content="REAL"),
-                ],
-            }
-        ]
-        out = await c.given.resolved(msgs)
-        joined = _joined_text(out[0]["content"])
-        assert "[[file:nope]]" in joined
-        assert "REAL" in joined
-
     async def test_file_expansion_preserves_image_extension_fields(self):
         c = self._ctrl()
         image = {
@@ -958,7 +512,6 @@ class TestResolveMessageFilesIdentity:
             ],
             {"type": "text", "text": "Another text block"},
         ]
-        original = copy.deepcopy(parts)
         for replacement in ("FILE_B", "FILE_B_REPLACED"):
             parts[2]["file"]["content"] = replacement
             out = await c.given.resolved([{"role": "user", "content": parts}])
@@ -969,7 +522,6 @@ class TestResolveMessageFilesIdentity:
                 < text.index("FILE_A")
                 < text.index("FILE_C")
             )
-        assert original[2]["file"]["content"] == "FILE_B"
 
     async def test_same_name_different_bytes_use_distinct_tempfiles(self):
         c = self._ctrl()

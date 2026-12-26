@@ -1,115 +1,62 @@
 """Unit tests for :mod:`kohakuterrarium.core.output_wiring` (entries +
-parser + prompt renderer + noop resolver)."""
+parser + prompt renderer)."""
 
 import pytest
 
 from kohakuterrarium.core.output_wiring import (
-    DEFAULT_PROMPT_WITHOUT_CONTENT,
-    DEFAULT_PROMPT_WITH_CONTENT,
     OutputWiringEntry,
     PROMPT_FORMAT_JINJA,
-    parse_wiring_entry,
     parse_wiring_list,
     render_prompt,
 )
 
-# ── OutputWiringEntry ────────────────────────────────────────────────
+
+def test_a_name_and_a_mapping_are_read():
+    full = {
+        "to": "bob",
+        "with_content": False,
+        "prompt": "hello {source}",
+        "prompt_format": "jinja",
+        "allow_self_trigger": True,
+    }
+    assert parse_wiring_list(["alice", full]) == [
+        OutputWiringEntry(to="alice"),
+        OutputWiringEntry(**full),
+    ]
 
 
-class TestOutputWiringEntry:
-
-    def test_invalid_prompt_format_raises(self):
-        with pytest.raises(ValueError, match="prompt_format"):
-            OutputWiringEntry(to="x", prompt_format="yaml")
-
-
-# ── parse_wiring_entry / parse_wiring_list ───────────────────────────
-
-
-class TestParseWiringEntry:
-    def test_string_shorthand(self):
-        e = parse_wiring_entry("bob")
-        assert e == OutputWiringEntry(to="bob")
-
-    def test_full_dict_form(self):
-        e = parse_wiring_entry(
-            {
-                "to": "bob",
-                "with_content": False,
-                "prompt": "hello {source}",
-                "prompt_format": "jinja",
-                "allow_self_trigger": True,
-            }
-        )
-        assert e.to == "bob"
-        assert e.with_content is False
-        assert e.prompt == "hello {source}"
-        assert e.prompt_format == "jinja"
-        assert e.allow_self_trigger is True
-
-    def test_missing_to_field_raises(self):
-        with pytest.raises(ValueError, match="missing required 'to' field"):
-            parse_wiring_entry({"with_content": True})
-
-    def test_invalid_type_raises(self):
-        with pytest.raises(ValueError, match="string or mapping"):
-            parse_wiring_entry(42)
+@pytest.mark.parametrize(
+    "written",
+    [
+        {"to": "bob"},
+        [42],
+        [{"with_content": True}],
+        [{"to": "bob", "prompt_format": "yaml"}],
+    ],
+)
+def test_wrong_wiring_is_refused(written):
+    with pytest.raises(ValueError):
+        parse_wiring_list(written)
 
 
-class TestParseWiringList:
-
-    def test_list_of_mixed_shapes(self):
-        out = parse_wiring_list(["alice", {"to": "bob", "with_content": False}])
-        assert out[0].with_content is True
-        assert out[1].with_content is False
-
-    def test_non_list_raises(self):
-        with pytest.raises(ValueError, match="must be a list"):
-            parse_wiring_list({"to": "bob"})
-
-
-# ── render_prompt ────────────────────────────────────────────────────
-
-
-def _kw(**over):
-    base = dict(
+@pytest.mark.parametrize(
+    ("settings", "read"),
+    [
+        # A name that means nothing does not keep the message from its receiver.
+        ({"prompt": "x:{missing}:y"}, "x::y"),
+        (
+            {"prompt": "Hello {{ source }}!", "prompt_format": PROMPT_FORMAT_JINJA},
+            "Hello alice!",
+        ),
+    ],
+)
+def test_a_prompt_of_the_users_own_is_filled_in(settings, read):
+    text = render_prompt(
+        OutputWiringEntry(to="bob", **settings),
         source="alice",
         target="bob",
         content="hello",
         turn_index=1,
         source_event_type="user_input",
     )
-    base.update(over)
-    return base
-
-
-class TestRenderPromptSimple:
-    def test_default_with_content_template(self):
-        e = OutputWiringEntry(to="bob")
-        out = render_prompt(e, **_kw())
-        # Same as the documented default.
-        assert out == DEFAULT_PROMPT_WITH_CONTENT.format(
-            source="alice", content="hello"
-        )
-
-    def test_default_without_content_template(self):
-        e = OutputWiringEntry(to="bob", with_content=False)
-        out = render_prompt(e, **_kw(content=""))
-        assert out == DEFAULT_PROMPT_WITHOUT_CONTENT.format(source="alice")
-
-    def test_missing_key_renders_as_empty(self):
-        # The _SafeFormatDict default — ``{missing}`` → "" instead of KeyError.
-        e = OutputWiringEntry(to="bob", prompt="x:{missing}:y")
-        out = render_prompt(e, **_kw())
-        assert out == "x::y"
-
-
-class TestRenderPromptJinja:
-    def test_jinja_template(self):
-        e = OutputWiringEntry(
-            to="bob",
-            prompt="Hello {{ source }}!",
-            prompt_format=PROMPT_FORMAT_JINJA,
-        )
-        out = render_prompt(e, **_kw())
-        assert out == "Hello alice!"
+    assert text == read

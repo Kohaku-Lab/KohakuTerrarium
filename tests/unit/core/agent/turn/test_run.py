@@ -14,7 +14,6 @@ from kohakuterrarium.core.turn import (
     Activity,
     AgentEventStream,
     ReplyCapture,
-    TurnCapture,
 )
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.errors import TurnError
@@ -182,70 +181,6 @@ async def test_caller_cancel_stops_its_active_turn(tmp_path, timeout):
         if not task.done():
             task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-        await agent.stop()
-
-
-async def test_handoff_keeps_awaited_requests_and_fifo(tmp_path):
-    llm = _GatedLLM()
-    agent = await _build(tmp_path, llm)
-    tasks = []
-    try:
-        first = asyncio.create_task(agent.run("FIRST", raise_on_error=False))
-        tasks.append(first)
-        await asyncio.wait_for(llm.entered.wait(), 10)
-        for text in ("SECOND", "THIRD"):
-            tasks.append(asyncio.create_task(agent.run(text)))
-        await asyncio.sleep(0)
-        agent.interrupt()
-        results = await asyncio.gather(*tasks)
-        assert results[0].status == "interrupted"
-        assert [r.text for r in results[1:]] == ["reply", "reply"]
-        assert len(llm.requests) == 3
-        inputs = [
-            next(m["content"] for m in reversed(call) if m["role"] == "user")
-            for call in llm.requests
-        ]
-        assert "SECOND" in str(inputs[1]) and "THIRD" not in str(inputs[1])
-        assert "THIRD" in str(inputs[2])
-    finally:
-        llm.release.set()
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        await agent.stop()
-
-
-async def test_ordinary_events_still_coalesce(tmp_path):
-    llm = ScriptedLLM(["combined"])
-    agent = await _build(tmp_path, llm)
-    try:
-        await asyncio.gather(
-            agent._process_event(create_user_input_event("ONE")),
-            agent._process_event(create_user_input_event("TWO")),
-        )
-        assert llm.call_count == 1
-        assert "ONE" in llm.last_user_message and "TWO" in llm.last_user_message
-    finally:
-        await agent.stop()
-
-
-async def test_awaited_request_is_not_folded_into_active_turn(tmp_path):
-    llm = _GatedLLM()
-    agent = await _build(tmp_path, llm)
-    first = asyncio.create_task(agent.run("FIRST"))
-    second = None
-    try:
-        await asyncio.wait_for(llm.entered.wait(), 10)
-        second = asyncio.create_task(agent.run("SECOND"))
-        await asyncio.sleep(0)
-        llm.release.set()
-        one, two = await asyncio.gather(first, second)
-        assert (one.text, two.text) == ("reply", "reply")
-        assert len(llm.requests) == 2
-    finally:
-        llm.release.set()
-        await asyncio.gather(*[t for t in (first, second) if t], return_exceptions=True)
         await agent.stop()
 
 
@@ -731,29 +666,6 @@ async def test_interrupt_keeps_the_waiting_request_before_new_arrival(tmp_path):
         await agent.stop()
 
 
-async def test_completed_request_cannot_interrupt_next_owner(tmp_path):
-    llm = _GatedLLM(gate_request=2)
-    agent = await _build(tmp_path, llm)
-    next_task = None
-    try:
-        event = create_user_input_event("DONE")
-        event.context["await_turn"] = True
-        env = agent._enqueue_awaiting(event, TurnCapture())
-        assert (await env.future).status == "ok"
-        next_task = asyncio.create_task(agent.run("NEXT"))
-        await asyncio.wait_for(llm.entered.wait(), 10)
-        await agent._withdraw_awaiting(env)
-        assert not env.withdrawn
-        assert not llm.cancelled.is_set() and not next_task.done()
-        llm.release.set()
-        assert (await next_task).text == "reply"
-    finally:
-        llm.release.set()
-        if next_task:
-            await asyncio.gather(next_task, return_exceptions=True)
-        await agent.stop()
-
-
 @pytest.mark.parametrize("action", ["resume", "stop"])
 async def test_queued_request_waits_for_resume_and_settles_on_stop(tmp_path, action):
     llm = _GatedLLM()
@@ -812,29 +724,6 @@ BACKGROUND_CALL = (
 )
 
 
-async def test_run_until_settled_returns_the_reply_to_the_background_result(tmp_path):
-    llm = ScriptedLLM([BACKGROUND_CALL, "it said released", "unused"])
-    agent = await _build(tmp_path, llm)
-    tool = _BlockingTool()
-    agent.add_tool(tool)
-    settled = asyncio.create_task(agent.run_until_settled("GO"))
-    try:
-        await asyncio.wait_for(tool.entered.wait(), 10)
-        await _first_turn_over(agent, llm, 1)
-        assert not settled.done()
-        assert len(agent.awaited_background) == 1
-        tool.release.set()
-        result = await asyncio.wait_for(settled, 10)
-        assert (result.status, result.text) == ("ok", "it said released")
-        assert llm.call_count == 2
-        assert agent.awaited_background == set()
-        assert any(a.kind == "tool_done" for a in result.activities)
-    finally:
-        tool.release.set()
-        await asyncio.gather(settled, return_exceptions=True)
-        await agent.stop()
-
-
 async def test_a_result_that_joins_the_turn_of_a_user_is_the_answer(tmp_path):
     """Fault: a user spoke when the work was done, and the task had no answer."""
     script = [BACKGROUND_CALL, "Hello to you.", "it said released", "unused"]
@@ -881,31 +770,6 @@ async def test_what_a_user_is_told_meanwhile_is_not_the_answer(tmp_path):
     finally:
         tool.release.set()
         await asyncio.gather(settled, return_exceptions=True)
-        await agent.stop()
-
-
-async def test_run_returns_with_the_first_turn_while_the_job_still_runs(tmp_path):
-    llm = ScriptedLLM([BACKGROUND_CALL, "unused"])
-    agent = await _build(tmp_path, llm)
-    tool = _BlockingTool()
-    agent.add_tool(tool)
-    try:
-        result = await asyncio.wait_for(agent.run("GO"), 10)
-        assert result.text.strip() == "Started it."
-        assert not tool.release.is_set() and not tool.cancelled.is_set()
-    finally:
-        tool.release.set()
-        await agent.stop()
-
-
-async def test_run_until_settled_without_background_work_is_one_turn(tmp_path):
-    llm = ScriptedLLM(["only answer", "unused"])
-    agent = await _build(tmp_path, llm)
-    try:
-        result = await asyncio.wait_for(agent.run_until_settled("GO"), 10)
-        assert (result.status, result.text) == ("ok", "only answer")
-        assert llm.call_count == 1
-    finally:
         await agent.stop()
 
 

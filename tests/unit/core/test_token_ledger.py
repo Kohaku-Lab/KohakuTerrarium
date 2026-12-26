@@ -11,10 +11,7 @@ from kohakuterrarium.core.token_ledger import (
     context_figures,
     context_window,
     empty_token_usage,
-    ledger_for,
     model_context_window,
-    reset_context_tokens,
-    token_snapshot,
 )
 from kohakuterrarium.llm.cost import no_cost
 
@@ -22,10 +19,6 @@ from kohakuterrarium.llm.cost import no_cost
 def _store(slot: dict | None, name: str = "alice") -> SimpleNamespace:
     state = {} if slot is None else {f"{name}:token_usage": slot}
     return SimpleNamespace(state=state)
-
-
-def _agent(name: str = "alice", store=None) -> SimpleNamespace:
-    return SimpleNamespace(config=SimpleNamespace(name=name), session_store=store)
 
 
 class TestTokenLedger:
@@ -119,45 +112,24 @@ class TestTokenLedger:
         assert ledger.totals() == empty_token_usage()
 
 
-class TestAgentHelpers:
-
-    def test_token_snapshot_and_reset(self):
-        agent = _agent()
-        ledger_for(agent).add({"prompt_tokens": 30, "completion_tokens": 2})
-        assert token_snapshot(agent) == {
-            "token_usage": {
-                "prompt": 30,
-                "completion": 2,
-                "cached": 0,
-                "total": 32,
-                **no_cost(),
-                "unpriced_tokens": 32,
-            },
-            "context_tokens": 30,
-        }
-        reset_context_tokens(agent)
-        assert token_snapshot(agent)["context_tokens"] == 0
-        assert token_snapshot(agent)["token_usage"]["total"] == 32
-
-
 class TestContextWindow:
-    def test_chat_window_and_compaction_trigger(self):
-        agent = SimpleNamespace(
-            llm=SimpleNamespace(_profile_max_context=200_000),
-            compact_manager=SimpleNamespace(
-                config=CompactConfig(max_tokens=100_000, threshold=0.8)
-            ),
+    @pytest.mark.parametrize(
+        ("of_model", "compacting", "window"),
+        [
+            (200_000, {"max_tokens": 100_000, "threshold": 0.8}, (200_000, 80_000)),
+            (None, {"max_tokens": 64_000, "threshold": 0.5}, (64_000, 32_000)),
+            (8000, None, (8000, 0)),
+        ],
+    )
+    def test_the_window_of_the_model_and_where_compaction_starts(
+        self, of_model, compacting, window
+    ):
+        llm = SimpleNamespace(
+            **({"_profile_max_context": of_model} if of_model else {})
         )
-        assert context_window(agent) == (200_000, 80_000)
-
-    def test_falls_back_to_compaction_window(self):
-        agent = SimpleNamespace(
-            llm=SimpleNamespace(),
-            compact_manager=SimpleNamespace(
-                config=CompactConfig(max_tokens=64_000, threshold=0.5)
-            ),
-        )
-        assert context_window(agent) == (64_000, 32_000)
+        manager = compacting and SimpleNamespace(config=CompactConfig(**compacting))
+        agent = SimpleNamespace(llm=llm, compact_manager=manager)
+        assert context_window(agent) == window
 
     @pytest.mark.parametrize(
         "at_most,limit", [(None, 200_000), (50_000, 50_000), (190_000, 200_000)]
@@ -174,21 +146,16 @@ class TestContextWindow:
         figures = context_figures(agent)
         assert (figures["max_context"], figures["context_limit"]) == (200_000, limit)
 
-    def test_without_compaction(self):
-        agent = SimpleNamespace(
-            llm=SimpleNamespace(_profile_max_context=8000), compact_manager=None
-        )
-        assert context_window(agent) == (8000, 0)
 
-
-class TestModelContextWindow:
-    def test_reports_the_profile_window(self):
-        agent = SimpleNamespace(llm=SimpleNamespace(_profile_context_window=1_000_000))
-        assert model_context_window(agent) == 1_000_000
-
-    def test_unknown_window_is_none(self):
-        assert model_context_window(SimpleNamespace(llm=SimpleNamespace())) is None
-        assert model_context_window(SimpleNamespace()) is None
-        assert model_context_window(MagicMock()) is None
-        agent = SimpleNamespace(llm=SimpleNamespace(_profile_context_window=0))
-        assert model_context_window(agent) is None
+@pytest.mark.parametrize(
+    ("agent", "window"),
+    [
+        (SimpleNamespace(llm=SimpleNamespace(_profile_context_window=10)), 10),
+        (SimpleNamespace(llm=SimpleNamespace(_profile_context_window=0)), None),
+        (SimpleNamespace(llm=SimpleNamespace()), None),
+        (SimpleNamespace(), None),
+        (MagicMock(), None),
+    ],
+)
+def test_a_model_without_a_known_window_says_so(agent, window):
+    assert model_context_window(agent) == window

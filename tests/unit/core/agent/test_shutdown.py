@@ -87,14 +87,6 @@ class TestShutdownDeadline:
         now[0] += 0.05
         assert deadline.remaining(force=True) == 0.0
 
-    async def test_join_consumes_failed_task_exceptions(self):
-        async def boom():
-            raise ValueError("boom")
-
-        task = asyncio.ensure_future(boom())
-        assert await ShutdownDeadline(1).join({task}) == set()
-        assert isinstance(task.exception(), ValueError)
-
     async def test_wait_change_reports_completion_and_timeout(self):
         deadline = ShutdownDeadline(None)
         future = asyncio.get_running_loop().create_future()

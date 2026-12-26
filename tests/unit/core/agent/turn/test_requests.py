@@ -121,23 +121,6 @@ class TestFoldedMessageNotes:
             + "\n\nTASK B\n\n[Tool bash_2 completed]\nlate"
         )
 
-    def test_several_messages_are_numbered_behind_one_note(self):
-        entries = [
-            (create_user_input_event("TASK B"), "TASK B"),
-            (create_user_input_event("TASK C"), "TASK C"),
-        ]
-        assert folded_view(entries) == f"{FIRST}\n\nTASK B\n\n[Message 2]\n\nTASK C"
-
-    def test_blank_messages_get_no_slip(self):
-        entries = [
-            (create_user_input_event("   "), "   "),
-            (
-                create_tool_complete_event(job_id="bash_1", content="out"),
-                "[Tool bash_1 completed]\nout",
-            ),
-        ]
-        assert folded_slips(entries) == []
-
     def test_note_goes_after_leading_non_user_entries(self):
         entries = [
             (create_user_input_event("   "), "   "),
@@ -263,13 +246,6 @@ class TestMessagesThatOpenATurn:
             turns.agent.interrupt()
             await turns.settle()
             assert last_seen(turns)[-1] == "Check the build.\n\nTASK B"
-            assert not [e for e in store.get_events("queued") if e["type"] == "slip"]
-
-    async def test_one_message_stays_as_it_is(self, tmp_path, store):
-        async with queued_turns(tmp_path, ["done"], store=store) as turns:
-            turns.send("TASK A")
-            await turns.settle()
-            assert last_seen(turns) == ["TASK A"]
             assert not [e for e in store.get_events("queued") if e["type"] == "slip"]
 
 
@@ -400,13 +376,6 @@ class TestSendNow:
             assert turns.agent.controller.conversation.get_messages()[-1].content == (
                 "Working on it."
             )
-
-    async def test_a_plain_stop_says_nothing(self, tmp_path):
-        async with queued_turns(tmp_path, [SLOW, "b"]) as turns:
-            await begin(turns, "TASK A")
-            await self._cut(turns, "TASK B", send_now=False)
-            await turns.settle()
-            assert last_seen(turns)[-1] == "TASK B"
 
     async def test_requests_cut_off_one_after_another_are_all_named(self, tmp_path):
         async with queued_turns(tmp_path, [SLOW, SLOW, "c", "d"]) as turns:

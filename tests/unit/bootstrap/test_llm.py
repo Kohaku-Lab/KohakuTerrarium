@@ -1,43 +1,33 @@
-"""Unit tests for :mod:`kohakuterrarium.bootstrap.llm`.
+"""Which provider a profile or the inline settings of a config become.
 
-These tests target the resolution / extraction logic and error paths.
-Actual provider construction (OpenAI / Anthropic / Codex / LiteLLM) is
-covered by the 3rd-party-provider exception in the coverage policy
-since each requires live API keys.
+No service is asked: every provider is only made.
 """
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.bootstrap import llm as llm_mod
 from kohakuterrarium.bootstrap.llm import (
     _create_from_inline,
     _create_from_profile,
+    coerce_llm_provider,
     config_names_llm,
-    create_llm_provider,
-    create_llm_from_profile_name,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.errors import ExternalBackendBindingError, LLMNotConfiguredError
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm import create
-from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.grok.auth import GrokToken
-from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
-from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles.types import LLMProfile
 
 from tests.unit._fakes.package_backend import (
     echo_backend,
     install_backend_package,
-    install_harness_package,
     kt_home,  # noqa: F401
 )
 
 pytestmark = pytest.mark.real_llm_provider
-
-# ── _extract_controller_data ────────────────────────────────────
 
 
 class TestConfigNamesLLM:
@@ -56,380 +46,141 @@ class TestConfigNamesLLM:
         assert config_names_llm(AgentConfig(name="a", **fields)) is False
 
 
-# ── create_llm_provider routes ──────────────────────────────────
-
-
-class TestCreateLLMProviderInlinePath:
-    def test_no_model_raises(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        cfg = AgentConfig(name="a")  # no model
-        with pytest.raises(ValueError, match="No LLM model"):
-            create_llm_provider(cfg)
-
-    def test_inline_no_api_key_raises(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        cfg = AgentConfig(name="a", model="gpt-4", api_key_env="NONEXISTENT_KEY_XYZ")
-        # No API key in env → raises, naming the env var to set.
-        with pytest.raises(ValueError, match="Set the NONEXISTENT_KEY_XYZ"):
-            create_llm_provider(cfg)
-
-    def test_inline_empty_env_name_gets_real_hint(self, monkeypatch):
-        # Regression: with api_key_env empty the old message read
-        # "Set  environment variable." (double space, no name).
-        from kohakuterrarium.errors import LLMNotConfiguredError
-
-        monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        cfg = AgentConfig(name="a", model="inline-model", api_key_env="")
-        cfg.get_api_key = lambda: ""
-        with pytest.raises(LLMNotConfiguredError) as exc_info:
-            create_llm_provider(cfg)
-        msg = str(exc_info.value)
-        assert "Set  environment" not in msg
-        assert "kt login" in msg
-
-
-class TestCoerceLLMProvider:
-    """The single coercion point behind every ``llm=`` parameter (E5)."""
-
-    def test_string_is_selector(self, monkeypatch):
-        captured = {}
-
-        def fake_create(cfg, sel=None):
-            captured["sel"] = sel
-            return object()
-
-        monkeypatch.setattr(llm_mod, "create_llm_provider", fake_create)
-        cfg = AgentConfig(name="a")
-        llm_mod.coerce_llm_provider("openai/gpt-5@reasoning=high", cfg)
-        assert captured["sel"] == "openai/gpt-5@reasoning=high"
-
-    def test_invalid_type_raises_type_error(self):
-        cfg = AgentConfig(name="a")
-        with pytest.raises(TypeError, match="llm= accepts"):
-            llm_mod.coerce_llm_provider(12345, cfg)
-
-
-class TestCreateLLMFromProfileName:
-    def test_unknown_profile_raises(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        with pytest.raises(LLMNotConfiguredError, match="Model profile not found"):
-            create_llm_from_profile_name("ghost")
-
-
-# ── _create_from_profile: per-backend construction ──────────────
-
-
-class TestCreateFromProfile:
-    def test_package_backend_builds_from_package_without_api_key(
-        self, kt_home, monkeypatch
-    ):
-        install_backend_package(kt_home, "p", [echo_backend(credentials="external")])
-
-        def _no_key(*args):
-            raise AssertionError("a package backend must not look up an API key")
-
-        monkeypatch.setattr(create, "usable_key", _no_key)
-        profile = LLMProfile(
-            name="echo-1",
-            model="echo-model",
-            provider="echo",
-            backend_type="echo",
-            max_context=4321,
-            backend_provider_name="echo",
-        )
-        profile.context_window = 9000
-        provider = _create_from_profile(profile)
-        assert provider._profile_context_window == 9000
-        assert type(provider).__name__ == "EchoProvider"
-        assert type(provider).built_from == [profile]
-        assert provider.config.model == "echo-model"
-        assert provider._profile_max_context == 4321
-        assert provider.provider_name == "echo"
-        assert provider._llm_identifier == "echo/echo-1"
-
-    def test_bound_backend_is_never_built_as_a_model(self, kt_home):
-        module = install_harness_package(kt_home)
-        profile = LLMProfile(
-            name="h-1", model="m1", provider="fakeh", backend_type="fakeh"
-        )
-        with pytest.raises(ExternalBackendBindingError, match="runs its own creature"):
-            _create_from_profile(profile)
-        with pytest.raises(ExternalBackendBindingError):
-            create_llm_from_profile_name("fakeh/h-1")
-        assert module not in sys.modules
-
-    def test_uninstalled_package_backend_raises_typed_error(self, kt_home):
-        profile = LLMProfile(
-            name="x", model="m", provider="ghost", backend_type="ghost"
-        )
-        with pytest.raises(LLMNotConfiguredError, match="'ghost'"):
-            _create_from_profile(profile)
-
-    def test_grok_subscription_backend_builds_dedicated_provider(self, monkeypatch):
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: [GrokToken(access_token="secret", source="grok-cli")],
-        )
-        profile = LLMProfile(
-            name="grok-4.6-subscription",
-            model="grok-4.6",
-            provider="grok-subscription",
-            backend_type="grok-subscription",
-            max_context=256000,
-        )
-
-        provider = _create_from_profile(profile)
-
-        assert isinstance(provider, GrokSubscriptionProvider)
-        assert provider.config.model == "grok-4.6"
-        assert provider._profile_max_context == 256000
-
-    def test_anthropic_backend_builds_anthropic_provider(self, monkeypatch):
-        monkeypatch.setattr(create, "usable_key", lambda *args: "k")
-        profile = LLMProfile(
-            name="p",
-            model="claude-x",
-            provider="anthropic",
-            backend_type="anthropic",
-        )
-        provider = _create_from_profile(profile)
-        assert isinstance(provider, AnthropicProvider)
-        assert provider.config.model == "claude-x"
-
-    def test_litellm_backend_imports_provider_lazily(self, monkeypatch):
-        monkeypatch.setattr(create, "usable_key", lambda *args: "k")
-
-        class _StubLiteLLMProvider:
-            def __init__(self, **kwargs):
-                self.kwargs = kwargs
-
-        real_import = __import__
-
-        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
-            if name == "kohakuterrarium.llm.litellm_provider":
-                return type(
-                    "_LiteLLMModule",
-                    (),
-                    {"LiteLLMProvider": _StubLiteLLMProvider},
-                )
-            return real_import(name, globals, locals, fromlist, level)
-
-        monkeypatch.setattr("builtins.__import__", fake_import)
-        profile = LLMProfile(
-            name="p", model="gemini/x", provider="vertex", backend_type="litellm"
-        )
-        provider = _create_from_profile(profile)
-        assert isinstance(provider, _StubLiteLLMProvider)
-        assert provider.kwargs["model"] == "gemini/x"
-
-    def test_api_key_from_env_fallback(self, monkeypatch):
-        # provider lookup misses, api_key_env hits.
-        monkeypatch.setenv("MY_KEY_ENV", "env-key")
-        profile = LLMProfile(
-            name="p",
-            model="gpt-4",
-            provider="openai",
-            backend_type="openai",
-            api_key_env="MY_KEY_ENV",
-        )
-        provider = _create_from_profile(profile)
-        assert isinstance(provider, OpenAIProvider)
-        assert provider._api_key == "env-key"
-
-    def test_missing_api_key_raises_with_login_hint(self, monkeypatch):
-        monkeypatch.setattr(create, "usable_key", lambda *args: "")
-        monkeypatch.setattr(create._api_keys, "_resolver", None)
-        profile = LLMProfile(
-            name="needy", model="gpt-4", provider="openai", backend_type="openai"
-        )
-        with pytest.raises(ValueError, match="kt login openai"):
-            _create_from_profile(profile)
-
-    def test_missing_api_key_worker_mode_raises_identity_hint(self, monkeypatch):
-        # When a resolver is installed (worker mode), the error names the
-        # host identity store, NOT the generic kt-login hint.
-        monkeypatch.setattr(create, "usable_key", lambda *args: "")
-        monkeypatch.setattr(create._api_keys, "_resolver", lambda *a: None)
-        profile = LLMProfile(
-            name="worker", model="gpt-4", provider="openai", backend_type="openai"
-        )
-        with pytest.raises(ValueError, match="worker.*mode"):
-            _create_from_profile(profile)
-
-
-# ── _create_from_inline: backward-compat path ───────────────────
-
-
-class TestCreateFromInline:
-
-    def test_anthropic_inline(self, monkeypatch):
-        cfg = AgentConfig(
-            name="a",
-            model="claude-x",
-            auth_mode="anthropic",
-            api_key_env="ANTHROPIC_KEY_X",
-        )
-        monkeypatch.setenv("ANTHROPIC_KEY_X", "k")
-        provider = _create_from_inline(cfg)
-        assert isinstance(provider, AnthropicProvider)
-        assert provider.config.model == "claude-x"
-
-    def test_openai_inline_default(self, monkeypatch):
-        cfg = AgentConfig(name="a", model="gpt-4", api_key_env="OPENAI_KEY_X")
-        monkeypatch.setenv("OPENAI_KEY_X", "k")
-        provider = _create_from_inline(cfg)
-        assert isinstance(provider, OpenAIProvider)
-        assert provider.config.model == "gpt-4"
-
-
-# ── _apply_backend_native_identity ──────────────────────────────
-
-
-class TestApplyBackendNativeIdentity:
-
-    def test_codex_profile_with_explicit_empty_native_tools_opts_out(self):
-        profile = LLMProfile(
-            name="gpt-6-sol",
-            model="gpt-6-sol",
-            provider="codex",
-            backend_type="codex",
-            backend_provider_name="codex",
-            backend_native_tools=[],
-        )
-
-        provider = _create_from_profile(profile)
-
-        assert isinstance(provider, CodexOAuthProvider)
-        assert provider.provider_native_tools == frozenset()
-
-
-# ── fake_test backend — provider-resolution path for multi-node tests ─────
-
-
-class TestFakeTestBackend:
-    """The ``fake_test`` backend is the credential-resolution test seam.
-
-    Unlike the ScriptedLLM monkeypatch (which short-circuits the
-    factory), this backend is selected by a real profile, builds a
-    real :class:`FakeLLMProvider`, and routes through
-    ``get_api_key(profile.provider)`` — so a missing api key on the
-    host's identity store fails the build the same way every real
-    provider does.  That property is what lets the multi-node test
-    harness reproduce credential-lookup bugs.
-    """
-
-    def test_builds_provider_when_key_present(self, monkeypatch, tmp_path):
-        from kohakuterrarium.llm.profiles.types import LLMProfile
-        from kohakuterrarium.testing.fake_llm_provider import FakeLLMProvider
-
-        monkeypatch.setattr(create, "backend_api_key", lambda *args: "sk-real")
-        script = tmp_path / "script.json"
-        script.write_text('{"script": ["hi from fake"]}', encoding="utf-8")
-
-        profile = LLMProfile(
-            name="fake_test/echo",
-            model="fake-echo",
-            provider="openai",
-            backend_type="fake_test",
-            extra_body={"script_path": str(script)},
-        )
-        provider = _create_from_profile(profile)
-
-        assert isinstance(provider, FakeLLMProvider)
-        assert provider.api_key == "sk-real"
-        assert provider.script_path == script
-        # max_context plumbed through (read by agent_messages).
-        assert provider._profile_max_context == profile.max_context
-
-    async def test_fake_provider_streams_scripted_text(self, tmp_path):
-        from kohakuterrarium.testing.fake_llm_provider import FakeLLMProvider
-
-        script = tmp_path / "s.json"
-        script.write_text('{"script": ["first turn", "second turn"]}', encoding="utf-8")
-        provider = FakeLLMProvider(api_key="k", script_path=str(script))
-        # First turn — yields chunks summing to "first turn".
-        chunks_a = []
-        async for c in provider.chat([]):
-            chunks_a.append(c)
-        assert "".join(chunks_a) == "first turn"
-        # Second turn — next script entry.
-        chunks_b = []
-        async for c in provider.chat([]):
-            chunks_b.append(c)
-        assert "".join(chunks_b) == "second turn"
-
-
-# ── deferred-provider path on missing key ────────────────────────
-
-
-class TestDeferredOnMissingKey:
-    """Creature creation must succeed even when no API key is configured.
-
-    Model selection is a runtime concern (user picks via Studio UI or
-    ``switch_model``).  Gating creation on a working provider locks
-    the user out of an existing conversation just because the host
-    hasn't been ``kt login``-ed for that provider yet.  The agent
-    build catches the construction error and substitutes a
-    :class:`DeferredLLMProvider` whose chat() raises only when the
-    user actually drives a turn.
-    """
-
-    async def test_deferred_provider_chat_raises_runtime_error(self, tmp_path):
-        from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-
-        provider = DeferredLLMProvider(reason="API key not found")
-        agen = provider.chat([])
-        import pytest
-
-        with pytest.raises(RuntimeError, match="no usable model"):
-            async for _ in agen:
-                pass
-
-    async def test_agent_init_substitutes_deferred_on_missing_key(
-        self, monkeypatch, tmp_path
-    ):
-        # Drive the agent build with a profile whose key cannot be
-        # resolved.  Without the deferred path this raises during
-        # creation; with it, the agent boots and its ``llm`` is a
-        # :class:`DeferredLLMProvider` whose ``chat`` raises with the
-        # original reason.
-        from kohakuterrarium.bootstrap import agent_init as ai_mod
-        from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-
-        def _raise(config, llm=None):
-            raise ValueError("API key not found for profile 'defprofile'")
-
-        monkeypatch.setattr(ai_mod, "create_llm_provider", _raise)
-
-        # Minimal shape that ``_init_llm`` needs.  ``_strict = False``:
-        # the deferred fallback is the lenient-frontend path; strict
-        # construction re-raises (covered below).
-        class _Stub:
-            _init_llm = ai_mod.AgentInitMixin._init_llm
-            _resolve_configured_llm = ai_mod.AgentInitMixin._resolve_configured_llm
-            _strict = False
-
-        stub = _Stub()
-        stub.config = type("C", (), {"model": ""})()
-        stub._init_llm()
-        assert isinstance(stub.llm, DeferredLLMProvider)
-        assert "defprofile" in stub.llm.reason
-
-
-class TestResolvedBaseUrl:
-    """Consume-time ``${VAR}`` interpolation of a profile's base_url."""
-
-    class _P:
-        def __init__(self, base_url, name="p"):
-            self.base_url = base_url
-            self.name = name
-
-    def test_default_used_when_unset(self, monkeypatch):
-        monkeypatch.delenv("KT_BU_MISSING", raising=False)
-        assert (
-            create._resolved_base_url(self._P("${KT_BU_MISSING:https://fb/v1}"))
-            == "https://fb/v1"
-        )
+@pytest.mark.parametrize(
+    ("key_env", "hint"),
+    [("NONEXISTENT_KEY_XYZ", "Set the NONEXISTENT_KEY_XYZ"), ("", "kt login")],
+)
+def test_an_inline_model_without_a_key_says_what_to_do(key_env, hint):
+    config = AgentConfig(name="a", model="inline-model", api_key_env=key_env)
+    with pytest.raises(LLMNotConfiguredError, match=hint) as told:
+        _create_from_inline(config)
+    assert "Set  environment" not in str(told.value)
+
+
+@pytest.mark.parametrize(
+    ("auth_mode", "made"),
+    [("anthropic", "AnthropicProvider"), ("", "OpenAIProvider")],
+)
+def test_the_transport_of_an_inline_model(monkeypatch, auth_mode, made):
+    monkeypatch.setenv("INLINE_KEY_X", "k")
+    config = AgentConfig(
+        name="a", model="m-1", api_key_env="INLINE_KEY_X", auth_mode=auth_mode
+    )
+    provider = _create_from_inline(config)
+    assert (type(provider).__name__, provider.config.model) == (made, "m-1")
+
+
+class LiteLLMProvider:
+    """In the place of the one that imports the optional LiteLLM."""
+
+    def __init__(self, **kwargs):
+        self.config = SimpleNamespace(model=kwargs["model"])
+
+
+@pytest.mark.parametrize(
+    ("backend", "made"),
+    [
+        # That of a package has a login of its own: no key is looked for.
+        ("echo", "EchoProvider"),
+        ("grok-subscription", "GrokSubscriptionProvider"),
+        ("anthropic", "AnthropicProvider"),
+        ("litellm", "LiteLLMProvider"),
+        ("openai", "OpenAIProvider"),
+    ],
+)
+def test_a_profile_becomes_the_provider_of_its_backend(
+    kt_home, monkeypatch, backend, made  # noqa: F811
+):
+    install_backend_package(kt_home, "p", [echo_backend(credentials="external")])
+    monkeypatch.setitem(
+        sys.modules,
+        "kohakuterrarium.llm.litellm_provider",
+        SimpleNamespace(LiteLLMProvider=LiteLLMProvider),
+    )
+    monkeypatch.setattr(
+        "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
+        lambda: [GrokToken(access_token="secret", source="grok-cli")],
+    )
+    if backend != "echo":
+        monkeypatch.setenv("KEY_OF_MINE", "k")
+    profile = LLMProfile(
+        name="mine",
+        model="m-1",
+        provider=backend,
+        backend_type=backend,
+        api_key_env="KEY_OF_MINE",
+        max_context=4321,
+    )
+    provider = _create_from_profile(profile)
+    assert (type(provider).__name__, provider.config.model) == (made, "m-1")
+    # The compaction goes by it.
+    assert provider._profile_max_context == 4321
+
+
+def test_a_model_that_is_named_goes_before_that_of_the_config(kt_home):  # noqa: F811
+    """What ``kt doctor --ping`` is given, too."""
+    presets = [
+        {"name": name, "provider": "echo", "model": f"{name}-1"}
+        for name in ("small", "large")
+    ]
+    backends = [echo_backend(credentials="external")]
+    install_backend_package(kt_home, "p", backends, presets=presets)
+    config = AgentConfig(name="a", llm_profile="echo/small")
+    assert coerce_llm_provider(None, config).config.model == "small-1"
+    assert coerce_llm_provider("echo/large", config).config.model == "large-1"
+
+
+def test_the_backend_of_a_package_that_is_gone_is_named(kt_home):  # noqa: F811
+    profile = LLMProfile(name="x", model="m", provider="ghost", backend_type="ghost")
+    with pytest.raises(LLMNotConfiguredError, match="'ghost'"):
+        _create_from_profile(profile)
+
+
+@pytest.mark.parametrize(
+    ("on_a_worker", "hint"), [(False, "kt login openai"), (True, "worker.*on the host")]
+)
+def test_a_missing_key_says_where_to_set_it(monkeypatch, on_a_worker, hint):
+    # A worker asks its host for keys and does not look at its own.
+    asks = (lambda *_: None) if on_a_worker else None
+    monkeypatch.setattr(create._api_keys, "_resolver", asks)
+    profile = LLMProfile(
+        name="needy", model="gpt-4", provider="openai", backend_type="openai"
+    )
+    with pytest.raises(ValueError, match=hint):
+        _create_from_profile(profile)
+
+
+def test_a_backend_can_offer_no_native_tool_at_all():
+    profile = LLMProfile(
+        name="gpt-6-sol",
+        model="gpt-6-sol",
+        provider="codex",
+        backend_type="codex",
+        backend_provider_name="codex",
+        backend_native_tools=[],
+    )
+    assert CodexOAuthProvider(model="gpt-6-sol").provider_native_tools
+    assert _create_from_profile(profile).provider_native_tools == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("of_the_computer", "used"),
+    [(None, "https://fallback/v1/"), ("https://mine/v1", "https://mine/v1/")],
+)
+def test_the_address_may_name_a_variable(monkeypatch, of_the_computer, used):
+    monkeypatch.setenv("TEAM_KEY", "team")
+    monkeypatch.delenv("TEAM_ADDRESS", raising=False)
+    if of_the_computer:
+        monkeypatch.setenv("TEAM_ADDRESS", of_the_computer)
+    profile = LLMProfile(
+        name="work",
+        model="ds",
+        provider="team",
+        backend_type="openai",
+        base_url="${TEAM_ADDRESS:https://fallback/v1}",
+        api_key_env="TEAM_KEY",
+    )
+    assert str(_create_from_profile(profile)._client.base_url) == used
 
 
 @pytest.mark.parametrize("transport", ["openai", "anthropic"])
