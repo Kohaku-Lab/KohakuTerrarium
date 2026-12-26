@@ -15,19 +15,24 @@ const meets = (part, from, to) => part.left < to && part.right > from
  * may take. `parts` lie over the chat (`{left, right, top, bottom, dock}`): she makes way for them.
  * `at` is the left end the user gave her, or null for her own place at the right end.
  * Returns `from` and `to`, the ends of what she stands on, its height `floor`, her left end `x`,
- * whether she is `beside` the composer, and whether she has no room (`squeezed`).
+ * whether she is `beside` the composer, whether she has no room (`squeezed`), and how much is free
+ * on each side of her (`before`, `after`), up to the next part.
  */
 export function groundOf({ width, height, left, right, top, size, tall, parts = [] }, at = null) {
   const middle = at + size / 2
-  if (at !== null && middle < left) {
-    const spot = besideComposer(0, left - BESIDE)
-    if (spot) return spot
+  const aside =
+    (at !== null && middle < left && besideComposer(0, left - BESIDE)) ||
+    (at !== null && middle > right && besideComposer(right + BESIDE, width))
+  return withRoom(aside || onComposer())
+
+  function withRoom(spot) {
+    const { from, to, floor, x } = spot
+    const near = parts.filter((part) => part.top < floor && part.bottom > floor - tall)
+    const ends = near.filter((part) => part.left < x).map((part) => part.right)
+    const starts = near.filter((part) => part.left >= x).map((part) => part.left)
+    const before = Math.max(0, x - Math.max(from, ...ends))
+    return { ...spot, before, after: Math.max(0, Math.min(to, ...starts) - x - size) }
   }
-  if (at !== null && middle > right) {
-    const spot = besideComposer(right + BESIDE, width)
-    if (spot) return spot
-  }
-  return onComposer()
 
   function besideComposer(from, to) {
     if (to - from < size) return null

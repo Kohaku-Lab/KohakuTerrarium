@@ -76,6 +76,8 @@ const under = ref(false)
 const ground = ref({})
 const wide = ref(Infinity)
 const x = ref(0)
+// What is free on each side of her.
+const free = ref({ before: 0, after: 0 })
 const beside = ref(false)
 // While she is carried: where she was taken, and where she is now.
 const carried = ref(null)
@@ -89,8 +91,8 @@ function goAtOnce() {
 }
 goAtOnce()
 const helping = computed(() => ({ subagents: props.helpers.subagents.length, commands: props.helpers.commands.length }))
-const animalsLeft = computed(() => x.value >= wide.value - x.value - props.size)
-const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), (animalsLeft.value ? x.value : wide.value - x.value - props.size) - BESIDE))
+const animalsLeft = computed(() => free.value.before >= free.value.after)
+const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), Math.max(free.value.before, free.value.after) - BESIDE))
 const animalsWide = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
 const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || (!further.value && !covers.value && !low.value)))
@@ -221,6 +223,7 @@ function stand() {
   if (Object.entries(style).some(([name, value]) => ground.value[name] !== value)) ground.value = style
   wide.value = spot.to - spot.from
   x.value = spot.x - spot.from
+  if (free.value.before !== spot.before || free.value.after !== spot.after) free.value = { before: spot.before, after: spot.after }
   if (beside.value !== spot.beside) goAtOnce()
   beside.value = spot.beside
   squeezed.value = spot.squeezed

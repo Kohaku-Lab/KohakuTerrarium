@@ -41,6 +41,20 @@ describe("the place of the figure", () => {
     expect([spot.x, spot.squeezed]).toEqual([x, squeezed])
   })
 
+  it.each([
+    ["the dock ends it on the right", 300, [dock], [100, 438]],
+    [
+      "a window ends it on the left",
+      800,
+      [{ left: 0, right: 500, top: 200, bottom: 690 }],
+      [300, 88],
+    ],
+    ["the dock below her is not in the way", 1088, [aside], [80, 0]],
+  ])("says how much is free beside her: %s", (_, at, parts, free) => {
+    const spot = groundOf({ ...CHAT, parts }, at)
+    expect([spot.before, spot.after]).toEqual(free)
+  })
+
   it("stands on the upper edge of a dock beside the composer", () => {
     expect(groundOf({ ...CHAT, parts: [aside] }, 1088).floor).toBe(740)
     expect(groundOf(CHAT, 1088).floor).toBe(800)
