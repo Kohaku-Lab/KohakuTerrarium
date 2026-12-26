@@ -1,0 +1,22 @@
+/** Vite plugin that puts the license of every bundled font and that of the figures in the build, in `licenses/`. */
+
+import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
+
+const { resolve } = createRequire(import.meta.url)
+const LICENSES = {
+  "inter.txt": resolve("@fontsource-variable/inter/LICENSE"),
+  "jetbrains-mono.txt": resolve("@fontsource-variable/jetbrains-mono/LICENSE"),
+  "figures.md": new URL("../src/features/looks/pictures/LICENSE.md", import.meta.url),
+}
+
+export function licenses() {
+  return {
+    name: "kt-licenses",
+    apply: "build",
+    generateBundle() {
+      for (const [name, file] of Object.entries(LICENSES))
+        this.emitFile({ type: "asset", fileName: `licenses/${name}`, source: readFileSync(file) })
+    },
+  }
+}

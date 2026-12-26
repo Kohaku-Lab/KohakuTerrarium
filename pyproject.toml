@@ -11,7 +11,10 @@ authors = [
 ]
 # Custom license; SPDX LicenseRef- form is required by Briefcase 0.3.21+.
 license = "LicenseRef-KohakuTerrarium-1.0"
-license-files = ["LICENSE"]
+license-files = [
+    "LICENSE",
+    "src/kohakuterrarium-frontend/src/features/looks/pictures/LICENSE.md",
+]
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["ai", "agent", "llm", "multi-agent", "terrarium", "framework"]
