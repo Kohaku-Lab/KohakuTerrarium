@@ -13,6 +13,7 @@ from typing import Any, TypeVar
 
 from kohakuterrarium import __version__
 from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
+from kohakuterrarium.packages.libraries.place import see_new_libraries
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
@@ -443,6 +444,7 @@ class ModuleLoader:
         if cache_key in self._loaded_modules:
             return self._loaded_modules[cache_key]
 
+        see_new_libraries()
         # File-backed modules need unique names so identical stems do not collide.
         self._module_counter += 1
         module_name = f"kohaku_custom_{self._module_counter}_{full_path.stem}"
@@ -518,6 +520,7 @@ class ModuleLoader:
 
         A folder of the same name in the working directory does not hide the package.
         """
+        see_new_libraries()
         try:
             return importlib.import_module(module_path)
         except ModuleNotFoundError as e:

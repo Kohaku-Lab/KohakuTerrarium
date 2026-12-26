@@ -113,6 +113,27 @@ async def test_the_libraries_come_again_with_a_newer_python(
     assert former.is_dir()
 
 
+async def test_a_library_that_another_kt_installed_is_there_for_a_running_one(
+    index, tmp_path, monkeypatch
+):
+    """Fault: a package is installed in one process and another looks after its libraries;
+    the running one with the creatures does not find them until it starts again."""
+    apt = PackageInstall("apt", "kt", tmp_path / "usr-lib-kt")
+    for module in (manifest, state):
+        monkeypatch.setattr(module, "package_install", lambda: apt)
+    write_wheel(index, "demo-top", "1.0.0", {"demo_top.py": "WORD = 'hi'\n"})
+    here = [*sys.path]
+    install_package(str(package(tmp_path, "extra", "demo-top")))
+    assert restore.bring_back() == {}
+
+    # This process has seen nothing of that, and nothing can be installed again.
+    for wheel in index.glob("*.whl"):
+        wheel.unlink()
+    monkeypatch.setattr(sys, "path", here)
+    built = await Agent.build("@extra/creatures/one")
+    assert "word_of_the_library" in built.tools
+
+
 def test_what_only_the_former_python_loads_beside_it_is_replaced(
     index, tmp_path, monkeypatch
 ):
