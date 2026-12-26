@@ -1,8 +1,14 @@
-"""The person at the Mac: types as a keyboard does, and turns input methods on."""
+"""The person at the Mac: types as a keyboard does, and turns input methods on.
+
+What it types goes to the desktop on the monitor, so it stops when another account has it.
+"""
 
 import argparse
+import sys
 import time
 from ctypes import c_bool, c_int32, c_uint16, c_uint32, c_uint64, c_ulong, c_void_p
+
+from report import is_in_front
 
 from kohakuterrarium.computer.macos.hand.system import core, letters
 
@@ -35,6 +41,12 @@ _property = core.function(
 _ID = c_void_p.in_dll(_carbon, "kTISPropertyInputSourceID")
 
 
+def _send(event: int) -> None:
+    if not is_in_front():
+        sys.exit("Another account has the monitor now.")
+    _post(FIRST, event)
+
+
 def write(text: str) -> None:
     source = _source(DEVICES)
     for letter in text:
@@ -44,7 +56,7 @@ def write(text: str) -> None:
             _write(event, len(units) // 2, units)
             # else it carries on what was held with the key before
             _flags(event, 0)
-            _post(FIRST, event)
+            _send(event)
             core.release(event)
         time.sleep(0.03)
 
@@ -57,7 +69,7 @@ def press(names: list[str], pause: float) -> None:
         for down in (True, False):
             event = _key(source, KEYS[key], down)
             _flags(event, sum(HELD[one] for one in held))
-            _post(FIRST, event)
+            _send(event)
             core.release(event)
         time.sleep(pause)
 

@@ -34,9 +34,10 @@ PLACES = ("here", "worker")
 
 @pytest.fixture
 def folders(tmp_path, monkeypatch):
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    # First: what an earlier test left running writes to the folder of now.
     for name in ("work", "other", "config"):
         (tmp_path / name).mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
     (tmp_path / "config" / "keys.json").write_text("SECRET", encoding="utf-8")
     monkeypatch.setattr(source_mod, "_HEAD_BYTES", 1000)
     monkeypatch.setattr(pace, "PIECE_BYTES", 1000)

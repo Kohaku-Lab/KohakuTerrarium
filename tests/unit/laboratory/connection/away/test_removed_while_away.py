@@ -71,7 +71,7 @@ async def _team(service, engines):
     a.is_privileged = False
     a.parent_creature_id = b.creature_id
     c = await _child(engines["w1"], "c", a, graph=a.graph_id)
-    await service.list_creatures()
+    await service.list_creatures(nodes={"w1"})
     await service.group.kin.settled()
     return a, b, c
 
@@ -134,7 +134,7 @@ async def test_one_made_privileged_below_a_removed_one_stays_too():
     async with two_workers() as (service, engines, _w1, _w2):
         a, b, c = await _team(service, engines)
         beside = await _child(engines["w1"], "beside", a, graph=a.graph_id)
-        await service.list_creatures()
+        await service.list_creatures(nodes={"w1"})
         await service.leave()
         await use(b, GroupRemoveNodeTool(), creature_id="a", subtree=True)
         c.is_privileged = True
@@ -395,7 +395,7 @@ async def test_the_session_page_stops_and_removes_on_a_machine_that_is_away(
         first = await _saved(one, "first")
         kid = await _child(one.engine, "kid", first, graph=first.graph_id)
         gone = await _child(one.engine, "gone", first, graph=first.graph_id)
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.leave()
         async with _page(one.service) as http:
             at = f"/sessions/{first.graph_id}/creatures/kid"
@@ -431,7 +431,7 @@ async def test_the_session_page_removes_what_is_below_on_a_machine_that_is_away(
         middle = await _child(one.node.engine, "middle", lead, graph=lead.graph_id)
         last = await _child(one.engine, "last", middle)
         direct = await _child(one.engine, "direct", lead)
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.service.group.kin.settled()
         await one.leave()
         waiting = await lifecycle.remove_creature(
@@ -476,7 +476,7 @@ async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
         )
         far = await _child(one.engine, "far", lead)
         alone = await _saved(one, "alone")
-        await one.service.list_creatures()
+        await one.service.list_creatures(nodes={"_host", "w1"})
         await one.service.group.kin.settled()
         before = time.time()
         await one.leave()
