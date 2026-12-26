@@ -42,18 +42,6 @@ def set_session(session: Session, key: str | None = None) -> None:
     logger.debug("Session injected", session_key=k)
 
 
-def remove_session(key: str | None = None) -> None:
-    """Remove the session under ``key`` or the default key."""
-    k = key or _DEFAULT_KEY
-    if _sessions.pop(k, None) is not None:
-        logger.debug("Session removed", session_key=k)
-
-
-def list_sessions() -> list[str]:
-    """List all active session keys."""
-    return list(_sessions.keys())
-
-
 def get_scratchpad() -> Scratchpad:
     """Return the default session scratchpad for legacy callers."""
     return get_session().scratchpad
