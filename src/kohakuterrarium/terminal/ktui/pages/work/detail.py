@@ -18,6 +18,7 @@ from kohakuterrarium.terminal.ktui.asked.card import (
 from kohakuterrarium.terminal.ktui.asked.interactions import away_at
 from kohakuterrarium.terminal.ktui.asked.pending import declining_first
 from kohakuterrarium.terminal.ktui.format import age, clock
+from kohakuterrarium.terminal.ktui.frame.left import whose
 from kohakuterrarium.terminal.ktui.history.spent import used
 from kohakuterrarium.terminal.ktui.view.calls.call_ends import plain_end
 from kohakuterrarium.terminal.ktui.view.calls.change import drawn
@@ -56,6 +57,20 @@ class Gone(Detail):
     def __init__(self, shell: "KtuiShell", text: str = say("no longer listed")):
         super().__init__(shell)
         self.doc.add(Text(say(text), tone="muted"))
+
+
+class Program(Detail):
+    """What a command left running, with the whole command."""
+
+    def __init__(self, shell: "KtuiShell", row: dict[str, Any]):
+        super().__init__(shell)
+        self._row = row
+        self.doc.add(Code(value=row["command"]))
+        self.doc.add(Text(say("its command has ended"), tone="muted"))
+        self.doc.add(Text(say("It goes on until it ends by itself or you stop it.")))
+
+    def facts(self) -> str:
+        return whose(self._row)
 
 
 class FarQuestion(Detail):

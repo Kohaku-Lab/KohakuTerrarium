@@ -30,6 +30,7 @@ from kohakuterrarium.core.jobs.job import (
     generate_job_id,
 )
 from kohakuterrarium.core.jobs.label import call_subject
+from kohakuterrarium.core.jobs.left_running import LeftRunning
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
@@ -110,6 +111,8 @@ class Executor(ExecutorContextMixin):
         # The context of the model that reads the results of the present answer.
         self.answer_room = Room()
         self._processes: WeakValueDictionary[str, Any] = WeakValueDictionary()
+        # What its commands left running; in an engine that of all its creatures.
+        self.left_running = LeftRunning()
 
     def register_tool(self, tool: Tool) -> None:
         """Register a tool for execution; under limits, not one that runs code."""
@@ -225,6 +228,13 @@ class Executor(ExecutorContextMixin):
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
+
+    def _note_left(self, tool: str, command: str, programs: Any) -> None:
+        name = self._agent_name
+        whose = getattr(self._agent, "_creature_id", None) or name
+        self.left_running.note(
+            programs, tool=tool, command=command, creature=name, creature_id=whose
+        )
 
     def process_of(self, job_id: str) -> Any:
         """The process of a command that runs as this job, if it is one."""
@@ -390,6 +400,7 @@ class Executor(ExecutorContextMixin):
                 self._set_output_file, job_id, guard=context.path_guard
             )
             context.report_process = partial(self._processes.__setitem__, job_id)
+            context.report_left = partial(self._note_left, tool.tool_name)
 
             store = getattr(context.agent, "session_store", None)
             if store is not None and names_a_copy(args):

@@ -168,6 +168,8 @@ async def add_creature(
     engine._creatures[creature.creature_id] = creature
     engine._runtime_prompt.follow(creature)
     engine.money.follow(creature)
+    if (executor := getattr(creature.agent, "executor", None)) is not None:
+        executor.left_running = engine.left_running
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)

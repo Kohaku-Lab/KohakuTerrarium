@@ -240,6 +240,8 @@ Cut the conversation off at a message without answering. Returns
 | `POST {creature}/subagents/{name}/send` | Write to a running sub-agent: `{content, job_id?}`. |
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
+| `GET /api/sessions/{id}/left-running` | What ended commands left running, such as a test server: `id`, `node`, `command`, `creature`, `since`, whether its creature is still `here` and its session `open`. Those of closed sessions are in every list. |
+| `POST /api/sessions/{id}/left-running/{left_id}/end?node=` | End one of them. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
 | `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
 | `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |

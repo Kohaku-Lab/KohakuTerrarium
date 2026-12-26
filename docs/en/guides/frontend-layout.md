@@ -35,6 +35,11 @@ group instead. See [Splitting tabs](split-tabs.md).
 The dock in the chat opens a small window: drives, jobs, canvas, usage, creatures, channels,
 memory, plugins, search, and the panels of extensions.
 
+Under the jobs stand programs that a command left running after it ended, such as a test server, with the
+creature that started them. They stay there when that creature is gone or its conversation is closed, and
+**Stop** ends one. KT ends none by itself and knows of them until it is started again. Commands that a sandbox
+runs are not among them.
+
 The window lies over the page at the right edge, first over the list of members. Where it needs more
 room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window
 it covers a little of the conversation, but never the input box. Esc closes it when the focus is in it.

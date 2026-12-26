@@ -55,6 +55,7 @@ def _page(monkeypatch, listed, narrow=False, jobs=()):
         is_busy=lambda entry: False,
         chrome=SimpleNamespace(),
         forms=SimpleNamespace(is_open=False),
+        left_running=SimpleNamespace(find=lambda left_id: left_id == "runs" or None),
     )
     drives = SimpleNamespace(poll=lambda on_change: None, rows=[])
     page = WorkPage(shell, drives)
@@ -140,6 +141,8 @@ def test_narrow_goes_in_and_comes_out_on_the_entry_it_was_moved_to(monkeypatch):
         ("job:c:a", True, {"stop", "chat", "scroll"}),
         ("job:c:over", False, {"chat", "scroll"}),
         ("none:", False, {"scroll"}),
+        ("program:runs", False, {"stop", "scroll"}),
+        ("program:over", False, {"scroll"}),
         ("ask:1", False, {"answer", "scroll"}),
     ],
 )

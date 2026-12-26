@@ -34,6 +34,7 @@ creature in it, `kt resume` goes on with a session.
 | `frame/rail.py` | `Rail`: creatures, channels and what runs, beside the chat, or as a row of tabs above the input |
 | `frame/live_row.py` | `LiveRow`: the row above the input that says what happens now |
 | `frame/data.py` | What the pages and the palette list, read from the shell: jobs, sub-agents, the graph, drives (read in the background) |
+| `frame/left.py` | `LeftRunning`: what ended commands of the session left running, read in the background, and ending one |
 | `frame/side.py` | `Side`: the third column of a wide terminal: the running work with its last calls |
 | `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
