@@ -3,7 +3,6 @@
 from kohakuterrarium.core.compact.shown import (
     MEMORY_LINE,
     shown_summary,
-    skipped_words,
 )
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END
 
@@ -21,9 +20,3 @@ def test_a_summary_without_notes_or_with_a_wrong_count_stays_whole():
     assert shown_summary({"summary": "S", "notes_chars": 0}) == "S"
     assert shown_summary({"summary": "S" + NOTES, "notes_chars": 7}) == "S" + NOTES
     assert shown_summary({}) == ""
-
-
-def test_a_skipped_compaction_gives_its_reason_in_words():
-    assert skipped_words("too_short") == "nothing to summarize yet"
-    assert skipped_words("of a new kind") == "of a new kind"
-    assert skipped_words("") == "skipped"

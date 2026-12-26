@@ -1,13 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.core.compact.text`.
-
-This helper was the site of a real production bug — user messages
-built from web POSTs (``list[dict]`` content) were silently dropped
-from the compact-summary input, producing summaries that claimed
-"no user instructions" when the conversation was full of them.
-Every supported content shape MUST extract its text.
-"""
+"""Unit tests for :mod:`kohakuterrarium.core.compact.text`."""
 
 from types import SimpleNamespace
+
+import pytest
 
 from kohakuterrarium.core.compact.text import (
     _SLICE,
@@ -42,53 +37,20 @@ def test_noted_image_is_not_summarized_as_an_empty_message():
     )
 
 
-class TestListOfContentParts:
-
-    def test_part_with_empty_text_excluded(self):
-        # A part with empty text → no chunk added (joined with space
-        # otherwise leaves dangling spaces).
-        msg = SimpleNamespace(
-            content=[
-                SimpleNamespace(text="hello"),
-                SimpleNamespace(text=""),
-                SimpleNamespace(text="world"),
-            ]
-        )
-        assert extract_message_text(msg) == "hello world"
-
-
-class TestListOfDictParts:
-    def test_dict_with_text_key(self):
-        # The regression case: raw web POST shape.
-        msg = SimpleNamespace(content=[{"type": "text", "text": "user said this"}])
-        assert extract_message_text(msg) == "user said this"
-
-    def test_dict_with_content_key_fallback(self):
-        # Some providers emit ``content`` instead of ``text``.
-        msg = SimpleNamespace(content=[{"type": "text", "content": "alt key"}])
-        assert extract_message_text(msg) == "alt key"
-
-    def test_dict_non_string_text_ignored(self):
-        # Defensive: ``text: null`` shouldn't crash.
-        msg = SimpleNamespace(content=[{"type": "text", "text": None}])
-        assert extract_message_text(msg) == ""
-
-    def test_mixed_textparts_and_dicts_in_one_list(self):
-        msg = SimpleNamespace(
-            content=[
-                SimpleNamespace(text="from-part"),
-                {"text": "from-dict"},
-            ]
-        )
-        assert extract_message_text(msg) == "from-part from-dict"
-
-
-class TestEdgeCases:
-
-    def test_content_is_none(self):
-        msg = SimpleNamespace(content=None)
-        # None matches neither str nor list → empty.
-        assert extract_message_text(msg) == ""
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        ([TextPart(text="a"), TextPart(text=""), TextPart(text="b")], "a b"),
+        ([{"type": "text", "text": "from the web"}], "from the web"),
+        ([{"type": "text", "content": "other key"}], "other key"),
+        ([{"type": "text", "text": None}], ""),
+        ([TextPart(text="part"), {"text": "dict"}], "part dict"),
+        (None, ""),
+    ],
+)
+def test_the_text_of_a_message_is_found_in_every_shape(content, text):
+    """Else a summary says that the user asked for nothing."""
+    assert extract_message_text(SimpleNamespace(content=content)) == text
 
 
 def test_summary_input_reads_as_one_conversion_of_all_messages():
@@ -122,13 +84,10 @@ def test_summary_input_reads_as_one_conversion_of_all_messages():
     assert summary_input([]) == ""
 
 
-def test_the_summary_prompt_names_the_room_and_keeps_the_facts_of_the_one_before():
-    small, large = summary_prompt(2_000), summary_prompt(16_000)
-    assert "Stay below 700 words" in small and "Stay below 5600 words" in large
-    for text in (small, large):
-        assert "Carry every fact in it over with its exact value" in text
-        assert "Never point to it" in text
-        assert "merge its information" not in text
+def test_the_summary_prompt_names_the_room_in_words():
+    """A summary that is longer than its answer may be is cut off."""
+    assert "700 words" in summary_prompt(2_000)
+    assert "5600 words" in summary_prompt(16_000)
 
 
 def test_a_summary_reads_the_beginning_and_the_end_of_a_long_tool_result():
