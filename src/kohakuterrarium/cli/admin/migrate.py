@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.namespace import (
 )
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.files import is_session_file_name
+from kohakuterrarium.studio.identity.ui_prefs import devices_path
 from kohakuterrarium.studio.persistence.files.moved import follow_moved
 from kohakuterrarium.studio.persistence.projects.marks import MARKS_KEY
 from kohakuterrarium.studio.persistence.projects.store import (
@@ -88,6 +89,7 @@ def _shared_files(user_id: int) -> list[tuple[Path, Path]]:
     both = [
         (projects_path(), projects_path(user_id)),
         (shared_ui_prefs_path(), user_ui_prefs_path(user_id)),
+        (devices_path(), devices_path(user_id)),
     ]
     return [(src, dst) for src, dst in both if src.is_file()]
 

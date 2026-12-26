@@ -42,7 +42,7 @@ def _voice(here: Here) -> str:
 
 
 def _text_size(here: Here) -> str:
-    return "each browser keeps its own sizes"
+    return "each device keeps its own sizes"
 
 
 def _open_file(here: Here) -> str:
@@ -174,8 +174,8 @@ ENTRIES = (
     setting(
         "appearance",
         "look",
-        "Light or dark theme, and the language of the page. Each browser keeps its own; "
-        "this is the last choice.",
+        "Light or dark theme, which each device has for itself, and the language of the "
+        "page. The theme named here is that of the computer KT runs on.",
         _look,
         "settings",
         host=False,
@@ -186,7 +186,8 @@ ENTRIES = (
     setting(
         "appearance",
         "display",
-        "How large the whole page and its text are, in each browser its own. The layout for a "
+        "How large the whole page and its text are, on each device its own; named here are "
+        "those of the computer KT runs on. The layout for a "
         "computer, a tablet (the list on the left, what is open beside it) or a phone is there "
         "too, and whether Enter sends a message: by itself it does from a real keyboard and begins "
         "a line on the one on the screen, Ctrl+Enter always sends. The user chooses both on each "

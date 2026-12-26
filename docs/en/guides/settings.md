@@ -39,13 +39,18 @@ a guide of its own, listed at the end.
 
 ## What belongs to a device, and what to KT
 
-Theme, language, zoom, reading size and notifications belong to the browser you set
-them in, so your phone and your computer can differ. KT keeps the last choice, and a
-new browser starts with it. The layout and the text size of single places belong to one
-device alone.
+Each device has its own look: theme, zoom, reading size, layout, the figures, the widths of
+panels, the view of the graph, and which notifications and sounds come. So your phone and your
+computer can differ, and a new device begins with KT's usual look and not with that of another
+one. KT keeps a copy for each device: it is given back when the desktop app has another
+address, or when a browser on this computer was cleared. A phone whose browser was cleared
+pairs again and counts as a new device.
+
+A few choices go with you: a new device begins with the language, what is read aloud and the
+models you used last.
 
 When you ask a [Gems](gems.md#ask-it-about-kt) or an agent that manages KT to change one of
-these, all your browsers take it, and ktui takes the theme and the notifications. What you
+these, all your devices take it, and ktui takes the theme and the notifications. What you
 choose on a device afterwards stays there.
 
 Everything else on the settings pages belongs to KT and is the same everywhere.

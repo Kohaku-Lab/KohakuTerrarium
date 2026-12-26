@@ -21,6 +21,7 @@ import ChatTab from "./ChatTab.vue"
 import ChatTabSource from "./ChatTab.vue?raw"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 const stubs = {
   ChatColumn: { template: "<div data-test='chat-column' />" },
@@ -37,6 +38,7 @@ let wrapper
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  _resetUIPrefsForTests()
   density.value = "regular"
   observers = []
   vi.stubGlobal(

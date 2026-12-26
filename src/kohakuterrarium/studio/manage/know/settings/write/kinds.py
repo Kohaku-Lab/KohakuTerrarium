@@ -11,6 +11,7 @@ from kohakuterrarium.core.config.secrets.fields import names_secret
 from kohakuterrarium.errors import InvalidRequestError
 
 DEFAULT = "default"
+SAME = "It is so already; nothing changed."
 YES = frozenset({"on", "true", "yes", "1"})
 NO = frozenset({"off", "false", "no", "0"})
 _LONGEST = 200
@@ -38,13 +39,15 @@ class Changed:
 class Writer:
     """``takes`` says for each name what it may be; blocks. ``write`` changes the values
     and gives what is different now; it may be a coroutine, and a plain one may block.
-    ``holds`` tells from when the new values count, ``leaves`` what they do not reach now.
+    ``holds`` tells from when the new values count, ``leaves`` what they do not reach now,
+    ``same`` what it means when no value is different.
     """
 
     takes: Callable[[Any], dict[str, str]]
     write: Callable[[Any, dict[str, Any]], Any]
     holds: str
     leaves: Callable[[Any], Awaitable[list[str]]] | None = None
+    same: str = SAME
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,7 @@ def group(
     holds: str,
     note: Callable[[], str] = str,
     leaves: Callable[[Any], Awaitable[list[str]]] | None = None,
+    same: str = SAME,
 ) -> Writer:
     """The writer of values that are saved together by ``save(here, {name: value})``.
 
@@ -101,7 +105,7 @@ def group(
             if before[name] != after[name]
         ]
 
-    return Writer(takes, write, holds, leaves)
+    return Writer(takes, write, holds, leaves, same)
 
 
 def _change(value: Value, was: Any, now: Any, note: str) -> Changed:

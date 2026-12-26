@@ -402,6 +402,15 @@ follows the same shape: register in setup, unregister on unmount, apply
 through the view's own state so the user and the creature change it the
 same way.
 
+## A choice of the user
+
+`getHybridPrefSync` and `setHybridPref` (`platform/prefs/uiPrefs.js`) keep a choice in the
+browser and a copy on the server. Whether the copy belongs to the device or goes with the user
+stands in one table, `studio/identity/ui_prefs/belongs.py`, each with its reason; what stands
+nowhere there goes with the user to a new device. So a new choice about sizes, places or looks
+gets a line there. `writeLocalPref` is for what may be lost, such as a draft or which row is
+open.
+
 ## Theme
 
 `platform/prefs/theme.js` manages dark/light mode. Components use

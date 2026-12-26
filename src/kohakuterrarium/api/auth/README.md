@@ -52,7 +52,9 @@ the copy there.
 required accounts are set (`refuse_public_without_login`). `gates/entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a
 request has passed a stronger check than L2 and the launch cookie, and still meets L4.
-`gates/caller.py` says whether somebody at this computer asks.
+`gates/caller.py` says whether somebody at this computer asks. `gates/known_device.py` tells
+one device from another, to give each its own look back (`studio/identity/ui_prefs/`); it opens
+nothing.
 
 `gates/launch_token.py` keeps the server of the desktop app to its window. `gates/program_pass.py` lets
 other programs of the user in, such as the VS Code extension: a request signed with the key

@@ -311,6 +311,7 @@ are not affected.
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── ui_prefs_devices.json
         ├── projects.json
         ├── gems/
         ├── work/          # the user's own folder

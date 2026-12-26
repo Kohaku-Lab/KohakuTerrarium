@@ -32,6 +32,7 @@ import { useSessionDeleteStore } from "@/state/sessions/saved/sessionDelete"
 import { useSessionRenameStore } from "@/state/sessions/names/sessionRename"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { installWorkspaceResumeResolver } from "@/state/resume/workdirPrompt"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 enableAutoUnmount(afterEach)
 
@@ -50,6 +51,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   localStorage.clear()
+  _resetUIPrefsForTests()
   key.value = ""
   api.getExchanges.mockResolvedValue({
     exchanges: [{ turn: 4, user: "Why is CI red?", reply: "A flaky timeout." }],

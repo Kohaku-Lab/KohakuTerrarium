@@ -4,13 +4,7 @@ import { computed, ref } from "vue"
 
 import { inPhoneApp } from "@/platform/device/phoneApp"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import {
-  getHybridPrefSync,
-  onPrefsReplaced,
-  readLocalPref,
-  setHybridPref,
-  writeLocalPref,
-} from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, onPrefsReplaced, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 const READ = "kt.voice.read"
 const LANGUAGE = "kt.voice.language"
@@ -33,14 +27,17 @@ const read = () => {
 const pauseKept = () => Number(getHybridPrefSync(PAUSE, USUAL_PAUSE)) || USUAL_PAUSE
 const reads = ref(read())
 const pause = ref(pauseKept())
-const talk = ref(readLocalPref(TALK))
+const talk = ref(getHybridPrefSync(TALK))
 const language = ref(getHybridPrefSync(LANGUAGE, "") || "")
-const voice = ref(readLocalPref(VOICE) || "")
-const rate = ref(Number(readLocalPref(RATE)) || 1)
+const voice = ref(getHybridPrefSync(VOICE) || "")
+const rate = ref(Number(getHybridPrefSync(RATE)) || 1)
 onPrefsReplaced(() => {
   reads.value = read()
   pause.value = pauseKept()
   language.value = getHybridPrefSync(LANGUAGE, "") || ""
+  talk.value = getHybridPrefSync(TALK)
+  voice.value = getHybridPrefSync(VOICE) || ""
+  rate.value = Number(getHybridPrefSync(RATE)) || 1
 })
 
 /** Which answers are read aloud: none, those to a spoken message, or all. */
@@ -73,7 +70,7 @@ export const readingVoice = computed({
   get: () => voice.value,
   set(value) {
     voice.value = value
-    writeLocalPref(VOICE, value || null)
+    setHybridPref(VOICE, value || null)
   },
 })
 
@@ -81,7 +78,7 @@ export const readingRate = computed({
   get: () => rate.value,
   set(value) {
     rate.value = value
-    writeLocalPref(RATE, value === 1 ? null : value)
+    setHybridPref(RATE, value === 1 ? null : value)
   },
 })
 
@@ -98,6 +95,6 @@ export const talkOffered = computed({
   get: () => (talk.value ? talk.value === "on" : inPhoneApp()),
   set(value) {
     talk.value = value ? "on" : "off"
-    writeLocalPref(TALK, talk.value)
+    setHybridPref(TALK, talk.value)
   },
 })

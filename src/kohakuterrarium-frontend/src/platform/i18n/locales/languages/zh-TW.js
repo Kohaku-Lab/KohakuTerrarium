@@ -203,6 +203,7 @@ export default {
   "settings.section.runtime": "行為",
   "settings.section.software": "版本與更新",
   "settings.section.storage": "檔案",
+  "settings.thisDevice": "這裡選的只用在這台裝置。想讓所有裝置都一樣，跟 Gems 說一聲就好。",
   "settings.desc.appearance": "主題、語言、文字大小與縮放。",
   "settings.desc.notifications": "對話需要你處理或做完時，App 怎麼提醒你。",
   "settings.desc.desktop": "桌面應用程式的視窗、啟動、快速鍵與終端機整合。",

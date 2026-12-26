@@ -1526,13 +1526,19 @@ enablement, `401` missing/invalid admin token, `404` unknown component,
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`. `kt.everywhere` holds the values a Gems or an outside agent set for
-every browser of the user: the key, and when it was set in milliseconds.
+`{"values": {...}, "is_new", "of_the_device"}`, as the device that asks has them: a paired
+device, a browser by its cookie `kt_browser`, or this computer. What belongs to a device
+(theme, sizes, layout, panels …) is kept for each one; `of_the_device` names it, and a name
+with a dot at its end is a beginning. `is_new` says that nothing is kept for this device yet.
+With `known=true` a browser that showed KT before each device had its own look begins with
+the common one. `kt.everywhere` holds the values a Gems or an outside agent set for every
+device of the user: the key, and when it was set in milliseconds.
 
 #### `POST /api/settings/ui-prefs`
 
 - Body: `UIPrefsUpdateRequest` (`values`).
-- Response: `{"values": <merged>}`.
+- Response: `{"values": <merged>}`. What belongs to a device is kept for the device that
+  asks. `null` drops a choice.
 
 ### MCP
 

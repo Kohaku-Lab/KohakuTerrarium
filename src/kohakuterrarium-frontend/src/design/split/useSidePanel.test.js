@@ -4,6 +4,7 @@ import { h, nextTick, ref } from "vue"
 
 import { fakePaneWidth } from "./testing/paneWidth"
 import { useSidePanel } from "./useSidePanel"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 const Panel = {
   setup() {
@@ -29,7 +30,10 @@ const show = async () => {
   page = mount({ render: () => h("div", h(Panel)) })
   await nextTick()
 }
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  _resetUIPrefsForTests()
+})
 afterEach(() => {
   page.unmount()
   pane.restore()

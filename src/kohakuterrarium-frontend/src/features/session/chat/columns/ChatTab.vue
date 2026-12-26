@@ -53,7 +53,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import SideView from "@/features/session/side/SideView.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { lazyView } from "@/platform/pageVersion/lazyView"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 const SecondColumn = lazyView(() => import("@/features/session/chat/columns/SecondColumn.vue"), { prefetch: false })
 
@@ -76,7 +76,7 @@ const activeChannel = computed(() => {
   const tab = ctx.chat.activeTab || ""
   return tab.startsWith("ch:") ? tab.slice(3) : ""
 })
-const membersOpen = ref(readLocalPref(MEMBERS_KEY) !== "0")
+const membersOpen = ref(getHybridPrefSync(MEMBERS_KEY) !== "0")
 const memberCount = computed(() => channelMembers(ctx.instance.value, activeChannel.value).length)
 // Beside a second conversation or a side view the list may have no room of its own and then lies over the column.
 const membersOver = ref(false)
@@ -91,7 +91,7 @@ provide(WIDGET_SURFACE_KEY, {
 })
 function setMembersOpen(value) {
   membersOpen.value = value
-  writeLocalPref(MEMBERS_KEY, value ? "1" : "0")
+  setHybridPref(MEMBERS_KEY, value ? "1" : "0")
 }
 const showRail = computed(() => !isCompact.value)
 const rootEl = ref(null)

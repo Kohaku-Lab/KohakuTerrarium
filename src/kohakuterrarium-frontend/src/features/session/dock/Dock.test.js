@@ -18,6 +18,7 @@ import Dock from "./Dock.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { clearDockPanels, registerDockPanel } from "@/ext/kinds/panels/dockPanels"
+import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 function mountDock(instance = {}) {
   let ctx
@@ -40,6 +41,7 @@ function mountDock(instance = {}) {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  _resetUIPrefsForTests()
 })
 
 describe("Dock with a creature's screen", () => {

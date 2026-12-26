@@ -40,7 +40,7 @@ async def adjust(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     else:
         changes = await asyncio.to_thread(entry.write.write, here, values)
     if not changes:
-        return Outcome("It is so already; nothing changed.")
+        return Outcome(entry.write.same)
     did = {
         "do": "set",
         "setting": entry.id,

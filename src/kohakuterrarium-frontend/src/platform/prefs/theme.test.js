@@ -136,7 +136,7 @@ describe("theme reading size", () => {
     expect(document.documentElement.dataset.readingSize).toBe("default")
   })
 
-  it("normalizes an unsupported backend reading size that arrives late", async () => {
+  it("shows the default for an unsupported reading size that arrives late", async () => {
     let resolvePrefs
     settingsAPI.getUIPrefs.mockImplementationOnce(
       () => new Promise((resolve) => (resolvePrefs = resolve)),
@@ -153,10 +153,6 @@ describe("theme reading size", () => {
 
     expect(theme.readingSize).toBe(DEFAULT_READING_SIZE)
     expect(document.documentElement.dataset.readingSize).toBe(DEFAULT_READING_SIZE)
-    expect(localStorage.getItem(READING_SIZE_KEY)).toBe(DEFAULT_READING_SIZE)
-    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledWith(
-      expect.objectContaining({ [READING_SIZE_KEY]: DEFAULT_READING_SIZE }),
-    )
   })
 })
 
@@ -226,17 +222,14 @@ describe("theme and the system setting", () => {
     expect(isDark()).toBe(true)
   })
 
-  it("keeps a phone's theme on the phone and shares a desktop's", async () => {
+  it("gives the server a copy of the theme chosen on a phone, and none before", async () => {
     const sent = () =>
       settingsAPI.updateUIPrefs.mock.calls.flatMap(([values]) => Object.keys(values))
     const theme = useThemeStore()
+    theme.init()
     theme.setMobileMode(true)
-    theme.toggle()
-    const chosen = localStorage.getItem("theme")
     await vi.advanceTimersByTimeAsync(20000)
-    expect(["light", "dark"]).toContain(chosen)
-    expect(sent()).not.toContain("theme")
-    theme.setMobileMode(false)
+    expect(sent()).toEqual([])
     theme.toggle()
     await vi.advanceTimersByTimeAsync(20000)
     expect(sent()).toContain("theme")

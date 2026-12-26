@@ -33,7 +33,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { baseName } from "@/features/files/languageOf"
 import { useI18n } from "@/platform/i18n/i18n"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The side view beside the chat column: a side content (canvas, file, sub-agent,
@@ -83,14 +83,14 @@ const SIDE_ICONS = {
 const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-open")
 
 const clamp = (v) => Math.max(MIN_PCT, Math.min(MAX_PCT, v))
-const widthPct = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || USUAL_PCT))
-const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(readLocalPref(WIDGET_WIDTH_KEY)) || USUAL_WIDGET_PX))
+const widthPct = ref(clamp(Number(getHybridPrefSync(WIDTH_KEY)) || USUAL_PCT))
+const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(getHybridPrefSync(WIDGET_WIDTH_KEY)) || USUAL_WIDGET_PX))
 const dragging = ref(false)
 let letGo = () => {}
 
 function save() {
-  if (isPinnedWidget.value) writeLocalPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
-  else writeLocalPref(WIDTH_KEY, String(Math.round(widthPct.value)))
+  if (isPinnedWidget.value) setHybridPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
+  else setHybridPref(WIDTH_KEY, String(Math.round(widthPct.value)))
 }
 function setWidth(size) {
   if (isPinnedWidget.value) widgetPx.value = Math.round(size)

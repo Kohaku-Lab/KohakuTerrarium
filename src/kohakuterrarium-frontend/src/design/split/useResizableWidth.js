@@ -10,16 +10,16 @@ import { computed, onBeforeUnmount, ref } from "vue"
 import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
 import { ownPx } from "@/platform/device/pageZoom"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
   const clamp = (v) => Math.max(min, Math.min(max, v))
-  const width = ref(clamp(Number(readLocalPref(key)) || initial))
+  const width = ref(clamp(Number(getHybridPrefSync(key)) || initial))
   const dragging = ref(false)
   let letGo = () => {}
 
   function save() {
-    writeLocalPref(key, String(Math.round(width.value)))
+    setHybridPref(key, String(Math.round(width.value)))
   }
 
   function reset() {

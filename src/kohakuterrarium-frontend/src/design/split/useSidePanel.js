@@ -8,10 +8,10 @@
 import { computed, ref, watch } from "vue"
 
 import { useNarrow } from "@/design/split/useNarrow"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export function useSidePanel({ key, panel, room }) {
-  const chosen = ref(readLocalPref(key) === "1")
+  const chosen = ref(getHybridPrefSync(key) === "1")
   const narrow = useNarrow(() => panel.value?.parentElement, room)
   const floating = ref(false)
   watch(narrow, () => (floating.value = false))
@@ -26,7 +26,7 @@ export function useSidePanel({ key, panel, room }) {
         return
       }
       chosen.value = !chosen.value
-      writeLocalPref(key, chosen.value ? "1" : "0")
+      setHybridPref(key, chosen.value ? "1" : "0")
     },
   }
 }

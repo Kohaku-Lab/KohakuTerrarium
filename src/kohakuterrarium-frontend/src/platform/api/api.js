@@ -2061,8 +2061,9 @@ export const settingsAPI = {
     })
     return data
   },
-  async getUIPrefs() {
-    const { data } = await api.get("/settings/ui-prefs")
+  /** `known`: this browser showed KT when all devices still had one look in common. */
+  async getUIPrefs({ known = false } = {}) {
+    const { data } = await api.get("/settings/ui-prefs", { params: known ? { known } : {} })
     return data
   },
   async updateUIPrefs(values) {

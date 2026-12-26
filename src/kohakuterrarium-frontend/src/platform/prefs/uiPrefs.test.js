@@ -5,6 +5,8 @@ import {
   ensureUIPrefsLoaded,
   getHybridPrefSync,
   keepPrefsOn,
+  forgetLook,
+  onPrefsReplaced,
   readLocalPref,
   removeHybridPref,
   setHybridPref,
@@ -219,5 +221,81 @@ describe("uiPrefs reads", () => {
     const race = ensureUIPrefsLoaded({ timeoutMs: 2500 })
     await vi.advanceTimersByTimeAsync(2500)
     await expect(race).resolves.toEqual({})
+  })
+})
+
+describe("uiPrefs of a device", () => {
+  const OWN = ["theme", "kt.textSizes", "kt.attention.", "kt.looks", "kt.rail.width"]
+
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it("tells a server that knows nothing of the device what the browser keeps of it", async () => {
+    localStorage.setItem("theme", "light")
+    localStorage.setItem("kt.looks", "0")
+    localStorage.setItem("kt.textSizes", '{"chat":1.2}')
+    localStorage.setItem("kt.attention.attentionSound", "true")
+    localStorage.setItem("kt-locale", "ja")
+    settingsAPI.getUIPrefs.mockResolvedValueOnce({
+      values: { theme: "system", "kt.rail.width": "300", "kt.models.recent": ["a"] },
+      is_new: true,
+      of_the_device: OWN,
+    })
+
+    await ensureUIPrefsLoaded()
+    await vi.advanceTimersByTimeAsync(1500)
+
+    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledTimes(1)
+    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledWith({
+      theme: "light",
+      "kt.looks": "0",
+      "kt.textSizes": { chat: 1.2 },
+      "kt.attention.attentionSound": true,
+      "kt.rail.width": "300",
+    })
+  })
+
+  it("gives a browser back what it lost, also to who has read before", async () => {
+    settingsAPI.getUIPrefs.mockResolvedValueOnce({
+      values: { "kt.textSizes": { chat: 1.2 }, theme: "dark", "kt.ext.x.size": "5" },
+      is_new: false,
+      of_the_device: OWN,
+    })
+    localStorage.setItem("theme", "light")
+    let shown = getHybridPrefSync("kt.textSizes", null, { json: true })
+    onPrefsReplaced(() => (shown = getHybridPrefSync("kt.textSizes", null, { json: true })))
+
+    await ensureUIPrefsLoaded()
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(shown).toEqual({ chat: 1.2 })
+    expect(getHybridPrefSync("theme")).toBe("light")
+    expect(getHybridPrefSync("kt.ext.x.size", null, { json: true })).toBe("5")
+    expect(settingsAPI.updateUIPrefs).not.toHaveBeenCalled()
+  })
+
+  it("shows somebody else who signs in here their own look, and leaves the rest", async () => {
+    settingsAPI.getUIPrefs.mockResolvedValueOnce({ values: {}, of_the_device: OWN })
+    await ensureUIPrefsLoaded()
+    for (const key of ["theme", "kt.attention.attentionSound", "kt-locale", "kt.chat.draft"])
+      localStorage.setItem(key, "x")
+    localStorage.setItem("kt.everywhere.taken", '{"theme":5,"kt-locale":6}')
+    forgetLook()
+    expect(readLocalPref("theme")).toBe(null)
+    expect(readLocalPref("kt.attention.attentionSound")).toBe(null)
+    expect(readLocalPref("kt-locale")).toBe("x")
+    expect(readLocalPref("kt.chat.draft")).toBe("x")
+    expect(readLocalPref("kt.everywhere.taken")).toBe('{"kt-locale":6}')
+  })
+
+  it("says once that it knew KT when all devices had one look", async () => {
+    localStorage.setItem("kt-desktop-zoom", "1")
+    await ensureUIPrefsLoaded()
+    _resetUIPrefsForTests()
+    await ensureUIPrefsLoaded()
+    expect(settingsAPI.getUIPrefs.mock.calls).toEqual([[{ known: true }], [{ known: false }]])
   })
 })

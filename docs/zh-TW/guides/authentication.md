@@ -224,6 +224,7 @@ registration = "invite_only"
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── ui_prefs_devices.json
         ├── projects.json
         ├── gems/
         ├── work/          # 這個人自己的資料夾
