@@ -101,7 +101,9 @@ sleeping keeper or trial is loaded for it by `raising.load_saved`, with all that
   of sessions. `POST /api/sessions/{session_id}/go-on` has all of them go on, who was spawned before who waits for it.
   It is over with that, with the next message, and when the creature is stopped. The run record in the file keeps it
   (`cut_by` in `session/run_state.py`), so a session that sleeps still has it; `studio/persistence/listed/waiting.py` says which count.
-  A session that was stopped by hand, or was not open when KT ended, has none, nor have those that Studio and Gems keep.
+  A session that is closed by hand has none until it is opened again, by the user or because KT loads it anew ("Use all"
+  of a session from elsewhere); then it waits as before, under the same `id`. One that was not open when KT ended has
+  none, nor have those that Studio and Gems keep.
 
 ## A new place
 
