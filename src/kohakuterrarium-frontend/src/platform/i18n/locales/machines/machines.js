@@ -137,7 +137,7 @@ export default {
     "lab.history.status.awayHint": "執行這段對話的電腦離線中",
     "machine.messageWaits": "{machines} 還沒收到，等它回來就會送達。",
     "machine.sentWhileAway": "送出時 {machines} 離線中，等它回來就會送達。",
-    "machine.teamComes": "團隊正在恢復，好了就會送達。",
+    "machine.teamComes": "團隊還在恢復中，恢復好訊息就會送到。",
     "machine.messageLost": "沒有送到 {machines}：那裡已經沒有生物在聽這個頻道。",
     "machine.rerunThen": "{machine} 離線中，它回來後才能儲存並重新執行。",
     "machine.composer": "輸入訊息… {machine} 回來後會收到",

@@ -743,7 +743,7 @@ WORDS = {
         "noch nicht auf {where}: die Nachricht kommt an, sobald die Maschine zurück ist",
     ),
     "the team is just coming back: the message arrives with it": (
-        "團隊正在恢復：好了訊息就會送到",
+        "團隊還在恢復中，恢復好訊息就會送到",
         "团队正在恢复：好了消息就会送到",
         "チームを再開しているところです：済むとメッセージが届きます",
         "팀을 다시 불러오는 중: 끝나면 메시지가 전달됩니다",
