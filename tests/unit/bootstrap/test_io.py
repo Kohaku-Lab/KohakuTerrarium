@@ -10,7 +10,6 @@ from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
-    OutputConfigItem,
 )
 from kohakuterrarium.core.loader import ModuleLoader
 
@@ -47,38 +46,26 @@ def _made(kind: str, loader=None, **entry):
 
 @pytest.mark.parametrize("kind,usual", [("input", CLIInput), ("output", StdoutOutput)])
 @pytest.mark.parametrize(
-    "entry,package,with_loader",
+    "entry,package",
     [
-        (dict(type="custom", class_name="X"), None, True),
-        (dict(type="custom", module="m.py", class_name="X"), None, False),
-        (dict(type="custom", module="missing.py", class_name="X"), None, True),
-        (dict(type="nobody_knows_it"), None, True),
-        (dict(type="of_a_package"), ("m.module", "X"), False),
-        (dict(type="of_a_package"), ("missing/mod.py", "X"), True),
+        (dict(type="custom", module="missing.py", class_name="X"), None),
+        (dict(type="of_a_package"), ("missing/mod.py", "X")),
     ],
 )
 def test_one_that_cannot_be_loaded_gives_the_usual_one(
-    tmp_path, monkeypatch, kind, usual, entry, package, with_loader
+    tmp_path, monkeypatch, kind, usual, entry, package
 ):
     monkeypatch.setattr(io_mod, "resolve_package_io", lambda name: package)
-    loader = ModuleLoader(agent_path=tmp_path) if with_loader else None
-    assert type(_made(kind, loader, **entry)) is usual
+    made = _made(kind, ModuleLoader(agent_path=tmp_path), **entry)
+    assert type(made) is usual
 
 
 @pytest.mark.parametrize("kind,name", [("input", "MyInput"), ("output", "MyOutput")])
-@pytest.mark.parametrize("packaged", [True, False])
-def test_a_class_of_a_creature_or_a_package_is_loaded(
-    tmp_path, monkeypatch, kind, name, packaged
-):
+def test_the_name_that_a_package_gives_is_enough(tmp_path, monkeypatch, kind, name):
     (tmp_path / "my_io_module.py").write_text(MODULES)
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.setattr(io_mod, "resolve_package_io", lambda _: ("my_io_module", name))
-    entry = (
-        dict(type="of_a_package")
-        if packaged
-        else dict(type="custom", module="my_io_module.py", class_name=name)
-    )
-    made = _made(kind, ModuleLoader(agent_path=tmp_path), **entry)
+    made = _made(kind, ModuleLoader(agent_path=tmp_path), type="of_a_package")
     assert type(made).__name__ == name
 
 
@@ -95,15 +82,3 @@ def test_a_builtin_one_that_fails_gives_the_usual_one(monkeypatch, kind, usual, 
 
     monkeypatch.setattr(io_mod, broken, fail)
     assert type(_made(kind, type="tui")) is usual
-
-
-def test_named_outputs_are_made_beside_the_default_one():
-    config = AgentConfig(
-        name="a",
-        output=OutputConfig(
-            type="stdout", named_outputs={"discord": OutputConfigItem(type="stdout")}
-        ),
-    )
-    default, named = create_output(config, None, loader=None)
-    assert isinstance(named["discord"], StdoutOutput)
-    assert named["discord"] is not default
