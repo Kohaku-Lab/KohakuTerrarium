@@ -4,6 +4,7 @@ The digests of a package's code are noted before its first module is loaded. Lin
 packages are the user's own work and do not count.
 """
 
+import os
 import sys
 import threading
 import time
@@ -93,9 +94,15 @@ def _time_of(path: Path) -> int:
 def _loaded_files() -> dict[str, set[str]]:
     """The files of loaded modules of packages, by package."""
     folders = _folders()
+    starts = tuple(os.path.normcase(f"{one}{os.sep}") for one in folders)
     found: dict[str, set[str]] = {}
     for module in list(sys.modules.values()):
-        if (inside := _inside(_file_of(module), folders)) is not None:
+        file = getattr(module, "__file__", None)
+        if not isinstance(file, str):
+            continue
+        if not os.path.normcase(os.path.normpath(file)).startswith(starts):
+            continue
+        if (inside := _inside(Path(file), folders)) is not None:
             package, *rest = inside.parts
             found.setdefault(package, set()).add("/".join(rest))
     return found

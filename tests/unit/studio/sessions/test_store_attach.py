@@ -26,6 +26,12 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.loop_witness import LoopWitness
 
 
+class _Engine(SimpleNamespace):
+    """Holds what a test names, and can be a key of what KT keeps by engine."""
+
+    __hash__ = object.__hash__
+
+
 class TestStaleClosedStoreSelfHeal:
     """A stale closed handle in the studio registry (left behind by a graph
     merge/split that replaced the store without refreshing stores_for) must
@@ -46,7 +52,7 @@ class TestStaleClosedStoreSelfHeal:
         creature = SimpleNamespace(
             graph_id="graph_1", creature_id="alice_1", agent=agent
         )
-        engine = SimpleNamespace(
+        engine = _Engine(
             _session_stores={"graph_1": live},
             _environments={},
             _topology=SimpleNamespace(graphs={"graph_1": object()}),

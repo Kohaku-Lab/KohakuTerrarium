@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import ClosedPathError
+from kohakuterrarium.utils.async_utils import Setting
 from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal
 
 _T = TypeVar("_T")
@@ -70,6 +71,11 @@ def under(limits: Limits | None) -> Iterator[None]:
         yield
     finally:
         _in_force.reset(token)
+
+
+def in_force(limits: Limits | None) -> tuple[Setting, ...]:
+    """What :func:`under` sets, which is nothing for ``None``."""
+    return () if limits is None else ((_in_force, limits),)
 
 
 def keeping_limits(call: Callable[..., _T]) -> Callable[..., _T]:

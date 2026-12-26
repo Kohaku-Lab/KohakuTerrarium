@@ -8,10 +8,10 @@ before the call is complete.
 
 import asyncio
 import time
-from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Awaitable, Callable
 
+from kohakuterrarium.utils.async_utils import Bound, Setting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -28,21 +28,24 @@ def _never(name: str) -> bool:
     return False
 
 
-@contextmanager
+def progress_observer(
+    callback: Callable[[dict], Awaitable[None]],
+    wants_text: Callable[[str], bool] = _never,
+) -> Setting:
+    """What :func:`observe_tool_call_progress` sets."""
+    return _observer, (asyncio.current_task(), callback, wants_text)
+
+
 def observe_tool_call_progress(
     callback: Callable[[dict], Awaitable[None]],
     wants_text: Callable[[str], bool] = _never,
-):
+) -> Bound:
     """Observe argument progress only in the calling task.
 
     Reports of the tools ``wants_text`` names come more often and carry the
     ``arguments`` written so far.
     """
-    token = _observer.set((asyncio.current_task(), callback, wants_text))
-    try:
-        yield
-    finally:
-        _observer.reset(token)
+    return Bound(progress_observer(callback, wants_text))
 
 
 class ToolCallProgress:
