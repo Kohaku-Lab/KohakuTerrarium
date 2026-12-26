@@ -76,7 +76,7 @@ tags:
 - **它在你文件夹里改过的东西。** 删对话一点都不碰它们。
 - **它的图片、视频和其他文件**，除非你勾了一起删的选项：**设置 → 文件** 里能看到。
 - **你之前另外拿出来的**：从中间开出的新对话、导出的记录文件或网页，或者 KT 文件夹的[备份](back-up-and-move.md)。
-- **插件在自己文件里记下的内容**，会留到那个插件下次运行。之后插件来问时，KT 告诉它这个对话被你删了，它可以[把它忘掉](../reference/plugin-hooks.md#插件记着的会话)。为此，记录文件夹里有个文件保存这个对话 id 的指纹，除此之外什么都不留。
+- **插件在自己文件里记下的内容**，会留到那个插件下次运行。之后插件来问时，KT 告诉它这个对话被你删了，它可以[把它忘掉](../reference/plugin-hooks.md#插件记着的对话)。为此，记录文件夹里有个文件保存这个对话 id 的指纹，除此之外什么都不留。
 
 只是关掉的对话并没有删，它在 **历史** 里。
 
@@ -337,7 +337,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 保存的生命周期标记是显式的。没有标记的对话在历史里能找到。运行时正常停止，保留打开标记，记为暂停/休眠；明确按 **结束** 才清掉标记、记为终止。本地、远程和集群操作都先把这个标记同步到保存的存储，左侧列表再刷新。
 
-同一个保存的对话，继续操作是单飞（singleflight）的：几个浏览器同时请求共用一次服务器操作，其中一个取消等待，不会取消共用的继续。失败了可以重试。跨多台机器的团队里，机器离线的成员不拖住其他成员，它们[之后再加入](laboratory.md#resume)。其余成员要么全部成功，要么整个报错：有一个继续不了，或者某个保存的连接恢复不了，服务器就回滚已经继续的成员、删掉不完整的运行时元数据、保留原来保存的生命周期，返回失败，而不是给你一个残缺的集群。
+同一个保存的对话，继续操作是单飞（singleflight）的：几个浏览器同时请求共用一次服务器操作，其中一个取消等待，不会取消共用的继续。失败了可以重试。跨多台机器的团队里，机器离线的成员不拖住其他成员，它们[之后再加入](laboratory.md#继续对话)。其余成员要么全部成功，要么整个报错：有一个继续不了，或者某个保存的连接恢复不了，服务器就回滚已经继续的成员、删掉不完整的运行时元数据、保留原来保存的生命周期，返回失败，而不是给你一个残缺的集群。
 
 <a id="在-studio-中找到已保存的会话"></a>
 
@@ -374,7 +374,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 - **把对话移到另一个项目**：拖过去就行，它的生物从此在那个目录里工作。运行中的对话等这一轮结束才移动。别的机器上的对话，在那台机器连着时可以在它的项目之间移动。跨多台机器的团队、带[外部生物](external-creatures.md)的、生物用不同目录的，以及沙箱锁定了目录的对话不能移动。
 - 没有文件夹的对话（旧对话、生物各用不同目录的生态瓶）列在 **无项目** 下。
 
-远程 worker 节点上的文件夹和本机的同一路径是两个项目。端点和 `GET /api/sessions` 的 `project` 过滤见 [HTTP API：项目](../reference/http.md#项目-projects)。
+远程 worker 节点上的文件夹和本机的同一路径是两个项目。端点和 `GET /api/sessions` 的 `project` 过滤见 [HTTP API：项目](../reference/http.md#项目)。
 
 ## HTTP 历史分页
 
@@ -505,7 +505,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 - `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none", ...)`：新建一个引擎，接纳保存的对话。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None, io="none", ...)`：在运行中的引擎里继续，返回新的 `graph_id`。
 
-两者还接受 `workspace_overrides` 和 `missing_images`，见 [Python API](../reference/python.md#terrarium-引擎)。
+两者还接受 `workspace_overrides` 和 `missing_images`，见 [Python API](../reference/python.md#生态瓶引擎)。
 
 继续会把对话里存的团队建回来，每只生物在自己的工作目录里运行；不会对你的进程做 `os.chdir`。
 
@@ -671,5 +671,5 @@ kt run @kt-biome/creatures/swe --no-session
 - [历史搜索](history-search.md)：对对话历史做全文、语义和混合搜索。
 - [配置文件](configuration.md)：压缩配置和对话选项。
 - [从 Python 使用](programmatic-usage.md)：用 Python 驱动 Agent 和引擎。
-- [参考：Python API](../reference/python.md#会话)：`SessionReader` / `SessionStore` 的签名。
+- [参考：Python API](../reference/python.md#对话记录)：`SessionReader` / `SessionStore` 的签名。
 - [概念：历史与压缩](../concepts/modules/history-and-compaction.md)：压缩怎么运作。

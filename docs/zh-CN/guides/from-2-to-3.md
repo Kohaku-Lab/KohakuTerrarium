@@ -168,7 +168,7 @@ await engine.connect(alice, bob, channel="a_to_b")
 
 - 同一个团队里的两只生物名字不能相同，2.2 上也是如此。
 - 设了 `io="headless"` 的生物不读终端。不设的话，2.2.7 上的程序代码跑完了也可能不退出。
-- 用 `Terrarium.resume` 继续从别的电脑拷来的记录文件时，[只在文件里提到的](sessions.md#从别处来的会话)工具、程序和地址不会用上。传 `use_all_parts=True`（只有 3.0 有）才会用。
+- 用 `Terrarium.resume` 继续从别的电脑拷来的记录文件时，[只在文件里提到的](sessions.md#从别处来的记录)工具、程序和地址不会用上。传 `use_all_parts=True`（只有 3.0 有）才会用。
 
 通过 HTTP 访问服务器的程序，2.2 的 REST 路由都还在，只有两个列出可安装包的接口例外（`registry/remote` 和 `catalog/registry`）。它们现在是 `GET /api/catalog/marketplace/packages`。
 

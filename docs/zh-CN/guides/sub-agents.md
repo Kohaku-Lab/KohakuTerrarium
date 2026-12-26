@@ -103,7 +103,7 @@ subagents:
 
 `fork` 只有 `read`、`glob`、`grep`、`tree`：不能写文件，不能跑 shell，不能协调团队，也不能再往下派活。它用和生物相同的模型，但必须是独立的供应商实例。供应商没有可用的 `fork()`（能返回另一个实例）就直接拒绝，KT 绝不会悄悄复用生物的那个实例。它的提醒节奏和 `explore` 一样，不自动压缩，也不和生物共用迭代额度。快照里带着的工具清单只是背景信息，不代表它能用那些工具。
 
-和所有子代理一样，`fork` 也[遵守生物的规则](#父代理的策略)。
+和所有子代理一样，`fork` 也[遵守生物的规则](#生物的规则子代理也要守)。
 
 要在生物层面同时关掉内置的 `fork` 和用户的顺便问：
 
@@ -210,7 +210,7 @@ You review the change you are given. Name file and line of every finding.
 - 新增或改过的文件从下一次向模型发请求起生效，正在进行的对话也一样。生物换到别的目录，就用那个目录的子代理。
 - 重名时，生物自己配置里的子代理优先于项目的。
 - 用不了的文件会被跳过，原因会告诉生物和你。
-- 这种文件本身不运行任何代码，[生物的规则](#父代理的策略)对它和对其他子代理一样生效。
+- 这种文件本身不运行任何代码，[生物的规则](#生物的规则子代理也要守)对它和对其他子代理一样生效。
 
 配置里写 `project_subagents: false` 就不加载它们。[kt-biome](https://github.com/Kohaku-Lab/kt-biome) 的插件 `project_agents` 还会读项目为 Claude Code（`.claude/agents`）和 Codex（`.codex/agents`）准备的 Agent；kt-biome 的生物 `general` 默认开着它。
 

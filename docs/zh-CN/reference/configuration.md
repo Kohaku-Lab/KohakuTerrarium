@@ -53,8 +53,8 @@ tags:
 | `max_messages` | int | `0` | 否 | 聊天记录最多多少条消息。`0` = 不限。 |
 | `ephemeral` | bool | `false` | 否 | 每一轮结束后清空聊天记录（群聊模式）。 |
 | `session_key` | str | `null` | 否 | 用 `Agent.build` 创建、写了同一个 key 的生物共用一份对话状态（memory 笔记、频道）。`null`：各用各的；`kt run`、网页和应用里的生物一律各用各的。 |
-| `input` | dict | `{}` | 否 | 输入模块配置。见[输入](#input)。 |
-| `output` | dict | `{}` | 否 | 输出模块配置。见[输出](#output)。 |
+| `input` | dict | `{}` | 否 | 输入模块配置。见[输入](#输入)。 |
+| `output` | dict | `{}` | 否 | 输出模块配置。见[输出](#输出)。 |
 | `tools` | list | `[]` | 否 | 工具条目。见[工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 显式写出的子代理条目；名叫 `fork` 的条目会覆盖隐含的预设。见[子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 默认注册内置的上下文 `fork`。`false` 会停用它并拒绝 `/btw`；复制对话的 `/fork` 命令不受影响。 |
@@ -64,14 +64,14 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。写 `{prompt: "..."}`，或只写那段文字。 |
 | `termination` | dict | `null` | 否 | 终止条件。见[终止](#终止)。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义格式的 dict。用 `native` 时，配置的 LLM 供应商要支持结构化工具调用。 |
-| `mcp_servers` | list | `[]` | 否 | 这只生物自己的 MCP 服务器。见[生物配置里的 MCP 服务器](#生物-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 这只生物自己的 MCP 服务器。见[生物配置里的 MCP 服务器](#生物配置里的-mcp-服务器)。 |
 | `plugins` | list | `[]` | 否 | 插件。见[插件](#插件)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名字，或 `auto-compact`；生物和它所有的子代理都用。 |
 | `no_inherit` | list[str] | `[]` | 否 | 这些 key 直接取代父配置的值，不做合并。例如 `[tools, subagents]`。 |
 | `prompt_mode` | str | `"concat"` | 否 | 继承来的提示词怎么处理：`concat` 或 `replace`。见[继承规则](#继承规则)。 |
 | `memory` | bool \| dict | `true` | 否 | `false` 不给生物 [`memory`](builtins.md#互动与记忆) 工具；`{enabled: false}` 效果一样。`folder` 决定保留的笔记和谁共享：`project`（默认：同一个项目文件夹里的所有对话）、`creature`（这只生物的所有对话），或者一个文件夹路径（相对于生物的文件夹）。 |
 | `history` | dict | `{}` | 否 | 对话记录的搜索：`history.embedding` 下的那些 key。见[历史搜索](#历史搜索)。 |
-| `spawn` | dict | `{}` | 否 | 一只生物下面最多能活着多少只生物：`first`、`ratio`、`limit`。见[帮手数量上限](#生成上限)。 |
+| `spawn` | dict | `{}` | 否 | 一只生物下面最多能活着多少只生物：`first`、`ratio`、`limit`。见[帮手数量上限](#帮手数量上限)。 |
 | `attention` | dict | `{}` | 否 | 频道名 → 这只生物什么时候读那里的消息，和别的生物不一样时才写。见[频道消息什么时候读](#频道消息什么时候读)。 |
 | `output_wiring` | list | `[]` | 否 | 这只生物每轮的输出自动交给谁。见[输出转发](#输出转发)。 |
 | `skills` | list[str] | `[]` | 否 | 要启用的包里技能。包里的技能默认停用，列在这里才启用；`"*"` 启用找到的所有包技能。 |
@@ -92,7 +92,7 @@ tags:
 | `llm` | str | `""` | 引用 `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以带内联的变体选择器，如 `anthropic/claude-opus-5.6@reasoning=xhigh`。`llm_profile` 是它的别名。 |
 | `model` | str | `""` | 没写 `llm` 时用的内联模型 id。也接受 `name@group=option` 选择器。 |
 | `provider` | str | `""` | 设了 `model`、而同一个模型 id 挂在多个后端下（例如 `openai` 和 `openrouter`）时，用它指明是哪个。 |
-| `variation_selections` | dict[str,str] | `{}` | 按组指定变体：`{group_name: option_name}`。见[变体选择器](#variation-selector)。 |
+| `variation_selections` | dict[str,str] | `{}` | 按组指定变体：`{group_name: option_name}`。见[变体选择器](#变体选择器)。 |
 | `variation` | str | `""` | 只选一个选项时的简写；KT 按预设里的组去匹配。 |
 | `auth_mode` | str | `""` | 用于没有任何预设描述的内联 `model`：`codex-oauth` 用 ChatGPT 订阅登录，`anthropic` 用原生 Anthropic 客户端，留空用 OpenAI 兼容客户端。 |
 | `api_key_env` | str | `""` | 存密钥的环境变量，用于没有预设描述的内联 `model`。profile 有自己的。 |
@@ -159,7 +159,7 @@ codex/gpt-6.2-sol@context=500000                # same budget
 
 标准标识用最短的写法记大小（`context=500k`、`context=1m`），所以存下来的选择器再解析还是同一个数。如果一个 `context` 组里每个选项都只设 `max_context`（旧的 `200k`／`1m` 写法，有些包里还在用），就按上面的数字选择来读：它不作为组列出，`context_window` 默认取最大的选项，名字不是大小的选项（比如 `long`）仍然解析成它对应的数字。选项里还改别的东西的 `context` 组保留原来的命名选项；其他值一律按大小解析。预设里有一个仅供参考的 `context_window`（KT 知道的模型窗口大小）。它什么也不限制：界面用它在 `max_context` 更大时提醒你。
 
-每个预设有哪些组和选项，见[内置功能里的 Variation groups](builtins.md#variation-groups)。
+每个预设有哪些组和选项，见[内置功能里的 Variation groups](builtins.md#变体组)。
 
 <a id="provider-专属-extra_body-说明"></a>
 
@@ -826,7 +826,7 @@ terrarium:
 | `name` | str | （无） | 生物名字。 |
 | `base_config`（或 `config`） | str | （无） | 配置路径（Agent 配置）。 |
 | `privileged` | bool | `false` | 让这个成员成为[特权生物](../concepts/multi-agent/privileged-node.md)。不设时它只能管自己创建的帮手。 |
-| `parent` | str | （无） | 这个成员归哪个成员所有，就像是对方创建的帮手：对方能管它和它下面的生物。`root` 指 root。`spawn` 没写的部分沿用对方的[上限](#生成上限)。 |
+| `parent` | str | （无） | 这个成员归哪个成员所有，就像是对方创建的帮手：对方能管它和它下面的生物。`root` 指 root。`spawn` 没写的部分沿用对方的[上限](#帮手数量上限)。 |
 | `generation` | int | 按 `parent` 推算 | 在创建链上的第几代，它下面的生物上限按这个算：没有 parent、或 parent 是特权生物时为 1。 |
 | `channels.listen` | list[str] | `[]` | 生物收听的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发言的频道。特权生物能在任何频道发言。 |
@@ -854,7 +854,7 @@ terrarium:
 
 Root（面向用户的特权生物）：
 
-- 有特权：对整个团队使用 [group 工具](../concepts/glossary.md#group-tools--组工具)。
+- 有特权：对整个团队使用 [group 工具](../concepts/glossary.md#group-tools--团队工具)。
 - 自动收听每只生物的频道；接收 `report_to_root`。
 - 在所有频道发言，不需要 `can_send`。
 - 继承和合并规则和生物一样。
@@ -1192,7 +1192,7 @@ presets:
 - `provider_name`：判断某个供应商原生工具是否支持这个后端时用的兼容身份。
 - `provider_native_tools`：给用这个后端的生物自动加入哪些内置的供应商原生工具。
 
-自带的预设见[内置功能里的 LLM presets](builtins.md#llm-presets)，各预设的组见[内置功能里的 Variation groups](builtins.md#variation-groups)，在 controller 配置里怎么选某个变体见[变体选择器](#variation-selector)。
+自带的预设见[内置功能里的 LLM presets](builtins.md#模型预设)，各预设的组见[内置功能里的 Variation groups](builtins.md#变体组)，在 controller 配置里怎么选某个变体见[变体选择器](#变体选择器)。
 
 ---
 
@@ -1200,7 +1200,7 @@ presets:
 
 ## MCP 服务器目录 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全局的 MCP 注册表。每只生物除了自己 [`mcp_servers:`](#生物-config-里的-mcp-server) 里的，还会带上这里的 server。
+全局的 MCP 注册表。每只生物除了自己 [`mcp_servers:`](#生物配置里的-mcp-服务器) 里的，还会带上这里的 server。
 
 ```yaml
 - name: git

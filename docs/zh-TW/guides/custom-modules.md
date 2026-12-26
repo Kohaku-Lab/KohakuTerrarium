@@ -684,7 +684,7 @@ async def _execute(self, args, **kwargs):
 | 一直跑或睡、沒 `await` | 一分鐘內超過 3 秒時對話會說是誰讓大家等。60 秒後那次呼叫被[結束](serving.md#伺服器停止回應時)；停在同一呼叫的是 10 分鐘後。 |
 | 輸入每次馬上回 | 會問得慢一點，下個事件也等前一個做完。log 指出它。 |
 | 輸出丟錯 | 對話說一次；其他輸出照樣收到全部。 |
-| `pre_llm_call` 每次請求加同一段文字 | 對話說一次。模型該一直有的文字用 [`get_prompt_content`](plugins.md#prompt-貢獻)。 |
+| `pre_llm_call` 每次請求加同一段文字 | 對話說一次。模型該一直有的文字用 [`get_prompt_content`](plugins.md#給提示詞加東西)。 |
 
 ## 疑難排解
 

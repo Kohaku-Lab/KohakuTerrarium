@@ -34,7 +34,7 @@ tags:
 
 - 刚来？先看 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md)，再把[框架内部机制](internals.md)从头到尾扫一遍。
 - 要加工具、触发器或别的模块？先读[模块](../concepts/modules/README.md)下对应的概念文档。概念文档讲**为什么**，这一组讲**在哪里**。
-- 要改 Agent 生命周期或控制器循环？读[框架内部机制的 Agent 运行时一节](internals.md#1-agent-runtime)和实现笔记，特别是[非阻塞压缩](../concepts/impl-notes/non-blocking-compaction.md)和[流式解析器](../concepts/impl-notes/stream-parser.md)。
+- 要改 Agent 生命周期或控制器循环？读[框架内部机制的 Agent 运行时一节](internals.md#1-agent-运行时)和实现笔记，特别是[非阻塞压缩](../concepts/impl-notes/non-blocking-compaction.md)和[流式解析器](../concepts/impl-notes/stream-parser.md)。
 - 要动持久化？看代码之前先读[对话记录持久化](../concepts/impl-notes/session-persistence.md)。
 
 ## 代码旁边的文档

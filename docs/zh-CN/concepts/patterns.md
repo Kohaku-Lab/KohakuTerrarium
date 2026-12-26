@@ -14,7 +14,7 @@ tags:
 
 ## 1. 用工具加触发器做群聊
 
-**结构。** 一个[团队](glossary.md#graph--图)里的每只生物都收听同一个频道，能发言的在 `can_send` 里写上它。其中一只调用 `send_channel`，其他每个收听者就收到一个 `channel_message` 事件被唤醒。
+**结构。** 一个[团队](glossary.md#graph--团队)里的每只生物都收听同一个频道，能发言的在 `can_send` 里写上它。其中一只调用 `send_channel`，其他每个收听者就收到一个 `channel_message` 事件被唤醒。
 
 **为什么行得通。** 频道是广播：每个收听者拿到每一条消息，谁也不会从别人手里抢走。工具负责发，每个收听者身上的 `ChannelTrigger` 负责收，两边互不知道对方。`listen:` 装上这个触发器，而引擎里的每只生物本来就有 `send_channel`。
 
