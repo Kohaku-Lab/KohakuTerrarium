@@ -4,7 +4,7 @@
       <KButton size="sm" data-test="at-hand-widget" @click="put('widget')">{{ t("atHand.add") }}</KButton>
     </SettingsRow>
     <SettingsRow v-if="people.length" :title="t('atHand.home')" :hint="t('atHand.homeHint')">
-      <select v-model="chosen" class="input-field min-h-10 max-w-48" :aria-label="t('atHand.home')" data-test="at-hand-who">
+      <select v-model="chosen" class="input-field !w-auto min-h-10 max-w-48" :aria-label="t('atHand.home')" data-test="at-hand-who">
         <option v-for="one in people" :key="one.place" :value="one.place">{{ one.who === one.session ? one.who : `${one.who} · ${one.session}` }}</option>
       </select>
       <KButton size="sm" data-test="at-hand-pin" @click="pin">{{ t("atHand.add") }}</KButton>

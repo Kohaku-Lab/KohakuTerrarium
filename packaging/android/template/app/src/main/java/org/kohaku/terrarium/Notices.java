@@ -90,15 +90,15 @@ public final class Notices {
         post(context, kt, message, build(context, kt, message), "");
     }
 
-    /** Take away what is about ``id``, unless it tells of an answer of this phone. */
+    /**
+     * Take away what is about ``id``, unless it tells of an answer of this phone. One that was
+     * accepted ends by its own time: Android keeps one that goes right after typed words.
+     */
     private static void close(Context context, String kt, String id) {
         for (StatusBarNotification shown : manager(context).getActiveNotifications()) {
             Bundle extras = shown.getNotification().extras;
             if (!kt.equals(extras.getString(KT)) || !id.equals(idOf(extras))) continue;
-            String state = extras.getString(STATE, "");
-            if (state.isEmpty() || state.equals(Errands.ACCEPTED)) {
-                manager(context).cancel(shown.getTag(), ID);
-            }
+            if (extras.getString(STATE, "").isEmpty()) manager(context).cancel(shown.getTag(), ID);
         }
     }
 
@@ -203,10 +203,10 @@ public final class Notices {
         if (!state.equals("sending") && !isShown(context, tag)) return;
         Notification.MessagingStyle talk = talk(context, kt, message);
         // Without a sender it is the user's own.
-        talk.addMessage(about.optString("said"), System.currentTimeMillis(), (CharSequence) null);
+        String said = about.optString("said") + " · " + line;
+        talk.addMessage(said, System.currentTimeMillis(), (CharSequence) null);
         Notification.Builder next = base(context, kt, message, ASKS)
             .setStyle(talk)
-            .setSubText(line)
             .setOnlyAlertOnce(true);
         if (endsAfter > 0) next.setTimeoutAfter(endsAfter);
         post(context, kt, message, next, state);
@@ -312,7 +312,9 @@ public final class Notices {
             JSONArray one = all.optJSONArray(at);
             lines.append('\n').append(one.optString(0)).append(". ").append(one.optString(1));
         }
-        return (ask.optBoolean("more") ? lines.append("\n…") : lines).toString();
+        if (ask.optBoolean("more")) lines.append("\n…");
+        // Closed, Android shows the first line and cuts it to have room for its dots.
+        return "\u2003" + lines;
     }
 
     private static Notification.Builder asking(Context context, String kt, JSONObject message) {

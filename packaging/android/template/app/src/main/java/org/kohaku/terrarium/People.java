@@ -43,10 +43,27 @@ final class People {
 
     private People() {}
 
-    /** ``[{who, session, place, face, ground}]``, the one used last first. */
-    static void keep(Context context, String kt, JSONArray people) {
+    /**
+     * ``[{who, session, place, face, ground}]``, the one used last first. One without ``face``
+     * looks as it did: the page knows the look of a creature that runs.
+     */
+    static void keep(Context context, String kt, JSONArray people) throws JSONException {
+        for (int at = 0; at < people.length(); at++) {
+            asBefore(context, kt, people.getJSONObject(at));
+        }
         Kt.keep(context, kt, PEOPLE, people);
         publish(context, kt);
+    }
+
+    private static void asBefore(Context context, String kt, JSONObject one) throws JSONException {
+        JSONArray before = all(context, kt);
+        for (int at = 0; !one.has("face") && at < before.length(); at++) {
+            JSONObject known = before.getJSONObject(at);
+            if (one.optString("who").equals(known.optString("who"))
+                && one.optString("session").equals(known.optString("session"))) {
+                one.put("face", known.optString("face")).put("ground", known.optString("ground"));
+            }
+        }
     }
 
     /** Of the KohakuTerrarium in use; those of another one would open a page that is not there. */
@@ -103,7 +120,8 @@ final class People {
     }
 
     /** Put a creature on the home screen; Android asks the user. */
-    static boolean pin(Context context, String kt, JSONObject one) {
+    static boolean pin(Context context, String kt, JSONObject one) throws JSONException {
+        asBefore(context, kt, one);
         ShortcutManager manager = context.getSystemService(ShortcutManager.class);
         return manager.isRequestPinShortcutSupported()
             && manager.requestPinShortcut(shortcut(context, kt, one, 0), null);

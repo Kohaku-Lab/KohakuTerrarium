@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watchEffect } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
@@ -27,6 +27,7 @@ import { leaveIn } from "@/features/atHand/wanted"
 import { openPlace } from "@/features/places/places"
 import { openTalk } from "@/features/places/talk"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useConversationsStore } from "@/state/sessions/conversations"
 
 /** Which conversation gets what was shared, or is written to. */
 const props = defineProps({
@@ -41,6 +42,10 @@ const { t } = useI18n()
 const starting = ref(false)
 const busy = ref("")
 const people = computed(() => peopleNow().filter((one) => one.place))
+// With nobody to choose from it is a new conversation.
+watchEffect(() => {
+  if (useConversationsStore().asked && !people.value.length) starting.value = true
+})
 const isEmpty = computed(() => !props.given.text && !props.given.attachments.length)
 const what = computed(() => [props.given.text, ...props.given.attachments.map((one) => one.name)].filter(Boolean).join(" · "))
 

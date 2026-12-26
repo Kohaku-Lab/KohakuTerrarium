@@ -17,7 +17,8 @@ export function useAtHand() {
     stops = []
   }
   watch(
-    () => auth.ready && useHostsStore().isSameOrigin,
+    // What came from outside waits for the login.
+    () => auth.ready && !auth.gate && useHostsStore().isSameOrigin,
     (ready) => {
       stop()
       if (!ready) return
