@@ -9,6 +9,7 @@ import webbrowser
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode, urlsplit
 
+import psutil
 import pytest
 
 from kohakuterrarium.errors import MCPConfigError
@@ -89,20 +90,37 @@ def _bind(uri):
         probe.bind(("127.0.0.1", urlsplit(uri).port))
 
 
+def _listens(uri):
+    """Whether this program, and no other one, listens at the port of ``uri``."""
+    ours = psutil.Process().net_connections("tcp")
+    at = [one.laddr.port for one in ours if one.status == psutil.CONN_LISTEN]
+    return urlsplit(uri).port in at
+
+
+def _is_given_back(uri):
+    """Whether the port of ``uri`` can be taken; another program may be the first."""
+    try:
+        _bind(uri)
+    except OSError:
+        return False
+    return True
+
+
 def test_fresh_uri_reserves_loopback_port_until_discarded():
-    cb = BrowserCallback()
-    uri = cb.uri
-    parts = urlsplit(uri)
-    assert (parts.scheme, parts.hostname, parts.path) == (
-        "http",
-        "127.0.0.1",
-        "/callback",
-    )
-    with socket.socket() as probe, pytest.raises(OSError):
-        probe.bind(("127.0.0.1", parts.port))
-    del cb
+    kept = [BrowserCallback() for _ in range(5)]
+    uris = [cb.uri for cb in kept]
+    for uri in uris:
+        parts = urlsplit(uri)
+        assert (parts.scheme, parts.hostname, parts.path) == (
+            "http",
+            "127.0.0.1",
+            "/callback",
+        )
+        with socket.socket() as probe, pytest.raises(OSError):
+            probe.bind(("127.0.0.1", parts.port))
+    del kept
     gc.collect()
-    _bind(uri)
+    assert any(map(_is_given_back, uris))
 
 
 @pytest.mark.parametrize(
@@ -260,7 +278,7 @@ async def test_browser_unavailable_fails_and_cleans_up(browser, answer):
     cb = BrowserCallback()
     with pytest.raises(MCPConfigError, match="browser"):
         await asyncio.wait_for(cb.redirect(_auth_url(cb)), 2)
-    _bind(cb.uri)
+    assert not _listens(cb.uri)
 
 
 @pytest.mark.parametrize("end", ["return", "timeout", "cancel"])
@@ -272,6 +290,7 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             assert browser.daemon, "a browser that hangs does not keep KT open"
             parts = urlsplit(cb.uri)
             idle, writer = await asyncio.open_connection(parts.hostname, parts.port)
+            assert _listens(cb.uri)
             # An answer to a later connection shows that the idle one was taken.
             assert b"200 OK" not in await _return(cb.uri, path="/elsewhere")
             match end:
@@ -291,4 +310,4 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
             writer.close()
     finally:
         browser.block.set()
-    _bind(cb.uri)
+    assert not _listens(cb.uri)

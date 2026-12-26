@@ -23,6 +23,7 @@ from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import is_running, status
 from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.network.ports import free_port
 from tests.helpers.waiting import wait_until, wait_until_sync
 
 
@@ -130,18 +131,12 @@ class _Endpoint:
                 os.kill(self.store.runtime()["pid"], signal.SIGTERM)
 
 
-def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
 @pytest.fixture
 def endpoint(tmp_path):
     """One that is set up behind an address of the user's own, and not started."""
     endpoint = _Endpoint(tmp_path)
     address = ("--mode", "external", "--origin", "https://kt-mcp-test.invalid")
-    endpoint.set_up(*address, "--port", _free_port())
+    endpoint.set_up(*address, "--port", free_port())
     yield endpoint
     endpoint.end()
 
@@ -177,7 +172,7 @@ class TestTheCommand:
                     "workspace": identity,
                     "secret": "a" * 43,
                     "public_origin": "https://kt-mcp-test.invalid",
-                    "port": _free_port(),
+                    "port": free_port(),
                     "tunnel": "external",
                     "tools_config": str(tools),
                 }
@@ -285,7 +280,7 @@ class TestTheCommand:
         # Another home has an endpoint of its own, which a crash here leaves alone.
         other = _Endpoint(tmp_path, "other-home")
         address = ("--mode", "external", "--origin", "https://other.invalid")
-        other.set_up(*address, "--port", _free_port())
+        other.set_up(*address, "--port", free_port())
         try:
             peer = other.start()
             assert peer["instance_id"] != started["instance_id"]
@@ -388,7 +383,7 @@ class TestTheCommand:
             "time.sleep(.2)\nraise SystemExit(1)\n"
         )
         program = ("--mode", "ngrok", "--ngrok-bin", sys.executable)
-        endpoint.set_up(*program, "--port", _free_port())
+        endpoint.set_up(*program, "--port", free_port())
         endpoint.cli("start")
         failed = endpoint.settled(
             lambda s: s["local_ready"] and "launch" in (s.get("error") or "")
@@ -454,7 +449,7 @@ class TestTheCommand:
             "Path('cloudflare-observed.json').write_text(p.read_text())\n"
             "time.sleep(60)\n"
         )
-        port = _free_port()
+        port = free_port()
         program = ("--mode", "cloudflare", "--cloudflared-bin", sys.executable)
         named = ("--cloudflare-tunnel-id", tunnel_id)
         configured = endpoint.set_up(

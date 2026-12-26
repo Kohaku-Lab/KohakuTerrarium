@@ -347,8 +347,15 @@ class EndpointStore:
 
     def note_active_origin(self, run_id, origin):
         """Keep the address a running temporary tunnel has now, or None."""
+        self._note_active(run_id, "public_origin", origin)
+
+    def note_active_port(self, run_id, port):
+        """Keep the port a temporary run took because its own was not free."""
+        self._note_active(run_id, "port", port)
+
+    def _note_active(self, run_id, name, value):
         data, record = self._active(run_id)
-        record.public_origin = origin
+        setattr(record, name, value)
         write_json(self.active_path, {**data, "connection": record.serialized()})
 
     def _active(self, run_id):
