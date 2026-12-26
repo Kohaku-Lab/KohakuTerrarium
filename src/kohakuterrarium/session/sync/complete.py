@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.output.text_buffer import (
     cut_off_texts,
     record_cut_off_texts,
@@ -61,13 +62,18 @@ async def complete_mirror(
 
 
 def _record_cut_off(path: str | Path) -> None:
-    """Record in the file the text its program had begun; a failure loses only that."""
+    """Record in the file the text its program had begun; a failure loses only that.
+
+    When the session runs again, its new program has done so.
+    """
     try:
-        store = SessionStore(path)
+        store = SessionStore(path, writer_lock=True)
         try:
             record_cut_off_texts(store)
         finally:
             store.close(update_status=False)
+    except SessionLockedError:
+        return
     except Exception:
         logger.warning("session-sync: begun text not kept", exc_info=True)
 

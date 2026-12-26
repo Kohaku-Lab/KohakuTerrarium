@@ -7,8 +7,10 @@ the session, its report and ``kt usage`` say is held against that bill.
 import argparse
 import asyncio
 import re
+from contextlib import closing
 from dataclasses import fields
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,7 @@ from fastapi import FastAPI, Request
 import kohakuterrarium.terrarium.budding.bud as budding
 from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
 from kohakuterrarium.builtins.user_commands.btw import BtwCommand
+from kohakuterrarium.cli.history import search_cli
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.token_ledger import token_snapshot
@@ -28,6 +31,7 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.session_summary import save_settings
@@ -514,6 +518,7 @@ async def test_a_goal_goes_on_beyond_a_limit_on_another_machine(
 def _service() -> FastAPI:
     """Draws pictures and makes vectors, and counts tokens for both."""
     app = FastAPI()
+    app.state.embedded = 0
 
     @app.post("/images/generations")
     async def draw(request: Request):
@@ -526,6 +531,7 @@ def _service() -> FastAPI:
     async def embed(request: Request):
         texts = (await request.json())["input"]
         rows = [{"index": i, "embedding": [1.0, i + 1.0]} for i in range(len(texts))]
+        app.state.embedded += 1000 * len(texts)
         return {"data": rows, "usage": {"prompt_tokens": 1000 * len(texts)}}
 
     return app
@@ -536,7 +542,8 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
 ):
     sessions = tmp_path / "sessions"
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
-    with serving(_service()) as url:
+    service = _service()
+    with serving(service) as url:
         monkeypatch.setenv("EMBED_KEY", "k")
         search = {
             "provider": "api",
@@ -579,9 +586,22 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
             first = await by_meaning(engine)
             assert first >= 2000 and first % 1000 == 0
             assert await by_meaning(engine) == first + 1000
-        assert await by_meaning(None) == first + 2000
+            # Another program searches it too, while the creature goes on.
+            beside = partial(search_cli, str(path), "aquarium", "semantic")
+            assert await asyncio.to_thread(beside) == 0
+            assert (await ann.agent.run("and now?")).ok
+        assert _by_purpose(sessions)["embedding"].tokens_in == first + 2000
+        # A copy of what a machine has gets no event that the machine does not know.
+        with closing(SessionStore(path)) as store:
+            store.meta["on_node"] = "attic"
+            counted = store.event_count("ann")
+        await by_meaning(None)
+        with closing(SessionStore(path)) as store:
+            assert store.event_count("ann") == counted
+            store.meta["on_node"] = "_host"
+        await by_meaning(None)
         await asyncio.to_thread(build_index, path, provider="api", force=True)
-        assert _by_purpose(sessions)["embedding"].tokens_in >= first + 4000
+        assert _by_purpose(sessions)["embedding"].tokens_in == service.state.embedded
 
     index = b"".join(one.read_bytes() for one in (sessions / ".kt-search").iterdir())
     assert index and b"written-in-the-config" not in index

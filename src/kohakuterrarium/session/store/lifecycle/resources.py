@@ -186,6 +186,11 @@ class StoreResourceMixin:
             self._finish_resource_lease(True)
             raise
 
+    @property
+    def holds_writer_lock(self) -> bool:
+        """Whether this store is the one that appends to the session."""
+        return self._writer_lock is not None
+
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False

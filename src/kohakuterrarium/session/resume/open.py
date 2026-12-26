@@ -64,6 +64,7 @@ def open_store_with_migration(
                 return open_store_with_migration(session_path, writer_lock=True)
             reject_retired_writer(store)
             record_cut_off_texts(store)
+            store.take_left_events()
         except BaseException:
             store.close(update_status=False)
             raise

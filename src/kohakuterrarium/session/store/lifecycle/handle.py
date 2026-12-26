@@ -50,6 +50,9 @@ class StoreHandleMixin:
     _flush_every_n_seconds: float
     _reserved_event_id: int
     _saving_changed: Callable[[Exception | None], None]
+    # Owned by the parts for affinity and left events.
+    run: Callable[..., Awaitable[Any]]
+    take_left_events: Callable[[], int]
 
     def _init_handle(
         self,
@@ -199,13 +202,20 @@ class StoreHandleMixin:
         self._work_enders.append(ender)
 
     async def end_work(self) -> None:
-        """End the work beside the session; for whoever is about to close the store."""
+        """End the work beside the session; for whoever is about to close the store.
+
+        What others left for this session is appended then.
+        """
         enders, self._work_enders = self._work_enders, []
         for error in await asyncio.gather(
             *(ender() for ender in enders), return_exceptions=True
         ):
             if isinstance(error, Exception):
                 logger.warning("Work beside a session not ended", error=str(error))
+        try:
+            await self.run(self.take_left_events)
+        except Exception as error:
+            logger.warning("Left events wait on", path=self._path, error=str(error))
 
     def soon(self) -> AbstractContextManager[None]:
         """What this thread writes inside may wait 0.1 seconds for rows that follow."""
