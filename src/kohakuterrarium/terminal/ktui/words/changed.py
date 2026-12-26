@@ -171,8 +171,8 @@ WORDS = {
         "Größe im Chat",
     ),
     "Animated figures": (
-        "桌寵會動",
-        "桌宠会动",
+        "桌寵動畫",
+        "桌宠动画",
         "キャラクターを動かす",
         "움직이는 캐릭터",
         "Animierte Figuren",

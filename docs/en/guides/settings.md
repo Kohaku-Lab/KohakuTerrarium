@@ -80,7 +80,7 @@ way for an open window and comes back afterwards.
 **Movement of the figures** can be **Still**: each then shows one picture that changes only when
 something happens, so you still see who works, waits for you or sleeps. The menu of the figure has
 it as **Keep it still**. As long as you have not chosen, they are still where your system
-asks for less motion.
+asks for less motion. The pets of the extension `virtual_pet` do not follow this choice.
 
 A creature gets one at random and keeps it. To choose another, right-click the figure on
 the message box, or keep a finger on it, and pick **Change look**. The same entry is in the

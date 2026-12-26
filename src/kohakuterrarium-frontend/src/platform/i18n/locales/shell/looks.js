@@ -45,7 +45,7 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.moves": "桌寵動不動",
+    "looks.moves": "桌寵",
     "looks.movesHint":
       "「動畫」會一直動。「不動」只顯示一張圖，狀態變了才換：做事、等你回覆、睡著。還沒選過時，跟著系統的「減少動態效果」。",
     "looks.moves.on": "動畫",
@@ -74,7 +74,7 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.moves": "桌宠动不动",
+    "looks.moves": "桌宠",
     "looks.movesHint":
       "“动画”会一直动。“不动”只显示一张图，状态变了才换：做事、等你回复、睡着。还没选过时，跟随系统的“减少动态效果”。",
     "looks.moves.on": "动画",
