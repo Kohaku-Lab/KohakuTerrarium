@@ -503,8 +503,8 @@ class RemoteSession(FrameDispatch):
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False
-                elif not self.connected:
-                    # while it is, the frames say so
+                elif was_away or not self.connected:
+                    # else the frames say so
                     creature.agent.processing = in_turn(info)
                 if not away and (was_away or cid in self._unread):
                     self.spawn(self._later(self._read(creature)))
