@@ -19,11 +19,14 @@ def test_one_holder_at_a_time_who_can_be_named(tmp_path):
             with pytest.raises(FileLockBusy) as refused:
                 second.acquire()
             assert refused.value.holder_pid == os.getpid()
-            assert not second.held
+            assert not second.held and second.is_kept()
         first.release()
         assert not first.held and path.exists()
         with second:
             assert second.held
+    # Who writes for a moment does not have the session open.
+    with FileLock(path, brief=True):
+        assert second.is_taken() and not second.is_kept()
 
 
 def test_a_look_at_it_does_not_keep_it_from_who_takes_it(tmp_path):

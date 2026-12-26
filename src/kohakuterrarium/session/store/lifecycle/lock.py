@@ -36,7 +36,9 @@ def unique_lock_authorities(targets: list[Path], suffix: str) -> list[str]:
     return [by_lock[key] for key in sorted(by_lock)]
 
 
-def acquire_writer_lock(path: str, *, brief: bool = False) -> FileLock:
+def acquire_writer_lock(
+    path: str, *, brief: bool = False, known: FileLock | None = None
+) -> FileLock:
     """Acquire the writer lock for session ``path``.
 
     Return the held lock for release at store close. If another writer owns it,
@@ -45,9 +47,10 @@ def acquire_writer_lock(path: str, *, brief: bool = False) -> FileLock:
     live session rather than at a second instance that does not exist.
 
     ``brief``: it is given back within a moment, by the thread that takes it. Whoever
-    wants the lock meanwhile waits here for that instead of being refused.
+    wants the lock meanwhile waits here for that instead of being refused. ``known`` is
+    the lock to take, of somebody who takes it often.
     """
-    lock = FileLock(path + ".lock", brief=brief)
+    lock = known or FileLock(path + ".lock", brief=brief)
     try:
         _acquire_after_brief(lock)
     except FileLockBusy as exc:
@@ -91,7 +94,7 @@ def is_open_elsewhere(path: str | Path) -> bool:
     """Whether another process has the session at ``path`` open (requires blocking)."""
     lock = FileLock(f"{path}.lock")
     try:
-        return lock.is_taken() and lock.read_holder_pid() != os.getpid()
+        return lock.is_kept() and lock.read_holder_pid() != os.getpid()
     except OSError:
         refused(lock.path)
         return False

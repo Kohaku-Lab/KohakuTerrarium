@@ -31,6 +31,7 @@ from kohakuterrarium.session.own.resuming import (
 )
 from kohakuterrarium.session.machines.holder import (
     HOST_NODE,
+    NODE_KEY,
     is_of_worker,
     take_from_worker,
 )
@@ -191,9 +192,14 @@ async def resume_new_engine(
     )
     if isinstance(store, SessionStore):
         await asyncio.to_thread(store.close, update_status=False)
-    saved = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    saved = await asyncio.to_thread(
+        read_session_meta, path, keys=(NODE_KEY, PENDING_KEY)
+    )
     from_worker = is_of_worker(saved)
-    ends = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    ends = None
+    if from_worker and saved.get(PENDING_KEY):
+        # A move that is settled before the file is opened adds events of its own.
+        ends = await asyncio.to_thread(saved_event_ends, path)
     cut = await asyncio.to_thread(cut_short, path, HOST_NODE)
     if cut:
         await asyncio.to_thread(leave_open_turns, path)
@@ -231,8 +237,11 @@ async def resume_new_engine(
 
 
 def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
-    """Have the file say that the session goes on here, not how it ran on its worker."""
-    take_from_worker(store.meta, ends)
+    """Have the file say that the session goes on here, not how it ran on its worker.
+
+    ``ends`` counts the events of the worker, None for those the file was opened with.
+    """
+    take_from_worker(store.meta, ends or store.opened_ends)
     store.meta.pop(LIFECYCLE_KEY, None)
 
 

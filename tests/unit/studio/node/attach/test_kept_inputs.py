@@ -79,7 +79,10 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         )
         connection.handle({"type": "input_cancel", "event_id": "p4"})
         # Changed and taken back while they are still being written down.
-        for number, change in ((5, {"type": "input_edit"}), (6, {"type": "input_cancel"})):
+        for number, change in (
+            (5, {"type": "input_edit"}),
+            (6, {"type": "input_cancel"}),
+        ):
             sent = {"content": "typed", "event_id": f"p{number}", "by": "page"}
             connection.handle({"type": "input", **sent})
             connection.handle({**sent, "content": "changed at once", **change})

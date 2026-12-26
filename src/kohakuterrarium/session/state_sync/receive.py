@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.session.state_sync.shelves import SHELVES, Shelf
 from kohakuterrarium.session.state_sync.values import digest, from_text, to_text
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import write_alone
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,7 +42,11 @@ class StateReceiver:
                 message = f"the copy is of a format without {shelf.what}"
                 return {"error": {"kind": "unknown_type", "message": message}}
             told = dict(body["marks"]), set(body["unsent"])
-            return {"lacks": await store.run(_compare, shelf, store, *told)}
+            return {
+                "lacks": await store.run(
+                    write_alone, store, _compare, shelf, store, *told
+                )
+            }
         place = (session_id, shelf.type)
         key, size, mark = body["key"], body["size"], body["sha256"]
         if not shelf.belongs(key):
@@ -65,7 +70,7 @@ class StateReceiver:
         if digest(text) != mark:
             raise ValueError(f"other content than announced for {key!r}")
         value = from_text(text)
-        await store.run(shelf.write, store, key, value)
+        await store.run(write_alone, store, shelf.write, store, key, value)
         return {"kept": True}
 
 

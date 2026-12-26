@@ -15,7 +15,7 @@ def open_in(path: str | Path, own_name: str = "") -> str:
     """
     lock = FileLock(f"{path}.lock")
     try:
-        if not lock.is_taken() or lock.read_holder_pid() == os.getpid():
+        if not lock.is_kept() or lock.read_holder_pid() == os.getpid():
             return ""
     except OSError:
         return ""

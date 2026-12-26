@@ -24,6 +24,7 @@ from kohakuterrarium.session.run_sync.marks import (
 )
 from kohakuterrarium.session.state_sync.values import from_text
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.alone import write_alone
 from kohakuterrarium.session.store.records.run_facts import RunKey
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,7 +59,7 @@ class RunReceiver:
             return await store.run(_compare, store, body)
         key = _key(body["run"])
         if "sha256" not in body:
-            await store.run(_keep, store, key, body["meta"], None)
+            await store.run(write_alone, store, _keep, store, key, body["meta"], None)
             return {"kept": True}
         partial = _partial(store, key, body)
         data = base64.b64decode(body["data"], validate=True)
@@ -72,7 +73,9 @@ class RunReceiver:
         whole = await asyncio.to_thread(_is_whole, partial, body)
         try:
             if whole:
-                await store.run(_keep, store, key, body.get("meta"), partial)
+                await store.run(
+                    write_alone, store, _keep, store, key, body.get("meta"), partial
+                )
         finally:
             await asyncio.to_thread(_forget, partial)
         return {"kept": whole}

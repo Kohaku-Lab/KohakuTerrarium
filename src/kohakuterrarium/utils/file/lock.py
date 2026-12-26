@@ -119,6 +119,10 @@ class FileLock:
         except FileNotFoundError:
             return False
 
+    def is_kept(self) -> bool:
+        """Whether anybody holds it for longer than a moment."""
+        return self.is_taken() and not self.is_held_briefly()
+
     def _read_record(self) -> list[str]:
         with open(self.path, "rb") as fh:
             fh.seek(_PID_OFFSET)
