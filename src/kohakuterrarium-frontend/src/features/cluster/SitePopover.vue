@@ -15,7 +15,7 @@
           <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
         </span>
       </li>
-      <li v-for="machine in cluster.away" :key="machine.nodeId" class="px-3 py-2 flex items-center gap-2 border-b border-warm-100 dark:border-warm-800 last:border-b-0" :data-test="`site-away-${machine.nodeId}`">
+      <li v-for="machine in cluster.listed" :key="machine.nodeId" class="px-3 py-2 flex items-center gap-2 border-b border-warm-100 dark:border-warm-800 last:border-b-0" :data-test="`site-away-${machine.nodeId}`">
         <span class="i-carbon-cloud-offline shrink-0 w-2.5 h-2.5 -ml-px text-warm-400" />
         <span class="min-w-0 truncate text-warm-600 dark:text-warm-300">{{ machine.nodeId }}</span>
         <span class="ml-auto shrink-0 kt-text-micro text-warm-500">{{ awayShort(machine) }}</span>

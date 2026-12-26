@@ -1,4 +1,4 @@
-"""Why a worker is not connected to its host."""
+"""Why a worker is not connected to its host, and how it joins again."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     "could not connect to {address}: {why}": (
@@ -42,5 +42,54 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ホストの KohakuTerrarium がこのマシンより古いです。ホストで `kt self-update` を実行して起動し直し、そのあとこの worker を起動し直してください（{versions}）",
         "호스트의 KohakuTerrarium이 이 컴퓨터보다 오래되었습니다. 호스트에서 `kt self-update`로 업데이트하고 다시 시작한 뒤 이 worker를 다시 시작하세요({versions})",
         "Der Host ist älter als dieser Computer: Aktualisiere KohakuTerrarium dort mit `kt self-update`, starte es neu und dann diesen Worker ({versions})",
+    ),
+    "Disconnected at {host} by its user.": (
+        "{host} 的使用者中斷了連線。",
+        "{host} 的用户断开了连接。",
+        "{host} のユーザーが接続を切りました。",
+        "{host}의 사용자가 연결을 끊었습니다.",
+        "Auf {host} vom Benutzer getrennt.",
+    ),
+    "What runs here goes on.": (
+        "這裡正在做的事會繼續。",
+        "这里正在做的事会继续。",
+        "ここで動いているものは続きます。",
+        "여기서 실행 중인 것은 계속됩니다.",
+        "Was hier läuft, geht weiter.",
+    ),
+    "Enter joins again; Ctrl+C stops.": (
+        "按 Enter 重新加入；按 Ctrl+C 停止。",
+        "按 Enter 重新加入；按 Ctrl+C 停止。",
+        "Enter でもう一度参加、Ctrl+C で停止します。",
+        "Enter로 다시 참여, Ctrl+C로 멈춥니다.",
+        "Enter tritt wieder bei; Strg+C beendet.",
+    ),
+    "To join again: {command}": (
+        "要重新加入：{command}",
+        "要重新加入：{command}",
+        "もう一度参加するには：{command}",
+        "다시 참여하려면: {command}",
+        "Wieder beitreten: {command}",
+    ),
+    "Several are disconnected; name one with --name:": (
+        "有好幾個 worker 被中斷連線；請用 --name 指定一個：",
+        "有好几个 worker 被断开；请用 --name 指定一个：",
+        "切断されたものがいくつもあります。--name で一つ選んでください：",
+        "연결이 끊긴 worker가 여럿입니다. --name으로 하나를 고르세요:",
+        "Mehrere sind getrennt; nenne einen mit --name:",
+    ),
+    "No worker of this computer was disconnected at its host.": (
+        "這台電腦上沒有被主機中斷連線的 worker。",
+        "这台电脑上没有被主机断开的 worker。",
+        "このコンピューターに、ホストで切断された worker はありません。",
+        "이 컴퓨터에 호스트에서 연결을 끊은 worker가 없습니다.",
+        "Kein Worker dieses Computers wurde an seinem Host getrennt.",
+    ),
+    "Worker '{name}' joins {host} again within a few seconds, or once it runs.": (
+        "worker「{name}」幾秒內會重新加入 {host}；如果它沒有在執行，下次啟動時就會加入。",
+        "worker“{name}”几秒内会重新加入 {host}；如果它没有在运行，下次启动时加入。",
+        "worker「{name}」は数秒で {host} にもう一度参加します。動いていなければ、次に起動したときに参加します。",
+        "worker '{name}'이(가) 몇 초 안에, 실행 중이 아니면 다음에 시작할 때 {host}에 다시 참여합니다.",
+        "Worker '{name}' tritt {host} in wenigen Sekunden wieder bei, oder sobald er läuft.",
     ),
 }

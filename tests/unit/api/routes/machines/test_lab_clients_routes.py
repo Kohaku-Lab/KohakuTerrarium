@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.machines import clients as lab_clients
+from kohakuterrarium.laboratory._internal import client
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.machines.node_link import WORKER, node_under_test
 from tests.helpers.waiting import wait_until
@@ -31,6 +32,20 @@ def _no_service_after():
     set_service(None)
 
 
+async def test_a_worker_that_is_too_old_to_stay_off_connects_again(monkeypatch):
+    monkeypatch.setattr(client, "LAB_PROTOCOL_VERSION", "1.0")
+    engine = await TestTerrariumBuilder().with_creature("alice").build()
+    async with node_under_test(engine, "cluster") as node:
+        set_service(SimpleNamespace(host=node.host))
+        here = node.host._clients
+        first = here[WORKER]
+        _app, web = _client("lab-host")
+        async with web:
+            sent = await web.post(f"/lab/clients/{WORKER}/disconnect")
+        assert sent.json()["stays_off"] is False
+        await wait_until(lambda: here.get(WORKER) not in (None, first), timeout=20)
+
+
 async def test_a_worker_is_sent_away_and_kept_out_until_it_may_come_back():
     engine = await TestTerrariumBuilder().with_creature("alice").build()
     async with node_under_test(engine, "cluster") as node:
@@ -42,8 +57,11 @@ async def test_a_worker_is_sent_away_and_kept_out_until_it_may_come_back():
             assert unknown.status_code == 404 and WORKER in here
             first = here[WORKER]
             sent = await web.post(f"/lab/clients/{WORKER}/disconnect")
-            assert sent.json()["status"] == "ok"
+            assert sent.json()["stays_off"] is True
+            again = f"/lab/clients/{WORKER}/connect-again"
+            assert (await web.post(again)).status_code == 200
             await wait_until(lambda: here.get(WORKER) not in (None, first), timeout=20)
+            assert (await web.post(again)).status_code == 404
 
             blocked = await web.post(
                 f"/lab/clients/{WORKER}/block", json={"reason": "noisy"}

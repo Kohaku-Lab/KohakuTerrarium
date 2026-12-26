@@ -1176,8 +1176,19 @@ export default {
   "cluster.settings.refresh": "再読み込み",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "切断",
+  "cluster.settings.disconnectNote":
+    "そこのクリーチャーは今の作業を最後まで続けます。送ったメッセージはここで待ちます。ここかそのマシンでもう一度接続するまで、切れたままです。",
+  "cluster.settings.disconnectNoteOlder":
+    "KohakuTerrarium が古いため、しばらくすると自分で再接続します。入れないようにするにはブロックを使ってください。",
+  "cluster.settings.connectAgain": "もう一度接続",
+  "cluster.settings.connectingAgain": "{node} で KT が動いていれば、数秒でつながります",
+  "cluster.settings.remove": "一覧から外す",
+  "cluster.settings.removeNote": "セッションは残ります。次につながると、またここに出ます。",
+  "cluster.settings.removeNoteParted":
+    "セッションは残ります。外したあとは、そのマシンでしか再接続できません。",
+  "cluster.settings.removed": "{node} を一覧から外しました",
   "cluster.settings.disconnectConfirm":
-    "{node} でまだ作業中のクリーチャーがいます。それでも切断しますか？そのマシンは有効なトークンがあれば再接続できます。",
+    "{node} でまだ作業中のクリーチャーがいます。切断しても作業は続きますが、あなたへの質問と、あなたが送るメッセージは、もう一度つながるまで待ちます。切断しますか？",
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockNote": "ブロックを解除するまで、別の名前でも参加できません。",

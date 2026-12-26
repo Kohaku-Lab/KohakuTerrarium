@@ -1127,8 +1127,18 @@ export default {
   "cluster.settings.refresh": "重新整理",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "中斷連線",
-  "cluster.settings.disconnectConfirm": ({ node }) =>
-    `${node} 上還有生物正在工作。仍要中斷連線嗎？它可以用有效的 token 重新連線。`,
+  "cluster.settings.disconnectNote":
+    "上面的生物會把手上的事做完。你傳給它們的訊息會先留在這裡。之後那台電腦會一直離線，直到你在這裡或那邊重新連線。",
+  "cluster.settings.disconnectNoteOlder":
+    "它的 KohakuTerrarium 版本較舊，過一會兒就會自己連回來。要擋住它，請改用「封鎖」。",
+  "cluster.settings.connectAgain": "重新連線",
+  "cluster.settings.connectingAgain": "如果 {node} 上的 KT 正在執行，幾秒內就會連回來",
+  "cluster.settings.remove": "從清單移除",
+  "cluster.settings.removeNote": "它的對話都會留著。下次連線時，它會再出現在這裡。",
+  "cluster.settings.removeNoteParted": "它的對話都會留著。移除後，只能在那台電腦上重新連線。",
+  "cluster.settings.removed": "已從清單移除 {node}",
+  "cluster.settings.disconnectConfirm":
+    "{node} 上還有生物正在工作。中斷連線後它們會繼續做，但它們問你的問題和你傳給它們的訊息，都要等重新連線才會送到。要中斷連線嗎？",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node} 的連線`,
   "cluster.settings.block": "封鎖",
   "cluster.settings.blockNote": "解除封鎖前，換名字也無法重新加入。",

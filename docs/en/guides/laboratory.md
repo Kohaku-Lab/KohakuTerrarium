@@ -27,7 +27,9 @@ To open this KT in the browser of another computer, with the creatures staying h
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
-| Disconnect or block it | Settings → **Machines** → the machine's menu | | |
+| [Disconnect it](#disconnect-a-machine) | Settings → **Machines** → the machine's menu | `/machines` → **change one** | Ctrl+C on that machine |
+| Connect it again | Settings → **Machines** → its row → **Connect again** | `/machines` → **change one** | Enter in the terminal of the worker, or `kt service join` there |
+| Block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
 **Run on** and **Manage on** appear while another machine is connected.
@@ -262,6 +264,26 @@ a container.
 On Linux the same command with `sudo` installs a
 [unit of the whole computer](deployment-systemd.md) instead. That one starts with the
 computer and has a folder of its own below `/var/lib`.
+
+## Disconnect a machine
+
+**Disconnect** parts from a machine until somebody wants it back. It stays off when either
+side starts again.
+
+- **On that computer** its creatures go on with their work. The terminal of the worker says
+  that it was disconnected, and by which host.
+- **Here** the machine shows as disconnected and its creatures as away. What you send them
+  waits, and so do their questions.
+- **To have it back** press **Connect again** here: the worker asks every few seconds
+  whether it may come. Or join again on that computer, with Enter in the terminal of the
+  worker or, when it runs in the background, with `kt service join`. The pass code stays
+  the same.
+- **Take off this list**, in the menu of a machine that is away, hides it until it connects.
+  Its sessions stay. One that was disconnected can then only be connected on that computer.
+- **Block** is the harder one: the machine cannot join, whatever is done there, until you
+  unblock it.
+- A worker that still runs KohakuTerrarium 2 does not know this: it connects again by itself
+  after a moment. The menu says so.
 
 ## Encryption between the machines
 

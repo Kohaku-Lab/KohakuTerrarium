@@ -1170,6 +1170,9 @@ Linux with `sudo`, install and manage systemd units of the whole computer: see
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
+`kt service join [--name NAME]` lets a worker of this computer join again after it was
+[disconnected at its host](../guides/laboratory.md#disconnect-a-machine). It takes no role.
+
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
 in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given; for
 `status` and `edit` of workers that start at login, all of them.

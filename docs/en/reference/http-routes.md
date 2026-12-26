@@ -665,9 +665,11 @@ server shows the types.
 | `GET /api/lab/clients/at-login` | Whether each worker starts when its user logs in; for one that is away, the last answer. | `?account` |
 | `GET /api/lab/clients/blocklist` | Return the names of the blocked workers. | `?account` |
 | `DELETE /api/lab/clients/blocklist/{node_id}` | Let the worker `node_id` and its machine join again. | `?account` |
+| `DELETE /api/lab/clients/{node_id}` | Take a machine that is away off the list of machines, until it connects again. | `?account` |
 | `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
-| `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
+| `POST /api/lab/clients/{node_id}/connect-again` | Let a worker that was disconnected here join at its next try, within seconds when it runs. | `?account` |
+| `POST /api/lab/clients/{node_id}/disconnect` | Disconnect a worker, which stays off until the user here or there wants it back. | `?account` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
 | `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
