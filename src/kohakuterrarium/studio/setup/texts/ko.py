@@ -159,6 +159,7 @@ TEXTS: dict[str, str] = {
     "action.sign_in": "로그인",
     "problem.package_version.title": "{package} 패키지는 아직 이 KT 버전에 맞지 않습니다",
     "problem.package_version.cause": "공개된 패키지 버전 가운데 이 KT 버전을 허용하는 것이 없습니다.",
+    "problem.package_version.library": "필요한 Python 라이브러리의 버전이 이 KT에 있는 것과 맞지 않습니다.",
     "problem.package_install.title": "{package} 패키지를 설치하지 못했습니다",
     "problem.package_install.cause": "다운로드나 그 일부가 실패했습니다.",
     "problem.signed_out.title": "{program}에 로그인되어 있지 않습니다",

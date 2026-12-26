@@ -212,6 +212,12 @@ in place all the same: `kt install` says what is missing and ends with code 1, t
 shows it at the package, and **Install them** (or `kt update <name>`) tries again. In
 Python the error is `PackageLibrariesError`.
 
+Some libraries KT can never have for a package: one that the package wants outside the range
+KT itself works with, and in the app on a phone every library in a version other than the
+app's, because nothing can be installed there. Then `kt install` and `kt update` change nothing:
+they name the library, both versions and what helps, and an installed version of the package goes on
+working. In Python the error is `LibraryVersionError`.
+
 When a KT that brings its own Python comes with a newer one, it installs these
 libraries again at its first start, for every package that was not installed with
 `--no-deps`. Without a network it starts without them, says so, and tries again at the next start;
