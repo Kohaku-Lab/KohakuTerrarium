@@ -65,12 +65,17 @@ class PinIt(BaseTool):
 
 
 class Cable:
-    """A TCP line to ``port`` that can be pulled and plugged in again."""
+    """A TCP line to ``port`` that can be pulled and plugged in again.
+
+    While ``passes`` is not set, it stays open and nothing comes through.
+    """
 
     def __init__(self, port: int) -> None:
         self._to = port
         self._ends: list[socket.socket] = []
         self.plugged = True
+        self.passes = threading.Event()
+        self.passes.set()
         self._door = socket.create_server(("127.0.0.1", 0))
         self.port = self._door.getsockname()[1]
         threading.Thread(target=self._accept, daemon=True).start()
@@ -88,6 +93,7 @@ class Cable:
 
     def __exit__(self, *_exc) -> None:
         self._door.close()
+        self.passes.set()
         self.pull()
 
     def _accept(self) -> None:
@@ -104,10 +110,10 @@ class Cable:
                         target=self._carry, args=(one, other), daemon=True
                     ).start()
 
-    @staticmethod
-    def _carry(one: socket.socket, other: socket.socket) -> None:
+    def _carry(self, one: socket.socket, other: socket.socket) -> None:
         with suppress(OSError):
             while data := one.recv(65536):
+                self.passes.wait()
                 other.sendall(data)
         with suppress(OSError):
             other.shutdown(socket.SHUT_RDWR)

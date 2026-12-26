@@ -611,7 +611,7 @@ class ClientConnector:
                     case "auth_failed":
                         raise AuthFailedError(
                             "the host does not take this pass code: copy the line in "
-                            f"Settings, Machines again ({reject.detail})"
+                            "Settings, Machines again"
                         )
                     case "not_yet":
                         raise HostNotReadyError(reject.detail or "not set up")
@@ -626,12 +626,12 @@ class ClientConnector:
                     case "blocked":
                         raise BlockedError(
                             "this machine is blocked on the host; it can be "
-                            f"unblocked in Settings, Machines ({reject.detail})"
+                            "unblocked in Settings, Machines"
                         )
                     case "name_conflict":
                         raise NameConflictError(
                             "another machine is connected under this name: choose one "
-                            f"with --name ({reject.detail})"
+                            "with --name"
                         )
                     case _:
                         raise ClientError(

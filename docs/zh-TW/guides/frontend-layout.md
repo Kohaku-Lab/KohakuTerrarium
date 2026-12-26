@@ -42,7 +42,7 @@ tags:
 
 聊天旁邊一次顯示一個：畫布、檔案、sub-agent 的過程、另一段對話、Drive、終端機、生物操作的畫面、關係圖，或釘住的視窗。拖邊緣改寬度。
 
-終端機是生物工作資料夾下的 PTY shell (bash / PowerShell)。
+終端機是生物工作資料夾下的 PTY shell（用你帳號的 shell；Windows 上是 PowerShell）。
 
 ### 兩段聊天
 

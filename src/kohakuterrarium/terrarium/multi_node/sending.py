@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from kohakuterrarium.laboratory._internal.app.heard import while_heard
+from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError, while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestEndedError,
@@ -62,6 +62,8 @@ class Message:
     typed_at: float = field(default_factory=time.time)
     number: int | None = None
     waited: bool = False
+    # Its worker was there and did not take it: later messages go past it.
+    passed: bool = False
     # How often it was written down, and how many of those outlast a power cut.
     written: int = 0
     secured: int = 0
@@ -97,6 +99,8 @@ class Message:
 
 class MessagesToWorkers:
     """Sends the messages of each target in order, with the rights of their senders.
+
+    What waited for one worker arrives in the order it was typed, whatever its target.
 
     One that cannot be delivered waits without a time limit. A target that is not
     found is waited for once its worker was silent or away: its session may still be
@@ -239,24 +243,51 @@ class MessagesToWorkers:
     async def _deliver(self, _target: Target, message: Message) -> Delivery:
         node = self.home_of(message)
         worker = self._workers.get(node)
-        if worker is None or (message.waited and not self._may_ask(message)):
+        if worker is None:
+            message.passed = False
             return self._wait(message)
+        if message.waited and not self._may_ask(message):
+            return self._wait(message)
+        if self._is_behind(message, node):
+            return self._wait(message)
+        waited = message.waited
+        outcome = await self._try(message, node, worker)
+        if waited and outcome is not Delivery.HELD:
+            # The next one typed for this worker, which may be for another target.
+            self._held.try_now()
+        return outcome
+
+    def _is_behind(self, message: Message, node: str) -> bool:
+        """Whether something typed before it still waits for the same worker."""
+        return any(
+            other.waited
+            and not other.passed
+            and other.typed_at < message.typed_at
+            and self.home_of(other) == node
+            for _target, other in self._held.everything()
+        )
+
+    async def _try(self, message: Message, node: str, worker: Any) -> Delivery:
         if message.waited and not self._renew_rights(message):
+            message.passed = True
             return Delivery.HELD
         with typing_as(message.rights):
             trying = asyncio.ensure_future(_SENDS[message.kind](worker, message))
         message.asked_at = time.monotonic()
         try:
             message.answer = await while_heard(self._sender, node, trying)
-        except (RequestAbortedError, NodeLostError):
+        except (RequestAbortedError, NodeLostError, NodeSilentError):
+            message.passed = False
             return self._wait(message, ask=True)
         except (KeyError, NodeOperationError, ServiceNotAvailableError) as exc:
             if message.waited or self._is_missed(message.target):
+                message.passed = True
                 return self._wait(message)
             message.failure = exc
         except RequestEndedError as exc:
             message.failure = exc
         except RequestTimeoutError:
+            message.passed = True
             return self._wait(message, ask=True)
         except Exception as exc:
             message.failure = exc

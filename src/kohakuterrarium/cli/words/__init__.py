@@ -26,7 +26,14 @@ from kohakuterrarium.cli.words import (
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
-from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
+from kohakuterrarium.cli.words.serving import (
+    link,
+    mcp_serve,
+    serve,
+    service,
+    tunnel,
+    worker,
+)
 from kohakuterrarium.core.config.words import told
 from kohakuterrarium.hosting import stopped_words
 from kohakuterrarium.llm.discovery import words as discovery_words
@@ -84,6 +91,7 @@ WORDS: Table = (
     | tunnel.WORDS
     | uninstall.WORDS
     | usage_words.WORDS
+    | worker.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (
@@ -96,6 +104,7 @@ _REASONS: Table = (
     | run.WORDS
     | session.WORDS
     | settings.WORDS
+    | worker.WORDS
 )
 
 
