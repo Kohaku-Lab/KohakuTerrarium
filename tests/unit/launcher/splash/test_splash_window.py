@@ -24,27 +24,15 @@ def isolate_process_dpi(monkeypatch):
     monkeypatch.setattr(splash_window, "configure_process_dpi", lambda: True)
 
 
-class _FakeEvent:
-    def __init__(self) -> None:
-        self._event = threading.Event()
-
-    def set(self) -> None:
-        self._event.set()
-
-    def is_set(self) -> bool:
-        return self._event.is_set()
-
-    def wait(self, timeout: float | None = None) -> bool:
-        return self._event.wait(timeout)
-
-
 class _FakeWindow:
     def __init__(self, module, title: str, url: str | None, kwargs: dict) -> None:
         self.module = module
         self.title = title
         self.url = url
         self.kwargs = kwargs
-        self.events = types.SimpleNamespace(shown=_FakeEvent(), closed=_FakeEvent())
+        self.events = types.SimpleNamespace(
+            shown=threading.Event(), closed=threading.Event()
+        )
         self.destroy_calls = 0
         self.destroyed_after: list[str] = []
 

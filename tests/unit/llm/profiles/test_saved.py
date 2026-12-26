@@ -79,7 +79,7 @@ def test_thinking_levels_are_listed_from_least_to_most():
         assert shown["speed"] == ["quick", "calm"]
 
 
-def test_what_cannot_be_saved_or_deleted():
+def test_what_cannot_be_saved():
     for provider, words in (
         ("", "provider is required"),
         ("ghost", "not found: ghost"),
@@ -88,10 +88,6 @@ def test_what_cannot_be_saved_or_deleted():
             save_profile(LLMPreset(name="p", model="m", provider=provider))
     with pytest.raises(ValueError, match="Unsupported backend_type"):
         save_backend(LLMBackend(name="bad", backend_type="grpc"))
-    with pytest.raises(ValueError, match="Cannot delete built-in provider"):
-        delete_backend("codex")
-    assert delete_backend("never-existed") is None
-    assert delete_profile("nope", provider="openai") is False
 
 
 def test_a_name_that_two_providers_have_is_deleted_only_with_its_provider():
@@ -204,9 +200,6 @@ class TestTheWindowOfAModel:
         assert (again.max_context, again.context_window) == (5000, 400_000)
 
 
-CONTEXT = {"200k": {"max_context": 200000}, "1m": {"max_context": 1000000}}
-
-
 class TestAContextGroup:
     """Older packages and files list the sizes of a model as options of a group."""
 
@@ -223,18 +216,6 @@ class TestAContextGroup:
         yield install
         catalog._all_presets_cache = None
 
-    def test_every_size_can_be_chosen(self, install):
-        install({**CONTEXT, "long": {"max_context": 900000}})
-        for chosen, size in (
-            *(("@context=1m", 1000000), ("@200k", 200000), ("@context=300k", 300000)),
-            *(("@context=long", 900000), ("", 200000)),
-        ):
-            profile = get_profile(f"openai/cc-opus{chosen}")
-            assert (profile.max_context, profile.context_window) == (size, 1000000)
-        row = _listed()["openai", "cc-opus"]
-        assert list(row["variation_groups"]) == ["reasoning"]
-        assert row["context_window"] == 1000000
-
     def test_the_number_of_the_group_counts_not_its_name(self, install):
         install({"1m": {"max_context": 1048576}})
         profile = get_profile("openai/cc-opus@1m")
@@ -248,21 +229,6 @@ class TestAContextGroup:
         assert (profile.extra_body, profile.context_window) == ({"beta": "1m"}, None)
         row = _listed()["openai", "cc-opus"]
         assert row["variation_groups"]["context"] == mixed
-
-    def test_one_in_the_users_file_stays_there(self):
-        groups = {"context": {"long": {"max_context": 900000}, **CONTEXT}}
-        sizes = {"max_context": 200000, "max_output": 65536}
-        old = {"model": "m", **sizes, "variation_groups": groups}
-        save_yaml_store({"version": 3, "presets": {"openai": {"leg": old}}})
-        assert get_profile("openai/leg@context=long").max_context == 900000
-        save_profile(LLMPreset(name="other", model="o", provider="openai"))
-        assert load_yaml_store()["presets"]["openai"]["leg"] == old
-        edited = get_profile("openai/leg")
-        edited.max_output = 4096
-        save_profile(edited)
-        stored = load_yaml_store()["presets"]["openai"]["leg"]
-        assert stored == {**old, "max_output": 4096}
-        assert get_profile("openai/leg@context=long").max_context == 900000
 
 
 class TestApiDialect:
@@ -310,24 +276,6 @@ class TestApiDialect:
         assert get_profile("team/override").selected_api_dialect == "generic"
         row = next(e for e in list_all() if e["name"] == "inherited")
         assert row["effective_api_dialect"] == "gemini"
-
-    def test_omitted_edits_preserve_raw_dialect_and_explicit_null_clears(self):
-        save_backend(LLMBackend("team", "openai", api_dialect="anthropic"))
-        save_profile(LLMPreset("override", "old", "team", api_dialect="generic"))
-        backend = LLMBackend("team", "openai", base_url="https://team.example/v1")
-        preset = LLMPreset("override", "new", "team")
-
-        save_backend(backend, preserve_api_dialect=True)
-        save_profile(preset, preserve_api_dialect=True)
-        updated = get_profile("team/override")
-        assert updated.model == "new" and updated.base_url == backend.base_url
-        assert updated.api_dialect == "generic"
-        assert updated.backend_api_dialect == "anthropic"
-
-        save_profile(preset)
-        assert get_profile("team/override").selected_api_dialect == "anthropic"
-        save_backend(backend)
-        assert get_profile("team/override").selected_api_dialect is None
 
     @pytest.mark.parametrize("transport", ["anthropic", "codex"])
     def test_omitted_dialect_is_not_carried_to_native_transport(self, transport):

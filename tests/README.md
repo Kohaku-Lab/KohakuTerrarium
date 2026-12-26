@@ -413,8 +413,8 @@ reply; nothing sleeps.
 
 | Graph | Holds | Played in |
 |---|---|---|
-| `helpers/protocols/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `core/conversation/test_continuation.py -k history_model` |
-| `helpers/protocols/two_job_protocol.py` | two background jobs, their results taken together or one by one | `core/conversation/test_continuation.py -k two_job` |
+| `helpers/protocols/history_protocol.py` | one job (declared, requested or promoted to the background) beside one compaction, with branch switches refused until all is settled | `session/conversation/test_continuation.py -k history_model` |
+| `helpers/protocols/two_job_protocol.py` | two background jobs, their results taken together or one by one | `session/conversation/test_continuation.py -k two_job` |
 | `helpers/protocols/compact_protocol.py` | two compactions, the second one also started while the first is being cancelled | `core/compact/test_manager.py -k compact_model` |
 
 After every step the adapter compares the state, the events, the stored history

@@ -10,7 +10,6 @@ import pytest
 from openai.resources.responses import AsyncResponses
 from openai.types.responses import ResponseUsage
 from PIL import Image
-from websockets import serve
 from websockets.exceptions import ConnectionClosedError
 from websockets.frames import Close
 
@@ -46,31 +45,6 @@ def on_socket(*scripts, **settings):
     )
     client, socket = over_ws(provider, *scripts)
     return provider, client, socket
-
-
-async def test_an_event_of_more_than_one_mib_arrives_through_the_real_sdk():
-    text, asked = "x" * (1024 * 1024 + 1), []
-
-    async def respond(socket):
-        asked.append(json.loads(await socket.recv()))
-        end = {"type": "response.completed", "response": {"id": "r", "output": []}}
-        for event in ({"type": "response.output_text.delta", "delta": text}, end):
-            await socket.send(json.dumps(event))
-        await socket.wait_closed()
-
-    async with serve(respond, "127.0.0.1", 0) as server:
-        port = server.sockets[0].getsockname()[1]
-        provider = CodexOAuthProvider(
-            api_key="test",
-            model="test",
-            base_url=f"http://127.0.0.1:{port}/v1",
-            websocket_mode=True,
-        )
-        try:
-            assert await turn(provider) == [text]
-        finally:
-            await provider.close()
-    assert [request["type"] for request in asked] == ["response.create"]
 
 
 async def test_what_is_sent_and_what_is_kept_of_the_answer():

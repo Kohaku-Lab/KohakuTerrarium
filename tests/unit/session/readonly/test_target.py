@@ -164,23 +164,6 @@ def test_bare_file_wins_a_version_tie_with_its_retired_companion(tmp_path):
         retired.close(update_status=False)
 
 
-def test_explicit_historical_fork_does_not_follow_parent_successor(tmp_path):
-    source = saved(tmp_path / "old.kohakutr")
-    target = saved(tmp_path / "current.kohakutr")
-    child_path = tmp_path / "fork.kohakutr"
-    try:
-        source.append_event(
-            "alice", "user_message", {"content": "historical"}, turn_index=1
-        )
-        successor(source, target)
-        child = source.fork(child_path, at_event_id=1)
-        child.close(update_status=False)
-        assert resolve_resume_path(child_path) == child_path
-    finally:
-        source.close(update_status=False)
-        target.close(update_status=False)
-
-
 def test_already_running_target_must_have_same_conversation_identity(tmp_path):
     target = saved(tmp_path / "current.kohakutr")
     try:

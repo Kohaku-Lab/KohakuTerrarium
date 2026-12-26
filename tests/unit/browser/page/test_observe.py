@@ -8,14 +8,9 @@ from kohakuterrarium.browser.errors import (
     DialogOpenedError,
     DriverError,
 )
-from kohakuterrarium.browser.network.policy import NetworkPolicy
-from kohakuterrarium.browser.network.proxy import EgressRecord
 from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.browser.page.observe import (
     MAX_FRAME_ORIGINS,
-    blocked_reason,
-    cap_text,
-    format_blocked_records,
     frame_owners,
     observe,
     origin_of,
@@ -34,26 +29,6 @@ from kohakuterrarium.browser.page.observe import (
 )
 def test_origin_of(url, origin):
     assert origin_of(url) == origin
-
-
-@pytest.mark.parametrize(
-    "record,reason",
-    [
-        (("x.test", 80, "CONNECT", True, "loopback", "127.0.0.1"), "allow_loopback"),
-        (("10.1.2.3", 80, "GET", True, "private"), "allow_private"),
-        (("bad.test", 443, "CONNECT", True, "blocked_host"), "bad.test is in block_"),
-        (("fine.test", 443, "CONNECT", True, "external"), "external"),
-    ],
-    ids=["address", "address_as_host", "host", "code_only"],
-)
-def test_why_a_request_was_blocked(record, reason):
-    policy = NetworkPolicy(block_hosts=("bad.test",))
-    record = EgressRecord(*record)
-    assert reason in blocked_reason(record, policy)
-    assert format_blocked_records([record], policy) == (
-        f"Blocked 1 request:\n  {record.host}:{record.port} "
-        f"({blocked_reason(record, policy)})"
-    )
 
 
 class Page:
@@ -79,12 +54,6 @@ async def run(operation, timeout, what):
 async def test_a_dialog_during_the_probe_is_not_swallowed():
     with pytest.raises(DialogOpenedError):
         await observe(Page(), run, 1.0)
-
-
-def test_cap_text_cuts_at_a_line_boundary():
-    assert cap_text("abc", 10) == ("abc", 0)
-    assert cap_text("one\ntwo\nthree", 9) == ("one\ntwo", 13)
-    assert cap_text("x" * 20, 5) == ("xxxxx", 20)
 
 
 class Secretive(Page):

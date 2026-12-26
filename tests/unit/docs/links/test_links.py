@@ -202,18 +202,9 @@ def test_repeated_headings_are_numbered():
     assert slug("Same") == "same"
 
 
-class TestSkipMarker:
-    BAD = "[a](nothing.md)"
-
-    def test_exempts_its_own_line_only(self):
-        text = f"{self.BAD} <!-- docs-link: skip: planned page -->\n{self.BAD}\n"
-        assert len(_check(text)) == 1
-
-    def test_alone_exempts_the_next_line_only(self):
-        text = f"<!-- docs-link: skip: planned page -->\n{self.BAD}\n{self.BAD}\n"
-        assert len(_check(text)) == 1
-
-    def test_is_refused_where_nothing_needs_it(self):
-        assert _check("[a](sessions.md) <!-- docs-link: skip -->") == [
-            "docs/zh-TW/guides/page.md:1: skip marker exempts no wrong link"
-        ]
+def test_a_skip_marker_is_refused_where_nothing_needs_it():
+    marker = "<!-- docs-link: skip: planned page -->"
+    assert _check(f"[a](nothing.md) {marker}") == []
+    assert _check(f"[a](sessions.md) {marker}") == [
+        "docs/zh-TW/guides/page.md:1: skip marker exempts no wrong link"
+    ]

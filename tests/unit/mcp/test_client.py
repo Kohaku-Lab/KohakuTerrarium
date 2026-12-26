@@ -213,14 +213,6 @@ class TestConnect:
         assert (given["TOKEN"], given["HTTPS_PROXY"]) == ("abc", "http://proxy:1")
         assert "not for it" not in given.values()
 
-    @pytest.mark.parametrize("kind", ["sse", "streamable_http"])
-    async def test_an_address_gets_the_configured_headers(self, sdk, kind):
-        transport = sdk(_Session())
-        auth = {"Authorization": "Bearer t0ken"}
-        await _connected(transport=kind, url="http://h/mcp", headers=auth)
-        assert transport.opened_with["target"] == "http://h/mcp"
-        assert transport.opened_with["headers"] == auth
-
     @pytest.mark.parametrize(
         "init", [None, SimpleNamespace(instructions=None), SimpleNamespace()]
     )

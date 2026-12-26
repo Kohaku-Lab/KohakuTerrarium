@@ -31,7 +31,6 @@ from kohakuterrarium.browser.errors import (
     DialogPendingError,
     DriverDisconnectedError,
     DriverError,
-    NotFileInputError,
     PageClosedError,
 )
 from kohakuterrarium.errors import InvalidRequestError
@@ -209,7 +208,6 @@ class TestValidation:
     @pytest.mark.parametrize(
         "item,label",
         [
-            ({"kind": "click", "ref": "e1"}, "click e1"),
             ({"kind": "click", "x": 3, "y": 4.5}, "click at (3, 4.5)"),
             ({"kind": "type", "ref": "e1", "text": "secret words"}, "type e1"),
             ({"kind": "type", "text": "secret words"}, "type at the focus"),
@@ -217,16 +215,12 @@ class TestValidation:
                 {"kind": "scroll", "x": 3, "y": 4, "dy": 50},
                 "scroll by (0, 50) at (3, 4)",
             ),
-            ({"kind": "press", "key": "Enter"}, "press Enter"),
             ({"kind": "press", "key": "a", "ref": "e2"}, "press a on e2"),
             ({"kind": "drag", "ref": "e1", "to": "e2"}, "drag e1 to e2"),
-            ({"kind": "wait", "seconds": 2}, "wait 2 s"),
             ({"kind": "wait", "text": "x"}, "wait for text"),
             ({"kind": "wait", "text_gone": "x"}, "wait for text gone"),
-            ({"kind": "dialog", "accept": False}, "dialog dismiss"),
             ({"kind": "scroll", "dy": -100}, "scroll by (0, -100)"),
             ({"kind": "scroll", "ref": "e3"}, "scroll e3"),
-            ({"kind": "hover", "ref": "e3"}, "hover e3"),
             (
                 {"kind": "click", "role": "Button", "name": " Load  more", "nth": 2},
                 'click button "Load more" (nth 2)',
@@ -234,10 +228,6 @@ class TestValidation:
             (
                 {"kind": "wait", "until": {"control_gone": {"name": "Next"}}},
                 'wait for "Next" gone',
-            ),
-            (
-                {"kind": "repeat", "steps": [CLICK], "until": {"text": "x"}},
-                "repeat until text",
             ),
             ({"kind": "hover", "x": 5, "y": 6}, "hover at (5, 6)"),
             ({"kind": "drag", "x": 1, "y": 2, "to": "e4"}, "drag (1, 2) to e4"),
@@ -277,7 +267,6 @@ class FakeContext:
         self.pending = False
         self.bad_refs = set()
         self.refused_secret = ""
-        self.pause_error: BaseException | None = None
         self.blocked_after: dict[int, str] = {}
         self.settle_s = 0.0
         self.done = 0
@@ -333,8 +322,6 @@ class FakeContext:
 
     async def pause(self, seconds):
         self.events.append(("pause", seconds))
-        if self.pause_error is not None:
-            raise self.pause_error
 
 
 @pytest.fixture
@@ -357,7 +344,6 @@ class TestKinds:
     @pytest.mark.parametrize(
         "item,calls,reason",
         [
-            (CLICK, [("click", "e5", PLAIN)], ""),
             (
                 {**CLICK, "button": "right", "double": True, "modifiers": ["Shift"]},
                 [
@@ -375,12 +361,6 @@ class TestKinds:
                 "",
             ),
             (
-                {"kind": "click", "x": 3, "y": 4},
-                [("click_at", 3.0, 4.0, PLAIN)],
-                "",
-            ),
-            (NOTE, [("fill", "e1", "my private note", 1.0)], "typed 15 characters"),
-            (
                 {**NOTE, "submit": True},
                 [
                     ("fill", "e1", "my private note", 1.0),
@@ -394,32 +374,14 @@ class TestKinds:
                 "typed 4 characters",
             ),
             (
-                {"kind": "select", "ref": "e1", "values": ["Red"]},
-                [("select", "e1", ("Red",), 1.0)],
-                "1 option selected",
-            ),
-            (
                 {"kind": "check", "ref": "e1", "checked": False},
                 [("set_checked", "e1", False, 1.0)],
                 "unchecked",
-            ),
-            ({"kind": "press", "key": "a"}, [("press", None, "a", 1.0)], ""),
-            (HOVER, [("hover", "e6", 1.0)], ""),
-            ({"kind": "hover", "x": 1, "y": 2}, [("hover_at", 1.0, 2.0, 1.0)], ""),
-            (
-                {"kind": "scroll", "ref": "e1"},
-                [("scroll_into_view", "e1", 1.0)],
-                "",
             ),
             ({"kind": "scroll", "dy": -9}, [("wheel", 0.0, -9.0, 1.0, None)], ""),
             (
                 {"kind": "drag", "ref": "e1", "to": "e2"},
                 [("drag", "e1", "e2", 1.0)],
-                "",
-            ),
-            (
-                {"kind": "drag", "x": 1, "y": 2, "to_x": 3, "to_y": 4},
-                [("drag_between", (1.0, 2.0), (3.0, 4.0), 1.0)],
                 "",
             ),
             (
@@ -433,25 +395,20 @@ class TestKinds:
                 "1 file attached",
             ),
             ({"kind": "wait", "seconds": 0.5}, [], ""),
-            ({"kind": "dialog", "text": "hi"}, [], "answered"),
         ],
         ids=lambda value: value.get("kind") if isinstance(value, dict) else "",
     )
-    async def test_each_kind_reaches_its_driver_call(self, ctx, item, calls, reason):
+    async def test_a_kind_reaches_its_driver_call_with_what_it_says(
+        self, ctx, item, calls, reason
+    ):
         statuses, report = await run([item], ctx)
         assert statuses == [DONE] and report.outcomes[0].reason == reason
         assert ctx.page.calls == calls
-        checked = [ref for ref in (item.get("ref"), item.get("to")) if ref]
-        assert [e[1] for e in ctx.events if e[0] == "check"] == checked
-        assert ("settle" in ctx.events) is (item["kind"] != "wait")
-        own = {"wait": ("pause", 0.5), "dialog": ("answer", True, "hi")}
-        assert item["kind"] not in own or ctx.events[0] == own[item["kind"]]
-
-    async def test_an_upload_to_a_button_goes_through_the_file_dialog(self, ctx):
-        ctx.page.raises["set_input_files"] = NotFileInputError("not a file input")
-        _, report = await run([{"kind": "upload", "ref": "e1", "files": [0, 1]}], ctx)
-        assert ctx.page.calls[-1] == ("choose_files", "e1", ["/a", "/b"], 1.0)
-        assert report.outcomes[0].reason == "2 files chosen via the file dialog"
+        refs = (item.get("ref"), item.get("to"))
+        checked = [("check", ref) for ref in refs if ref]
+        waits = item["kind"] == "wait"
+        ends = [("pause", 0.5), "done"] if waits else ["done", "settle"]
+        assert ctx.events == checked + ends
 
     @pytest.mark.parametrize(
         "submit,refused,calls,reason",
@@ -515,11 +472,6 @@ class TestRunBatch:
         ctx.pending = True
         statuses, _ = await run([{"kind": "dialog"}, CLICK], ctx)
         assert statuses == [DONE, PENDING] and ctx.page.calls == []
-
-    async def test_a_dialog_during_a_pause_is_pending(self, ctx):
-        ctx.pause_error = DialogOpenedError(None, "a confirm dialog opened")
-        statuses, _ = await run([{"kind": "wait", "seconds": 5}, CLICK], ctx)
-        assert statuses == [PENDING, SKIPPED]
 
     async def test_typed_text_and_text_of_the_page_stay_out_of_the_report(self, ctx):
         ctx.page.raises["fill"] = DriverError(

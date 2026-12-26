@@ -96,12 +96,14 @@ def test_a_damaged_marker_is_made_up_for_by_the_tables(open_store, damage, versi
     assert detect_format_version(store.path) == version
 
 
-def test_file_uri_preserves_exact_filename(open_store, tmp_path, monkeypatch):
+def test_a_uri_names_the_file_it_opens_and_the_one_it_asks(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    store = open_store("session %20 #.kohakutr")
-    store.init_meta("uri-session", "agent", "", "", ["alice"])
-    store.close()
-    assert detect_format_version(Path(store.path).as_uri()) == FORMAT_VERSION
+    real = tmp_path / "real" / "session %20 #.kohakutr"
+    with closing(SessionStore(real.as_uri())) as store:
+        store.init_meta("uri-session", "agent", "", "", ["alice"])
+        assert Path(store.path).resolve() == real.resolve()
+    assert real.is_file()
+    assert detect_format_version(real.as_uri()) == FORMAT_VERSION
     assert not (tmp_path / "file:").exists()
 
 

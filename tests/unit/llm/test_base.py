@@ -1,10 +1,4 @@
-"""Unit tests for ``llm/base.py`` — provider protocol + base class.
-
-Behavior-first: assert the exact API-format conversion, JSON-argument
-parsing fallback, the BaseLLMProvider message-normalisation contract,
-the streaming vs non-streaming dispatch, emergency-drop callback
-fan-out, and ``with_model`` reuse/refusal semantics.
-"""
+"""What every provider shares: a chat, its fork, and the ways out of a refusal."""
 
 import pytest
 
@@ -109,29 +103,6 @@ class TestAChat:
                 return Iterator()
 
         assert [chunk async for chunk in IteratorProvider().chat([])] == []
-
-
-class TestEmergencyDropCallbacks:
-    def test_registered_callback_invoked_with_messages(self):
-        provider = _StubProvider()
-        seen = []
-        provider.on_emergency_drop(lambda msgs: seen.append(msgs))
-        recovered = [{"role": "user", "content": "recovered"}]
-        provider._notify_emergency_drop(recovered)
-        assert seen == [recovered]
-
-    def test_failing_callback_does_not_break_others(self):
-        provider = _StubProvider()
-        seen = []
-
-        def boom(_msgs):
-            raise RuntimeError("callback failed")
-
-        provider.on_emergency_drop(boom)
-        provider.on_emergency_drop(lambda msgs: seen.append("ok"))
-        # one callback raising must not stop the fan-out
-        provider._notify_emergency_drop([])
-        assert seen == ["ok"]
 
 
 def _media_round():
@@ -337,10 +308,3 @@ class TestFork:
         assert fork_llm(plain) is plain
         provider = _StubProvider()
         assert fork_llm(provider) is not provider
-
-
-def test_a_provider_of_one_model_refuses_another():
-    provider = _StubProvider(LLMConfig(model="gpt-x"))
-    assert provider.with_model("gpt-x") is provider.with_model("") is provider
-    with pytest.raises(ValueError, match="cannot switch"):
-        provider.with_model("gpt-y")

@@ -35,10 +35,11 @@ def test_a_server_and_a_worker_of_one_folder_do_not_touch_each_other(system, tmp
 def test_only_the_server_of_a_removed_install_is_found(system, tmp_path):
     runtime, server = tmp_path / "runtime", ServerStart(tmp_path / "home")
     server.on([], {})
-    assert installed_from([runtime], ServerStart) == []
-    system.write(server.name, [str(runtime / "python"), system.read(server.name)[1]])
-    found = installed_from([runtime], ServerStart)
-    assert [start.name for start in found] == [server.name]
+    keeper = system.read(server.name)[1]
+    for folder, found in ((tmp_path / "runtime2", []), (runtime, [server.name])):
+        system.write(server.name, [str(folder / "python"), keeper])
+        starts = installed_from([runtime], ServerStart)
+        assert [start.name for start in starts] == found
     assert installed_from([runtime]) == []
 
 

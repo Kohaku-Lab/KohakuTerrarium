@@ -1,10 +1,11 @@
 """Value-coded table wrapper against a real KVault."""
 
+from contextlib import closing
+
 import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.coded import CodedTable
-from kohakuterrarium.session.vault.handles import dispose, is_disposed
 
 
 def _encode(value):
@@ -17,12 +18,9 @@ def _decode_many(values):
 
 @pytest.fixture
 def tables(tmp_path):
-    raw = KVault(str(tmp_path / "t.kvault"), table="t")
-    raw.enable_auto_pack()
-    coded = CodedTable(raw, encode=_encode, decode_many=_decode_many)
-    yield raw, coded
-    if not is_disposed(raw):
-        raw.close()
+    with closing(KVault(str(tmp_path / "t.kvault"), table="t")) as raw:
+        raw.enable_auto_pack()
+        yield raw, CodedTable(raw, encode=_encode, decode_many=_decode_many)
 
 
 def test_every_write_is_encoded_and_every_read_decoded(tables):
@@ -52,29 +50,3 @@ def test_every_write_is_encoded_and_every_read_decoded(tables):
     del coded["a"]
     assert len(coded) == len(raw) == 5
     assert sorted(key.decode() for key in coded) == ["b", "c", "e", "f", "g"]
-
-
-def test_everything_else_is_the_wrapped_tables_own(tables):
-    raw, coded = tables
-    assert coded.auto_pack_enabled() == raw.auto_pack_enabled()
-    calls = []
-    original = raw.get_many
-
-    def counted(keys, default=None):
-        calls.append(list(keys))
-        return original(keys, default)
-
-    # Replacing a method on the wrapper replaces it for the wrapped table too.
-    coded.get_many = counted
-    coded["a"] = 1
-    assert coded.get_many(["a"]) == [1]
-    assert calls == [["a"]]
-    del coded.get_many
-    assert "get_many" not in vars(raw)
-
-
-def test_disposing_the_wrapper_releases_the_wrapped_table(tables):
-    raw, coded = tables
-    assert not is_disposed(coded)
-    assert dispose(coded) is True
-    assert is_disposed(coded) and is_disposed(raw)

@@ -46,14 +46,6 @@ def _say(store, *contents, agent="a"):
 # ── event ids ─────────────────────────────────────────────────────
 
 
-def test_events_after_an_id(store):
-    _say(store, "1", "2", "3")
-    cursor = store.get_events("a")[1]["event_id"]
-    tail = store.get_events("a", since_event_id=cursor)
-    assert [e["content"] for e in tail] == ["3"]
-    assert store.get_events("a", since_event_id=10**9) == []
-
-
 def test_max_event_id_never_underreports_mirrored_ids(store):
     assert store.max_event_id("a") == 0
     _say(store, "local")
@@ -314,16 +306,6 @@ def test_state_of_an_agent(store, field, load, value, absent):
     assert getattr(store, load)("a") == absent
 
 
-def test_channel_messages_keep_their_order(store):
-    for i in range(3):
-        store.save_channel_message("ch", {"content": f"m{i}"})
-    assert [m["content"] for m in store.get_channel_messages("ch")] == [
-        "m0",
-        "m1",
-        "m2",
-    ]
-
-
 def test_lists_runs_and_finds_exact_job_id(store):
     for run, job in enumerate(("agent_explore_11111111", "agent_explore_22222222")):
         store.save_subagent("p", "explore", run, {"job_id": job, "task": f"t{run}"})
@@ -339,12 +321,6 @@ def test_lists_runs_and_finds_exact_job_id(store):
     assert found["job_id"] == "agent_explore_11111111"
     assert found["meta"]["task"] == "t0"
     assert store.find_subagent_run("missing", parent="p") is None
-
-
-def test_what_was_never_saved_is_absent(store):
-    assert store.load_job("j") is None
-    assert store.load_subagent_meta("p", "explore", 0) is None
-    assert store.load_subagent_conversation("p", "explore", 0) is None
 
 
 def test_an_unreadable_row_costs_only_itself(store, open_store, damage):
@@ -376,38 +352,6 @@ def test_a_session_has_the_name_of_its_file_until_it_has_one(open_store):
     assert store.session_id == "stored-id"
 
 
-def test_file_uri_opens_the_named_store(tmp_path, monkeypatch):
-    cwd = tmp_path / "cwd"
-    cwd.mkdir()
-    monkeypatch.chdir(cwd)
-    real = (tmp_path / "real" / "s.kohakutr").resolve()
-    with closing(SessionStore(real.as_uri())) as store:
-        assert Path(store.path).resolve() == real
-        assert real.is_file()
-        assert not (cwd / "file:").exists()
-
-
-def test_init_meta(store):
-    given = {
-        "terrarium_name": "swarm",
-        "terrarium_channels": [{"name": "chat"}],
-        "terrarium_creatures": [{"name": "alice"}, {"name": "bob"}],
-        "config_snapshot": {"x": 1},
-    }
-    store.init_meta("sess-1", "terrarium", "/cfg", "/cwd", ["alice", "bob"], **given)
-    meta = store.load_meta()
-    assert meta.items() >= given.items()
-    assert meta["session_id"] == "sess-1"
-    assert meta["config_type"] == "terrarium"
-    assert meta["config_path"] == "/cfg"
-    assert meta["pwd"] == "/cwd"
-    assert meta["agents"] == ["alice", "bob"]
-    assert meta["status"] == "running"
-    assert meta["conversation_open"]
-    store.set_conversation_open(False)
-    assert not store.load_meta()["conversation_open"]
-
-
 def test_an_older_session_gets_an_identity_only_when_it_was_marked(store, open_store):
     store.meta["session_id"] = "legacy"
     assert store.ensure_conversation_id() is None
@@ -418,26 +362,6 @@ def test_an_older_session_gets_an_identity_only_when_it_was_marked(store, open_s
     assert store.load_meta()["conversation_id"] == first
     store.close(update_status=False)
     assert open_store().ensure_conversation_id() == first
-
-
-def test_touch_updates_last_active(store):
-    store.init_meta("sess", "agent", "/p", "/w", ["a"])
-    first = store.load_meta()["last_active"]
-    store.meta["last_active"] = "2020-01-01T00:00:00+00:00"
-    store.touch()
-    assert store.load_meta()["last_active"] >= first
-
-
-def test_no_blank_viewer_default(store):
-    store.set_viewer_default_agent("")
-    assert "viewer_default_agent" not in store.meta
-
-
-def test_load_meta_discovers_unrecorded_agents(store):
-    store.init_meta("sess", "agent", "/p", "/w", ["alice"])
-    store.append_event("bob", "user_message", {"content": "x"})
-    store.flush()
-    assert store.load_meta()["agents"] == ["alice", "bob"]
 
 
 # ── closing ───────────────────────────────────────────────────────

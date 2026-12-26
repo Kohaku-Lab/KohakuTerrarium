@@ -16,7 +16,6 @@ from kohakuterrarium.llm.openai.provider import OpenAIProvider
 
 REASONING_PIECES = ("Let me ", "think ", "about it")
 ANSWER = "The answer is 42."
-DETAIL_KEY = "0:reasoning.text"
 
 
 def _chunk(delta: dict[str, Any], finish: str | None = None) -> str:
