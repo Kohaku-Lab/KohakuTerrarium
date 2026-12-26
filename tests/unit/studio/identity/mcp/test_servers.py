@@ -27,6 +27,21 @@ def test_a_broken_list_is_no_server(text):
     assert mcp_config_path().read_text() == text, "it is not written over"
 
 
+def test_enter_at_every_question_keeps_the_server_as_it_is():
+    server = {
+        "name": "notes",
+        "transport": "stdio",
+        "command": "notes",
+        "args": ["--port", "3"],
+        "env": {"KEY": "a"},
+        "url": "",
+        "headers": {"X-Key": "b"},
+        "connect_timeout": 2.5,
+        "cwd": "/work/notes",
+    }
+    assert prompt_server_dict(server, lambda _asked, default: default) == server
+
+
 @pytest.mark.parametrize(
     "label, answer, words",
     [
