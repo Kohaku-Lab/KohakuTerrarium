@@ -1,6 +1,8 @@
 /** What the options of a model are called, wherever a model is shown with them. */
 
-import { formatContext } from "@/features/models/inventory/contextLength"
+import { formatContext, parseContext } from "@/features/models/inventory/contextLength"
+import { modelName } from "@/features/models/inventory/modelName"
+import { findEntry, parseSelector, providerOf } from "@/features/models/named/selector"
 
 const NAMED = ["reasoning", "effort", "speed", "mode", "thinking", "cache"]
 // The names other programs have for the same.
@@ -28,24 +30,53 @@ function isUsual(row, group, option) {
   })
 }
 
-/**
- * The options chosen for a model, `{group: option}`, as {title, value} to read; those the model
- * `row` has anyway are left out.
- */
-export function optionWords(selections, row, t) {
-  const words = []
+/** Of the options chosen for a model, `{group: option}`, those the model `row` does not have anyway. */
+function unusual(selections, row) {
+  const found = []
   for (const [group, option] of Object.entries(selections || {})) {
-    const size = group === "context" && !row?.variation_groups?.context && formatContext(option)
+    const size = group === "context" && !row?.variation_groups?.context && parseContext(option)
     if (size) {
-      if (size !== formatContext(row?.max_context))
-        words.push({ title: t("switcher.context"), value: size })
+      if (size !== row?.max_context) found.push({ group, size })
     } else if (!isUsual(row, group, option)) {
-      words.push({ title: optionTitle(group, t), value: option })
+      found.push({ group, option })
     }
   }
-  return words
+  return found
 }
+
+/** The options `selections` of the model `row` as {title, value} to read, without its usual ones. */
+export const optionWords = (selections, row, t) =>
+  unusual(selections, row).map(({ group, option, size }) =>
+    size
+      ? { title: t("switcher.context"), value: formatContext(size) }
+      : { title: optionTitle(group, t), value: option },
+  )
 
 /** They in one line, with their titles or, `short`, without. */
 export const optionLine = (words, short = false) =>
   words.map(({ title, value }) => (short ? value : `${title} ${value}`)).join(" · ")
+
+/** The model `selector` names among `models`, and its options, in one line. */
+export function modelLine(selector, models, t) {
+  const { provider, name, selections } = parseSelector(selector)
+  const called = modelName(provider ? `${provider}/${name}` : name, models)
+  return [called, optionLine(optionWords(selections, findEntry(models, selector), t))]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+/** Whether two selectors mean the same model with the same options, said or usual. */
+export function sameChoice(one, other, models) {
+  if (!one || !other) return false
+  const meant = (selector) => {
+    const { provider, name, selections } = parseSelector(selector)
+    const named = findEntry(models, selector)
+    const row = named && (!provider || providerOf(named) === provider) ? named : null
+    const options = unusual(selections, row).map(
+      ({ group, option, size }) => `${group}=${size || option}`,
+    )
+    const model = row ? [providerOf(row), row.name] : [provider, name]
+    return [...model, ...options.sort()].join("\n")
+  }
+  return meant(one) === meant(other)
+}
