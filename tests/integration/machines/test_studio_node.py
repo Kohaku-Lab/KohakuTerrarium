@@ -191,6 +191,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
     assert await ask("creatures.running_jobs") == 0
+    assert await ask("creatures.left_running") == []
+    assert await ask("creatures.end_left_running", left_id="gone") is None
     await ask("creatures.reload_credentials")
 
     # What it has said.

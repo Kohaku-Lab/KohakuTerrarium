@@ -305,7 +305,8 @@ Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、
 kt shims {install | status | uninstall}
 ```
 
-- `install`：在 PATH 上的某个文件夹里创建这些命令。
+- `install`：在 PATH 上的某个文件夹里创建这些命令。加上 `--add-to-path`，文件夹还不在 PATH 上时，
+  会一并加进当前用户的 PATH。
 - `status`：它们在哪里，那个文件夹在不在 PATH 上。
 - `uninstall`：删掉它创建的那些。
 

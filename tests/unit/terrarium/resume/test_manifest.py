@@ -234,7 +234,7 @@ async def _false_checkpoint(*args, **kwargs):
         ([("repo", None, True), ("repository", None, True)], ""),
     ],
 )
-def test_legacy_pwd_projection(members, expected):
+def test_the_folder_a_session_belongs_to(members, expected):
     raw = _manifest()
     template = raw["creatures"][0]
     raw["creatures"] = [
@@ -249,7 +249,7 @@ def test_legacy_pwd_projection(members, expected):
         for index, (pwd, parent, privileged) in enumerate(members)
     ]
     manifest = manifest_resume_mod._manifest.parse_manifest(raw)
-    assert manifest_resume_mod._legacy_pwd_projection(manifest) == expected
+    assert manifest_resume_mod._folder_of_session(manifest, [], "") == expected
 
 
 class TestManifestResume:

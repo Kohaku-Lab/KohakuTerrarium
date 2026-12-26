@@ -401,7 +401,8 @@ Put `kt`, `kt-ui`, `kt-cli`, `kt-tui` and `kt-link` on PATH for installs that di
 kt shims {install | status | uninstall}
 ```
 
-- `install`: create the commands in a folder on PATH.
+- `install`: create the commands in a folder on PATH. `--add-to-path` also puts that
+  folder on the PATH of this user when it is not there.
 - `status`: where they are, and whether that folder is on PATH.
 - `uninstall`: remove the ones it created.
 
