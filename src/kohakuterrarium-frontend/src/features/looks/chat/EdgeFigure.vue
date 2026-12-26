@@ -61,8 +61,6 @@ const SHARE = 2 / 3
 // The air around her that lines keep free, in the same sizes.
 const AIR = 0.05
 const BESIDE = 12
-// A composer that has grown by this much leaves her no room.
-const GROWN = 90
 const ROOM = "--kt-figure-room"
 // A line behind her for longer than this was brought there by the reader.
 const STAYS_MS = 200
@@ -70,7 +68,6 @@ const STAYS_MS = 200
 const HIDDEN_MS = 8000
 
 const edge = ref(null)
-const grown = ref(false)
 const covers = ref(false)
 const squeezed = ref(false)
 const low = ref(false)
@@ -96,7 +93,7 @@ const animalsLeft = computed(() => x.value >= wide.value - x.value - props.size)
 const animals = computed(() => rowHeight(helping.value, Math.round(props.size * 0.36), (animalsLeft.value ? x.value : wide.value - x.value - props.size) - BESIDE))
 const animalsWide = computed(() => (animals.value ? rowWidth(helping.value, animals.value) : 0))
 const further = ref(false)
-const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || (!further.value && !grown.value && !covers.value && !low.value)))
+const hasRoom = computed(() => !squeezed.value && !under.value && (beside.value || (!further.value && !covers.value && !low.value)))
 const up = computed(() => !!carried.value || hasRoom.value)
 // Whether she was on the page in a frame yet.
 let drawn = false
@@ -268,16 +265,7 @@ let parts = null
 onMounted(() => {
   const column = edge.value.parentElement
   stack = column.closest("[data-test='v2-chat-area']")?.querySelector("[data-test='v2-dock-stack']")
-  const box = () => column.querySelector("textarea")?.clientHeight || 0
-  let lowest = Infinity
-  sizes = new ResizeObserver(() => {
-    const now = box()
-    if (now) {
-      lowest = Math.min(lowest, now)
-      grown.value = now - lowest > GROWN
-    }
-    measureNow()
-  })
+  sizes = new ResizeObserver(measureNow)
   sizes.observe(column)
   const follow = () => {
     for (const part of stack.children) sizes.observe(part)

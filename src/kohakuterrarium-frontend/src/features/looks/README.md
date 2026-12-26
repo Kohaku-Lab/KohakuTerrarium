@@ -64,8 +64,8 @@ desktop app and of the VS Code extension.
 ## Where they stand
 
 - In the chat the figure leans on the composer and the conversation ends above it. It goes below the
-  edge while the reader is further up, the composer is tall or she would take more than two thirds of the
-  conversation, as above the keyboard of a tablet on its side. The pointer goes through it: she looks where it is
+  edge while the reader is further up or she would take more than two thirds of the conversation, as above the
+  keyboard of a tablet on its side; a long message in the composer lifts her. The pointer goes through it: she looks where it is
   (`figure/pointer.js`) and whether that is on what is drawn of her (`figure/shape.js`).
 - The user can carry her (`chat/figureDrag.js`) along the composer or into the free space beside it, where
   she stands on the lower edge of the chat and the conversation needs no room for her (`chat/ground.js`). The place
