@@ -113,7 +113,8 @@ Settings → **Phone and remote** → **This phone works for the computer** make
 on** for a new session, and the creature has the files, programs and network of the phone. It goes on while the app is closed and
 after the phone was restarted, and a notification with **Turn off** shows it. Android lets a phone on its battery sleep; for that
 time the computer shows it as away, and what it does goes on afterwards. The phone uses the keys of the computer for this, and its
-own KT beside it keeps its own. Only one computer at a time.
+own KT beside it keeps its own. Only one computer at a time. While it is on, whoever can use the page of that computer can have
+creatures run commands on the phone, in the folder of the app and with what Android lets KT use.
 
 **The phone wakes a creature.** Charging, unplugging and the touch of an NFC tag are told to every KT the app has opened, and wake
 the [creatures](creatures.md) and [Gems](gems.md) that wait for it.

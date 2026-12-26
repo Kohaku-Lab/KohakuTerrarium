@@ -41,7 +41,8 @@ an address such as `http://192.168.1.5:8001` needs the [secure address](use-from
 ## The model
 
 While you have chosen none, the first of these hears that is there: one on this computer, one
-that a package brings, one of a provider you have a key for. The line over the box names it while
+that a package brings, one of a provider you have a key for. Where there is none, the Android
+app opens the speech screen of the phone. The line over the box names it while
 you speak.
 
 **On this computer.** Settings show the size and the licence, and nothing is downloaded before you
