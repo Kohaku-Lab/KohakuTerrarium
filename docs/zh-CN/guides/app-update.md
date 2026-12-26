@@ -9,7 +9,7 @@ tags:
 
 # 应用更新
 
-桌面应用和[一行命令安装](terminal-commands.md)版自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf、winget 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。
+桌面应用和[一行命令安装](terminal-commands.md)版自己更新 KohakuTerrarium：启动器下载适合你系统的现成发布包，校验后放在现有版本旁边，下次启动时切过去。用 `pip`、`pipx` 或 `git` 装的，用那个工具更新。用 apt、dnf 或 Homebrew 装的 `kt`，以及用 apt 或 dnf 装的桌面应用，由[对应的包管理器](package-managers.md)更新。
 
 更新过程不会在你的机器上运行 `pip`、`venv` 或 `git`。
 
@@ -52,7 +52,7 @@ tags:
 
 ### 新版 Python
 
-每个发布包是针对某个 Python 版本构建的，这个 Python 由桌面应用或一行命令安装带来。KohakuTerrarium 只运行和自己这个 Python 匹配的发布包。当最新版本需要更新的 Python 时，更新会告诉你：把 KohakuTerrarium 覆盖着重装一遍。对话、设置和包都保留，包需要的库在下次启动时重新安装。用系统包（apt、dnf、brew、winget）装的，Python 随更新一起来。
+每个发布包是针对某个 Python 版本构建的，这个 Python 由桌面应用或一行命令安装带来。KohakuTerrarium 只运行和自己这个 Python 匹配的发布包。当最新版本需要更新的 Python 时，更新会告诉你：把 KohakuTerrarium 覆盖着重装一遍。对话、设置和包都保留，包需要的库在下次启动时重新安装。用系统包（apt、dnf、brew）装的，Python 随更新一起来。
 
 ## 更新
 
