@@ -23,10 +23,10 @@ from kohakuterrarium.computer.android.phone import adb, running
 from kohakuterrarium.computer.android.place import AndroidPlace
 from kohakuterrarium.computer.android.sdk.packages import Host
 from kohakuterrarium.computer.android.sdk.sdk import Sdk
-from tests.helpers.network.ports import free_ports
+from tests.helpers.network.ports import phone_ports
 
 # Those of the phones of this process; the tests beside it have others.
-_PORTS = free_ports(12)
+_PORTS = phone_ports()
 HOST = Host("windows", "x64")
 ENDING = ".exe" if sys.platform == "win32" else ""
 SIZE = (72, 160)
