@@ -23,9 +23,12 @@ DEVICE = """
 navigator.mediaDevices.getUserMedia = async () => {
   const context = new AudioContext()
   const tone = context.createOscillator()
+  const mouth = context.createGain()
   const out = context.createMediaStreamDestination()
-  tone.connect(out)
+  tone.connect(mouth).connect(out)
   tone.start()
+  window.speaks = (on) => { mouth.gain.value = window.loud = on ? 1 : 0 }
+  mouth.gain.value = window.loud ?? 1
   return out.stream
 }
 window.read = []
@@ -233,3 +236,134 @@ def test_what_an_account_said_goes_with_its_login(tmp_path, browser):
         page.get_by_role("button", name="Log out").first.click(timeout=SHOWN)
         page.get_by_role("button", name="Log in").first.wait_for(timeout=SHOWN)
         assert page.evaluate(KEPT) == 0
+
+
+def test_somebody_talks_with_a_creature(tmp_path, browser):
+    long = "The till is open. " + "I count the coins of the day. " * 8
+    script = [
+        {"response": long, "chunk_size": 6, "delay_per_chunk": 0.08},
+        {
+            "response": "One thing first.",
+            "calls": [["ask", {"title": "Which jar?", "wait": True}]],
+        },
+        {"response": "The blue one it is."},
+        {"response": "Closed."},
+    ]
+    kt = Kt(tmp_path / "home", script)
+    (kt.home / "kt" / "api_keys.yaml").write_text("{}\n")
+    helper = tmp_path / "helper"
+    helper.mkdir()
+    (helper / "config.yaml").write_text(
+        "name: Karyo\nsystem_prompt: You help.\ninput: {type: none}\n"
+        "tools: [{name: ask, type: builtin}]\n",
+        encoding="utf-8",
+    )
+    with voice_server() as service, kt.serve() as server:
+        backend = {"name": "house", "backend_type": "openai"}
+        server.post(
+            "/api/settings/backends", backend | {"base_url": f"{service.url}/v1"}
+        )
+        server.post("/api/settings/keys", {"provider": "house", "key": "k"})
+        model = {"provider": "house", "model": "ear-1"}
+        server.post("/api/settings/voice/models", model)
+        server.http.put(
+            "/api/settings/voice", json={"model": "house/ear-1"}
+        ).raise_for_status()
+        started = {"config_path": str(helper), "pwd": str(kt.work)}
+        sid = server.post("/api/sessions/active/creature", started)["session_id"]
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900}, locale="en-US"
+        )
+        context.add_init_script(DEVICE)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=settings/voice")
+        page.locator("[data-test=voice-talk] .el-switch").click(timeout=SHOWN)
+        page.goto(f"{server.url}/?open=session/{sid}")
+        page.locator("[data-test=talk-button]:visible").click(timeout=SHOWN)
+
+        def is_now(state: str) -> None:
+            page.locator(f"[data-test=talk-line][data-state={state}]").wait_for(
+                timeout=SHOWN
+            )
+
+        def say(words: str, seconds: float = 0.8) -> None:
+            service.texts = [words]
+            page.evaluate("window.speaks(true)")
+            is_now("hearing")
+            page.wait_for_timeout(seconds * 1000)
+            page.evaluate("window.speaks(false)")
+
+        def said_by_user() -> list[str]:
+            rows = server.get(f"/api/sessions/{sid}/creatures/Karyo/history")
+            return re.findall(r"Count it|The blue one|Close the till", json.dumps(rows))
+
+        page.evaluate("window.speaks(false)")
+        is_now("listening")
+
+        # The words stand in the box while they are spoken, and are sent after a pause.
+        service.texts = ["Count it"]
+        page.evaluate("window.speaks(true)")
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('.kt-chat-composer textarea')]"
+            ".some((one) => one.value === 'Count it')"
+        )
+        assert not said_by_user()
+        page.evaluate("window.pace = 700; window.speaks(false)")
+
+        # The answer is read while it is being written.
+        page.wait_for_function("() => window.read.length > 1")
+        assert page.evaluate("window.read[0]") == "The till is open."
+        assert page.locator("[data-test=talk-line]").is_visible()
+        assert long.strip() not in page.locator("body").inner_text()
+
+        # A cough only holds it; words end it, also for what is still being written.
+        say("")
+        page.wait_for_function("() => window.read.length > 3")
+        say("Never mind")
+
+        # What is said while a question waits answers it.
+        page.wait_for_function(
+            "() => window.read.some((one) => one.includes('Which jar?'))"
+        )
+        read = page.evaluate("window.read")
+        coins = [at for at, one in enumerate(read) if "coins" in one]
+        assert len(coins) < 8 and coins[-1] < read.index("One thing first.")
+        say("The blue one")
+        page.wait_for_function(
+            "() => window.read.some((one) => one.includes('blue one it is'))"
+        )
+
+        # A service that fails: nothing is lost, and nothing is sent by halves.
+        is_now("listening")
+        service.refusal, service.is_down = (500, {"error": {}}), True
+        say("Close the till")
+        is_now("failed")
+        assert "Close the till" not in said_by_user()
+        # Ending it leaves the recording where it is.
+        page.locator("[data-test=talk-end]").click()
+        page.locator("[data-test=voice-retry]").wait_for(timeout=SHOWN)
+        assert page.evaluate(KEPT) == 1
+        page.locator("[data-test=talk-button]:visible").click()
+        is_now("listening")
+        service.refusal, service.is_down = (500, {"error": {}}), True
+        say("Close the till")
+        is_now("failed")
+        service.refusal, service.is_down = None, False
+        page.locator("[data-test=talk-retry]").click()
+        page.wait_for_function("() => window.read.at(-1) === 'Closed.'")
+        assert "Close the till" in said_by_user()
+        wait_until_sync(lambda: page.evaluate(KEPT) == 0, what="the copy to go")
+
+        # Nobody is heard once KT is left; it goes on when the user says so.
+        page.evaluate("""() => {
+  Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+  document.dispatchEvent(new Event("visibilitychange"))
+}""")
+        is_now("paused")
+        page.locator("[data-test=talk-go-on]").click()
+        is_now("listening")
+        page.locator("[data-test=talk-end]").click()
+        page.locator("[data-test=talk-line]").wait_for(state="detached")
+        assert errors == []

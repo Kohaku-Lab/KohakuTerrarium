@@ -253,8 +253,9 @@ ENTRIES = (
     setting(
         "voice",
         "voice",
-        "Names the user says often, for the microphone of a message box, and which "
-        "answers are read aloud. The model is voice-model.",
+        "Names the user says often, for the microphone of a message box, which answers "
+        "are read aloud, and talking by voice in both directions, which is "
+        "experimental. The model is voice-model.",
         _voice,
         "voice",
         host=False,
@@ -262,7 +263,7 @@ ENTRIES = (
             *("speech", "microphone", "dictate", "speak", "names", "read aloud"),
             *("listen", "spoken"),
         ),
-        cards=("voice-reading",),
+        cards=("voice-reading", "voice-talk"),
         write=voice.VOICE,
         own=True,
     ),

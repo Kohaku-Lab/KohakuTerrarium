@@ -93,6 +93,7 @@ TOLD_ROWS = {
     "software.help": "details",
     "software.keep.": "updates",
     "textSize.place.": "text-size",
+    "voiceModel.talkButton": "voice",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -558,7 +559,7 @@ CHANGES = {
         {"last_pictures": 40},
     ),
     "voice-model": ({"model": "openai/gpt-transcribe"}, {"model": "nobody/x"}),
-    "voice": ({"words": ["Karyo"], "read": "never"}, {"read": "sometimes"}),
+    "voice": ({"words": ["Karyo"], "read": "never", "pause": 2.5}, {"pause": 9}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
     "packages": (None, {"remove": "nothing"}),

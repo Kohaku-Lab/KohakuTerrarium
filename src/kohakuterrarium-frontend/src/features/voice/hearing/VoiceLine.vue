@@ -4,7 +4,7 @@
       <span class="kt-voice-dot shrink-0" :class="{ 'is-live': state === 'recording' }" aria-hidden="true" />
       <span class="text-warm-700 dark:text-warm-200">{{ t(state === "opening" ? "voice.opening" : "voice.recording") }}</span>
       <template v-if="state === 'recording'">
-        <span class="kt-voice-levels" aria-hidden="true"><i v-for="(level, i) in voice.levels.value" :key="i" :style="{ height: `${15 + level * 85}%` }" /></span>
+        <VoiceLevels :levels="voice.levels.value" />
         <span class="tabular-nums text-warm-500" data-test="voice-time">{{ time }}</span>
         <span v-if="hearingModel" class="flex-1 basis-20 min-w-0 truncate text-warm-500" :title="t('voice.goesTo', { model: hearingModel })" data-test="voice-goes-to">{{ hearingModel }}</span>
       </template>
@@ -38,6 +38,8 @@ import { computed, watch } from "vue"
 
 import { say } from "@/platform/device/say"
 import { useI18n } from "@/platform/i18n/i18n"
+import VoiceLevels from "@/features/voice/hearing/VoiceLevels.vue"
+import { OF_MODEL } from "@/features/voice/hearing/failure"
 import { chooseModel, hearingModel } from "@/features/voice/hearing/model"
 
 /** Over a message box: what goes on with a recording, how to end it, and what one can do when nothing came of it. */
@@ -48,8 +50,6 @@ const props = defineProps({
 const BUTTON = "shrink-0 min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 [@media(pointer:coarse)]:px-3 border-0 bg-transparent rounded-md kt-text-caption"
 const QUIET = `${BUTTON} text-warm-500 hover:text-warm-700 dark:hover:text-warm-200`
 const LOUD = `${BUTTON} font-medium text-iolite dark:text-iolite-light hover:bg-iolite/10`
-/** What another model or a key would repair. */
-const OF_MODEL = new Set(["no_model", "no_key", "bad_key", "too_long"])
 
 const { t } = useI18n()
 const state = computed(() => props.voice.state.value)
@@ -81,16 +81,5 @@ watch(state, (now) => ["recording", "writing"].includes(now) && say(t(`voice.${n
 }
 .kt-voice-dot.is-live {
   background: var(--kg-mark-coral);
-}
-.kt-voice-levels {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 1rem;
-}
-.kt-voice-levels i {
-  width: 2px;
-  border-radius: 1px;
-  background: var(--kg-mark-iolite);
 }
 </style>

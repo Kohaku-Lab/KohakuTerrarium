@@ -10,6 +10,8 @@ from collections.abc import Iterable
 # As many as every model reads without losing the recording over them.
 MOST = 200
 _LONGEST = 60
+# Nobody says so many neighbours of the list one after the other.
+_IN_A_ROW = 4
 _LETTERS = re.compile(r"\w+")
 _CHINESE = "以下的話夾雜英文，可能會提到："
 _OTHERS = "Glossary: "
@@ -68,4 +70,14 @@ def is_echo(text: str, words: Iterable[str]) -> bool:
     return " ".join(said) in listed
 
 
-__all__ = ["MOST", "as_prompt", "is_echo", "tidy"]
+def recites(text: str, words: Iterable[str]) -> bool:
+    """Whether a model wrote a stretch of the names, in their order, into what was said."""
+    said = f" {' '.join(_LETTERS.findall(text.casefold()))} "
+    names = [" ".join(_LETTERS.findall(word.casefold())) for word in words]
+    return any(
+        f" {' '.join(names[at : at + _IN_A_ROW])} " in said
+        for at in range(len(names) - _IN_A_ROW + 1)
+    )
+
+
+__all__ = ["MOST", "as_prompt", "is_echo", "recites", "tidy"]

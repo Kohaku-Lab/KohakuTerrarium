@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Iterable
+from dataclasses import replace
 
 from kohakuterrarium.llm.voice.choice import VoiceChoice, choice_for
 from kohakuterrarium.llm.voice.service import (
@@ -11,7 +12,7 @@ from kohakuterrarium.llm.voice.service import (
     told_as_voice_error,
 )
 from kohakuterrarium.llm.voice.sound import Sound
-from kohakuterrarium.llm.voice.words import is_echo, tidy
+from kohakuterrarium.llm.voice.words import is_echo, recites, tidy
 from kohakuterrarium.llm.voice.written.chinese import in_script_of, with_gaps
 
 
@@ -44,6 +45,8 @@ async def hear(
         asked = Heard(part, choice.model.id, names, language, caller)
         with told_as_voice_error(choice.provider):
             text = await choice.service.hear(asked)
+            if recites(text or "", names) and not is_echo(text, names):
+                text = await choice.service.hear(replace(asked, words=()))
         if text and not is_echo(text, names):
             heard.append(text.strip())
     said = with_gaps(_joined(heard))

@@ -322,6 +322,10 @@ to its messages do not wake it; it reads them with your next message. KT shows t
 pictures in the conversation. A bot that was invited before KT asked for "Use External
 Emoji" and "Add Reactions" gets these rights when you open its invite link again.
 
+A voice message comes as sound for a model that hears. Any other model gets what is said in it as
+text, when KT has a [model for voice input](voice.md): the same one, also when that is a service.
+It is written down up to a length of ten minutes.
+
 Other chat apps can be added by packages, see
 [Custom modules](custom-modules.md#chat-apps).
 

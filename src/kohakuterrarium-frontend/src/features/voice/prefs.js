@@ -2,6 +2,7 @@
 
 import { computed, ref } from "vue"
 
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import {
   getHybridPrefSync,
@@ -16,20 +17,29 @@ const LANGUAGE = "kt.voice.language"
 // The voices of one device are not those of another.
 const VOICE = "kt.voice.voice"
 const RATE = "kt.voice.rate"
+const PAUSE = "kt.voice.pause"
+const TALK = "kt.voice.talk"
 
 export const READS = ["never", "spoken", "always"]
+/** After how many seconds of silence what was said in a conversation is sent. */
+export const PAUSES = [0.8, 1.3, 2.5]
+const USUAL_PAUSE = 1.3
 export const RATES = [0.8, 1, 1.2, 1.5, 1.8]
 
 const read = () => {
   const kept = getHybridPrefSync(READ, "spoken")
   return READS.includes(kept) ? kept : "spoken"
 }
+const pauseKept = () => Number(getHybridPrefSync(PAUSE, USUAL_PAUSE)) || USUAL_PAUSE
 const reads = ref(read())
+const pause = ref(pauseKept())
+const talk = ref(readLocalPref(TALK))
 const language = ref(getHybridPrefSync(LANGUAGE, "") || "")
 const voice = ref(readLocalPref(VOICE) || "")
 const rate = ref(Number(readLocalPref(RATE)) || 1)
 onPrefsReplaced(() => {
   reads.value = read()
+  pause.value = pauseKept()
   language.value = getHybridPrefSync(LANGUAGE, "") || ""
 })
 
@@ -72,5 +82,22 @@ export const readingRate = computed({
   set(value) {
     rate.value = value
     writeLocalPref(RATE, value === 1 ? null : value)
+  },
+})
+
+export const pauseThatEnds = computed({
+  get: () => pause.value,
+  set(value) {
+    pause.value = value
+    setHybridPref(PAUSE, value === USUAL_PAUSE ? null : value)
+  },
+})
+
+/** Whether a message box offers to talk; the app of a phone does unless it is switched off. */
+export const talkOffered = computed({
+  get: () => (talk.value ? talk.value === "on" : inPhoneApp()),
+  set(value) {
+    talk.value = value ? "on" : "off"
+    writeLocalPref(TALK, talk.value)
   },
 })

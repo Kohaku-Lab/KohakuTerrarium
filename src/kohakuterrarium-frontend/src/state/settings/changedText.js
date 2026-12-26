@@ -30,6 +30,7 @@ export const LABELS = {
   "voice-model.model": "voiceModel.model",
   "voice.words": "voiceModel.words",
   "voice.read": "voiceModel.read",
+  "voice.pause": "voiceModel.pause",
   "compaction-model.model": "compactModel.title",
   "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",
